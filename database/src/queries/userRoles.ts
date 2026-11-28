@@ -6,6 +6,7 @@ import { ASSIGNABLE_ROLE_NAMES, RoleNames } from '../enum'
 import { DBNotFoundError } from '../errorTypes'
 import {
   UserRoleInsert,
+  UserRoleSelect,
   userContactsTable,
   userRolesTable,
   usersTable,
@@ -178,24 +179,45 @@ export async function dbInsertUserRoles(
   await tx.insert(userRolesTable).values(userRoles)
 }
 
+/** The member's one role row (0 or 1, migration 0135), or undefined for an ordinary member. */
+export async function dbSelectUserRole(userId: number): Promise<UserRoleSelect | undefined> {
+  const [row] = await drizzleDb()
+    .select()
+    .from(userRolesTable)
+    .where(eq(userRolesTable.userId, userId))
+    .limit(1)
+  return row
+}
+
 /** The moderator scopes whose stored text contains this fragment (a LIKE, so it over-matches). */
 export async function dbSelectUserRoleScopesContaining(
   fragment: string,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
-): Promise<{ id: number; visibleCreationGroups: string | null }[]> {
+): Promise<{ userId: number; visibleCreationGroups: string | null }[]> {
   return tx
-    .select({ id: userRolesTable.id, visibleCreationGroups: userRolesTable.visibleCreationGroups })
+    .select({
+      userId: userRolesTable.userId,
+      visibleCreationGroups: userRolesTable.visibleCreationGroups,
+    })
     .from(userRolesTable)
     .where(like(userRolesTable.visibleCreationGroups, `%${fragment}%`))
 }
 
+/**
+ * Sets the moderator's scope on the member's role row, this one column only, so a tick or a choice
+ * saved in between stays. A member without a row answers like a missing row (FOUND_ROWS, see
+ * dbUpdateUserRoleSupportDuty).
+ */
 export async function dbUpdateUserRoleVisibleCreationGroups(
-  id: number,
+  userId: number,
   visibleCreationGroups: string | null,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
-): Promise<void> {
-  await tx
+): Promise<VoidResult<DBNotFoundError>> {
+  const [result] = await tx
     .update(userRolesTable)
     .set({ visibleCreationGroups, updatedAt: new Date() })
-    .where(eq(userRolesTable.id, id))
+    .where(eq(userRolesTable.userId, userId))
+  return result.affectedRows === 1
+    ? { success: true }
+    : { success: false, error: new DBNotFoundError('user_roles', `user_id = ${userId}`) }
 }

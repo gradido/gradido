@@ -1,6 +1,11 @@
 import { RoleNames } from '@enum/RoleNames'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
-import { AppDatabase, DbUser, UserRole } from 'database'
+import {
+  AppDatabase,
+  DbUser,
+  dbUpdateUserRoleVisibleCreationGroups,
+  dbUpsertUserRole,
+} from 'database'
 import { gql } from 'graphql-tag'
 import { getLogger as originalGetLogger } from 'log4js'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
@@ -56,13 +61,8 @@ const loginAs = async (email: string): Promise<void> => {
 // Set the moderator's role and its visibility scope directly. The scope is not validated on
 // read, so the tags need not be seeded as canonical groups for this check.
 const setScope = async (userId: number, role: RoleNames, scope: string[] | null): Promise<void> => {
-  const existing = await UserRole.findOne({ where: { userId } })
-  const entry = existing ?? UserRole.create()
-  entry.createdAt = entry.createdAt ?? new Date()
-  entry.userId = userId
-  entry.role = role
-  entry.visibleCreationGroups = scope ? JSON.stringify(scope) : null
-  await entry.save()
+  await dbUpsertUserRole(userId, role)
+  await dbUpdateUserRoleVisibleCreationGroups(userId, scope ? JSON.stringify(scope) : null)
 }
 
 const scopeOf = async (): Promise<{

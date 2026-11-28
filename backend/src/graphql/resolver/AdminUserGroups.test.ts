@@ -1,6 +1,11 @@
 import { RoleNames } from '@enum/RoleNames'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
-import { AppDatabase, DbUser, UserRole } from 'database'
+import {
+  AppDatabase,
+  DbUser,
+  dbUpdateUserRoleVisibleCreationGroups,
+  dbUpsertUserRole,
+} from 'database'
 import { getLogger as originalGetLogger } from 'log4js'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import { login } from '@/seeds/graphql/mutations'
@@ -69,13 +74,8 @@ const setRole = async (
   role: RoleNames,
   visibleCreationGroups: string | null,
 ): Promise<void> => {
-  const existing = await UserRole.findOne({ where: { userId } })
-  const entry = existing ?? UserRole.create()
-  entry.createdAt = entry.createdAt ?? new Date()
-  entry.userId = userId
-  entry.role = role
-  entry.visibleCreationGroups = visibleCreationGroups
-  await entry.save()
+  await dbUpsertUserRole(userId, role)
+  await dbUpdateUserRoleVisibleCreationGroups(userId, visibleCreationGroups)
 }
 
 describe('searchAdminUsers — groups shown on the community info page', () => {

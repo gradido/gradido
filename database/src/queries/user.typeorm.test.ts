@@ -1,14 +1,12 @@
 // AI-GENERATED — not an architecture reference
+
+import { eq } from 'drizzle-orm'
 import { Order, PasswordEncryptionType } from 'shared'
 import { clearLogs, getLogger, printLogs } from '../../../config-schema/test/testSetup.bun'
-import {
-  CommunitiesSelect,
-  User as DbUser,
-  UserContact as DbUserContact,
-  UserRole as DbUserRole,
-} from '..'
-import { AppDatabase } from '../AppDatabase'
+import { CommunitiesSelect, User as DbUser, UserContact as DbUserContact } from '..'
+import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { AccountState, RoleNames } from '../enum'
+import { userRolesTable } from '../schemas/drizzle.schema'
 import { createCommunity } from '../seeds/community'
 import { userFactory } from '../seeds/factory/user'
 import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
@@ -564,7 +562,7 @@ describe('user.typeorm.queries', () => {
       }
       // A member without a role, so the admin list has somebody to leave out.
       await userFactory(peterLustig)
-      await DbUserRole.delete({ role: RoleNames.ADMIN })
+      await drizzleDb().delete(userRolesTable).where(eq(userRolesTable.role, RoleNames.ADMIN))
       await DbUser.createQueryBuilder().update().set({ createdAt: sameMoment }).execute()
       ids = members.map((member) => member.id).sort((a, b) => a - b)
     })

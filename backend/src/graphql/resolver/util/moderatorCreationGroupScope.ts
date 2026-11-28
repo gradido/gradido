@@ -2,7 +2,12 @@ import { Paginated } from '@arg/Paginated'
 import { SearchContributionsFilterArgs } from '@arg/SearchContributionsFilterArgs'
 import { ContributionStatus } from '@enum/ContributionStatus'
 import { RoleNames } from '@enum/RoleNames'
-import { Contribution as DbContribution, UserRole as DbUserRole } from 'database'
+import {
+  Contribution as DbContribution,
+  UserRoleSelect as DbUserRole,
+  dbSelectUserRole,
+  dbUpdateUserRoleVisibleCreationGroups,
+} from 'database'
 import { handledCreationGroupsOf } from '@/data/HandledCreationGroups.logic'
 import type { HandledCreationGroups } from '@/data/HandledCreationGroups.schema'
 import { LogError } from '@/server/LogError'
@@ -28,7 +33,7 @@ export const isScopedModeratorRole = (role?: string | null): boolean =>
 // as the contribution list, so view and action can never disagree.
 export const assertContributionInModeratorScope = async (
   contributionId: number,
-  role?: DbUserRole | null,
+  role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups'> | null,
 ): Promise<void> => {
   if (!role || !isScopedModeratorRole(role.role)) {
     return
@@ -148,15 +153,11 @@ export const countContributionsWaitingForModeration = async (
 }
 
 export const loadModeratorScope = async (userId: number): Promise<string[]> => {
-  const role = await DbUserRole.findOne({ where: { userId } })
+  const role = await dbSelectUserRole(userId)
   return parseModeratorScope(role?.visibleCreationGroups ?? null) ?? []
 }
 
 export const saveModeratorScope = async (userId: number, scope: string[]): Promise<string[]> => {
-  const role = await DbUserRole.findOne({ where: { userId } })
-  if (!role) {
-    throw new LogError('User has no role to scope', userId)
-  }
   const seen = new Set<string>()
   const normalised: string[] = []
   for (const raw of scope) {
@@ -198,7 +199,12 @@ export const saveModeratorScope = async (userId: number, scope: string[]): Promi
     )
     stored = [...new Set(canonicalised)]
   }
-  role.visibleCreationGroups = stored.length > 0 ? JSON.stringify(stored) : null
-  await role.save()
+  const result = await dbUpdateUserRoleVisibleCreationGroups(
+    userId,
+    stored.length > 0 ? JSON.stringify(stored) : null,
+  )
+  if (!result.success) {
+    throw new LogError('User has no role to scope', userId)
+  }
   return stored
 }

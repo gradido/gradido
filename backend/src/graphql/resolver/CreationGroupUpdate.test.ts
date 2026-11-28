@@ -4,9 +4,10 @@ import {
   AppDatabase,
   type CreationGroupRef,
   dbInsertCreationGroup,
+  dbInsertUserRoles,
   dbSelectCreationGroupById,
   dbSelectCreationGroupByTag,
-  UserRole,
+  dbSelectUserRole,
 } from 'database'
 import { getLogger as originalGetLogger } from 'log4js'
 import { CreationGroupResolver } from './CreationGroupResolver'
@@ -51,14 +52,10 @@ async function makeTag(tag: string, name: string | null): Promise<CreationGroupR
   }
 }
 
-const makeModerator = async (userId: number, scope: string[]): Promise<void> => {
-  const role = UserRole.create()
-  role.createdAt = new Date()
-  role.userId = userId
-  role.role = RoleNames.MODERATOR
-  role.visibleCreationGroups = JSON.stringify(scope)
-  await role.save()
-}
+const makeModerator = (userId: number, scope: string[]): Promise<void> =>
+  dbInsertUserRoles([
+    { userId, role: RoleNames.MODERATOR, visibleCreationGroups: JSON.stringify(scope) },
+  ])
 
 describe('editCreationGroup', () => {
   it('changes only the display name, leaving the slug untouched', async () => {
@@ -80,15 +77,15 @@ describe('editCreationGroup', () => {
     const reloaded = await reload(tag.id)
     expect(reloaded.tag).toBe('newbrigade')
 
-    const scoped = await UserRole.findOneOrFail({ where: { userId: 900001 } })
-    expect(parseModeratorScope(scoped.visibleCreationGroups)).toEqual([
+    const scoped = await dbSelectUserRole(900001)
+    expect(parseModeratorScope(scoped?.visibleCreationGroups ?? null)).toEqual([
       'newbrigade',
       'music',
       '*untagged',
     ])
 
-    const untouched = await UserRole.findOneOrFail({ where: { userId: 900002 } })
-    expect(parseModeratorScope(untouched.visibleCreationGroups)).toEqual(['music'])
+    const untouched = await dbSelectUserRole(900002)
+    expect(parseModeratorScope(untouched?.visibleCreationGroups ?? null)).toEqual(['music'])
   })
 
   it('rejects a slug rename that collides with an existing tag', async () => {
@@ -118,9 +115,7 @@ describe('editCreationGroup', () => {
 
     const scopes = await Promise.all(
       [9101, 9102, 9103].map(async (userId) =>
-        parseModeratorScope(
-          (await UserRole.findOneOrFail({ where: { userId } })).visibleCreationGroups,
-        ),
+        parseModeratorScope((await dbSelectUserRole(userId))?.visibleCreationGroups ?? null),
       ),
     )
     expect(scopes[0]).toEqual(['lockstep-renamed'])

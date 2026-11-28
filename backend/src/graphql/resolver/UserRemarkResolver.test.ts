@@ -2,7 +2,7 @@
 import { RoleNames } from '@enum/RoleNames'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
 import { getLogger } from 'config-schema/test/testSetup'
-import { AppDatabase, DbUser, UserRole } from 'database'
+import { AppDatabase, DbUser, dbUpsertUserRole } from 'database'
 import { GraphQLError } from 'graphql'
 import { gql } from 'graphql-tag'
 import { USER_REMARK_MAX_CHARS } from 'shared'
@@ -53,14 +53,7 @@ const loginAs = async (email: string): Promise<void> => {
   expect(errors).toBeUndefined()
 }
 
-const setRole = async (userId: number, role: RoleNames): Promise<void> => {
-  const existing = await UserRole.findOne({ where: { userId } })
-  const entry = existing ?? UserRole.create()
-  entry.createdAt = entry.createdAt ?? new Date()
-  entry.userId = userId
-  entry.role = role
-  await entry.save()
-}
+const setRole = (userId: number, role: RoleNames): Promise<void> => dbUpsertUserRole(userId, role)
 
 const write = (userId: number, remark: string): Promise<any> =>
   mutate({ mutation: setUserRemark, variables: { userId, remark } })
