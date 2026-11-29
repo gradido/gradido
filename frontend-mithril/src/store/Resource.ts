@@ -50,6 +50,7 @@ export class Resource<const TSchema extends v.GenericSchema> {
    * replaces it. With other `variables` than the last question it asks at once, and `value` is
    * none until the answer: it was the answer to another question.
    */
+  // TODO: flip parameters
   ensureLoaded(maxAge = this.maxAge, variables: Record<string, unknown> = {}) {
     const asked = JSON.stringify(variables)
     if (asked !== this.#asked) {

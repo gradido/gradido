@@ -1,4 +1,3 @@
-// AI-GENERATED — not an architecture reference
 import { transactionListSchema } from '@/data/Transaction.schema'
 import { transactionList } from '@/graphql/transactions'
 import { Resource } from './Resource'

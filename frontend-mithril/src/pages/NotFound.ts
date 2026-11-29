@@ -10,7 +10,7 @@ export class NotFound implements m.ClassComponent {
   // Back to the page of the wallet before this one. Where the wallet started here there is
   // none: on to the overview, which asks for the sign-in.
   #back() {
-    if (history.length) {
+    if (history.length > 2) {
       history.back()
     } else {
       m.route.set('/overview')

@@ -29,5 +29,5 @@ setLocale(session.state.language ?? navigator.language).then(() => {
   // above the pages, which own #app
   m.mount(document.body.insertBefore(document.createElement('div'), root), AppOutdatedBar)
   m.route.prefix = ''
-  m.route(root, '/login', routes)
+  m.route(root, '/', routes)
 })

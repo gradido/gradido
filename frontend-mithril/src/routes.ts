@@ -32,7 +32,7 @@ const notPortedYet = {
 }
 
 const loginResolver: m.RouteResolver<LoginAttrs> = {
-  render: () => m(AuthLayout, m(Login)),
+  render: (vnode) => m(AuthLayout, m(Login, vnode.attrs)),
   onmatch: async ({ code, project }) => {
     if (isLoggedIn()) {
       if (code && !project) {
@@ -45,7 +45,7 @@ const loginResolver: m.RouteResolver<LoginAttrs> = {
 }
 
 const resetPasswordResolver: m.RouteResolver<ResetPasswordAttrs> = {
-  render: () => m(AuthLayout, m(ResetPassword)),
+  render: (vnode) => m(AuthLayout, m(ResetPassword, vnode.attrs)),
   onmatch: async ({ optin }) => {
     const validOptInCode = await request(queryOptIn, { optIn: optin }, queryOptInSchema)
     if (!validOptInCode.success) {
@@ -73,7 +73,7 @@ const contributionsResolver: m.RouteResolver<TabAttrs> = {
   onmatch: () => {
     authGuard()
     // A project account does not create.
-    if (session.state.member?.creationAllowed) {
+    if (!session.state.member?.creationAllowed) {
       m.route.set('/overview')
     }
   },
@@ -106,13 +106,14 @@ const settingsResolver: m.RouteResolver = {
 }
 
 export const routes: m.RouteDefs = {
+  '/': { onmatch: () => redirect('/login') },
   '/login': loginResolver,
   '/login/:code': loginResolver,
   '/register': {
-    render: () => m(AuthLayout, m(Register)),
+    render: (vnode) => m(AuthLayout, m(Register, vnode.attrs)),
   },
   '/register/:code': {
-    render: () => m(AuthLayout, m(Register)),
+    render: (vnode) => m(AuthLayout, m(Register, vnode.attrs)),
   },
   '/register-community': {
     render: () => m(AuthLayout, m(RegisterCommunity)),
@@ -129,12 +130,13 @@ export const routes: m.RouteDefs = {
       m(AuthLayout, m(EmailChange, { changeCode, revoking: true })),
   },
   '/email-change/:changeCode': {
-    render: () => m(AuthLayout, m(EmailChange)),
+    render: ({ attrs: { changeCode } }) =>
+      m(AuthLayout, m(EmailChange, { changeCode, revoking: false })),
   },
   '/confirm-email/:confirmationCode': {
-    render: () => m(AuthLayout, m(ConfirmEmail)),
+    render: (vnode) => m(AuthLayout, m(ConfirmEmail, vnode.attrs)),
   },
-  '/u/:alias': {
+  '/u/:identifier': {
     render: () => m(AuthLayout, m(PublicProfile)),
   },
   '/authenticate': {

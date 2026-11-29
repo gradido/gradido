@@ -19,11 +19,11 @@ import { guarantorCodeState } from '@/data/Guarantor.logic'
 import { createUser } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { locale, t } from '@/i18n'
-import { knownProject } from '@/store/projectBranding'
 
 export interface RegisterAttrs extends CodeRedeemAttrs {
   referrer?: string // referrer user alias
   guarantor?: string // guarantor code
+  project?: string
 }
 
 /**
@@ -39,7 +39,7 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
   #guarantorRefusal?: 'failed' | 'limit'
 
   view({
-    attrs: { code, codeCommunityUuid, linkParams, referrer, guarantor },
+    attrs: { code, codeCommunityUuid, linkParams, referrer, guarantor, project },
   }: m.CVnode<RegisterAttrs>) {
     // Who showed Gradido (`/u/<name>`, "create account"): shown and sent only where it is
     // written as a user name -- it is somebody's own input, read back.
@@ -90,8 +90,6 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
             schema,
             onsubmit: async ({ firstname, lastname, email, newPassword }) => {
               this.#guarantorRefusal = undefined
-              // the project of the address goes along once the server said it knows it
-              const project = await knownProject()
               const answer = await request(
                 createUser,
                 {

@@ -8,7 +8,7 @@ import { isPhone } from '@/browser/viewport'
 import { MemberAvatar } from '@/components/member/MemberAvatar'
 import { icon } from '@/components/ui/icon'
 import { locale, t } from '@/i18n'
-import { projectBranding, projectOfAddress } from '@/store/projectBranding'
+import { projectBranding } from '@/store/projectBranding'
 import { isLoggedIn, session } from '@/store/Session'
 import { theme } from '@/store/Theme'
 import facebook from '~icons/bi/facebook'
@@ -40,7 +40,7 @@ export class AuthLayout implements m.ClassComponent {
   #sizes?: Element
 
   oninit() {
-    const project = projectOfAddress()
+    const project = m.route.param('project')
     if (project) {
       projectBranding.ensureLoaded(undefined, { project })
     }
@@ -387,8 +387,7 @@ export class AuthLayout implements m.ClassComponent {
   }
 
   view({ children }: m.Vnode) {
-    const banner = projectOfAddress() ? projectBranding.value?.projectBrandingBanner : undefined
-    const asking = projectBranding.loading
+    const projectBanner = projectBranding.value?.projectBrandingBanner
     return m(
       App,
       { requiresAuth: false },
@@ -434,14 +433,14 @@ export class AuthLayout implements m.ClassComponent {
                 '.mx-0.mx-md-4',
                 // a project's banner in the greeting's place; nothing while it is asked for,
                 // so that the greeting does not show and go
-                banner || asking
+                projectBanner || projectBranding.loading
                   ? m(
                       '.row.d-none.d-md-block',
                       m(
                         '.col',
-                        banner
+                        projectBanner
                           ? m('img.img-fluid.rounded-like-card', {
-                              src: banner,
+                              src: projectBanner,
                               alt: 'project banner',
                             })
                           : undefined,
@@ -460,13 +459,13 @@ export class AuthLayout implements m.ClassComponent {
                     m('.col-2.text-end', this.#textSizes()),
                   ),
                   // on a phone the greeting is not shown, and the banner stands in the card
-                  banner
+                  projectBanner
                     ? m(
                         '.row.d-md-none.mb-3',
                         m(
                           '.col.text-center',
                           m('img.img-fluid.ms-1.me-1.col-10.col-sm-10.rounded-20', {
-                            src: banner,
+                            src: projectBanner,
                             alt: 'project banner',
                           }),
                         ),

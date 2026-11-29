@@ -8,7 +8,7 @@ import { t } from '@/i18n'
 
 export type EmailChangeAttrs = {
   changeCode: string
-  revoking?: boolean
+  revoking: boolean
 }
 
 /**

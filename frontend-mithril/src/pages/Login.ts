@@ -16,7 +16,7 @@ import { authenticateHumhubAutoLogin } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { login as loginDocument } from '@/graphql/member'
 import { t } from '@/i18n'
-import { knownProject } from '@/store/projectBranding'
+import { projectBranding } from '@/store/projectBranding'
 import { session } from '@/store/Session'
 import { signInAs } from '@/store/signIn'
 
@@ -38,9 +38,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
   // in the language shown
   #noPasswordYet?: () => string
 
-  async #signIn(email: string, password: string, attrs: LoginAttrs) {
-    // the project of the address goes along once the server said it knows it
-    const project = await knownProject()
+  async #signIn(email: string, password: string, { code, linkParams, project }: LoginAttrs) {
     const answer = await request(
       loginDocument,
       { email, password, project },
@@ -70,21 +68,21 @@ export class Login implements m.ClassComponent<LoginAttrs> {
     // to the same address again.
     const back = session.state.redirectPath
     session.set({ ...session.state, redirectPath: '/overview' })
-    if (project) {
-      const handOver = await request(
+    if (project && projectBranding.value) {
+      const forwardHumhubLink = await request(
         authenticateHumhubAutoLogin,
         { project },
         v.object({ authenticateHumhubAutoLogin: v.string() }),
       )
-      if (handOver.success) {
-        location.href = handOver.value.authenticateHumhubAutoLogin
+      if (forwardHumhubLink.success) {
+        location.href = forwardHumhubLink.value.authenticateHumhubAutoLogin
       } else {
-        toastError(`${t('error.unknown-error')} ${handOver.error.message}`)
+        toastError(`${t('error.unknown-error')} ${forwardHumhubLink.error.message}`)
       }
       return
     }
-    if (attrs.code) {
-      m.route.set('/redeem', attrs.linkParams)
+    if (code) {
+      m.route.set('/redeem', linkParams)
     } else {
       m.route.set(back)
     }

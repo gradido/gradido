@@ -1,4 +1,3 @@
-// AI-GENERATED — not an architecture reference
 import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
 import { thankYouCardSettings, thankYouCards } from '@/graphql/thankYouCard'
 import { Resource } from './Resource'

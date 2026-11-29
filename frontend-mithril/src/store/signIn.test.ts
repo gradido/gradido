@@ -11,8 +11,7 @@ mock.module('@/graphql/client', () => ({ request }))
 let applied = true
 mock.module('@/i18n', () => ({ setLocale: mock(() => Promise.resolve(applied)) }))
 
-const { signInAs } = await import('./signIn')
-const { session } = await import('./Session')
+const { session, signInAs } = await import('./Session')
 
 beforeEach(() => {
   request.mockClear()
