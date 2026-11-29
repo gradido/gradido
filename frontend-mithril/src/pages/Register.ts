@@ -9,33 +9,38 @@ import { Form } from '@/components/form/Form'
 import { NewPasswordFields } from '@/components/form/NewPasswordFields'
 import { RequiredCheckbox } from '@/components/form/RequiredCheckbox'
 import { AuthTriads } from '@/components/layout/auth/AuthTriads'
-import { authLink } from '@/components/layout/auth/authLink'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { createUserSchema } from '@/data/Account.schema'
+import { CodeRedeemAttrs } from '@/data/CodeRedeemAttrs'
 import { emailFieldSchema, nameFieldSchema, newPasswordSchema } from '@/data/Form.schema'
 import { guarantorCodeState } from '@/data/Guarantor.logic'
 import { createUser } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { locale, t } from '@/i18n'
 import { knownProject } from '@/store/projectBranding'
-import classes from './Register.module.css'
+
+export interface RegisterAttrs extends CodeRedeemAttrs {
+  referrer?: string // referrer user alias
+  guarantor?: string // guarantor code
+}
 
 /**
  * The registration: name, address and consent. Where a member vouches for the account (a
  * guarantor code in the address, while it runs) the guest chooses the password right here,
  * and the account can be used at once.
  */
-export class Register implements m.ClassComponent {
+export class Register implements m.ClassComponent<RegisterAttrs> {
   // sent: as the registration was made, vouched for or not -- a code that runs out meanwhile
   // does not change what was done
   #done?: 'vouched' | 'plain'
   // what the server said to the guarantor code: said beside the button, not in a toast
   #guarantorRefusal?: 'failed' | 'limit'
 
-  view() {
-    const { code, codeCommunityUuid, referrer, guarantor } = m.route.param()
+  view({
+    attrs: { code, codeCommunityUuid, linkParams, referrer, guarantor },
+  }: m.CVnode<RegisterAttrs>) {
     // Who showed Gradido (`/u/<name>`, "create account"): shown and sent only where it is
     // written as a user name -- it is somebody's own input, read back.
     const referrerAlias = v.is(aliasSchema, referrer) ? referrer : undefined
@@ -44,7 +49,6 @@ export class Register implements m.ClassComponent {
     if (this.#done) {
       return m(
         '#registerform',
-        { class: classes.registerForm },
         m(
           '.container',
           this.#done === 'vouched'
@@ -70,7 +74,6 @@ export class Register implements m.ClassComponent {
     })
     return m(
       '#registerform',
-      { class: classes.registerForm },
       m(
         '.container',
         m(AuthTriads),
@@ -96,15 +99,15 @@ export class Register implements m.ClassComponent {
                   lastName: lastname,
                   email,
                   language: locale,
-                  redeemCode: typeof code === 'string' ? code : null,
-                  redeemCodeCommunityUuid:
-                    typeof codeCommunityUuid === 'string' ? codeCommunityUuid : null,
+                  redeemCode: code ?? null,
+                  redeemCodeCommunityUuid: codeCommunityUuid ?? null,
                   project,
                   referrerAlias: referrerAlias ?? null,
                   guarantorCode: vouched ? guarantor : null,
                   password: newPassword ?? null,
                 },
                 createUserSchema,
+                { anonymous: true },
               )
               if (answer.success) {
                 this.#done = vouched ? 'vouched' : 'plain'
@@ -163,7 +166,9 @@ export class Register implements m.ClassComponent {
               '.col-12.my-4',
               m(
                 RequiredCheckbox,
-                { id: 'registerCheckbox', name: 'agree', class: classes.agree },
+                // balanced: in Open Sans "Ich stimme der Datenschutzerklärung zu." breaks after
+                // "Datenschutzerklärung" on the usual iPhones, and "zu." stood alone
+                { id: 'registerCheckbox', name: 'agree', class: 'gradido-global-text-balance' },
                 // a text of the wallet's own, with the link to the privacy policy in it
                 m('span.text-muted', m.trust(t('site.signup.agree'))),
               ),
@@ -188,7 +193,10 @@ export class Register implements m.ClassComponent {
         ),
         m(
           '.row',
-          m('.col.mt-1.auth-navbar', m(m.route.Link, { href: authLink('/login') }, t('signin'))),
+          m(
+            '.col.mt-1.auth-navbar',
+            m(m.route.Link, { href: '/login', params: linkParams }, t('signin')),
+          ),
         ),
       ),
     )

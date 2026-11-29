@@ -94,6 +94,16 @@ describe('request', () => {
     expect(asked[0].options.background).toBe(false)
   })
 
+  // the sign-in: a token left on the device, of another member maybe, would lend its role
+  it('sends no token for a question asked as nobody, and takes the one of its answer', async () => {
+    signIn(BOB)
+    const signedIn = request(balance, {}, balanceSchema, { anonymous: true })
+    expect(asked[0].options.headers.Authorization).toBe('')
+    asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI))
+    await signedIn
+    expect(authToken.state?.tokenMemberId).toBe(BIBI)
+  })
+
   describe('the answer', () => {
     it('is read through the schema, with its defaults', async () => {
       const answered = request(balance, {}, balanceSchema)
@@ -160,7 +170,7 @@ describe('request', () => {
       expect(location.assign).toHaveBeenCalledWith('/login')
       // said by the sign-in page, loaded anew
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBe(
-        'The session was closed for security reasons.',
+        JSON.stringify('The session was closed for security reasons.'),
       )
     })
 
@@ -295,7 +305,7 @@ describe('request', () => {
       expect(session.state.member).toBeNull()
       expect(location.assign).toHaveBeenCalledWith('/login')
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBe(
-        'Your session could not be renewed. Please log in again.',
+        JSON.stringify('Your session could not be renewed. Please log in again.'),
       )
     })
 

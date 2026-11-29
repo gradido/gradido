@@ -1764,7 +1764,7 @@ describe('DashboardLayout', () => {
     it('leads to the page of the admin interface the moderator came from', async () => {
       useWalletStore(store).gradidoID = 'aaaa-anna'
       rememberWayBack('/creation-confirm', 'aaaa-anna')
-      CONFIG.ADMIN_AUTH_URL = '#admin-authenticate?token='
+      CONFIG.ADMIN_AUTH_URL = `${window.location.origin}${window.location.pathname}#admin-authenticate?token=`
 
       await pressAdmin()
 
@@ -1792,7 +1792,7 @@ describe('DashboardLayout', () => {
     // token (utils/authToken), so the address names none, and signing out here would sign the
     // admin interface out as well.
     it('leaves for the admin interface in any other window, and signs nobody out', async () => {
-      CONFIG.ADMIN_AUTH_URL = '#admin-authenticate?token='
+      CONFIG.ADMIN_AUTH_URL = `${window.location.origin}${window.location.pathname}#admin-authenticate?token=`
 
       await pressAdmin()
 

@@ -15,3 +15,29 @@
   object-fit: cover;
   display: block;
 }
+
+/* The empty state, when the member can still fill it. A dashed ring is the commonly
+   understood notation for "something is missing here" -- it does not push, but it is
+   read, and it stops an avatar without a picture from looking like a finished thing. */
+.app-avatar-quiet {
+  background-color: #e4efef;
+  color: #276e6f;
+  border: 1.5px dashed #a9cccc;
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.app-avatar-quiet span {
+  color: #276e6f !important;
+}
+
+/* The saturated wallet colour does not carry in the dark; these are its own values. */
+.dark-mode .app-avatar-quiet {
+  background-color: #243a3b;
+  border-color: #47797a;
+}
+
+.dark-mode .app-avatar-quiet span {
+  color: #8ed0d1 !important;
+}

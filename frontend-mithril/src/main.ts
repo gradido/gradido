@@ -5,13 +5,11 @@ import './browser/requireStorage'
 import '@/styles/gradido.scss'
 import '@/styles/open-sans.css'
 import m from 'mithril'
-import { App } from '@/components/layout/App'
 import { AppOutdatedBar } from '@/components/layout/AppOutdatedBar'
 import { Toasts } from '@/components/ui/Toasts'
 import { reloadOnStaleChunk, watchForNewVersion } from './browser/newVersion'
 import { setLocale } from './i18n'
-import { routeResolvers } from './router'
-import { ROUTES } from './routes'
+import { routes } from './routes'
 import { session } from './store/Session'
 // follows the theme from here on, whether or not a page asks for it
 import './store/Theme'
@@ -25,10 +23,11 @@ reloadOnStaleChunk()
 watchForNewVersion()
 // The language chosen on this device, else the browser's. Drawn only once its texts are here:
 // nothing is shown in another language first.
+// TODO: show at least a placeholder
 setLocale(session.state.language ?? navigator.language).then(() => {
   m.mount(document.body.appendChild(document.createElement('div')), Toasts)
   // above the pages, which own #app
   m.mount(document.body.insertBefore(document.createElement('div'), root), AppOutdatedBar)
   m.route.prefix = ''
-  m.route(root, '/', routeResolvers(ROUTES, App))
+  m.route(root, '/login', routes)
 })

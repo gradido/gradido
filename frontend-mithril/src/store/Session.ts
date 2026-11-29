@@ -141,6 +141,6 @@ export function login(member: Member) {
  * Whether a session runs: a token, and more than five seconds before it ends. One that ends
  * within them would be over before the first answer.
  */
-export function sessionRuns() {
+export function isLoggedIn() {
   return authToken.state !== null && authToken.state.endsAt - Date.now() > 5000
 }

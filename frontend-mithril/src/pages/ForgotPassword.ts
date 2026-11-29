@@ -55,7 +55,9 @@ export class ForgotPassword implements m.ClassComponent {
             role: 'form',
             schema,
             onsubmit: async ({ email }) => {
-              const answer = await request(forgotPassword, { email }, forgotPasswordSchema)
+              const answer = await request(forgotPassword, { email }, forgotPasswordSchema, {
+                anonymous: true,
+              })
               if (answer.success) {
                 this.#sent = true
               } else if (/email already sent/i.test(answer.error.message)) {

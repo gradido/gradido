@@ -6,10 +6,10 @@ import { emailField } from '@/components/form/emailField'
 import { Form } from '@/components/form/Form'
 import { PasswordField } from '@/components/form/PasswordField'
 import { AuthTriads } from '@/components/layout/auth/AuthTriads'
-import { authLink } from '@/components/layout/auth/authLink'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
+import { CodeRedeemAttrs } from '@/data/CodeRedeemAttrs'
 import { emailFieldSchema, requiredFieldSchema } from '@/data/Form.schema'
 import { memberSchema } from '@/data/Member.schema'
 import { authenticateHumhubAutoLogin } from '@/graphql/account'
@@ -28,19 +28,24 @@ const NO_PASSWORD_YET = {
   'The User has not set a password yet': () => t('message.unsetPassword'),
 }
 
+export interface LoginAttrs extends CodeRedeemAttrs {
+  project?: string
+}
+
 /** The sign-in: address and password, and on to the page that was asked for. */
-export class Login implements m.ClassComponent {
+export class Login implements m.ClassComponent<LoginAttrs> {
   // why this account cannot sign in yet: said in the form's place, with the way to a password,
   // in the language shown
   #noPasswordYet?: () => string
 
-  async #signIn(email: string, password: string) {
+  async #signIn(email: string, password: string, attrs: LoginAttrs) {
     // the project of the address goes along once the server said it knows it
     const project = await knownProject()
     const answer = await request(
       loginDocument,
       { email, password, project },
       v.object({ login: memberSchema }),
+      { anonymous: true },
     )
     if (!answer.success) {
       const { message } = answer.error
@@ -78,11 +83,14 @@ export class Login implements m.ClassComponent {
       }
       return
     }
-    const { code } = m.route.param()
-    m.route.set(typeof code === 'string' ? `/redeem/${code}${location.search}` : back)
+    if (attrs.code) {
+      m.route.set('/redeem', attrs.linkParams)
+    } else {
+      m.route.set(back)
+    }
   }
 
-  view() {
+  view({ attrs }: m.CVnode<LoginAttrs>) {
     if (this.#noPasswordYet) {
       return m(
         '.login-form',
@@ -113,7 +121,7 @@ export class Login implements m.ClassComponent {
             // a row, for the button: half the form wide on the desk
             class: 'row',
             schema,
-            onsubmit: ({ email, password }) => this.#signIn(email, password),
+            onsubmit: ({ email, password }) => this.#signIn(email, password, attrs),
             submitBusyButton: m(BusyButton, { class: 'btn-gradido w-100 fs-7' }, t('login')),
             submitPlaceClass: 'col-12 col-lg-6',
           },
@@ -150,7 +158,10 @@ export class Login implements m.ClassComponent {
         ),
         m(
           '.row',
-          m('.col.mt-1.auth-navbar', m(m.route.Link, { href: authLink('/register') }, t('signup'))),
+          m(
+            '.col.mt-1.auth-navbar',
+            m(m.route.Link, { href: '/register', params: attrs.linkParams }, t('signup')),
+          ),
         ),
       ),
     )

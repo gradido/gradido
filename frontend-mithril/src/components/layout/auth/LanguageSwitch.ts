@@ -4,11 +4,11 @@ import m from 'mithril'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { icon } from '@/components/ui/icon'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
-import { updateLanguageSchema } from '@/data/Account.schema'
+import { updateUserInfosSchema } from '@/data/Account.schema'
 import { updateLanguage } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { LANGUAGES, type Language, locale, setLocale, t } from '@/i18n'
-import { session, sessionRuns } from '@/store/Session'
+import { isLoggedIn, session } from '@/store/Session'
 import caretDown from '~icons/bi/caret-down-fill'
 import check from '~icons/bi/check'
 import globe from '~icons/bi/globe2'
@@ -32,14 +32,14 @@ export class LanguageSwitch implements m.ClassComponent<{ class?: string }> {
     if (language === shown) {
       return
     }
-    const signedIn = session.state.member !== null && sessionRuns()
+    const signedIn = session.state.member !== null && isLoggedIn()
     session.set({
       ...session.state,
       language,
       preLoginLanguage: signedIn ? session.state.preLoginLanguage : language,
     })
     if (signedIn) {
-      const saved = await request(updateLanguage, { locale: language }, updateLanguageSchema)
+      const saved = await request(updateLanguage, { locale: language }, updateUserInfosSchema)
       if (saved.success) {
         toastSuccess(t('settings.language.success'))
       } else {
@@ -56,7 +56,7 @@ export class LanguageSwitch implements m.ClassComponent<{ class?: string }> {
     return m(
       Dropdown,
       {
-        class: ['language-switch', classes.languageSwitch, attrs.class].join(' '),
+        class: ['language-switch position-relative d-inline-block', attrs.class].join(' '),
         buttonClass: `ls-trigger ${classes.lsTrigger}`,
         menuClass: `ls-menu ${classes.lsMenu}`,
         buttonContent: [

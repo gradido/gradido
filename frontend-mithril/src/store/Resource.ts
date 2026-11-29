@@ -12,7 +12,8 @@ export class Resource<const TSchema extends v.GenericSchema> {
   error?: Error
   #value?: v.InferOutput<TSchema>
   #pendingRequest?: Promise<void>
-  // the variables of the last question, as JSON
+  // the variables of the last question, and as JSON
+  #variables: Record<string, unknown> = {}
   #asked = '{}'
   // when the last question was asked; 0 where none was, or it failed
   #askedAt = 0
@@ -32,6 +33,16 @@ export class Resource<const TSchema extends v.GenericSchema> {
     return this.#pendingRequest !== undefined
   }
 
+  /** Whether the last question failed, and none is on its way. */
+  get failed() {
+    return this.error !== undefined && !this.loading
+  }
+
+  /** Asks the last question again, with its variables. */
+  retry() {
+    return this.ensureLoaded(0, this.#variables)
+  }
+
   /**
    * Asks unless the last question is younger than `maxAge` milliseconds: `ensureLoaded()` where an
    * answer of some minutes ago will do, `ensureLoaded(0)` where it must be the current one. Under
@@ -42,6 +53,7 @@ export class Resource<const TSchema extends v.GenericSchema> {
   ensureLoaded(maxAge = this.maxAge, variables: Record<string, unknown> = {}) {
     const asked = JSON.stringify(variables)
     if (asked !== this.#asked) {
+      this.#variables = variables
       this.#asked = asked
       this.#value = undefined
       this.error = undefined

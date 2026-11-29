@@ -45,8 +45,16 @@ export const MobileSidebar = defineComponent({
         modelValue={props.open}
         onUpdate:modelValue={(value: boolean) => emit('update:open', value)}
       >
-        <div class='mobile-sidebar-wrapper py-2'>
-          <BImg src='img/svg/lines.png' />
+        <div
+          class='mobile-sidebar-wrapper py-2'
+          // an entry closes it, also the one of the page open, which changes no route
+          onClick={(event: MouseEvent) => {
+            if (event.target instanceof Element && event.target.closest('a')) {
+              closeMenu()
+            }
+          }}
+        >
+          <BImg src='/img/svg/lines.png' />
           <Sidebar
             shadow={false}
             onAdmin={() => emit('admin')}

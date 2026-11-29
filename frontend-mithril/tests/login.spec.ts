@@ -1,4 +1,6 @@
 // AI-GENERATED — not an architecture reference
+
+import { BOB, tokenOf } from '../test/member'
 import { expect, Failure, test } from './fixtures/graphql'
 import { samePicture } from './fixtures/picture'
 import { BIBI_TOKEN, bibi, landAt, signIn, signInAndLandAt } from './fixtures/session'
@@ -47,6 +49,21 @@ test('does not ask for the sign-in again where the wallet starts with a session'
   await signInAndLandAt(page, graphql, /\/overview$/)
   await landAt(page, graphql, /\/overview$/, () => page.goto('login'))
   await landAt(page, graphql, /\/overview$/, () => page.goto(''))
+})
+
+test('signs in as nobody, whatever token of a session before lies on the device', async ({
+  page,
+  graphql,
+}) => {
+  // Bob's session, run out: with it the server would judge the answer by Bob's role
+  const left = tokenOf(BOB, { iat: 1, exp: 2 })
+  await page.addInitScript((token) => {
+    localStorage.setItem('auth-token', JSON.stringify({ token, at: Date.now() }))
+  }, left)
+  await page.goto('login')
+  const sent = page.waitForRequest((request) => request.postData()?.includes('login(') ?? false)
+  await signInAndLandAt(page, graphql, /\/overview$/)
+  expect((await sent).headers().authorization ?? '').toBe('')
 })
 
 test('is sent by Enter', async ({ page, graphql }) => {

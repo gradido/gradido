@@ -34,12 +34,14 @@ const REVOKED = '403.13 - Client certificate revoked'
  *
  * `renewSession: false`: a question the member did not ask (the chat's beat, a panel). The renewed
  * token is not taken, or a tab left open would never be signed out. `background`: no redraw.
+ * `anonymous`: asked as nobody, whatever token lies on the device (the sign-in, a new account, a
+ * forgotten password): with another member's token the server would judge the answer by their role.
  */
 export async function request<const TSchema extends v.GenericSchema>(
   document: DocumentNode,
   variables: Record<string, unknown>,
   schema: TSchema,
-  { renewSession = true, background = false } = {},
+  { renewSession = true, background = false, anonymous = false } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
   const declared = document.definitions.flatMap((definition) =>
     definition.kind === 'OperationDefinition'
@@ -63,7 +65,7 @@ export async function request<const TSchema extends v.GenericSchema>(
       url: CONFIG.GRAPHQL_URI,
       body: { query: print(document), variables },
       headers: {
-        Authorization: authToken.state ? `Bearer ${authToken.state.token}` : '',
+        Authorization: authToken.state && !anonymous ? `Bearer ${authToken.state.token}` : '',
         clientTimezoneOffset: String(new Date().getTimezoneOffset()),
       },
       // with `extract` m.request leaves the status to us: GraphQL errors come with any of them

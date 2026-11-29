@@ -107,7 +107,7 @@ describe('apolloProvider', () => {
 
     it('sets authorization header with token when token exists', () => {
       const setContextMock = vi.fn()
-      const getContextMock = vi.fn()
+      const getContextMock = vi.fn().mockReturnValue({})
       const forwardMock = vi.fn().mockReturnValue({
         map: vi.fn().mockReturnValue({}),
       })
@@ -130,7 +130,26 @@ describe('apolloProvider', () => {
     it('sets empty authorization header when no token exists', () => {
       store.token = null
       const setContextMock = vi.fn()
-      const getContextMock = vi.fn()
+      const getContextMock = vi.fn().mockReturnValue({})
+      const forwardMock = vi.fn().mockReturnValue({
+        map: vi.fn().mockReturnValue({}),
+      })
+
+      authLink({ setContext: setContextMock, getContext: getContextMock }, forwardMock)
+
+      expect(setContextMock).toHaveBeenCalledWith({
+        headers: {
+          Authorization: '',
+          clientTimezoneOffset: expect.any(Number),
+        },
+      })
+    })
+
+    // The sign-in, a new account, a forgotten password: a token left on the device, of another
+    // member maybe, would lend its role to the answer.
+    it('sends no token for a question asked as nobody', () => {
+      const setContextMock = vi.fn()
+      const getContextMock = vi.fn().mockReturnValue({ anonymous: true })
       const forwardMock = vi.fn().mockReturnValue({
         map: vi.fn().mockReturnValue({}),
       })
@@ -147,7 +166,7 @@ describe('apolloProvider', () => {
 
     it('handles 403.13 error correctly', () => {
       const setContextMock = vi.fn()
-      const getContextMock = vi.fn()
+      const getContextMock = vi.fn().mockReturnValue({})
       const forwardMock = vi.fn().mockReturnValue({
         map: vi.fn((callback) =>
           callback({ errors: [{ message: '403.13 - Client certificate revoked' }] }),

@@ -26,10 +26,6 @@ export type Visitor = {
  * steps of the old wallet's guards, in their order.
  */
 export function smartRedirect(to: Navigation, visitor: Visitor): string | null {
-  // the wallet has no page of its own at its root
-  if (to.path === '/') {
-    return '/login'
-  }
   // A wallet that starts while its session runs does not ask for the sign-in again: an iPhone
   // starts it over whenever it wants the memory. Only at a start -- a way to the form from
   // inside the wallet keeps it, so signing in over an open session stays possible.

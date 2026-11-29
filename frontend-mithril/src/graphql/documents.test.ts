@@ -15,23 +15,30 @@ import {
   confirmEmailSchema,
   createUserSchema,
   forgotPasswordSchema,
+  logoutSchema,
   queryOptInSchema,
+  resendConfirmationEmailSchema,
   revokeEmailChangeSchema,
   setPasswordSchema,
-  updateLanguageSchema,
+  updateUserInfosSchema,
 } from '@/data/Account.schema'
 import { creationGroupSchema } from '@/data/CreationGroup.schema'
-import { memberSchema } from '@/data/Member.schema'
+import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
+import { memberSchema, verifyLoginSchema } from '@/data/Member.schema'
 import { openCreationsSchema } from '@/data/OpenCreation.schema'
 import { projectBrandingBannerSchema } from '@/data/ProjectBranding.schema'
+import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
+import { communityStatisticsSchema, transactionListSchema } from '@/data/Transaction.schema'
 import {
   authenticateHumhubAutoLogin,
   confirmEmail,
   confirmEmailChange,
   createUser,
   forgotPassword,
+  hideAmount,
   projectBrandingBanner,
   queryOptIn,
+  resendConfirmationEmail,
   revokeEmailChange,
   setPassword,
   updateLanguage,
@@ -42,8 +49,11 @@ import {
   myContributionCreationGroups,
   suggestedCreationGroup,
 } from './creationGroups'
-import { login, verifyLogin } from './member'
+import { firstCreationStatus } from './firstCreation'
+import { login, logout, verifyLogin } from './member'
 import { openCreations } from './openCreations'
+import { thankYouCardSettings, thankYouCards } from './thankYouCard'
+import { communityStatistics, transactionList } from './transactions'
 
 const server = buildSchema(
   readFileSync(new URL('../../../backend/schema.graphql', import.meta.url), 'utf8'),
@@ -51,8 +61,13 @@ const server = buildSchema(
 
 // Each document with the schema its answer is read through.
 const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
-  verifyLogin: [verifyLogin, v.object({ verifyLogin: memberSchema })],
+  thankYouCardSettings: [thankYouCardSettings, thankYouCardSettingsSchema],
+  thankYouCards: [thankYouCards, thankYouCardsSchema],
+  firstCreationStatus: [firstCreationStatus, firstCreationStatusSchema],
+  verifyLogin: [verifyLogin, verifyLoginSchema],
   login: [login, v.object({ login: memberSchema })],
+  logout: [logout, logoutSchema],
+  resendConfirmationEmail: [resendConfirmationEmail, resendConfirmationEmailSchema],
   creationGroups: [creationGroups, v.object({ creationGroups: v.array(creationGroupSchema) })],
   communityCreationGroups: [
     communityCreationGroups,
@@ -74,7 +89,10 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   confirmEmail: [confirmEmail, confirmEmailSchema],
   confirmEmailChange: [confirmEmailChange, confirmEmailChangeSchema],
   revokeEmailChange: [revokeEmailChange, revokeEmailChangeSchema],
-  updateLanguage: [updateLanguage, updateLanguageSchema],
+  updateLanguage: [updateLanguage, updateUserInfosSchema],
+  hideAmount: [hideAmount, updateUserInfosSchema],
+  transactionList: [transactionList, transactionListSchema],
+  communityStatistics: [communityStatistics, communityStatisticsSchema],
   projectBrandingBanner: [projectBrandingBanner, projectBrandingBannerSchema],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,

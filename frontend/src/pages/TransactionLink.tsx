@@ -84,7 +84,7 @@ export const TransactionLink = defineComponent({
 
     const { mutate: redeemMutate } = useMutation(redeemTransactionLink)
     const { mutate: disburseMutate } = useMutation(disburseTransactionLink)
-    const { mutate: createUserMutate } = useMutation(createUser)
+    const { mutate: createUserMutate } = useMutation(createUser, { context: { anonymous: true } })
     // Signing in as the login page does it, step for step (useSignIn).
     const { signIn } = useSignIn()
 

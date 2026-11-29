@@ -3,7 +3,6 @@
 import './NotFound.css'
 import m from 'mithril'
 import { t } from '@/i18n'
-import { openedBefore } from '@/router'
 import drawing from './NotFound.svg?raw'
 
 /** What every address the wallet does not know shows: a drawing, and the way back. */
@@ -11,7 +10,7 @@ export class NotFound implements m.ClassComponent {
   // Back to the page of the wallet before this one. Where the wallet started here there is
   // none: on to the overview, which asks for the sign-in.
   #back() {
-    if (openedBefore()) {
+    if (history.length) {
       history.back()
     } else {
       m.route.set('/overview')

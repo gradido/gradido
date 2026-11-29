@@ -1882,5 +1882,9 @@
   "via_card": "kart ile",
   "via_greeting": "teşekkür mesajı yoluyla",
   "via_link": "link yoluyla",
+  "wait": {
+    "failed": "Şu anda yüklenemedi.",
+    "retry": "Tekrar dene"
+  },
   "welcome": "Topluluğa hoş geldin"
 }

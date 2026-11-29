@@ -15,8 +15,15 @@ const keptToken = () => JSON.parse(localStorage.getItem(AUTH_TOKEN_KEY) ?? 'null
 // What the wallet finds at its start: a member kept from a session whose token is gone -- the
 // admin interface signed out, and knows nothing of the wallet's entry.
 localStorage.setItem(STATE_KEY, JSON.stringify({ member: member(BIBI), language: 'de' }))
-const { AuthTokenStore, authToken, authTokenSchema, login, logout, session, sessionRuns } =
-  await import('./Session')
+const {
+  AuthTokenStore,
+  authToken,
+  authTokenSchema,
+  login,
+  logout,
+  session,
+  isLoggedIn: sessionRuns,
+} = await import('./Session')
 /** What the store holds for `token`: with the gradidoID read out of it. */
 const parsed = (token: string, at = NOW) => v.parse(authTokenSchema, { token, at })
 const memberAtStart = session.state.member

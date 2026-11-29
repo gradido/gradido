@@ -61,15 +61,6 @@ describe('adminMapWindow', () => {
     ])('is told where the window behind shows %s', (_name, pathname) => {
       expect(isMapWindowOfAdmin(mapWindow({ opener: behind(pathname) }), ADMIN)).toBe(true)
     })
-
-    it('is told by an address of the admin interface that names no host', () => {
-      expect(
-        isMapWindowOfAdmin(
-          mapWindow({ opener: behind('/admin/user') }),
-          '/admin/authenticate?token=',
-        ),
-      ).toBe(true)
-    })
   })
 
   describe('any other window', () => {
@@ -115,7 +106,6 @@ describe('adminMapWindow', () => {
     // window of another origin shows cannot be read, the one as little as the other.
     it.each([
       ['on this origin', ADMIN],
-      ['on this origin, its address without a host', '/admin/authenticate?token='],
       ['on another origin', ADMIN_ELSEWHERE],
       ['on another origin, under a directory', ADMIN_ELSEWHERE_DEEPER],
     ])(

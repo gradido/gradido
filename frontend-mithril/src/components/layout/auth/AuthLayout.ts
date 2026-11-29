@@ -9,14 +9,14 @@ import { MemberAvatar } from '@/components/member/MemberAvatar'
 import { icon } from '@/components/ui/icon'
 import { locale, t } from '@/i18n'
 import { projectBranding, projectOfAddress } from '@/store/projectBranding'
-import { session, sessionRuns } from '@/store/Session'
+import { isLoggedIn, session } from '@/store/Session'
 import { theme } from '@/store/Theme'
 import facebook from '~icons/bi/facebook'
 import telegram from '~icons/bi/telegram'
 import twitterX from '~icons/bi/twitter-x'
 import youtube from '~icons/bi/youtube'
+import { App } from '../App'
 import { AuthCarousel } from './AuthCarousel'
-import footerClasses from './AuthFooter.module.css'
 import classes from './AuthLayout.module.css'
 import barClasses from './AuthNavbar.module.css'
 import { authLink } from './authLink'
@@ -84,8 +84,8 @@ export class AuthLayout implements m.ClassComponent {
     const shown = m.route.get().split(/[?#]/)[0]
     const active = shown === page || shown.startsWith(`${page}/`)
     return m(
-      'li.nav-item.auth-navbar',
-      { class: [barClasses.authNavbar, place, active ? 'active' : ''].join(' ') },
+      'li.nav-item.auth-navbar.d-flex.align-content-center',
+      { class: [place, active ? 'active' : ''].join(' ') },
       active
         ? m('span.nav-link.active', { 'aria-current': 'page' }, text)
         : m(m.route.Link, { class: 'nav-link', href: authLink(page, query) }, text),
@@ -96,7 +96,7 @@ export class AuthLayout implements m.ClassComponent {
     const { member } = session.state
     // The member alone is not enough: the device keeps them after a session ran out, and
     // the sign-in form would stand under their face.
-    const signedIn = member !== null && sessionRuns()
+    const signedIn = member !== null && isLoggedIn()
     // dark mode has a light logo of its own
     const logo = theme.dark ? '/img/brand/gradido-logo-white.png' : '/img/brand/gradido-logo.png'
     // A guarantor code in a Gradido address (`/u/<name>?guarantor=`) names nobody by itself:
@@ -110,14 +110,14 @@ export class AuthLayout implements m.ClassComponent {
       '.auth-header.position-sticky.index10',
       { class: barClasses.authHeader },
       m(
-        'nav.navbar.navbar-expand.d-flex',
+        'nav.navbar.navbar-expand.d-flex.p-0',
         // not drawn for a phone, where it is hidden: the blob is not fetched
         isPhone()
           ? undefined
           : this.#home(
               signedIn,
               {
-                class: `navbar-brand auth-home d-none d-lg-block ${barClasses.authHome}`,
+                class: `navbar-brand auth-home d-none d-lg-block p-0 ${barClasses.authHome}`,
                 'data-test': 'auth-home',
               },
               [
@@ -155,7 +155,7 @@ export class AuthLayout implements m.ClassComponent {
                 m(
                   'li.nav-item.auth-navbar.ms-lg-5',
                   {
-                    class: `${barClasses.authNavbar} ${barClasses.toAccount}`,
+                    class: `d-flex align-content-center ${barClasses.toAccount}`,
                     'data-test': 'auth-to-account',
                   },
                   m(
@@ -327,10 +327,9 @@ export class AuthLayout implements m.ClassComponent {
         sign,
       )
     const outside = (href: string, text: string) =>
-      m('li.nav-item', m('a.nav-link', { href, target: '_blank', rel: 'noopener' }, text))
+      m('li.nav-item', m('a.nav-link.c-grey', { href, target: '_blank', rel: 'noopener' }, text))
     return m(
       'footer.footer.pe-5.mb-5',
-      { class: footerClasses.authFooter },
       m(
         '.row.mt-lg-7.mt-md-6.mt-4',
         m(
@@ -348,7 +347,7 @@ export class AuthLayout implements m.ClassComponent {
                     { 'data-test': 'footer-event-matching' },
                     m(
                       m.route.Link,
-                      { class: 'nav-link', href: '/project-matching' },
+                      { class: 'nav-link c-grey', href: '/project-matching' },
                       t('footer.eventMatching'),
                     ),
                   )
@@ -391,89 +390,93 @@ export class AuthLayout implements m.ClassComponent {
     const banner = projectOfAddress() ? projectBranding.value?.projectBrandingBanner : undefined
     const asking = projectBranding.loading
     return m(
-      '.auth-template',
-      { class: classes.authTemplate },
+      App,
+      { requiresAuth: false },
       m(
-        '.h-100.align-middle',
-        this.#bar(),
+        '.auth-template',
+        { class: classes.authTemplate },
         m(
-          '.left-content-box.position-fixed.d-none.d-lg-block',
-          { class: classes.leftContentBox },
-          // not drawn for a phone, where the column is hidden: its pictures are not fetched
-          isPhone()
-            ? undefined
-            : m(
-                '.bg-img-box.position-absolute.w-100',
-                { class: classes.bgImgBox },
-                m(AuthCarousel),
-              ),
+          '.h-100.align-middle',
+          this.#bar(),
           m(
-            '.bg-txt-box.position-relative.d-none.d-lg-block.text-center.align-self-center',
-            { class: classes.bgTxtBox },
+            '.left-content-box.position-fixed.d-none.d-lg-block',
+            { class: classes.leftContentBox },
+            // not drawn for a phone, where the column is hidden: its pictures are not fetched
+            isPhone()
+              ? undefined
+              : m(
+                  '.bg-img-box.position-absolute.w-100',
+                  { class: classes.bgImgBox },
+                  m(AuthCarousel),
+                ),
             m(
-              'a.btn.btn-gradido',
-              {
-                href: `https://gradido.net/${locale}`,
-                target: '_blank',
-                rel: 'noopener',
-                // the shadow of the box's words is not the button's
-                style: { textShadow: 'none' },
-              },
-              t('auth.left.learnMore'),
+              '.bg-txt-box.position-relative.d-none.d-lg-block.text-center.align-self-center',
+              { class: classes.bgTxtBox },
+              m(
+                'a.btn.btn-gradido',
+                {
+                  href: `https://gradido.net/${locale}`,
+                  target: '_blank',
+                  rel: 'noopener',
+                  // the shadow of the box's words is not the button's
+                  style: { textShadow: 'none' },
+                },
+                t('auth.left.learnMore'),
+              ),
             ),
           ),
-        ),
-        m(
-          '.row.justify-content-md-center.justify-content-lg-end',
           m(
-            '.col-sm-12.col-md-8.col-lg-6.zindex1000',
-            // no margin of its own below md: the card stands on the page edge like every box
+            '.row.justify-content-md-center.justify-content-lg-end',
             m(
-              '.mx-0.mx-md-4',
-              // a project's banner in the greeting's place; nothing while it is asked for,
-              // so that the greeting does not show and go
-              banner || asking
-                ? m(
-                    '.row.d-none.d-md-block',
-                    m(
-                      '.col',
-                      banner
-                        ? m('img.img-fluid.rounded-like-card', {
-                            src: banner,
-                            alt: 'project banner',
-                          })
-                        : undefined,
-                    ),
-                  )
-                : this.#greeting(),
+              '.col-sm-12.col-md-8.col-lg-6.zindex1000',
+              // no margin of its own below md: the card stands on the page edge like every box
               m(
-                '.card.auth-card.border-0.gradido-custom-background.page-font-size',
-                {
-                  class: `${classes.authCard} ${classes.pageFontSize}`,
-                  style: this.#textSizeRem ? { fontSize: `${this.#textSizeRem}rem` } : undefined,
-                },
-                m(
-                  '.row.p-4',
-                  m('.col-10', m(LanguageSwitch, { class: 'ms-3' })),
-                  m('.col-2.text-end', this.#textSizes()),
-                ),
-                // on a phone the greeting is not shown, and the banner stands in the card
-                banner
+                '.mx-0.mx-md-4',
+                // a project's banner in the greeting's place; nothing while it is asked for,
+                // so that the greeting does not show and go
+                banner || asking
                   ? m(
-                      '.row.d-md-none.mb-3',
+                      '.row.d-none.d-md-block',
                       m(
-                        '.col.text-center',
-                        m('img.img-fluid.ms-1.me-1.col-10.col-sm-10.rounded-20', {
-                          src: banner,
-                          alt: 'project banner',
-                        }),
+                        '.col',
+                        banner
+                          ? m('img.img-fluid.rounded-like-card', {
+                              src: banner,
+                              alt: 'project banner',
+                            })
+                          : undefined,
                       ),
                     )
-                  : undefined,
-                m('.card-body', { class: classes.cardBody }, children),
+                  : this.#greeting(),
+                m(
+                  '.card.auth-card.border-0.gradido-custom-background.page-font-size',
+                  {
+                    class: `${classes.authCard} ${classes.pageFontSize}`,
+                    style: this.#textSizeRem ? { fontSize: `${this.#textSizeRem}rem` } : undefined,
+                  },
+                  m(
+                    '.row.p-4',
+                    m('.col-10', m(LanguageSwitch, { class: 'ms-3' })),
+                    m('.col-2.text-end', this.#textSizes()),
+                  ),
+                  // on a phone the greeting is not shown, and the banner stands in the card
+                  banner
+                    ? m(
+                        '.row.d-md-none.mb-3',
+                        m(
+                          '.col.text-center',
+                          m('img.img-fluid.ms-1.me-1.col-10.col-sm-10.rounded-20', {
+                            src: banner,
+                            alt: 'project banner',
+                          }),
+                        ),
+                      )
+                    : undefined,
+                  m('.card-body', { class: classes.cardBody }, children),
+                ),
               ),
+              this.#footer(),
             ),
-            this.#footer(),
           ),
         ),
       ),

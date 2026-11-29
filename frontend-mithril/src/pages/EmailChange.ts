@@ -6,14 +6,17 @@ import { confirmEmailChange, revokeEmailChange } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
 
+export type EmailChangeAttrs = {
+  changeCode: string
+  revoking?: boolean
+}
+
 /**
  * The two links of a change of address: the new address confirms it
  * (`/email-change/<code>`), the old one takes it back (`/email-change/revoke/<code>`).
  */
-export class EmailChange implements m.ClassComponent {
-  view() {
-    const changeCode: unknown = m.route.param('changeCode')
-    const revoking = m.route.get().startsWith('/email-change/revoke/')
+export class EmailChange implements m.ClassComponent<EmailChangeAttrs> {
+  view({ attrs: { changeCode, revoking } }: m.CVnode<EmailChangeAttrs>) {
     return m(MailLinkAction, {
       name: 'email-change',
       ...(revoking

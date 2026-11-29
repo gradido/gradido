@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { updateLanguageSchema } from '@/data/Account.schema'
+import { updateUserInfosSchema } from '@/data/Account.schema'
 import type { Member } from '@/data/Member.schema'
 import { updateLanguage } from '@/graphql/account'
 import { request } from '@/graphql/client'
@@ -18,6 +18,6 @@ export async function signInAs(member: Member) {
   const shown = await setLocale(session.state.language ?? member.language)
   if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
     // not said where it fails: the language shown is the chosen one all the same
-    await request(updateLanguage, { locale: preLoginLanguage }, updateLanguageSchema)
+    await request(updateLanguage, { locale: preLoginLanguage }, updateUserInfosSchema)
   }
 }

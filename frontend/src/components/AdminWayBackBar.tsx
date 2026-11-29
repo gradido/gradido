@@ -26,7 +26,9 @@ export const AdminWayBackBar = defineComponent({
     // may have changed: session storage itself tells nobody.
     const back = ref<string | null>(null)
     const readBack = () => {
-      back.value = store.token ? wayBackFor(store.gradidoID) : null
+      // only a moderator came from the admin interface: a link with `?admin=` offers nobody else
+      // a way there, which would hand their token to it
+      back.value = store.token && store.role ? wayBackFor(store.gradidoID) : null
     }
 
     // The admin page comes with the first page of the visit; the conversation drops it from its

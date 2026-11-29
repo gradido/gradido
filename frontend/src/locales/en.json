@@ -1882,5 +1882,9 @@
   "via_card": "via Card",
   "via_greeting": "via a greeting",
   "via_link": "via Link",
+  "wait": {
+    "failed": "This could not be loaded just now.",
+    "retry": "Try again"
+  },
   "welcome": "Welcome to the community"
 }
