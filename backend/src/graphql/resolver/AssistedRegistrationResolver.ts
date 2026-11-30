@@ -144,16 +144,26 @@ export class AssistedRegistrationResolver {
       )
     }
     const emailVerificationCode: bigint = random(64)
-    // `updated_at` is set by the column's ON UPDATE - the code always changes here.
+    const updatedAt = new Date()
+    const emailResendCount = contact.emailResendCount + 1
+    // "Forgot password" may have flipped the row to RESET_PASSWORD (it reuses the same
+    // code column). The confirm-only path answers to REGISTER rows, so the resend puts
+    // the type back — the youngest mail is the one that counts, as everywhere here.
+    const emailOptInTypeId = OptInType.EMAIL_OPT_IN_REGISTER
     await dbUserContactUpdate(contact.id, {
-      emailResendCount: contact.emailResendCount + 1,
+      emailResendCount,
       emailVerificationCode,
-      // "Forgot password" may have flipped the row to RESET_PASSWORD (it reuses the same
-      // code column). The confirm-only path answers to REGISTER rows, so the resend puts
-      // the type back — the youngest mail is the one that counts, as everywhere here.
-      emailOptInTypeId: OptInType.EMAIL_OPT_IN_REGISTER,
+      emailOptInTypeId,
+      updatedAt,
     }).catch((error) => {
       throw new LogError('Error saving userContact', error)
+    })
+    // Keep the request's copy in step with the row, without reading it back.
+    Object.assign(contact, {
+      updatedAt,
+      emailResendCount,
+      emailVerificationCode: emailVerificationCode.toString(),
+      emailOptInTypeId,
     })
 
     const confirmLink = `${CONFIG.EMAIL_LINK_CONFIRM_EMAIL}${emailVerificationCode}`

@@ -808,11 +808,20 @@ export class EmailChangeResolver {
     }
 
     const emailVerificationCode: bigint = random(64)
-    // `updated_at` is set by the column's ON UPDATE - the address always changes here.
+    const updatedAt = new Date()
+    const emailOptInTypeId = OptInType.EMAIL_OPT_IN_REGISTER
     await dbUserContactUpdate(user.emailContact.id, {
       email,
       emailVerificationCode,
-      emailOptInTypeId: OptInType.EMAIL_OPT_IN_REGISTER,
+      emailOptInTypeId,
+      updatedAt,
+    })
+    // Keep the request's copy in step with the row, without reading it back.
+    Object.assign(user.emailContact, {
+      email,
+      emailVerificationCode: emailVerificationCode.toString(),
+      emailOptInTypeId,
+      updatedAt,
     })
 
     await sendAccountActivationEmail({
