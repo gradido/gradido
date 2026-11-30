@@ -419,8 +419,11 @@ describe('setHandledGroups', () => {
   // MG5: a moderator who sees every group switches a column off for themself as an administrator
   // does -- moderators take turns (Bernd, 25.11.2026)
   describe('of a moderator who sees every group', () => {
-    const scopeOfBibi = (scope: string[] | null) =>
-      dbUpdateUserRoleVisibleCreationGroups(bibi.id, scope && JSON.stringify(scope))
+    const scopeOfBibi = async (scope: string[] | null) =>
+      dbUpdateUserRoleVisibleCreationGroups(
+        (await dbSelectUserRole(bibi.id))!.id,
+        scope && JSON.stringify(scope),
+      )
 
     beforeAll(async () => {
       await scopeOfBibi(null)

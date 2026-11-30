@@ -81,7 +81,7 @@ const loginAs = async (email: string): Promise<void> => {
   expect(errors).toBeUndefined()
 }
 
-const setRole = (userId: number, role: RoleNames): Promise<void> => dbUpsertUserRole(userId, role)
+const setRole = (userId: number, role: RoleNames): Promise<number> => dbUpsertUserRole(userId, role)
 
 beforeAll(async () => {
   const testEnv = await testEnvironment(originalGetLogger('apollo'))

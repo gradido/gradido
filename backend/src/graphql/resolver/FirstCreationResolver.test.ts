@@ -13,6 +13,7 @@ import {
   User as DbUser,
   UserContact as DbUserContact,
   dbInsertEvent,
+  dbSelectUserRole,
   dbUpdateUserRoleVisibleCreationGroups,
   EventInsert,
   EventType,
@@ -253,15 +254,16 @@ describe('FirstCreationResolver', () => {
       expect(member.errors).toEqual([
         new GraphQLError('FIRST_CREATION_SIGNER_UNAVAILABLE: NOT_MODERATION'),
       ])
+      const bobRole = await dbSelectUserRole(bob.id)
       expect(
-        await dbUpdateUserRoleVisibleCreationGroups(bob.id, JSON.stringify(['feuerwehr'])),
+        await dbUpdateUserRoleVisibleCreationGroups(bobRole!.id, JSON.stringify(['feuerwehr'])),
       ).toEqual({ success: true })
       const scoped = await mutate({
         mutation: setFirstCreationSigner,
         variables: { userId: bob.id },
       })
       expect(scoped.errors).toEqual([new GraphQLError('FIRST_CREATION_SIGNER_UNAVAILABLE: SCOPED')])
-      await dbUpdateUserRoleVisibleCreationGroups(bob.id, null)
+      await dbUpdateUserRoleVisibleCreationGroups(bobRole!.id, null)
       expect(
         await mutate({ mutation: setFirstCreationSigner, variables: { userId: 424242 } }),
       ).toEqual(

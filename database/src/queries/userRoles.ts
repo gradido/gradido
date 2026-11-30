@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, like } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, like, sql } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { VoidResult } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
@@ -85,13 +85,22 @@ export async function dbSelectRoleHoldersWithContact(): Promise<RoleHolderWithCo
  * No affectedRows check, for the reason dbUpsertUserAvatar gives: INSERT .. ON DUPLICATE
  * KEY UPDATE answers 1, 2 or 0 depending on what was there, so the count cannot tell
  * success from failure. A real failure throws.
+ *
+ * Answers the id of the row. `id = LAST_INSERT_ID(id)` makes insertId carry the existing row's id
+ * on an update too; without it, an update that changes no value answers 0.
  */
-export async function dbUpsertUserRole(userId: number, role: string): Promise<number> {
-  const rows = await drizzleDb()
+export async function dbUpsertUserRole(
+  userId: number,
+  role: string,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<number> {
+  const [result] = await tx
     .insert(userRolesTable)
     .values({ userId, role })
-    .onDuplicateKeyUpdate({ set: { role, updatedAt: new Date() } })
-  return rows[0].insertId ?? 0
+    .onDuplicateKeyUpdate({
+      set: { id: sql`LAST_INSERT_ID(${userRolesTable.id})`, role, updatedAt: new Date() },
+    })
+  return result.insertId
 }
 
 /**

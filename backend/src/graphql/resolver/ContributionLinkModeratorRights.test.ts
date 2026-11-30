@@ -56,7 +56,7 @@ const loginAs = async (email: string): Promise<void> => {
   await mutate({ mutation: login, variables: { email, password: 'Aa12345_' } })
 }
 
-const setRole = (userId: number, role: RoleNames): Promise<void> => dbUpsertUserRole(userId, role)
+const setRole = (userId: number, role: RoleNames): Promise<number> => dbUpsertUserRole(userId, role)
 
 const unauthorized = expect.objectContaining({
   errors: [new GraphQLError('401 Unauthorized')],

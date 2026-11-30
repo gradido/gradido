@@ -210,6 +210,6 @@ export const saveModeratorScope = async (userId: number, scope: string[]): Promi
     }
   } else {
     throw new LogError('User has no role to scope', userId)
-  }  
+  }
   return stored
 }

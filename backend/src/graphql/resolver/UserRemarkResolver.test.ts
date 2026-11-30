@@ -53,7 +53,7 @@ const loginAs = async (email: string): Promise<void> => {
   expect(errors).toBeUndefined()
 }
 
-const setRole = (userId: number, role: RoleNames): Promise<void> => dbUpsertUserRole(userId, role)
+const setRole = (userId: number, role: RoleNames): Promise<number> => dbUpsertUserRole(userId, role)
 
 const write = (userId: number, remark: string): Promise<any> =>
   mutate({ mutation: setUserRemark, variables: { userId, remark } })
