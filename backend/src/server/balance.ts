@@ -16,8 +16,10 @@ import { roleOfHolder } from '@/auth/ROLES'
  * The two restrictions isAuthorized adds (unconfirmed address, project account) do not cover
  * BALANCE, so neither the address nor the account is loaded here.
  *
- * The member with their role, then currentBalance (core): in one read-only transaction, so all
- * of it reads the same state of the data and shares one connection.
+ * The member with their role, then currentBalance (core): in one transaction, so all of it
+ * reads the same state of the data on one connection. Plain `begin`: a transaction config costs
+ * a round trip of its own (`set transaction ...`), and MariaDB's default is repeatable read
+ * anyway.
  */
 export const balanceRoutes = new Elysia().get(
   '/api/balance',
@@ -27,21 +29,18 @@ export const balanceRoutes = new Elysia().get(
     if (!gradidoId) {
       return status(401, 'Unauthorized')
     }
-    const balance = await drizzleDb().transaction(
-      async (tx) => {
-        const user = await dbFindUserRoleByGradidoId(gradidoId, tx)
-        if (
-          !user ||
-          !roleOfHolder({ role: user.role, supportDuty: user.supportDuty ?? false }).hasRight(
-            RIGHTS.BALANCE,
-          )
-        ) {
-          return null
-        }
-        return currentBalance(user.id, new Date(), tx)
-      },
-      { isolationLevel: 'repeatable read', accessMode: 'read only' },
-    )
+    const balance = await drizzleDb().transaction(async (tx) => {
+      const user = await dbFindUserRoleByGradidoId(gradidoId, tx)
+      if (
+        !user ||
+        !roleOfHolder({ role: user.role, supportDuty: user.supportDuty ?? false }).hasRight(
+          RIGHTS.BALANCE,
+        )
+      ) {
+        return null
+      }
+      return currentBalance(user.id, new Date(), tx)
+    })
     if (!balance) {
       return status(401, 'Unauthorized')
     }
