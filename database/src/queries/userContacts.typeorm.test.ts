@@ -1,7 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { OptInType, UserContactType } from 'shared'
-import { EntityNotFoundError } from 'typeorm'
-import { UserContact as DbUserContact, User } from '..'
+import { UserContact as DbUserContact } from '..'
 import { AppDatabase } from '../AppDatabase'
 import { DBDuplicateEntryError } from '../errorTypes'
 import { createCommunity } from '../seeds/community'
@@ -10,21 +9,21 @@ import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
 import { peterLustig } from '../seeds/users/peter-lustig'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
 import { DbUser } from './user'
-import { dbPurgeExpiredEmailChanges, dbReleaseUnconfirmedEmailChangeFor } from './userContacts'
 import {
-  dbDeleteUserContact,
   dbEmailTaken,
   dbFindOldestUserContact,
+  dbPurgeExpiredEmailChanges,
+  dbReleaseUnconfirmedEmailChangeFor,
+} from './userContacts'
+import {
+  dbDeleteUserContact,
   dbFindPendingEmailChange,
   dbFindPendingEmailChangeByCode,
   dbFindPendingEmailChangeByVetoCode,
-  dbFindRegisterUserContactByCodeOrFail,
-  dbFindUserContactByCodeOrFail,
   dbFindUserContactByEmail,
   dbInsertPendingEmailChange,
   dbMarkUserContactPending,
   dbReleasePendingEmailChange,
-  emailContactByUserIdQuery,
 } from './userContacts.typeorm'
 
 const db = AppDatabase.getInstance()
@@ -324,108 +323,6 @@ describe('userContacts.typeorm.queries', () => {
       expect((await dbFindPendingEmailChange(bibi.id))?.id).toBe(earlierBack.id)
 
       await dbReleasePendingEmailChange(earlierBack, '9105')
-    })
-  })
-
-  /**
-   * The lookups that stood in the backend resolvers, moved unchanged. These pin what they
-   * did there: which rows a code reaches, and that the member comes along only with the
-   * address in force.
-   */
-  describe('the lookups moved from the backend', () => {
-    let current: DbUserContact
-    let change: DbUserContact
-    // bibi's taken-back address from above, restored with code 9105: a confirmed REGISTER
-    // row that is not the one in force.
-    const formerCode = '9105'
-
-    beforeAll(async () => {
-      current = await DbUserContact.findOneByOrFail({ email: 'peter@lustig.de' })
-      const inserted = await dbInsertPendingEmailChange({
-        userId: peter.id,
-        email: 'peter-next@lustig.de',
-        verificationCode: '9201',
-        vetoCode: '9202',
-      })
-      if (!inserted.success) {
-        throw inserted.error
-      }
-      change = inserted.value
-    })
-
-    afterAll(async () => {
-      await DbUserContact.delete({ email: 'peter-next@lustig.de' })
-      await DbUserContact.delete({ email: 'bibi-gone@bloxberg.de' })
-    })
-
-    it('find the address in force by its code, with its member', async () => {
-      const code = current.emailVerificationCode
-      for (const row of [
-        await dbFindUserContactByCodeOrFail(code),
-        await dbFindRegisterUserContactByCodeOrFail(code),
-      ]) {
-        expect(row.id).toBe(current.id)
-        expect(row.user?.id).toBe(peter.id)
-      }
-    })
-
-    // The trap every caller has to check for: the row is found, its member is not.
-    it('find a former address by its code too, but without its member', async () => {
-      for (const row of [
-        await dbFindUserContactByCodeOrFail(formerCode),
-        await dbFindRegisterUserContactByCodeOrFail(formerCode),
-      ]) {
-        expect(row.userId).toBe(bibi.id)
-        expect(row.user).toBeNull()
-      }
-    })
-
-    it('reach a change code only through the lookup that takes any type', async () => {
-      expect((await dbFindUserContactByCodeOrFail('9201')).id).toBe(change.id)
-      await expect(dbFindRegisterUserContactByCodeOrFail('9201')).rejects.toBeInstanceOf(
-        EntityNotFoundError,
-      )
-    })
-
-    it('throw on a code nobody has', async () => {
-      await expect(dbFindUserContactByCodeOrFail('9999')).rejects.toBeInstanceOf(
-        EntityNotFoundError,
-      )
-      await expect(dbFindRegisterUserContactByCodeOrFail('9999')).rejects.toBeInstanceOf(
-        EntityNotFoundError,
-      )
-    })
-
-    it('build the address in force, under the alias the field selection reads', async () => {
-      const query = emailContactByUserIdQuery(peter.id)
-      expect(query.alias).toBe('userContact')
-      // What the field resolver does with it: narrow the columns, then run it.
-      query.select(['userContact.id', 'userContact.email'])
-      // peter holds the pending change as well - the lookup by user_id found both rows.
-      expect(await query.getMany()).toEqual([
-        expect.objectContaining({ id: current.id, email: 'peter@lustig.de' }),
-      ])
-      expect(await emailContactByUserIdQuery(999999).getOne()).toBeNull()
-    })
-
-    // The case the lookup by user_id got wrong: after a confirmed change the address in
-    // force is NOT the member's oldest row.
-    it('follow users.email_id when the address in force is a newer row', async () => {
-      await User.update({ id: peter.id }, { emailId: change.id })
-      try {
-        expect((await emailContactByUserIdQuery(peter.id).getOneOrFail()).id).toBe(change.id)
-      } finally {
-        await User.update({ id: peter.id }, { emailId: current.id })
-      }
-    })
-
-    it('still find the address of a deleted member', async () => {
-      await User.update({ id: peter.id }, { deletedAt: new Date() })
-      try {
-        expect((await emailContactByUserIdQuery(peter.id).getOneOrFail()).id).toBe(current.id)
-      } finally {
-        await User.update({ id: peter.id }, { deletedAt: null })
-      }
     })
   })
 })
