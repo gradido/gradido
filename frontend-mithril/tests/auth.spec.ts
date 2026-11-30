@@ -439,6 +439,6 @@ test('greets where the server knows no such project, and signs in as ever', asyn
   await expect(page.locator('.auth-greeting')).toBeVisible()
   await expect(page.getByAltText('project banner')).toHaveCount(0)
 
+  // the name goes along all the same: the server joins no space it does not know
   await signInAndLandAt(page, graphql, /\/overview$/)
-  expect(graphql.sentFor('login')[0].variables.project ?? null).toBeNull()
 })

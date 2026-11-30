@@ -25,14 +25,11 @@ const sessionStateSchema = v.fallback(
   v.object({
     member: v.fallback(v.nullable(memberSchema), null),
     language: v.fallback(v.nullable(v.string()), null),
-    // The page asked for while nobody was signed in, with its query and hash: where the sign-in
-    // goes on to. A sign-out puts the overview back.
-    redirectPath: v.fallback(v.string(), '/overview'),
     // A language chosen while nobody was signed in: the next sign-in keeps it, and saves it
     // to the account, instead of taking the account's.
     preLoginLanguage: v.fallback(v.nullable(v.string()), null),
   }),
-  { member: null, language: null, redirectPath: '/overview', preLoginLanguage: null },
+  { member: null, language: null, preLoginLanguage: null },
 )
 
 // What the wallet reads out of the token's middle part; `exp` and `iat` in seconds.
@@ -169,13 +166,24 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * none, the way goes on to that page all the same: one for members asks for the sign-in and
    * goes on there after it, as any link into the wallet does.
    */
-  async loginFromAdmin({ token, redirect }: { token?: string; redirect?: string }) {
+  async loginFromAdmin({ token }: { token?: string }) {
     if (!isAdminShareOrigin && token) {
       this.updateToken(token)
     }
     if (this.#authToken.state) {
-      await request(verifyLogin, {}, verifyLoginSchema)
-      const redirectParseResult = v.safeParse(ownPathSchema, redirect)
+      const answer = await request(verifyLogin, {}, verifyLoginSchema)
+      // the server names the member: signed in. Else the page asked for decides: one for
+      // members asks for the sign-in (routes.ts, `authGuard`) and goes on there after it.
+      if (answer.success) {
+        await this.login(answer.value.verifyLogin)
+      }
+      // From the address itself, not Mithril's `redirect`: Mithril decodes a query twice, and the
+      // page to go on to has a query of its own (`%2520` came back as a space, no own path).
+      // TODO: Use Mithril route
+      const redirectParseResult = v.safeParse(
+        ownPathSchema,
+        new URLSearchParams(location.search).get('redirect'),
+      )
       if (redirectParseResult.success) {
         m.route.set(redirectParseResult.output, null, { replace: true })
       } else {

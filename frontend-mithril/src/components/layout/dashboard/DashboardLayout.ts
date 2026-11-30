@@ -45,7 +45,10 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
     // a page that needs the room: without navbar and heading, everywhere or on a phone only
     // (`d-lg-flex`: what it lands on are rows)
     const chrome = bare === true ? 'd-none' : bare === 'phone' ? 'd-none d-lg-flex' : ''
+    // TODO: instable, find a more elegant solution
     const section = m.route.get().split(/[/?#]/)[1]
+    // on change, update also array in BalanceCards
+    // TODO: find a better place
     const carded = ['overview', 'send', 'transactions', 'gdt'].includes(section)
     return m(
       App,

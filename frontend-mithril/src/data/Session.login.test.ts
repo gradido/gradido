@@ -34,16 +34,11 @@ describe('session.login', () => {
     expect(request).not.toHaveBeenCalled()
   })
 
-  it('keeps the member and the page to go on to, and takes the language of the account', async () => {
-    session.set({
-      member: null,
-      language: 'en',
-      redirectPath: '/send?art=email',
-      preLoginLanguage: null,
-    })
+  it('keeps the member, and takes the language of the account', async () => {
+    session.set({ member: null, language: 'en', preLoginLanguage: null })
     await session.login(member(BIBI))
     expect(session.state.member?.gradidoID).toBe(BIBI)
-    expect(session.state).toMatchObject({ language: 'de', redirectPath: '/send?art=email' })
+    expect(session.state.language).toBe('de')
   })
 
   it('keeps a language chosen before it, once', async () => {

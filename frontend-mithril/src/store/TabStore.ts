@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { ownPathSchema } from '@/data/Path.schema'
 
 /** What `TabStore.set` did. */
 export enum TabStoreResult {
@@ -53,3 +54,9 @@ export class TabStore<const TSchema extends v.GenericSchema> {
     }
   }
 }
+
+/**
+ * The page for members this tab asked for without a session, with query and hash: where the next
+ * sign-in in this tab goes on to. The tab's own: a sign-in in another tab goes to the overview.
+ */
+export const redirectPath = new TabStore('gradido-redirect-path', ownPathSchema)

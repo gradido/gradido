@@ -18,6 +18,7 @@ import { request } from '@/graphql/client'
 import { login as loginDocument } from '@/graphql/member'
 import { t } from '@/i18n'
 import { projectBranding } from '@/store/Resource'
+import { redirectPath } from '@/store/TabStore'
 
 // ⛔ One half of a contract with the backend, which cannot be imported here: what `login`
 // (UserResolver) throws for an account that cannot sign in yet. Held on this side by
@@ -39,9 +40,11 @@ export class Login implements m.ClassComponent<LoginAttrs> {
 
   async #signIn(email: string, password: string, attrs: LoginAttrs) {
     const { project } = attrs
+    const isValidProject =
+      project !== undefined && projectBranding.value?.projectBrandingBanner !== null
     const answer = await request(
       loginDocument,
-      { email, password, project },
+      { email, password, project: isValidProject ? project : undefined },
       v.object({ login: memberSchema }),
       { anonymous: true },
     )
@@ -64,10 +67,10 @@ export class Login implements m.ClassComponent<LoginAttrs> {
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur()
     }
-    // The way back is taken once: left in place, the next sign-in on this device would lead
-    // to the same address again.
-    const back = session.state.redirectPath
-    session.set({ ...session.state, redirectPath: '/overview' })
+    // The way back is taken once: left in place, the next sign-in in this tab would lead to the
+    // same address again.
+    const back = redirectPath.state ?? '/overview'
+    redirectPath.set(null)
     if (project && projectBranding.value) {
       const forwardHumhubLink = await request(
         authenticateHumhubAutoLogin,

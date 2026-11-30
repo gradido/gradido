@@ -53,7 +53,6 @@ describe('the session', () => {
     expect(JSON.parse(keptAtStart ?? '')).toEqual({
       member: null,
       language: 'de',
-      redirectPath: '/overview',
       preLoginLanguage: null,
     })
     expect(openedAtStart).toEqual([['/login']])
@@ -61,7 +60,7 @@ describe('the session', () => {
 
   it('logout tells the server, removes the token and the member, keeps the language, and opens the sign-in', async () => {
     signIn()
-    session.set({ ...session.state, language: 'de', redirectPath: '/send' })
+    session.set({ ...session.state, language: 'de' })
     await session.logout()
     expect(request).toHaveBeenCalledTimes(1)
     expect(session.token).toBeUndefined()
@@ -69,7 +68,6 @@ describe('the session', () => {
     expect(JSON.parse(localStorage.getItem(STATE_KEY) ?? '')).toEqual({
       member: null,
       language: 'de',
-      redirectPath: '/overview',
       preLoginLanguage: null,
     })
     expect(location.assign).toHaveBeenCalledWith('/login')

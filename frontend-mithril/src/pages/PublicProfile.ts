@@ -1,4 +1,3 @@
-// AI-GENERATED — not an architecture reference
 import CONFIG from '@frontend/config'
 import m from 'mithril'
 import { aliasSchema, uuidv4Schema } from 'shared/browser'
@@ -10,6 +9,7 @@ import classes from './PublicProfile.module.css'
 
 export type PublicProfileAttrs = {
   identifier: string
+  guarantor?: string // guarantor code, exist in QR-Code assisted registration
 }
 
 /**
@@ -18,10 +18,20 @@ export type PublicProfileAttrs = {
  * such a member is not told to somebody not signed in.
  */
 export class PublicProfile implements m.ClassComponent<PublicProfileAttrs> {
-  view({ attrs: { identifier } }: m.CVnode<PublicProfileAttrs>) {
+  // both where both are there: the member's card carries its name and the guarantor code
+  #getRegisterParams({ identifier, guarantor }: PublicProfileAttrs, isAlias: boolean) {
+    return {
+      ...(isAlias ? { referrer: identifier } : {}),
+      ...(guarantor ? { guarantor } : {}),
+    }
+  }
+
+  view({ attrs }: m.CVnode<PublicProfileAttrs>) {
     // The member learns who arrived through their address: only where it names them by a
     // user name, which the registration takes along.
+    const { identifier } = attrs
     const isAlias = v.is(aliasSchema, identifier)
+
     return m(
       '.public-profile.text-center',
       m(AuthTriads),
@@ -43,11 +53,7 @@ export class PublicProfile implements m.ClassComponent<PublicProfileAttrs> {
           m.route.Link,
           {
             class: 'btn btn-gradido fs-7 profile-action',
-            href: '/send',
-            params: {
-              communityIdentifier: CONFIG.COMMUNITY_NAME,
-              userIdentifier: identifier,
-            },
+            href: `/send/${encodeURIComponent(CONFIG.COMMUNITY_NAME)}/${encodeURIComponent(identifier)}`,
             'data-test': 'public-profile-send',
           },
           t('public-profile.send'),
@@ -57,7 +63,7 @@ export class PublicProfile implements m.ClassComponent<PublicProfileAttrs> {
           {
             class: 'btn btn-gradido fs-7 profile-action',
             href: '/register',
-            params: isAlias ? { referrer: identifier } : {},
+            params: this.#getRegisterParams(attrs, isAlias),
             'data-test': 'public-profile-register',
           },
           t('public-profile.join'),

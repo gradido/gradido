@@ -101,7 +101,7 @@ export class AuthLayout implements m.ClassComponent {
     const logo = theme.dark ? '/img/brand/gradido-logo-white.png' : '/img/brand/gradido-logo.png'
     // A guarantor code in a Gradido address (`/u/<name>?guarantor=`) names nobody by itself:
     // the name goes along, as the page's own button sends it.
-    const { alias, guarantor, referrer } = m.route.param()
+    const { identifier: alias, guarantor, referrer } = m.route.param()
     const guarantorReferrer: Record<string, string> =
       typeof guarantor === 'string' && typeof alias === 'string'
         ? { referrer: typeof referrer === 'string' ? referrer : alias }

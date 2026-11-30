@@ -26,10 +26,6 @@ type CardAttrs = {
 
 /** One account, GDD or GDT, with the eye that hides its amount (on this device and the next). */
 class AmountCard implements m.ClassComponent<CardAttrs> {
-  async oninit() {
-    await balance.ensureLoaded()
-  }
-
   async #toggle(field: 'hideAmountGDD' | 'hideAmountGDT', hidden: boolean) {
     const answer = await request(hideAmount, { [field]: hidden }, updateUserInfosSchema)
     if (!answer.success) {
@@ -60,7 +56,6 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
     const field = currency === 'GDD' ? 'hideAmountGDD' : 'hideAmountGDT'
     const hidden = session.state.member?.[field] === true
 
-    balance.ensureLoaded(1000).then(() => m.redraw())
     return m(
       currency === 'GDD' ? '.gdd-amount.translucent-color-opacity' : '.gdt-amount.mt-3.mt-lg-0',
       m(
@@ -167,6 +162,32 @@ const card = (attrs: CardAttrs, to?: string) =>
  * in full colour, the other dimmed and a link to its page. Nothing over any other page.
  */
 export class BalanceCards implements m.ClassComponent<{ section: string }> {
+  // the section the balance was last asked for: asked once per page opened, not per redraw --
+  // the session's countdown redraws every second, and a failed answer is asked again at once
+  #askedFor?: string
+
+  #keepBalanceUpToDate({ attrs: { section } }: m.Vnode<{ section: string }>) {
+    if (section === this.#askedFor) {
+      return
+    }
+    this.#askedFor = section
+    // no cards over the other pages: nothing to ask for
+    if (!['overview', 'send', 'transactions', 'gdt'].includes(section)) {
+      return
+    }
+    // Where a member checks the balance it is asked anew: a payment made elsewhere (a till,
+    // another device) says nothing to this wallet. Elsewhere one of some minutes ago will do.
+    balance.ensureLoaded(section === 'overview' || section === 'transactions' ? 0 : undefined)
+  }
+
+  oninit(vnode: m.Vnode<{ section: string }>) {
+    this.#keepBalanceUpToDate(vnode)
+  }
+
+  onupdate(vnode: m.VnodeDOM<{ section: string }>) {
+    this.#keepBalanceUpToDate(vnode)
+  }
+
   view({ attrs: { section } }: m.Vnode<{ section: string }>) {
     if (section === 'overview') {
       return m(

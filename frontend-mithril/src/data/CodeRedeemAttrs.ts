@@ -5,9 +5,7 @@ export class CodeRedeemAttrs {
 
 export function redeemLinkParams(attrs: CodeRedeemAttrs) {
   if (attrs.code && attrs.codeCommunityUuid) {
-    return { code: attrs.code, codeCommunityUuid: attrs.codeCommunityUuid }
-  } else if (attrs.code) {
-    return { code: attrs.code }
+    return { codeCommunityUuid: attrs.codeCommunityUuid }
   }
   return {}
 }

@@ -177,7 +177,8 @@ describe('request', () => {
       const answered = request(balance, {}, balanceSchema)
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] }, 'a-token')
       expect((await answered).success).toBe(false)
-      await serverSignsOut()
+      // the server is not asked again: it would answer with the same
+      expect(asked).toHaveLength(1)
       expect(session.token).toBeUndefined()
       expect(session.state.member).toBeNull()
       expect(location.assign).toHaveBeenCalledWith('/login')
@@ -197,7 +198,6 @@ describe('request', () => {
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] })
       expect((await answered).success).toBe(false)
       kept.mockRestore()
-      await serverSignsOut()
       expect(session.token).toBeUndefined()
       expect(location.assign).toHaveBeenCalledWith('/login')
       expect(said).toHaveBeenCalledTimes(1)

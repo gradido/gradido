@@ -12,6 +12,7 @@ import { MatchingInfo } from '@/pages/MatchingInfo'
 import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
 import { SupportInfo } from '@/pages/SupportInfo'
+import { redirectPath } from '@/store/TabStore'
 import { toastError } from './components/ui/Toasts'
 import { queryOptInSchema } from './data/Account.schema'
 import { FORGOT_PASSWORD_LINK } from './data/const'
@@ -51,11 +52,13 @@ function redirect(address: string) {
   m.route.set(address, null, { replace: true })
 }
 
-async function authGuard(_: Object, requestedPath: string) {
+async function authGuard() {
   if (!session.isLoggedIn()) {
+    // The sign-in goes on to the page asked for, with query and hash. From the address, not
+    // Mithril's `requestedPath`: that is decoded, and a space is no part of a path.
+    redirectPath.set(location.pathname + location.search + location.hash)
     // cleanup and redirect to login
     await session.logout()
-    return m.route.SKIP
   }
 }
 
@@ -64,10 +67,10 @@ type TabAttrs = {
 }
 
 const contributionsResolver: m.RouteResolver<TabAttrs> = {
-  onmatch: async (args, requestedPath) => {
-    await authGuard(args, requestedPath)
+  onmatch: async () => {
+    await authGuard()
     // A project account does not create.
-    if (!session.state.member?.creationAllowed === false) {
+    if (session.state.member?.creationAllowed === false) {
       m.route.set('/overview')
     }
   },
