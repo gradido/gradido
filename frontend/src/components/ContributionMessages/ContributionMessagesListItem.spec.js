@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { mount } from '@vue/test-utils'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { ContributionMessagesListItem } from './ContributionMessagesListItem'
@@ -35,6 +38,13 @@ vi.mock('vue-i18n', () => ({
 // column's spec does it.
 vi.mock('@/i18n', () => ({
   default: { global: { t: (key, values) => (values ? `${key} ${JSON.stringify(values)}` : key) } },
+}))
+
+const mockPush = vi.fn()
+
+vi.mock('vue-router', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useRouter: () => ({ push: mockPush }),
 }))
 
 vi.mock('vue-avatar', () => ({
@@ -397,6 +407,126 @@ describe('ContributionMessagesListItem', () => {
       expect(avatar.props('initials')).toBe('MO')
       expect(avatar.props('colorIndex')).toBe(4)
       expect(avatar.props('zoomable')).toBeFalsy()
+    })
+  })
+
+  /**
+   * "Im Moderatoren-Chat soll direkt oben neben dem Moderator auch ein Button kommen: ‚Gradido
+   * senden', also derselbe Button, der auch an anderen Stellen erscheint, der goldene Button. Der
+   * soll dann führen zum Senderformular." (Bernd, 30.11.2026)
+   */
+  describe('"Gradido senden" beside the moderator', () => {
+    const fromElfi = {
+      id: 7,
+      type: 'DIALOG',
+      createdAt: '2026-11-30T09:00:00.000Z',
+      message: 'Lieber Bernd, von Herzen danke',
+      userAlias: 'Elfi',
+      userAvatarColorIndex: 2,
+      userGradidoID: 'g-elfi',
+      userCommunityUuid: 'home-uuid',
+      userAvatarUpdatedAt: null,
+    }
+    const button = (wrapper) => wrapper.find('[data-test="moderator-send"]')
+
+    beforeEach(() => {
+      mockPush.mockClear()
+    })
+
+    // Small and the words alone (Bernd, 30.11.2026, from the mockups: no coin).
+    it('stands in the name line, after "Moderator", with the words alone', () => {
+      const wrapper = createWrapper({ message: fromElfi })
+      const label = wrapper.find('[data-test="moderator"]').element
+
+      expect(button(wrapper).exists()).toBe(true)
+      expect(wrapper.find('[data-test="username"]').element.closest('div')).toBe(
+        button(wrapper).element.parentElement,
+      )
+      expect(
+        label.compareDocumentPosition(button(wrapper).element) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(button(wrapper).text()).toBe('contacts.sendGradido')
+      expect(button(wrapper).attributes('type')).toBe('button')
+      expect(button(wrapper).find('img').exists()).toBe(false)
+    })
+
+    it('opens the send form with the moderator named', async () => {
+      const wrapper = createWrapper({ message: fromElfi })
+
+      await button(wrapper).trigger('click')
+
+      expect(mockPush).toHaveBeenCalledTimes(1)
+      expect(mockPush).toHaveBeenCalledWith('/send/home-uuid/g-elfi')
+    })
+
+    // A thread can hold several moderators; on the button a screen reader hears whose it is.
+    it("names the moderator to a screen reader on the button, by the name's own element", () => {
+      const wrapper = createWrapper({ message: fromElfi })
+      const id = button(wrapper).attributes('aria-describedby')
+
+      expect(id).toBeTruthy()
+      expect(wrapper.find('[data-test="username"]').attributes('id')).toBe(id)
+      expect(wrapper.find('[data-test="username"]').text()).toBe('Elfi')
+    })
+
+    // Null only for a message whose author row is gone: no button that leads nowhere.
+    it('leaves the button out where the message carries no pair', () => {
+      for (const gone of [{ userGradidoID: null }, { userCommunityUuid: null }]) {
+        const wrapper = createWrapper({ message: { ...fromElfi, ...gone } })
+        expect(wrapper.find('[data-test="moderator"]').exists()).toBe(true)
+        expect(button(wrapper).exists()).toBe(false)
+      }
+    })
+
+    it("stands beside the moderation's words only", () => {
+      expect(button(createWrapper({ message: fromElfi })).exists()).toBe(true)
+      for (const message of [
+        { ...fromElfi, userAlias: 'peterl' },
+        { ...fromElfi, type: 'HISTORY' },
+        { ...fromElfi, type: 'REASSIGNED' },
+      ]) {
+        expect(button(createWrapper({ message })).exists(), message.type).toBe(false)
+      }
+    })
+
+    const here = dirname(fileURLToPath(import.meta.url))
+    const styleOf = (file) =>
+      readFileSync(join(here, file), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    const body = (code, selector) =>
+      code
+        .match(new RegExp(`\\n${selector}\\s*\\{([^}]*)\\}`))?.[1]
+        ?.replace(/\s+/g, ' ')
+        .trim()
+
+    /**
+     * The gold of the chat's send button, read from there, as every gold button of the chat wears
+     * it; white words at 12px, about as high as the name line; and the contact window's focus
+     * ring. Comments stripped first, so the explanation beside a rule cannot stand in for it.
+     */
+    it("wears the chat's gold, small, with the contact window's focus ring, in the stylesheet", () => {
+      const own = styleOf('ContributionMessagesListItem.module.scss')
+      const send = body(own, '\\.moderator-send')
+      const gold = styleOf('../Chat/ChatComposeBar.module.scss').match(
+        /\n\.chat-compose-send\s*\{[^}]*\sbackground:\s*(#[0-9a-f]{6});/i,
+      )?.[1]
+
+      expect(gold, 'the send button lost its gold').toBeDefined()
+      expect(send).toContain(`background: ${gold};`)
+      expect(send).toContain('color: #fff;')
+      expect(send).toContain('font-size: 12px;')
+      expect(body(own, '\\.moderator-send:focus-visible')).toBe(
+        body(styleOf('../Contacts/ContactWindow.module.scss'), '\\.send-btn:focus-visible'),
+      )
+    })
+
+    // Where the name line has no room for it, the button goes under the name; and the date stands
+    // half a line lower (Bernd, 30.11.2026), clear of the button there as well.
+    it('lets the button go under the name, and keeps half a line before the date, in the stylesheet', () => {
+      const head = body(styleOf('ContributionMessagesListItem.module.scss'), '\\.moderator-head')
+
+      expect(head).toMatch(/display:\s*flex;/)
+      expect(head).toMatch(/flex-wrap:\s*wrap;/)
+      expect(head).toMatch(/margin-bottom:\s*0\.75rem;/)
     })
   })
 })
