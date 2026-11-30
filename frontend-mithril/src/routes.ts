@@ -59,6 +59,10 @@ async function authGuard() {
     redirectPath.set(location.pathname + location.search + location.hash)
     // cleanup and redirect to login
     await session.logout()
+    await new Promise(() => {
+      // Never resolved: the wallet loads anew at the sign-in, and the page for members is never
+      // drawn. Resolved, Mithril would draw it once in between, asking the server as nobody.
+    })
   }
 }
 
