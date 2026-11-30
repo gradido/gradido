@@ -1,5 +1,6 @@
 import {
   DbUser,
+  DrizzleTransaction,
   dbFindLastTransactionBalance,
   dbUpsertForeignMemberAvatarDates,
   dbUpsertForeignUser,
@@ -7,6 +8,7 @@ import {
   TransactionLinksSelect,
   User,
 } from 'database'
+import { MySql2Database } from 'drizzle-orm/mysql2'
 import { getLogger } from 'log4js'
 import {
   Decay,
@@ -68,6 +70,31 @@ export async function calculateSenderBalance(
     }
   }
   return { success: true, value: { balance, lastTransactionId: lastTransaction.id, decay } }
+}
+
+/**
+ * The member's balance as the wallet shows it: the last booking decayed up to `time`, less what
+ * their open links hold back, to the cent. 0 without a booking. Pass `tx` to read both on the
+ * same state of the data (one connection: the queries run one after the other).
+ */
+export async function currentBalance(
+  userId: number,
+  time: Date,
+  tx?: DrizzleTransaction | MySql2Database,
+): Promise<GradidoUnit> {
+  const last = await dbFindLastTransactionBalance(userId, tx)
+  if (!last) {
+    return new GradidoUnit(0n)
+  }
+  // TODO: remove after make balance column not null in db
+  if (!last.balance) {
+    throw new Error(`transaction ${last.id} has no balance`)
+  }
+  const { sumHoldAvailableDecayedAmount } = await transactionLinksDecayed(userId, time, tx)
+  return last.balance
+    .calculateDecay(last.balanceDate, time)
+    .balance.subtract(sumHoldAvailableDecayedAmount)
+    .toDecimalPlaces(2)
 }
 
 export async function calculateRecipientBalance(
