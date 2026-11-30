@@ -34,6 +34,7 @@ import {
   dbReleasePendingEmailChange,
   dbSaveUser,
   dbSaveUserContact,
+  dbUserContactUpdate,
   dbUserUpdatePassword,
   EventType,
 } from 'database'
@@ -807,19 +808,20 @@ export class EmailChangeResolver {
       throw new LogError('Email address already in use')
     }
 
-    const contact = user.emailContact
-    contact.email = email
-    contact.emailVerificationCode = random(64).toString()
-    contact.emailOptInTypeId = OptInType.EMAIL_OPT_IN_REGISTER
-    contact.updatedAt = new Date()
-    await dbSaveUserContact(contact)
+    const emailVerificationCode: bigint = random(64)
+    // `updated_at` is set by the column's ON UPDATE - the address always changes here.
+    await dbUserContactUpdate(user.emailContact.id, {
+      email,
+      emailVerificationCode,
+      emailOptInTypeId: OptInType.EMAIL_OPT_IN_REGISTER,
+    })
 
     await sendAccountActivationEmail({
       firstName: user.firstName,
       lastName: user.lastName,
       email,
       language: user.language,
-      activationLink: `${CONFIG.EMAIL_LINK_SETPASSWORD}${contact.emailVerificationCode}`,
+      activationLink: `${CONFIG.EMAIL_LINK_SETPASSWORD}${emailVerificationCode}`,
       timeDurationObject: getTimeDurationObject(CONFIG.EMAIL_CODE_VALID_TIME),
     })
     await dbInsertEvent({

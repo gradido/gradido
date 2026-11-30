@@ -1,16 +1,18 @@
 // AI-GENERATED — not an architecture reference
-import { OptInType } from '@enum/OptInType'
 import { PasswordEncryptionType } from '@enum/PasswordEncryptionType'
 import { sendAssistedRegistrationConfirmEmail } from 'core'
 import {
   dbConfirmRegistrationContact,
-  dbFindRegisterUserContactByCodeOrFail,
+  dbFindUserContactByCodeAndTypes,
   dbInsertEvent,
+  dbUserContactUpdate,
   EventType,
 } from 'database'
 import { getLogger } from 'log4js'
 import random from 'random-bigint'
+import { OptInType, uint64StringSchema } from 'shared'
 import { Arg, Authorized, Ctx, Mutation, Resolver } from 'type-graphql'
+import * as v from 'valibot'
 import { subscribe } from '@/apis/KlicktippController'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
@@ -50,11 +52,18 @@ export class AssistedRegistrationResolver {
   async confirmEmail(@Arg('code') code: string): Promise<boolean> {
     const logger = createLogger('confirmEmail')
     logger.info('confirmEmail...')
-    const userContact = await dbFindRegisterUserContactByCodeOrFail(code).catch(() => {
+    // validate code - before BigInt(), which would throw on it
+    const validCode = v.safeParse(uint64StringSchema, code)
+    const userContact = validCode.success
+      ? await dbFindUserContactByCodeAndTypes(BigInt(validCode.output), [
+          OptInType.EMAIL_OPT_IN_REGISTER,
+        ])
+      : undefined
+    if (!userContact) {
       logger.warn('invalid emailVerificationCode')
       throw new Error('Could not confirm with this code')
-    })
-    // Same trap as in `setPassword`: `UserContact.user` is the inverse of `users.email_id`
+    }
+    // Same trap as in `setPassword`: `userContact.user` is joined over `users.email_id`
     // and is empty for a row that is no longer the member's address. The REGISTER filter
     // above does not catch it - a settled row carries REGISTER again - so the activation
     // link from an address the member has since left would arrive here and be dereferenced.
@@ -92,7 +101,12 @@ export class AssistedRegistrationResolver {
 
     // Sign into Klicktipp — same moment as setPassword does it for the classic path.
     try {
-      await subscribe(userContact.email, user.language, user.firstName, user.lastName)
+      await subscribe(
+        userContact.email,
+        user.language,
+        user.firstName ?? undefined,
+        user.lastName ?? undefined,
+      )
       logger.debug('Success subscribe to klicktipp')
     } catch (e) {
       logger.error('Error subscribing to klicktipp', e)
@@ -129,18 +143,20 @@ export class AssistedRegistrationResolver {
         `Email already sent less than ${printTimeDuration(CONFIG.EMAIL_CODE_REQUEST_TIME)} ago`,
       )
     }
-    contact.updatedAt = new Date()
-    contact.emailResendCount++
-    contact.emailVerificationCode = random(64).toString()
-    // "Forgot password" may have flipped the row to RESET_PASSWORD (it reuses the same
-    // code column). The confirm-only path answers to REGISTER rows, so the resend puts
-    // the type back — the youngest mail is the one that counts, as everywhere here.
-    contact.emailOptInTypeId = OptInType.EMAIL_OPT_IN_REGISTER
-    await contact.save().catch((error) => {
+    const emailVerificationCode: bigint = random(64)
+    // `updated_at` is set by the column's ON UPDATE - the code always changes here.
+    await dbUserContactUpdate(contact.id, {
+      emailResendCount: contact.emailResendCount + 1,
+      emailVerificationCode,
+      // "Forgot password" may have flipped the row to RESET_PASSWORD (it reuses the same
+      // code column). The confirm-only path answers to REGISTER rows, so the resend puts
+      // the type back — the youngest mail is the one that counts, as everywhere here.
+      emailOptInTypeId: OptInType.EMAIL_OPT_IN_REGISTER,
+    }).catch((error) => {
       throw new LogError('Error saving userContact', error)
     })
 
-    const confirmLink = `${CONFIG.EMAIL_LINK_CONFIRM_EMAIL}${contact.emailVerificationCode.toString()}`
+    const confirmLink = `${CONFIG.EMAIL_LINK_CONFIRM_EMAIL}${emailVerificationCode}`
     await sendAssistedRegistrationConfirmEmail({
       firstName: user.firstName,
       lastName: user.lastName,
