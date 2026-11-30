@@ -1,7 +1,8 @@
 // AI-GENERATED — not an architecture reference
 import { BCol, BRow } from 'bootstrap-vue-next'
-import { computed, defineComponent, type PropType } from 'vue'
+import { computed, defineComponent, type PropType, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { AppAvatar } from '@/components/AppAvatar'
 import { ParseMessage } from '@/components/ContributionMessages/ParseMessage'
 import { avatarZoomBindings } from '@/composables/useAvatarZoom'
@@ -136,6 +137,23 @@ export const ContributionMessagesListItem = defineComponent({
       return { ...avatarProps, ...avatarZoomBindings(member, avatarProps) }
     })
 
+    /**
+     * "Gradido senden" beside the moderator's name (Bernd, 30.11.2026): the send form with the
+     * moderator named. This page hands the form no place of its own (useSendReturn), so its
+     * "Zurück" goes back by the browser's history, to this page. No button where the message
+     * carries no pair: that is a message whose author row is gone (ContributionMessage.ts).
+     */
+    const router = useRouter()
+    const sendPath = computed(() => {
+      const { message } = props
+      return message.userCommunityUuid && message.userGradidoID
+        ? `/send/${message.userCommunityUuid}/${message.userGradidoID}`
+        : null
+    })
+    // The name the button belongs to, for a screen reader on the button: a thread can hold
+    // several moderators.
+    const authorId = useId()
+
     const when = () => d(new Date(props.message.createdAt), 'short')
 
     // The line a handing on of a support request left (K4, SUA-018): the group before and the one
@@ -239,11 +257,30 @@ export const ContributionMessagesListItem = defineComponent({
                 <AppAvatar size={LIST_AVATAR_SIZE} color='#fff' {...moderationAvatar.value} />
               </BCol>
               <BCol cols='10'>
-                <div class='font-weight-bold'>
-                  <span data-test='username'>{moderationName.value.username}</span>
-                  <span class='ms-2 text-success small' data-test='moderator'>
-                    {t('community.moderator')}
+                {/* The name line keeps its own baseline; the button stands beside it and goes
+                    under the name where the line has no room for it. Small and without the coin
+                    (Bernd, 30.11.2026, from the mockups: the contact window's button was too
+                    large here). */}
+                <div class={['font-weight-bold', classes['moderator-head']]}>
+                  <span>
+                    <span id={authorId} data-test='username'>
+                      {moderationName.value.username}
+                    </span>
+                    <span class='ms-2 text-success small' data-test='moderator'>
+                      {t('community.moderator')}
+                    </span>
                   </span>
+                  {sendPath.value ? (
+                    <button
+                      type='button'
+                      class={['moderator-send', classes['moderator-send']]}
+                      data-test='moderator-send'
+                      aria-describedby={authorId}
+                      onClick={() => router.push(sendPath.value as string)}
+                    >
+                      {t('contacts.sendGradido')}
+                    </button>
+                  ) : null}
                 </div>
                 <div class='small' data-test='date'>
                   {when()}
