@@ -1,5 +1,4 @@
 import { randomInt } from 'node:crypto'
-import { OptInType } from '@enum/OptInType'
 import { UserContactType } from '@enum/UserContactType'
 import {
   registerAddressTransaction,
@@ -43,6 +42,7 @@ import {
   aliasCandidates,
   aliasSchema,
   findFirstFreeAlias,
+  OptInType,
   PasswordEncryptionType,
   Result,
 } from 'shared'

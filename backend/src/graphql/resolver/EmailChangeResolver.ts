@@ -1,6 +1,5 @@
 // AI-GENERATED — not an architecture reference
 
-import { OptInType } from '@enum/OptInType'
 import { PasswordEncryptionType } from '@enum/PasswordEncryptionType'
 import { AdminEmailStatus } from '@model/AdminEmailStatus'
 import { PendingEmailChange } from '@model/PendingEmailChange'
@@ -40,7 +39,7 @@ import {
 } from 'database'
 import { getLogger } from 'log4js'
 import random from 'random-bigint'
-import { emailSchema } from 'shared'
+import { emailSchema, OptInType } from 'shared'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import { EntityManager } from 'typeorm'
 import * as v from 'valibot'
