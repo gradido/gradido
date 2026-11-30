@@ -45,7 +45,7 @@ mock.module('mithril', () => ({ default: { request: send, redraw } }))
 mock.module('@frontend/config', () => ({ default: { GRAPHQL_URI: 'http://backend/graphql' } }))
 
 const { request } = await import('./client')
-const { authToken, authTokenSchema, login, session } = await import('@/store/Session')
+const { authToken, authTokenSchema, loginL: login, session } = await import('@/data/Session')
 const { appOutdated } = await import('@/store/appOutdated')
 
 const NOW = 1760000000000

@@ -9,16 +9,15 @@ import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { CodeRedeemAttrs } from '@/data/CodeRedeemAttrs'
+import { CodeRedeemAttrs, redeemLinkParams } from '@/data/CodeRedeemAttrs'
 import { emailFieldSchema, requiredFieldSchema } from '@/data/Form.schema'
 import { memberSchema } from '@/data/Member.schema'
+import { session } from '@/data/Session'
 import { authenticateHumhubAutoLogin } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { login as loginDocument } from '@/graphql/member'
 import { t } from '@/i18n'
-import { projectBranding } from '@/store/projectBranding'
-import { session } from '@/store/Session'
-import { signInAs } from '@/store/signIn'
+import { projectBranding } from '@/store/Resource'
 
 // ⛔ One half of a contract with the backend, which cannot be imported here: what `login`
 // (UserResolver) throws for an account that cannot sign in yet. Held on this side by
@@ -28,7 +27,7 @@ const NO_PASSWORD_YET = {
   'The User has not set a password yet': () => t('message.unsetPassword'),
 }
 
-export interface LoginAttrs extends CodeRedeemAttrs {
+export class LoginAttrs extends CodeRedeemAttrs {
   project?: string
 }
 
@@ -38,7 +37,8 @@ export class Login implements m.ClassComponent<LoginAttrs> {
   // in the language shown
   #noPasswordYet?: () => string
 
-  async #signIn(email: string, password: string, { code, linkParams, project }: LoginAttrs) {
+  async #signIn(email: string, password: string, attrs: LoginAttrs) {
+    const { project } = attrs
     const answer = await request(
       loginDocument,
       { email, password, project },
@@ -58,7 +58,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       }
       return
     }
-    await signInAs(answer.value.login)
+    await session.login(answer.value.login)
     // Released before the page changes under it: the home-screen app of an iPhone kept
     // offering the saved password after every later tap.
     if (document.activeElement instanceof HTMLElement) {
@@ -81,8 +81,8 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       }
       return
     }
-    if (code) {
-      m.route.set('/redeem', linkParams)
+    if (attrs.code) {
+      m.route.set('/redeem', redeemLinkParams(attrs))
     } else {
       m.route.set(back)
     }
@@ -158,7 +158,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
           '.row',
           m(
             '.col.mt-1.auth-navbar',
-            m(m.route.Link, { href: '/register', params: attrs.linkParams }, t('signup')),
+            m(m.route.Link, { href: '/register', params: redeemLinkParams(attrs) }, t('signup')),
           ),
         ),
       ),

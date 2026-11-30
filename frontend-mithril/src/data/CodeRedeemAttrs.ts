@@ -1,13 +1,13 @@
 export class CodeRedeemAttrs {
   code?: string
   codeCommunityUuid?: string
+}
 
-  get linkParams() {
-    if (this.code && this.codeCommunityUuid) {
-      return { code: this.code, codeCommunityUuid: this.codeCommunityUuid }
-    } else if (this.code) {
-      return { code: this.code }
-    }
-    return {}
+export function redeemLinkParams(attrs: CodeRedeemAttrs) {
+  if (attrs.code && attrs.codeCommunityUuid) {
+    return { code: attrs.code, codeCommunityUuid: attrs.codeCommunityUuid }
+  } else if (attrs.code) {
+    return { code: attrs.code }
   }
+  return {}
 }

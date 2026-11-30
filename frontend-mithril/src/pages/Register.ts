@@ -13,7 +13,7 @@ import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { createUserSchema } from '@/data/Account.schema'
-import { CodeRedeemAttrs } from '@/data/CodeRedeemAttrs'
+import { CodeRedeemAttrs, redeemLinkParams } from '@/data/CodeRedeemAttrs'
 import { emailFieldSchema, nameFieldSchema, newPasswordSchema } from '@/data/Form.schema'
 import { guarantorCodeState } from '@/data/Guarantor.logic'
 import { createUser } from '@/graphql/account'
@@ -38,11 +38,10 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
   // what the server said to the guarantor code: said beside the button, not in a toast
   #guarantorRefusal?: 'failed' | 'limit'
 
-  view({
-    attrs: { code, codeCommunityUuid, linkParams, referrer, guarantor, project },
-  }: m.CVnode<RegisterAttrs>) {
+  view({ attrs }: m.CVnode<RegisterAttrs>) {
     // Who showed Gradido (`/u/<name>`, "create account"): shown and sent only where it is
     // written as a user name -- it is somebody's own input, read back.
+    const { referrer, guarantor, project } = attrs
     const referrerAlias = v.is(aliasSchema, referrer) ? referrer : undefined
     const guarantorState = guarantorCodeState(guarantor, Date.now())
     const vouched = guarantorState === 'active'
@@ -97,8 +96,8 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
                   lastName: lastname,
                   email,
                   language: locale,
-                  redeemCode: code ?? null,
-                  redeemCodeCommunityUuid: codeCommunityUuid ?? null,
+                  redeemCode: attrs.code ?? null,
+                  redeemCodeCommunityUuid: attrs.codeCommunityUuid ?? null,
                   project,
                   referrerAlias: referrerAlias ?? null,
                   guarantorCode: vouched ? guarantor : null,
@@ -193,7 +192,7 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
           '.row',
           m(
             '.col.mt-1.auth-navbar',
-            m(m.route.Link, { href: '/login', params: linkParams }, t('signin')),
+            m(m.route.Link, { href: '/login', params: redeemLinkParams(attrs) }, t('signin')),
           ),
         ),
       ),

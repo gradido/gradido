@@ -1,0 +1,221 @@
+import m from 'mithril'
+import { Uuidv4, uuidv4Schema } from 'shared/browser'
+import * as v from 'valibot'
+import { isAdminShareOrigin } from '@/browser/admin'
+import { logoutSchema, updateUserInfosSchema } from '@/data/Account.schema'
+import { Member, memberSchema, verifyLoginSchema } from '@/data/Member.schema'
+import { updateLanguage } from '@/graphql/account'
+import { request } from '@/graphql/client'
+import { logout as logoutDocument, verifyLogin } from '@/graphql/member'
+import { setLocale } from '@/i18n'
+import { DeviceStore, DeviceStoreBasicType } from '../store/DeviceStore'
+import { ownPathSchema } from './Path.schema'
+
+/** Where the wallet keeps its state in localStorage; the key of the old wallet. */
+const STATE_KEY = 'gradido-frontend'
+
+/**
+ * Where the token is kept, for the wallet and the admin interface together. On a deployment
+ * they share one origin and so one localStorage: a renewal in one app renews both, a logout in
+ * one ends both. The admin and the old wallet read the same key, and a test in each holds it.
+ */
+const AUTH_TOKEN_KEY = 'auth-token'
+
+const sessionStateSchema = v.fallback(
+  v.object({
+    member: v.fallback(v.nullable(memberSchema), null),
+    language: v.fallback(v.nullable(v.string()), null),
+    // The page asked for while nobody was signed in, with its query and hash: where the sign-in
+    // goes on to. A sign-out puts the overview back.
+    redirectPath: v.fallback(v.string(), '/overview'),
+    // A language chosen while nobody was signed in: the next sign-in keeps it, and saves it
+    // to the account, instead of taking the account's.
+    preLoginLanguage: v.fallback(v.nullable(v.string()), null),
+  }),
+  { member: null, language: null, redirectPath: '/overview', preLoginLanguage: null },
+)
+
+// What the wallet reads out of the token's middle part; `exp` and `iat` in seconds.
+const tokenPayloadSchema = v.object({
+  sub: uuidv4Schema,
+  exp: v.number(),
+  iat: v.optional(v.number()),
+})
+
+/**
+ * What is kept there: the token, and in `at` when this device received it, by this device's
+ * clock (ms since the epoch). The session's end is counted from there with the token's lifetime
+ * (`exp - iat`). Not from `iat` or `exp` themselves, which are the server's clock: a device
+ * whose clock is hours off would read every session as over, or as still running.
+ *
+ * `at` would better be called `receivedAt`. The name stays as long as the admin and the old
+ * wallet read this entry: each takes it only with a number in `at`.
+ * `at` is to be set exactly at the place where the token arrives from the server.
+ * `tokenMemberId` and `endsAt` are read out of the token here, so an invalid token in
+ * localStorage is null.
+ */
+export const authTokenSchema = v.fallback(
+  v.nullable(
+    v.pipe(
+      v.object({
+        token: v.pipe(v.string(), v.nonEmpty()),
+        at: v.pipe(v.number(), v.finite()),
+      }),
+      v.transform((input) => {
+        /**
+         * `tokenMemberId`: the gradidoID of the member `token` was issued to (its `sub`),
+         * lowercased -- read, not verified: the server verifies every request.
+         * `endsAt`: when the session ends by this device's clock (ms since the epoch), the
+         * token's lifetime counted from `at`. A token without `iat` keeps its `exp`.
+         * A token whose middle part is not base64 of JSON, or lacks one of the two, is no
+         * token at all: null, the wallet starts signed out.
+         */
+        try {
+          const payload = input.token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
+          const { sub, exp, iat } = v.parse(tokenPayloadSchema, JSON.parse(atob(payload)))
+          return {
+            ...input,
+            tokenMemberId: sub,
+            endsAt: iat === undefined ? exp * 1000 : input.at + (exp - iat) * 1000,
+          }
+        } catch {
+          return null
+        }
+      }),
+    ),
+  ),
+  null,
+)
+
+export type AuthToken = v.InferOutput<typeof authTokenSchema>
+
+export class AuthTokenStore extends DeviceStore<typeof authTokenSchema> {
+  /**
+   * The gradidoID of the member whose token lay in localStorage when this tab last looked, or
+   * null where none lay there. Tells a renewal for the same member from somebody new signing in.
+   */
+  #lastSeenMemberId?: Uuidv4
+
+  constructor() {
+    super(AUTH_TOKEN_KEY, authTokenSchema, DeviceStoreBasicType.Object)
+    this.#lastSeenMemberId = this.state?.tokenMemberId
+  }
+
+  set(value: AuthToken, save = true) {
+    if (value) {
+      if (this.state && value.tokenMemberId !== this.#lastSeenMemberId) {
+        // reload page, this means all js state/memory will be cleared and started freshly over
+        location.reload()
+      }
+      this.#lastSeenMemberId = value.tokenMemberId
+    }
+    super.set(value, save)
+  }
+}
+
+export class Session extends DeviceStore<typeof sessionStateSchema> {
+  #authToken: AuthTokenStore
+  constructor() {
+    super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
+    this.#authToken = new AuthTokenStore()
+    if (!this.#authToken.state && session.state.member) {
+      this.logout()
+    }
+  }
+
+  /*
+   * @return auth token
+   */
+  get token() {
+    return this.#authToken.state?.token
+  }
+  updateToken(token: string): boolean {
+    const parsedAuthToken = v.parse(authTokenSchema, { token, at: Date.now() })
+    if (!parsedAuthToken) {
+      return false
+    }
+    this.#authToken.set(parsedAuthToken)
+    return true
+  }
+  secondsLeft() {
+    return Math.max(0, Math.floor(((this.#authToken.state?.endsAt ?? 0) - Date.now()) / 1000))
+  }
+  /**
+   * Takes the member the server named as signed in, in the language to show. A language chosen
+   * before is saved to the account, unless another one was chosen while the texts came: that one
+   * is saved by the choice itself, signed in by then, and an older save after it would undo it.
+   */
+  async login(member: Member) {
+    // read as the answer came, before the sign-in takes it: a choice made meanwhile counts
+    const { preLoginLanguage } = this.state
+    this.set({
+      ...this.state,
+      member,
+      language: this.state.preLoginLanguage ?? member.language,
+      preLoginLanguage: null,
+    })
+    const shown = await setLocale(this.state.language ?? member.language)
+    if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
+      // not said where it fails: the language shown is the chosen one all the same
+      await request(updateLanguage, { locale: preLoginLanguage }, updateUserInfosSchema)
+    }
+  }
+
+  /**
+   * The way in for a member the admin interface hands over (`/authenticate`). Where the two
+   * share an origin they share the token, which is there already; from another origin it
+   * comes in the address (`?token=`). The server says whose it is, and the way goes on to the
+   * page of the wallet `?redirect=` names, else to the overview. Where it takes the token for
+   * none, the way goes on to that page all the same: one for members asks for the sign-in and
+   * goes on there after it, as any link into the wallet does.
+   */
+  async loginFromAdmin({ token, redirect }: { token?: string; redirect?: string }) {
+    if (!isAdminShareOrigin && token) {
+      this.updateToken(token)
+    }
+    if (this.#authToken.state) {
+      await request(verifyLogin, {}, verifyLoginSchema)
+      const redirectParseResult = v.safeParse(ownPathSchema, redirect)
+      if (redirectParseResult.success) {
+        m.route.set(redirectParseResult.output, null, { replace: true })
+      } else {
+        m.route.set('/overview', null, { replace: true })
+      }
+    }
+  }
+
+  /**
+   * Ends the session, and loads the wallet anew at `leaveTo`: nothing of it stays in memory. A
+   * language chosen while nobody was signed in stays for the next sign-in, also where a token
+   * nobody signed in with is put away; after a sign-in there is none.
+   */
+  async logout(leaveTo = '/login') {
+    // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
+    if (this.isLoggedIn()) {
+      await request(logoutDocument, {}, logoutSchema)
+    }
+    const { language, preLoginLanguage } = session.state
+    session.set(v.parse(sessionStateSchema, { language, preLoginLanguage }))
+    this.#authToken.set(null, true)
+    location.assign(leaveTo)
+  }
+
+  /**
+   * Whether a session runs: a token, and more than five seconds before it ends. One that ends
+   * within them would be over before the first answer.
+   */
+  isLoggedIn() {
+    return (
+      session.state.member !== null &&
+      this.#authToken.state !== null &&
+      this.#authToken.state.endsAt - Date.now() > 5000
+    )
+  }
+
+  isModerator() {
+    return this.#authToken.state && session.state.member?.role
+  }
+}
+
+// export const authToken = new AuthTokenStore()
+export const session = new Session()

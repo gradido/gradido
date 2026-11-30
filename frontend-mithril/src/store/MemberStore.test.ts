@@ -6,7 +6,7 @@ import { BIBI, BOB, member } from '../../test/member'
 
 const { DeviceStoreBasicType } = await import('./DeviceStore')
 const { MemberStore } = await import('./MemberStore')
-const { login, session } = await import('./Session')
+const { loginL: login, session } = await import('../data/Session')
 
 const windowLarge = new MemberStore(
   'chat-window-large',

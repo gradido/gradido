@@ -1,6 +1,14 @@
 import type { DocumentNode } from 'graphql'
 import type * as v from 'valibot'
+import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
+import { projectBrandingBannerSchema } from '@/data/ProjectBranding.schema'
+import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
+import { transactionListSchema } from '@/data/Transaction.schema'
+import { projectBrandingBanner } from '@/graphql/account'
 import { request } from '@/graphql/client'
+import { firstCreationStatus } from '@/graphql/firstCreation'
+import { thankYouCardSettings, thankYouCards } from '@/graphql/thankYouCard'
+import { transactionList } from '@/graphql/transactions'
 
 /**
  * A fact more than one place reads (ARCHITECTURE.md, "A shared fact"): the last answer to
@@ -93,3 +101,21 @@ export class Resource<const TSchema extends v.GenericSchema> {
     return pendingRequest
   }
 }
+
+/** The member's balance in GDD and GDT: the answer to the booking list (todo.md, step 4). */
+export const balance = new Resource(transactionList, transactionListSchema)
+
+/** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
+export const cardSettings = new Resource(thankYouCardSettings, thankYouCardSettingsSchema)
+export const cards = new Resource(thankYouCards, thankYouCardsSchema)
+
+/** Where the member stands with the first creation: read by its window and the settings menu. */
+// TODO: move into member
+export const firstCreation = new Resource(firstCreationStatus, firstCreationStatusSchema)
+
+/**
+ * The banner of the project a sign-in or a registration is for: the frame around the page asks
+ * for it, and the page sends the project's name along once the server knew it. A name the
+ * server does not know is no project.
+ */
+export const projectBranding = new Resource(projectBrandingBanner, projectBrandingBannerSchema)

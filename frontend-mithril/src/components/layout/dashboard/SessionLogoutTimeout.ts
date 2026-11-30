@@ -1,36 +1,27 @@
-// AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import { repeatWhileVisible } from '@/browser/timer'
 import { Modal } from '@/components/ui/Modal'
 import { toastErrorAfterReload } from '@/components/ui/Toasts'
+import { WARNING_SECONDS } from '@/data/const'
 import { verifyLoginSchema } from '@/data/Member.schema'
+import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { verifyLogin } from '@/graphql/member'
 import { t } from '@/i18n'
-import { authToken } from '@/store/Session'
-
-// how long before the session's end the member is asked
-const WARNING_SECONDS = 75
-
-type Attrs = { onlogout: () => void }
 
 /**
  * The question before a session ends: the seconds left, "sign out" and "stay signed in". A click
  * beside it does not close it. Where nobody answers, the session ends with the seconds.
  */
-export class SessionLogoutTimeout implements m.ClassComponent<Attrs> {
+export class SessionLogoutTimeout implements m.ClassComponent {
   #stop?: () => void
 
-  #secondsLeft() {
-    return Math.max(0, Math.floor(((authToken.state?.endsAt ?? 0) - Date.now()) / 1000))
-  }
-
-  oncreate({ attrs }: m.VnodeDOM<Attrs>) {
+  oncreate() {
     this.#stop = repeatWhileVisible(1000, () => {
-      const left = this.#secondsLeft()
+      const left = session.secondsLeft()
       if (left === 0) {
         this.#stop?.()
-        attrs.onlogout()
+        session.logout()
       }
       // the seconds pass outside of Mithril; drawn only while they are shown
       if (left <= WARNING_SECONDS) {
@@ -44,16 +35,16 @@ export class SessionLogoutTimeout implements m.ClassComponent<Attrs> {
   }
 
   // verifyLogin's answer carries a fresh token, which `request` takes
-  async #extend(onlogout: () => void) {
+  async #extend() {
     const answer = await request(verifyLogin, {}, verifyLoginSchema)
     if (!answer.success) {
       toastErrorAfterReload(t('error.session-renewal-failed'))
-      onlogout()
+      session.logout()
     }
   }
 
-  view({ attrs: { onlogout } }: m.Vnode<Attrs>) {
-    const left = this.#secondsLeft()
+  view() {
+    const left = session.secondsLeft()
     return m(
       '.session-logout-timeout',
       left > 0 && left <= WARNING_SECONDS
@@ -68,12 +59,12 @@ export class SessionLogoutTimeout implements m.ClassComponent<Attrs> {
               footer: [
                 m(
                   'button.btn.btn-md.btn-secondary',
-                  { type: 'button', onclick: onlogout },
+                  { type: 'button', onclick: session.logout },
                   t('navigation.logout'),
                 ),
                 m(
                   'button.btn.btn-md.btn-gradido',
-                  { type: 'button', onclick: () => this.#extend(onlogout) },
+                  { type: 'button', onclick: () => this.#extend() },
                   t('session.extend'),
                 ),
               ],

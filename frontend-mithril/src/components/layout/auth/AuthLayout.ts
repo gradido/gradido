@@ -7,20 +7,20 @@ import m from 'mithril'
 import { isPhone } from '@/browser/viewport'
 import { MemberAvatar } from '@/components/member/MemberAvatar'
 import { icon } from '@/components/ui/icon'
+import { session } from '@/data/Session'
 import { locale, t } from '@/i18n'
-import { projectBranding } from '@/store/projectBranding'
-import { isLoggedIn, session } from '@/store/Session'
+import { projectBranding } from '@/store/Resource'
 import { theme } from '@/store/Theme'
 import facebook from '~icons/bi/facebook'
 import telegram from '~icons/bi/telegram'
 import twitterX from '~icons/bi/twitter-x'
 import youtube from '~icons/bi/youtube'
+import { LanguageSwitch } from '../../settings/LanguageSwitch'
 import { App } from '../App'
 import { AuthCarousel } from './AuthCarousel'
 import classes from './AuthLayout.module.css'
 import barClasses from './AuthNavbar.module.css'
 import { authLink } from './authLink'
-import { LanguageSwitch } from './LanguageSwitch'
 
 // The drawing of the old wallet's file, in the bundle: one request less before the card is
 // complete.
@@ -96,7 +96,7 @@ export class AuthLayout implements m.ClassComponent {
     const { member } = session.state
     // The member alone is not enough: the device keeps them after a session ran out, and
     // the sign-in form would stand under their face.
-    const signedIn = member !== null && isLoggedIn()
+    const signedIn = session.isLoggedIn()
     // dark mode has a light logo of its own
     const logo = theme.dark ? '/img/brand/gradido-logo-white.png' : '/img/brand/gradido-logo.png'
     // A guarantor code in a Gradido address (`/u/<name>?guarantor=`) names nobody by itself:

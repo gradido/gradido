@@ -1,16 +1,12 @@
+/* AI-GENERATED — not an architecture reference */
 import './AdminWayBackBar.css'
 import m from 'mithril'
-import { goBackToAdmin } from '@/browser/admin'
+import { toAdmin } from '@/browser/admin'
 import { icon } from '@/components/ui/icon'
+import { session } from '@/data/Session'
 import { t } from '@/i18n'
 import { adminLastRoute } from '@/store/AdminLastRoute'
-import { authToken, logout, session } from '@/store/Session'
 import arrowLeft from '~icons/bi/arrow-left'
-
-/** The admin interface for a moderator: to the page they came from, else to its start. */
-export function toAdmin() {
-  goBackToAdmin(authToken.state?.token ?? '', adminLastRoute.get(), logout)
-}
 
 /**
  * "Back to the admin" over every page, for a moderator the admin interface sent here
@@ -19,6 +15,7 @@ export function toAdmin() {
 export class AdminWayBackBar implements m.ClassComponent {
   // Each page opened is read for the admin's page; the class on <html> moves the page and the
   // windows under the fixed bar.
+  // AI-GENERATED — not an architecture reference
   #take() {
     const query = new URLSearchParams(location.search)
     if (adminLastRoute.remember(query.get('admin'))) {
@@ -33,7 +30,7 @@ export class AdminWayBackBar implements m.ClassComponent {
   #back() {
     // only a moderator came from the admin interface: a link with `?admin=` offers nobody else
     // a way there, which would hand their token to it
-    return authToken.state && session.state.member?.role ? adminLastRoute.get() : null
+    return session.isModerator() && adminLastRoute.get()
   }
 
   oncreate() {

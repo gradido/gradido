@@ -8,9 +8,9 @@ import m from 'mithril'
 import { AppOutdatedBar } from '@/components/layout/AppOutdatedBar'
 import { Toasts } from '@/components/ui/Toasts'
 import { reloadOnStaleChunk, watchForNewVersion } from './browser/newVersion'
+import { session } from './data/Session'
 import { setLocale } from './i18n'
 import { routes } from './routes'
-import { session } from './store/Session'
 // follows the theme from here on, whether or not a page asks for it
 import './store/Theme'
 

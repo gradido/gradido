@@ -1,4 +1,5 @@
 import CONFIG from '@frontend/config'
+import { session } from '@/data/Session'
 import { adminLastRoute } from '@/store/AdminLastRoute'
 
 /** Whether the admin interface is on this origin: the two apps then share the token in localStorage. */
@@ -54,12 +55,15 @@ export function isMapWindowOfAdmin() {
  * interface opened closes; anywhere else the wallet goes there, to the page the moderator came
  * from. Signed out only where the admin interface is on another origin: there the token went in
  * the address, and on one origin signing out here would sign the admin interface out too.
+ * The admin interface for a moderator: to the page they came from, else to its start.
  */
-export function goBackToAdmin(
-  token: string,
-  back: string | null,
-  signOutTo: (address: string) => void,
-) {
+export function toAdmin() {
+  const back = adminLastRoute.get()
+  const token = session.token
+  if (!session.isLoggedIn() || !token) {
+    throw new Error(`called to admin without correct session`)
+  }
+
   adminLastRoute.set(null)
   if (isMapWindowOfAdmin()) {
     window.close()
@@ -69,6 +73,6 @@ export function goBackToAdmin(
   if (isAdminShareOrigin) {
     location.assign(address)
   } else {
-    signOutTo(address)
+    session.logout(address)
   }
 }

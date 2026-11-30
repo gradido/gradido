@@ -1,12 +1,9 @@
 import CONFIG from '@frontend/config'
 import m from 'mithril'
-import * as v from 'valibot'
 import { AuthLayout } from '@/components/layout/auth/AuthLayout'
 import { DashboardLayout } from '@/components/layout/dashboard/DashboardLayout'
-import { verifyLoginSchema } from '@/data/Member.schema'
-import { ownPathSchema } from '@/data/Path.schema'
+import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
-import { verifyLogin } from '@/graphql/member'
 import { t } from '@/i18n'
 import { ConfirmEmail } from '@/pages/ConfirmEmail'
 import { ContributionsInfo } from '@/pages/ContributionsInfo'
@@ -15,9 +12,6 @@ import { MatchingInfo } from '@/pages/MatchingInfo'
 import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
 import { SupportInfo } from '@/pages/SupportInfo'
-import { authToken, authTokenSchema, isLoggedIn, logout, session } from '@/store/Session'
-import { signInAs } from '@/store/signIn'
-import { isAdminShareOrigin } from './browser/admin'
 import { toastError } from './components/ui/Toasts'
 import { queryOptInSchema } from './data/Account.schema'
 import { queryOptIn } from './graphql/account'
@@ -34,7 +28,7 @@ const notPortedYet = {
 const loginResolver: m.RouteResolver<LoginAttrs> = {
   render: (vnode) => m(AuthLayout, m(Login, vnode.attrs)),
   onmatch: async ({ code, project }) => {
-    if (isLoggedIn()) {
+    if (session.isLoggedIn()) {
       if (code && !project) {
         m.route.set('/redeem/:code', { code })
       } else {
@@ -59,9 +53,10 @@ function redirect(address: string) {
   m.route.set(address, null, { replace: true })
 }
 
-function authGuard() {
-  if (!isLoggedIn()) {
-    redirect('/login')
+async function authGuard(_: Object, requestedPath: string) {
+  if (!session.isLoggedIn()) {
+    // cleanup and redirect to login
+    await session.logout()
   }
 }
 
@@ -70,8 +65,8 @@ type TabAttrs = {
 }
 
 const contributionsResolver: m.RouteResolver<TabAttrs> = {
-  onmatch: () => {
-    authGuard()
+  onmatch: async (args, requestedPath) => {
+    await authGuard(args, requestedPath)
     // A project account does not create.
     if (!session.state.member?.creationAllowed) {
       m.route.set('/overview')
@@ -140,7 +135,7 @@ export const routes: m.RouteDefs = {
     render: () => m(AuthLayout, m(PublicProfile)),
   },
   '/authenticate': {
-    onmatch: authenticate,
+    onmatch: session.loginFromAdmin,
   },
   '/overview': {
     onmatch: authGuard,
@@ -264,48 +259,4 @@ export const routes: m.RouteDefs = {
   '/:path...': {
     render: () => m(AuthLayout, m(NotFound)),
   },
-}
-
-/**
- * The way in for a member the admin interface hands over (`/authenticate`). Where the two
- * share an origin they share the token, which is there already; from another origin it
- * comes in the address (`?token=`). The server says whose it is, and the way goes on to the
- * page of the wallet `?redirect=` names, else to the overview. Where it takes the token for
- * none, the way goes on to that page all the same: one for members asks for the sign-in and
- * goes on there after it, as any link into the wallet does.
- */
-export async function authenticate({ token, redirect }: { token?: string; redirect?: string }) {
-  if (!isAdminShareOrigin && token) {
-    authToken.set(v.parse(authTokenSchema, { token, at: Date.now() }))
-  }
-  const redirectParseResult = v.safeParse(ownPathSchema, redirect)
-  const redirectPage = redirectParseResult.success ? redirectParseResult.output : null
-
-  if (authToken.state) {
-    const userIdBefore = authToken.state.tokenMemberId
-    const verifyLoginResult = await request(verifyLogin, {}, verifyLoginSchema)
-    // Another tab may have signed somebody in or out meanwhile: the answer is then of a token
-    // that is gone, and neither signs in nor out. By member, not by token: a renewal of the
-    // same member's token keeps the answer.
-    // The way goes on all the same, and the guard decides by the session that is there now.
-    const userId = authToken.state?.tokenMemberId
-    if (
-      verifyLoginResult?.success
-        ? userId !== verifyLoginResult.value.verifyLogin.gradidoID
-        : userId !== userIdBefore
-    ) {
-      m.route.set(redirectPage ?? '/overview', null, { replace: true })
-      return
-    }
-    if (verifyLoginResult.success) {
-      await signInAs(verifyLoginResult.value.verifyLogin)
-      m.route.set(redirectPage ?? '/overview', null, { replace: true })
-    } else {
-      // A token the server does not take is none. The sign-out loads the wallet anew, at the
-      // page named: one for members asks for the sign-in there and goes on to it after.
-      logout(redirectPage ?? '/login')
-    }
-  } else {
-    m.route.set(redirectPage ?? '/login', null, { replace: true })
-  }
 }

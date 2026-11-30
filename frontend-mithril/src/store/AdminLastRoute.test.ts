@@ -3,7 +3,7 @@ import { describe, expect, it } from 'bun:test'
 import '../../test/browserStub'
 import { BIBI, BOB, member } from '../../test/member'
 
-const { login, logout } = await import('@/store/Session')
+const { loginL: login, logout } = await import('@/data/Session')
 const { adminLastRoute, AdminLastRoute } = await import('./AdminLastRoute')
 
 describe("the admin's page", () => {

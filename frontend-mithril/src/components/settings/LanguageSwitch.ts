@@ -5,10 +5,10 @@ import { Dropdown } from '@/components/ui/Dropdown'
 import { icon } from '@/components/ui/icon'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { updateUserInfosSchema } from '@/data/Account.schema'
+import { session } from '@/data/Session'
 import { updateLanguage } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { LANGUAGES, type Language, locale, setLocale, t } from '@/i18n'
-import { isLoggedIn, session } from '@/store/Session'
 import caretDown from '~icons/bi/caret-down-fill'
 import check from '~icons/bi/check'
 import globe from '~icons/bi/globe2'
@@ -32,7 +32,7 @@ export class LanguageSwitch implements m.ClassComponent<{ class?: string }> {
     if (language === shown) {
       return
     }
-    const signedIn = session.state.member !== null && isLoggedIn()
+    const signedIn = session.isLoggedIn()
     session.set({
       ...session.state,
       language,

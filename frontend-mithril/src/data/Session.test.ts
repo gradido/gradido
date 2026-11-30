@@ -19,7 +19,7 @@ const {
   AuthTokenStore,
   authToken,
   authTokenSchema,
-  login,
+  loginL: login,
   logout,
   session,
   isLoggedIn: sessionRuns,

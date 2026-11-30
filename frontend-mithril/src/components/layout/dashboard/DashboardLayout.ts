@@ -1,11 +1,8 @@
 import './DashboardLayout.css'
 import m from 'mithril'
+import { toAdmin } from '@/browser/admin'
 import { isPhone } from '@/browser/viewport'
-import { toAdmin } from '@/components/layout/AdminWayBackBar'
-import { logoutSchema } from '@/data/Account.schema'
-import { request } from '@/graphql/client'
-import { logout as logoutDocument } from '@/graphql/member'
-import { logout } from '@/store/Session'
+import { session } from '@/data/Session'
 import { App } from '../App'
 import { BalanceCards } from './BalanceCards'
 import { Breadcrumb } from './Breadcrumb'
@@ -41,12 +38,6 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
   // The page the phone's menu was opened on: it is open while that page is, so a page opened
   // from it, or by going back, shuts it.
   #menuOpenOn?: string
-
-  // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
-  async #signOut() {
-    await request(logoutDocument, {}, logoutSchema)
-    logout()
-  }
 
   view({
     attrs: { title, bare, settingsMenu, aside, asideOnPhone },
@@ -85,7 +76,7 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
               this.#menuOpenOn = undefined
             },
             onadmin: toAdmin,
-            onlogout: this.#signOut,
+            onlogout: session.logout,
           }),
           m(
             '.row.breadcrumb',
@@ -105,14 +96,14 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
             settingsMenu
               ? isPhone()
                 ? undefined
-                : m('.col-3.d-none.d-lg-block', m(SettingsSidebar, { onlogout: this.#signOut }))
+                : m('.col-3.d-none.d-lg-block', m(SettingsSidebar, { onlogout: session.logout }))
               : m(
                   '.col-2.d-none.d-lg-block',
                   m(Sidebar, {
                     class: 'main-sidebar',
                     showLogo: bare === true,
                     onadmin: toAdmin,
-                    onlogout: this.#signOut,
+                    onlogout: session.logout,
                   }),
                 ),
             m(
@@ -159,7 +150,7 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
             { class: bare === 'phone' ? 'd-none d-lg-block' : '' },
             m('.col', m(ContentFooter)),
           ),
-          m(SessionLogoutTimeout, { onlogout: this.#signOut }),
+          m(SessionLogoutTimeout),
         ),
       ),
     )

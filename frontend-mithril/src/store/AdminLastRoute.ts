@@ -8,7 +8,7 @@ import { uuidv4Schema } from 'shared/browser'
 import * as v from 'valibot'
 import { OwnPathInput, ownPathSchema } from '@/data/Path.schema'
 import { TabStore, TabStoreResult } from '@/store/TabStore'
-import { session } from './Session'
+import { session } from '../data/Session'
 
 export const adminLastRouteSchema = v.object({ back: ownPathSchema, gradidoID: uuidv4Schema })
 export type AdminLastRouteStateInput = v.InferInput<typeof adminLastRouteSchema>

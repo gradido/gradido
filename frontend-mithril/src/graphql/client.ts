@@ -4,9 +4,9 @@ import m from 'mithril'
 import type { Result } from 'shared/browser'
 import * as v from 'valibot'
 import { toastErrorAfterReload } from '@/components/ui/Toasts'
+import { session } from '@/data/Session'
 import { t } from '@/i18n'
 import { appOutdated } from '@/store/appOutdated'
-import { authToken, authTokenSchema, logout, session } from '@/store/Session'
 
 // What a GraphQL server answers with, whatever was asked.
 const answerSchema = v.object({
@@ -55,7 +55,7 @@ export async function request<const TSchema extends v.GenericSchema>(
   // who asks: the session the answer belongs to
   const { member } = session.state
   const askingUserId = member?.gradidoID
-  const askingAuthToken = authToken.state?.token
+  const askingAuthToken = session.token
   let answer: v.InferOutput<typeof answerSchema>
   let token: string | null
   try {
@@ -65,7 +65,7 @@ export async function request<const TSchema extends v.GenericSchema>(
       url: CONFIG.GRAPHQL_URI,
       body: { query: print(document), variables },
       headers: {
-        Authorization: authToken.state && !anonymous ? `Bearer ${authToken.state.token}` : '',
+        Authorization: session.isLoggedIn() && !anonymous ? `Bearer ${session.token}` : '',
         clientTimezoneOffset: String(new Date().getTimezoneOffset()),
       },
       // with `extract` m.request leaves the status to us: GraphQL errors come with any of them
@@ -85,32 +85,38 @@ export async function request<const TSchema extends v.GenericSchema>(
     // a question asked in the background draws nothing by itself
     m.redraw()
   }
-  if (answer.errors?.[0]?.message === REVOKED && askingAuthToken === authToken.state?.token) {
+  if (answer.errors?.[0]?.message === REVOKED && askingAuthToken === session.token) {
     // logout loads the page anew, at the sign-in: said there
     toastErrorAfterReload(t('error.session-expired'))
-    logout()
-  } else if (
-    token &&
-    (askingUserId
-      ? renewSession && session.state.member?.gradidoID === askingUserId
-      : askingAuthToken === authToken.state?.token)
-  ) {
-    // Only while the member who asked is still the one signed in: an answer that arrives after
-    // the session ended would otherwise keep its token for the next one. Asked by nobody (a
-    // sign-in, /authenticate): only while the token it was asked with is still the one kept,
-    // else it would take the place of somebody another tab signed in meanwhile.
-    const parsedAuthToken = v.parse(authTokenSchema, { token, at: Date.now() })
-    if (!parsedAuthToken) {
-      // The server sends a token the wallet cannot read: the two no longer fit. A session that
-      // runs ends at the sign-in, which says so; a sign-in fails, and its page says so. Not a
-      // session renewed since this was asked: a token the wallet reads has come meanwhile.
-      if (askingUserId && askingAuthToken === authToken.state?.token) {
-        toastErrorAfterReload(t('error.session-renewal-failed'))
-        logout()
+    session.logout()
+  } else if (token) {
+    if (
+      askingUserId
+        ? renewSession && session.state.member?.gradidoID === askingUserId
+        : askingAuthToken === session.token
+    ) {
+      // Only while the member who asked is still the one signed in: an answer that arrives after
+      // the session ended would otherwise keep its token for the next one. Asked by nobody (a
+      // sign-in, /authenticate): only while the token it was asked with is still the one kept,
+      // else it would take the place of somebody another tab signed in meanwhile.
+      const resultTokenUpdate = session.updateToken(token)
+      if (!resultTokenUpdate) {
+        // The server sends a token the wallet cannot read: the two no longer fit. A session that
+        // runs ends at the sign-in, which says so; a sign-in fails, and its page says so. Not a
+        // session renewed since this was asked: a token the wallet reads has come meanwhile.
+        if (askingUserId && askingAuthToken === session.token) {
+          toastErrorAfterReload(t('error.session-renewal-failed'))
+          session.logout()
+        }
+        return {
+          success: false,
+          error: new Error('the server sent a token the wallet cannot read'),
+        }
       }
-      return { success: false, error: new Error('the server sent a token the wallet cannot read') }
+    } else if (session.state.member?.gradidoID !== askingUserId) {
+      // user has changed in between, so this answear isn't for him
+      return { success: false, error: new Error('logged in user changed or logged out') }
     }
-    authToken.set(parsedAuthToken)
   }
   if (answer.errors) {
     return {

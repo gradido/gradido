@@ -6,7 +6,7 @@ import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { queryOptInSchema, setPasswordSchema } from '@/data/Account.schema'
-import { CodeRedeemAttrs } from '@/data/CodeRedeemAttrs'
+import { CodeRedeemAttrs, redeemLinkParams } from '@/data/CodeRedeemAttrs'
 import { FORGOT_PASSWORD_LINK, LOGIN_LINK } from '@/data/const'
 import { newPasswordSchema } from '@/data/Form.schema'
 import { queryOptIn, setPassword } from '@/graphql/account'
@@ -44,7 +44,8 @@ export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
     }
   }
 
-  view({ attrs: { optin, checkEmailRoute, linkParams } }: m.CVnode<ResetPasswordAttrs>) {
+  view({ attrs }: m.CVnode<ResetPasswordAttrs>) {
+    const { checkEmailRoute } = attrs
     if (this.#message) {
       return m('div', this.#message)
     }
@@ -59,7 +60,7 @@ export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
           onsubmit: async ({ newPassword }) => {
             const answer = await request(
               setPassword,
-              { code: optin, password: newPassword },
+              { code: attrs.optin, password: newPassword },
               setPasswordSchema,
             )
             if (answer.success) {
@@ -69,7 +70,7 @@ export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
                 buttonText: t('login'),
                 // the community of a link's code goes on as the sign-in reads it: in the query
                 linkTo: LOGIN_LINK,
-                linkToParams: linkParams,
+                linkToParams: redeemLinkParams(attrs),
               })
             } else {
               toastError(answer.error.message)
