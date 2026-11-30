@@ -199,12 +199,17 @@ export const saveModeratorScope = async (userId: number, scope: string[]): Promi
     )
     stored = [...new Set(canonicalised)]
   }
-  const result = await dbUpdateUserRoleVisibleCreationGroups(
-    userId,
-    stored.length > 0 ? JSON.stringify(stored) : null,
-  )
-  if (!result.success) {
+  const userRole = await dbSelectUserRole(userId)
+  if (userRole) {
+    const result = await dbUpdateUserRoleVisibleCreationGroups(
+      userRole.id,
+      stored.length > 0 ? JSON.stringify(stored) : null,
+    )
+    if (!result.success) {
+      throw new Error(`Error updating user role for user: ${userId}`)
+    }
+  } else {
     throw new LogError('User has no role to scope', userId)
-  }
+  }  
   return stored
 }

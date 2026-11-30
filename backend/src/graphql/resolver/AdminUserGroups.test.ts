@@ -74,8 +74,8 @@ const setRole = async (
   role: RoleNames,
   visibleCreationGroups: string | null,
 ): Promise<void> => {
-  await dbUpsertUserRole(userId, role)
-  await dbUpdateUserRoleVisibleCreationGroups(userId, visibleCreationGroups)
+  const roleId = await dbUpsertUserRole(userId, role)
+  await dbUpdateUserRoleVisibleCreationGroups(roleId, visibleCreationGroups)
 }
 
 describe('searchAdminUsers — groups shown on the community info page', () => {

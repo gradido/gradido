@@ -61,8 +61,8 @@ const loginAs = async (email: string): Promise<void> => {
 // Set the moderator's role and its visibility scope directly. The scope is not validated on
 // read, so the tags need not be seeded as canonical groups for this check.
 const setScope = async (userId: number, role: RoleNames, scope: string[] | null): Promise<void> => {
-  await dbUpsertUserRole(userId, role)
-  await dbUpdateUserRoleVisibleCreationGroups(userId, scope ? JSON.stringify(scope) : null)
+  const roleId = await dbUpsertUserRole(userId, role)
+  await dbUpdateUserRoleVisibleCreationGroups(roleId, scope ? JSON.stringify(scope) : null)
 }
 
 const scopeOf = async (): Promise<{

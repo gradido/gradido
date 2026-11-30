@@ -86,11 +86,12 @@ export async function dbSelectRoleHoldersWithContact(): Promise<RoleHolderWithCo
  * KEY UPDATE answers 1, 2 or 0 depending on what was there, so the count cannot tell
  * success from failure. A real failure throws.
  */
-export async function dbUpsertUserRole(userId: number, role: string): Promise<void> {
-  await drizzleDb()
+export async function dbUpsertUserRole(userId: number, role: string): Promise<number> {
+  const rows = await drizzleDb()
     .insert(userRolesTable)
     .values({ userId, role })
     .onDuplicateKeyUpdate({ set: { role, updatedAt: new Date() } })
+  return rows[0].insertId ?? 0
 }
 
 /**
@@ -193,10 +194,10 @@ export async function dbSelectUserRole(userId: number): Promise<UserRoleSelect |
 export async function dbSelectUserRoleScopesContaining(
   fragment: string,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
-): Promise<{ userId: number; visibleCreationGroups: string | null }[]> {
+): Promise<{ id: number; visibleCreationGroups: string | null }[]> {
   return tx
     .select({
-      userId: userRolesTable.userId,
+      id: userRolesTable.id,
       visibleCreationGroups: userRolesTable.visibleCreationGroups,
     })
     .from(userRolesTable)
@@ -209,15 +210,15 @@ export async function dbSelectUserRoleScopesContaining(
  * dbUpdateUserRoleSupportDuty).
  */
 export async function dbUpdateUserRoleVisibleCreationGroups(
-  userId: number,
+  id: number,
   visibleCreationGroups: string | null,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
 ): Promise<VoidResult<DBNotFoundError>> {
   const [result] = await tx
     .update(userRolesTable)
     .set({ visibleCreationGroups, updatedAt: new Date() })
-    .where(eq(userRolesTable.userId, userId))
+    .where(eq(userRolesTable.id, id))
   return result.affectedRows === 1
     ? { success: true }
-    : { success: false, error: new DBNotFoundError('user_roles', `user_id = ${userId}`) }
+    : { success: false, error: new DBNotFoundError('user_roles', `id = ${id}`) }
 }

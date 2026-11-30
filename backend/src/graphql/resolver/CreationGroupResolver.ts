@@ -226,7 +226,7 @@ export class CreationGroupResolver {
         continue
       }
       await dbUpdateUserRoleVisibleCreationGroups(
-        role.userId,
+        role.id,
         JSON.stringify(scope.map((token) => (token === oldTag ? newTag : token))),
         trx,
       )
