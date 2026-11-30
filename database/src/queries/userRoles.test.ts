@@ -67,10 +67,11 @@ describe('userRoles query test', () => {
   })
 
   it("answers the row's id on the insert and on every update", async () => {
-    const [row] = await rolesOf(MEMBER)
+    const id = await dbUpsertUserRole(MEMBER, 'ADMIN')
+    expect((await rolesOf(MEMBER))[0].id).toBe(id)
 
-    expect(await dbUpsertUserRole(MEMBER, 'MODERATOR')).toBe(row.id)
-    expect(await dbUpsertUserRole(MEMBER, 'MODERATOR')).toBe(row.id)
+    expect(await dbUpsertUserRole(MEMBER, 'MODERATOR')).toBe(id)
+    expect(await dbUpsertUserRole(MEMBER, 'MODERATOR')).toBe(id)
     await dbRemoveUserRoles([MEMBER])
     const inserted = await dbUpsertUserRole(MEMBER, 'ADMIN')
     expect((await rolesOf(MEMBER))[0].id).toBe(inserted)

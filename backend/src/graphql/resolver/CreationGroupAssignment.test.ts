@@ -110,7 +110,6 @@ const groupsShownFor = async (memo: string): Promise<string[]> => {
 
 describe('only the group field puts a contribution into a group', () => {
   let author: DbUser
-  let roleId: number = 0
 
   beforeAll(async () => {
     await userFactoryDrizzle(peterLustig) // administrator
@@ -185,7 +184,7 @@ describe('only the group field puts a contribution into a group', () => {
   })
 
   it('counts everything without a group as untagged, hashtag or not', async () => {
-    roleId = await dbUpsertUserRole(author.id, RoleNames.MODERATOR)
+    const roleId = await dbUpsertUserRole(author.id, RoleNames.MODERATOR)
     await dbUpdateUserRoleVisibleCreationGroups(roleId, JSON.stringify(['*untagged']))
 
     await loginAs('bibi@bloxberg.de')
@@ -219,6 +218,7 @@ describe('only the group field puts a contribution into a group', () => {
   })
 
   it('keeps a hashtag out of a foreign moderator scope', async () => {
+    const roleId = await dbUpsertUserRole(author.id, RoleNames.MODERATOR)
     await dbUpdateUserRoleVisibleCreationGroups(roleId, JSON.stringify(['music']))
 
     await loginAs('bibi@bloxberg.de')

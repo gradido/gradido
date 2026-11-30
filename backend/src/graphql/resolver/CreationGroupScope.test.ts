@@ -106,7 +106,6 @@ const contributionIdByMemo = async (memo: string): Promise<number> => {
 // Shared by both suites below: cleanDB() runs once per file, so the users and the
 // contributions the first suite seeds are still there for the second one.
 let moderator: DbUser
-let moderatorRoleId: number = 0
 
 describe('adminListContributions — moderator visibility scope', () => {
   beforeAll(async () => {
@@ -162,7 +161,7 @@ describe('adminListContributions — moderator visibility scope', () => {
     // ROLE_MODERATOR_AI = MODERATOR_RIGHTS + Crea, i.e. a moderator who may additionally use
     // the AI assistant — not a wider role. The visibility scope must bind them exactly like a
     // plain MODERATOR, otherwise a KI-Moderator would silently see every group.
-    moderatorRoleId = await dbUpsertUserRole(moderator.id, RoleNames.MODERATOR_AI)
+    await dbUpsertUserRole(moderator.id, RoleNames.MODERATOR_AI)
 
     await loginAs('bibi@bloxberg.de')
     const memos = await listMemos()
@@ -217,7 +216,8 @@ describe('adminListContributions — moderator visibility scope', () => {
 
     // … while the moderator is scoped to the very same tag written all in lower case.
     // The tables are utf8mb4_unicode_ci, so the comparison ignores case and the two match.
-    await dbUpdateUserRoleVisibleCreationGroups(moderatorRoleId, JSON.stringify(['grünwald-süd']))
+    const roleId = await dbUpsertUserRole(moderator.id, RoleNames.MODERATOR)
+    await dbUpdateUserRoleVisibleCreationGroups(roleId, JSON.stringify(['grünwald-süd']))
 
     await loginAs('bibi@bloxberg.de')
     const memos = await listMemos()
@@ -256,8 +256,8 @@ describe('adminListContributions — the "no group" filter', () => {
   it('does not let a scoped moderator reach past their scope with it', async () => {
     // The moderator already carries a role from the suite above; give it the scope this
     // test needs rather than adding a second one.
-    moderatorRoleId = await dbUpsertUserRole(moderator.id, RoleNames.MODERATOR)
-    await dbUpdateUserRoleVisibleCreationGroups(moderatorRoleId, JSON.stringify(['firefighter']))
+    const roleId = await dbUpsertUserRole(moderator.id, RoleNames.MODERATOR)
+    await dbUpdateUserRoleVisibleCreationGroups(roleId, JSON.stringify(['firefighter']))
 
     await loginAs('bibi@bloxberg.de')
     const memos = await listUntaggedMemos()
@@ -269,7 +269,8 @@ describe('adminListContributions — the "no group" filter', () => {
   // A moderator whose scope *is* "no group" gets exactly those — the pairing the filter
   // was asked for.
   it('gives a moderator scoped to "no group" exactly those contributions', async () => {
-    await dbUpdateUserRoleVisibleCreationGroups(moderatorRoleId, JSON.stringify(['*untagged']))
+    const roleId = await dbUpsertUserRole(moderator.id, RoleNames.MODERATOR)
+    await dbUpdateUserRoleVisibleCreationGroups(roleId, JSON.stringify(['*untagged']))
 
     await loginAs('bibi@bloxberg.de')
     const memos = await listUntaggedMemos()
