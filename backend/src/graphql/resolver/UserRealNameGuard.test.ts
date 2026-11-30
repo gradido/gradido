@@ -2,7 +2,7 @@
 
 import { RoleNames } from '@enum/RoleNames'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
-import { AppDatabase, DbUser, UserRole } from 'database'
+import { AppDatabase, DbUser, dbUpsertUserRole } from 'database'
 import { gql } from 'graphql-tag'
 import { getLogger as originalGetLogger } from 'log4js'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
@@ -143,12 +143,7 @@ describe('the real-name guard on the shared User type', () => {
 
   it('shows the real name to a moderator, whose rights list carries the new right', async () => {
     // The role is what decides, so set it directly, the way the scope tests do.
-    const existing = await UserRole.findOne({ where: { userId: bob.id } })
-    const entry = existing ?? UserRole.create()
-    entry.createdAt = entry.createdAt ?? new Date()
-    entry.userId = bob.id
-    entry.role = RoleNames.MODERATOR
-    await entry.save()
+    await dbUpsertUserRole(bob.id, RoleNames.MODERATOR)
 
     await loginAs('bob@baumeister.de')
     const bibi = await bibiAsSeenByCaller()

@@ -66,6 +66,17 @@ describe('userRoles query test', () => {
     expect(rows[0].updatedAt).toBeInstanceOf(Date)
   })
 
+  it("answers the row's id on the insert and on every update", async () => {
+    const id = await dbUpsertUserRole(MEMBER, 'ADMIN')
+    expect((await rolesOf(MEMBER))[0].id).toBe(id)
+
+    expect(await dbUpsertUserRole(MEMBER, 'MODERATOR')).toBe(id)
+    expect(await dbUpsertUserRole(MEMBER, 'MODERATOR')).toBe(id)
+    await dbRemoveUserRoles([MEMBER])
+    const inserted = await dbUpsertUserRole(MEMBER, 'ADMIN')
+    expect((await rolesOf(MEMBER))[0].id).toBe(inserted)
+  })
+
   // What setUserRole did before it went through this query: saved the row with a new role
   // and nothing else. Removing the role is what resets a moderator's scope -- and their tick
   // "may handle support requests" (K6), which lives on the same row.

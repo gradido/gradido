@@ -13,12 +13,12 @@ import {
   creationGroupsTable,
   DbUser,
   dbCountOpenSupportTicketsInScope,
+  dbInsertUserRoles,
   dbUpdateUserRoleHandledGroups,
   dbUpdateUserRoleSupportDuty,
   drizzleDb,
   SupportTicketStatus,
   supportTicketsTable,
-  UserRole,
   userContactsTable,
   usersTable,
 } from 'database'
@@ -157,12 +157,13 @@ const request = async (
 
 // The support's tick (K6) is written by the query that alone writes it: the entity never does.
 const moderate = async (user: DbUser, visibleCreationGroups: string[], supportDuty: boolean) => {
-  const row = UserRole.create()
-  row.createdAt = new Date()
-  row.userId = user.id
-  row.role = RoleNames.MODERATOR
-  row.visibleCreationGroups = JSON.stringify(visibleCreationGroups)
-  await row.save()
+  await dbInsertUserRoles([
+    {
+      userId: user.id,
+      role: RoleNames.MODERATOR,
+      visibleCreationGroups: JSON.stringify(visibleCreationGroups),
+    },
+  ])
   if (supportDuty) {
     expect(await dbUpdateUserRoleSupportDuty(user.id, true)).toEqual({ success: true })
   }

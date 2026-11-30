@@ -4,10 +4,10 @@ import {
   AppDatabase,
   type CreationGroupRef,
   dbInsertCreationGroup,
-  dbRemoveUserRoles,
+  dbInsertUserRoles,
   dbSelectUserCreationGroups,
+  dbSelectUserRole,
   dbUpdateUserRoleSupportDuty,
-  UserRole,
 } from 'database'
 import { getLogger as originalGetLogger } from 'log4js'
 import { parseModeratorScope } from './util/findContributions'
@@ -45,13 +45,8 @@ async function makeGroup(tag: string): Promise<CreationGroupRef> {
   }
 }
 
-const makeModerator = async (userId: number): Promise<void> => {
-  const role = UserRole.create()
-  role.createdAt = new Date()
-  role.userId = userId
-  role.role = RoleNames.MODERATOR
-  await role.save()
-}
+const makeModerator = (userId: number): Promise<void> =>
+  dbInsertUserRoles([{ userId, role: RoleNames.MODERATOR }])
 
 describe("a user's personal creation-group list", () => {
   // ⚠️ Without folding on the canonical id this does not merely store a duplicate -- it puts
@@ -133,8 +128,8 @@ describe("a moderator's visibility scope", () => {
     const stored = await saveModeratorScope(7101, ['scopefold', 'ScopeFold'])
 
     expect(stored).toEqual(['scopefold'])
-    const role = await UserRole.findOneOrFail({ where: { userId: 7101 } })
-    expect(parseModeratorScope(role.visibleCreationGroups)).toEqual(['scopefold'])
+    const role = await dbSelectUserRole(7101)
+    expect(parseModeratorScope(role?.visibleCreationGroups ?? null)).toEqual(['scopefold'])
   })
 
   // The sentinels are values, not group names, and must survive the folding untouched.
@@ -166,37 +161,15 @@ describe("a moderator's visibility scope", () => {
   })
 
   // Support-Anfragen K6: the tick "may handle support requests" lives on the row the scope is
-  // saved on, and TypeORM's save() of a row it loaded writes back each column that differs from
-  // the row as it stands by then -- as saveModeratorScope and the renaming of a group do. The
-  // entity never writes the tick (update: false), so one set between that load and that save stays.
-  it('keeps a tick that was set between loading the row and saving its scope', async () => {
+  // saved on; saving the scope writes its own column only, so a tick set before stays.
+  it('keeps the tick when the scope is saved', async () => {
     await makeModerator(7105)
-    const loaded = await UserRole.findOneOrFail({ where: { userId: 7105 } })
-    expect(loaded.supportDuty).toBe(false)
-
     expect(await dbUpdateUserRoleSupportDuty(7105, true)).toEqual({ success: true })
-    loaded.visibleCreationGroups = JSON.stringify(['*untagged'])
-    await loaded.save()
 
-    const row = await UserRole.findOneOrFail({ where: { userId: 7105 } })
-    expect(row.visibleCreationGroups).toBe('["*untagged"]')
-    expect(row.supportDuty).toBe(true)
-  })
+    await saveModeratorScope(7105, ['*untagged'])
 
-  // And where the role was taken away between that load and that save, save() finds no row and
-  // inserts the loaded one anew. The tick must not come back with it: taking the role away is
-  // what resets it (insert: false).
-  it('brings no tick back with a row its scope saving puts in anew', async () => {
-    await makeModerator(7106)
-    expect(await dbUpdateUserRoleSupportDuty(7106, true)).toEqual({ success: true })
-    const loaded = await UserRole.findOneOrFail({ where: { userId: 7106 } })
-    expect(loaded.supportDuty).toBe(true)
-
-    await dbRemoveUserRoles([7106])
-    loaded.visibleCreationGroups = JSON.stringify(['*untagged'])
-    await loaded.save()
-
-    const rows = await UserRole.find({ where: { userId: 7106 } })
-    expect(rows.map((row) => row.supportDuty)).not.toContain(true)
+    const row = await dbSelectUserRole(7105)
+    expect(row?.visibleCreationGroups).toBe('["*untagged"]')
+    expect(row?.supportDuty).toBe(true)
   })
 })
