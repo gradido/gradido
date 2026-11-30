@@ -2,7 +2,7 @@
   "name": "admin",
   "description": "Administration Interface for Gradido",
   "author": "Gradido Academy - https://www.gradido.net",
-  "version": "3.2.1",
+  "version": "3.2.2",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",

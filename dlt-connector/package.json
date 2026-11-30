@@ -1,7 +1,7 @@
 {
   "name": "dlt-connector",
   "repository": "git@github.com:gradido/gradido.git",
-  "version": "2.6.1",
+  "version": "3.2.2",
   "description": "Gradido DLT-Connector",
   "author": "Gradido Academy - https://www.gradido.net",
   "license": "Apache-2.0",
