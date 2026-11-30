@@ -1,7 +1,6 @@
-import { EventType, User } from 'database'
+import { dbFindLastEventDatesWithEmail, EventType, User } from 'database'
 
 import { addFieldsToSubscriber, getKlickTippUser } from '@/apis/KlicktippController'
-import { lastDateTimeEvents } from '@/graphql/resolver/util/eventList'
 
 export async function retrieveNotRegisteredEmails(): Promise<string[]> {
   const users = await User.find({ relations: ['emailContact'] })
@@ -27,22 +26,26 @@ async function klickTippSendFieldToUser(
 }
 
 export async function exportEventDataToKlickTipp(): Promise<boolean> {
-  const lastLoginEvents = await lastDateTimeEvents(EventType.USER_LOGIN)
+  const lastLoginEvents = await dbFindLastEventDatesWithEmail(EventType.USER_LOGIN)
   await klickTippSendFieldToUser(lastLoginEvents, 'field186060')
 
-  const registeredEvents = await lastDateTimeEvents(EventType.USER_ACTIVATE_ACCOUNT)
+  const registeredEvents = await dbFindLastEventDatesWithEmail(EventType.USER_ACTIVATE_ACCOUNT)
   await klickTippSendFieldToUser(registeredEvents, 'field186061')
 
-  const receiveTransactionEvents = await lastDateTimeEvents(EventType.TRANSACTION_RECEIVE)
+  const receiveTransactionEvents = await dbFindLastEventDatesWithEmail(
+    EventType.TRANSACTION_RECEIVE,
+  )
   await klickTippSendFieldToUser(receiveTransactionEvents, 'field185674')
 
-  const contributionCreateEvents = await lastDateTimeEvents(EventType.TRANSACTION_SEND)
+  const contributionCreateEvents = await dbFindLastEventDatesWithEmail(EventType.TRANSACTION_SEND)
   await klickTippSendFieldToUser(contributionCreateEvents, 'field185673')
 
-  const linkRedeemedEvents = await lastDateTimeEvents(EventType.TRANSACTION_LINK_REDEEM)
+  const linkRedeemedEvents = await dbFindLastEventDatesWithEmail(EventType.TRANSACTION_LINK_REDEEM)
   await klickTippSendFieldToUser(linkRedeemedEvents, 'field185676')
 
-  const confirmContributionEvents = await lastDateTimeEvents(EventType.ADMIN_CONTRIBUTION_CONFIRM)
+  const confirmContributionEvents = await dbFindLastEventDatesWithEmail(
+    EventType.ADMIN_CONTRIBUTION_CONFIRM,
+  )
   await klickTippSendFieldToUser(confirmContributionEvents, 'field185675')
 
   return true

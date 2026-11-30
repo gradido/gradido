@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { and, eq, getColumns, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, getColumns, inArray, isNull, sql } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { Email, OptInType, Result } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
@@ -275,4 +275,47 @@ export async function dbInsertUserContacts(
     return
   }
   await tx.insert(userContactsTable).values(userContacts)
+}
+
+/** The oldest living address of this member - the one the GDT server is asked with. */
+export async function dbFindOldestUserContact(
+  userId: number,
+): Promise<UserContactSelect | undefined> {
+  const rows = await drizzleDb()
+    .select()
+    .from(userContactsTable)
+    .where(and(eq(userContactsTable.userId, userId), isNull(userContactsTable.deletedAt)))
+    .orderBy(asc(userContactsTable.createdAt))
+    .limit(1)
+  return rows[0]
+}
+
+/**
+ * Is this address spoken for? Deleted rows count too - that is how the registration has
+ * always checked (`checkEmailExists`), and it is what keeps a recycled address from
+ * inheriting anything. Same visibility as `dbFindUserContactByEmail` in
+ * `./userContacts.typeorm`, so that "taken" and "whose" never disagree.
+ */
+export async function dbEmailTaken(email: string): Promise<boolean> {
+  return (await dbIsUserContactFieldExist('email', email)) !== 0
+}
+
+/**
+ * The address in force for a member - the row `users.email_id` points at, the same row the
+ * `User.emailContact` relation loads.
+ *
+ * ⛔ Not `user_id`. A member keeps a row for every address they ever held; asked by
+ * `user_id` without an order, MySQL chose - and the admin's contribution list showed a
+ * member's former address. Deleted members are found too (the admin lists their
+ * contributions), deleted contact rows are not.
+ */
+export async function dbFindEmailContactByUserId(
+  userId: number,
+): Promise<UserContactSelect | undefined> {
+  const rows = await drizzleDb()
+    .select(getColumns(userContactsTable))
+    .from(userContactsTable)
+    .innerJoin(usersTable, eq(usersTable.emailId, userContactsTable.id))
+    .where(and(eq(usersTable.id, userId), isNull(userContactsTable.deletedAt)))
+  return rows[0]
 }

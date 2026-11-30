@@ -7,7 +7,6 @@ import { SetUserRoleArgs } from '@arg/SetUserRoleArgs'
 import { UnsecureLoginArgs } from '@arg/UnsecureLoginArgs'
 import { UpdateUserInfosArgs } from '@arg/UpdateUserInfosArgs'
 import { GmsPublishLocationType } from '@enum/GmsPublishLocationType'
-import { OptInType } from '@enum/OptInType'
 import { Order } from '@enum/Order'
 import { PasswordEncryptionType } from '@enum/PasswordEncryptionType'
 import { PublishNameType } from '@enum/PublishNameType'
@@ -36,7 +35,6 @@ import {
   CommunitiesSelect,
   DBNotFoundError,
   DbLoginUser,
-  UserContact as DbUserContact,
   User as DbUserLegacy,
   DrizzleTransaction,
   dbCountChosenAliasesSince,
@@ -46,6 +44,7 @@ import {
   dbFindAliasesByUser,
   dbFindAuthenticatedForeignCommunityByIdentifier,
   dbFindCommunityByUuid,
+  dbFindEmailContactByUserId,
   dbFindMemberAvatarFull,
   dbFindMemberAvatarsSmall,
   dbFindOldestChosenAliasSince,
@@ -55,7 +54,6 @@ import {
   dbFindUserAvatarFull,
   dbFindUserAvatarSmall,
   dbFindUserContactByCodeAndTypes,
-  dbFindUserContactByCodeOrFail,
   dbFindUserLoginByEmail,
   dbFindUsers,
   dbFindUserWithContactByEmail,
@@ -74,13 +72,11 @@ import {
   dbUserUpdatePassword,
   drizzleDb,
   EventType,
-  emailContactByUserIdQuery,
   FirstCreationStatus,
   findUserByIdentifier,
   getHomeCommunityDrizzle,
   UserLoggingView,
 } from 'database'
-import { GraphQLResolveInfo } from 'graphql'
 import { getLogger, Logger } from 'log4js'
 import random from 'random-bigint'
 import {
@@ -89,6 +85,7 @@ import {
   isUsableLocation,
   languageSchema,
   MEMBER_AVATARS_MAX_REFS,
+  OptInType,
   PasswordHashPriority,
   parseOrThrowFirstIssue,
   passwordSchema,
@@ -104,7 +101,6 @@ import {
   Authorized,
   Ctx,
   FieldResolver,
-  Info,
   Int,
   Mutation,
   Query,
@@ -145,7 +141,6 @@ import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlaygro
 import { resolveCommunityUuid } from './util/communities'
 import { compareGmsRelevantUserSettings } from './util/compareGmsRelevantUserSettings'
 import { getFullUserCreation, getUserCreations } from './util/creations'
-import { extractGraphQLFieldsForSelect } from './util/extractGraphQLFields'
 import { mayKnowFindable } from './util/findableOnMap'
 import { getKlicktippState } from './util/getKlicktippState'
 import { Location2Point, Point2Location } from './util/Location2Point'
@@ -645,34 +640,34 @@ export class UserResolver {
     const logger = createLogger('queryOptIn')
     logger.addContext('optIn', optIn.substring(0, 4))
     logger.info(`queryOptIn...`)
-    // ⛔ The three refusals below have to be ONE answer, and this message goes out to the
-    // caller: `EntityNotFoundError` prints the criteria it was built from, so the loaded
-    // relation would otherwise appear in the "unknown code" answer and in neither of the
-    // other two - telling whoever asks which of the three they hit. Caught and re-thrown
-    // from the same criteria as the hand-thrown ones, the way `setPassword` funnels its
-    // own three cases into one sentence.
+    // ⛔ The refusals below have to be ONE answer, and this message goes out to the
+    // caller - whoever asks must not learn which of them they hit, the way `setPassword`
+    // funnels its own cases into one sentence. The wording is the one TypeORM's lookup
+    // used to throw.
     const unknownCode = () =>
-      new EntityNotFoundError(DbUserContact, { where: { emailVerificationCode: optIn } })
-    const userContact = await dbFindUserContactByCodeOrFail(optIn).catch((e) => {
-      // Only the miss is rewritten. A connection error rewritten into "unknown code" would
-      // send whoever reads the log looking for a code that was never the problem.
-      if (e instanceof EntityNotFoundError) {
-        throw unknownCode()
-      }
-      throw e
-    })
-    // Same exclusion as in `setPassword`: a change code answers nothing here - and it
-    // answers it exactly the way an unknown code does.
-    if (userContact.emailOptInTypeId === OptInType.EMAIL_OPT_IN_CHANGE) {
+      new EntityNotFoundError('UserContact', { where: { emailVerificationCode: optIn } })
+    // validate code - before BigInt(), which would throw on it
+    const validCode = v.safeParse(uint64StringSchema, optIn)
+    if (!validCode.success) {
       throw unknownCode()
     }
-    // ⛔ And the third place that has to ask the same thing. `UserContact.user` is the
-    // inverse of `users.email_id`, so it is empty for a row that is no longer the member's
+    // The same types `setPassword` takes: a change code answers nothing here - and it
+    // answers it exactly the way an unknown code does. Neither does a code `setPassword`
+    // would refuse anyway, or the form would appear only for the submit to fail.
+    const userContact = await dbFindUserContactByCodeAndTypes(BigInt(validCode.output), [
+      OptInType.EMAIL_OPT_IN_REGISTER,
+      OptInType.EMAIL_OPT_IN_RESET_PASSWORD,
+    ])
+    // ⛔ And the third place that has to ask the same thing. `userContact.user` is joined
+    // over `users.email_id`, so it is empty for a row that is no longer the member's
     // address - and such a row keeps its verification code when the account moves on. Two
     // paths already refuse it (`setPassword`, `AssistedRegistrationResolver.confirmEmail`);
     // this one said "valid", the form appeared, and the submit button then refused. A dead
     // end at the END of the road is worse than a refusal at its start, so it refuses here
-    // too - and, like the branch above, exactly the way an unknown code is refused.
+    // too - and exactly the way an unknown code is refused.
+    if (!userContact) {
+      throw unknownCode()
+    }
     if (!userContact.user) {
       logger.warn('optIn belongs to an address the member has left behind')
       throw unknownCode()
@@ -1664,11 +1659,7 @@ export class UserResolver {
 
   // FIELD RESOLVERS
   @FieldResolver(() => UserContact)
-  async emailContact(
-    @Root() user: DbUserLegacy,
-    @Ctx() context: Context,
-    @Info() info: GraphQLResolveInfo,
-  ): Promise<UserContact> {
+  async emailContact(@Root() user: DbUserLegacy, @Ctx() context: Context): Promise<UserContact> {
     // Check if user has the necessary permissions to view user contact
     // Either they need VIEW_USER_CONTACT right, or they need VIEW_OWN_USER_CONTACT and must be viewing their own contact
     if (!context.role?.hasRight(RIGHTS.VIEW_USER_CONTACT)) {
@@ -1676,11 +1667,9 @@ export class UserResolver {
         throw new LogError('User does not have permission to view this user contact', user.id)
       }
     }
-    let userContact = user.emailContact
+    const userContact = user.emailContact ?? (await dbFindEmailContactByUserId(user.id))
     if (!userContact) {
-      const queryBuilder = emailContactByUserIdQuery(user.id)
-      extractGraphQLFieldsForSelect(info, queryBuilder, queryBuilder.alias)
-      userContact = await queryBuilder.getOneOrFail()
+      throw new LogError('User has no email contact', user.id)
     }
     return new UserContact(userContact)
   }
