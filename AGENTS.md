@@ -127,6 +127,15 @@ Turbo and `bun run` automatically invoke the correct test runner defined in the 
 - Test helpers: a file that only tests use -- a stub of the browser, a fixture, a builder of test data -- does not lie in `src/`. It goes into the workspace's folder `test/` beside `src/` (as `backend/test/helpers.ts`), and the tests import it from there. That holds also where the workspace has a folder `tests/`: that one is for the Playwright specs and what belongs to them. `src/` holds what ships and the `*.test.ts` beside it, nothing else.
 - Fake timers in Jest tests: use `useFakeTimersForDrizzle()` from `backend/test/helpers.ts` (or `dht-node/test/helpers.ts`) instead of `jest.useFakeTimers()`. Jest also fakes `process.nextTick`, which mysql2 — Drizzle's driver — needs to deliver every result, so any Drizzle query under plain fake timers hangs until the hook or test timeout. TypeORM runs on the `mysql` package and is unaffected, so this only surfaces once a query on that path moves to Drizzle.
 
+## Pull request titles
+
+CI checks the title (`.github/workflows/lint_pr.yml`): `type(scope): subject`, as Conventional Commits.
+
+- `type`: one of the Conventional Commits types (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `ci`, `perf`, `style`, `build`, `revert`).
+- `scope` is required, exactly one (the header pattern allows no comma), from: `backend`, `frontend`, `admin`, `database`, `dlt-database`, `release`, `federation`, `dht`, `dlt`, `workflow`, `docker`, `other`, `shared`, `shared-native`. The Mithril wallet is `frontend`; there is no `core`, `inspector` or `frontend-mithril` scope.
+- The subject does not start with a capital letter: `refactor(frontend): mithril wallet step 4`, not `… Mithril wallet step 4`.
+- `[WIP]` in front skips the check while the work is in progress.
+
 # Testing strategy
 
 Three levels, each testing what only it can see. None replaces another.

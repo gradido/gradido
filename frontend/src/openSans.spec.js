@@ -137,11 +137,11 @@ describe('the weights the wallet asks for', () => {
     expect(asked.filter(({ weight }) => !['300', '400', '600', '700'].includes(weight))).toEqual([
       // the community's name, in Afacad, whose axis has 525
       { file: 'components/Menu/Navbar.module.scss', weight: '525' },
-      // the same in the Mithril wallet, which declares the face beside it
-      ...['525', '525'].map((weight) => ({
+      // the same in the Mithril wallet; its face is declared in assets/fonts/afacad, not read here
+      {
         file: '../../frontend-mithril/src/components/layout/dashboard/Navbar.module.css',
-        weight,
-      })),
+        weight: '525',
+      },
     ])
   })
 })
