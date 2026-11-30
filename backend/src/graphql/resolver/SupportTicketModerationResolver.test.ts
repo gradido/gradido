@@ -8,6 +8,7 @@ import {
   communitiesTable,
   creationGroupsTable,
   DbUser,
+  dbInsertUserRoles,
   dbSelectRoleHoldersWithContact,
   dbSelectSupportTicketsInScope,
   dbUpdateHomeCommunity,
@@ -20,7 +21,6 @@ import {
   SupportTicketStatus,
   supportTicketMessagesTable,
   supportTicketsTable,
-  UserRole,
   userContactsTable,
   userRolesTable,
   usersTable,
@@ -189,8 +189,7 @@ const writes = async (
 }
 
 // A moderator here handles support requests -- they carry the tick (K6) -- unless a test says
-// otherwise. Set by the query that alone writes it: the entity never does (UserRole, `insert`
-// and `update` false).
+// otherwise. Set by the query that alone writes it.
 const moderate = async (
   user: DbUser,
   visibleCreationGroups: string[],
@@ -199,12 +198,9 @@ const moderate = async (
     supportDuty = true,
   }: { role?: RoleNames; supportDuty?: boolean } = {},
 ) => {
-  const row = UserRole.create()
-  row.createdAt = new Date()
-  row.userId = user.id
-  row.role = role
-  row.visibleCreationGroups = JSON.stringify(visibleCreationGroups)
-  await row.save()
+  await dbInsertUserRoles([
+    { userId: user.id, role, visibleCreationGroups: JSON.stringify(visibleCreationGroups) },
+  ])
   if (supportDuty) {
     expect(await dbUpdateUserRoleSupportDuty(user.id, true)).toEqual({ success: true })
   }

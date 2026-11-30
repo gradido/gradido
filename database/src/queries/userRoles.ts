@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, like } from 'drizzle-orm'
+import { and, asc, eq, inArray, isNull, like, sql } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { VoidResult } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
@@ -6,6 +6,7 @@ import { ASSIGNABLE_ROLE_NAMES, RoleNames } from '../enum'
 import { DBNotFoundError } from '../errorTypes'
 import {
   UserRoleInsert,
+  UserRoleSelect,
   userContactsTable,
   userRolesTable,
   usersTable,
@@ -84,12 +85,22 @@ export async function dbSelectRoleHoldersWithContact(): Promise<RoleHolderWithCo
  * No affectedRows check, for the reason dbUpsertUserAvatar gives: INSERT .. ON DUPLICATE
  * KEY UPDATE answers 1, 2 or 0 depending on what was there, so the count cannot tell
  * success from failure. A real failure throws.
+ *
+ * Answers the id of the row. `id = LAST_INSERT_ID(id)` makes insertId carry the existing row's id
+ * on an update too; without it, an update that changes no value answers 0.
  */
-export async function dbUpsertUserRole(userId: number, role: string): Promise<void> {
-  await drizzleDb()
+export async function dbUpsertUserRole(
+  userId: number,
+  role: string,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<number> {
+  const [result] = await tx
     .insert(userRolesTable)
     .values({ userId, role })
-    .onDuplicateKeyUpdate({ set: { role, updatedAt: new Date() } })
+    .onDuplicateKeyUpdate({
+      set: { id: sql`LAST_INSERT_ID(${userRolesTable.id})`, role, updatedAt: new Date() },
+    })
+  return result.insertId
 }
 
 /**
@@ -178,24 +189,45 @@ export async function dbInsertUserRoles(
   await tx.insert(userRolesTable).values(userRoles)
 }
 
+/** The member's one role row (0 or 1, migration 0135), or undefined for an ordinary member. */
+export async function dbSelectUserRole(userId: number): Promise<UserRoleSelect | undefined> {
+  const [row] = await drizzleDb()
+    .select()
+    .from(userRolesTable)
+    .where(eq(userRolesTable.userId, userId))
+    .limit(1)
+  return row
+}
+
 /** The moderator scopes whose stored text contains this fragment (a LIKE, so it over-matches). */
 export async function dbSelectUserRoleScopesContaining(
   fragment: string,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
 ): Promise<{ id: number; visibleCreationGroups: string | null }[]> {
   return tx
-    .select({ id: userRolesTable.id, visibleCreationGroups: userRolesTable.visibleCreationGroups })
+    .select({
+      id: userRolesTable.id,
+      visibleCreationGroups: userRolesTable.visibleCreationGroups,
+    })
     .from(userRolesTable)
     .where(like(userRolesTable.visibleCreationGroups, `%${fragment}%`))
 }
 
+/**
+ * Sets the moderator's scope on the member's role row, this one column only, so a tick or a choice
+ * saved in between stays. A member without a row answers like a missing row (FOUND_ROWS, see
+ * dbUpdateUserRoleSupportDuty).
+ */
 export async function dbUpdateUserRoleVisibleCreationGroups(
   id: number,
   visibleCreationGroups: string | null,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
-): Promise<void> {
-  await tx
+): Promise<VoidResult<DBNotFoundError>> {
+  const [result] = await tx
     .update(userRolesTable)
     .set({ visibleCreationGroups, updatedAt: new Date() })
     .where(eq(userRolesTable.id, id))
+  return result.affectedRows === 1
+    ? { success: true }
+    : { success: false, error: new DBNotFoundError('user_roles', `id = ${id}`) }
 }

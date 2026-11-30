@@ -38,7 +38,6 @@ import {
   DbLoginUser,
   UserContact as DbUserContact,
   User as DbUserLegacy,
-  UserRole as DbUserRole,
   DrizzleTransaction,
   dbCountChosenAliasesSince,
   dbDeleteUserAvatar,
@@ -66,6 +65,7 @@ import {
   dbMarkAliasAdopted,
   dbRecoverUser,
   dbReleaseUnconfirmedEmailChangeFor,
+  dbSelectUserRole,
   dbSoftRemoveUser,
   dbUpsertUserAvatar,
   dbUserContactUpdate,
@@ -217,7 +217,7 @@ export class UserResolver {
     // so its group filter can offer only the groups they may work in. Loaded from the role
     // directly (like loadModeratorScope), so it does not depend on how the context happened
     // to load the user's role. Same derivation as the community info page.
-    const role = await DbUserRole.findOne({ where: { userId: userEntity.id } })
+    const role = await dbSelectUserRole(userEntity.id)
     const moderatorCreationGroups = describeModeratorCreationGroups(role)
     user.visibleCreationGroups = moderatorCreationGroups.tags
     user.seesAllCreationGroups = moderatorCreationGroups.seesAllCreationGroups

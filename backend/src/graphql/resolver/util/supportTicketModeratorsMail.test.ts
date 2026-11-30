@@ -15,7 +15,8 @@ const mockDatabase = {
   AppDatabase: {},
   Contribution: {},
   CreationGroup: {},
-  UserRole: {},
+  dbSelectUserRole: {},
+  dbUpdateUserRoleVisibleCreationGroups: {},
   // only the values read
   RoleNames: {
     ADMIN: 'ADMIN',

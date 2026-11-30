@@ -38,6 +38,7 @@ import {
   dbInsertUserAlias,
   transactionLinkFactory as dbTransactionLinkFactory,
   dbUpdateHomeCommunity,
+  dbUpsertUserRole,
   userFactory as dbUserFactory,
   dbUserUpdatePassword,
   drizzleDb,
@@ -45,8 +46,8 @@ import {
   TransactionLinkInterface,
   User,
   UserContact,
-  UserRole,
   userAliasesTable,
+  userRolesTable,
 } from 'database'
 import { asc, eq } from 'drizzle-orm'
 import { GraphQLError } from 'graphql'
@@ -2807,10 +2808,7 @@ describe('UserResolver', () => {
           admin = await userFactory(testEnv, peterLustig)
 
           // set Moderator-Role for Peter
-          const userRole = await UserRole.findOneOrFail({ where: { userId: admin.id } })
-          userRole.role = RoleNames.MODERATOR
-          userRole.userId = admin.id
-          await UserRole.save(userRole)
+          await dbUpsertUserRole(admin.id, RoleNames.MODERATOR)
 
           await mutate({
             mutation: login,
@@ -2957,7 +2955,10 @@ describe('UserResolver', () => {
               // ADMIN first, MODERATOR now: the second grant changed the member's one row
               // instead of adding a second (dbUpsertUserRole on the unique user_id, 0135).
               it('keeps exactly one role row for the member', async () => {
-                const rows = await UserRole.find({ where: { userId: user.id } })
+                const rows = await drizzleDb()
+                  .select()
+                  .from(userRolesTable)
+                  .where(eq(userRolesTable.userId, user.id))
                 expect(rows).toHaveLength(1)
                 expect(rows[0].role).toBe(RoleNames.MODERATOR)
               })
@@ -2988,7 +2989,12 @@ describe('UserResolver', () => {
               })
 
               it('leaves the member without a role row', async () => {
-                await expect(UserRole.find({ where: { userId: user.id } })).resolves.toEqual([])
+                await expect(
+                  drizzleDb()
+                    .select()
+                    .from(userRolesTable)
+                    .where(eq(userRolesTable.userId, user.id)),
+                ).resolves.toEqual([])
               })
             })
           })
@@ -3065,7 +3071,9 @@ describe('UserResolver', () => {
                   errors: [new GraphQLError('Role can not be assigned=')],
                 }),
               )
-              await expect(UserRole.find({ where: { userId: user.id } })).resolves.toEqual([])
+              await expect(
+                drizzleDb().select().from(userRolesTable).where(eq(userRolesTable.userId, user.id)),
+              ).resolves.toEqual([])
               expect(logErrorLogger.error).toHaveBeenCalledWith('Role can not be assigned=', value)
             })
           })
