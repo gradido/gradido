@@ -7,8 +7,10 @@ import {
   gte,
   inArray,
   isNotNull,
+  isNull,
   lt,
   lte,
+  max,
   notExists,
   SQL,
   sql,
@@ -20,7 +22,7 @@ import { EntityManager } from 'typeorm'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { ContributionLink as DbContributionLink, Event as DbEvent, User as DbUser } from '../entity'
 import { EventType } from '../enum/EventType'
-import { EventInsert, eventsTable, usersTable } from '../schemas'
+import { EventInsert, eventsTable, userContactsTable, usersTable } from '../schemas'
 import { countFields, countsOfRow, rowsFrom, WeeklyCount, weekStartOf } from './figureCounts'
 
 export async function findModeratorCreatingContributionLink(
@@ -345,4 +347,33 @@ export async function dbCountFirstCreationMembersByWeek(
     )
     .groupBy(eventWeek)
     .orderBy(eventWeek)
+}
+
+/**
+ * For the Klick-Tipp export: per member, when the last event of this type concerned them,
+ * with an address of theirs. Moved from `backend/src/graphql/resolver/util/eventList.ts`
+ * unchanged, including the deleted rows TypeORM left out of its joins.
+ *
+ * shortcut: joined over `user_contacts.user_id`, so a member with several addresses comes
+ * with any one of them - not necessarily the one in force (`users.email_id`); join over
+ * that once the export should follow e-mail changes.
+ */
+export async function dbFindLastEventDatesWithEmail(
+  eventType: string,
+): Promise<{ email: string; value: Date }[]> {
+  const rows = await drizzleDb()
+    .select({ value: max(eventsTable.createdAt), email: userContactsTable.email })
+    .from(eventsTable)
+    .leftJoin(
+      usersTable,
+      and(eq(eventsTable.affectedUserId, usersTable.id), isNull(usersTable.deletedAt)),
+    )
+    .leftJoin(
+      userContactsTable,
+      and(eq(usersTable.id, userContactsTable.userId), isNull(userContactsTable.deletedAt)),
+    )
+    .where(and(eq(eventsTable.type, eventType), isNotNull(userContactsTable.email)))
+    .groupBy(eventsTable.affectedUserId)
+  // MAX over a NOT NULL column of a non-empty group, and the email IS NOT NULL above
+  return rows as { email: string; value: Date }[]
 }
