@@ -132,8 +132,8 @@ export class SettingsMenu implements m.ClassComponent {
  * The settings menu in the main menu's place, on the desk: with the way back to the account,
  * and the sign-out, which would else be out of reach until one goes back.
  */
-export class SettingsSidebar implements m.ClassComponent<{ onlogout: () => void }> {
-  view({ attrs }: m.Vnode<{ onlogout: () => void }>) {
+export class SettingsSidebar implements m.ClassComponent {
+  view() {
     return m(
       '#component-sidebar',
       { class: classes.settingsSidebar },
@@ -152,7 +152,7 @@ export class SettingsSidebar implements m.ClassComponent<{ onlogout: () => void 
           m('hr.m-3'),
           m(
             'button.settings-logout[type=button]',
-            { 'data-test': 'logout-menu', onclick: attrs.onlogout },
+            { 'data-test': 'logout-menu', onclick: () => session.logout() },
             icon(logout, { class: 'svg-icon' }),
             m('span.ms-2', t('navigation.logout')),
           ),

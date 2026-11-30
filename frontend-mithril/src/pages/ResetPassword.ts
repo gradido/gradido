@@ -6,7 +6,7 @@ import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { queryOptInSchema, setPasswordSchema } from '@/data/Account.schema'
-import { CodeRedeemAttrs, redeemLinkParams } from '@/data/CodeRedeemAttrs'
+import { CodeRedeemAttrs, redeemLinkParams, redeemPath } from '@/data/CodeRedeemAttrs'
 import { FORGOT_PASSWORD_LINK, LOGIN_LINK } from '@/data/const'
 import { newPasswordSchema } from '@/data/Form.schema'
 import { queryOptIn, setPassword } from '@/graphql/account'
@@ -69,7 +69,7 @@ export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
                 subtitle: checkEmailRoute ? t('message.checkEmail') : t('message.reset'),
                 buttonText: t('login'),
                 // the community of a link's code goes on as the sign-in reads it: in the query
-                linkTo: LOGIN_LINK,
+                linkTo: redeemPath(LOGIN_LINK, attrs),
                 linkToParams: redeemLinkParams(attrs),
               })
             } else {

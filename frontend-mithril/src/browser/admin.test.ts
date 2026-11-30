@@ -3,6 +3,7 @@
 // On one origin: admin.sameOrigin.test.ts.
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import { location } from '../../test/browserStub'
+import { BIBI, member, tokenOf } from '../../test/member'
 
 Object.assign(location, {
   href: 'https://wallet.example/overview',
@@ -11,11 +12,21 @@ Object.assign(location, {
 mock.module('@frontend/config', () => ({
   default: { ADMIN_AUTH_URL: 'https://admin.example/admin/authenticate?token=' },
 }))
+// the sign-out tells the server first
+const request = mock(() => Promise.resolve({ success: true, value: { logout: true } }))
+mock.module('@/graphql/client', () => ({ request }))
 const close = mock()
 Object.assign(window, { close })
-const { adminAddress, goBackToAdmin, isAdminShareOrigin, isMapWindowOfAdmin } = await import(
-  './admin'
-)
+const { adminAddress, isAdminShareOrigin, isMapWindowOfAdmin, toAdmin } = await import('./admin')
+const { session } = await import('@/data/Session')
+const { adminLastRoute } = await import('@/store/AdminLastRoute')
+
+/** A moderator signed in, who came from `back` of the admin interface. */
+const moderatorFrom = (back: string) => {
+  session.updateToken(tokenOf(BIBI))
+  session.set({ ...session.state, member: { ...member(BIBI), role: 'ADMIN' } })
+  adminLastRoute.remember(back)
+}
 
 // the admin interface behind the window it opened, or nothing
 const openedBy = (pathname: string | null, origin = 'https://admin.example') =>
@@ -27,6 +38,7 @@ const openedBy = (pathname: string | null, origin = 'https://admin.example') =>
 beforeEach(() => {
   location.assign.mockClear()
   close.mockClear()
+  request.mockClear()
   openedBy(null)
 })
 
@@ -44,13 +56,15 @@ describe('the admin interface on another origin', () => {
     )
   })
 
-  it('is gone to, signed out here', () => {
-    const signOutTo = mock()
-    goBackToAdmin('tok', '/creation-confirm', signOutTo)
-    expect(signOutTo).toHaveBeenCalledWith(
-      'https://admin.example/admin/authenticate?token=tok&redirect=%2Fcreation-confirm',
+  it('is gone to, signed out here', async () => {
+    moderatorFrom('/creation-confirm')
+    toAdmin()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(location.assign).toHaveBeenCalledWith(
+      `https://admin.example/admin/authenticate?token=${tokenOf(BIBI)}&redirect=%2Fcreation-confirm`,
     )
-    expect(location.assign).not.toHaveBeenCalled()
+    expect(session.token).toBeUndefined()
   })
 })
 
@@ -72,10 +86,11 @@ describe('the window the admin interface opened for the map', () => {
   })
 
   it('closes on the way back, and signs nobody out', () => {
+    moderatorFrom('/creation-confirm')
     openedBy('/admin/creation-confirm')
-    const signOutTo = mock()
-    goBackToAdmin('tok', '/creation-confirm', signOutTo)
+    toAdmin()
     expect(close).toHaveBeenCalledTimes(1)
-    expect(signOutTo).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
+    expect(location.assign).not.toHaveBeenCalled()
   })
 })

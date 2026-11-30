@@ -1,8 +1,6 @@
 import './DashboardLayout.css'
 import m from 'mithril'
-import { toAdmin } from '@/browser/admin'
 import { isPhone } from '@/browser/viewport'
-import { session } from '@/data/Session'
 import { App } from '../App'
 import { BalanceCards } from './BalanceCards'
 import { Breadcrumb } from './Breadcrumb'
@@ -75,8 +73,6 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
             onclose: () => {
               this.#menuOpenOn = undefined
             },
-            onadmin: toAdmin,
-            onlogout: session.logout,
           }),
           m(
             '.row.breadcrumb',
@@ -96,14 +92,12 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
             settingsMenu
               ? isPhone()
                 ? undefined
-                : m('.col-3.d-none.d-lg-block', m(SettingsSidebar, { onlogout: session.logout }))
+                : m('.col-3.d-none.d-lg-block', m(SettingsSidebar))
               : m(
                   '.col-2.d-none.d-lg-block',
                   m(Sidebar, {
                     class: 'main-sidebar',
                     showLogo: bare === true,
-                    onadmin: toAdmin,
-                    onlogout: session.logout,
                   }),
                 ),
             m(

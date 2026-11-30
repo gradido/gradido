@@ -24,13 +24,13 @@ export class AdminWayBackBar implements m.ClassComponent {
         replace: true,
       })
     }
-    document.documentElement.classList.toggle('has-admin-way-back', this.#back() !== null)
+    document.documentElement.classList.toggle('has-admin-way-back', this.#isEnabled())
   }
 
-  #back() {
+  #isEnabled(): boolean {
     // only a moderator came from the admin interface: a link with `?admin=` offers nobody else
     // a way there, which would hand their token to it
-    return session.isModerator() && adminLastRoute.get()
+    return session.isModerator() && adminLastRoute.get() != null
   }
 
   oncreate() {
@@ -46,7 +46,7 @@ export class AdminWayBackBar implements m.ClassComponent {
   }
 
   view() {
-    return this.#back()
+    return this.#isEnabled()
       ? m(
           'button.admin-way-back',
           { type: 'button', 'data-test': 'admin-way-back', onclick: toAdmin },

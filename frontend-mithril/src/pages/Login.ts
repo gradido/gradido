@@ -9,7 +9,7 @@ import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { CodeRedeemAttrs, redeemLinkParams } from '@/data/CodeRedeemAttrs'
+import { CodeRedeemAttrs, redeemLinkParams, redeemPath } from '@/data/CodeRedeemAttrs'
 import { emailFieldSchema, requiredFieldSchema } from '@/data/Form.schema'
 import { memberSchema } from '@/data/Member.schema'
 import { session } from '@/data/Session'
@@ -82,7 +82,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       return
     }
     if (attrs.code) {
-      m.route.set('/redeem', redeemLinkParams(attrs))
+      m.route.set(redeemPath('/redeem', attrs), redeemLinkParams(attrs))
     } else {
       m.route.set(back)
     }
@@ -158,7 +158,11 @@ export class Login implements m.ClassComponent<LoginAttrs> {
           '.row',
           m(
             '.col.mt-1.auth-navbar',
-            m(m.route.Link, { href: '/register', params: redeemLinkParams(attrs) }, t('signup')),
+            m(
+              m.route.Link,
+              { href: redeemPath('/register', attrs), params: redeemLinkParams(attrs) },
+              t('signup'),
+            ),
           ),
         ),
       ),

@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { beforeEach, describe, expect, it, setSystemTime, spyOn } from 'bun:test'
+import { beforeEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test'
 import * as v from 'valibot'
 import { location, otherTabStores } from '../../test/browserStub'
 import { BIBI, BOB, member, tokenOf } from '../../test/member'
@@ -15,20 +15,20 @@ const keptToken = () => JSON.parse(localStorage.getItem(AUTH_TOKEN_KEY) ?? 'null
 // What the wallet finds at its start: a member kept from a session whose token is gone -- the
 // admin interface signed out, and knows nothing of the wallet's entry.
 localStorage.setItem(STATE_KEY, JSON.stringify({ member: member(BIBI), language: 'de' }))
-const {
-  AuthTokenStore,
-  authToken,
-  authTokenSchema,
-  loginL: login,
-  logout,
-  session,
-  isLoggedIn: sessionRuns,
-} = await import('./Session')
+// the sign-out of a session that runs tells the server first
+const request = mock(() => Promise.resolve({ success: true, value: { logout: true } }))
+mock.module('@/graphql/client', () => ({ request }))
+const { AuthTokenStore, authTokenSchema, session } = await import('./Session')
 /** What the store holds for `token`: with the gradidoID read out of it. */
 const parsed = (token: string, at = NOW) => v.parse(authTokenSchema, { token, at })
 const memberAtStart = session.state.member
 const keptAtStart = localStorage.getItem(STATE_KEY)
-const openedAtStart = location.assign.mock.calls.length
+const openedAtStart = [...location.assign.mock.calls]
+/** Bibi signed in, with a token received now. */
+const signIn = () => {
+  session.updateToken(tokenOf(BIBI))
+  session.set({ ...session.state, member: member(BIBI) })
+}
 
 /** The store of a tab that starts with `token` kept, or with none. */
 const tabWith = (token: string | null) => {
@@ -39,16 +39,16 @@ const tabWith = (token: string | null) => {
 }
 
 beforeEach(() => {
-  localStorage.clear()
-  authToken.set(null, false)
-  session.set(undefined, false)
+  // nothing kept: the token store is the session's own, so it is emptied as another tab would
+  otherTabStores(null, null)
+  request.mockClear()
   location.reload.mockClear()
   location.assign.mockClear()
   setSystemTime(new Date(NOW))
 })
 
 describe('the session', () => {
-  it('drops at its start a member kept without a token, keeps the language, opens nothing', () => {
+  it('drops at its start a member kept without a token, keeps the language, opens the sign-in', () => {
     expect(memberAtStart).toBeNull()
     expect(JSON.parse(keptAtStart ?? '')).toEqual({
       member: null,
@@ -56,42 +56,15 @@ describe('the session', () => {
       redirectPath: '/overview',
       preLoginLanguage: null,
     })
-    expect(openedAtStart).toBe(0)
+    expect(openedAtStart).toEqual([['/login']])
   })
 
-  it('login keeps the member and the page to go on to, and takes the language of the account', () => {
-    session.set({
-      member: null,
-      language: 'en',
-      redirectPath: '/send?art=email',
-      preLoginLanguage: null,
-    })
-    login(member(BIBI))
-    expect(session.state.member?.gradidoID).toBe(BIBI)
-    expect(JSON.parse(localStorage.getItem(STATE_KEY) ?? '')).toMatchObject({
-      member: { gradidoID: BIBI },
-      language: 'de',
-      redirectPath: '/send?art=email',
-    })
-  })
-
-  it('login keeps a language chosen before it, once', () => {
-    session.set({ member: null, language: 'fr', redirectPath: '/overview', preLoginLanguage: 'fr' })
-    login(member(BIBI))
-    expect(session.state.language).toBe('fr')
-    expect(session.state.preLoginLanguage).toBeNull()
-  })
-
-  it('logout removes the token and the member, keeps the language, and opens the sign-in', () => {
-    authToken.set(parsed(tokenOf(BIBI)))
-    session.set({
-      member: member(BIBI),
-      language: 'de',
-      redirectPath: '/send',
-      preLoginLanguage: null,
-    })
-    logout()
-    expect(authToken.state).toBeNull()
+  it('logout tells the server, removes the token and the member, keeps the language, and opens the sign-in', async () => {
+    signIn()
+    session.set({ ...session.state, language: 'de', redirectPath: '/send' })
+    await session.logout()
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(session.token).toBeUndefined()
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
     expect(JSON.parse(localStorage.getItem(STATE_KEY) ?? '')).toEqual({
       member: null,
@@ -102,18 +75,19 @@ describe('the session', () => {
     expect(location.assign).toHaveBeenCalledWith('/login')
   })
 
-  it('logout keeps a language chosen while nobody was signed in, for the next sign-in', () => {
-    // a token lay there, but nobody had signed in with it: the server did not take it
-    authToken.set(parsed(tokenOf(BIBI)))
+  it('logout keeps a language chosen while nobody was signed in, for the next sign-in', async () => {
+    // a token lay there, but nobody had signed in with it: the server is not told
+    session.updateToken(tokenOf(BIBI))
     session.set({ ...session.state, language: 'fr', preLoginLanguage: 'fr' })
-    logout()
+    await session.logout()
+    expect(request).not.toHaveBeenCalled()
     expect(session.state).toMatchObject({ member: null, language: 'fr', preLoginLanguage: 'fr' })
   })
 
-  it('logout opens the page it is told to instead', () => {
-    authToken.set(parsed(tokenOf(BIBI)))
-    logout('/redeem/abc')
-    expect(authToken.state).toBeNull()
+  it('logout opens the page it is told to instead', async () => {
+    signIn()
+    await session.logout('/redeem/abc')
+    expect(session.token).toBeUndefined()
     expect(location.assign).toHaveBeenCalledWith('/redeem/abc')
   })
 })
@@ -182,15 +156,12 @@ describe('AuthTokenStore', () => {
       expect(keptToken()).toEqual(parsed(tokenOf(BOB)))
     })
 
-    it('removes the token and opens the sign-in, only where there was a token', () => {
+    // the page to open is the sign-out's to say (Session.logout)
+    it('removes the token, and opens nothing', () => {
       const signedIn = tabWith(tokenOf(BIBI))
       signedIn.set(null)
       expect(signedIn.state).toBeNull()
       expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
-      expect(location.assign).toHaveBeenCalledWith('/login')
-
-      location.assign.mockClear()
-      tabWith(null).set(null)
       expect(location.assign).not.toHaveBeenCalled()
     })
   })
@@ -219,16 +190,15 @@ describe('AuthTokenStore', () => {
       expect(location.reload).not.toHaveBeenCalled()
     })
 
-    it('opens the sign-in where the token is gone, or all of localStorage cleared', () => {
+    it('has none where the token is gone, or all of localStorage cleared, and opens nothing', () => {
       const store = tabWith(tokenOf(BIBI))
       otherTabStores(AUTH_TOKEN_KEY, null)
       expect(store.state).toBeNull()
-      expect(location.assign).toHaveBeenCalledWith('/login')
 
-      location.assign.mockClear()
-      tabWith(tokenOf(BIBI))
+      const other = tabWith(tokenOf(BIBI))
       otherTabStores(null, null)
-      expect(location.assign).toHaveBeenCalledWith('/login')
+      expect(other.state).toBeNull()
+      expect(location.assign).not.toHaveBeenCalled()
     })
 
     it('leaves alone a change of any other key', () => {
@@ -241,25 +211,34 @@ describe('AuthTokenStore', () => {
   })
 })
 
-describe('sessionRuns', () => {
+describe('isLoggedIn', () => {
   it('is no where no token is kept', () => {
-    expect(sessionRuns()).toBe(false)
+    session.set({ ...session.state, member: member(BIBI) })
+    expect(session.isLoggedIn()).toBe(false)
+  })
+
+  // a token nobody signed in with yet: /authenticate, before the server said whose it is
+  it('is no where nobody signed in with the token kept', () => {
+    session.updateToken(tokenOf(BIBI))
+    expect(session.isLoggedIn()).toBe(false)
   })
 
   // counted from when this device received the token, with the token's own lifetime
   it("is yes until five seconds before the token ends, by this device's clock", () => {
-    authToken.set(parsed(tokenOf(BIBI, { iat: 1_000_000, exp: 1_000_600 })))
+    session.updateToken(tokenOf(BIBI, { iat: 1_000_000, exp: 1_000_600 }))
+    session.set({ ...session.state, member: member(BIBI) })
     setSystemTime(new Date(NOW + 594_999))
-    expect(sessionRuns()).toBe(true)
+    expect(session.isLoggedIn()).toBe(true)
     setSystemTime(new Date(NOW + 595_000))
-    expect(sessionRuns()).toBe(false)
+    expect(session.isLoggedIn()).toBe(false)
   })
 
   it('takes the end the token names where it does not say when it was issued', () => {
-    authToken.set(parsed(tokenOf(BIBI, { iat: undefined, exp: NOW / 1000 + 60 })))
+    session.updateToken(tokenOf(BIBI, { iat: undefined, exp: NOW / 1000 + 60 }))
+    session.set({ ...session.state, member: member(BIBI) })
     setSystemTime(new Date(NOW + 54_999))
-    expect(sessionRuns()).toBe(true)
+    expect(session.isLoggedIn()).toBe(true)
     setSystemTime(new Date(NOW + 55_000))
-    expect(sessionRuns()).toBe(false)
+    expect(session.isLoggedIn()).toBe(false)
   })
 })

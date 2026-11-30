@@ -11,17 +11,17 @@ mock.module('@/graphql/client', () => ({ request }))
 let applied = true
 mock.module('@/i18n', () => ({ setLocale: mock(() => Promise.resolve(applied)) }))
 
-const { session, login: signInAs } = await import('../data/Session')
+const { session } = await import('./Session')
 
 beforeEach(() => {
   request.mockClear()
   session.set({ ...session.state, member: null, language: 'fr', preLoginLanguage: 'fr' })
 })
 
-describe('signInAs', () => {
+describe('session.login', () => {
   it('saves to the account the language chosen before', async () => {
     applied = true
-    await signInAs({ ...member(BIBI), language: 'de' })
+    await session.login({ ...member(BIBI), language: 'de' })
     expect(session.state.member?.gradidoID).toBe(BIBI)
     expect(request).toHaveBeenCalledTimes(1)
     expect(request.mock.calls[0][1]).toEqual({ locale: 'fr' })
@@ -29,8 +29,27 @@ describe('signInAs', () => {
 
   it('saves nothing where another language was chosen meanwhile: that choice saves itself', async () => {
     applied = false
-    await signInAs({ ...member(BIBI), language: 'de' })
+    await session.login({ ...member(BIBI), language: 'de' })
     expect(session.state.member?.gradidoID).toBe(BIBI)
     expect(request).not.toHaveBeenCalled()
+  })
+
+  it('keeps the member and the page to go on to, and takes the language of the account', async () => {
+    session.set({
+      member: null,
+      language: 'en',
+      redirectPath: '/send?art=email',
+      preLoginLanguage: null,
+    })
+    await session.login(member(BIBI))
+    expect(session.state.member?.gradidoID).toBe(BIBI)
+    expect(session.state).toMatchObject({ language: 'de', redirectPath: '/send?art=email' })
+  })
+
+  it('keeps a language chosen before it, once', async () => {
+    applied = true
+    await session.login(member(BIBI))
+    expect(session.state.language).toBe('fr')
+    expect(session.state.preLoginLanguage).toBeNull()
   })
 })

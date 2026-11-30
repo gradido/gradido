@@ -12,14 +12,18 @@ import { forgotPassword } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
 
+export type ForgotPasswordAttrs = {
+  comingFrom?: string
+}
+
 /**
  * Asks for the mail with the link to a new password. Also where a link that ran out leads
  * (`/forgot-password/<where from>`), and says so then.
  */
-export class ForgotPassword implements m.ClassComponent {
+export class ForgotPassword implements m.ClassComponent<ForgotPasswordAttrs> {
   #sent?: boolean
 
-  view() {
+  view({ attrs: { comingFrom } }: m.CVnode<ForgotPasswordAttrs>) {
     if (this.#sent !== undefined) {
       return m(
         '.forgot-password',
@@ -45,9 +49,7 @@ export class ForgotPassword implements m.ClassComponent {
         m(
           '.pb-4',
           { 'data-test': 'forgot-password-subtitle' },
-          m.route.param('comingFrom')
-            ? t('settings.password.resend_subtitle')
-            : t('settings.password.subtitle'),
+          comingFrom ? t('settings.password.resend_subtitle') : t('settings.password.subtitle'),
         ),
         m(
           Form<typeof schema>,

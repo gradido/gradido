@@ -59,7 +59,7 @@ export class SessionLogoutTimeout implements m.ClassComponent {
               footer: [
                 m(
                   'button.btn.btn-md.btn-secondary',
-                  { type: 'button', onclick: session.logout },
+                  { type: 'button', onclick: () => session.logout() },
                   t('navigation.logout'),
                 ),
                 m(

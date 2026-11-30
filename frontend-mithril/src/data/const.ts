@@ -1,4 +1,4 @@
-export const FORGOT_PASSWORD_LINK = '/forgot-password'
+export const FORGOT_PASSWORD_LINK = '/forgot-password/reset-password'
 export const LOGIN_LINK = '/login'
 
 // how long before the session's end the member is asked

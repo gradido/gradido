@@ -5,8 +5,6 @@ import { Sidebar } from './Sidebar'
 type Attrs = {
   open: boolean
   onclose: () => void
-  onadmin: () => void
-  onlogout: () => void
 }
 
 /**
@@ -70,7 +68,7 @@ export class MobileSidebar implements m.ClassComponent<Attrs> {
           },
         },
         m('img.b-img', { src: '/img/svg/lines.png', loading: 'eager' }),
-        m(Sidebar, { onadmin: attrs.onadmin, onlogout: attrs.onlogout }),
+        m(Sidebar),
       ),
       m('.simple-overlay', { 'data-test': 'mobile-sidebar-overlay', onclick: attrs.onclose }),
     )

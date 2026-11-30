@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import CONFIG from '@frontend/config'
 import m from 'mithril'
+import { toAdmin } from '@/browser/admin'
 import { icon } from '@/components/ui/icon'
 import { session } from '@/data/Session'
 import { t } from '@/i18n'
@@ -20,8 +21,6 @@ type Attrs = {
   class?: string
   /** Where the navbar is gone (the map), the menu carries the logo. */
   showLogo?: boolean
-  onadmin: () => void
-  onlogout: () => void
 }
 
 /** What an entry shows: its symbol and its word. */
@@ -147,7 +146,7 @@ export class Sidebar implements m.ClassComponent<Attrs> {
                     {
                       onclick: (event: Event) => {
                         event.preventDefault()
-                        attrs.onadmin()
+                        toAdmin()
                       },
                     },
                     marked(shield, t('navigation.admin_area'), 'admin-menu-icon'),
@@ -162,7 +161,7 @@ export class Sidebar implements m.ClassComponent<Attrs> {
                 {
                   onclick: (event: Event) => {
                     event.preventDefault()
-                    attrs.onlogout()
+                    session.logout()
                   },
                 },
                 m(

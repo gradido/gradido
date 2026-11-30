@@ -2,6 +2,7 @@
 // The admin interface on this origin, as on every deployment: both apps keep the one token.
 import { describe, expect, it, mock } from 'bun:test'
 import { location } from '../../test/browserStub'
+import { BIBI, member, tokenOf } from '../../test/member'
 
 Object.assign(location, {
   href: 'https://gradido.example/overview',
@@ -10,7 +11,10 @@ Object.assign(location, {
 mock.module('@frontend/config', () => ({
   default: { ADMIN_AUTH_URL: 'https://gradido.example/admin/authenticate?token=' },
 }))
-const { adminAddress, goBackToAdmin, isAdminShareOrigin } = await import('./admin')
+const request = mock()
+mock.module('@/graphql/client', () => ({ request }))
+const { adminAddress, isAdminShareOrigin, toAdmin } = await import('./admin')
+const { session } = await import('@/data/Session')
 
 describe('the admin interface on this origin', () => {
   it('shares it', () => {
@@ -27,9 +31,11 @@ describe('the admin interface on this origin', () => {
 
   // signing out here would sign the admin interface out as well
   it('is gone to, and nobody signed out', () => {
-    const signOutTo = mock()
-    goBackToAdmin('tok', null, signOutTo)
+    session.updateToken(tokenOf(BIBI))
+    session.set({ ...session.state, member: { ...member(BIBI), role: 'ADMIN' } })
+    toAdmin()
     expect(location.assign).toHaveBeenCalledWith('https://gradido.example/admin/authenticate')
-    expect(signOutTo).not.toHaveBeenCalled()
+    expect(request).not.toHaveBeenCalled()
+    expect(session.token).toBe(tokenOf(BIBI))
   })
 })

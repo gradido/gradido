@@ -56,9 +56,11 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
     return m(Placeholder, { type: PlaceholderType.Line, width: '8rem', resource: balance })
   }
 
-  view({ attrs: { currency, showStatus, badgeShow } }: m.Vnode<CardAttrs>) {
+  view({ attrs: { currency, showStatus, badgeShow } }: m.CVnode<CardAttrs>) {
     const field = currency === 'GDD' ? 'hideAmountGDD' : 'hideAmountGDT'
     const hidden = session.state.member?.[field] === true
+
+    balance.ensureLoaded(1000).then(() => m.redraw())
     return m(
       currency === 'GDD' ? '.gdd-amount.translucent-color-opacity' : '.gdt-amount.mt-3.mt-lg-0',
       m(

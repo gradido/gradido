@@ -14,6 +14,7 @@ import { PublicProfile } from '@/pages/PublicProfile'
 import { SupportInfo } from '@/pages/SupportInfo'
 import { toastError } from './components/ui/Toasts'
 import { queryOptInSchema } from './data/Account.schema'
+import { FORGOT_PASSWORD_LINK } from './data/const'
 import { queryOptIn } from './graphql/account'
 import { ForgotPassword } from './pages/ForgotPassword'
 import { Login, LoginAttrs } from './pages/Login'
@@ -38,15 +39,12 @@ const loginResolver: m.RouteResolver<LoginAttrs> = {
   },
 }
 
-const resetPasswordResolver: m.RouteResolver<ResetPasswordAttrs> = {
-  render: (vnode) => m(AuthLayout, m(ResetPassword, vnode.attrs)),
-  onmatch: async ({ optin }) => {
-    const validOptInCode = await request(queryOptIn, { optIn: optin }, queryOptInSchema)
-    if (!validOptInCode.success) {
-      toastError(validOptInCode.error.message)
-      m.route.set('/forgot-password')
-    }
-  },
+async function validateOptInCode({ optin }: ResetPasswordAttrs) {
+  const validOptInCode = await request(queryOptIn, { optIn: optin }, queryOptInSchema)
+  if (!validOptInCode.success) {
+    toastError(validOptInCode.error.message)
+    m.route.set(FORGOT_PASSWORD_LINK)
+  }
 }
 
 function redirect(address: string) {
@@ -57,6 +55,7 @@ async function authGuard(_: Object, requestedPath: string) {
   if (!session.isLoggedIn()) {
     // cleanup and redirect to login
     await session.logout()
+    return m.route.SKIP
   }
 }
 
@@ -68,7 +67,7 @@ const contributionsResolver: m.RouteResolver<TabAttrs> = {
   onmatch: async (args, requestedPath) => {
     await authGuard(args, requestedPath)
     // A project account does not create.
-    if (!session.state.member?.creationAllowed) {
+    if (!session.state.member?.creationAllowed === false) {
       m.route.set('/overview')
     }
   },
@@ -116,10 +115,25 @@ export const routes: m.RouteDefs = {
   '/forgot-password': {
     render: () => m(AuthLayout, m(ForgotPassword)),
   },
-  '/reset-password/:optin': resetPasswordResolver,
-  '/reset-password/:optin/:code': resetPasswordResolver,
-  '/checkEmail/:optin': resetPasswordResolver,
-  '/checkEmail/:optin/:code': resetPasswordResolver,
+  '/forgot-password/:comingFrom': {
+    render: (vnode) => m(AuthLayout, m(ForgotPassword, vnode.attrs)),
+  },
+  '/reset-password/:optin': {
+    render: (vnode) => m(AuthLayout, m(ResetPassword, vnode.attrs)),
+    onmatch: validateOptInCode,
+  },
+  '/reset-password/:optin/:code': {
+    render: (vnode) => m(AuthLayout, m(ResetPassword, vnode.attrs)),
+    onmatch: validateOptInCode,
+  },
+  '/checkEmail/:optin': {
+    render: (vnode) => m(AuthLayout, m(ResetPassword, { ...vnode.attrs, checkEmailRoute: true })),
+    onmatch: validateOptInCode,
+  },
+  '/checkEmail/:optin/:code': {
+    render: (vnode) => m(AuthLayout, m(ResetPassword, { ...vnode.attrs, checkEmailRoute: true })),
+    onmatch: validateOptInCode,
+  },
   '/email-change/revoke/:changeCode': {
     render: ({ attrs: { changeCode } }) =>
       m(AuthLayout, m(EmailChange, { changeCode, revoking: true })),
@@ -132,10 +146,10 @@ export const routes: m.RouteDefs = {
     render: (vnode) => m(AuthLayout, m(ConfirmEmail, vnode.attrs)),
   },
   '/u/:identifier': {
-    render: () => m(AuthLayout, m(PublicProfile)),
+    render: (vnode) => m(AuthLayout, m(PublicProfile, vnode.attrs)),
   },
   '/authenticate': {
-    onmatch: session.loginFromAdmin,
+    onmatch: async (vnode) => await session.loginFromAdmin(vnode),
   },
   '/overview': {
     onmatch: authGuard,
@@ -181,9 +195,8 @@ export const routes: m.RouteDefs = {
     ? {
         '/matching': { onmatch: () => redirect('/matching/entries') },
         // before `/matching/:tab`: the map takes the whole window
-        //
-        '/matching/map': {
-          // change karte to map because karte is a german word
+        // TODO: change because karte is a german word
+        '/matching/karte': {
           onmatch: authGuard,
           render: () =>
             m(DashboardLayout, { title: t('pageTitle.matching'), bare: true }, m(notPortedYet)),

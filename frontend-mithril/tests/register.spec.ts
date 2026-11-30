@@ -95,10 +95,14 @@ test('says what the server said where it refuses', async ({ page, graphql }) => 
 test('takes the code of a link and its community along', async ({ page, graphql }) => {
   graphql.answer({ createUser: true })
   await page.goto('register/c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9')
-  // the way to the sign-in keeps both
+  // the way to the sign-in keeps both: the old wallet carries the code in the path, the new one
+  // in the query
   await expect(
     page.locator('#registerform').getByRole('link', { name: text('signin') }),
-  ).toHaveAttribute('href', '/login/c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9')
+  ).toHaveAttribute(
+    'href',
+    /^\/login(\/c0de\?|\?code=c0de&)codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9$/,
+  )
   await fillIn(page)
   await page.locator(send).click()
   await expect(page.locator('.test-message-headline')).toBeVisible()

@@ -13,7 +13,7 @@ import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { createUserSchema } from '@/data/Account.schema'
-import { CodeRedeemAttrs, redeemLinkParams } from '@/data/CodeRedeemAttrs'
+import { CodeRedeemAttrs, redeemLinkParams, redeemPath } from '@/data/CodeRedeemAttrs'
 import { emailFieldSchema, nameFieldSchema, newPasswordSchema } from '@/data/Form.schema'
 import { guarantorCodeState } from '@/data/Guarantor.logic'
 import { createUser } from '@/graphql/account'
@@ -192,7 +192,11 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
           '.row',
           m(
             '.col.mt-1.auth-navbar',
-            m(m.route.Link, { href: '/login', params: redeemLinkParams(attrs) }, t('signin')),
+            m(
+              m.route.Link,
+              { href: redeemPath('/login', attrs), params: redeemLinkParams(attrs) },
+              t('signin'),
+            ),
           ),
         ),
       ),

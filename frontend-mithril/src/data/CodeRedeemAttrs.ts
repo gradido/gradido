@@ -11,3 +11,10 @@ export function redeemLinkParams(attrs: CodeRedeemAttrs) {
   }
   return {}
 }
+
+export function redeemPath(path: string, attrs: CodeRedeemAttrs) {
+  if (attrs.code) {
+    return `${path}/${attrs.code}`
+  }
+  return path
+}

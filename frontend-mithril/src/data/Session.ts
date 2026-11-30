@@ -118,8 +118,8 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   constructor() {
     super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
     this.#authToken = new AuthTokenStore()
-    if (!this.#authToken.state && session.state.member) {
-      this.logout()
+    if (!this.#authToken.state && this.state.member?.gradidoID) {
+      this.revoke()
     }
   }
 
@@ -188,14 +188,19 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * Ends the session, and loads the wallet anew at `leaveTo`: nothing of it stays in memory. A
    * language chosen while nobody was signed in stays for the next sign-in, also where a token
    * nobody signed in with is put away; after a sign-in there is none.
+   * Send logout request to backend, for logout event
    */
   async logout(leaveTo = '/login') {
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
     if (this.isLoggedIn()) {
       await request(logoutDocument, {}, logoutSchema)
     }
-    const { language, preLoginLanguage } = session.state
-    session.set(v.parse(sessionStateSchema, { language, preLoginLanguage }))
+    this.revoke(leaveTo)
+  }
+
+  revoke(leaveTo = '/login') {
+    const { language, preLoginLanguage } = this.state
+    this.set(v.parse(sessionStateSchema, { language, preLoginLanguage }))
     this.#authToken.set(null, true)
     location.assign(leaveTo)
   }
@@ -205,15 +210,14 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * within them would be over before the first answer.
    */
   isLoggedIn() {
-    return (
-      session.state.member !== null &&
-      this.#authToken.state !== null &&
-      this.#authToken.state.endsAt - Date.now() > 5000
-    )
+    return this.state.member !== null && this.isTokenValid()
+  }
+  isTokenValid() {
+    return this.#authToken.state !== null && this.#authToken.state.endsAt - Date.now() > 5000
   }
 
-  isModerator() {
-    return this.#authToken.state && session.state.member?.role
+  isModerator(): boolean {
+    return this.#authToken.state !== null && this.state.member?.role != null
   }
 }
 

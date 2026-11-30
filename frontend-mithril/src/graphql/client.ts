@@ -65,7 +65,7 @@ export async function request<const TSchema extends v.GenericSchema>(
       url: CONFIG.GRAPHQL_URI,
       body: { query: print(document), variables },
       headers: {
-        Authorization: session.isLoggedIn() && !anonymous ? `Bearer ${session.token}` : '',
+        Authorization: session.isTokenValid() && !anonymous ? `Bearer ${session.token}` : '',
         clientTimezoneOffset: String(new Date().getTimezoneOffset()),
       },
       // with `extract` m.request leaves the status to us: GraphQL errors come with any of them
@@ -88,7 +88,7 @@ export async function request<const TSchema extends v.GenericSchema>(
   if (answer.errors?.[0]?.message === REVOKED && askingAuthToken === session.token) {
     // logout loads the page anew, at the sign-in: said there
     toastErrorAfterReload(t('error.session-expired'))
-    session.logout()
+    session.revoke()
   } else if (token) {
     if (
       askingUserId

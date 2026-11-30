@@ -42,10 +42,15 @@ const send = mock(
 )
 const redraw = mock()
 mock.module('mithril', () => ({ default: { request: send, redraw } }))
-mock.module('@frontend/config', () => ({ default: { GRAPHQL_URI: 'http://backend/graphql' } }))
+mock.module('@frontend/config', () => ({
+  default: {
+    GRAPHQL_URI: 'http://backend/graphql',
+    ADMIN_AUTH_URL: 'http://admin/admin/authenticate?token=',
+  },
+}))
 
 const { request } = await import('./client')
-const { authToken, authTokenSchema, loginL: login, session } = await import('@/data/Session')
+const { session } = await import('@/data/Session')
 const { appOutdated } = await import('@/store/appOutdated')
 
 const NOW = 1760000000000
@@ -54,17 +59,24 @@ const balanceSchema = v.object({ balance: v.nullable(v.number(), 0) })
 
 /** A tab in which `gradidoID` is signed in. */
 const signIn = (gradidoID: string) => {
-  authToken.set(v.parse(authTokenSchema, { token: tokenOf(gradidoID), at: NOW }))
-  login(member(gradidoID))
+  session.updateToken(tokenOf(gradidoID))
+  session.set({ ...session.state, member: member(gradidoID) })
+}
+// nothing kept: the token store is the session's own, so it is emptied as another tab would
+const signedOut = () => otherTabStores(null, null)
+/** The sign-out tells the server first, and goes on once it answered. */
+const serverSignsOut = async () => {
+  const signOut = asked[asked.length - 1]
+  expect(signOut.options.body.query).toContain('logout')
+  signOut.answer({ data: { logout: true } })
+  await new Promise((resolve) => setTimeout(resolve))
 }
 
 beforeEach(() => {
   asked = []
   send.mockClear()
-  localStorage.clear()
+  signedOut()
   sessionStorage.clear()
-  authToken.set(null, false)
-  session.set(undefined, false)
   appOutdated.value = false
   location.reload.mockClear()
   location.assign.mockClear()
@@ -101,7 +113,7 @@ describe('request', () => {
     expect(asked[0].options.headers.Authorization).toBe('')
     asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI))
     await signedIn
-    expect(authToken.state?.tokenMemberId).toBe(BIBI)
+    expect(session.token).toBe(tokenOf(BIBI))
   })
 
   describe('the answer', () => {
@@ -165,7 +177,8 @@ describe('request', () => {
       const answered = request(balance, {}, balanceSchema)
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] }, 'a-token')
       expect((await answered).success).toBe(false)
-      expect(authToken.state).toBeNull()
+      await serverSignsOut()
+      expect(session.token).toBeUndefined()
       expect(session.state.member).toBeNull()
       expect(location.assign).toHaveBeenCalledWith('/login')
       // said by the sign-in page, loaded anew
@@ -184,7 +197,8 @@ describe('request', () => {
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] })
       expect((await answered).success).toBe(false)
       kept.mockRestore()
-      expect(authToken.state).toBeNull()
+      await serverSignsOut()
+      expect(session.token).toBeUndefined()
       expect(location.assign).toHaveBeenCalledWith('/login')
       expect(said).toHaveBeenCalledTimes(1)
       said.mockRestore()
@@ -197,7 +211,7 @@ describe('request', () => {
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] }, null)
       expect((await answered).success).toBe(false)
       expect(session.state.member?.gradidoID).toBe(BOB)
-      expect(authToken.state?.token).toBe(tokenOf(BOB))
+      expect(session.token).toBe(tokenOf(BOB))
     })
   })
 
@@ -210,12 +224,9 @@ describe('request', () => {
       setSystemTime(new Date(NOW + 1000))
       asked[0].answer({ data: { balance: 1 } }, renewed)
       await answered
-      expect(authToken.state).toEqual({
-        token: renewed,
-        at: NOW + 1000,
-        tokenMemberId: BIBI,
-        endsAt: NOW + 599_000,
-      })
+      expect(session.token).toBe(renewed)
+      // its ten minutes less the second it was issued after the first, from when it came
+      expect(session.secondsLeft()).toBe(598)
       expect(location.reload).not.toHaveBeenCalled()
     })
 
@@ -225,7 +236,7 @@ describe('request', () => {
       const answered = request(balance, {}, balanceSchema, { renewSession: false })
       asked[0].answer({ data: { balance: 1 } }, renewed)
       await answered
-      expect(authToken.state?.token).toBe(tokenOf(BIBI))
+      expect(session.token).toBe(tokenOf(BIBI))
     })
 
     // a sign-in: nobody asked, and whether the session may be renewed is no question
@@ -233,12 +244,8 @@ describe('request', () => {
       const answered = request(balance, {}, balanceSchema, { renewSession: false })
       asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI))
       await answered
-      expect(authToken.state).toEqual({
-        token: tokenOf(BIBI),
-        at: NOW,
-        tokenMemberId: BIBI,
-        endsAt: NOW + 600_000,
-      })
+      expect(session.token).toBe(tokenOf(BIBI))
+      expect(session.secondsLeft()).toBe(600)
       expect(location.reload).not.toHaveBeenCalled()
       expect(location.assign).not.toHaveBeenCalled()
     })
@@ -246,12 +253,12 @@ describe('request', () => {
     // /authenticate: a token lies there, nobody is signed in with it yet, and the server is
     // asked whose it is. Another tab signs Bob in meanwhile.
     it('is not taken where nobody was signed in, and another token came meanwhile', async () => {
-      authToken.set(v.parse(authTokenSchema, { token: tokenOf(BIBI), at: NOW }))
+      session.updateToken(tokenOf(BIBI))
       const verified = request(balance, {}, balanceSchema)
       otherTabStores('auth-token', JSON.stringify({ token: tokenOf(BOB), at: NOW }))
       asked[0].answer({ data: { balance: 1 } }, renewed)
       await verified
-      expect(authToken.state?.token).toBe(tokenOf(BOB))
+      expect(session.token).toBe(tokenOf(BOB))
     })
 
     // A question of the sign-in page, answered after the sign-in: it carries no token, and
@@ -261,27 +268,25 @@ describe('request', () => {
       signIn(BIBI)
       asked[0].answer({ data: { balance: 1 } })
       await ofTheSignInPage
-      expect(authToken.state?.token).toBe(tokenOf(BIBI))
+      expect(session.token).toBe(tokenOf(BIBI))
       expect(location.assign).not.toHaveBeenCalled()
     })
 
     it("is not taken where the session ended meanwhile, or is somebody else's", async () => {
       signIn(BIBI)
       const afterSignOut = request(balance, {}, balanceSchema)
-      authToken.set(null, false)
-      session.set(undefined, false)
+      signedOut()
       asked[0].answer({ data: { balance: 1 } }, renewed)
       await afterSignOut
-      expect(authToken.state).toBeNull()
+      expect(session.token).toBeUndefined()
 
       signIn(BIBI)
       const afterBobSignedIn = request(balance, {}, balanceSchema)
-      authToken.set(null, false)
-      session.set(undefined, false)
+      signedOut()
       signIn(BOB)
       asked[1].answer({ data: { balance: 1 } }, renewed)
       await afterBobSignedIn
-      expect(authToken.state?.token).toBe(tokenOf(BOB))
+      expect(session.token).toBe(tokenOf(BOB))
     })
 
     // the server and the wallet no longer fit
@@ -292,7 +297,7 @@ describe('request', () => {
         success: false,
         error: new Error('the server sent a token the wallet cannot read'),
       })
-      expect(authToken.state).toBeNull()
+      expect(session.token).toBeUndefined()
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()
     })
 
@@ -301,7 +306,8 @@ describe('request', () => {
       const renewing = request(balance, {}, balanceSchema)
       asked[0].answer({ data: { balance: 1 } }, tokenOf('dlt-connector'))
       expect((await renewing).success).toBe(false)
-      expect(authToken.state).toBeNull()
+      await serverSignsOut()
+      expect(session.token).toBeUndefined()
       expect(session.state.member).toBeNull()
       expect(location.assign).toHaveBeenCalledWith('/login')
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBe(
@@ -321,7 +327,7 @@ describe('request', () => {
         success: false,
         error: new Error('the server sent a token the wallet cannot read'),
       })
-      expect(authToken.state?.token).toBe(renewed)
+      expect(session.token).toBe(renewed)
       expect(session.state.member?.gradidoID).toBe(BIBI)
       expect(location.assign).not.toHaveBeenCalled()
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()

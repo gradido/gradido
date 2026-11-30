@@ -3,7 +3,10 @@ import { describe, expect, it } from 'bun:test'
 import '../../test/browserStub'
 import { BIBI, BOB, member } from '../../test/member'
 
-const { loginL: login, logout } = await import('@/data/Session')
+const { session } = await import('@/data/Session')
+// the store reads the member signed in, nothing else of the session
+const login = (signedIn: ReturnType<typeof member> | null) =>
+  session.set({ ...session.state, member: signedIn })
 const { adminLastRoute, AdminLastRoute } = await import('./AdminLastRoute')
 
 describe("the admin's page", () => {
@@ -19,7 +22,7 @@ describe("the admin's page", () => {
 
   it('is kept for nobody where nobody is signed in', () => {
     adminLastRoute.set(null)
-    logout()
+    login(null)
     expect(adminLastRoute.remember('/creation-confirm')).toBe(false)
     expect(adminLastRoute.state).toBeNull()
   })
