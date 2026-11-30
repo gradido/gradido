@@ -53,9 +53,7 @@ export async function request<const TSchema extends v.GenericSchema>(
     throw new Error(`the document declares no variable ${unknown.join(', ')}`)
   }
   // who asks: the session the answer belongs to
-  const { member } = session.state
-  const askingUserId = member?.gradidoID
-  const askingAuthToken = session.token
+  const asking = session.holder()
   let answer: v.InferOutput<typeof answerSchema>
   let token: string | null
   try {
@@ -85,16 +83,12 @@ export async function request<const TSchema extends v.GenericSchema>(
     // a question asked in the background draws nothing by itself
     m.redraw()
   }
-  if (answer.errors?.[0]?.message === REVOKED && askingAuthToken === session.token) {
+  if (answer.errors?.[0]?.message === REVOKED && asking.sameToken()) {
     // logout loads the page anew, at the sign-in: said there
     toastErrorAfterReload(t('error.session-expired'))
     session.revoke()
   } else if (token) {
-    if (
-      askingUserId
-        ? renewSession && session.state.member?.gradidoID === askingUserId
-        : askingAuthToken === session.token
-    ) {
+    if (asking.memberId ? renewSession && asking.sameMember() : asking.sameToken()) {
       // Only while the member who asked is still the one signed in: an answer that arrives after
       // the session ended would otherwise keep its token for the next one. Asked by nobody (a
       // sign-in, /authenticate): only while the token it was asked with is still the one kept,
@@ -104,16 +98,18 @@ export async function request<const TSchema extends v.GenericSchema>(
         // The server sends a token the wallet cannot read: the two no longer fit. A session that
         // runs ends at the sign-in, which says so; a sign-in fails, and its page says so. Not a
         // session renewed since this was asked: a token the wallet reads has come meanwhile.
-        if (askingUserId && askingAuthToken === session.token) {
+        if (asking.memberId && asking.sameToken()) {
           toastErrorAfterReload(t('error.session-renewal-failed'))
-          session.logout()
+          // not `logout`: its question to the server would come back with a token as unreadable,
+          // and end the session once more
+          session.revoke()
         }
         return {
           success: false,
           error: new Error('the server sent a token the wallet cannot read'),
         }
       }
-    } else if (session.state.member?.gradidoID !== askingUserId) {
+    } else if (!asking.sameMember()) {
       // user has changed in between, so this answear isn't for him
       return { success: false, error: new Error('logged in user changed or logged out') }
     }

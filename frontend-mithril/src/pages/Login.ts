@@ -9,7 +9,7 @@ import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { CodeRedeemAttrs, redeemLinkParams, redeemPath } from '@/data/CodeRedeemAttrs'
+import { AuthWayAttrs, authWay } from '@/data/AuthWayAttrs'
 import { emailFieldSchema, requiredFieldSchema } from '@/data/Form.schema'
 import { memberSchema } from '@/data/Member.schema'
 import { session } from '@/data/Session'
@@ -28,9 +28,7 @@ const NO_PASSWORD_YET = {
   'The User has not set a password yet': () => t('message.unsetPassword'),
 }
 
-export class LoginAttrs extends CodeRedeemAttrs {
-  project?: string
-}
+export type LoginAttrs = AuthWayAttrs
 
 /** The sign-in: address and password, and on to the page that was asked for. */
 export class Login implements m.ClassComponent<LoginAttrs> {
@@ -85,7 +83,12 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       return
     }
     if (attrs.code) {
-      m.route.set(redeemPath('/redeem', attrs), redeemLinkParams(attrs))
+      // the link's code alone: the redeem page has no use for why the way came
+      const { href, params } = authWay('/redeem', {
+        code: attrs.code,
+        codeCommunityUuid: attrs.codeCommunityUuid,
+      })
+      m.route.set(href, params)
     } else {
       m.route.set(back)
     }
@@ -159,14 +162,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
         ),
         m(
           '.row',
-          m(
-            '.col.mt-1.auth-navbar',
-            m(
-              m.route.Link,
-              { href: redeemPath('/register', attrs), params: redeemLinkParams(attrs) },
-              t('signup'),
-            ),
-          ),
+          m('.col.mt-1.auth-navbar', m(m.route.Link, authWay('/register', attrs), t('signup'))),
         ),
       ),
     )

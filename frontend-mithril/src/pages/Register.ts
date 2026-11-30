@@ -13,18 +13,14 @@ import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { createUserSchema } from '@/data/Account.schema'
-import { CodeRedeemAttrs, redeemLinkParams, redeemPath } from '@/data/CodeRedeemAttrs'
+import { AuthWayAttrs, authWay } from '@/data/AuthWayAttrs'
 import { emailFieldSchema, nameFieldSchema, newPasswordSchema } from '@/data/Form.schema'
 import { guarantorCodeState } from '@/data/Guarantor.logic'
 import { createUser } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { locale, t } from '@/i18n'
 
-export interface RegisterAttrs extends CodeRedeemAttrs {
-  referrer?: string // referrer user alias
-  guarantor?: string // guarantor code
-  project?: string
-}
+export type RegisterAttrs = AuthWayAttrs
 
 /**
  * The registration: name, address and consent. Where a member vouches for the account (a
@@ -190,14 +186,7 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
         ),
         m(
           '.row',
-          m(
-            '.col.mt-1.auth-navbar',
-            m(
-              m.route.Link,
-              { href: redeemPath('/login', attrs), params: redeemLinkParams(attrs) },
-              t('signin'),
-            ),
-          ),
+          m('.col.mt-1.auth-navbar', m(m.route.Link, authWay('/login', attrs), t('signin'))),
         ),
       ),
     )

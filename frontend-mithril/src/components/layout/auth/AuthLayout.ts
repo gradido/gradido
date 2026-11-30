@@ -7,6 +7,7 @@ import m from 'mithril'
 import { isPhone } from '@/browser/viewport'
 import { MemberAvatar } from '@/components/member/MemberAvatar'
 import { icon } from '@/components/ui/icon'
+import { AuthWayAttrs, authWay } from '@/data/AuthWayAttrs'
 import { session } from '@/data/Session'
 import { locale, t } from '@/i18n'
 import { projectBranding } from '@/store/Resource'
@@ -20,7 +21,6 @@ import { App } from '../App'
 import { AuthCarousel } from './AuthCarousel'
 import classes from './AuthLayout.module.css'
 import barClasses from './AuthNavbar.module.css'
-import { authLink } from './authLink'
 
 // The drawing of the old wallet's file, in the bundle: one request less before the card is
 // complete.
@@ -80,7 +80,7 @@ export class AuthLayout implements m.ClassComponent {
   }
 
   // One of the two ways in: named, not linked, on its own page.
-  #wayIn(page: '/login' | '/register', text: string, place: string, query: Record<string, string>) {
+  #wayIn(page: '/login' | '/register', text: string, place: string, way: AuthWayAttrs) {
     const shown = m.route.get().split(/[?#]/)[0]
     const active = shown === page || shown.startsWith(`${page}/`)
     return m(
@@ -88,7 +88,7 @@ export class AuthLayout implements m.ClassComponent {
       { class: [place, active ? 'active' : ''].join(' ') },
       active
         ? m('span.nav-link.active', { 'aria-current': 'page' }, text)
-        : m(m.route.Link, { class: 'nav-link', href: authLink(page, query) }, text),
+        : m(m.route.Link, { class: 'nav-link', ...authWay(page, way) }, text),
     )
   }
 
@@ -101,11 +101,11 @@ export class AuthLayout implements m.ClassComponent {
     const logo = theme.dark ? '/img/brand/gradido-logo-white.png' : '/img/brand/gradido-logo.png'
     // A guarantor code in a Gradido address (`/u/<name>?guarantor=`) names nobody by itself:
     // the name goes along, as the page's own button sends it.
-    const { identifier: alias, guarantor, referrer } = m.route.param()
-    const guarantorReferrer: Record<string, string> =
-      typeof guarantor === 'string' && typeof alias === 'string'
-        ? { referrer: typeof referrer === 'string' ? referrer : alias }
-        : {}
+    const shown = m.route.param()
+    const way: AuthWayAttrs = {
+      ...shown,
+      referrer: shown.referrer ?? (shown.guarantor ? shown.identifier : undefined),
+    }
     return m(
       '.auth-header.position-sticky.index10',
       { class: barClasses.authHeader },
@@ -174,8 +174,8 @@ export class AuthLayout implements m.ClassComponent {
                   ),
                 )
               : [
-                  this.#wayIn('/register', t('signup'), 'ms-lg-5', guarantorReferrer),
-                  this.#wayIn('/login', t('signin'), 'separator-start', guarantorReferrer),
+                  this.#wayIn('/register', t('signup'), 'ms-lg-5', way),
+                  this.#wayIn('/login', t('signin'), 'separator-start', way),
                 ],
           ),
         ),

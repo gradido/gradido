@@ -75,3 +75,14 @@ test('opens the page the address names, where the session has run out and the pa
   // and stays there: not led on to the sign-in
   await expect(page).toHaveURL(/\/redeem\/abc123$/)
 })
+
+test('asks for the sign-in where no token was handed over, and goes on to the page after it', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet shows an empty page there')
+  await page.goto(`authenticate?redirect=${encodeURIComponent('/transactions')}`)
+  await expect(page).toHaveURL(/\/login$/)
+  await signInAndLandAt(page, graphql, /\/transactions$/)
+  expect(graphql.sentFor('verifyLogin')).toHaveLength(0)
+})

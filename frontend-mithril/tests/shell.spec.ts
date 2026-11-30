@@ -140,6 +140,32 @@ test('opens the menu of a phone in a drawer, and shuts it again', async ({
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0)
 })
 
+test('does not open the drawer again on coming back to the page it was open on', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(!info.project.name.endsWith('-phone'), 'the desk has its menu beside the page')
+  await enterWallet(page, graphql, 'overview')
+  const opener = page.getByTestId('navbar-menu-opener')
+  const drawer = page.locator('#sidebar-mobile')
+  await opener.click()
+  await drawer.getByText(text('navigation.transactions')).click()
+  await expect(page).toHaveURL(/\/transactions$/)
+  // open on the transactions, and left by the browser's way back, not by the drawer
+  await opener.click()
+  await expect(drawer).toBeVisible()
+  // the title tells the page is drawn: the address changes before Mithril draws it
+  await page.goBack()
+  await expect(page.getByTestId('page-title')).toHaveText(
+    text('pageTitle.overview', { name: 'Bibi' }),
+  )
+  await expect(drawer).toBeHidden()
+  await page.goForward()
+  await expect(page.getByTestId('page-title')).toHaveText(text('pageTitle.transactions'))
+  await expect(drawer).toBeHidden()
+  await expect(opener).toHaveAttribute('aria-expanded', 'false')
+})
+
 test('leads the support, the information and the outer settings to their page', async ({
   page,
   graphql,

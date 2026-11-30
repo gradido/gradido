@@ -64,13 +64,6 @@ const signIn = (gradidoID: string) => {
 }
 // nothing kept: the token store is the session's own, so it is emptied as another tab would
 const signedOut = () => otherTabStores(null, null)
-/** The sign-out tells the server first, and goes on once it answered. */
-const serverSignsOut = async () => {
-  const signOut = asked[asked.length - 1]
-  expect(signOut.options.body.query).toContain('logout')
-  signOut.answer({ data: { logout: true } })
-  await new Promise((resolve) => setTimeout(resolve))
-}
 
 beforeEach(() => {
   asked = []
@@ -306,7 +299,8 @@ describe('request', () => {
       const renewing = request(balance, {}, balanceSchema)
       asked[0].answer({ data: { balance: 1 } }, tokenOf('dlt-connector'))
       expect((await renewing).success).toBe(false)
-      await serverSignsOut()
+      // ended here only: asking the server would bring back a token as unreadable
+      expect(asked).toHaveLength(1)
       expect(session.token).toBeUndefined()
       expect(session.state.member).toBeNull()
       expect(location.assign).toHaveBeenCalledWith('/login')

@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { beforeEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test'
+import m from 'mithril'
 import * as v from 'valibot'
 import { location, otherTabStores } from '../../test/browserStub'
 import { BIBI, BOB, member, tokenOf } from '../../test/member'
@@ -16,7 +17,7 @@ const keptToken = () => JSON.parse(localStorage.getItem(AUTH_TOKEN_KEY) ?? 'null
 // admin interface signed out, and knows nothing of the wallet's entry.
 localStorage.setItem(STATE_KEY, JSON.stringify({ member: member(BIBI), language: 'de' }))
 // the sign-out of a session that runs tells the server first
-const request = mock(() => Promise.resolve({ success: true, value: { logout: true } }))
+const request = mock(async (): Promise<unknown> => ({ success: true, value: { logout: true } }))
 mock.module('@/graphql/client', () => ({ request }))
 const { AuthTokenStore, authTokenSchema, session } = await import('./Session')
 /** What the store holds for `token`: with the gradidoID read out of it. */
@@ -82,11 +83,49 @@ describe('the session', () => {
     expect(session.state).toMatchObject({ member: null, language: 'fr', preLoginLanguage: 'fr' })
   })
 
+  it('logout leaves the session alone that another tab signed in while the server answered', async () => {
+    signIn()
+    request.mockImplementationOnce(async () => {
+      session.updateToken(tokenOf(BOB))
+      session.set({ ...session.state, member: member(BOB) })
+      return { success: true, value: { logout: true } }
+    })
+    await session.logout()
+    expect(session.token).toBe(tokenOf(BOB))
+    expect(session.state.member?.gradidoID).toBe(BOB)
+    expect(location.assign).not.toHaveBeenCalled()
+  })
+
   it('logout opens the page it is told to instead', async () => {
     signIn()
     await session.logout('/redeem/abc')
     expect(session.token).toBeUndefined()
     expect(location.assign).toHaveBeenCalledWith('/redeem/abc')
+  })
+})
+
+describe('loginFromAdmin', () => {
+  // the way on is Mithril's router, which has no window here
+  spyOn(m.route, 'set').mockImplementation(() => undefined)
+  const answering = (gradidoID: string, meanwhile?: () => void) =>
+    request.mockImplementationOnce(async () => {
+      meanwhile?.()
+      return { success: true, value: { verifyLogin: member(gradidoID) } }
+    })
+
+  it('signs in the member the server names for the token kept', async () => {
+    session.updateToken(tokenOf(BIBI))
+    answering(BIBI)
+    await session.loginFromAdmin({})
+    expect(session.state.member?.gradidoID).toBe(BIBI)
+  })
+
+  it("signs in nobody where another tab put another member's token meanwhile", async () => {
+    session.updateToken(tokenOf(BIBI))
+    answering(BIBI, () => otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BOB))))
+    await session.loginFromAdmin({})
+    expect(session.state.member).toBeNull()
+    expect(session.token).toBe(tokenOf(BOB))
   })
 })
 
@@ -188,15 +227,23 @@ describe('AuthTokenStore', () => {
       expect(location.reload).not.toHaveBeenCalled()
     })
 
-    it('has none where the token is gone, or all of localStorage cleared, and opens nothing', () => {
+    it('has none where the token is gone, or all of localStorage cleared, and reloads', () => {
       const store = tabWith(tokenOf(BIBI))
       otherTabStores(AUTH_TOKEN_KEY, null)
       expect(store.state).toBeNull()
+      expect(location.reload).toHaveBeenCalledTimes(1)
 
       const other = tabWith(tokenOf(BIBI))
       otherTabStores(null, null)
       expect(other.state).toBeNull()
+      expect(location.reload).toHaveBeenCalledTimes(2)
       expect(location.assign).not.toHaveBeenCalled()
+    })
+
+    it('does not reload where no token was kept here either', () => {
+      tabWith(null)
+      otherTabStores(AUTH_TOKEN_KEY, null)
+      expect(location.reload).not.toHaveBeenCalled()
     })
 
     it('leaves alone a change of any other key', () => {

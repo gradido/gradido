@@ -6,8 +6,8 @@ import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { queryOptInSchema, setPasswordSchema } from '@/data/Account.schema'
-import { CodeRedeemAttrs, redeemLinkParams, redeemPath } from '@/data/CodeRedeemAttrs'
-import { FORGOT_PASSWORD_LINK, LOGIN_LINK } from '@/data/const'
+import { AuthWayAttrs, authWay } from '@/data/AuthWayAttrs'
+import { FORGOT_PASSWORD_LINK } from '@/data/const'
 import { newPasswordSchema } from '@/data/Form.schema'
 import { queryOptIn, setPassword } from '@/graphql/account'
 import { request } from '@/graphql/client'
@@ -15,7 +15,7 @@ import { t } from '@/i18n'
 
 const schema = v.object({ newPassword: newPasswordSchema })
 // where a link that is of no use any more leads: to a new mail, which says why
-export interface ResetPasswordAttrs extends CodeRedeemAttrs {
+export interface ResetPasswordAttrs extends AuthWayAttrs {
   optin: string
   checkEmailRoute?: boolean
 }
@@ -64,13 +64,14 @@ export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
               setPasswordSchema,
             )
             if (answer.success) {
+              const toLogin = authWay('/login', attrs)
               this.#message = m(Message, {
                 headline: t('message.title'),
                 subtitle: checkEmailRoute ? t('message.checkEmail') : t('message.reset'),
                 buttonText: t('login'),
-                // the community of a link's code goes on as the sign-in reads it: in the query
-                linkTo: redeemPath(LOGIN_LINK, attrs),
-                linkToParams: redeemLinkParams(attrs),
+                // the link's code and its community go on to the sign-in, which redeems it
+                linkTo: toLogin.href,
+                linkToParams: toLogin.params,
               })
             } else {
               toastError(answer.error.message)

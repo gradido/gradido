@@ -35,13 +35,19 @@ export type DashboardLayoutAttrs = {
 export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
   // The page the phone's menu was opened on: it is open while that page is, so a page opened
   // from it, or by going back, shuts it.
+  // TODO: make the code simpler
   #menuOpenOn?: string
 
   view({
     attrs: { title, bare, settingsMenu, aside, asideOnPhone },
     children,
   }: m.CVnode<DashboardLayoutAttrs>) {
-    const menuOpen = this.#menuOpenOn === m.route.get()
+    // another page shuts the drawer for good: coming back to the one it was opened on does not
+    // open it again
+    if (this.#menuOpenOn !== m.route.get()) {
+      this.#menuOpenOn = undefined
+    }
+    const menuOpen = this.#menuOpenOn !== undefined
     // a page that needs the room: without navbar and heading, everywhere or on a phone only
     // (`d-lg-flex`: what it lands on are rows)
     const chrome = bare === true ? 'd-none' : bare === 'phone' ? 'd-none d-lg-flex' : ''

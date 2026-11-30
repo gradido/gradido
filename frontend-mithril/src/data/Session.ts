@@ -105,6 +105,11 @@ export class AuthTokenStore extends DeviceStore<typeof authTokenSchema> {
         location.reload()
       }
       this.#lastSeenMemberId = value.tokenMemberId
+    } else if (this.state && !save) {
+      // Another tab signed out, or localStorage was cleared: loaded anew, a page for members
+      // asks for the sign-in (routes.ts, `authGuard`) and goes on there after it. A sign-out
+      // here (`save`) loads the wallet anew by itself.
+      location.reload()
     }
     super.set(value, save)
   }
@@ -174,22 +179,27 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       const answer = await request(verifyLogin, {}, verifyLoginSchema)
       // the server names the member: signed in. Else the page asked for decides: one for
       // members asks for the sign-in (routes.ts, `authGuard`) and goes on there after it.
-      if (answer.success) {
+      // Only with a token of that member still kept: another tab (the admin's as well) may have
+      // put another one meanwhile, which `request` then did not replace. The answer's own
+      // renewal is of the same member.
+      if (
+        answer.success &&
+        answer.value.verifyLogin.gradidoID === this.#authToken.state?.tokenMemberId
+      ) {
         await this.login(answer.value.verifyLogin)
       }
-      // From the address itself, not Mithril's `redirect`: Mithril decodes a query twice, and the
-      // page to go on to has a query of its own (`%2520` came back as a space, no own path).
-      // TODO: Use Mithril route
-      const redirectParseResult = v.safeParse(
-        ownPathSchema,
-        new URLSearchParams(location.search).get('redirect'),
-      )
-      if (redirectParseResult.success) {
-        m.route.set(redirectParseResult.output, null, { replace: true })
-      } else {
-        m.route.set('/overview', null, { replace: true })
-      }
     }
+    // Without a token as well: the page's own guard asks for the sign-in.
+    // From the address itself, not Mithril's `redirect`: Mithril decodes a query twice, and the
+    // page to go on to has a query of its own (`%2520` came back as a space, no own path).
+    // TODO: Use Mithril route
+    const redirectParseResult = v.safeParse(
+      ownPathSchema,
+      new URLSearchParams(location.search).get('redirect'),
+    )
+    m.route.set(redirectParseResult.success ? redirectParseResult.output : '/overview', null, {
+      replace: true,
+    })
   }
 
   /**
@@ -199,11 +209,16 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * Send logout request to backend, for logout event
    */
   async logout(leaveTo = '/login') {
+    const asking = this.holder()
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
     if (this.isLoggedIn()) {
       await request(logoutDocument, {}, logoutSchema)
     }
-    this.revoke(leaveTo)
+    // somebody else signed in meanwhile, in another tab: their session stays (and this tab
+    // reloads for it, AuthTokenStore)
+    if (asking.sameMember()) {
+      this.revoke(leaveTo)
+    }
   }
 
   revoke(leaveTo = '/login') {
@@ -211,6 +226,21 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     this.set(v.parse(sessionStateSchema, { language, preLoginLanguage }))
     this.#authToken.set(null, true)
     location.assign(leaveTo)
+  }
+
+  /**
+   * The session as it is held now. After an await, its checks say whether it still is: by the
+   * same member (an answer for them, a sign-out), or by the same token (what the server said of
+   * that one; a renewal meanwhile is another).
+   */
+  holder() {
+    const memberId = this.state.member?.gradidoID
+    const token = this.token
+    return {
+      memberId,
+      sameMember: () => this.state.member?.gradidoID === memberId,
+      sameToken: () => this.token === token,
+    }
   }
 
   /**

@@ -232,7 +232,15 @@ test('says so beside the button where the code ran out meanwhile, or the member 
 
 test('registers for the project its address names', async ({ page, graphql }) => {
   graphql.answer({ projectBrandingBanner: null, createUser: true })
+  // the project goes along between sign-in and registration, both ways
+  await page.goto('login?project=garden')
+  await expect(
+    page.locator('.login-form').getByRole('link', { name: text('signup') }),
+  ).toHaveAttribute('href', '/register?project=garden')
   await page.goto('register?project=garden')
+  await expect(
+    page.locator('#registerform').getByRole('link', { name: text('signin') }),
+  ).toHaveAttribute('href', '/login?project=garden')
   await fillIn(page)
   await page.locator(send).click()
   await expect(page.locator('.test-message-headline')).toBeVisible()

@@ -1,5 +1,6 @@
 import m from 'mithril'
 import { repeatWhileVisible } from '@/browser/timer'
+import { BusyButton } from '@/components/ui/BusyButton'
 import { Modal } from '@/components/ui/Modal'
 import { toastErrorAfterReload } from '@/components/ui/Toasts'
 import { WARNING_SECONDS } from '@/data/const'
@@ -63,8 +64,8 @@ export class SessionLogoutTimeout implements m.ClassComponent {
                   t('navigation.logout'),
                 ),
                 m(
-                  'button.btn.btn-md.btn-gradido',
-                  { type: 'button', onclick: () => this.#extend() },
+                  BusyButton,
+                  { class: 'btn-md btn-gradido', onclick: () => this.#extend() },
                   t('session.extend'),
                 ),
               ],

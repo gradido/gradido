@@ -113,6 +113,17 @@ test('an address the wallet does not know shows the drawing, and a way back', as
   await expect(page).toHaveURL(/\/login$/)
 })
 
+test('the way back from an unknown address leaves not for another site', async ({
+  page,
+  graphql: _backend,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet goes back to the other site')
+  await page.goto('data:text/html,another site')
+  await page.goto('select-community')
+  await page.locator('.test-back').click()
+  await expect(page).toHaveURL(/\/login$/)
+})
+
 test('the way back from an unknown address is the page before it', async ({
   page,
   graphql: _backend,
