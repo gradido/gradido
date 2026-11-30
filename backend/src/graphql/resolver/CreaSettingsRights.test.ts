@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { RoleNames } from '@enum/RoleNames'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
-import { AppDatabase, DbUser, UserRole } from 'database'
+import { AppDatabase, DbUser, dbUpsertUserRole } from 'database'
 import { GraphQLError } from 'graphql'
 import { getLogger as originalGetLogger } from 'log4js'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
@@ -62,14 +62,7 @@ const loginAs = async (email: string): Promise<void> => {
   expect(errors).toBeUndefined()
 }
 
-const setRole = async (userId: number, role: RoleNames): Promise<void> => {
-  const existing = await UserRole.findOne({ where: { userId } })
-  const entry = existing ?? UserRole.create()
-  entry.createdAt = entry.createdAt ?? new Date()
-  entry.userId = userId
-  entry.role = role
-  await entry.save()
-}
+const setRole = (userId: number, role: RoleNames): Promise<number> => dbUpsertUserRole(userId, role)
 
 const unauthorized = expect.objectContaining({
   errors: [new GraphQLError('401 Unauthorized')],

@@ -3,10 +3,12 @@ import { RoleNames } from '@enum/RoleNames'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
 import {
   AppDatabase,
-  CreationGroup as DbCreationGroup,
   DbUser,
+  dbInsertCreationGroup,
+  dbInsertUserRoles,
+  dbSelectUserRole,
   dbUpdateUserRoleHandledGroups,
-  UserRole,
+  dbUpdateUserRoleVisibleCreationGroups,
 } from 'database'
 import { GraphQLError } from 'graphql'
 import { gql } from 'graphql-tag'
@@ -120,10 +122,10 @@ const memosFor = async (creationGroup: string): Promise<string[]> => {
 }
 
 const storedChoiceOf = async (userId: number): Promise<string | null | undefined> =>
-  (await UserRole.findOne({ where: { userId } }))?.handledCreationGroups
+  (await dbSelectUserRole(userId))?.handledCreationGroups
 
 const storedSupportOf = async (userId: number): Promise<string | null | undefined> =>
-  (await UserRole.findOne({ where: { userId } }))?.handledSupportGroups
+  (await dbSelectUserRole(userId))?.handledSupportGroups
 
 // both columns as the row holds them, written by hand
 const store = async (userId: number, creation: Choice | null, support: Choice | null = null) =>
@@ -143,14 +145,16 @@ beforeAll(async () => {
   db = testEnv.db
   await cleanDB()
 
-  for (const tag of ['handled-a', 'handled-b']) {
-    const entry = DbCreationGroup.create()
-    entry.tag = tag
-    entry.name = null
-    await entry.save()
+  let result = await dbInsertCreationGroup({ tag: 'handled-a' })
+  if (!result.success) {
+    throw result.error
   }
-  groupA = (await DbCreationGroup.findOneOrFail({ where: { tag: 'handled-a' } })).id
-  groupB = (await DbCreationGroup.findOneOrFail({ where: { tag: 'handled-b' } })).id
+  groupA = result.value
+  result = await dbInsertCreationGroup({ tag: 'handled-b' })
+  if (!result.success) {
+    throw result.error
+  }
+  groupB = result.value
   peter = await userFactoryDrizzle(peterLustig) // administrator
   bibi = await userFactoryDrizzle(bibiBloxberg) // a moderator with the scope B below
   bob = await userFactoryDrizzle(bobBaumeister) // a member without a role
@@ -168,12 +172,13 @@ beforeAll(async () => {
     expect(errors).toBeUndefined()
   }
 
-  const role = UserRole.create()
-  role.createdAt = new Date()
-  role.userId = bibi.id
-  role.role = RoleNames.MODERATOR
-  role.visibleCreationGroups = JSON.stringify(['handled-b'])
-  await role.save()
+  await dbInsertUserRoles([
+    {
+      userId: bibi.id,
+      role: RoleNames.MODERATOR,
+      visibleCreationGroups: JSON.stringify(['handled-b']),
+    },
+  ])
 
   // The fixture proves itself: a group the community lacks would have been dropped silently.
   await loginAs('peter@lustig.de')
@@ -414,10 +419,10 @@ describe('setHandledGroups', () => {
   // MG5: a moderator who sees every group switches a column off for themself as an administrator
   // does -- moderators take turns (Bernd, 25.11.2026)
   describe('of a moderator who sees every group', () => {
-    const scopeOfBibi = (scope: string[] | null) =>
-      UserRole.update(
-        { userId: bibi.id },
-        { visibleCreationGroups: scope && JSON.stringify(scope) },
+    const scopeOfBibi = async (scope: string[] | null) =>
+      dbUpdateUserRoleVisibleCreationGroups(
+        (await dbSelectUserRole(bibi.id))!.id,
+        scope && JSON.stringify(scope),
       )
 
     beforeAll(async () => {
@@ -467,25 +472,14 @@ describe('setHandledGroups', () => {
   })
 })
 
-// ⛔ TypeORM's save() writes back each column that differs from the row as it stands by then
-// (saveModeratorScope, the renaming of a group): without `update: false` on the entity, a role row
-// loaded before the choice was saved would take the choice back.
-describe('the choice through a save of the role row', () => {
-  it('stands after the scope is set through the entity', async () => {
-    // loaded while the row holds another choice than the one saved next
-    const stale = await UserRole.findOneOrFail({ where: { userId: bibi.id } })
+// Setting the scope writes its own column only: a choice saved before stays.
+describe('the choice through setting the scope', () => {
+  it('stands after the scope is set', async () => {
     const choice = JSON.stringify({ groupIds: [groupB], untagged: true })
     const support = JSON.stringify({ groupIds: [groupB], untagged: false })
-    expect(stale.handledCreationGroups).not.toBe(choice)
-    expect(stale.handledSupportGroups).not.toBe(support)
     expect(await dbUpdateUserRoleHandledGroups(bibi.id, { creation: choice, support })).toEqual({
       success: true,
     })
-
-    stale.visibleCreationGroups = JSON.stringify(['handled-a'])
-    await stale.save()
-    expect(await storedChoiceOf(bibi.id)).toBe(choice)
-    expect(await storedSupportOf(bibi.id)).toBe(support)
 
     await loginAs('peter@lustig.de')
     const { errors } = await mutate({
