@@ -3,3 +3,40 @@
 .is-moderator {
   background-color: var(--surface-muted);
 }
+
+/* The moderator's name line with "Gradido senden" beside it (Bernd, 30.11.2026), centred on the
+   button's middle; where the line has no room, the button goes under the name. And half a line
+   of room below it (Bernd: "dass das Datum ungefähr eine oder eine halbe Zeile tiefer beginnt"),
+   so the date stands clear of the button there as well. */
+.moderator-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Small, the words alone, in the gold of the chat's send button: about as high as the name line
+   (21px), so the line keeps its height where the button stands beside the name. The words break
+   only where the whole column is narrower than they are -- a phone zoomed in far -- rather than
+   the button hanging out of the window (as the contact window's button does). */
+.moderator-send {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 2px 10px;
+  border: 0;
+  border-radius: 11px;
+  background: #c08935;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Without Bootstrap's `.btn` a plain button has no focus ring of its own: the contact window's. */
+.moderator-send:focus-visible {
+  outline: 2px solid var(--success, #047006);
+  outline-offset: 2px;
+}
