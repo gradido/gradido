@@ -792,10 +792,11 @@ export type JwtVerifyError = NativeError & {
 export class JwtSigner {
   /**
    * @param secret - the shared secret, read as utf8
-   * @param type - `AuthSigningType` of shared: 0 for HS256, 1 for HS512
-   * @throws Error for a signing type that is not implemented
+   * @param type - `AuthSigningType` of shared, the `alg` name: 'HS256' or 'HS512'
+   * @throws TypeError for an empty secret or a type that is no string, Error for a type that is
+   *   not implemented
    */
-  constructor(secret: string, type: number)
+  constructor(secret: string, type: 'HS256' | 'HS512')
 
   /**
    * @returns the token in compact serialization: `header.payload.signature`
@@ -811,9 +812,11 @@ export class JwtSigner {
  * keeps.
  *
  * Issuer, audience and lifetime live in the native object and the tolerance is
- * `JWT_LEEWAY_SECONDS`, so a call hands over only the token or the subject. The time is
- * `Date.now()`, taken once at load: bun's `setSystemTime` moves it, a fake that replaces
- * `Date` after load does not. Tokens longer than 2048 bytes are refused.
+ * `JWT_LEEWAY_SECONDS`, so a call hands over only the token or the subject. The time comes from
+ * the original `Date.now` function: its reference is captured when the addon loads and called
+ * on every `createUserToken`, `verifyUserToken` and `renewUserToken`. Bun's `setSystemTime`
+ * moves its clock; a later replacement of the global `Date` (jest's fake timers) is ignored.
+ * Tokens longer than 2048 bytes are refused.
  */
 export class AuthContext {
   /**

@@ -5,10 +5,12 @@
 
 #include "arnm/arena.h"
 #include "arnm/converter.h"
+#include "magic_enum/magic_enum.hpp"
 
 #include <sodium.h>
 
 #include <cstring>
+#include <optional>
 #include <string>
 
 namespace gradido {
@@ -91,15 +93,32 @@ namespace gradido {
     {
         arnm_init_arena_borrow(&mArena, mScratch, SCRATCH_SIZE);
         Napi::Env env = info.Env();
-        if (info.Length() != 2 || !info[0].IsString() || !info[1].IsNumber()) {
-            throwTypeError(env, "JwtSigner", "Expected two arguments: secret (string), type (AuthSigningType)");
+        if (info.Length() != 2 || !info[0].IsString() || !info[1].IsString()) {
+            throwTypeError(env, "JwtSigner", "Expected two arguments: secret (string), type (AuthSigningType: 'HS256' or 'HS512')");
             return;
         }
-        uint32_t type = info[1].As<Napi::Number>().Uint32Value();
-        if (type != static_cast<uint32_t>(jwt::Algorithm::HS256) && type != static_cast<uint32_t>(jwt::Algorithm::HS512)) {
-            Napi::Error::New(env, "[JwtSigner] AuthSigningType " + std::to_string(type) + " not implemented yet").ThrowAsJavaScriptException();
+        // the names of jwt::Algorithm are the values of AuthSigningType, matched exactly
+        constexpr size_t MAX_TYPE_LENGTH = 16;
+        arnm_memory_block typeName{};
+        std::optional<jwt::Algorithm> algorithm;
+        if (readUtf8(env, info[1], "JwtSigner", "type", &mArena, MAX_TYPE_LENGTH, typeName)) {
+            algorithm = magic_enum::enum_cast<jwt::Algorithm>(
+                std::string_view(reinterpret_cast<const char*>(typeName.data), typeName.size)
+            );
+        }
+        if (env.IsExceptionPending()) {
+            arnm_reset(&mArena);
             return;
         }
+        if (!algorithm) {
+            const std::string shown = typeName.data
+                ? "'" + std::string(reinterpret_cast<const char*>(typeName.data), typeName.size) + "'"
+                : "longer than " + std::to_string(MAX_TYPE_LENGTH) + " bytes";
+            arnm_reset(&mArena);
+            Napi::Error::New(env, "[JwtSigner] AuthSigningType " + shown + " not implemented yet").ThrowAsJavaScriptException();
+            return;
+        }
+        arnm_reset(&mArena);
         arnm_memory_block secret{};
         if (!readUtf8(env, info[0], "JwtSigner", "secret", &mArena, SCRATCH_SIZE - 8, secret)) {
             if (!env.IsExceptionPending()) {
@@ -108,7 +127,13 @@ namespace gradido {
             arnm_reset(&mArena);
             return;
         }
-        mJwt.init(secret.data, secret.size, static_cast<jwt::Algorithm>(type));
+        // an empty key signs tokens anyone can forge
+        if (secret.size == 0) {
+            throwTypeError(env, "JwtSigner", "Expected secret not to be empty");
+            arnm_reset(&mArena);
+            return;
+        }
+        mJwt.init(secret.data, secret.size, *algorithm);
         sodium_memzero(secret.data, secret.size);
         arnm_reset(&mArena);
     }

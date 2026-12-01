@@ -12,9 +12,11 @@ namespace gradido {
      * audience, lifetime and the JwtSigner. Built once at startup from urls the config has
      * checked; see index.d.ts for the API as JavaScript sees it.
      *
-     * Issuer and audience are kept as utf8 in the object itself, the time is Date.now(),
-     * taken once at load, and the leeway is jwt::JWT_LEEWAY_SECONDS, so a call takes only the token or
-     * the subject across the Node-API boundary. Signing and verifying work in the signer's arena.
+     * Issuer and audience are kept as utf8 in the object itself and the leeway is
+     * jwt::JWT_LEEWAY_SECONDS, so a call takes only the token or the subject across the Node-API
+     * boundary. The time comes from the original Date.now function, captured at load and called
+     * on every create, verify and renew; a later replacement of the global Date is not seen.
+     * Signing and verifying work in the signer's arena.
      */
     class AuthContext : public Napi::ObjectWrap<AuthContext> {
     public:
@@ -35,7 +37,7 @@ namespace gradido {
         Napi::Value VerifyUserToken(const Napi::CallbackInfo& info);
         Napi::Value RenewUserToken(const Napi::CallbackInfo& info);
 
-        // seconds of the Date.now taken at load
+        // whole seconds of a call to the Date.now function captured at load
         bool readNow(Napi::Env env, const char* where, int64_t& nowSeconds);
         // reads the token at info[0] and verifies it; on false a value to return is in result
         bool verify(const Napi::CallbackInfo& info, const char* where, int64_t nowSeconds, jwt::Payload& payload, Napi::Value& result);

@@ -32,8 +32,8 @@ const signRaw = (header, body, algorithm = 'sha256') =>
   `${header}.${body}.${createHmac(algorithm, SECRET).update(`${header}.${body}`).digest('base64url')}`
 
 for (const [type, alg, algorithm] of [
-  [0, 'HS256', 'sha256'],
-  [1, 'HS512', 'sha512'],
+  ['HS256', 'HS256', 'sha256'],
+  ['HS512', 'HS512', 'sha512'],
 ]) {
   describe(`JwtSigner ${alg}`, () => {
     const signer = new JwtSigner(SECRET, type)
@@ -56,7 +56,7 @@ for (const [type, alg, algorithm] of [
 }
 
 describe('JwtSigner.createJwtToken', () => {
-  const signer = new JwtSigner(SECRET, 0)
+  const signer = new JwtSigner(SECRET, 'HS256')
 
   it('writes the claims in the order of jwtPayloadSchema, uuids lowercase, strings escaped', () => {
     const jti = 'B0A4A1F5-8F4E-4B0C-9A3E-2D5C6F7A8B9C'
@@ -111,14 +111,32 @@ describe('JwtSigner.createJwtToken', () => {
     })
   }
 
-  it('throws for a signing type that is not implemented', () => {
-    assert.throws(() => new JwtSigner(SECRET, 99), /not implemented yet/)
+  it('throws for a signing type that is not implemented, naming it', () => {
+    for (const type of ['HS384', 'hs256', 'HS256 ', '']) {
+      assert.throws(() => new JwtSigner(SECRET, type), {
+        message: new RegExp(`'${type}' not implemented yet`),
+      })
+    }
+    assert.throws(
+      () => new JwtSigner(SECRET, 'H'.repeat(17)),
+      /longer than 16 bytes not implemented yet/,
+    )
+  })
+
+  it('throws for an empty secret', () => {
+    assert.throws(() => new JwtSigner('', 'HS256'), /secret not to be empty/)
+  })
+
+  it('takes the signing type only as string', () => {
+    for (const type of [0, 1, 0.5, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 32]) {
+      assert.throws(() => new JwtSigner(SECRET, type), TypeError)
+    }
   })
 })
 
 describe('AuthContext', () => {
   it('keeps issuer, audience, duration and signer', () => {
-    const signer = new JwtSigner(SECRET, 0)
+    const signer = new JwtSigner(SECRET, 'HS256')
     const authContext = context(signer)
     assert.equal(authContext.issuer, ISS)
     assert.equal(authContext.audience, AUD)
@@ -137,13 +155,13 @@ describe('AuthContext', () => {
     ['a duration that is no integer', { durationSeconds: 1.5 }],
   ]) {
     it(`throws for ${name}`, () => {
-      assert.throws(() => context(new JwtSigner(SECRET, 0), overrides), TypeError)
+      assert.throws(() => context(new JwtSigner(SECRET, 'HS256'), overrides), TypeError)
     })
   }
 })
 
 describe('AuthContext.createUserToken', () => {
-  const authContext = context(new JwtSigner(SECRET, 0))
+  const authContext = context(new JwtSigner(SECRET, 'HS256'))
 
   it('writes iss and aud of the context, the subject lowercase, iat now and exp after the duration', () => {
     const before = nowSeconds()
@@ -175,7 +193,7 @@ describe('AuthContext.createUserToken', () => {
 })
 
 describe('AuthContext.verifyUserToken', () => {
-  const signer = new JwtSigner(SECRET, 0)
+  const signer = new JwtSigner(SECRET, 'HS256')
   const authContext = context(signer)
   const header = b64({ alg: 'HS256', typ: 'JWT' })
   const verify = (token) => authContext.verifyUserToken(token)
@@ -201,11 +219,18 @@ describe('AuthContext.verifyUserToken', () => {
     assert.match(error.message, /"alg":"HS512"/)
   })
 
+  it('names the header without control bytes', () => {
+    const header = Buffer.from('{"alg":"x\n\u0000\u001f\u007f"}').toString('base64url')
+    const { error } = verify(signRaw(header, b64(payload())))
+    assert.equal(error.name, 'UNEXPECTED_FORMAT')
+    assert.match(error.message, /\{"alg":"x\?\?\?\?"\}$/)
+  })
+
   it('refuses another key, an exchanged payload, an empty or truncated signature', () => {
     const token = signRaw(header, b64(payload()))
     const [, , signature] = token.split('.')
     assert.equal(
-      errorName(new JwtSigner('another', 0).createJwtToken(payload())),
+      errorName(new JwtSigner('another', 'HS256').createJwtToken(payload())),
       'INVALID_SIGNATURE',
     )
     assert.equal(
@@ -296,7 +321,7 @@ describe('AuthContext.verifyUserToken', () => {
 })
 
 describe('AuthContext.renewUserToken', () => {
-  const signer = new JwtSigner(SECRET, 0)
+  const signer = new JwtSigner(SECRET, 'HS256')
   const authContext = context(signer)
 
   it('returns the subject and a token for it issued now, without jti', () => {
@@ -321,7 +346,7 @@ describe('AuthContext.renewUserToken', () => {
 
   // COMMUNITY_URL of 255 bytes (urlSchema) with the GMS path appended fits, so does the limit
   it('renews within its scratch memory with urls of the longest allowed length and HS512', () => {
-    const big = context(new JwtSigner(SECRET, 1), {
+    const big = context(new JwtSigner(SECRET, 'HS512'), {
       issuer: 'i'.repeat(MAX),
       audience: 'a'.repeat(MAX),
     })
@@ -334,7 +359,7 @@ describe('AuthContext.renewUserToken', () => {
   })
 
   it('names all four urls in full when they have the longest allowed length', () => {
-    const signer = new JwtSigner(SECRET, 1)
+    const signer = new JwtSigner(SECRET, 'HS512')
     const big = context(signer, { issuer: 'i'.repeat(MAX), audience: 'a'.repeat(MAX) })
     const foreign = signer.createJwtToken(payload({ iss: 'j'.repeat(MAX), aud: 'b'.repeat(MAX) }))
     const { error } = big.renewUserToken(foreign)

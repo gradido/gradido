@@ -231,6 +231,14 @@ namespace gradido::jwt {
                                   nullptr, &jsonLength, nullptr, BASE64_VARIANT) != 0) {
                 jsonLength = 0;
             }
+            // from a foreign token into the log: no line breaks or other control bytes
+            // If you like to copy this code, please move it into a common function in napiUtils
+            for (size_t i = 0; i < jsonLength; ++i) {
+                const unsigned char c = static_cast<unsigned char>(json[i]);
+                if (c < 0x20 || c == 0x7f) {
+                    json[i] = '?';
+                }
+            }
             json[jsonLength] = '\0';
             return fail(VerifyError::UNEXPECTED_FORMAT, message, messageSize, "Expected %s algo, get: %s", algorithmName(), json);
         }

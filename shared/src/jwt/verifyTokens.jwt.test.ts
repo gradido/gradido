@@ -5,11 +5,11 @@ import { AuthSigningType } from '../enum'
 import {
   base64UrlJson,
   decodeSegment,
+  nowSeconds,
   signRawToken,
   signTestToken,
   TEST_AUDIENCE,
   TEST_GRADIDO_ID,
-  TEST_NOW_SECONDS,
   testAuthContext,
   testSecretKey,
   testSigner,
@@ -42,7 +42,7 @@ describe('verifyUserToken', () => {
 
     it('accepts the optional claims iat and jti', () => {
       const token = signTestToken(
-        validTestPayload({ iat: TEST_NOW_SECONDS, jti: 'b0a4a1f5-8f4e-4b0c-9a3e-2d5c6f7a8b9c' }),
+        validTestPayload({ iat: nowSeconds(), jti: 'b0a4a1f5-8f4e-4b0c-9a3e-2d5c6f7a8b9c' }),
       )
       expect(verifyUserToken(token, testAuthContext())).toEqual(verified(TEST_GRADIDO_ID))
     })
@@ -173,14 +173,14 @@ describe('verifyUserToken', () => {
   describe('issued at', () => {
     it('accepts a token issued less than the leeway in the future', () => {
       const token = signTestToken(
-        validTestPayload({ iat: TEST_NOW_SECONDS + JWT_LEEWAY_SECONDS - MARGIN }),
+        validTestPayload({ iat: nowSeconds() + JWT_LEEWAY_SECONDS - MARGIN }),
       )
       expect(verifyUserToken(token, testAuthContext())).toEqual(verified(TEST_GRADIDO_ID))
     })
 
     it('rejects a token issued more than the leeway in the future', () => {
       const token = signTestToken(
-        validTestPayload({ iat: TEST_NOW_SECONDS + JWT_LEEWAY_SECONDS + MARGIN }),
+        validTestPayload({ iat: nowSeconds() + JWT_LEEWAY_SECONDS + MARGIN }),
       )
       expect(verifyUserToken(token, testAuthContext())).toMatchObject(refused('INVALID_JWT_TOKEN'))
     })
@@ -189,20 +189,20 @@ describe('verifyUserToken', () => {
   describe('expiration', () => {
     it('accepts a token less than the leeway after its expiration time', () => {
       const token = signTestToken(
-        validTestPayload({ exp: TEST_NOW_SECONDS - JWT_LEEWAY_SECONDS + MARGIN }),
+        validTestPayload({ exp: nowSeconds() - JWT_LEEWAY_SECONDS + MARGIN }),
       )
       expect(verifyUserToken(token, testAuthContext())).toEqual(verified(TEST_GRADIDO_ID))
     })
 
     it('rejects a token more than the leeway after its expiration time', () => {
       const token = signTestToken(
-        validTestPayload({ exp: TEST_NOW_SECONDS - JWT_LEEWAY_SECONDS - MARGIN }),
+        validTestPayload({ exp: nowSeconds() - JWT_LEEWAY_SECONDS - MARGIN }),
       )
       expect(verifyUserToken(token, testAuthContext())).toMatchObject(refused('EXPIRED_JWT_TOKEN'))
     })
 
     it('rejects a token once its duration and the leeway have passed', () => {
-      const issuedAt = TEST_NOW_SECONDS - 600 - JWT_LEEWAY_SECONDS - MARGIN
+      const issuedAt = nowSeconds() - 600 - JWT_LEEWAY_SECONDS - MARGIN
       const token = signTestToken(validTestPayload({ iat: issuedAt, exp: issuedAt + 600 }))
       expect(verifyUserToken(token, testAuthContext())).toMatchObject(refused('EXPIRED_JWT_TOKEN'))
     })
@@ -250,9 +250,8 @@ describe('verifyUserToken', () => {
 describe('renewUserToken', () => {
   it('returns the subject and a token issued now that verifyUserToken accepts', () => {
     const authContext = testAuthContext()
-    const token = signTestToken(
-      validTestPayload({ iat: TEST_NOW_SECONDS - 60, exp: TEST_NOW_SECONDS + 540 }),
-    )
+    const before = nowSeconds()
+    const token = signTestToken(validTestPayload({ iat: before - 60, exp: before + 540 }))
     const renewed = renewUserToken(token, authContext)
     if (!renewed.success) {
       throw new Error(`expected success, got ${renewed.error.type}`)
@@ -264,13 +263,13 @@ describe('renewUserToken', () => {
       sub: string
     }
     expect(sub).toBe(TEST_GRADIDO_ID)
-    expect(iat).toBeGreaterThanOrEqual(TEST_NOW_SECONDS)
+    expect(iat).toBeGreaterThanOrEqual(before)
     expect(exp - iat).toBe(600)
     expect(verifyUserToken(renewed.value.token, authContext)).toEqual(verified(TEST_GRADIDO_ID))
   })
 
   it('refuses an expired token', () => {
-    const issuedAt = TEST_NOW_SECONDS - 600 - JWT_LEEWAY_SECONDS - MARGIN
+    const issuedAt = nowSeconds() - 600 - JWT_LEEWAY_SECONDS - MARGIN
     const token = signTestToken(validTestPayload({ iat: issuedAt, exp: issuedAt + 600 }))
     expect(renewUserToken(token, testAuthContext())).toMatchObject(refused('EXPIRED_JWT_TOKEN'))
   })

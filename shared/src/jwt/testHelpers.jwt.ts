@@ -9,9 +9,9 @@ export const TEST_ISSUER = 'https://community.example'
 export const TEST_AUDIENCE = 'https://community.example/'
 export const TEST_SECRET = 'secret123'
 export const TEST_GRADIDO_ID = '3d813cbb-47fb-42ba-91df-831e1593ac29'
-// the real clock at load: the tests take the current time, limits a second passing could turn
-// keep a margin
-export const TEST_NOW_SECONDS = Math.floor(Date.now() / 1000)
+// the clock the native AuthContext verifies against, read anew on every call: limits a second
+// passing could turn keep a margin
+export const nowSeconds = (): number => Math.floor(Date.now() / 1000)
 
 export function testSecretKey(secret = TEST_SECRET): KeyObject {
   return createSecretKey(Buffer.from(secret, 'utf8'))
@@ -68,7 +68,7 @@ export function validTestPayload(overrides: Record<string, unknown> = {}): Recor
     iss: TEST_ISSUER,
     sub: TEST_GRADIDO_ID,
     aud: TEST_AUDIENCE,
-    exp: TEST_NOW_SECONDS + 600,
+    exp: nowSeconds() + 600,
     ...overrides,
   }
 }
