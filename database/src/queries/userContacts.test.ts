@@ -15,6 +15,8 @@ import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
 import { DbUser } from './user'
 import {
   dbConfirmRegistrationContact,
+  dbEmailTaken,
+  dbFindEmailContactByUserId,
   dbFindUserContact,
   dbFindUserContactByCodeAndTypes,
   dbFindUserContactWithUserByEmail,
@@ -387,6 +389,7 @@ describe('the user_contacts queries setPassword uses', () => {
     OptInType.EMAIL_OPT_IN_RESET_PASSWORD,
   ]
   let bob: DbUser
+  let raeuber: DbUser
 
   const setCode = (email: string, code: bigint) =>
     drizzleDb()
@@ -423,7 +426,7 @@ describe('the user_contacts queries setPassword uses', () => {
       code: 9301n,
       deletedAt: new Date(),
     })
-    const raeuber = await userFactoryDrizzle(raeuberHotzenplotz)
+    raeuber = await userFactoryDrizzle(raeuberHotzenplotz)
     await setCode(raeuberHotzenplotz.email, 9401n)
     await drizzleDb()
       .update(usersTable)
@@ -538,6 +541,47 @@ describe('the user_contacts queries setPassword uses', () => {
         .where(eq(userContactsTable.email, 'bob-gone@baumeister.de'))
       expect(await dbFindUserContact(gone.id)).toBeNull()
       expect((await dbFindUserContact(gone.id, true))?.email).toBe('bob-gone@baumeister.de')
+    })
+  })
+
+  describe('dbEmailTaken', () => {
+    it('counts a deleted address as taken', async () => {
+      expect(await dbEmailTaken('bob-gone@baumeister.de')).toBe(true)
+      expect(await dbEmailTaken('nobody@baumeister.de')).toBe(false)
+    })
+  })
+
+  describe('dbFindEmailContactByUserId', () => {
+    it('finds the address in force, not the other rows of the member', async () => {
+      expect((await dbFindEmailContactByUserId(bob.id))?.id).toBe(bob.emailId)
+    })
+
+    // After a confirmed change the address in force is NOT the member's oldest row.
+    it('follows users.email_id when the address in force is a newer row', async () => {
+      const [next] = await drizzleDb()
+        .select({ id: userContactsTable.id })
+        .from(userContactsTable)
+        .where(eq(userContactsTable.email, 'bob-next@baumeister.de'))
+      await drizzleDb()
+        .update(usersTable)
+        .set({ emailId: next.id })
+        .where(eq(usersTable.id, bob.id))
+      try {
+        expect((await dbFindEmailContactByUserId(bob.id))?.id).toBe(next.id)
+      } finally {
+        await drizzleDb()
+          .update(usersTable)
+          .set({ emailId: bob.emailId })
+          .where(eq(usersTable.id, bob.id))
+      }
+    })
+
+    it('still finds the address of a deleted member', async () => {
+      expect((await dbFindEmailContactByUserId(raeuber.id))?.email).toBe(raeuberHotzenplotz.email)
+    })
+
+    it('finds nothing for a member nobody has', async () => {
+      expect(await dbFindEmailContactByUserId(999999)).toBeUndefined()
     })
   })
 })

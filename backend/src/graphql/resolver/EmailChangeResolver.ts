@@ -1,6 +1,5 @@
 // AI-GENERATED — not an architecture reference
 
-import { OptInType } from '@enum/OptInType'
 import { PasswordEncryptionType } from '@enum/PasswordEncryptionType'
 import { AdminEmailStatus } from '@model/AdminEmailStatus'
 import { PendingEmailChange } from '@model/PendingEmailChange'
@@ -34,12 +33,13 @@ import {
   dbReleasePendingEmailChange,
   dbSaveUser,
   dbSaveUserContact,
+  dbUserContactUpdate,
   dbUserUpdatePassword,
   EventType,
 } from 'database'
 import { getLogger } from 'log4js'
 import random from 'random-bigint'
-import { emailSchema } from 'shared'
+import { emailSchema, OptInType } from 'shared'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import { EntityManager } from 'typeorm'
 import * as v from 'valibot'
@@ -807,19 +807,29 @@ export class EmailChangeResolver {
       throw new LogError('Email address already in use')
     }
 
-    const contact = user.emailContact
-    contact.email = email
-    contact.emailVerificationCode = random(64).toString()
-    contact.emailOptInTypeId = OptInType.EMAIL_OPT_IN_REGISTER
-    contact.updatedAt = new Date()
-    await dbSaveUserContact(contact)
+    const emailVerificationCode: bigint = random(64)
+    const updatedAt = new Date()
+    const emailOptInTypeId = OptInType.EMAIL_OPT_IN_REGISTER
+    await dbUserContactUpdate(user.emailContact.id, {
+      email,
+      emailVerificationCode,
+      emailOptInTypeId,
+      updatedAt,
+    })
+    // Keep the request's copy in step with the row, without reading it back.
+    Object.assign(user.emailContact, {
+      email,
+      emailVerificationCode: emailVerificationCode.toString(),
+      emailOptInTypeId,
+      updatedAt,
+    })
 
     await sendAccountActivationEmail({
       firstName: user.firstName,
       lastName: user.lastName,
       email,
       language: user.language,
-      activationLink: `${CONFIG.EMAIL_LINK_SETPASSWORD}${contact.emailVerificationCode}`,
+      activationLink: `${CONFIG.EMAIL_LINK_SETPASSWORD}${emailVerificationCode}`,
       timeDurationObject: getTimeDurationObject(CONFIG.EMAIL_CODE_VALID_TIME),
     })
     await dbInsertEvent({

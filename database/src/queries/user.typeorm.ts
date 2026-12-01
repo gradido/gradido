@@ -14,7 +14,7 @@ import {
 } from 'shared'
 import { EntityManager, FindOptionsWhere, In, IsNull, Like, Not, Raw } from 'typeorm'
 import * as v from 'valibot'
-import { Community as DbCommunity, User as DbUser, UserContact as DbUserContact } from '../entity'
+import { Community as DbCommunity, User as DbUser } from '../entity'
 import { AccountState, ASSIGNABLE_ROLE_NAMES } from '../enum'
 import { DBNotFoundError } from '../errorTypes'
 import { LOG4JS_QUERIES_CATEGORY_NAME } from './index'
@@ -111,36 +111,18 @@ export const findUserByIdentifier = async (
       relations: ['emailContact', 'community'],
     })
   } else if (v.safeParse(emailSchema, identifier).success) {
-    const userContact = await DbUserContact.findOne({
+    // Over `users.email_id`: a member keeps a confirmed row for every address they ever
+    // held, and only the one in force leads to them - which is what `findUserByEmail`
+    // answers with the same input. Whether a FORMER address should still lead to its owner -
+    // the way a former alias does further down - is a product question, not this one's to
+    // settle.
+    return DbUser.findOne({
       where: {
-        email: identifier,
-        emailChecked: true,
-        user: {
-          community: communityWhere,
-        },
+        emailContact: { email: identifier, emailChecked: true },
+        community: communityWhere,
       },
-      relations: { user: { community: true } },
+      relations: ['emailContact', 'community'],
     })
-    if (userContact) {
-      // `UserContact.user` is the inverse of `users.email_id`, so it is EMPTY for every row
-      // that is not the address currently in force - and since the e-mail change a member
-      // keeps a confirmed row for every address they ever held. `emailChecked` does not tell
-      // the two apart: an address one gave up stays checked. Without this guard the query
-      // returned such an orphaned row (the relation condition is a LEFT JOIN, and an absent
-      // community identifier adds no condition at all) and the next line wrote to null.
-      //
-      // Answering "not found" is what `findUserByEmail` does with the same input, so the two
-      // ways of asking agree. Whether a FORMER address should still lead to its owner - the
-      // way a former alias does further down - is a product question, not this one's to
-      // settle.
-      if (!userContact.user) {
-        return null
-      }
-      // TODO: remove circular reference
-      const user = userContact.user
-      user.emailContact = userContact
-      return user
-    }
   } else if (v.safeParse(aliasSchema, identifier).success) {
     const normedAlias = Raw((a) => `LOWER(${a}) = LOWER(:alias)`, { alias: identifier })
     const foundUser = await DbUser.findOne({
