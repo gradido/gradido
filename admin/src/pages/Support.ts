@@ -26,13 +26,13 @@ import { ThemedSelect } from '@/components/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/Toasts'
 import { UserQuery } from '@/components/UserQuery'
 import { WaitingNote } from '@/components/WaitingNote'
-import { HANDLED_FILTER } from '@/data/Contribution.logic'
+import { creationGroupFilterOptions, HANDLED_FILTER } from '@/data/Contribution.logic'
 import {
   creationGroupsAndHandledSupportSchema,
   type NumberedCreationGroup,
 } from '@/data/CreationGroup.schema'
 import { chosenGroupsOf, isSwitchedOff, mayChooseGroups } from '@/data/Moderator.logic'
-import { refusalWords, supportGroupFilterOptions } from '@/data/SupportTicket.logic'
+import { refusalWords } from '@/data/SupportTicket.logic'
 import {
   type ListedSupportTicket,
   supportSwitchSchema,
@@ -157,7 +157,7 @@ export class Support implements ClassComponent {
   // they see. Who switched the support off (MG5) opens on everything: nothing of it is theirs.
   private group =
     this.moderator && !isSwitchedOff(this.moderator, adminStore.handledSupportGroups)
-      ? supportGroupFilterOptions(this.moderator, [], null)[0].value
+      ? creationGroupFilterOptions(this.moderator, [], null)[0].value
       : ''
   // A kept search that finds nothing any more gives way to the whole list -- on the first answer
   // only: a search given here stays, also where it finds nothing.
@@ -450,7 +450,7 @@ export class Support implements ClassComponent {
           'data-test': 'support-group-filter',
           value: this.group,
           options: this.moderator
-            ? supportGroupFilterOptions(this.moderator, this.groups, chosen, off)
+            ? creationGroupFilterOptions(this.moderator, this.groups, chosen, off)
             : [],
           // a way to the page of the choice, below the groups: leaves the filter as it is
           link: mayChooseGroups(this.moderator)

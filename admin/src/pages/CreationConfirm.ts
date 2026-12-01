@@ -155,8 +155,9 @@ export class CreationConfirm implements ClassComponent {
   private hideResubmission = true
   private groups: NumberedCreationGroup[] = []
   // The first choice on offer, known before the groups are: "Meine Gruppen" for whoever sees every
-  // group, whether or not the admin knows the choice yet (MG1); a scoped moderator has no "all". Who
-  // switched the creations off (MG5) opens on everything: nothing of them is theirs.
+  // group, whether or not the admin knows the choice yet (MG1); for a scoped moderator all they see,
+  // as the start page counts it. Who switched the creations off (MG5) opens on everything: nothing
+  // of them is theirs.
   private group =
     this.moderator && !isSwitchedOff(this.moderator, adminStore.handledCreationGroups)
       ? creationGroupFilterOptions(this.moderator, [], null)[0].value
@@ -211,11 +212,14 @@ export class CreationConfirm implements ClassComponent {
         )
         this.groups = creationGroups
         keepHandledCreationGroups(of, handledCreationGroups, choiceAsked)
-        // "" is offered with a choice only. Picked while the page still knew one that was cleared
-        // on another device, the same list is called by the row that now means everything.
+        // "" is offered with a choice only, to whoever may choose. Picked while the page still knew
+        // one that was cleared on another device, the same list is called by the row that now means
+        // everything. A moderator of groups and of no group begins on "", as on the support page
+        // (SUA-026): theirs stays.
         const off = isSwitchedOff(this.moderator, adminStore.handledCreationGroups)
         if (
           this.group === '' &&
+          mayChooseGroups(this.moderator) &&
           !off &&
           !chosenGroupsOf(this.moderator, adminStore.handledCreationGroups)
         ) {

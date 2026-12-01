@@ -769,6 +769,39 @@ test('offers a scoped moderator only the groups they look after', async ({ page,
   await expect(page.getByRole('columnheader', { name: de.crea.column })).toHaveCount(0)
 })
 
+// A moderator of groups who sees what is in no group as well begins on all they see: what the start
+// page and the badges count for them, as on the support page (SUA-026; coderabbit on #4350).
+test('opens a scoped moderator who also sees what is in no group on all they see', async ({
+  page,
+  graphql,
+}) => {
+  const scoped = {
+    ...moderator,
+    role: 'MODERATOR',
+    seesAllCreationGroups: false,
+    visibleCreationGroups: ['kueche'],
+    seesUntagged: true,
+  }
+  graphql.answer(signedInAnswers(scoped))
+  await signIn(page, '/creation-confirm', scoped)
+  await expect(rows(page)).toHaveCount(4)
+
+  // no group named: the server keeps to the scope
+  await expect.poll(() => listQuestions(graphql).length).toBe(2)
+  expect(listQuestions(graphql)).toEqual(
+    expect.arrayContaining([question(OPEN, { creationGroup: '' })]),
+  )
+  // and it stays there once the groups and the choice have answered
+  await expect(groupFilter(page).locator('.dropdown-toggle')).toHaveText(de.creationGroupFilter.all)
+  await groupFilter(page).locator('.dropdown-toggle').click()
+  await expect(groupFilter(page).locator('.dropdown-item')).toHaveText([
+    de.creationGroupFilter.all,
+    de.creationGroupFilter.grouped,
+    de.creationGroupFilter.untagged,
+    '#kueche',
+  ])
+})
+
 // After a decision the badges are counted anew (MG1): the server's count, one fewer -- on their list
 // in the question that counts the number at "Offen" too.
 const afterOneDecision = (variables: Variables) =>
