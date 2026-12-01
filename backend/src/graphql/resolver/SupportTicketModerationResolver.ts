@@ -134,8 +134,9 @@ export class SupportTicketModerationResolver {
    * A page of the requests in these states, the newest first, with their members -- narrowed by a
    * search and a group (K4), beside the scope and never in its place: each word of the search
    * turns up in the request's words, in its member or as its number; and, asked, without what
-   * waits for a resubmission still to come. The members, the names of who closed, the pictures'
-   * dates and the newest dialog message come in one query each for the whole page.
+   * waits for a resubmission still to come, or only that (the start page's line "Außerdem: n auf
+   * Wiedervorlage", opened). The members, the names of who closed, the pictures' dates and the
+   * newest dialog message come in one query each for the whole page.
    *
    * ⛔ The search is a name or an address: it reaches no log (fromDatabase logs by the code).
    */
@@ -148,6 +149,7 @@ export class SupportTicketModerationResolver {
     @Arg('query', () => String, { defaultValue: '' }) query: string,
     @Arg('creationGroup', () => String, { defaultValue: '' }) creationGroup: string,
     @Arg('hideResubmission', () => Boolean, { defaultValue: false }) hideResubmission: boolean,
+    @Arg('onlyResubmission', () => Boolean, { defaultValue: false }) onlyResubmission: boolean,
     @Ctx() context: Context,
   ): Promise<AdminSupportTicketList> {
     countSupportTicketRead(context)
@@ -158,6 +160,7 @@ export class SupportTicketModerationResolver {
       query,
       creationGroup,
       hideResubmission,
+      onlyResubmission,
     })
     if (!page.success) {
       throw new LogError(SUPPORT_TICKET_INVALID)
@@ -171,6 +174,7 @@ export class SupportTicketModerationResolver {
           words: searchWords(page.output.query),
           group: groupFilterOf(page.output.creationGroup, context.user?.userRole),
           hideResubmissionsAfter: page.output.hideResubmission ? new Date() : null,
+          onlyResubmissionsAfter: page.output.onlyResubmission ? new Date() : null,
         },
         (page.output.currentPage - 1) * page.output.pageSize,
         page.output.pageSize,

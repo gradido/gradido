@@ -822,5 +822,11 @@
   "user_memo_search": "Benutzer- und Text-Suche",
   "user_recovered": "Nutzer ist wiederhergestellt.",
   "user_search": "Nutzer-Suche",
-  "username": "Benutzername"
+  "username": "Benutzername",
+  "waitingNote": {
+    "clear": "Wieder alle offenen zeigen",
+    "member": "Nur: warten auf das Mitglied",
+    "moderation": "Nur: warten auf die Moderation",
+    "resubmission": "Nur: auf Wiedervorlage"
+  }
 }

@@ -61,7 +61,7 @@ type Query {
   spaces(limit: Int! = 20, page: Int! = 1): SpaceList!
   showFriends: ShowFriends!
   communityStatistics: CommunityStatistics!
-  adminListSupportTickets(hideResubmission: Boolean! = false, creationGroup: String! = "", query: String! = "", pageSize: Int!, currentPage: Int!, statuses: [SupportTicketStatus!]!): AdminSupportTicketList!
+  adminListSupportTickets(onlyResubmission: Boolean! = false, hideResubmission: Boolean! = false, creationGroup: String! = "", query: String! = "", pageSize: Int!, currentPage: Int!, statuses: [SupportTicketStatus!]!): AdminSupportTicketList!
   adminListSupportTicketMessages(supportTicketId: Int!): [AdminSupportTicketMessage!]!
   adminCountOpenSupportTickets: AdminOpenSupportTickets!
   supportTicketsMenu: SupportTicketsMenu
@@ -698,6 +698,7 @@ input SearchContributionsFilterArgs {
   userId: Int
   query: String = ""
   hideResubmission: Boolean
+  onlyResubmission: Boolean
   creationGroup: String = null
 }
 

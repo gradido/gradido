@@ -179,12 +179,13 @@ export interface SupportTicketHandledGroups {
  * each of which turns up in the request somewhere, in any order; a group -- some group, none, the
  * one of this tag (a tag that names no group finds nothing), the handled ones (MG2), or any (null);
  * and, given a moment, none of the requests that wait for a resubmission after it ("Wiedervorlage
- * verbergen").
+ * verbergen") -- or only those, for the start page's line "Außerdem: n auf Wiedervorlage".
  */
 export interface SupportTicketFilter {
   words: string[]
   group: 'GROUPED' | 'UNGROUPED' | { tag: string } | SupportTicketHandledGroups | null
   hideResubmissionsAfter: Date | null
+  onlyResubmissionsAfter?: Date | null
 }
 
 /**
@@ -276,7 +277,7 @@ export interface SupportTicketOfModeration {
 export async function dbSelectSupportTicketsInScope(
   statuses: SupportTicketStatus[],
   scope: SupportTicketScope,
-  { words, group, hideResubmissionsAfter }: SupportTicketFilter,
+  { words, group, hideResubmissionsAfter, onlyResubmissionsAfter }: SupportTicketFilter,
   offset: number,
   limit: number,
 ): Promise<{ count: number; tickets: SupportTicketOfModeration[] }> {
@@ -286,6 +287,7 @@ export async function dbSelectSupportTicketsInScope(
     ...words.map(requestHasWord),
     inFilterGroup(group),
     hideResubmissionsAfter ? waitsNoMore(hideResubmissionsAfter) : undefined,
+    onlyResubmissionsAfter ? waitsBeyond(onlyResubmissionsAfter) : undefined,
   )
   const [[total], tickets] = await Promise.all([
     drizzleDb().select({ count: count() }).from(supportTicketsTable).where(where),

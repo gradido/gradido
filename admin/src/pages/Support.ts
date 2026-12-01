@@ -25,19 +25,21 @@ import {
 import { ThemedSelect } from '@/components/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/Toasts'
 import { UserQuery } from '@/components/UserQuery'
-import { HANDLED_FILTER } from '@/data/Contribution.logic'
+import { WaitingNote } from '@/components/WaitingNote'
+import { creationGroupFilterOptions, HANDLED_FILTER } from '@/data/Contribution.logic'
 import {
   creationGroupsAndHandledSupportSchema,
   type NumberedCreationGroup,
 } from '@/data/CreationGroup.schema'
 import { chosenGroupsOf, isSwitchedOff, mayChooseGroups } from '@/data/Moderator.logic'
-import { refusalWords, supportGroupFilterOptions } from '@/data/SupportTicket.logic'
+import { refusalWords } from '@/data/SupportTicket.logic'
 import {
   type ListedSupportTicket,
   supportSwitchSchema,
   supportTicketCountSchema,
   supportTicketListSchema,
 } from '@/data/SupportTicket.schema'
+import { type WaitingLine, waitingLineOf } from '@/data/WaitingLine.logic'
 import { graphqlRequest } from '@/graphql/client'
 import { t } from '@/i18n'
 import {
@@ -97,6 +99,14 @@ const TABS: {
   },
 ]
 
+// The states of the open tab each line of the start page lists: its resubmissions are those of
+// both states.
+const WAITING_STATES: Record<WaitingLine, State[]> = {
+  moderation: ['OPEN'],
+  member: ['IN_PROGRESS'],
+  resubmission: ['OPEN', 'IN_PROGRESS'],
+}
+
 // The two buttons of an open row (K3): what they send, what the question before says, and what
 // is said after. Neither mails the member (SUA-018).
 const DECISIONS = {
@@ -126,7 +136,9 @@ const DECISIONS = {
  * page asks for its list and for its counts anew: what a request is now, the
  * server says. The search and the tab are
  * kept for each moderator on this device (lastSearch.ts); the group filter opens on "Meine Gruppen"
- * (MG2) -- for a moderator with a scope on all they see -- and is not kept.
+ * (MG2) -- for a moderator with a scope on all they see -- and is not kept. A line of the start
+ * page (`?waiting=…`) opens the open tab on just what it counts, under a note with ✕ (Bernd,
+ * 01.12.2026).
  *
  * Above the list the switch of new requests (K5, SUA-019): an administrator ticks it on and off --
  * off only after a question that names the requests still open --, a moderator reads a line while
@@ -134,15 +146,18 @@ const DECISIONS = {
  */
 export class Support implements ClassComponent {
   private readonly moderator = adminStore.moderator
-  private tab = lastTab(LAST_SEARCH_PAGE, this.moderator?.gradidoID, TABS.length)
-  private query = lastSearch(LAST_SEARCH_PAGE, this.moderator?.gradidoID)
+  // The line of the start page that led here, else null -- as on the creation page: the open tab,
+  // no search, the first group. Another tab, or its ×, takes it away.
+  private waiting = waitingLineOf(m.route.param('waiting'))
+  private tab = this.waiting ? 0 : lastTab(LAST_SEARCH_PAGE, this.moderator?.gradidoID, TABS.length)
+  private query = this.waiting ? '' : lastSearch(LAST_SEARCH_PAGE, this.moderator?.gradidoID)
   private groups: NumberedCreationGroup[] = []
   // The first choice on offer, known before the groups are: "Meine Gruppen" for whoever sees every
   // group, whether or not the admin knows the choice yet (MG2); for a moderator with a scope all
   // they see. Who switched the support off (MG5) opens on everything: nothing of it is theirs.
   private group =
     this.moderator && !isSwitchedOff(this.moderator, adminStore.handledSupportGroups)
-      ? supportGroupFilterOptions(this.moderator, [], null)[0].value
+      ? creationGroupFilterOptions(this.moderator, [], null)[0].value
       : ''
   // A kept search that finds nothing any more gives way to the whole list -- on the first answer
   // only: a search given here stays, also where it finds nothing.
@@ -157,7 +172,9 @@ export class Support implements ClassComponent {
   // box let through, on all pages -- the answer of the open tab's list, beside another tab a count
   // of its own. Where it is the badges' count (MG2), it starts from theirs.
   private openCount =
-    this.query === '' && this.group === HANDLED_FILTER ? adminStore.openSupportTickets : 0
+    !this.waiting && this.query === '' && this.group === HANDLED_FILTER
+      ? adminStore.openSupportTickets
+      : 0
   // the question about it last asked: an answer to one before is dropped
   private openAsked = 0
   // the question last asked: an answer to one before is dropped
@@ -172,6 +189,12 @@ export class Support implements ClassComponent {
   private choice: Promise<void> = Promise.resolve()
 
   oninit() {
+    if (this.waiting) {
+      // kept as the last search and tab, and gone from the address: a reload opens on what is kept
+      keepLastSearch(LAST_SEARCH_PAGE, this.moderator?.gradidoID, '')
+      keepLastTab(LAST_SEARCH_PAGE, this.moderator?.gradidoID, 0)
+      m.route.set(LAST_SEARCH_PAGE, undefined, { replace: true })
+    }
     // The groups and the choice in a request of their own, as the creation page asks (MG2): the
     // first list does not wait for them. The choice -- the column "Support" of the page of the
     // choice (MG2b) -- changes the words of the filter, and whether "(mit und ohne Gruppe)" stands
@@ -259,12 +282,9 @@ export class Support implements ClassComponent {
     const opens = this.tab === 0
     const openAsked = opens ? ++this.openAsked : 0
     const answer = await graphqlRequest(adminListSupportTickets, {
-      statuses: TABS[this.tab].states,
+      ...this.filterOf(this.tab),
       currentPage: page,
       pageSize: PAGE_SIZE,
-      query: this.query,
-      creationGroup: this.group,
-      hideResubmission: this.tab === 0 && this.hideResubmission,
     })
     const list = answer.success
       ? v.parse(supportTicketListSchema, answer.value).adminListSupportTickets
@@ -311,15 +331,28 @@ export class Support implements ClassComponent {
   private async countOpen() {
     const openAsked = ++this.openAsked
     const answer = await graphqlRequest(adminListSupportTicketsCount, {
-      statuses: TABS[0].states,
+      ...this.filterOf(0),
       currentPage: 1,
       pageSize: 1,
-      query: this.query,
-      creationGroup: this.group,
-      hideResubmission: this.hideResubmission,
     })
     if (answer.success && openAsked === this.openAsked) {
       this.openCount = v.parse(supportTicketCountSchema, answer.value).adminListSupportTickets.count
+    }
+  }
+
+  // What a list of the tab asks for: on the open tab the states of the start page's line that led
+  // here, and the resubmissions hidden by the box -- or, for that line, only those. Sent only where
+  // it narrows: every other list asks as it did before the lines.
+  private filterOf(tab: number) {
+    const open = tab === 0
+    const onlyResubmission = open && this.waiting === 'resubmission'
+    return {
+      statuses: open && this.waiting ? WAITING_STATES[this.waiting] : TABS[tab].states,
+      query: this.query,
+      creationGroup: this.group,
+      // the resubmissions are hidden on the open tab only
+      hideResubmission: open && this.hideResubmission && !onlyResubmission,
+      ...(onlyResubmission ? { onlyResubmission } : {}),
     }
   }
 
@@ -417,7 +450,7 @@ export class Support implements ClassComponent {
           'data-test': 'support-group-filter',
           value: this.group,
           options: this.moderator
-            ? supportGroupFilterOptions(this.moderator, this.groups, chosen, off)
+            ? creationGroupFilterOptions(this.moderator, this.groups, chosen, off)
             : [],
           // a way to the page of the choice, below the groups: leaves the filter as it is
           link: mayChooseGroups(this.moderator)
@@ -435,7 +468,8 @@ export class Support implements ClassComponent {
           },
         }),
       ]),
-      this.tab === 0
+      // not beside the line of the resubmissions, which lists only them
+      this.tab === 0 && this.waiting !== 'resubmission'
         ? // the word is the label of the box, so a tap on it ticks the box too
           m('p.mb-4.d-flex.align-items-center.hide-resubmission-row', [
             m('input.hideResubmission#hide-resubmission', {
@@ -461,6 +495,15 @@ export class Support implements ClassComponent {
             ),
           ])
         : null,
+      this.waiting
+        ? m(WaitingNote, {
+            line: this.waiting,
+            onclear: () => {
+              this.waiting = null
+              this.searchAnew()
+            },
+          })
+        : null,
       m(
         'div',
         m(Tabs, {
@@ -470,6 +513,10 @@ export class Support implements ClassComponent {
           active: this.tab,
           onchange: (tab: number) => {
             this.tab = tab
+            // The line of the start page is one of the open tab: another tab ends it, and the
+            // number at "Offen" is counted anew without it.
+            const lineEnded = this.waiting !== null
+            this.waiting = null
             keepLastTab(LAST_SEARCH_PAGE, this.moderator?.gradidoID, tab)
             // the tab before goes at once, its pages too: none of them may be asked for in this one;
             // the search, the group and the box stay, and with them the number at "Offen"
@@ -478,6 +525,9 @@ export class Support implements ClassComponent {
             this.page = 1
             this.keptOnTrial = false
             this.load(1)
+            if (lineEnded) {
+              this.countOpen()
+            }
           },
           // on a phone the symbol stands above the word (App.css) and the number at the corner of
           // the tab (CreationConfirm.css)

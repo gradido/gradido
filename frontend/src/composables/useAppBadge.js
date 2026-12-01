@@ -13,8 +13,8 @@ import { showAppBadge } from '@/utils/appBadge'
 /**
  * The number on the app's icon (utils/appBadge): the numbers of the menu added up -- the
  * conversations with something unread (Chat), the own requests and contributions with a question
- * back (Support, Schöpfen), and for whoever moderates the creations and requests waiting in the
- * own groups (the two numbers at "Admin"). All of them come with the chat's beat
+ * back (Support, Schöpfen), and for whoever moderates the creations and requests open in the own
+ * groups (the two numbers at "Admin"). All of them come with the chat's beat
  * (useChatUpdates); nothing here asks the server.
  *
  * Counted as the menu shows them: "Schöpfen" not for a project account (Navbar, Sidebar), "Admin"

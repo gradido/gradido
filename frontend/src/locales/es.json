@@ -1254,8 +1254,8 @@
     }
   },
   "navigation": {
-    "adminCreations": "{n} creación espera la moderación | {n} creaciones esperan la moderación",
-    "adminSupportTickets": "{n} consulta de soporte espera la moderación | {n} consultas de soporte esperan la moderación",
+    "adminCreations": "{n} creación abierta | {n} creaciones abiertas",
+    "adminSupportTickets": "{n} consulta de soporte abierta | {n} consultas de soporte abiertas",
     "admin_area": "Admin",
     "back-to-account": "Volver a la cuenta",
     "back-to-settings": "Volver a la configuración",

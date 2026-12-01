@@ -105,6 +105,17 @@ test('counts what is open today, and what waits for whom', async ({ page, graphq
   await expect(page.getByTestId('on-resubmission')).toHaveText(
     de.dashboard.resubmission.replace('{n}', '2'),
   )
+  // each line leads to the open tab with just those (Bernd, 01.12.2026)
+  for (const [line, waiting] of [
+    ['waiting-for-moderation', 'moderation'],
+    ['waiting-for-member', 'member'],
+    ['on-resubmission', 'resubmission'],
+  ]) {
+    await expect(page.getByTestId(line).getByRole('link')).toHaveAttribute(
+      'href',
+      `/admin/creation-confirm?waiting=${waiting}`,
+    )
+  }
   // the badge in the bar counts the same
   await expect(badge(page)).toHaveText('3')
   // the support's count is asked beside the creation's, so its place among them is not fixed
@@ -305,6 +316,15 @@ test('counts the open support requests below the creation, and what waits for wh
   await expect(page.getByTestId('support-waiting-for-member')).toHaveText(
     '1 wartet auf das Mitglied',
   )
+  for (const [line, waiting] of [
+    ['support-waiting-for-moderation', 'moderation'],
+    ['support-waiting-for-member', 'member'],
+  ]) {
+    await expect(page.getByTestId(line).getByRole('link')).toHaveAttribute(
+      'href',
+      `/admin/support?waiting=${waiting}`,
+    )
+  }
   // below every line of the creation
   expect(
     await page
@@ -337,6 +357,10 @@ test('names the support requests on resubmission in a line of their own, not in 
   )
   await expect(page.getByTestId('support-on-resubmission')).toHaveText(
     de.dashboard.resubmission.replace('{n}', '2'),
+  )
+  await expect(page.getByTestId('support-on-resubmission').getByRole('link')).toHaveAttribute(
+    'href',
+    '/admin/support?waiting=resubmission',
   )
   // the last line of the support, as of the creation
   expect(
@@ -423,9 +447,12 @@ test('names one open support request as one, and says when none is open', async 
   await expect(page.getByTestId('support-waiting-for-moderation')).toHaveText(
     '0 warten auf die Moderation',
   )
+  // a list of nothing is no way to go
+  await expect(page.getByTestId('support-waiting-for-moderation').getByRole('link')).toHaveCount(0)
   await expect(page.getByTestId('support-waiting-for-member')).toHaveText(
     '1 wartet auf das Mitglied',
   )
+  await expect(page.getByTestId('support-waiting-for-member').getByRole('link')).toHaveCount(1)
   await expect(supportBadge(page)).toHaveText('1')
 
   graphql.answer(support(0, 0))

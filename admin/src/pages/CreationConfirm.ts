@@ -30,6 +30,7 @@ import { OpenCreationsTable, type TableKind } from '@/components/creationConfirm
 import { ThemedSelect } from '@/components/ThemedSelect'
 import { toastError, toastSuccess, toastWarning } from '@/components/Toasts'
 import { UserQuery } from '@/components/UserQuery'
+import { WaitingNote } from '@/components/WaitingNote'
 import { CONFIG } from '@/config'
 import {
   creationGroupFilterOptions,
@@ -48,6 +49,7 @@ import {
   type NumberedCreationGroup,
 } from '@/data/CreationGroup.schema'
 import { chosenGroupsOf, isSwitchedOff, mayChooseGroups } from '@/data/Moderator.logic'
+import { type WaitingLine, waitingLineOf } from '@/data/WaitingLine.logic'
 import { graphqlRequest } from '@/graphql/client'
 import { t } from '@/i18n'
 import {
@@ -112,6 +114,14 @@ const TABS: { icon: string; tone: string; word: string; states: string[]; kind: 
   },
 ]
 
+// The states of the open tab each line of the start page lists: its resubmissions are those of
+// both states.
+const WAITING_STATES: Record<WaitingLine, string[]> = {
+  moderation: ['PENDING'],
+  member: ['IN_PROGRESS'],
+  resubmission: OPEN_STATES,
+}
+
 const DECISIONS: Record<Decision, { mutation: DocumentNode; done: string }> = {
   confirm: { mutation: confirmContribution, done: 'creation_form.toasted_created' },
   deny: { mutation: denyContribution, done: 'creation_form.toasted_denied' },
@@ -131,17 +141,23 @@ const copyWithoutHashtags = (event: ClipboardEvent) => {
  * The contributions to moderate, under one tab per state, 25 to a page: searched by text or by a
  * member, filtered by group, and on the open tab without those put off to a resubmission date.
  * Each open one is confirmed, denied or deleted after a question. The search and the tab are kept
- * for each moderator on this device (lastSearch.ts).
+ * for each moderator on this device (lastSearch.ts). A line of the start page (`?waiting=…`) opens
+ * the open tab on just what it counts, under a note with ✕ (Bernd, 01.12.2026).
  */
 export class CreationConfirm implements ClassComponent {
   private readonly moderator = adminStore.moderator
-  private tab = lastTab(LAST_SEARCH_PAGE, this.moderator?.gradidoID, TABS.length)
-  private query = lastSearch(LAST_SEARCH_PAGE, this.moderator?.gradidoID)
+  // The line of the start page that led here, else null. It brings its own choice, as a link of the
+  // user search brings its search: the open tab, no search, the first group -- what the line counts.
+  // Another tab, or its ×, takes it away.
+  private waiting = waitingLineOf(m.route.param('waiting'))
+  private tab = this.waiting ? 0 : lastTab(LAST_SEARCH_PAGE, this.moderator?.gradidoID, TABS.length)
+  private query = this.waiting ? '' : lastSearch(LAST_SEARCH_PAGE, this.moderator?.gradidoID)
   private hideResubmission = true
   private groups: NumberedCreationGroup[] = []
   // The first choice on offer, known before the groups are: "Meine Gruppen" for whoever sees every
-  // group, whether or not the admin knows the choice yet (MG1); a scoped moderator has no "all". Who
-  // switched the creations off (MG5) opens on everything: nothing of them is theirs.
+  // group, whether or not the admin knows the choice yet (MG1); for a scoped moderator all they see,
+  // as the start page counts it. Who switched the creations off (MG5) opens on everything: nothing
+  // of them is theirs.
   private group =
     this.moderator && !isSwitchedOff(this.moderator, adminStore.handledCreationGroups)
       ? creationGroupFilterOptions(this.moderator, [], null)[0].value
@@ -150,8 +166,9 @@ export class CreationConfirm implements ClassComponent {
   private contributions: ListedContribution[] = []
   private count = 0
   // The number at "Offen": the open contributions the search, the group and the box let through,
-  // on all pages (Bernd, 26.11.2026). The answer of the open tab's list; beside another tab a count
-  // of its own. Where it is the badges' count, it starts from theirs.
+  // on all pages (Bernd, 26.11.2026) -- with a line of the start page, those of the line. The answer
+  // of the open tab's list; beside another tab a count of its own. Where it is the badges' count, it
+  // starts from theirs.
   private openCount = this.countsTheBadges() ? adminStore.openCreations : 0
   // the question about it last asked: an answer to one before is dropped
   private openAsked = 0
@@ -173,6 +190,12 @@ export class CreationConfirm implements ClassComponent {
   private choice: Promise<void> = Promise.resolve()
 
   oninit() {
+    if (this.waiting) {
+      // kept as the last search and tab, and gone from the address: a reload opens on what is kept
+      keepLastSearch(LAST_SEARCH_PAGE, this.moderator?.gradidoID, '')
+      keepLastTab(LAST_SEARCH_PAGE, this.moderator?.gradidoID, 0)
+      m.route.set(LAST_SEARCH_PAGE, undefined, { replace: true })
+    }
     // What the open tab's list does not answer is counted apart (countAnew): the badges where the
     // page opens on another list than theirs -- a kept search, the first group choice of a scoped
     // moderator --, and the number at "Offen" where it opens on another tab.
@@ -189,11 +212,14 @@ export class CreationConfirm implements ClassComponent {
         )
         this.groups = creationGroups
         keepHandledCreationGroups(of, handledCreationGroups, choiceAsked)
-        // "" is offered with a choice only. Picked while the page still knew one that was cleared
-        // on another device, the same list is called by the row that now means everything.
+        // "" is offered with a choice only, to whoever may choose. Picked while the page still knew
+        // one that was cleared on another device, the same list is called by the row that now means
+        // everything. A moderator of groups and of no group begins on "", as on the support page
+        // (SUA-026): theirs stays.
         const off = isSwitchedOff(this.moderator, adminStore.handledCreationGroups)
         if (
           this.group === '' &&
+          mayChooseGroups(this.moderator) &&
           !off &&
           !chosenGroupsOf(this.moderator, adminStore.handledCreationGroups)
         ) {
@@ -221,11 +247,28 @@ export class CreationConfirm implements ClassComponent {
     document.removeEventListener('copy', copyWithoutHashtags)
   }
 
-  // Whether the open contributions the page counts are the badges' (MG1): no search, the
-  // resubmissions hidden, "Meine Gruppen" -- what the start page counts. Only then does an answer
-  // about them set the badges too.
+  // Whether the open contributions the page counts are the badges' (MG1): no line of the start
+  // page, no search, the resubmissions hidden, "Meine Gruppen" -- what the start page counts. Only
+  // then does an answer about them set the badges too.
   private countsTheBadges() {
-    return this.query === '' && this.hideResubmission && this.group === HANDLED_FILTER
+    return (
+      !this.waiting && this.query === '' && this.hideResubmission && this.group === HANDLED_FILTER
+    )
+  }
+
+  // What a list of the tab asks for: on the open tab the states of the start page's line that led
+  // here, and the resubmissions hidden by the box -- or, for that line, only those. Sent only where
+  // it narrows: every other list asks as it did before the lines.
+  private filterOf(tab: number) {
+    const open = tab === 0
+    const onlyResubmission = open && this.waiting === 'resubmission'
+    return {
+      statusFilter: open && this.waiting ? WAITING_STATES[this.waiting] : TABS[tab].states,
+      query: this.query,
+      hideResubmission: open && this.hideResubmission && !onlyResubmission,
+      creationGroup: this.group,
+      ...(onlyResubmission ? { onlyResubmission } : {}),
+    }
   }
 
   private async load() {
@@ -236,13 +279,8 @@ export class CreationConfirm implements ClassComponent {
     const openAsked = opens ? ++this.openAsked : 0
     const badgeAsked = opens && this.countsTheBadges() ? askingOpenCreations() : 0
     const answer = await graphqlRequest(adminListContributions, {
-      filter: {
-        statusFilter: TABS[this.tab].states,
-        query: this.query,
-        // the resubmissions are hidden on the open tab only
-        hideResubmission: this.tab === 0 && this.hideResubmission,
-        creationGroup: this.group,
-      },
+      // the resubmissions are hidden on the open tab only
+      filter: this.filterOf(this.tab),
       paginated: { currentPage: this.page, pageSize: PAGE_SIZE, order: 'DESC' },
     })
     if (!answer.success) {
@@ -302,12 +340,7 @@ export class CreationConfirm implements ClassComponent {
     const openAsked = ++this.openAsked
     const badgeAsked = this.countsTheBadges() ? askingOpenCreations() : 0
     const answer = await graphqlRequest(adminListContributionsCount, {
-      filter: {
-        statusFilter: OPEN_STATES,
-        query: this.query,
-        hideResubmission: this.hideResubmission,
-        creationGroup: this.group,
-      },
+      filter: this.filterOf(0),
     })
     if (!answer.success) {
       return
@@ -465,7 +498,8 @@ export class CreationConfirm implements ClassComponent {
           },
         }),
       ]),
-      this.tab === 0
+      // not beside the line of the resubmissions, which lists only them
+      this.tab === 0 && this.waiting !== 'resubmission'
         ? // the word is the label of the box, so a tap on it ticks the box too
           m('p.mb-4.d-flex.align-items-center.hide-resubmission-row', [
             m('input.hideResubmission#hide-resubmission', {
@@ -493,6 +527,15 @@ export class CreationConfirm implements ClassComponent {
             ),
           ])
         : null,
+      this.waiting
+        ? m(WaitingNote, {
+            line: this.waiting,
+            onclear: () => {
+              this.waiting = null
+              this.searchAnew()
+            },
+          })
+        : null,
       m(
         'div',
         m(Tabs, {
@@ -502,12 +545,20 @@ export class CreationConfirm implements ClassComponent {
           active: this.tab,
           onchange: (tab: number) => {
             this.tab = tab
+            // The line of the start page is one of the open tab: another tab ends it, and the
+            // number at "Offen" is counted anew without it.
+            const lineEnded = this.waiting !== null
+            this.waiting = null
             keepLastTab(LAST_SEARCH_PAGE, this.moderator?.gradidoID, tab)
             this.contributions = []
-            // the same search, group and box: the number at "Offen" stays as it was counted
+            // the same search, group and box: the number at "Offen" stays as it was counted, but
+            // where a line ended (below)
             this.keptOnTrial = false
             this.page = 1
             this.load()
+            if (lineEnded) {
+              this.countOpen()
+            }
           },
           // on a phone the symbol stands above the word and the number at the corner (App.css)
           tabs: TABS.map(({ icon, tone, word }, index) => ({
@@ -540,7 +591,7 @@ export class CreationConfirm implements ClassComponent {
           this.searchAnew()
         },
         onassign: (contributionId: number, tags: string[]) => this.assign(contributionId, tags),
-        hideResubmission: this.tab === 0 && this.hideResubmission,
+        hideResubmission: this.filterOf(this.tab).hideResubmission,
         // the text changed, or a resubmission hides the contribution: the list as it is now, and
         // beside another tab the number at "Offen" -- a search may no longer find it
         onlist: () => {
@@ -550,6 +601,14 @@ export class CreationConfirm implements ClassComponent {
           }
         },
         onresubmission: (saved: ResubmissionSaved) => this.resubmissionSaved(saved),
+        // A save in a row can take the contribution out of the line of the start page shown -- a
+        // question back on one that waited for the moderation, a resubmission taken away. The row
+        // stays where it is, as on the open tab; the number at "Offen" is counted anew.
+        onsaved: () => {
+          if (this.waiting) {
+            this.countOpen()
+          }
+        },
         oncrea: (contribution: ListedContribution) => {
           this.crea = contribution
         },
