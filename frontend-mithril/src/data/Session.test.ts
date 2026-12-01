@@ -97,6 +97,41 @@ describe('the session', () => {
     expect(location.assign).not.toHaveBeenCalled()
   })
 
+  // the other tab writes the token first, the member after it: here the member is still Bibi
+  it("logout leaves another member's token alone that came before their member", async () => {
+    signIn()
+    request.mockImplementationOnce(async () => {
+      otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BOB)))
+      return { success: true, value: { logout: true } }
+    })
+    await session.logout()
+    expect(keptToken()?.token).toBe(tokenOf(BOB))
+    expect(location.assign).not.toHaveBeenCalled()
+  })
+
+  // written there, and this tab not told yet: the storage event comes as a task of its own
+  it("logout leaves another member's token alone that this tab has not heard of yet", async () => {
+    signIn()
+    request.mockImplementationOnce(async () => {
+      localStorage.setItem(AUTH_TOKEN_KEY, kept(tokenOf(BOB)))
+      return { success: true, value: { logout: true } }
+    })
+    await session.logout()
+    expect(keptToken()?.token).toBe(tokenOf(BOB))
+    expect(location.assign).not.toHaveBeenCalled()
+  })
+
+  it('logout ends the session where the token was only renewed meanwhile', async () => {
+    signIn()
+    request.mockImplementationOnce(async () => {
+      otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BIBI, { iat: 2 })))
+      return { success: true, value: { logout: true } }
+    })
+    await session.logout()
+    expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
+    expect(location.assign).toHaveBeenCalledWith('/login')
+  })
+
   it('logout opens the page it is told to instead', async () => {
     signIn()
     await session.logout('/redeem/abc')

@@ -4,8 +4,8 @@ import { gddSchema } from './Gdd.schema'
 
 /** The member's balance in GDD and GDT. */
 export const balanceSchema = v.object({
-  // no GDT is none
-  balance: v.object({ balance: gddSchema, balanceGDT: v.nullable(v.number(), 0) }),
+  // null: the server could not ask the GDT server, or GDT is off -- no amount, not 0
+  balance: v.object({ balance: gddSchema, balanceGDT: v.nullable(v.number()) }),
 })
 
 export const communityStatisticsSchema = v.object({

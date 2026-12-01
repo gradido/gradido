@@ -465,6 +465,20 @@ test('greets where the server knows no such project, and signs in as ever', asyn
   await expect(page.locator('.auth-greeting')).toBeVisible()
   await expect(page.getByAltText('project banner')).toHaveCount(0)
 
-  // the name goes along all the same: the server joins no space it does not know
   await signInAndLandAt(page, graphql, /\/overview$/)
+  expect(graphql.sentFor('login')[0].variables.project ?? null).toBeNull()
+})
+
+test('hands the member over to a project without a banner, and greets on its pages', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet shows no greeting there')
+  graphql.answer({ projectBrandingBanner: null, authenticateHumhubAutoLogin: '/u/project-space' })
+  await page.goto('login?project=garden')
+  await expect(page.locator('.auth-greeting')).toBeVisible()
+  const handedOver = page.waitForURL(/\/u\/project-space$/)
+  await signIn(page, graphql)
+  await handedOver
+  expect(graphql.sentFor('login')[0].variables).toMatchObject({ project: 'garden' })
 })

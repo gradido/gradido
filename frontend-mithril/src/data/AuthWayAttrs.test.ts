@@ -17,12 +17,12 @@ describe('authWay', () => {
           code: '0123456789abcdef0123c0de',
           codeCommunityUuid: 'f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
           project: 'garden',
-          guarantor: '17.seal',
+          guarantor: '17.seal-AAAA_BBBB_CCCC_DD',
           referrer: 'bibi',
         }),
       ),
     ).toBe(
-      '/register/0123456789abcdef0123c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9&project=garden&guarantor=17.seal&referrer=bibi',
+      '/register/0123456789abcdef0123c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9&project=garden&guarantor=17.seal-AAAA_BBBB_CCCC_DD&referrer=bibi',
     )
   })
 
@@ -34,6 +34,16 @@ describe('authWay', () => {
   it('drops a code no link has, and its community with it', () => {
     const attrs = { code: '../admin', codeCommunityUuid: 'f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9' }
     expect(address(authWay('/register', attrs))).toBe('/register')
+  })
+
+  it('drops a project, a guarantor code or a name of a shape none has, and keeps the rest', () => {
+    const attrs = {
+      code: '0123456789abcdef0123c0de',
+      project: 'p'.repeat(33),
+      guarantor: '17.seal',
+      referrer: 'no name',
+    }
+    expect(address(authWay('/register', attrs))).toBe('/register/0123456789abcdef0123c0de')
   })
 
   it('keeps the code where the community is none', () => {

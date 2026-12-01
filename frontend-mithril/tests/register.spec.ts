@@ -6,7 +6,7 @@ import { text } from './fixtures/texts'
 const toast = '.gdd-toaster-body'
 const send = 'form button[type="submit"]'
 // in an hour, and sealed: only its first part is read here
-const guarantorCode = () => `${Math.floor(Date.now() / 1000) + 3600}.seal-AAAA_BBBB`
+const guarantorCode = () => `${Math.floor(Date.now() / 1000) + 3600}.seal-AAAA_BBBB_CCCC_DD`
 
 /** What is wrong with the field `id`, as the page says it. */
 const feedbackOf = (page: import('@playwright/test').Page, id: string) =>
@@ -195,7 +195,7 @@ test('shows a password typed, and hides it again', async ({ page, graphql: _back
 
 test('is the plain form where the guarantor code had run out', async ({ page, graphql }) => {
   graphql.answer({ createUser: true })
-  await page.goto('register?referrer=bibi&guarantor=1000000000.seal-AAAA_BBBB')
+  await page.goto('register?referrer=bibi&guarantor=1000000000.seal-AAAA_BBBB_CCCC_DD')
   await expect(page.getByTestId('register-guarantor-expired')).toHaveText(
     text('site.signup.guarantorExpired'),
   )

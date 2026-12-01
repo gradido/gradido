@@ -58,14 +58,15 @@ async function projectBanner({ project }: { project?: string }) {
 }
 
 async function validateOptInCode(attrs: ResetPasswordAttrs) {
-  const [validOptInCode] = await Promise.all([
-    request(queryOptIn, { optIn: attrs.optin }, queryOptInSchema),
-    projectBanner(attrs),
-  ])
+  // both asked at once; a code of no use leads on without waiting for the banner
+  const banner = projectBanner(attrs)
+  const validOptInCode = await request(queryOptIn, { optIn: attrs.optin }, queryOptInSchema)
   if (!validOptInCode.success) {
     toastError(validOptInCode.error.message)
     m.route.set(FORGOT_PASSWORD_LINK)
+    return
   }
+  await banner
 }
 
 function redirect(address: string) {

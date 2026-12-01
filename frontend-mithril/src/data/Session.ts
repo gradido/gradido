@@ -235,14 +235,21 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * The session as it is held now. After an await, its checks say whether it still is: by the
    * same member (an answer for them, a sign-out), or by the same token (what the server said of
    * that one; a renewal meanwhile is another).
+   * The same member is the one signed in here and the one the kept token names: another tab that
+   * signs somebody in writes the token first and the member after it, and a renewal keeps both.
+   * Taken as this tab holds it (what a question is sent with), checked against localStorage: the
+   * other tab's writing is there before this tab hears of it (the storage event comes later).
    */
   holder() {
     const memberId = this.state.member?.gradidoID
+    const tokenMemberId = this.#authToken.state?.tokenMemberId
     const token = this.token
+    const keptNow = () => this.#authToken.load()
     return {
       memberId,
-      sameMember: () => this.state.member?.gradidoID === memberId,
-      sameToken: () => this.token === token,
+      sameMember: () =>
+        this.state.member?.gradidoID === memberId && keptNow()?.tokenMemberId === tokenMemberId,
+      sameToken: () => keptNow()?.token === token,
     }
   }
 

@@ -53,6 +53,13 @@ export const aliasSchema = v.pipe(
 
 export type Alias = v.InferOutput<typeof aliasSchema>
 
+/**
+ * A guarantor code as a member hands it out: the second it ends at, a point, and the sealed block
+ * in base64url (backend, `GuarantorCode.logic`). Its shape only: the seal is the server's to open.
+ */
+export const GUARANTOR_CODE_SHAPE = /^(\d+)\.([A-Za-z0-9_-]{22})$/
+export const guarantorCodeSchema = v.pipe(v.string(), v.regex(GUARANTOR_CODE_SHAPE))
+
 // TODO: use this schemas in backend, think about case which currently not fullfil the regex
 // (some user start there name with : )
 export const firstNameSchema = v.pipe(

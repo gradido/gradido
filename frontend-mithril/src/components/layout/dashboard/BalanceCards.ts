@@ -43,10 +43,15 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
       return m('span.fw-bold.gradido-global-color-accent', t('asterisks'))
     }
     const known = balance.value?.balance
+    if (currency === 'GDT' && known?.balanceGDT === null) {
+      return m('span.text-muted', t('gdt.not-reachable'))
+    }
     if (known) {
       return m(
         'span.fw-bold.gradido-global-color-accent',
-        currency === 'GDD' ? formatGddForView(known.balance) : formatGdtForView(known.balanceGDT),
+        currency === 'GDD'
+          ? formatGddForView(known.balance)
+          : formatGdtForView(known.balanceGDT ?? 0),
       )
     }
     return m(Placeholder, { type: PlaceholderType.Line, width: '8rem', resource: balance })

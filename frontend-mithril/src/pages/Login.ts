@@ -9,7 +9,8 @@ import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { AuthWayAttrs, authWay } from '@/data/AuthWayAttrs'
+import { authWay } from '@/data/AuthWayAttrs'
+import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
 import { emailFieldSchema, requiredFieldSchema } from '@/data/Form.schema'
 import { memberSchema } from '@/data/Member.schema'
 import { session } from '@/data/Session'
@@ -37,13 +38,13 @@ export class Login implements m.ClassComponent<LoginAttrs> {
   #noPasswordYet?: () => string
 
   async #signIn(email: string, password: string, attrs: LoginAttrs) {
-    const { project } = attrs
-    // the project's banner is known: asked before the page was drawn (routes.ts, `projectBanner`)
-    const isValidProject =
-      project !== undefined && projectBranding.value?.projectBrandingBanner !== null
+    // A project the server knows: it answered for it, before the page was drawn (routes.ts,
+    // `projectBanner`) -- with its banner, or with null where it has none. One it does not know
+    // has no answer: no project, and the way goes on into the wallet.
+    const project = projectBranding.value ? attrs.project : undefined
     const answer = await request(
       loginDocument,
-      { email, password, project: isValidProject ? project : undefined },
+      { email, password, project },
       v.object({ login: memberSchema }),
       { anonymous: true },
     )
@@ -70,7 +71,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
     // same address again.
     const back = redirectPath.state ?? '/overview'
     redirectPath.set(null)
-    if (project && projectBranding.value) {
+    if (project) {
       const forwardHumhubLink = await request(
         authenticateHumhubAutoLogin,
         { project },

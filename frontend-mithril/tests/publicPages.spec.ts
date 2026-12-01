@@ -62,16 +62,16 @@ test('a guarantor code in a Gradido address goes on to the registration with the
   page,
   graphql: _backend,
 }) => {
-  await page.goto('u/bibi?guarantor=1790000600.seal-AAAA_BBBB')
+  await page.goto('u/bibi?guarantor=1790000600.seal-AAAA_BBBB_CCCC_DD')
   const withBoth =
-    /^\/register\?(guarantor=1790000600\.seal-AAAA_BBBB&referrer=bibi|referrer=bibi&guarantor=1790000600\.seal-AAAA_BBBB)$/
+    /^\/register\?(guarantor=1790000600\.seal-AAAA_BBBB_CCCC_DD&referrer=bibi|referrer=bibi&guarantor=1790000600\.seal-AAAA_BBBB_CCCC_DD)$/
   await expect(page.getByTestId('public-profile-register')).toHaveAttribute('href', withBoth)
   await expect(
     page.locator('.auth-header').getByRole('link', { name: text('signup') }),
   ).toHaveAttribute('href', withBoth)
   await expect(
     page.locator('.auth-header').getByRole('link', { name: text('signin') }),
-  ).toHaveAttribute('href', /^\/login\?.*guarantor=1790000600\.seal-AAAA_BBBB/)
+  ).toHaveAttribute('href', /^\/login\?.*guarantor=1790000600\.seal-AAAA_BBBB_CCCC_DD/)
 })
 
 test('sending from a Gradido address asks for the sign-in first', async ({
@@ -116,9 +116,19 @@ test('an address the wallet does not know shows the drawing, and a way back', as
 test('the way back from an unknown address leaves not for another site', async ({
   page,
   graphql: _backend,
-}, info) => {
-  test.skip(info.project.name.startsWith('old'), 'the old wallet goes back to the other site')
+}) => {
   await page.goto('data:text/html,another site')
+  await page.goto('select-community')
+  await page.locator('.test-back').click()
+  await expect(page).toHaveURL(/\/login$/)
+})
+
+// the admin interface may share the wallet's origin: a page of it is no page of the wallet
+test('the way back from an unknown address leaves not for another page of the same origin', async ({
+  page,
+  graphql: _backend,
+}) => {
+  await page.goto('img/brand/app-icon-192.png')
   await page.goto('select-community')
   await page.locator('.test-back').click()
   await expect(page).toHaveURL(/\/login$/)

@@ -309,6 +309,25 @@ describe('request', () => {
       )
     })
 
+    // the other tab wrote it, and this tab is not told yet: the storage event comes later
+    it("takes no renewal over another member's token this tab has not heard of yet", async () => {
+      signIn(BIBI)
+      const renewing = request(balance, {}, balanceSchema)
+      localStorage.setItem('auth-token', JSON.stringify({ token: tokenOf(BOB), at: NOW }))
+      asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI, { iat: 2 }))
+      expect((await renewing).success).toBe(false)
+      expect(JSON.parse(localStorage.getItem('auth-token') ?? 'null').token).toBe(tokenOf(BOB))
+    })
+
+    it('takes no answer of /authenticate over a token another tab wrote meanwhile', async () => {
+      session.updateToken(tokenOf(BIBI))
+      const verifying = request(balance, {}, balanceSchema)
+      localStorage.setItem('auth-token', JSON.stringify({ token: tokenOf(BOB), at: NOW }))
+      asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI, { iat: 2 }))
+      await verifying
+      expect(JSON.parse(localStorage.getItem('auth-token') ?? 'null').token).toBe(tokenOf(BOB))
+    })
+
     it('keeps a session renewed meanwhile where the answer to an older question cannot be read', async () => {
       signIn(BIBI)
       const first = request(balance, {}, balanceSchema)

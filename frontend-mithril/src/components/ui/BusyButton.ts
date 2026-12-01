@@ -25,6 +25,11 @@ export class BusyButton implements m.ClassComponent<Attrs> {
         ...button,
         disabled: busy || button.disabled,
         onclick: async () => {
+          // `disabled` comes with the next redraw, a frame later: a second click before it
+          // would start it twice
+          if (this.#busy) {
+            return
+          }
           this.#busy = true
           try {
             await onclick?.()
