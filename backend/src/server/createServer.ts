@@ -11,6 +11,7 @@ import { balanceRoutes } from './balance'
 import { context as serverContext } from './context'
 import { cors } from './cors'
 import { ApolloServerDef, createApolloServer } from './createApolloServer'
+import { projectBrandingBannerRoutes } from './projectBrandingBanner'
 import { redeemPreviewRoutes } from './redeemPreview'
 import { thankYouGreetingPictureRoutes } from './thankYouGreetingPicture'
 import { versionRoutes } from './version'
@@ -93,6 +94,9 @@ export async function createServer(apolloLogger: Logger): Promise<ServerDef> {
 
     // The member's balance, cheap enough to be asked for often: the token is checked, not renewed.
     .use(balanceRoutes)
+
+    // The banner of a project, for the sign-in and registration pages: public, no token read.
+    .use(projectBrandingBannerRoutes)
 
     // Apollo Server, started by the plugin and answering a POST. One context per HTTP request.
     .use(

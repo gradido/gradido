@@ -44,7 +44,11 @@ export class ProjectBrandingResolver {
   @Query(() => String, { nullable: true })
   @Authorized([RIGHTS.PROJECT_BRANDING_BANNER])
   async projectBrandingBanner(@Arg('alias', () => String) alias: string): Promise<string | null> {
-    return await dbGetProjectLogoURL(alias)
+    const result = await dbGetProjectLogoURL(alias)
+    if (!result.success) {
+      throw new LogError(`Project Branding with alias: ${alias} not found`)
+    }
+    return result.value
   }
 
   @Mutation(() => ProjectBranding, { nullable: true })
