@@ -18,9 +18,22 @@ const KEPT = 'gradido-admin-last-search'
 const question = (
   statusFilter: string[],
   // the page opens on "Meine Gruppen" for whoever sees every group, as the moderator here (MG1)
-  { query = '', hideResubmission = true, creationGroup = '*handled', currentPage = 1 } = {},
+  {
+    query = '',
+    hideResubmission = true,
+    creationGroup = '*handled',
+    currentPage = 1,
+    onlyResubmission = false,
+  } = {},
 ) => ({
-  filter: { statusFilter, query, hideResubmission, creationGroup },
+  filter: {
+    statusFilter,
+    query,
+    hideResubmission,
+    creationGroup,
+    // asked for only by the start page's line of the resubmissions
+    ...(onlyResubmission ? { onlyResubmission } : {}),
+  },
   paginated: { currentPage, pageSize: 25, order: 'DESC' },
 })
 const listQuestions = (graphql: Sent) =>
@@ -981,4 +994,130 @@ test('starts over at the first page as the box is unticked', async ({ page, grap
   await expect
     .poll(() => listQuestions(graphql).at(-1))
     .toEqual(question(OPEN, { hideResubmission: false }))
+})
+
+// The lines of the start page (Bernd, 01.12.2026): each opens the open tab on just what it counts,
+// under a note with ✕, with its own choice -- the open tab, no search, the first group -- kept as
+// the last one. Reached as a moderator reaches them: on the start page, by a click on the line.
+test.describe('opened from a line of the start page', () => {
+  // as many as each list holds: the line's, and beside it what the menu counts open
+  const byLine = (variables: Variables) => {
+    const filter = variables.filter as Variables
+    const states = (filter.statusFilter as string[]).join()
+    const count = filter.onlyResubmission
+      ? 39
+      : states === 'IN_PROGRESS'
+        ? 2
+        : states === 'PENDING'
+          ? 28
+          : states === OPEN.join()
+            ? 30
+            : 7
+    return variables.paginated
+      ? contributionList([listedContribution(1)], count)
+      : { contributionCount: count }
+  }
+  const lists = (graphql: Sent) => listQuestions(graphql).filter((sent) => sent.paginated)
+  const note = (page: Page) => page.getByTestId('waiting-note')
+  const fromLine = async (page: Page, line: string) => {
+    await signIn(page, '/')
+    await page.getByTestId(line).getByRole('link').click()
+  }
+
+  test.beforeEach(({ graphql }) => {
+    graphql.answer({
+      adminListContributions: byLine,
+      // the start page's counts, the same as the lists hold
+      waitingForModeration: { contributionCount: 28 },
+      waitingForMember: { contributionCount: 2 },
+      allOpen: { contributionCount: 69 },
+      everythingOpen: { contributionCount: 30 },
+      adminCountOpenSupportTickets: {
+        forModeration: 0,
+        forMember: 0,
+        onResubmission: 0,
+        elsewhere: 0,
+        elsewhereOnResubmission: 0,
+        off: false,
+      },
+    })
+  })
+
+  test('lists just those of the line on the open tab, under its note, and forgets the address', async ({
+    page,
+    graphql,
+  }) => {
+    await keep(page, { '/creation-confirm': 'member1', '/creation-confirm#tab': 2 })
+    await fromLine(page, 'waiting-for-member')
+
+    await expect(note(page)).toHaveText(de.waitingNote.member)
+    await expect(page).toHaveURL(/\/admin\/creation-confirm$/)
+    await expect(tab(page, de.contributions.open)).toHaveAttribute('aria-selected', 'true')
+    await expect(page.locator('.test-input-criteria')).toHaveValue('')
+    await expect(rows(page)).toHaveCount(1)
+    // the tab counts the line's list, the menu what is open (MG1)
+    await expect(openNumber(page)).toHaveText('2')
+    await expect(menuBadge(page)).toHaveText('30')
+    expect(lists(graphql)).toEqual([question(['IN_PROGRESS'])])
+    // the line's choice is the last one kept: no search, the first tab
+    expect(JSON.parse((await kept(page)) ?? '{}')[moderator.gradidoID]).toEqual({})
+  })
+
+  test('shows all that is open again at its ×, from the first page', async ({ page, graphql }) => {
+    await fromLine(page, 'waiting-for-moderation')
+    await expect(note(page)).toHaveText(de.waitingNote.moderation)
+    await expect(openNumber(page)).toHaveText('28')
+
+    await page.getByRole('button', { name: de.waitingNote.clear }).click()
+
+    await expect(note(page)).toHaveCount(0)
+    await expect(openNumber(page)).toHaveText('30')
+    expect(lists(graphql)).toEqual([question(['PENDING']), question(OPEN)])
+  })
+
+  test('lists the resubmissions alone, without the box that hides them', async ({
+    page,
+    graphql,
+  }) => {
+    await fromLine(page, 'on-resubmission')
+    await expect(note(page)).toHaveText(de.waitingNote.resubmission)
+    await expect(openNumber(page)).toHaveText('39')
+    await expect(page.locator('#hide-resubmission')).toHaveCount(0)
+    expect(lists(graphql)).toEqual([
+      question(OPEN, { hideResubmission: false, onlyResubmission: true }),
+    ])
+
+    await page.getByRole('button', { name: de.waitingNote.clear }).click()
+
+    // the open tab as it always opens: the box back, and ticked
+    await expect(page.locator('#hide-resubmission')).toBeChecked()
+    await expect(openNumber(page)).toHaveText('30')
+  })
+
+  test('ends on another tab, and counts the number at "Offen" without it', async ({
+    page,
+    graphql,
+  }) => {
+    await fromLine(page, 'waiting-for-member')
+    await expect(openNumber(page)).toHaveText('2')
+
+    await tab(page, de.contributions.confirms).click()
+
+    await expect(note(page)).toHaveCount(0)
+    await expect(openNumber(page)).toHaveText('30')
+    await tab(page, de.contributions.open).click()
+    await expect.poll(() => lists(graphql).at(-1)).toEqual(question(OPEN))
+  })
+
+  test('opens as it always did on a line it does not know', async ({ page }) => {
+    await keep(page, { '/creation-confirm': 'member1' })
+    await signIn(page, '/')
+    // signed in first: a page loaded before the sign-in is done has no session
+    await expect(page.getByTestId('waiting-for-member')).toBeVisible()
+    await page.goto('creation-confirm?waiting=everything')
+
+    await expect(page.locator('.test-input-criteria')).toHaveValue('member1')
+    await expect(rows(page)).toHaveCount(1)
+    await expect(note(page)).toHaveCount(0)
+  })
 })

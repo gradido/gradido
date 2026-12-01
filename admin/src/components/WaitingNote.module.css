@@ -1,0 +1,32 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The note of the start page's line a page was opened from (01.12.2026), drawn as the search field
+   and the group's choice above it: the page's ground and the edge of an outline button
+   (UserQuery.module.css), round as a filter that is taken away with its ×. */
+.note {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  padding-left: 0.75rem;
+  border: var(--bs-border-width) solid var(--bs-secondary);
+  border-radius: var(--bs-border-radius-pill);
+}
+
+/* the × of the search field: the colour of the words, round with the note */
+.note .clear {
+  flex-shrink: 0;
+  border: 0;
+  border-radius: var(--bs-border-radius-pill);
+  background-color: transparent;
+  color: var(--bs-body-color);
+}
+
+/* Where a keyboard stands, as at the search field's ×: two classes, so that it wins over
+   Bootstrap's `.btn:focus-visible { outline: 0 }` whatever the order the sheets load in. */
+:global(.btn).clear:focus-visible {
+  outline: 2px solid currentcolor;
+}
+
+:root[data-bs-theme='dark'] .note {
+  border-color: var(--bs-gray-500);
+}

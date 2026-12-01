@@ -108,6 +108,10 @@ const adminCountOpenSupportTickets = adminOperation(
   'supportTickets.graphql',
   'adminCountOpenSupportTickets',
 )
+const adminListContributionsCount = adminOperation(
+  'adminListContributions.graphql',
+  'adminListContributionsCount',
+)
 
 // a resubmission still to come, on a fixed day
 const LATER = new Date('2099-01-01T00:00:00.000Z')
@@ -374,5 +378,71 @@ describe('moderationWaiting', () => {
       expect.objectContaining({ inProgress: 0, unfinished: 0 }),
     )
     expect(failed.data.countContributionsInProgress).toBe(0)
+  })
+})
+
+// The start page's line "Außerdem: n auf Wiedervorlage", opened (01.12.2026): the creation page
+// lists it with `onlyResubmission` and finds what the line counts -- a resubmission still to come,
+// not one that came due, which stands among the open again.
+describe('the line of the resubmissions, opened', () => {
+  let due: number
+
+  const countOf = async (filter: Record<string, unknown>): Promise<number> => {
+    const res: any = await query({ query: adminListContributionsCount, variables: { filter } })
+    expect(res.errors).toBeUndefined()
+    return res.data.adminListContributions.contributionCount
+  }
+
+  beforeAll(async () => {
+    // a question back whose resubmission came due, beside the one still to come of the fixture
+    const [row] = await drizzleDb()
+      .insert(contributionsTable)
+      .values({
+        userId: bob.id,
+        memo: 'Ich habe die Hecke geschnitten',
+        type: ContributionType.USER,
+        status: ContributionStatus.IN_PROGRESS,
+        contributionDate: new Date('2026-11-02T10:00:00.000Z'),
+        resubmissionAt: new Date('2020-01-01T00:00:00.000Z'),
+      })
+    due = row.insertId
+  })
+
+  // the rows as the tests before found them
+  afterAll(async () => {
+    await drizzleDb().delete(contributionsTable).where(eq(contributionsTable.id, due))
+  })
+
+  it('lists what waits for a resubmission still to come, as many as the start page counts', async () => {
+    await loginAs('peter@lustig.de')
+    const onResubmission = await countOf({
+      statusFilter: ['IN_PROGRESS', 'PENDING'],
+      onlyResubmission: true,
+      creationGroup: '*handled',
+    })
+    const counts: any = await query({ query: adminOpenCreationCounts })
+    expect(counts.errors).toBeUndefined()
+    const { waitingForModeration, waitingForMember, allOpen } = counts.data
+    expect(onResubmission).toBe(1)
+    expect(onResubmission).toBe(
+      allOpen.contributionCount -
+        waitingForModeration.contributionCount -
+        waitingForMember.contributionCount,
+    )
+    // the one that came due is the moderation's again: among the open, not the resubmissions
+    expect(waitingForMember.contributionCount).toBe(2)
+  })
+
+  it('narrows the states it is given, and finds nothing beside "Wiedervorlage verbergen"', async () => {
+    await loginAs('peter@lustig.de')
+    expect(await countOf({ statusFilter: ['IN_PROGRESS'], onlyResubmission: true })).toBe(0)
+    expect(await countOf({ statusFilter: ['PENDING'], onlyResubmission: true })).toBe(1)
+    expect(
+      await countOf({
+        statusFilter: ['IN_PROGRESS', 'PENDING'],
+        onlyResubmission: true,
+        hideResubmission: true,
+      }),
+    ).toBe(0)
   })
 })
