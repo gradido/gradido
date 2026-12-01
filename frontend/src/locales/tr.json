@@ -1254,8 +1254,8 @@
     }
   },
   "navigation": {
-    "adminCreations": "{n} yaratım moderasyonu bekliyor",
-    "adminSupportTickets": "{n} destek talebi moderasyonu bekliyor",
+    "adminCreations": "{n} açık yaratım",
+    "adminSupportTickets": "{n} açık destek talebi",
     "admin_area": "Admin",
     "back-to-account": "Hesaba dön",
     "back-to-settings": "Ayarlara dön",

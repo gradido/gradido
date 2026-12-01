@@ -32,10 +32,8 @@ const i18n = createI18n({
   messages: {
     en: {
       navigation: {
-        adminCreations:
-          '{n} creation is waiting for moderation | {n} creations are waiting for moderation',
-        adminSupportTickets:
-          '{n} support request is waiting for moderation | {n} support requests are waiting for moderation',
+        adminCreations: '{n} open creation | {n} open creations',
+        adminSupportTickets: '{n} open support request | {n} open support requests',
         overview: 'Overview',
         send: 'Send',
         calculator: 'Calculator',
@@ -745,12 +743,12 @@ describe('Sidebar and the contributions with a question back', () => {
 })
 
 /**
- * "Meine Gruppen" (MG3): at "Admin", what waits for the moderation in the member's own groups, on
+ * "Meine Gruppen" (MG3): at "Admin", what is open in the moderation in the member's own groups, on
  * the corners of the symbol as the other marks -- the creations above, the support requests below
  * (Bernd, 22.11.2026). The numbers come through the real beat (useChatUpdates), as the chat's do;
  * where they stand on the screen, and that they move nothing, is measured in the built wallet.
  */
-describe('Sidebar and what waits for the moderation (MG3)', () => {
+describe('Sidebar and what is open in the moderation (MG3)', () => {
   const answer = (moderationWaiting) => ({
     data: {
       newChatMessagesSince: { latestId: 1, unreadConversations: 0, messages: [], hasMore: false },
@@ -825,14 +823,9 @@ describe('Sidebar and what waits for the moderation (MG3)', () => {
     await beatBrings({ creations: 3, supportTickets: 2 })
     const wrapper = mountSidebar()
     // a full stop after each, for the ear: two sentences, not one
-    expect(sentences(wrapper)).toEqual([
-      '3 creations are waiting for moderation.',
-      '2 support requests are waiting for moderation.',
-    ])
-    expect(creations(wrapper).attributes('title')).toBe('3 creations are waiting for moderation')
-    expect(requests(wrapper).attributes('title')).toBe(
-      '2 support requests are waiting for moderation',
-    )
+    expect(sentences(wrapper)).toEqual(['3 open creations.', '2 open support requests.'])
+    expect(creations(wrapper).attributes('title')).toBe('3 open creations')
+    expect(requests(wrapper).attributes('title')).toBe('2 open support requests')
     const word = adminEntry(wrapper).find('.chat-menu-label')
     expect(word.text()).toBe('Admin')
     for (const name of ['admin-creations-badge-label', 'admin-support-badge-label']) {
@@ -848,20 +841,14 @@ describe('Sidebar and what waits for the moderation (MG3)', () => {
 
   it('says one of each in the singular', async () => {
     await beatBrings({ creations: 1, supportTickets: 1 })
-    expect(sentences(mountSidebar())).toEqual([
-      '1 creation is waiting for moderation.',
-      '1 support request is waiting for moderation.',
-    ])
+    expect(sentences(mountSidebar())).toEqual(['1 open creation.', '1 open support request.'])
   })
 
   it('stops the figures at 99+, and the sentences say the number', async () => {
     await beatBrings({ creations: 120, supportTickets: 150 })
     const wrapper = mountSidebar()
     expect([creations(wrapper).text(), requests(wrapper).text()]).toEqual(['99+', '99+'])
-    expect(sentences(wrapper)).toEqual([
-      '120 creations are waiting for moderation.',
-      '150 support requests are waiting for moderation.',
-    ])
+    expect(sentences(wrapper)).toEqual(['120 open creations.', '150 open support requests.'])
   })
 
   it('shows no support number for a moderator who does not handle the support', async () => {
@@ -869,7 +856,7 @@ describe('Sidebar and what waits for the moderation (MG3)', () => {
     const wrapper = mountSidebar({ role: 'MODERATOR' })
     expect(creations(wrapper).text()).toBe('3')
     expect(requests(wrapper).exists()).toBe(false)
-    expect(sentences(wrapper)).toEqual(['3 creations are waiting for moderation.'])
+    expect(sentences(wrapper)).toEqual(['3 open creations.'])
   })
 
   it('has neither the entry nor a mark for a member without a role, whatever the beat holds', async () => {

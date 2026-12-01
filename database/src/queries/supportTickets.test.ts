@@ -534,6 +534,22 @@ describe('supportTickets query test, the moderation side', () => {
       expect((await listed(new Date(LATER.getTime() + 1))).count).toBe(3)
     })
 
+    it('lists only what waits for a resubmission after the moment, nothing due', async () => {
+      const waiting = await file(bibi.id, 'waits', MORNING)
+      await setState(waiting, { resubmissionAt: LATER })
+      const due = await file(bibi.id, 'due', MORNING)
+      await setState(due, { resubmissionAt: MORNING })
+      await file(bibi.id, 'plain', MORNING)
+      const only = (onlyResubmissionsAfter: Date) =>
+        dbSelectSupportTicketsInScope(ALL, EVERYTHING, { ...ANY, onlyResubmissionsAfter }, 0, 25)
+
+      const listed = await only(NOON)
+      expect(listed.tickets.map((ticket) => ticket.id)).toEqual([waiting])
+      expect(listed.count).toBe(1)
+      // a moment after it, the waiting one is due as well
+      expect((await only(new Date(LATER.getTime() + 1))).count).toBe(0)
+    })
+
     it('counts what waits apart from the two halves, in each branch of the scope', async () => {
       const inGarden = await file(bibi.id, 'in the garden', MORNING, gardenId)
       await setState(inGarden, { resubmissionAt: LATER })

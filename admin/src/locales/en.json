@@ -822,5 +822,11 @@
   "user_memo_search": "User and text search",
   "user_recovered": "User is recovered.",
   "user_search": "User search",
-  "username": "Username"
+  "username": "Username",
+  "waitingNote": {
+    "clear": "Show all open ones again",
+    "member": "Only: waiting for the member",
+    "moderation": "Only: waiting for moderation",
+    "resubmission": "Only: on resubmission"
+  }
 }

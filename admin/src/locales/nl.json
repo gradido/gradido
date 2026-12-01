@@ -822,5 +822,11 @@
   "user_memo_search": "Gebruikers- en tekstzoekopdracht",
   "user_recovered": "Gebruiker is hersteld.",
   "user_search": "Gebruikers zoeken",
-  "username": "Gebruikersnaam"
+  "username": "Gebruikersnaam",
+  "waitingNote": {
+    "clear": "Alles wat open is weer tonen",
+    "member": "Alleen: wachten op het lid",
+    "moderation": "Alleen: wachten op de moderatie",
+    "resubmission": "Alleen: met herinnering"
+  }
 }

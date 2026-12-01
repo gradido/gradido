@@ -127,16 +127,20 @@ export const moderatorScopeOfRole = (
 ): string[] | null =>
   role && isScopedModeratorRole(role.role) ? parseModeratorScope(role.visibleCreationGroups) : null
 
-// What waits for the moderation in "Meine Gruppen" of the role (MG3): the count of the line
-// "n warten auf die Moderation" on the admin's start page, `waitingForModeration` of
-// adminOpenCreationCounts -- the filter, the scope and the choice adminListContributions hands
-// findContributions for it, in one place. Not its relations: it joins the member and the address
-// because its empty search word counts as one, and a left join changes no COUNT(DISTINCT id).
-export const countContributionsWaitingForModeration = async (
+// What is open in "Meine Gruppen" of the role (MG3), waiting for the moderation or for the member,
+// without what waits for a resubmission still to come: the number at "Schöpfung" in the admin's
+// menu and "Heute: n offene Schöpfungen" on its start page, the two lines of `waitingForModeration`
+// and `waitingForMember` of adminOpenCreationCounts together (Bernd's choice, 01.12.2026: the
+// number of the admin's menu, for a question back whose resubmission came due needs the moderation
+// too) -- the filter, the scope and the choice
+// adminListContributions hands findContributions for it, in one place. Not its relations: it joins
+// the member and the address because its empty search word counts as one, and a left join changes
+// no COUNT(DISTINCT id).
+export const countOpenContributions = async (
   role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups' | 'handledCreationGroups'> | null,
 ): Promise<number> => {
   const filter = Object.assign(new SearchContributionsFilterArgs(), {
-    statusFilter: [ContributionStatus.PENDING],
+    statusFilter: [ContributionStatus.PENDING, ContributionStatus.IN_PROGRESS],
     hideResubmission: true,
     creationGroup: HANDLED_FILTER,
   })

@@ -40,6 +40,8 @@ interface Attrs {
   /** the list anew: a change it shows, or a resubmission that takes the contribution out of it */
   onlist: () => void
   onresubmission: (saved: ResubmissionSaved) => void
+  /** whatever went out: the page may count anew what the change moved */
+  onsaved: () => void
 }
 
 let lastId = 0
@@ -198,6 +200,7 @@ export class MessageForm implements ClassComponent<Attrs> {
     if (wakes && boxShows() === boxAsSent) {
       this.box = false
     }
+    attrs.onsaved()
     toastSuccess(t('message.request'))
     this.typeText('')
     this.memo = contribution.memo
