@@ -102,20 +102,26 @@ test('hides the amount on the card that leads to the transactions, without going
   await expect(page).toHaveURL(/\/overview$/)
 })
 
+// the old wallet reads the balance off the booking list, the new one asks for it alone
+const withGdt = (balanceGDT: number | null) => ({
+  balance: { ...WALLET.balance, balanceGDT },
+  transactionList: {
+    ...WALLET.transactionList,
+    balance: { ...WALLET.transactionList.balance, balanceGDT },
+  },
+})
+
 test('says where the GDT server could not be asked, and shows no GDT as 0', async ({
   page,
   graphql,
-}, info) => {
-  test.skip(info.project.name.startsWith('old'), 'the old wallet shows 0 GDT where it is unknown')
-  await enterWallet(page, graphql, 'transactions', {
-    balance: { ...WALLET.balance, balanceGDT: null },
-  })
+}) => {
+  await enterWallet(page, graphql, 'transactions', withGdt(null))
   const gdt = page.locator('.gdt-amount')
   await expect(gdt).toContainText(text('gdt.not-reachable'))
   await expect(page.locator('.gdd-amount')).toContainText('100,00')
 
   // the transactions ask anew
-  graphql.answer({ balance: { ...WALLET.balance, balanceGDT: 0 } })
+  graphql.answer(withGdt(0))
   await page.reload()
   await expect(gdt).toContainText('0,00 GDT')
   await expect(gdt).not.toContainText(text('gdt.not-reachable'))

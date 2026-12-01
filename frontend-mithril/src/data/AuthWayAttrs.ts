@@ -11,9 +11,8 @@ export function authWay(page: '/login' | '/register' | '/redeem', attrs: object)
   return {
     href: way.code ? `${page}/:code` : page,
     // Mithril writes an empty value as a bare `?name`
-    params: Object.fromEntries(Object.entries(way).filter(([, value]) => value)) as Record<
-      string,
-      string
+    params: Object.fromEntries(Object.entries(way).filter(([, value]) => value)) as Partial<
+      typeof way
     >,
   }
 }

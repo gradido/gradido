@@ -79,9 +79,11 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       )
       if (forwardHumhubLink.success) {
         location.href = forwardHumhubLink.value.authenticateHumhubAutoLogin
-      } else {
-        toastError(`${t('error.unknown-error')} ${forwardHumhubLink.error.message}`)
+        return
       }
+      // signed in all the same: into the wallet, not left on a sign-in that cannot be repeated
+      toastError(`${t('error.unknown-error')} ${forwardHumhubLink.error.message}`)
+      m.route.set(back)
       return
     }
     // the link's code alone: the redeem page has no use for why the way came. A code no link has

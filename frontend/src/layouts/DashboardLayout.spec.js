@@ -1358,6 +1358,19 @@ describe('DashboardLayout', () => {
       it('updates GDT balance', () => {
         expect(wrapper.vm.GdtBalance).toBe(100)
       })
+
+      // null: the GDT server could not be asked -- no amount, where 0 would be one
+      it('keeps a GDT balance the server could not ask for as none, not as 0', () => {
+        onResultHandler({
+          data: {
+            transactionList: {
+              balance: { balanceGDT: null, count: 4, linkCount: 8, balance: '1450' },
+              transactions: [],
+            },
+          },
+        })
+        expect(wrapper.vm.GdtBalance).toBeNull()
+      })
     })
 
     describe('update transactions returns error', () => {

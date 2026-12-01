@@ -23,6 +23,8 @@ describe('a page of this site', () => {
     ['nothing', undefined],
     ['null', null],
     ['a number', 42],
+    // Mithril would take `:30` for a parameter's name, and `m.route.set` throw
+    ['two colons with a name between', '/send/bibi?at=10:30:00'],
     ['a list of addresses', ['/overview', '/send']],
     ['an object', { path: '/overview' }],
     ['an empty address', ''],

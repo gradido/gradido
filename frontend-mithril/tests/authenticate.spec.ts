@@ -29,6 +29,24 @@ test('takes the session the admin interface left, and goes on to the overview', 
   await expect(page.getByTestId('auth-to-account').locator('.app-avatar')).toHaveText('BI')
 })
 
+// the admin interface signed in, and the wallet is opened by its own address, not /authenticate
+test('signs in the member of a token the admin interface left, on a page for members', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(
+    info.project.name.startsWith('old'),
+    'the old wallet opens the page without asking whose the token is',
+  )
+  graphql.answer({ verifyLogin: bibi() })
+  graphql.renewToken(BIBI_TOKEN)
+  await page.addInitScript(handedOver, BIBI_TOKEN)
+  await landAt(page, graphql, /\/transactions$/, () => page.goto('transactions'))
+  expect(graphql.sentFor('verifyLogin')).toHaveLength(1)
+  // the token is kept: the admin interface stays signed in
+  expect(await page.evaluate(() => localStorage.getItem('auth-token'))).not.toBeNull()
+})
+
 test('goes on to the page of the wallet the address names', async ({ page, graphql }) => {
   graphql.answer({ verifyLogin: bibi({ emailContact: null }) })
   graphql.renewToken(BIBI_TOKEN)

@@ -245,6 +245,15 @@ test('sends no code that no link has', async ({ page, graphql }, info) => {
   })
 })
 
+test('registers for no project the server does not know', async ({ page, graphql }) => {
+  graphql.answer({ projectBrandingBanner: new Failure('no such project'), createUser: true })
+  await page.goto('register?project=nothing')
+  await fillIn(page)
+  await page.locator(send).click()
+  await expect(page.locator('.test-message-headline')).toBeVisible()
+  expect(graphql.sentFor('createUser')[0].variables.project ?? null).toBeNull()
+})
+
 test('registers for the project its address names', async ({ page, graphql }) => {
   graphql.answer({ projectBrandingBanner: null, createUser: true })
   // the project goes along between sign-in and registration, both ways

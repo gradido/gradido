@@ -88,6 +88,27 @@ test('goes on to the page that was asked for before the sign-in, with its query'
   await signInAndLandAt(page, graphql, /\/send\/Gradido%20Entwicklung\/bibi\?amount=5$/)
 })
 
+// a short address leads to its page first, with what it carries, and the sign-in goes on there
+test('goes on to the page a short address leads to, with its query and hash', async ({
+  page,
+  graphql,
+}) => {
+  await page.goto('support?from=mail#some-anchor')
+  await expect(page).toHaveURL(/\/login$/)
+  await signInAndLandAt(page, graphql, /\/support\/write\?from=mail#some-anchor$/)
+})
+
+// Mithril reads the address as a template: two colons with a name between, and it would throw
+test('goes to the overview where the page asked for is no address of ours', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet goes on to that address')
+  await page.goto('send/Gradido%20Entwicklung/bibi?at=10:30:00')
+  await expect(page).toHaveURL(/\/login$/)
+  await signInAndLandAt(page, graphql, /\/overview$/)
+})
+
 test('goes on to the link whose code the address of the sign-in carries', async ({
   page,
   graphql,

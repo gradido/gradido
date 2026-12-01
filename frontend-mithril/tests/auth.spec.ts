@@ -456,6 +456,27 @@ test("draws the page of a project's link with its banner, never with the greetin
   await expect(page.locator('.auth-greeting')).toHaveCount(0)
 })
 
+test('goes into the wallet where the project cannot take the member over', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet stays at the sign-in')
+  graphql.answer({
+    projectBrandingBanner: null,
+    authenticateHumhubAutoLogin: new Failure('humhub is down'),
+  })
+  await page.goto('login?project=garden')
+  await signInAndLandAt(page, graphql, /\/overview$/)
+  await expect(page.locator('.gdd-toaster-body')).toContainText('humhub is down')
+})
+
+// Mithril reads `?project[]=` as an array: no project's name, and the server is not asked
+test('asks for no banner where the address names no project', async ({ page, graphql }) => {
+  await page.goto('login?project[]=garden')
+  await expect(page.locator('.auth-greeting')).toBeVisible()
+  expect(graphql.sentFor('projectBrandingBanner')).toHaveLength(0)
+})
+
 test('greets where the server knows no such project, and signs in as ever', async ({
   page,
   graphql,

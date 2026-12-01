@@ -5,12 +5,12 @@ import { NewPasswordFields } from '@/components/form/NewPasswordFields'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { queryOptInSchema, setPasswordSchema } from '@/data/Account.schema'
+import { setPasswordSchema } from '@/data/Account.schema'
 import { authWay } from '@/data/AuthWayAttrs'
 import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
 import { FORGOT_PASSWORD_LINK } from '@/data/const'
 import { newPasswordSchema } from '@/data/Form.schema'
-import { queryOptIn, setPassword } from '@/graphql/account'
+import { setPassword } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
 
@@ -29,21 +29,8 @@ export interface ResetPasswordAttrs extends AuthWayAttrs {
 export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
   // what is said in the form's place once the password was sent
   #message?: m.Children
-  // left before the server answered: what it says of the link is no longer this page's
-  #left = false
-
-  onremove() {
-    this.#left = true
-  }
-
-  async oninit({ attrs: { optin } }: m.CVnode<ResetPasswordAttrs>) {
-    // a link the server does not know any more is told so before a password is typed
-    const known = await request(queryOptIn, { optIn: optin }, queryOptInSchema)
-    if (!known.success && !this.#left) {
-      toastError(known.error.message)
-      m.route.set(FORGOT_PASSWORD_LINK)
-    }
-  }
+  // A link the server does not know any more is told so before the page is drawn: every route
+  // of this page asks first (routes.ts, `validateOptInCode`).
 
   view({ attrs }: m.CVnode<ResetPasswordAttrs>) {
     const { checkEmailRoute } = attrs

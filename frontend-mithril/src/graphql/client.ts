@@ -36,12 +36,14 @@ const REVOKED = '403.13 - Client certificate revoked'
  * token is not taken, or a tab left open would never be signed out. `background`: no redraw.
  * `anonymous`: asked as nobody, whatever token lies on the device (the sign-in, a new account, a
  * forgotten password): with another member's token the server would judge the answer by their role.
+ * `signingOut`: the sign-out's own question. A revoked certificate does not end the session here:
+ * the sign-out ends it, and goes where it was told to (Session.logout).
  */
 export async function request<const TSchema extends v.GenericSchema>(
   document: DocumentNode,
   variables: Record<string, unknown>,
   schema: TSchema,
-  { renewSession = true, background = false, anonymous = false } = {},
+  { renewSession = true, background = false, anonymous = false, signingOut = false } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
   const declared = document.definitions.flatMap((definition) =>
     definition.kind === 'OperationDefinition'
@@ -83,7 +85,7 @@ export async function request<const TSchema extends v.GenericSchema>(
     // a question asked in the background draws nothing by itself
     m.redraw()
   }
-  if (answer.errors?.[0]?.message === REVOKED && asking.sameToken()) {
+  if (answer.errors?.[0]?.message === REVOKED && !signingOut && asking.sameToken()) {
     // logout loads the page anew, at the sign-in: said there
     toastErrorAfterReload(t('error.session-expired'))
     session.revoke()

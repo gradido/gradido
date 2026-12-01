@@ -140,6 +140,24 @@ describe('the session', () => {
   })
 })
 
+describe('signInWithKeptToken', () => {
+  it("signs in the member the server names, the kept token's own, and keeps the token", async () => {
+    session.updateToken(tokenOf(BOB))
+    request.mockImplementationOnce(async () => ({
+      success: true,
+      value: { verifyLogin: member(BOB) },
+    }))
+    expect(await session.signInWithKeptToken()).toBe(true)
+    expect(session.state.member?.gradidoID).toBe(BOB)
+    expect(session.token).toBe(tokenOf(BOB))
+  })
+
+  it('signs in nobody, and asks nothing, without a token', async () => {
+    expect(await session.signInWithKeptToken()).toBe(false)
+    expect(request).not.toHaveBeenCalled()
+  })
+})
+
 describe('loginFromAdmin', () => {
   // the way on is Mithril's router, which has no window here
   spyOn(m.route, 'set').mockImplementation(() => undefined)
@@ -296,6 +314,14 @@ describe('isLoggedIn', () => {
   it('is no where no token is kept', () => {
     session.set({ ...session.state, member: member(BIBI) })
     expect(session.isLoggedIn()).toBe(false)
+  })
+
+  // the admin interface signed Bob in: it shares the token, not the member kept here
+  it("is no, and no moderator, where the kept token is another member's", () => {
+    session.updateToken(tokenOf(BOB))
+    session.set({ ...session.state, member: { ...member(BIBI), role: 'ADMIN' } })
+    expect(session.isLoggedIn()).toBe(false)
+    expect(session.isModerator()).toBe(false)
   })
 
   // a token nobody signed in with yet: /authenticate, before the server said whose it is

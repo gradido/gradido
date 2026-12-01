@@ -120,10 +120,11 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   constructor() {
     super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
     this.#authToken = new AuthTokenStore()
-    // A member kept without a token (the admin interface signed out): nobody is signed in. The
-    // page opened stays: a page for members asks for the sign-in itself (routes.ts, `authGuard`),
-    // and the address of a mail or a profile is not lost on the way to the sign-in.
-    if (!this.#authToken.state && this.state.member) {
+    // A member kept without their token: the admin interface signed out, or signed somebody
+    // else in (it shares the token, not the member). The member goes, the token stays. The page
+    // opened stays as well: a page for members asks the server whose the token is, or for the
+    // sign-in (routes.ts, `authGuard`), and the address of a mail or a profile is not lost.
+    if (this.state.member && this.state.member.gradidoID !== this.#authToken.state?.tokenMemberId) {
       this.set({ ...this.state, member: null })
     }
   }
@@ -178,20 +179,9 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     if (!isAdminShareOrigin && token) {
       this.updateToken(token)
     }
-    if (this.#authToken.state) {
-      const answer = await request(verifyLogin, {}, verifyLoginSchema)
-      // the server names the member: signed in. Else the page asked for decides: one for
-      // members asks for the sign-in (routes.ts, `authGuard`) and goes on there after it.
-      // Only with a token of that member still kept: another tab (the admin's as well) may have
-      // put another one meanwhile, which `request` then did not replace. The answer's own
-      // renewal is of the same member.
-      if (
-        answer.success &&
-        answer.value.verifyLogin.gradidoID === this.#authToken.state?.tokenMemberId
-      ) {
-        await this.login(answer.value.verifyLogin)
-      }
-    }
+    // Else the page asked for decides: one for members asks for the sign-in (routes.ts,
+    // `authGuard`) and goes on there after it.
+    await this.signInWithKeptToken()
     // Without a token as well: the page's own guard asks for the sign-in.
     // From the address itself, not Mithril's `redirect`: Mithril decodes a query twice, and the
     // page to go on to has a query of its own (`%2520` came back as a space, no own path).
@@ -206,6 +196,27 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   }
 
   /**
+   * Signs in the member the kept token is of, as the server names them: a token without its
+   * member here -- the admin interface shares the token, not the member; `/authenticate`. Says
+   * whether somebody is signed in after it.
+   */
+  async signInWithKeptToken() {
+    if (this.isTokenValid()) {
+      const answer = await request(verifyLogin, {}, verifyLoginSchema)
+      // Only with a token of that member still kept: another tab (the admin's as well) may have
+      // put another one meanwhile, which `request` then did not replace. The answer's own
+      // renewal is of the same member.
+      if (
+        answer.success &&
+        answer.value.verifyLogin.gradidoID === this.#authToken.state?.tokenMemberId
+      ) {
+        await this.login(answer.value.verifyLogin)
+      }
+    }
+    return this.isLoggedIn()
+  }
+
+  /**
    * Ends the session, and loads the wallet anew at `leaveTo`: nothing of it stays in memory. A
    * language chosen while nobody was signed in stays for the next sign-in, also where a token
    * nobody signed in with is put away; after a sign-in there is none.
@@ -215,7 +226,8 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     const asking = this.holder()
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
     if (this.isLoggedIn()) {
-      await request(logoutDocument, {}, logoutSchema)
+      // a revoked certificate is the sign-out's to end, at `leaveTo`, not the client's
+      await request(logoutDocument, {}, logoutSchema, { signingOut: true })
     }
     // somebody else signed in meanwhile, in another tab: their session stays (and this tab
     // reloads for it, AuthTokenStore)
@@ -258,14 +270,20 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * within them would be over before the first answer.
    */
   isLoggedIn() {
-    return this.state.member !== null && this.isTokenValid()
+    return this.#isTokenMember() && this.isTokenValid()
+  }
+  // the member signed in here is the one the kept token is of: another one is somebody the
+  // admin interface (it shares the token) does not speak for
+  #isTokenMember() {
+    const { member } = this.state
+    return member !== null && member.gradidoID === this.#authToken.state?.tokenMemberId
   }
   isTokenValid() {
     return this.#authToken.state !== null && this.#authToken.state.endsAt - Date.now() > 5000
   }
 
   isModerator(): boolean {
-    return this.#authToken.state !== null && this.state.member?.role != null
+    return this.#isTokenMember() && this.state.member?.role != null
   }
 }
 

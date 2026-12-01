@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { useMutation } from '@vue/apollo-composable'
 import { BBadge, BCol, BRow, type ColorVariant } from 'bootstrap-vue-next'
-import { computed, defineComponent } from 'vue'
+import { computed, defineComponent, type PropType } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppToast } from '@/composables/useToast'
 import { updateUserInfos } from '@/graphql/mutations'
@@ -14,7 +14,8 @@ import classes from './GdtAmount.module.scss'
 export const GdtAmount = defineComponent({
   name: 'GdtAmount',
   props: {
-    gdtBalance: { type: Number, required: true },
+    // null: the GDT server could not be asked -- said so, where 0 is an amount
+    gdtBalance: { type: [Number, null] as PropType<number | null>, required: true },
     badgeShow: { type: Boolean, default: true },
     showStatus: { type: Boolean, default: false },
   },
@@ -83,6 +84,8 @@ export const GdtAmount = defineComponent({
               <IBiLayers class='me-3 gradido-global-border-color-accent d-none d-lg-inline' />
               {hideAmount.value ? (
                 <span class='fw-bold gradido-global-color-accent'>{t('asterisks')}</span>
+              ) : props.gdtBalance === null ? (
+                <span class='text-muted'>{t('gdt.not-reachable')}</span>
               ) : (
                 <span class='fw-bold gradido-global-color-accent'>
                   {n(props.gdtBalance, 'decimal')} {t('GDT')}

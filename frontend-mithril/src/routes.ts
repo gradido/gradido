@@ -1,5 +1,7 @@
 import CONFIG from '@frontend/config'
 import m from 'mithril'
+import { projectAliasSchema } from 'shared/browser'
+import * as v from 'valibot'
 import { AuthLayout } from '@/components/layout/auth/AuthLayout'
 import { DashboardLayout } from '@/components/layout/dashboard/DashboardLayout'
 import { authWay } from '@/data/AuthWayAttrs'
@@ -51,30 +53,39 @@ const loginResolver: m.RouteResolver<LoginAttrs> = {
  * place: asked before the page is drawn, so that the greeting does not show first. A project the
  * server does not know draws the greeting.
  */
-async function projectBanner({ project }: { project?: string }) {
-  if (project) {
+async function projectBanner({ project }: { project?: unknown }) {
+  // a project's name, not what else Mithril reads a query as (`?project[]=` an array)
+  if (v.is(projectAliasSchema, project) && project) {
     await projectBranding.ensureLoaded(undefined, { project })
   }
 }
 
 async function validateOptInCode(attrs: ResetPasswordAttrs) {
   // both asked at once; a code of no use leads on without waiting for the banner
+  // Mithril shows the page before while this asks, and draws no overtaken answer -- but this
+  // would lead away from a page opened meanwhile (the way back, a link of the page before)
+  const asked = location.href
   const banner = projectBanner(attrs)
   const validOptInCode = await request(queryOptIn, { optIn: attrs.optin }, queryOptInSchema)
   if (!validOptInCode.success) {
-    toastError(validOptInCode.error.message)
-    m.route.set(FORGOT_PASSWORD_LINK)
+    if (location.href === asked) {
+      toastError(validOptInCode.error.message)
+      m.route.set(FORGOT_PASSWORD_LINK)
+    }
     return
   }
   await banner
 }
 
+// The short address's query and hash go along: a page for members asks for the sign-in at the
+// address led to, and goes on there after it, with all of it.
 function redirect(address: string) {
-  m.route.set(address, null, { replace: true })
+  m.route.set(address + location.search + location.hash, null, { replace: true })
 }
 
 async function authGuard() {
-  if (!session.isLoggedIn()) {
+  // a token without its member here (the admin interface shares it): the server names them
+  if (!session.isLoggedIn() && !(await session.signInWithKeptToken())) {
     // The sign-in goes on to the page asked for, with query and hash. From the address, not
     // Mithril's `requestedPath`: that is decoded, and a space is no part of a path.
     redirectPath.set(location.pathname + location.search + location.hash)
@@ -152,11 +163,13 @@ export const routes: m.RouteDefs = {
     render: (vnode) => m(AuthLayout, m(ForgotPassword, vnode.attrs)),
   },
   '/reset-password/:optin': {
-    render: (vnode) => m(AuthLayout, m(ResetPassword, vnode.attrs)),
+    // the row says which page it is, not the query: `?checkEmailRoute=` would make it another
+    render: (vnode) => m(AuthLayout, m(ResetPassword, { ...vnode.attrs, checkEmailRoute: false })),
     onmatch: validateOptInCode,
   },
   '/reset-password/:optin/:code': {
-    render: (vnode) => m(AuthLayout, m(ResetPassword, vnode.attrs)),
+    // the row says which page it is, not the query: `?checkEmailRoute=` would make it another
+    render: (vnode) => m(AuthLayout, m(ResetPassword, { ...vnode.attrs, checkEmailRoute: false })),
     onmatch: validateOptInCode,
   },
   '/checkEmail/:optin': {

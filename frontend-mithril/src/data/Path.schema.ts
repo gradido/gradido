@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import m from 'mithril'
 import * as v from 'valibot'
 
 // TODO: check if it make sense to work with mithril decoded route and remove all raw route manipulation functions use
@@ -16,6 +17,16 @@ export const ownPathSchema = v.pipe(
   v.maxLength(512),
   v.regex(/^\/(?![/\\])[^\\]*$/),
   v.check((path) => [...path].every((char) => char > ' ' && char !== '\u007f')),
+  // What `m.route.set` takes: it reads the address as a template, and throws on two colons with
+  // a name between (`?at=10:30:00`). No address of ours has one.
+  v.check((path) => {
+    try {
+      m.buildPathname(path, {})
+      return true
+    } catch {
+      return false
+    }
+  }),
 )
 
 export type OwnPathInput = v.InferInput<typeof ownPathSchema>

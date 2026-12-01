@@ -1,7 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import CONFIG from '@frontend/config'
 import m from 'mithril'
-import { aliasSchema } from 'shared/browser'
 import * as v from 'valibot'
 import { emailField } from '@/components/form/emailField'
 import { Field } from '@/components/form/Field'
@@ -20,6 +19,7 @@ import { guarantorCodeState } from '@/data/Guarantor.logic'
 import { createUser } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { locale, t } from '@/i18n'
+import { projectBranding } from '@/store/Resource'
 
 export type RegisterAttrs = AuthWayAttrs
 
@@ -36,11 +36,13 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
   #guarantorRefusal?: 'failed' | 'limit'
 
   view({ attrs }: m.CVnode<RegisterAttrs>) {
-    // Who showed Gradido (`/u/<name>`, "create account"): shown and sent only where it is
-    // written as a user name -- it is somebody's own input, read back.
-    const { referrer, guarantor, project } = attrs
+    // What the address carries, checked once (authWay): who showed Gradido (`/u/<name>`, "create
+    // account") as a user name -- somebody's own input, read back --, a guarantor code, a project.
     const way = authWay('/login', attrs)
-    const referrerAlias = v.is(aliasSchema, referrer) ? referrer : undefined
+    const { referrer: referrerAlias, guarantor } = way.params
+    // a project the server knows: it answered for it before the page was drawn (routes.ts,
+    // `projectBanner`), with its banner or with null. One it does not know is none.
+    const project = projectBranding.value ? way.params.project : undefined
     const guarantorState = guarantorCodeState(guarantor, Date.now())
     const vouched = guarantorState === 'active'
     if (this.#done) {
