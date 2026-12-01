@@ -35,6 +35,7 @@ interface Attrs {
   hideResubmission: boolean
   onlist: () => void
   onresubmission: (saved: ResubmissionSaved) => void
+  onsaved: () => void
 }
 
 /**
@@ -115,6 +116,7 @@ export class ContributionThread implements ClassComponent<Attrs> {
               onthread: () => this.load(contribution),
               onlist: attrs.onlist,
               onresubmission: attrs.onresubmission,
+              onsaved: attrs.onsaved,
             }),
           )
         : null,

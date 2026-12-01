@@ -10,6 +10,7 @@ import {
   rowTone,
 } from './Contribution.logic'
 import type { ListedContribution } from './Contribution.schema'
+import type { HandledCreationGroups } from './CreationGroup.schema'
 
 beforeEach(() => setLocale('de'))
 afterEach(() => setLocale('en'))
@@ -206,17 +207,41 @@ describe('creationGroupFilterOptions', () => {
     ])
   })
 
-  it('offers a moderator with an assigned scope the rows of before, a choice or none', () => {
-    const scoped = {
-      seesAllCreationGroups: false,
-      visibleCreationGroups: ['kueche'],
-      seesUntagged: true,
-    }
-    const before = groupFilterOptions(scoped, groups)
-    expect(creationGroupFilterOptions(scoped, groups, null)).toEqual(before)
-    expect(
-      creationGroupFilterOptions(scoped, groups, { groupIds: [1], untagged: false, off: false }),
-    ).toEqual(before)
-    expect(before.map((option) => option.value)).toEqual(['*grouped', '*untagged', 'kueche'])
+  // The four kinds of scope -- and a choice, kept in this browser from before a scope was assigned,
+  // changes none of them: the scope is their list (MG1). Whoever sees groups and what is in no group
+  // begins on everything they see, "", what the start page counts for them (01.12.2026, the
+  // support's since SUA-026).
+  it.each([
+    [
+      'groups and the contributions of none',
+      ['kueche'],
+      true,
+      ['', '*grouped', '*untagged', 'kueche'],
+    ],
+    ['groups alone', ['kueche'], false, ['*grouped', 'kueche']],
+    ['the contributions of no group alone', [], true, ['*untagged']],
+    ['nothing', [], false, ['*untagged']],
+  ])(
+    'offers a moderator with a scope of %s their rows, a choice or none',
+    (_kind, visible, untagged, list) => {
+      const scoped = {
+        seesAllCreationGroups: false,
+        visibleCreationGroups: visible as string[],
+        seesUntagged: untagged as boolean,
+      }
+      const values = (chosen: HandledCreationGroups | null) =>
+        creationGroupFilterOptions(scoped, groups, chosen).map((option) => option.value)
+      expect(values(null)).toEqual(list)
+      expect(values({ groupIds: [1], untagged: false, off: false })).toEqual(list)
+    },
+  )
+
+  it('names everything a scoped moderator sees in the words of the whole list', () => {
+    const [first] = creationGroupFilterOptions(
+      { seesAllCreationGroups: false, visibleCreationGroups: ['kueche'], seesUntagged: true },
+      groups,
+      null,
+    )
+    expect(first).toEqual({ value: '', text: '(mit und ohne Gruppe)' })
   })
 })

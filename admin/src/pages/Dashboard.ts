@@ -4,6 +4,7 @@ import m, { type ClassComponent } from 'mithril'
 import { toastError } from '@/components/Toasts'
 import { supportIsTheirs } from '@/data/Moderator.logic'
 import { type OpenCreationCounts, openCreationsOf } from '@/data/OpenCreations.logic'
+import type { WaitingLine } from '@/data/WaitingLine.logic'
 import { adminOpenCreationCounts } from '@/graphql/adminListContributions.graphql'
 import { graphqlRequest } from '@/graphql/client'
 import { t } from '@/i18n'
@@ -16,6 +17,11 @@ import { answerOpenCreations, askingOpenCreations } from '@/store/openCreations.
 import { askOpenSupportTickets } from '@/store/openSupportTickets.store'
 
 type SupportCounts = NonNullable<Awaited<ReturnType<typeof askOpenSupportTickets>>>
+
+// A line of what is open, leading to the open tab of its page with just those (Bernd, 01.12.2026)
+// -- where there are any: a list of nothing is no way to go.
+const lineTo = (page: string, line: WaitingLine, n: number, text: string) =>
+  n > 0 ? m(m.route.Link, { href: page, params: { waiting: line } }, text) : text
 
 /**
  * The first page, where a sign-in goes on to and the coin in the bar leads: what is waiting.
@@ -113,16 +119,26 @@ export class Dashboard implements ClassComponent {
             m(
               'li',
               { 'data-test': 'waiting-for-moderation' },
-              t(
-                'dashboard.waitingForModeration',
-                { n: counts.forModeration },
+              lineTo(
+                '/creation-confirm',
+                'moderation',
                 counts.forModeration,
+                t(
+                  'dashboard.waitingForModeration',
+                  { n: counts.forModeration },
+                  counts.forModeration,
+                ),
               ),
             ),
             m(
               'li',
               { 'data-test': 'waiting-for-member' },
-              t('dashboard.waitingForMember', { n: counts.forMember }, counts.forMember),
+              lineTo(
+                '/creation-confirm',
+                'member',
+                counts.forMember,
+                t('dashboard.waitingForMember', { n: counts.forMember }, counts.forMember),
+              ),
             ),
           ])
         : null,
@@ -131,7 +147,12 @@ export class Dashboard implements ClassComponent {
         ? m(
             'p.mb-1',
             { 'data-test': 'on-resubmission' },
-            t('dashboard.resubmission', { n: counts.onResubmission }),
+            lineTo(
+              '/creation-confirm',
+              'resubmission',
+              counts.onResubmission,
+              t('dashboard.resubmission', { n: counts.onResubmission }),
+            ),
           )
         : null,
       // What is open outside "Meine Gruppen", quietly and without a link: nothing waits unseen
@@ -161,16 +182,26 @@ export class Dashboard implements ClassComponent {
             m(
               'li',
               { 'data-test': 'support-waiting-for-moderation' },
-              t(
-                'dashboard.waitingForModeration',
-                { n: support.forModeration },
+              lineTo(
+                '/support',
+                'moderation',
                 support.forModeration,
+                t(
+                  'dashboard.waitingForModeration',
+                  { n: support.forModeration },
+                  support.forModeration,
+                ),
               ),
             ),
             m(
               'li',
               { 'data-test': 'support-waiting-for-member' },
-              t('dashboard.waitingForMember', { n: support.forMember }, support.forMember),
+              lineTo(
+                '/support',
+                'member',
+                support.forMember,
+                t('dashboard.waitingForMember', { n: support.forMember }, support.forMember),
+              ),
             ),
           ])
         : null,
@@ -179,7 +210,12 @@ export class Dashboard implements ClassComponent {
         ? m(
             'p.mb-1',
             { 'data-test': 'support-on-resubmission' },
-            t('dashboard.resubmission', { n: support.onResubmission }),
+            lineTo(
+              '/support',
+              'resubmission',
+              support.onResubmission,
+              t('dashboard.resubmission', { n: support.onResubmission }),
+            ),
           )
         : null,
       // What is open outside "Meine Gruppen", quietly and without a link, as for contributions

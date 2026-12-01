@@ -2045,3 +2045,74 @@ test.describe('the line of new requests switched off (K5)', () => {
     await expect(line(page)).toHaveCount(0)
   })
 })
+
+// The lines of the start page (Bernd, 01.12.2026), as on the creation page: the open tab on just
+// what the line counts, under a note with ✕ -- reached by a click on the line.
+test.describe('opened from a line of the start page', () => {
+  const note = (page: Page) => page.getByTestId('waiting-note')
+  const asOpened = { query: '', creationGroup: '*handled' }
+  const fromLine = async (page: Page, line: string) => {
+    await signIn(page, '/')
+    await page.getByTestId(line).getByRole('link').click()
+  }
+
+  test.beforeEach(({ graphql }) => {
+    graphql.answer({
+      // the start page's counts of the creation, which stand above the support's
+      waitingForModeration: { contributionCount: 0 },
+      waitingForMember: { contributionCount: 0 },
+      allOpen: { contributionCount: 0 },
+      everythingOpen: { contributionCount: 0 },
+      adminCountOpenSupportTickets: { ...OPEN, onResubmission: 2 },
+    })
+  })
+
+  test('lists just those of the line on the open tab, under its note, and forgets the address', async ({
+    page,
+    graphql,
+  }) => {
+    await fromLine(page, 'support-waiting-for-member')
+
+    await expect(note(page)).toHaveText(de.waitingNote.member)
+    await expect(page).toHaveURL(/\/admin\/support$/)
+    await expect(tab(page, de.support.tab.open)).toHaveAttribute('aria-selected', 'true')
+    await expect
+      .poll(() => listAsked(graphql))
+      .toEqual([{ ...OPEN_TAB, ...asOpened, statuses: ['IN_PROGRESS'] }])
+
+    await page.getByRole('button', { name: de.waitingNote.clear }).click()
+
+    await expect(note(page)).toHaveCount(0)
+    await expect.poll(() => listAsked(graphql).at(-1)).toEqual({ ...OPEN_TAB, ...asOpened })
+  })
+
+  test('asks for what waits for the moderation', async ({ page, graphql }) => {
+    await fromLine(page, 'support-waiting-for-moderation')
+
+    await expect(note(page)).toHaveText(de.waitingNote.moderation)
+    await expect
+      .poll(() => listAsked(graphql))
+      .toEqual([{ ...OPEN_TAB, ...asOpened, statuses: ['OPEN'] }])
+  })
+
+  test('lists the resubmissions alone, without the box, and another tab ends it', async ({
+    page,
+    graphql,
+  }) => {
+    await fromLine(page, 'support-on-resubmission')
+
+    await expect(note(page)).toHaveText(de.waitingNote.resubmission)
+    await expect(hideBox(page)).toHaveCount(0)
+    await expect
+      .poll(() => listAsked(graphql))
+      .toEqual([{ ...OPEN_TAB, ...asOpened, hideResubmission: false, onlyResubmission: true }])
+
+    await tab(page, de.support.tab.closed).click()
+
+    await expect(note(page)).toHaveCount(0)
+    // the number at "Offen" counted anew, without the line
+    await expect
+      .poll(() => openCounted(graphql).at(-1))
+      .toEqual({ ...OPEN_TAB, ...asOpened, pageSize: 1 })
+  })
+})

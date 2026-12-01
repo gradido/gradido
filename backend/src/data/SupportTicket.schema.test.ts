@@ -82,6 +82,7 @@ describe('adminSupportTicketsPageSchema', () => {
       query: '',
       creationGroup: '',
       hideResubmission: false,
+      onlyResubmission: false,
       ...input,
     }).success
 

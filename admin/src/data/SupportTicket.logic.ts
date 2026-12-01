@@ -1,10 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { MESSAGE_MAX_CHARS, SUPPORT_TICKET_MESSAGES_MAX } from 'shared/browser'
-import type { Option } from '@/components/ThemedSelect'
 import { t } from '@/i18n'
-import { creationGroupFilterOptions, type DetailsState } from './Contribution.logic'
-import type { HandledCreationGroups, NumberedCreationGroup } from './CreationGroup.schema'
-import type { Moderator } from './Moderator.schema'
+import type { DetailsState } from './Contribution.logic'
 import type { ListedSupportTicket } from './SupportTicket.schema'
 
 /**
@@ -136,28 +133,6 @@ export const closingLine = (ticket: ListedSupportTicket) => {
   return ticket.status === 'DELETED'
     ? t('support.deletedBy', { name: ticket.closedByUserName })
     : ''
-}
-
-/**
- * The choices of the support's group filter (K4): the creation page's with "Meine Gruppen" (MG2,
- * creationGroupFilterOptions), and for a moderator of groups who sees the requests of no group as
- * well "(mit und ohne Gruppe)" before them, the one value that shows all they see -- the creation
- * page has none for them and begins with their groups alone. The first choice is the one the page
- * opens with, as the badges count it: "Meine Gruppen" for whoever sees every group, all they see
- * for a moderator with a scope. The server keeps to the scope whatever is chosen.
- */
-export const supportGroupFilterOptions = (
-  moderator: Pick<Moderator, 'seesAllCreationGroups' | 'visibleCreationGroups' | 'seesUntagged'>,
-  groups: NumberedCreationGroup[],
-  chosen: HandledCreationGroups | null,
-  off = false,
-): Option[] => {
-  const options = creationGroupFilterOptions(moderator, groups, chosen, off)
-  return !moderator.seesAllCreationGroups &&
-    moderator.seesUntagged &&
-    moderator.visibleCreationGroups.length > 0
-    ? [{ value: '', text: t('creationGroupFilter.all') }, ...options]
-    : options
 }
 
 /**

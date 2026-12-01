@@ -23,6 +23,12 @@ export class SearchContributionsFilterArgs {
   @IsBoolean()
   hideResubmission?: boolean | null
 
+  // The other side of it: only what waits for a resubmission still to come -- the line
+  // "Außerdem: n auf Wiedervorlage" of the admin's start page, opened from there.
+  @Field(() => Boolean, { nullable: true })
+  @IsBoolean()
+  onlyResubmission?: boolean | null
+
   // Group functions: filter by a single creation group (stored WITHOUT the leading
   // '#'). Separate from `query`, so full-text search and group filter work at the same time.
   @Field(() => String, { nullable: true, defaultValue: null })

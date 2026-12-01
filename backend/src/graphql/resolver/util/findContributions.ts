@@ -2,7 +2,7 @@ import { Paginated } from '@arg/Paginated'
 import { SearchContributionsFilterArgs } from '@arg/SearchContributionsFilterArgs'
 import { AppDatabase, Contribution as DbContribution } from 'database'
 import { searchWords } from 'shared'
-import { Brackets, In, IsNull, LessThanOrEqual, Like, SelectQueryBuilder } from 'typeorm'
+import { Brackets, In, IsNull, LessThanOrEqual, Like, MoreThan, SelectQueryBuilder } from 'typeorm'
 
 import type { HandledCreationGroups } from '@/data/HandledCreationGroups.schema'
 import { LogError } from '@/server/LogError'
@@ -180,13 +180,16 @@ export const findContributions = async (
     ...(filter.statusFilter?.length && { contributionStatus: In(filter.statusFilter) }),
     ...(filter.userId && { userId: filter.userId }),
   })
+  const now = new Date(new Date().toUTCString())
   if (filter.hideResubmission) {
-    const now = new Date(new Date().toUTCString())
     queryBuilder.andWhere(
       new Brackets((qb) => {
         qb.where({ resubmissionAt: IsNull() }).orWhere({ resubmissionAt: LessThanOrEqual(now) })
       }),
     )
+  }
+  if (filter.onlyResubmission) {
+    queryBuilder.andWhere({ resubmissionAt: MoreThan(now) })
   }
   queryBuilder.printSql()
   // Every word of the text has to turn up somewhere in the row, in any order, so that "Michael
