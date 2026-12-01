@@ -42,7 +42,7 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
     if (hidden) {
       return m('span.fw-bold.gradido-global-color-accent', t('asterisks'))
     }
-    const known = balance.value?.transactionList.balance
+    const known = balance.value?.balance
     if (known) {
       return m(
         'span.fw-bold.gradido-global-color-accent',

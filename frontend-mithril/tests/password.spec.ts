@@ -105,7 +105,9 @@ test('gives a new account its first password, and takes a link’s code on to th
 }) => {
   graphql.answer({ queryOptIn: true, setPassword: true })
   // the code of a link in the path, its community in the query
-  await page.goto('checkEmail/0pt1n/c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9')
+  await page.goto(
+    'checkEmail/0pt1n/0123456789abcdef0123c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
+  )
   await expect(page.getByTestId('submit-new-password-btn')).toHaveText(
     text('settings.password.set'),
   )
@@ -115,7 +117,7 @@ test('gives a new account its first password, and takes a link’s code on to th
   await page.locator('.test-message-button').click()
   // the old wallet carries the code in the path, the new one in the query
   await expect(page).toHaveURL(
-    /\/login(\/c0de\?|\?code=c0de&)codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9$/,
+    /\/login(\/0123456789abcdef0123c0de\?|\?code=0123456789abcdef0123c0de&)codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9$/,
   )
 
   await page.goto('checkEmail/0pt1n')

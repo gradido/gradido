@@ -14,18 +14,30 @@ describe('authWay', () => {
     expect(
       address(
         authWay('/register', {
-          code: 'c0de',
-          codeCommunityUuid: 'f1e2',
+          code: '0123456789abcdef0123c0de',
+          codeCommunityUuid: 'f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
           project: 'garden',
           guarantor: '17.seal',
           referrer: 'bibi',
         }),
       ),
-    ).toBe('/register/c0de?codeCommunityUuid=f1e2&project=garden&guarantor=17.seal&referrer=bibi')
+    ).toBe(
+      '/register/0123456789abcdef0123c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9&project=garden&guarantor=17.seal&referrer=bibi',
+    )
   })
 
   it('drops a community without its code, and what is no part of the way', () => {
     const attrs = { codeCommunityUuid: 'f1e2', project: '', token: 'secret', redirect: '/x' }
     expect(address(authWay('/login', attrs))).toBe('/login')
+  })
+
+  it('drops a code no link has, and its community with it', () => {
+    const attrs = { code: '../admin', codeCommunityUuid: 'f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9' }
+    expect(address(authWay('/register', attrs))).toBe('/register')
+  })
+
+  it('keeps the code where the community is none', () => {
+    const attrs = { code: 'CL-0123456789abcdef0123c0de', codeCommunityUuid: 'f1e2' }
+    expect(address(authWay('/login', attrs))).toBe('/login/CL-0123456789abcdef0123c0de')
   })
 })

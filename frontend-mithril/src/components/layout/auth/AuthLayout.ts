@@ -39,13 +39,6 @@ export class AuthLayout implements m.ClassComponent {
   #sizesOpen = false
   #sizes?: Element
 
-  oninit() {
-    const project = m.route.param('project')
-    if (project) {
-      projectBranding.ensureLoaded(undefined, { project })
-    }
-  }
-
   onremove() {
     document.removeEventListener('click', this.#closeSizesBeside)
   }
@@ -431,19 +424,17 @@ export class AuthLayout implements m.ClassComponent {
               // no margin of its own below md: the card stands on the page edge like every box
               m(
                 '.mx-0.mx-md-4',
-                // a project's banner in the greeting's place; nothing while it is asked for,
-                // so that the greeting does not show and go
-                projectBanner || projectBranding.loading
+                // a project's banner in the greeting's place, known before the page is drawn
+                // (routes.ts, `projectBanner`)
+                projectBanner
                   ? m(
                       '.row.d-none.d-md-block',
                       m(
                         '.col',
-                        projectBanner
-                          ? m('img.img-fluid.rounded-like-card', {
-                              src: projectBanner,
-                              alt: 'project banner',
-                            })
-                          : undefined,
+                        m('img.img-fluid.rounded-like-card', {
+                          src: projectBanner,
+                          alt: 'project banner',
+                        }),
                       ),
                     )
                   : this.#greeting(),

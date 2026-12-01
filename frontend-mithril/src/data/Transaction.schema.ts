@@ -2,12 +2,10 @@
 import * as v from 'valibot'
 import { gddSchema } from './Gdd.schema'
 
-/** The booking list as `transactionList` answers it: its balance, as yet. */
-export const transactionListSchema = v.object({
-  transactionList: v.object({
-    // no GDT is none
-    balance: v.object({ balance: gddSchema, balanceGDT: v.nullable(v.number(), 0) }),
-  }),
+/** The member's balance in GDD and GDT. */
+export const balanceSchema = v.object({
+  // no GDT is none
+  balance: v.object({ balance: gddSchema, balanceGDT: v.nullable(v.number(), 0) }),
 })
 
 export const communityStatisticsSchema = v.object({

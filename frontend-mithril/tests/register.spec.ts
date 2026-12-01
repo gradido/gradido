@@ -94,20 +94,22 @@ test('says what the server said where it refuses', async ({ page, graphql }) => 
 
 test('takes the code of a link and its community along', async ({ page, graphql }) => {
   graphql.answer({ createUser: true })
-  await page.goto('register/c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9')
+  await page.goto(
+    'register/0123456789abcdef0123c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
+  )
   // the way to the sign-in keeps both: the old wallet carries the code in the path, the new one
   // in the query
   await expect(
     page.locator('#registerform').getByRole('link', { name: text('signin') }),
   ).toHaveAttribute(
     'href',
-    /^\/login(\/c0de\?|\?code=c0de&)codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9$/,
+    /^\/login(\/0123456789abcdef0123c0de\?|\?code=0123456789abcdef0123c0de&)codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9$/,
   )
   await fillIn(page)
   await page.locator(send).click()
   await expect(page.locator('.test-message-headline')).toBeVisible()
   expect(graphql.sentFor('createUser')[0].variables).toMatchObject({
-    redeemCode: 'c0de',
+    redeemCode: '0123456789abcdef0123c0de',
     redeemCodeCommunityUuid: 'f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
   })
 })
@@ -228,6 +230,19 @@ test('says so beside the button where the code ran out meanwhile, or the member 
   await expect(page.getByTestId('register-guarantor-failed')).toHaveCount(0)
   // what was typed stays
   await expect(page.locator('#newPassword-input-field')).toHaveValue('Aa12345_')
+})
+
+test('sends no code that no link has', async ({ page, graphql }, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet sends it as it is')
+  graphql.answer({ createUser: true })
+  await page.goto('register/no-link?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9')
+  await fillIn(page)
+  await page.locator(send).click()
+  await expect(page.locator('.test-message-headline')).toBeVisible()
+  expect(graphql.sentFor('createUser')[0].variables).toMatchObject({
+    redeemCode: null,
+    redeemCodeCommunityUuid: null,
+  })
 })
 
 test('registers for the project its address names', async ({ page, graphql }) => {

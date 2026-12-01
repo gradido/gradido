@@ -430,6 +430,32 @@ test('shows the banner of the project a sign-in is for, and hands the member ove
   })
 })
 
+test("draws the page of a project's link with its banner, never with the greeting first", async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet greets until the banner is there')
+  let release: (() => void) | undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  graphql.answer({
+    projectBrandingBanner: async () => {
+      await held
+      return 'data:image/png;base64,iVBORw0KGgo='
+    },
+  })
+  await page.goto('login?project=garden')
+  // while the banner is asked for, no page: neither greeting nor form
+  await expect.poll(() => graphql.sentFor('projectBrandingBanner').length).toBe(1)
+  await expect(page.locator('.auth-greeting')).toHaveCount(0)
+  await expect(page.locator('#email-input-field')).toHaveCount(0)
+  release?.()
+  await expect(page.getByAltText('project banner').first()).toBeAttached()
+  await expect(page.locator('#email-input-field')).toBeVisible()
+  await expect(page.locator('.auth-greeting')).toHaveCount(0)
+})
+
 test('greets where the server knows no such project, and signs in as ever', async ({
   page,
   graphql,

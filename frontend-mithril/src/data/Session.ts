@@ -120,8 +120,11 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   constructor() {
     super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
     this.#authToken = new AuthTokenStore()
-    if (!this.#authToken.state && this.state.member?.gradidoID) {
-      this.revoke()
+    // A member kept without a token (the admin interface signed out): nobody is signed in. The
+    // page opened stays: a page for members asks for the sign-in itself (routes.ts, `authGuard`),
+    // and the address of a mail or a profile is not lost on the way to the sign-in.
+    if (!this.#authToken.state && this.state.member) {
+      this.set({ ...this.state, member: null })
     }
   }
 

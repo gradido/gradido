@@ -43,8 +43,9 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
     children,
   }: m.CVnode<DashboardLayoutAttrs>) {
     // another page shuts the drawer for good: coming back to the one it was opened on does not
-    // open it again
-    if (this.#menuOpenOn !== m.route.get()) {
+    // open it again. So does a window grown to the desk's width, which has its menu beside the
+    // page and no opener: the drawer would stand over the page, and its hold keep it from scrolling.
+    if (this.#menuOpenOn !== m.route.get() || !isPhone()) {
       this.#menuOpenOn = undefined
     }
     const menuOpen = this.#menuOpenOn !== undefined

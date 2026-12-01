@@ -92,8 +92,8 @@ test('goes on to the link whose code the address of the sign-in carries', async 
   page,
   graphql,
 }) => {
-  await page.goto('login/c0de')
-  await signInAndLandAt(page, graphql, /\/redeem\/c0de$/)
+  await page.goto('login/0123456789abcdef0123c0de')
+  await signInAndLandAt(page, graphql, /\/redeem\/0123456789abcdef0123c0de$/)
 })
 
 test('says so where address and password fit no account', async ({ page, graphql }) => {

@@ -166,6 +166,22 @@ test('does not open the drawer again on coming back to the page it was open on',
   await expect(opener).toHaveAttribute('aria-expanded', 'false')
 })
 
+test('shuts the drawer where the window grows to the width of a desk', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(!info.project.name.endsWith('-phone'), 'the desk has its menu beside the page')
+  test.skip(info.project.name.startsWith('old'), 'the old wallet keeps it open, over the page')
+  await enterWallet(page, graphql, 'overview')
+  const drawer = page.locator('#sidebar-mobile')
+  await page.getByTestId('navbar-menu-opener').click()
+  await expect(drawer).toBeVisible()
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(drawer).toBeHidden()
+  // and lets the page go again
+  expect(await page.evaluate(() => document.body.style.position)).toBe('')
+})
+
 test('leads the support, the information and the outer settings to their page', async ({
   page,
   graphql,

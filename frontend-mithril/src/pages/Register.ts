@@ -38,6 +38,7 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
     // Who showed Gradido (`/u/<name>`, "create account"): shown and sent only where it is
     // written as a user name -- it is somebody's own input, read back.
     const { referrer, guarantor, project } = attrs
+    const way = authWay('/login', attrs)
     const referrerAlias = v.is(aliasSchema, referrer) ? referrer : undefined
     const guarantorState = guarantorCodeState(guarantor, Date.now())
     const vouched = guarantorState === 'active'
@@ -92,8 +93,9 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
                   lastName: lastname,
                   email,
                   language: locale,
-                  redeemCode: attrs.code ?? null,
-                  redeemCodeCommunityUuid: attrs.codeCommunityUuid ?? null,
+                  // a code no link has is none (authWay), nor its community
+                  redeemCode: way.params.code ?? null,
+                  redeemCodeCommunityUuid: way.params.codeCommunityUuid ?? null,
                   project,
                   referrerAlias: referrerAlias ?? null,
                   guarantorCode: vouched ? guarantor : null,
@@ -184,10 +186,7 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
           '.row',
           m('.col.mt-3', t('existingGradidoAccount', { communityName: CONFIG.COMMUNITY_NAME })),
         ),
-        m(
-          '.row',
-          m('.col.mt-1.auth-navbar', m(m.route.Link, authWay('/login', attrs), t('signin'))),
-        ),
+        m('.row', m('.col.mt-1.auth-navbar', m(m.route.Link, way, t('signin')))),
       ),
     )
   }

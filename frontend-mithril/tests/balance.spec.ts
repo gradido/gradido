@@ -79,7 +79,7 @@ test('asks for the balance anew where a member opens a page to check it', async 
 }, info) => {
   test.skip(info.project.name.startsWith('old'), 'the old pages ask the list themselves')
   await enterWallet(page, graphql, 'overview')
-  const asked = () => graphql.sentFor('transactionList').length
+  const asked = () => graphql.sentFor('balance').length
   const before = asked()
   // a link inside the wallet: no page loaded anew
   await cards(page).locator('a[href="/transactions"]').click()
@@ -107,9 +107,9 @@ test('says where the balance could not be asked for, and asks again', async ({
   graphql,
 }, info) => {
   test.skip(info.project.name.startsWith('old'), 'the wait is shown one way in the new wallet')
-  await enterWallet(page, graphql, 'overview', { transactionList: new Failure('no network') })
+  await enterWallet(page, graphql, 'overview', { balance: new Failure('no network') })
   await expect(cards(page).getByText(text('wait.failed')).first()).toBeVisible()
-  graphql.answer({ transactionList: WALLET.transactionList })
+  graphql.answer({ balance: WALLET.balance })
   await cards(page)
     .getByRole('button', { name: text('wait.retry') })
     .first()

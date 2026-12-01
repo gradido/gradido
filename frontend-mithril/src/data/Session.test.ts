@@ -50,14 +50,14 @@ beforeEach(() => {
 })
 
 describe('the session', () => {
-  it('drops at its start a member kept without a token, keeps the language, opens the sign-in', () => {
+  it('drops at its start a member kept without a token, keeps the language, and opens nothing', () => {
     expect(memberAtStart).toBeNull()
     expect(JSON.parse(keptAtStart ?? '')).toEqual({
       member: null,
       language: 'de',
       preLoginLanguage: null,
     })
-    expect(openedAtStart).toEqual([['/login']])
+    expect(openedAtStart).toEqual([])
   })
 
   it('logout tells the server, removes the token and the member, keeps the language, and opens the sign-in', async () => {

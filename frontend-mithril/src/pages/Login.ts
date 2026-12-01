@@ -38,6 +38,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
 
   async #signIn(email: string, password: string, attrs: LoginAttrs) {
     const { project } = attrs
+    // the project's banner is known: asked before the page was drawn (routes.ts, `projectBanner`)
     const isValidProject =
       project !== undefined && projectBranding.value?.projectBrandingBanner !== null
     const answer = await request(
@@ -82,13 +83,14 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       }
       return
     }
-    if (attrs.code) {
-      // the link's code alone: the redeem page has no use for why the way came
-      const { href, params } = authWay('/redeem', {
-        code: attrs.code,
-        codeCommunityUuid: attrs.codeCommunityUuid,
-      })
-      m.route.set(href, params)
+    // the link's code alone: the redeem page has no use for why the way came. A code no link has
+    // is none (authWay): on to the page asked for.
+    const toRedeem = authWay('/redeem', {
+      code: attrs.code,
+      codeCommunityUuid: attrs.codeCommunityUuid,
+    })
+    if (toRedeem.params.code) {
+      m.route.set(toRedeem.href, toRedeem.params)
     } else {
       m.route.set(back)
     }

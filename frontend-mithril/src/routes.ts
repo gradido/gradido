@@ -2,6 +2,7 @@ import CONFIG from '@frontend/config'
 import m from 'mithril'
 import { AuthLayout } from '@/components/layout/auth/AuthLayout'
 import { DashboardLayout } from '@/components/layout/dashboard/DashboardLayout'
+import { authWay } from '@/data/AuthWayAttrs'
 import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
@@ -12,6 +13,7 @@ import { MatchingInfo } from '@/pages/MatchingInfo'
 import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
 import { SupportInfo } from '@/pages/SupportInfo'
+import { projectBranding } from '@/store/Resource'
 import { redirectPath } from '@/store/TabStore'
 import { toastError } from './components/ui/Toasts'
 import { queryOptInSchema } from './data/Account.schema'
@@ -29,19 +31,37 @@ const notPortedYet = {
 
 const loginResolver: m.RouteResolver<LoginAttrs> = {
   render: (vnode) => m(AuthLayout, m(Login, vnode.attrs)),
-  onmatch: async ({ code, project }) => {
+  onmatch: async ({ code, codeCommunityUuid, project }) => {
     if (session.isLoggedIn()) {
-      if (code && !project) {
-        m.route.set('/redeem/:code', { code })
+      // a code no link has is none (authWay)
+      const toRedeem = authWay('/redeem', { code, codeCommunityUuid })
+      if (toRedeem.params.code && !project) {
+        m.route.set(toRedeem.href, toRedeem.params)
       } else {
         m.route.set('/overview')
       }
+    } else {
+      await projectBanner({ project })
     }
   },
 }
 
-async function validateOptInCode({ optin }: ResetPasswordAttrs) {
-  const validOptInCode = await request(queryOptIn, { optIn: optin }, queryOptInSchema)
+/**
+ * A link of a project draws every page of the way in with the project's banner in the greeting's
+ * place: asked before the page is drawn, so that the greeting does not show first. A project the
+ * server does not know draws the greeting.
+ */
+async function projectBanner({ project }: { project?: string }) {
+  if (project) {
+    await projectBranding.ensureLoaded(undefined, { project })
+  }
+}
+
+async function validateOptInCode(attrs: ResetPasswordAttrs) {
+  const [validOptInCode] = await Promise.all([
+    request(queryOptIn, { optIn: attrs.optin }, queryOptInSchema),
+    projectBanner(attrs),
+  ])
   if (!validOptInCode.success) {
     toastError(validOptInCode.error.message)
     m.route.set(FORGOT_PASSWORD_LINK)
@@ -111,18 +131,23 @@ export const routes: m.RouteDefs = {
   '/login': loginResolver,
   '/login/:code': loginResolver,
   '/register': {
+    onmatch: projectBanner,
     render: (vnode) => m(AuthLayout, m(Register, vnode.attrs)),
   },
   '/register/:code': {
+    onmatch: projectBanner,
     render: (vnode) => m(AuthLayout, m(Register, vnode.attrs)),
   },
   '/register-community': {
+    onmatch: projectBanner,
     render: () => m(AuthLayout, m(RegisterCommunity)),
   },
   '/forgot-password': {
+    onmatch: projectBanner,
     render: () => m(AuthLayout, m(ForgotPassword)),
   },
   '/forgot-password/:comingFrom': {
+    onmatch: projectBanner,
     render: (vnode) => m(AuthLayout, m(ForgotPassword, vnode.attrs)),
   },
   '/reset-password/:optin': {
@@ -142,17 +167,21 @@ export const routes: m.RouteDefs = {
     onmatch: validateOptInCode,
   },
   '/email-change/revoke/:changeCode': {
+    onmatch: projectBanner,
     render: ({ attrs: { changeCode } }) =>
       m(AuthLayout, m(EmailChange, { changeCode, revoking: true })),
   },
   '/email-change/:changeCode': {
+    onmatch: projectBanner,
     render: ({ attrs: { changeCode } }) =>
       m(AuthLayout, m(EmailChange, { changeCode, revoking: false })),
   },
   '/confirm-email/:confirmationCode': {
+    onmatch: projectBanner,
     render: (vnode) => m(AuthLayout, m(ConfirmEmail, vnode.attrs)),
   },
   '/u/:identifier': {
+    onmatch: projectBanner,
     render: (vnode) => m(AuthLayout, m(PublicProfile, vnode.attrs)),
   },
   '/authenticate': {
@@ -274,9 +303,11 @@ export const routes: m.RouteDefs = {
     onmatch: () => redirect(CONFIG.HUMHUB_ACTIVE ? '/settings/communities' : '/settings'),
   },
   '/redeem/:code': {
+    onmatch: projectBanner,
     render: () => m(AuthLayout, m(notPortedYet)),
   },
   '/:path...': {
+    onmatch: projectBanner,
     render: () => m(AuthLayout, m(NotFound)),
   },
 }

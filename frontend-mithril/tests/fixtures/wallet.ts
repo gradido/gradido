@@ -25,6 +25,8 @@ export const WALLET = {
     },
     transactions: [],
   },
+  // the Mithril wallet's: the balance alone
+  balance: { __typename: 'Balance', balance: '100', balanceGDT: 12.5 },
   communityStatistics: { totalUsers: 5 },
   keptPicturePairs: [],
   keptPictures: [],

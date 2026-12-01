@@ -3,12 +3,12 @@ import type * as v from 'valibot'
 import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
 import { projectBrandingBannerSchema } from '@/data/ProjectBranding.schema'
 import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
-import { transactionListSchema } from '@/data/Transaction.schema'
+import { balanceSchema } from '@/data/Transaction.schema'
 import { projectBrandingBanner } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { firstCreationStatus } from '@/graphql/firstCreation'
 import { thankYouCardSettings, thankYouCards } from '@/graphql/thankYouCard'
-import { transactionList } from '@/graphql/transactions'
+import { balance as balanceDocument } from '@/graphql/transactions'
 
 /**
  * A fact more than one place reads (ARCHITECTURE.md, "A shared fact"): the last answer to
@@ -102,8 +102,8 @@ export class Resource<const TSchema extends v.GenericSchema> {
   }
 }
 
-/** The member's balance in GDD and GDT: the answer to the booking list (todo.md, step 4). */
-export const balance = new Resource(transactionList, transactionListSchema)
+/** The member's balance in GDD and GDT (todo.md, step 4). */
+export const balance = new Resource(balanceDocument, balanceSchema)
 
 /** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
 export const cardSettings = new Resource(thankYouCardSettings, thankYouCardSettingsSchema)
