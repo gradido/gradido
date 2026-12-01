@@ -3,7 +3,13 @@
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
 import { resumedChat } from './fixtures/aiChat'
-import { contributionList, groups, listedContribution } from './fixtures/contributions'
+import {
+  contributionList,
+  groups,
+  listedContribution,
+  threadAnswers,
+  threadMessage,
+} from './fixtures/contributions'
 import { expect, Failure, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 
@@ -1107,6 +1113,45 @@ test.describe('opened from a line of the start page', () => {
     await expect(openNumber(page)).toHaveText('30')
     await tab(page, de.contributions.open).click()
     await expect.poll(() => lists(graphql).at(-1)).toEqual(question(OPEN))
+  })
+
+  test('counts the number at "Offen" anew after a question back on a row of the line', async ({
+    page,
+    graphql,
+  }) => {
+    graphql.answer({
+      ...threadAnswers([threadMessage(1)]),
+      contactRefs: [],
+      adminCreateContributionMessage: {
+        id: 9,
+        message: 'x',
+        createdAt: '2026-10-06T09:00:00.000Z',
+        updatedAt: null,
+        type: 'DIALOG',
+        userAlias: 'peter',
+      },
+    })
+    await fromLine(page, 'waiting-for-moderation')
+    await expect(openNumber(page)).toHaveText('28')
+    const counted = () =>
+      listQuestions(graphql).filter(
+        (sent) =>
+          !sent.paginated && (sent.filter as Variables).statusFilter?.toString() === 'PENDING',
+      )
+    expect(counted()).toEqual([])
+
+    await row(page, 0)
+      .getByRole('button', { name: /^Details/ })
+      .click()
+    const form = page.locator('.contribution-messages-formular')
+    await form.locator('.tab-pane.active textarea').fill('a question')
+    await page.getByTestId('submit-dialog').click()
+
+    // the row stays where it is, now waiting for the member; the line's number is asked anew
+    await expect(page.getByRole('alert')).toContainText(de.message.request)
+    await expect.poll(() => counted()).toEqual([{ filter: question(['PENDING']).filter }])
+    await expect(page.locator('.row-details-card')).toBeVisible()
+    expect(lists(graphql)).toHaveLength(1)
   })
 
   test('opens as it always did on a line it does not know', async ({ page }) => {

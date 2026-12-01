@@ -165,8 +165,9 @@ export class CreationConfirm implements ClassComponent {
   private contributions: ListedContribution[] = []
   private count = 0
   // The number at "Offen": the open contributions the search, the group and the box let through,
-  // on all pages (Bernd, 26.11.2026). The answer of the open tab's list; beside another tab a count
-  // of its own. Where it is the badges' count, it starts from theirs.
+  // on all pages (Bernd, 26.11.2026) -- with a line of the start page, those of the line. The answer
+  // of the open tab's list; beside another tab a count of its own. Where it is the badges' count, it
+  // starts from theirs.
   private openCount = this.countsTheBadges() ? adminStore.openCreations : 0
   // the question about it last asked: an answer to one before is dropped
   private openAsked = 0
@@ -546,7 +547,8 @@ export class CreationConfirm implements ClassComponent {
             this.waiting = null
             keepLastTab(LAST_SEARCH_PAGE, this.moderator?.gradidoID, tab)
             this.contributions = []
-            // the same search, group and box: the number at "Offen" stays as it was counted
+            // the same search, group and box: the number at "Offen" stays as it was counted, but
+            // where a line ended (below)
             this.keptOnTrial = false
             this.page = 1
             this.load()
@@ -595,6 +597,14 @@ export class CreationConfirm implements ClassComponent {
           }
         },
         onresubmission: (saved: ResubmissionSaved) => this.resubmissionSaved(saved),
+        // A save in a row can take the contribution out of the line of the start page shown -- a
+        // question back on one that waited for the moderation, a resubmission taken away. The row
+        // stays where it is, as on the open tab; the number at "Offen" is counted anew.
+        onsaved: () => {
+          if (this.waiting) {
+            this.countOpen()
+          }
+        },
         oncrea: (contribution: ListedContribution) => {
           this.crea = contribution
         },
