@@ -1,6 +1,5 @@
 // AI-GENERATED — not an architecture reference
 import { beforeEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test'
-import m from 'mithril'
 import * as v from 'valibot'
 import { location, otherTabStores } from '../../test/browserStub'
 import { BIBI, BOB, member, tokenOf } from '../../test/member'
@@ -20,6 +19,8 @@ localStorage.setItem(STATE_KEY, JSON.stringify({ member: member(BIBI), language:
 const request = mock(async (): Promise<unknown> => ({ success: true, value: { logout: true } }))
 mock.module('@/graphql/client', () => ({ request }))
 const { AuthTokenStore, authTokenSchema, session } = await import('./Session')
+// after the stub: Mithril takes the browser's frame timer as it loads
+const { default: m } = await import('mithril')
 /** What the store holds for `token`: with the gradidoID read out of it. */
 const parsed = (token: string, at = NOW) => v.parse(authTokenSchema, { token, at })
 const memberAtStart = session.state.member
