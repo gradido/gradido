@@ -298,8 +298,9 @@ export async function transactionLinksPendingFromUserOrderByIdASCDrizzle(
   count: number,
   lastId: number = 0,
   date: Date = new Date(),
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
 ) {
-  return await drizzleDb()
+  return await tx
     .select({
       id: transactionLinksTable.id,
       amount: transactionLinksTable.amount,

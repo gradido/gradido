@@ -2,9 +2,11 @@
 
 import {
   AppDatabase,
+  DrizzleTransaction,
   transactionLinksBlockedAmounts,
   transactionLinksPendingFromUserOrderByIdASCDrizzle,
 } from 'database'
+import { MySql2Database } from 'drizzle-orm/mysql2'
 import { GradidoUnit } from 'shared'
 
 export interface TransactionLinksDecayedResult {
@@ -16,6 +18,7 @@ export interface TransactionLinksDecayedResult {
 export const transactionLinksDecayed = async (
   userId: number,
   date: Date,
+  tx?: DrizzleTransaction | MySql2Database,
 ): Promise<TransactionLinksDecayedResult> => {
   const summary: TransactionLinksDecayedResult = {
     sumHoldAvailableDecayedAmount: new GradidoUnit(0n),
@@ -32,6 +35,7 @@ export const transactionLinksDecayed = async (
       batchSize,
       lastId,
       date,
+      tx,
     )
     if (!transactionLinks.length) {
       break

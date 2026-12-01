@@ -329,6 +329,34 @@ export async function dbFindUserByGradidoId(
   return { success: false, error: new DBDuplicateEntryError('users', 'gradido_id', gradidoId) }
 }
 
+/**
+ * The signed-in member of a session token and their role row, in one statement and nothing
+ * more: what a route needs that checks a right without the whole user (backend
+ * server/balance.ts). A home member not deleted, like isAuthorized loads; null for anybody else.
+ */
+export async function dbFindUserRoleByGradidoId(
+  gradidoId: string,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<{ id: number; role: string | null; supportDuty: boolean | null } | null> {
+  const [row] = await tx
+    .select({
+      id: usersTable.id,
+      role: userRolesTable.role,
+      supportDuty: userRolesTable.supportDuty,
+    })
+    .from(usersTable)
+    .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+    .where(
+      and(
+        eq(usersTable.gradidoId, gradidoId),
+        eq(usersTable.foreign, false),
+        isNull(usersTable.deletedAt),
+      ),
+    )
+    .limit(1)
+  return row ?? null
+}
+
 // if searched by alias, there is a high probability for collision with other communities, so we need also the community uuid here
 export async function dbFindUserByAlias(
   alias: Alias,
