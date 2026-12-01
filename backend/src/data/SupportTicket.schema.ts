@@ -68,7 +68,7 @@ export const supportTicketsPageSchema = v.object({
 /**
  * A page of the moderation's list: the states of a tab -- never none --, the page, the search as
  * it was typed and the group filter as the admin's choice sends it, both may be empty, and whether
- * what waits for a resubmission is hidden (K4).
+ * what waits for a resubmission is hidden (K4) -- or alone listed, for the start page's line.
  */
 export const adminSupportTicketsPageSchema = v.object({
   statuses: v.pipe(v.array(v.enum(SupportTicketStatus)), v.nonEmpty()),
@@ -76,4 +76,5 @@ export const adminSupportTicketsPageSchema = v.object({
   query: v.string(),
   creationGroup: v.string(),
   hideResubmission: v.boolean(),
+  onlyResubmission: v.boolean(),
 })

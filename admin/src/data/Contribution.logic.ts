@@ -121,9 +121,12 @@ export const groupFilterOptions = (
 }
 
 /**
- * The choices of the creation page's group filter with "Meine Gruppen" (MG1); groupFilterOptions
- * stays as it is, the support's filter is built on it. A moderator with an assigned scope: its rows.
- * Whoever sees every group and chose: "Meine Gruppen" first, the three fixed rows, then the groups
+ * The choices of the group filter of the creation page and of the support's (MG1, MG2);
+ * groupFilterOptions stays as it is. A moderator with an assigned scope: its rows, and where it
+ * covers groups and what is in no group, "(mit und ohne Gruppe)" before them, the one value showing
+ * all they see -- what the start page and the badges count for them; the page opens on it (the
+ * support's since SUA-026, the creation's since 01.12.2026, Bernd: "Erst beheben", coderabbit on
+ * #4350). Whoever sees every group and chose: "Meine Gruppen" first, the three fixed rows, then the groups
  * ticked alone. Whoever sees every group and chose nothing: the fixed rows and every group, with
  * "(mit und ohne Gruppe)" standing for HANDLED_FILTER, which the server reads as everything for
  * them. So the page opens on HANDLED_FILTER for everyone who sees every group, before the admin
@@ -137,7 +140,10 @@ export const creationGroupFilterOptions = (
   off = false,
 ): Option[] => {
   if (!moderator.seesAllCreationGroups) {
-    return groupFilterOptions(moderator, groups)
+    const options = groupFilterOptions(moderator, groups)
+    return moderator.seesUntagged && moderator.visibleCreationGroups.length > 0
+      ? [{ value: '', text: t('creationGroupFilter.all') }, ...options]
+      : options
   }
   const [all, ...fixed] = groupFilterOptions(moderator, [])
   if (off) {

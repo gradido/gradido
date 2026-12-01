@@ -20,16 +20,13 @@ jest.mock('./findContributions', () => ({
 }))
 
 type ScopeModule = typeof import('./moderatorCreationGroupScope')
-let countContributionsWaitingForModeration: ScopeModule['countContributionsWaitingForModeration']
+let countOpenContributions: ScopeModule['countOpenContributions']
 let handledCreationGroupsOfRole: ScopeModule['handledCreationGroupsOfRole']
 let handledSupportGroupsOfRole: ScopeModule['handledSupportGroupsOfRole']
 
 beforeAll(async () => {
-  ;({
-    countContributionsWaitingForModeration,
-    handledCreationGroupsOfRole,
-    handledSupportGroupsOfRole,
-  } = await import('./moderatorCreationGroupScope'))
+  ;({ countOpenContributions, handledCreationGroupsOfRole, handledSupportGroupsOfRole } =
+    await import('./moderatorCreationGroupScope'))
 })
 
 // reset, not only clear: a `mock…Once` a test left unused must not answer in the next one
@@ -44,10 +41,10 @@ const CHOICE = JSON.stringify({ groupIds: [3], untagged: true })
 // alone, the moderator's scope, and what '*handled' stands for
 const handedOn = () => mockFindContributions.mock.calls[0].slice(1)
 
-describe('countContributionsWaitingForModeration', () => {
-  it('counts with the start page\'s conditions: waiting for the moderation, no resubmission to come, "Meine Gruppen"', async () => {
+describe('countOpenContributions', () => {
+  it('counts with the start page\'s conditions: open, waiting for the moderation or the member, no resubmission to come, "Meine Gruppen"', async () => {
     expect(
-      await countContributionsWaitingForModeration({
+      await countOpenContributions({
         role: 'ADMIN',
         visibleCreationGroups: null,
         handledCreationGroups: null,
@@ -55,7 +52,7 @@ describe('countContributionsWaitingForModeration', () => {
     ).toBe(4)
     expect(handedOn()).toEqual([
       expect.objectContaining({
-        statusFilter: ['PENDING'],
+        statusFilter: ['PENDING', 'IN_PROGRESS'],
         hideResubmission: true,
         creationGroup: '*handled',
       }),
@@ -68,7 +65,7 @@ describe('countContributionsWaitingForModeration', () => {
   })
 
   it('hands on the choice of whoever sees every group, and no scope for an administrator', async () => {
-    await countContributionsWaitingForModeration({
+    await countOpenContributions({
       role: 'ADMIN',
       visibleCreationGroups: null,
       handledCreationGroups: CHOICE,
@@ -78,7 +75,7 @@ describe('countContributionsWaitingForModeration', () => {
 
   it('holds a moderator with an assigned scope to it, and the choice in the row does not count', async () => {
     mockParseModeratorScope.mockReturnValue(['choir'])
-    await countContributionsWaitingForModeration({
+    await countOpenContributions({
       role: 'MODERATOR',
       visibleCreationGroups: '["choir"]',
       handledCreationGroups: CHOICE,

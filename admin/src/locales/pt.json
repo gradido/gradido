@@ -822,5 +822,11 @@
   "user_memo_search": "Pesquisa de utilizador e texto",
   "user_recovered": "O utilizador está restaurado.",
   "user_search": "Pesquisa de utilizadores",
-  "username": "Nome de utilizador"
+  "username": "Nome de utilizador",
+  "waitingNote": {
+    "clear": "Mostrar de novo tudo o que está aberto",
+    "member": "Apenas: aguardam o membro",
+    "moderation": "Apenas: aguardam a moderação",
+    "resubmission": "Apenas: com lembrete"
+  }
 }

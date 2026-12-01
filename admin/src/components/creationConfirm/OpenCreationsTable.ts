@@ -62,6 +62,8 @@ interface Attrs {
   /** the list anew, after a change an open row cannot take in place */
   onlist: () => void
   onresubmission: (saved: ResubmissionSaved) => void
+  /** a message, a note or a change of an open row went out */
+  onsaved: () => void
   oncrea: (contribution: ListedContribution) => void
   class?: string
 }
@@ -482,6 +484,7 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
                     hideResubmission: attrs.hideResubmission,
                     onlist: attrs.onlist,
                     onresubmission: attrs.onresubmission,
+                    onsaved: attrs.onsaved,
                   }),
                 ),
               )
