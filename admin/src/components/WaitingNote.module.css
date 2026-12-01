@@ -6,6 +6,7 @@
 .note {
   display: inline-flex;
   align-items: center;
+  gap: 0.25rem;
   max-width: 100%;
   padding-left: 0.75rem;
   border: var(--bs-border-width) solid var(--bs-secondary);
@@ -22,9 +23,11 @@
 }
 
 /* Where a keyboard stands, as at the search field's ×: two classes, so that it wins over
-   Bootstrap's `.btn:focus-visible { outline: 0 }` whatever the order the sheets load in. */
+   Bootstrap's `.btn:focus-visible { outline: 0 }` whatever the order the sheets load in. Drawn
+   inside the ×, so that the ring keeps off the last letter of the words beside it. */
 :global(.btn).clear:focus-visible {
   outline: 2px solid currentcolor;
+  outline-offset: -2px;
 }
 
 :root[data-bs-theme='dark'] .note {
