@@ -56,19 +56,6 @@ namespace gradido::jwt {
         }
     } // namespace
 
-    const char* verifyErrorName(VerifyError error)
-    {
-        switch (error) {
-            case VerifyError::INVALID_SIGNATURE: return "INVALID_SIGNATURE";
-            case VerifyError::INVALID_JWT_TOKEN: return "INVALID_JWT_TOKEN";
-            case VerifyError::EXPIRED_JWT_TOKEN: return "EXPIRED_JWT_TOKEN";
-            case VerifyError::UNEXPECTED_FORMAT: return "UNEXPECTED_FORMAT";
-            case VerifyError::FOREIGN_ISSUER_OR_AUDIENCE: return "FOREIGN_ISSUER_OR_AUDIENCE";
-            case VerifyError::NONE: break;
-        }
-        return "NONE";
-    }
-
     bool isUuidV4(const uint8_t uuid[16])
     {
         return (uuid[6] >> 4) == 4 && (uuid[8] & 0xC0) == 0x80;
@@ -79,12 +66,8 @@ namespace gradido::jwt {
         if (length != ARNM_UUID_STRING_LENGTH) {
             return false;
         }
-        // arnm_uuid_from_string wants a terminated string, a json string view has none
-        char terminated[ARNM_UUID_STRING_LENGTH + 1];
-        memcpy(terminated, text, ARNM_UUID_STRING_LENGTH);
-        terminated[ARNM_UUID_STRING_LENGTH] = '\0';
         uint8_t uuid[ARNM_UUID_BINARY_SIZE];
-        if (arnm_uuid_from_string(uuid, terminated) != ARNM_SUCCESS || !isUuidV4(uuid)) {
+        if (arnm_uuid_from_string(uuid, text) != ARNM_SUCCESS || !isUuidV4(uuid)) {
             return false;
         }
         memcpy(out, uuid, ARNM_UUID_BINARY_SIZE);

@@ -800,7 +800,7 @@ export class JwtSigner {
   /**
    * @returns the token in compact serialization: `header.payload.signature`
    * @throws TypeError if `sub` is neither a uuid v4 nor 'dlt-connector', `exp` or `iat` no
-   *   positive integer, `jti` no uuid v4, `iss` or `aud` empty or longer than 255 bytes
+   *   positive integer, `jti` no uuid v4, `iss` or `aud` empty or longer than 271 bytes (a url of 255 and an appended path)
    */
   createJwtToken(payload: JwtPayload): string
 }
@@ -818,10 +818,10 @@ export class JwtSigner {
 export class AuthContext {
   /**
    * @param options.issuer - public base url of the community server, written as `iss` and
-   *   expected on verification; at most 255 bytes
+   *   expected on verification; at most 271 bytes (a url of 255 and an appended path)
    * @param options.audience - url of the part of the server that evaluates the token, written
    *   as `aud` and expected on verification. Give every purpose its own, it is what keeps
-   *   their tokens apart; at most 255 bytes
+   *   their tokens apart; at most 271 bytes (a url of 255 and an appended path)
    * @param options.durationSeconds - lifetime of a created token
    * @param options.signer - carries secret and signing type; kept alive by the context
    * @throws TypeError for anything else, and for urls with quotes, backslashes or control

@@ -4,6 +4,7 @@
 #include "napiUtils.h"
 
 #include "arnm/converter.h"
+#include "magic_enum/magic_enum.hpp"
 
 #include <cstring>
 #include <cmath>
@@ -35,7 +36,7 @@ namespace gradido {
             size_t size = 0;
             napi_get_value_string_utf8(env, value, nullptr, 0, &size);
             if (size == 0 || size > AuthContext::MAX_URL_LENGTH) {
-                throwTypeError(env, "AuthContext", std::string("Expected options.") + name + " to be between 1 and 255 bytes");
+                throwTypeError(env, "AuthContext", std::string("Expected options.") + name + " to be between 1 and " + std::to_string(AuthContext::MAX_URL_LENGTH) + " bytes");
                 return false;
             }
             napi_get_value_string_utf8(env, value, buffer, AuthContext::MAX_URL_LENGTH + 1, &size);
@@ -176,18 +177,19 @@ namespace gradido {
         arnm_memory_block token{};
         if (!readUtf8(env, info[0], where, "token", arena, JwtSigner::MAX_TOKEN_LENGTH, token)) {
             if (!env.IsExceptionPending()) {
-                result = failureResult(env, jwt::verifyErrorName(jwt::VerifyError::INVALID_JWT_TOKEN), "token longer than " + std::to_string(JwtSigner::MAX_TOKEN_LENGTH) + " bytes");
+                result = failureResult(env, magic_enum::enum_name(jwt::VerifyError::INVALID_JWT_TOKEN).data(), "token longer than " + std::to_string(JwtSigner::MAX_TOKEN_LENGTH) + " bytes");
             }
             return false;
         }
         // room for the foreign issuer or audience message, which names four urls
-        char message[1024];
+        char message[4 * MAX_URL_LENGTH + 256];
         jwt::VerifyError error = mSigner->hmac().verify(
             reinterpret_cast<const char*>(token.data), token.size, issuer(), audience(),
             nowSeconds, jwt::JWT_LEEWAY_SECONDS, arena, payload, message, sizeof(message)
         );
         if (error != jwt::VerifyError::NONE) {
-            result = failureResult(env, jwt::verifyErrorName(error), message);
+            // enum_name is null-terminated
+            result = failureResult(env, magic_enum::enum_name(error).data(), message);
             return false;
         }
         return true;

@@ -27,7 +27,6 @@ namespace gradido::jwt {
         UNEXPECTED_FORMAT,
         FOREIGN_ISSUER_OR_AUDIENCE,
     };
-    const char* verifyErrorName(VerifyError error);
 
     /**
      * Clock skew tolerance when verifying `iat` and `exp`: a token is still accepted up to this

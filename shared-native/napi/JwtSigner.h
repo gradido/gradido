@@ -26,16 +26,18 @@ namespace gradido {
         ~JwtSigner();
 
         // A longer token is refused unread. The longest an AuthContext creates, with issuer and
-        // audience of 255 bytes, is 935 bytes.
+        // audience of MAX_CLAIM_LENGTH bytes (HS512), is 978 bytes.
         static constexpr size_t MAX_TOKEN_LENGTH = 2048;
         // Measured peaks: 1-2 KB for real urls, 5.7 KB for renewUserToken with urls of 255 bytes
-        // (HS512), 5.9 KB for createJwtToken with claims of 255 bytes that all need escaping.
+        // (HS512), 5.9 KB for createJwtToken with claims of 255 bytes that all need escaping;
+        // tests/jwtSigner.test.js checks both at MAX_CLAIM_LENGTH.
         // The payload is parsed only after the signature passed, so only own tokens reach the
         // parser, which takes about 8 bytes per byte of json; one that does not fit is refused
         // as INVALID_JWT_TOKEN.
         static constexpr uint32_t SCRATCH_SIZE = 8 * 1024;
-        // bytes of iss, aud and sub that createJwtToken takes
-        static constexpr size_t MAX_CLAIM_LENGTH = 255;
+        // bytes of iss, aud and sub that createJwtToken takes: a url of 255 bytes (urlSchema in
+        // shared) and room for a path appended to it, such as the GMS audience "/hook/gms/"
+        static constexpr size_t MAX_CLAIM_LENGTH = 255 + 16;
 
         // the JwtSigner behind a JavaScript value, or null for anything else
         static JwtSigner* FromValue(Napi::Env env, Napi::Value value);

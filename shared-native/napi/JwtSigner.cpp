@@ -29,7 +29,7 @@ namespace gradido {
                 || !readUtf8(env, payload.Get("aud"), where, "payload.aud", arena, JwtSigner::MAX_CLAIM_LENGTH, out.aud)
                 || !readUtf8(env, payload.Get("sub"), where, "payload.sub", arena, JwtSigner::MAX_CLAIM_LENGTH, sub)) {
                 if (!env.IsExceptionPending()) {
-                    throwTypeError(env, where, "Expected payload.iss, payload.aud and payload.sub to be at most 255 bytes");
+                    throwTypeError(env, where, "Expected payload.iss, payload.aud and payload.sub to be at most " + std::to_string(JwtSigner::MAX_CLAIM_LENGTH) + " bytes");
                 }
                 return false;
             }

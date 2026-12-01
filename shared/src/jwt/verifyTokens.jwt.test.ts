@@ -201,11 +201,10 @@ describe('verifyUserToken', () => {
       expect(verifyUserToken(token, testAuthContext())).toMatchObject(refused('EXPIRED_JWT_TOKEN'))
     })
 
-    it('rejects a created token once its duration and the leeway have passed', () => {
-      const authContext = testAuthContext()
+    it('rejects a token once its duration and the leeway have passed', () => {
       const issuedAt = TEST_NOW_SECONDS - 600 - JWT_LEEWAY_SECONDS - MARGIN
-      const token = authContext.createUserToken(TEST_GRADIDO_ID, issuedAt)
-      expect(verifyUserToken(token, authContext)).toMatchObject(refused('EXPIRED_JWT_TOKEN'))
+      const token = signTestToken(validTestPayload({ iat: issuedAt, exp: issuedAt + 600 }))
+      expect(verifyUserToken(token, testAuthContext())).toMatchObject(refused('EXPIRED_JWT_TOKEN'))
     })
   })
 
@@ -251,7 +250,9 @@ describe('verifyUserToken', () => {
 describe('renewUserToken', () => {
   it('returns the subject and a token issued now that verifyUserToken accepts', () => {
     const authContext = testAuthContext()
-    const token = authContext.createUserToken(TEST_GRADIDO_ID, TEST_NOW_SECONDS - 60)
+    const token = signTestToken(
+      validTestPayload({ iat: TEST_NOW_SECONDS - 60, exp: TEST_NOW_SECONDS + 540 }),
+    )
     const renewed = renewUserToken(token, authContext)
     if (!renewed.success) {
       throw new Error(`expected success, got ${renewed.error.type}`)
@@ -269,10 +270,9 @@ describe('renewUserToken', () => {
   })
 
   it('refuses an expired token', () => {
-    const authContext = testAuthContext()
     const issuedAt = TEST_NOW_SECONDS - 600 - JWT_LEEWAY_SECONDS - MARGIN
-    const token = authContext.createUserToken(TEST_GRADIDO_ID, issuedAt)
-    expect(renewUserToken(token, authContext)).toMatchObject(refused('EXPIRED_JWT_TOKEN'))
+    const token = signTestToken(validTestPayload({ iat: issuedAt, exp: issuedAt + 600 }))
+    expect(renewUserToken(token, testAuthContext())).toMatchObject(refused('EXPIRED_JWT_TOKEN'))
   })
 
   it('refuses a token of another audience', () => {

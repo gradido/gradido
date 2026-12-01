@@ -22,8 +22,8 @@ namespace gradido {
 
         AuthContext(const Napi::CallbackInfo& info);
 
-        // bytes of issuer and audience, as urlSchema (shared) allows them
-        static constexpr size_t MAX_URL_LENGTH = 255;
+        // bytes of issuer and audience: COMMUNITY_URL and a path appended to it
+        static constexpr size_t MAX_URL_LENGTH = JwtSigner::MAX_CLAIM_LENGTH;
 
     private:
         Napi::Value GetIssuer(const Napi::CallbackInfo& info);

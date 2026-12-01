@@ -10,6 +10,8 @@ const SECRET = 'secret123'
 const NOW = Math.floor(Date.now() / 1000)
 const MARGIN = 10
 const nowSeconds = () => Math.floor(Date.now() / 1000)
+// bytes of issuer and audience: a url of 255 bytes and a path appended to it
+const MAX = 255 + 16
 const LEEWAY = JWT_LEEWAY_SECONDS
 const USER = '3d813cbb-47fb-42ba-91df-831e1593ac29'
 
@@ -79,9 +81,9 @@ describe('JwtSigner.createJwtToken', () => {
     )
   })
 
-  it('fits claims of 255 bytes that all need escaping into its scratch memory', () => {
-    const iss = '"'.repeat(255)
-    const aud = '\u0001'.repeat(255)
+  it('fits claims of the longest allowed length that all need escaping into its scratch memory', () => {
+    const iss = '"'.repeat(MAX)
+    const aud = '\u0001'.repeat(MAX)
     const body = decode(signer.createJwtToken(payload({ iss, aud })).split('.')[1])
     assert.equal(body.iss, iss)
     assert.equal(body.aud, aud)
@@ -102,7 +104,7 @@ describe('JwtSigner.createJwtToken', () => {
     ['an exp as string', { exp: '1' }],
     ['a jti that is no uuid', { jti: 'abc' }],
     ['an empty issuer', { iss: '' }],
-    ['an audience past 255 bytes', { aud: 'a'.repeat(256) }],
+    ['an audience past the limit', { aud: 'a'.repeat(MAX + 1) }],
   ]) {
     it(`throws for ${name}`, () => {
       assert.throws(() => signer.createJwtToken(payload(overrides)), TypeError)
@@ -127,7 +129,7 @@ describe('AuthContext', () => {
   for (const [name, overrides] of [
     ['a signer that is no JwtSigner', { signer: SECRET }],
     ['an empty issuer', { issuer: '' }],
-    ['an audience past 255 bytes', { audience: 'a'.repeat(256) }],
+    ['an audience past the limit', { audience: 'a'.repeat(MAX + 1) }],
     ['an issuer with a quote', { issuer: 'https://a.example/"' }],
     ['an audience with a backslash', { audience: 'https://a.example/\\' }],
     ['an issuer with a control character', { issuer: 'https://a.example/\n' }],
@@ -317,10 +319,11 @@ describe('AuthContext.renewUserToken', () => {
     assert.equal(result.error?.name, 'FOREIGN_ISSUER_OR_AUDIENCE')
   })
 
-  it('renews within its scratch memory with urls of 255 bytes and HS512', () => {
+  // COMMUNITY_URL of 255 bytes (urlSchema) with the GMS path appended fits, so does the limit
+  it('renews within its scratch memory with urls of the longest allowed length and HS512', () => {
     const big = context(new JwtSigner(SECRET, 1), {
-      issuer: 'i'.repeat(255),
-      audience: 'a'.repeat(255),
+      issuer: 'i'.repeat(MAX),
+      audience: 'a'.repeat(MAX),
     })
     const token = big.createUserToken(USER)
     assert.ok(token.length <= 2048, `token of ${token.length} bytes`)
@@ -328,6 +331,17 @@ describe('AuthContext.renewUserToken', () => {
     assert.equal(result.success, true)
     assert.equal(result.value.subject, USER)
     assert.equal(big.verifyUserToken(result.value.token).value, USER)
+  })
+
+  it('names all four urls in full when they have the longest allowed length', () => {
+    const signer = new JwtSigner(SECRET, 1)
+    const big = context(signer, { issuer: 'i'.repeat(MAX), audience: 'a'.repeat(MAX) })
+    const foreign = signer.createJwtToken(payload({ iss: 'j'.repeat(MAX), aud: 'b'.repeat(MAX) }))
+    const { error } = big.renewUserToken(foreign)
+    assert.equal(error.name, 'FOREIGN_ISSUER_OR_AUDIENCE')
+    for (const url of ['i', 'a', 'j', 'b'].map((c) => c.repeat(MAX))) {
+      assert.ok(error.message.includes(url), 'url cut off')
+    }
   })
 
   it('issues nothing for an invalid token', () => {
