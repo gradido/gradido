@@ -9,14 +9,12 @@ namespace gradido {
 
     /**
      * What a server needs to create and verify its own user tokens of one purpose: issuer,
-     * audience, lifetime and the JwtSigner. Built once at startup (authContextSchema in
-     * shared/src/jwt/jwt.schema.ts checks the urls first); see index.d.ts for the API as
-     * JavaScript sees it.
+     * audience, lifetime and the JwtSigner. Built once at startup from urls the config has
+     * checked; see index.d.ts for the API as JavaScript sees it.
      *
-     * Issuer and audience are kept as utf8 in the object itself, the time is read from the
-     * system clock and the leeway is jwt::JWT_LEEWAY_SECONDS, so a call takes only the token
-     * or the subject across the Node-API boundary. Signing and verifying work in the signer's
-     * arena.
+     * Issuer and audience are kept as utf8 in the object itself, the time is Date.now(),
+     * taken once at load, and the leeway is jwt::JWT_LEEWAY_SECONDS, so a call takes only the token or
+     * the subject across the Node-API boundary. Signing and verifying work in the signer's arena.
      */
     class AuthContext : public Napi::ObjectWrap<AuthContext> {
     public:
@@ -37,8 +35,8 @@ namespace gradido {
         Napi::Value VerifyUserToken(const Napi::CallbackInfo& info);
         Napi::Value RenewUserToken(const Napi::CallbackInfo& info);
 
-        // the optional last argument nowSeconds, for tests, or the system clock
-        bool readNow(const Napi::CallbackInfo& info, size_t index, const char* where, int64_t& nowSeconds);
+        // seconds of the Date.now taken at load
+        bool readNow(Napi::Env env, const char* where, int64_t& nowSeconds);
         // reads the token at info[0] and verifies it; on false a value to return is in result
         bool verify(const Napi::CallbackInfo& info, const char* where, int64_t nowSeconds, jwt::Payload& payload, Napi::Value& result);
         arnm_memory_block issuer() { return {reinterpret_cast<uint8_t*>(mIssuer), mIssuerLength}; }

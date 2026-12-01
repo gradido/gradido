@@ -15,6 +15,9 @@ namespace gradido {
         Napi::FunctionReference ed25519KeyPair;
         Napi::FunctionReference x25519KeyPair;
         Napi::FunctionReference jwtSigner;
+        // JavaScript's Date.now, taken once at load: the clock of the AuthContext, which bun's
+        // setSystemTime moves as well
+        Napi::FunctionReference dateNow;
     };
 
 } // namespace gradido

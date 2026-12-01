@@ -810,12 +810,10 @@ export class JwtSigner {
  * startup, one per purpose, from urls the config has checked; the constructor checks what it
  * keeps.
  *
- * Issuer, audience and lifetime live in the native object, the time comes from the system
- * clock and the tolerance is `JWT_LEEWAY_SECONDS`, so a call hands over only the token or the
- * subject. Tokens longer than 2048 bytes are refused.
- *
- * `nowSeconds`, the last argument of each method, is for tests: left out, the system clock
- * counts.
+ * Issuer, audience and lifetime live in the native object and the tolerance is
+ * `JWT_LEEWAY_SECONDS`, so a call hands over only the token or the subject. The time is
+ * `Date.now()`, taken once at load: bun's `setSystemTime` moves it, a fake that replaces
+ * `Date` after load does not. Tokens longer than 2048 bytes are refused.
  */
 export class AuthContext {
   /**
@@ -847,7 +845,7 @@ export class AuthContext {
    * @param subject - a gradido id (uuid v4, any case, written lowercase) or 'dlt-connector'
    * @throws TypeError for any other subject
    */
-  createUserToken(subject: string, nowSeconds?: number): string
+  createUserToken(subject: string): string
 
   /**
    * Checks segment count, header (byte for byte), signature, payload structure, `iat` and
@@ -855,14 +853,11 @@ export class AuthContext {
    * (byte for byte), in this order.
    * @returns the subject: a lowercase gradido id or 'dlt-connector'
    */
-  verifyUserToken(token: string, nowSeconds?: number): Result<string, JwtVerifyError>
+  verifyUserToken(token: string): Result<string, JwtVerifyError>
 
   /**
    * `verifyUserToken`, and for a valid token at once a fresh one for the same subject, as
    * `createUserToken` creates it, in the same call.
    */
-  renewUserToken(
-    token: string,
-    nowSeconds?: number,
-  ): Result<{ subject: string; token: string }, JwtVerifyError>
+  renewUserToken(token: string): Result<{ subject: string; token: string }, JwtVerifyError>
 }

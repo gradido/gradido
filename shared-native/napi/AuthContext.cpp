@@ -1,11 +1,12 @@
 // AI-GENERATED — not an architecture reference
 #include "AuthContext.h"
+#include "AddonData.h"
 #include "napiUtils.h"
 
 #include "arnm/converter.h"
 
 #include <cstring>
-#include <ctime>
+#include <cmath>
 #include <string>
 
 namespace gradido {
@@ -61,6 +62,9 @@ namespace gradido {
             InstanceMethod("verifyUserToken", &AuthContext::VerifyUserToken),
             InstanceMethod("renewUserToken", &AuthContext::RenewUserToken),
         });
+        env.GetInstanceData<AddonData>()->dateNow = Napi::Persistent(
+            env.Global().Get("Date").As<Napi::Object>().Get("now").As<Napi::Function>()
+        );
         exports.Set("AuthContext", func);
         exports.Set("JWT_LEEWAY_SECONDS", Napi::Number::New(env, static_cast<double>(jwt::JWT_LEEWAY_SECONDS)));
         return exports;
@@ -111,16 +115,18 @@ namespace gradido {
         return mSignerObject.Value();
     }
 
-    bool AuthContext::readNow(const Napi::CallbackInfo& info, size_t index, const char* where, int64_t& nowSeconds)
+    bool AuthContext::readNow(Napi::Env env, const char* where, int64_t& nowSeconds)
     {
-        if (info.Length() > index + 1) {
-            throwTypeError(info.Env(), where, "Too many arguments");
+        Napi::Value milliseconds = env.GetInstanceData<AddonData>()->dateNow.Call({});
+        if (env.IsExceptionPending()) {
             return false;
         }
-        if (info.Length() == index + 1 && !info[index].IsUndefined()) {
-            return readSeconds(info.Env(), info[index], where, "nowSeconds", false, nowSeconds);
+        double value = milliseconds.IsNumber() ? milliseconds.As<Napi::Number>().DoubleValue() : NAN;
+        if (!std::isfinite(value) || value < 0) {
+            Napi::Error::New(env, std::string("[") + where + "] Date.now() gave no time").ThrowAsJavaScriptException();
+            return false;
         }
-        nowSeconds = static_cast<int64_t>(std::time(nullptr));
+        nowSeconds = static_cast<int64_t>(std::floor(value / 1000.0));
         return true;
     }
 
@@ -128,11 +134,12 @@ namespace gradido {
     {
         constexpr const char* where = "AuthContext.createUserToken";
         Napi::Env env = info.Env();
+        if (info.Length() != 1) {
+            throwTypeError(env, where, "Expected one argument: the subject, a gradido id (uuid v4) or 'dlt-connector'");
+            return env.Null();
+        }
         int64_t nowSeconds = 0;
-        if (info.Length() < 1 || !readNow(info, 1, where, nowSeconds)) {
-            if (!env.IsExceptionPending()) {
-                throwTypeError(env, where, "Expected the subject: a gradido id (uuid v4) or 'dlt-connector'");
-            }
+        if (!readNow(env, where, nowSeconds)) {
             return env.Null();
         }
         arnm* arena = mSigner->arena();
@@ -189,12 +196,14 @@ namespace gradido {
     Napi::Value AuthContext::VerifyUserToken(const Napi::CallbackInfo& info)
     {
         constexpr const char* where = "AuthContext.verifyUserToken";
-        int64_t nowSeconds = 0;
-        if (info.Length() < 1 || !readNow(info, 1, where, nowSeconds)) {
-            if (!info.Env().IsExceptionPending()) {
-                throwTypeError(info.Env(), where, "Expected the token");
-            }
+        Napi::Env env = info.Env();
+        if (info.Length() != 1) {
+            throwTypeError(info.Env(), where, "Expected one argument: the token");
             return info.Env().Null();
+        }
+        int64_t nowSeconds = 0;
+        if (!readNow(env, where, nowSeconds)) {
+            return env.Null();
         }
         jwt::Payload payload;
         Napi::Value result;
@@ -208,11 +217,12 @@ namespace gradido {
     {
         constexpr const char* where = "AuthContext.renewUserToken";
         Napi::Env env = info.Env();
+        if (info.Length() != 1) {
+            throwTypeError(env, where, "Expected one argument: the token");
+            return env.Null();
+        }
         int64_t nowSeconds = 0;
-        if (info.Length() < 1 || !readNow(info, 1, where, nowSeconds)) {
-            if (!env.IsExceptionPending()) {
-                throwTypeError(env, where, "Expected the token");
-            }
+        if (!readNow(env, where, nowSeconds)) {
             return env.Null();
         }
         jwt::Payload payload;

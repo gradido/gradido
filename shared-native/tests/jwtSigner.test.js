@@ -5,7 +5,11 @@ const { createHmac } = require('node:crypto')
 const { AuthContext, JWT_LEEWAY_SECONDS, JwtSigner } = require('../')
 
 const SECRET = 'secret123'
-const NOW = 1767268800
+// the AuthContext reads the system clock itself: the tests take the real time. Where a second
+// passing between this and the call would turn the answer, the limit is tested with MARGIN.
+const NOW = Math.floor(Date.now() / 1000)
+const MARGIN = 10
+const nowSeconds = () => Math.floor(Date.now() / 1000)
 const LEEWAY = JWT_LEEWAY_SECONDS
 const USER = '3d813cbb-47fb-42ba-91df-831e1593ac29'
 
@@ -43,7 +47,7 @@ for (const [type, alg, algorithm] of [
     })
 
     it('verifies its own token in an auth context', () => {
-      const result = context(signer).verifyUserToken(signer.createJwtToken(payload()), NOW)
+      const result = context(signer).verifyUserToken(signer.createJwtToken(payload()))
       assert.deepEqual(result, { success: true, value: USER })
     })
   })
@@ -140,28 +144,31 @@ describe('AuthContext.createUserToken', () => {
   const authContext = context(new JwtSigner(SECRET, 0))
 
   it('writes iss and aud of the context, the subject lowercase, iat now and exp after the duration', () => {
-    const [header, body, signature] = authContext
-      .createUserToken(USER.toUpperCase(), NOW)
-      .split('.')
-    assert.equal(
-      Buffer.from(body, 'base64url').toString(),
-      JSON.stringify({ iss: ISS, sub: USER, aud: AUD, exp: NOW + 600, iat: NOW }),
+    const before = nowSeconds()
+    const [header, body, signature] = authContext.createUserToken(USER.toUpperCase()).split('.')
+    const after = nowSeconds()
+    const claims = decode(body)
+    assert.deepEqual(Object.keys(claims), ['iss', 'sub', 'aud', 'exp', 'iat'])
+    assert.deepEqual(
+      { iss: claims.iss, sub: claims.sub, aud: claims.aud },
+      { iss: ISS, sub: USER, aud: AUD },
     )
+    assert.ok(claims.iat >= before && claims.iat <= after, `iat ${claims.iat}`)
+    assert.equal(claims.exp - claims.iat, 600)
     assert.equal(
       signature,
       createHmac('sha256', SECRET).update(`${header}.${body}`).digest('base64url'),
     )
   })
 
-  it('takes the system clock without nowSeconds', () => {
-    const before = Math.floor(Date.now() / 1000)
-    const { iat } = decode(authContext.createUserToken('dlt-connector').split('.')[1])
-    assert.ok(iat >= before && iat <= Math.floor(Date.now() / 1000) + 1)
+  it('takes exactly one argument', () => {
+    assert.throws(() => authContext.createUserToken(USER, 1), TypeError)
+    assert.throws(() => authContext.verifyUserToken('a.b.c', 1), TypeError)
   })
 
   it('throws for a subject that is neither uuid v4 nor dlt-connector', () => {
-    assert.throws(() => authContext.createUserToken('some-service', NOW), TypeError)
-    assert.throws(() => authContext.createUserToken(42, NOW), TypeError)
+    assert.throws(() => authContext.createUserToken('some-service'), TypeError)
+    assert.throws(() => authContext.createUserToken(42), TypeError)
   })
 })
 
@@ -169,8 +176,8 @@ describe('AuthContext.verifyUserToken', () => {
   const signer = new JwtSigner(SECRET, 0)
   const authContext = context(signer)
   const header = b64({ alg: 'HS256', typ: 'JWT' })
-  const verify = (token, now = NOW) => authContext.verifyUserToken(token, now)
-  const errorName = (token, now) => verify(token, now).error?.name
+  const verify = (token) => authContext.verifyUserToken(token)
+  const errorName = (token) => verify(token).error?.name
 
   it('refuses a wrong segment count', () => {
     for (const token of ['', 'abc', 'a.b', 'a.b.c.d', `${signRaw(header, b64(payload()))}.`]) {
@@ -240,14 +247,19 @@ describe('AuthContext.verifyUserToken', () => {
     assert.equal(verify(signRaw(header, b64(payload({ sub: USER.toUpperCase() })))).value, USER)
   })
 
+  // exact where the clock moving on keeps the answer, MARGIN where it would turn it
   it('takes iat and exp with the leeway', () => {
-    assert.equal(verify(signRaw(header, b64(payload({ iat: NOW + LEEWAY })))).success, true)
+    const now = nowSeconds()
+    assert.equal(verify(signRaw(header, b64(payload({ iat: now + LEEWAY })))).success, true)
     assert.equal(
-      errorName(signRaw(header, b64(payload({ iat: NOW + LEEWAY + 1 })))),
+      errorName(signRaw(header, b64(payload({ iat: now + LEEWAY + MARGIN })))),
       'INVALID_JWT_TOKEN',
     )
-    assert.equal(verify(signRaw(header, b64(payload({ exp: NOW - LEEWAY })))).success, true)
-    const expired = verify(signRaw(header, b64(payload({ exp: NOW - LEEWAY - 1 }))))
+    assert.equal(
+      verify(signRaw(header, b64(payload({ exp: now - LEEWAY + MARGIN })))).success,
+      true,
+    )
+    const expired = verify(signRaw(header, b64(payload({ exp: now - LEEWAY - 1 }))))
     assert.equal(expired.error.name, 'EXPIRED_JWT_TOKEN')
     assert.match(expired.error.message, /expired since/)
   })
@@ -288,15 +300,20 @@ describe('AuthContext.renewUserToken', () => {
   it('returns the subject and a token for it issued now, without jti', () => {
     const jti = 'b0a4a1f5-8f4e-4b0c-9a3e-2d5c6f7a8b9c'
     const old = signer.createJwtToken(payload({ iat: NOW, jti }))
-    const result = authContext.renewUserToken(old, NOW + 60)
-    assert.deepEqual(result, {
-      success: true,
-      value: { subject: USER, token: authContext.createUserToken(USER, NOW + 60) },
-    })
+    const before = nowSeconds()
+    const result = authContext.renewUserToken(old)
+    const after = nowSeconds()
+    assert.equal(result.success, true)
+    assert.equal(result.value.subject, USER)
+    const claims = decode(result.value.token.split('.')[1])
+    assert.equal(claims.sub, USER)
+    assert.equal(claims.jti, undefined)
+    assert.ok(claims.iat >= before && claims.iat <= after, `iat ${claims.iat}`)
+    assert.equal(claims.exp - claims.iat, 600)
   })
 
   it('issues nothing for a token of another audience', () => {
-    const result = authContext.renewUserToken(signer.createJwtToken(payload({ aud: ISS })), NOW)
+    const result = authContext.renewUserToken(signer.createJwtToken(payload({ aud: ISS })))
     assert.equal(result.error?.name, 'FOREIGN_ISSUER_OR_AUDIENCE')
   })
 
@@ -305,17 +322,16 @@ describe('AuthContext.renewUserToken', () => {
       issuer: 'i'.repeat(255),
       audience: 'a'.repeat(255),
     })
-    const token = big.createUserToken(USER, NOW)
+    const token = big.createUserToken(USER)
     assert.ok(token.length <= 2048, `token of ${token.length} bytes`)
-    const result = big.renewUserToken(token, NOW + 1)
-    assert.deepEqual(result, {
-      success: true,
-      value: { subject: USER, token: big.createUserToken(USER, NOW + 1) },
-    })
+    const result = big.renewUserToken(token)
+    assert.equal(result.success, true)
+    assert.equal(result.value.subject, USER)
+    assert.equal(big.verifyUserToken(result.value.token).value, USER)
   })
 
   it('issues nothing for an invalid token', () => {
-    const result = authContext.renewUserToken('a.b.c', NOW)
+    const result = authContext.renewUserToken('a.b.c')
     assert.equal(result.success, false)
     assert.equal(result.error.name, 'UNEXPECTED_FORMAT')
   })
