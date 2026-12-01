@@ -4,9 +4,10 @@ import { readonly, ref } from 'vue'
 
 /**
  * What the chat's beat brings of the moderation (`moderationWaiting`, "Meine Gruppen" MG3): how
- * many creations and how many support requests wait for the moderation in the member's own groups
- * -- the two numbers at "Admin" in the menu, the lines "n warten auf die Moderation" of the
- * admin's start page. 0 for whoever moderates nothing: the server answers them null.
+ * many creations and how many support requests are open in the member's own groups, waiting for
+ * the moderation or for the member -- the two numbers at "Admin" in the menu, the numbers at
+ * "Schöpfung" and "Support" in the admin's menu. 0 for whoever moderates nothing: the server
+ * answers them null.
  *
  * ⛔ No question of its own and no timer, as useContributionsInProgress: one field more in the
  * document of the chat's beat (useChatUpdates), which hands its answer here. Not in the store
@@ -17,10 +18,10 @@ import { readonly, ref } from 'vue'
 const creations = ref(0)
 const supportTickets = ref(0)
 
-/** Creations waiting for the moderation: the upper mark. 0 before the first answer. */
+/** Open creations: the upper mark. 0 before the first answer. */
 export const moderationCreationsWaiting = readonly(creations)
 
-/** Support requests waiting for the moderation: the lower mark. 0 before the first answer. */
+/** Open support requests: the lower mark. 0 before the first answer. */
 export const moderationSupportTicketsWaiting = readonly(supportTickets)
 
 /**

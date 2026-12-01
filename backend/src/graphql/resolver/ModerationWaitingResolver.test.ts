@@ -35,7 +35,8 @@ import { peterLustig } from '@/seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '@/seeds/users/raeuber-hotzenplotz'
 
 // The two numbers at "Admin" in the wallet's menu ("Meine Gruppen", MG3), through the schema:
-// that they are the start page's lines "n warten auf die Moderation", whose they are, and that
+// that they are what the start page counts open -- its two lines "warten auf die Moderation" and
+// "warten auf das Mitglied" together, the numbers of the admin's menu --, whose they are, and that
 // they never take the chat's answer down with them. Which counts run for which role, and that a
 // member costs no count, is the unit test's (ModerationWaitingResolver.unit.test.ts).
 
@@ -186,15 +187,17 @@ const waiting = async () => {
   return res.data.moderationWaiting
 }
 
-// the two lines "n warten auf die Moderation" of the start page, as its two documents answer
+// what the start page counts open, its two lines together, as its two documents answer
 const startPage = async () => {
   const creations: any = await query({ query: adminOpenCreationCounts })
   expect(creations.errors).toBeUndefined()
   const support: any = await query({ query: adminCountOpenSupportTickets })
   expect(support.errors).toBeUndefined()
+  const { waitingForModeration, waitingForMember } = creations.data
+  const { forModeration, forMember } = support.data.adminCountOpenSupportTickets
   return {
-    creations: creations.data.waitingForModeration.contributionCount,
-    supportTickets: support.data.adminCountOpenSupportTickets.forModeration,
+    creations: waitingForModeration.contributionCount + waitingForMember.contributionCount,
+    supportTickets: forModeration + forMember,
   }
 }
 
@@ -223,7 +226,8 @@ beforeAll(async () => {
   await moderate(raeuber, [], false)
 
   // waiting for the moderation: one in A, one in B, one in no group; beside them in A one with a
-  // question back and one on a resubmission still to come, which wait for nobody now
+  // question back, which counts as open too, and one on a resubmission still to come, which waits
+  // for nobody now
   await contribution(ContributionStatus.PENDING, groupA)
   await contribution(ContributionStatus.PENDING, groupB)
   await contribution(ContributionStatus.PENDING, null)
@@ -280,9 +284,9 @@ describe('moderationWaiting', () => {
     }
   })
 
-  it('counts for an administrator who chose nothing what waits for the moderation, nothing with a question back or a resubmission to come', async () => {
+  it('counts for an administrator who chose nothing what is open, with a question back, nothing on a resubmission to come', async () => {
     await loginAs('peter@lustig.de')
-    expect(await waiting()).toEqual({ creations: 3, supportTickets: 3 })
+    expect(await waiting()).toEqual({ creations: 4, supportTickets: 4 })
   })
 
   it('are the numbers of the start page, without a choice and with the choice "A and no group"', async () => {
@@ -290,7 +294,7 @@ describe('moderationWaiting', () => {
     expect(await waiting()).toEqual(await startPage())
     await choose(peter, { groupIds: [groupA], untagged: true })
     try {
-      expect(await waiting()).toEqual({ creations: 2, supportTickets: 2 })
+      expect(await waiting()).toEqual({ creations: 3, supportTickets: 3 })
       expect(await waiting()).toEqual(await startPage())
     } finally {
       await choose(peter, null)
@@ -306,7 +310,7 @@ describe('moderationWaiting', () => {
       { groupIds: [groupB], untagged: false },
     )
     try {
-      expect(await waiting()).toEqual({ creations: 2, supportTickets: 1 })
+      expect(await waiting()).toEqual({ creations: 3, supportTickets: 1 })
       expect(await waiting()).toEqual(await startPage())
     } finally {
       await choose(peter, null)
@@ -322,7 +326,7 @@ describe('moderationWaiting', () => {
       { groupIds: [groupA], untagged: true, off: true },
     )
     try {
-      expect(await waiting()).toEqual({ creations: 2, supportTickets: 0 })
+      expect(await waiting()).toEqual({ creations: 3, supportTickets: 0 })
       expect(await waiting()).toEqual(await startPage())
     } finally {
       await choose(peter, null)
@@ -333,7 +337,7 @@ describe('moderationWaiting', () => {
       { groupIds: [groupA], untagged: true },
     )
     try {
-      expect(await waiting()).toEqual({ creations: 0, supportTickets: 2 })
+      expect(await waiting()).toEqual({ creations: 0, supportTickets: 3 })
       expect(await waiting()).toEqual(await startPage())
     } finally {
       await choose(peter, null)
@@ -348,14 +352,14 @@ describe('moderationWaiting', () => {
 
   it('leaves the support null for a moderator without the tick, and counts the creations', async () => {
     await loginAs('raeuber@hotzenplotz.de')
-    expect(await waiting()).toEqual({ creations: 3, supportTickets: null })
+    expect(await waiting()).toEqual({ creations: 4, supportTickets: null })
   })
 
   it("rides in the chat's beat, and a count that fails takes nothing from the chat", async () => {
     await loginAs('peter@lustig.de')
     const answered: any = await query({ query: chatBeat })
     expect(answered.errors).toBeUndefined()
-    expect(answered.data.moderationWaiting).toEqual({ creations: 3, supportTickets: 3 })
+    expect(answered.data.moderationWaiting).toEqual({ creations: 4, supportTickets: 4 })
 
     ;(dbCountOpenSupportTicketsInScope as jest.Mock).mockRejectedValueOnce(
       Object.assign(new Error('the database is gone'), { code: 'ECONNRESET' }),

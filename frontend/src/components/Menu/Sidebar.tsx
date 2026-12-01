@@ -354,7 +354,7 @@ export const Sidebar = defineComponent({
                   activeClass='active-route'
                   onClick={() => emit('admin')}
                 >
-                  {/* What waits for the moderation in "Meine Gruppen" (MG3): on the corners of the
+                  {/* What is open in the moderation in "Meine Gruppen" (MG3): on the corners of the
                       symbol, in the form of the other marks and for the same reason -- the creations
                       above, the support requests below (Bernd, 22.11.2026). Each from 1 and each in
                       its own place: the place says what is counted. A screen reader hears the

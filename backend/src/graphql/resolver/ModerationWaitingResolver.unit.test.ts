@@ -31,7 +31,7 @@ jest.mock('database', () => ({
 jest.mock('core', () => ({ databaseErrorCode: mockDatabaseErrorCode }))
 jest.mock('log4js', () => ({ getLogger: () => ({ error: mockLogError }) }))
 jest.mock('./util/moderatorCreationGroupScope', () => ({
-  countContributionsWaitingForModeration: mockCountCreations,
+  countOpenContributions: mockCountCreations,
   describeModeratorCreationGroups: mockDescribe,
   handledSupportGroupsOfRole: mockHandledSupport,
 }))
@@ -101,9 +101,9 @@ describe('ModerationWaitingResolver', () => {
     ['a moderator who handles the support', SUPPORTING_MODERATOR],
     ['an administrator', ADMIN],
   ])(
-    "counts both for %s: of the support only what waits for the moderation, in the role's groups",
+    "counts both for %s: of the support what is open, waiting for the moderation or the member, in the role's groups",
     async (_, row) => {
-      expect(await waiting(row)).toEqual({ creations: 3, supportTickets: 2 })
+      expect(await waiting(row)).toEqual({ creations: 3, supportTickets: 7 })
       expect(mockCountCreations).toHaveBeenCalledWith(row)
       expect(mockDescribe).toHaveBeenCalledWith(row)
       expect(mockHandledSupport).toHaveBeenCalledWith(row)

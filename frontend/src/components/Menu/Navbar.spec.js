@@ -47,8 +47,8 @@ const i18n = createI18n({
     en: {
       'copied-to-clipboard': 'copied-to-clipboard',
       navigation: {
-        adminCreations: '{n} creation waits | {n} creations wait',
-        adminSupportTickets: '{n} request waits | {n} requests wait',
+        adminCreations: '{n} open creation | {n} open creations',
+        adminSupportTickets: '{n} open request | {n} open requests',
       },
     },
   },
@@ -717,12 +717,12 @@ describe('Navbar', () => {
     })
 
     /**
-     * What waits for the moderation ("Meine Gruppen" MG3), under the opener's lines: the creations
+     * What is open in the moderation ("Meine Gruppen" MG3), under the opener's lines: the creations
      * at the left, the support requests at the right (Bernd, 24.11.2026). The same two numbers as
      * at "Admin" in the menu behind it, through the real beat. Where they stand on the screen is
      * measured in the built wallet; here what is drawn, for whom, and what it says.
      */
-    describe('and what waits for the moderation', () => {
+    describe('and what is open in the moderation', () => {
       const beatBrings = async (moderationWaiting, unreadConversations = 0) => {
         startChatUpdates({
           query: vi.fn(async () => ({
@@ -762,10 +762,10 @@ describe('Navbar', () => {
           expect(mark.attributes('aria-hidden')).toBe('true')
         }
         // The mouse sees on each mark what it counts, as at "Admin".
-        expect(creations().attributes('title')).toBe('3 creations wait')
-        expect(requests().attributes('title')).toBe('2 requests wait')
+        expect(creations().attributes('title')).toBe('3 open creations')
+        expect(requests().attributes('title')).toBe('2 open requests')
         // The ear hears both, each with its full stop, after the word "menu".
-        expect(sentences()).toEqual(['3 creations wait.', '2 requests wait.'])
+        expect(sentences()).toEqual(['3 open creations.', '2 open requests.'])
         for (const name of [
           'navbar-moderation-creations-label',
           'navbar-moderation-support-label',
@@ -774,19 +774,19 @@ describe('Navbar', () => {
         }
       })
 
-      it('shows only what waits: each number in its own place', async () => {
+      it('shows only what is open: each number in its own place', async () => {
         await beatBrings({ creations: 0, supportTickets: 1 })
         wrapper = mountComponent({ role: 'MODERATOR' })
         expect(creations().exists()).toBe(false)
         expect(requests().text()).toBe('1')
-        expect(sentences()).toEqual(['1 request waits.'])
+        expect(sentences()).toEqual(['1 open request.'])
 
         stopChatUpdates()
         await beatBrings({ creations: 1, supportTickets: 0 })
         wrapper = mountComponent({ role: 'MODERATOR' })
         expect(creations().text()).toBe('1')
         expect(requests().exists()).toBe(false)
-        expect(sentences()).toEqual(['1 creation waits.'])
+        expect(sentences()).toEqual(['1 open creation.'])
       })
 
       it('says "99+" past 99, as the menu does', async () => {
@@ -796,7 +796,7 @@ describe('Navbar', () => {
         expect(creations().text()).toBe('99+')
         expect(requests().text()).toBe('99')
         // the sentence keeps the real number
-        expect(sentences()[0]).toBe('100 creations wait.')
+        expect(sentences()[0]).toBe('100 open creations.')
       })
 
       it('shows nothing while nothing waits', async () => {
