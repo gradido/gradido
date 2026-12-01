@@ -20,7 +20,13 @@ export const emailSchema = v.pipe(
   v.rfcEmail('Invalid email'),
 )
 export type Email = v.InferOutput<typeof emailSchema>
-export const urlSchema = v.pipe(v.string(), v.url('Invalid url'))
+// at most 255 bytes: communities.url is a varchar(255), and the native AuthContext (shared-native)
+// keeps issuer and audience in buffers of that size
+export const urlSchema = v.pipe(
+  v.string(),
+  v.url('Invalid url'),
+  v.maxBytes(255, 'Url longer than 255 bytes'),
+)
 
 export const uint32Schema = v.pipe(v.number(), v.gtValue(0), v.maxValue(4294967295))
 /**

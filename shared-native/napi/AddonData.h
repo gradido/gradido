@@ -14,6 +14,7 @@ namespace gradido {
         Napi::FunctionReference ledgerAnchor;
         Napi::FunctionReference ed25519KeyPair;
         Napi::FunctionReference x25519KeyPair;
+        Napi::FunctionReference jwtSigner;
     };
 
 } // namespace gradido

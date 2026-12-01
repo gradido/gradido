@@ -1,0 +1,241 @@
+// AI-GENERATED — not an architecture reference
+#include "AuthContext.h"
+#include "napiUtils.h"
+
+#include "arnm/converter.h"
+
+#include <cstring>
+#include <ctime>
+#include <string>
+
+namespace gradido {
+
+    namespace {
+        // what the subject is as string: 'dlt-connector' or the lowercase uuid
+        Napi::String subjectString(Napi::Env env, const jwt::Payload& payload)
+        {
+            if (payload.subIsDltConnector) {
+                return Napi::String::New(env, jwt::DLT_CONNECTOR_SUBJECT, jwt::DLT_CONNECTOR_SUBJECT_LENGTH);
+            }
+            char text[ARNM_UUID_STRING_LENGTH + 1];
+            arnm_uuid_to_string(text, payload.sub);
+            return Napi::String::New(env, text, ARNM_UUID_STRING_LENGTH);
+        }
+
+        // A url into a buffer of the object. Characters JSON would have to escape are refused: a
+        // url from the config has none, and without them the json of a token stays as long as
+        // its strings, which is what the scratch memory of the signer is sized for.
+        bool readUrl(Napi::Env env, Napi::Value value, const char* name, char* buffer, uint32_t& length)
+        {
+            if (!value.IsString()) {
+                throwTypeError(env, "AuthContext", std::string("Expected options.") + name + " to be a string");
+                return false;
+            }
+            size_t size = 0;
+            napi_get_value_string_utf8(env, value, nullptr, 0, &size);
+            if (size == 0 || size > AuthContext::MAX_URL_LENGTH) {
+                throwTypeError(env, "AuthContext", std::string("Expected options.") + name + " to be between 1 and 255 bytes");
+                return false;
+            }
+            napi_get_value_string_utf8(env, value, buffer, AuthContext::MAX_URL_LENGTH + 1, &size);
+            for (size_t i = 0; i < size; ++i) {
+                const unsigned char c = static_cast<unsigned char>(buffer[i]);
+                if (c < 0x20 || c == '"' || c == '\\') {
+                    throwTypeError(env, "AuthContext", std::string("Expected options.") + name + " without quotes, backslashes and control characters");
+                    return false;
+                }
+            }
+            length = static_cast<uint32_t>(size);
+            return true;
+        }
+    } // namespace
+
+    Napi::Object AuthContext::Init(Napi::Env env, Napi::Object exports)
+    {
+        Napi::Function func = DefineClass(env, "AuthContext", {
+            InstanceAccessor("issuer", &AuthContext::GetIssuer, nullptr),
+            InstanceAccessor("audience", &AuthContext::GetAudience, nullptr),
+            InstanceAccessor("durationSeconds", &AuthContext::GetDurationSeconds, nullptr),
+            InstanceAccessor("signer", &AuthContext::GetSigner, nullptr),
+            InstanceMethod("createUserToken", &AuthContext::CreateUserToken),
+            InstanceMethod("verifyUserToken", &AuthContext::VerifyUserToken),
+            InstanceMethod("renewUserToken", &AuthContext::RenewUserToken),
+        });
+        exports.Set("AuthContext", func);
+        exports.Set("JWT_LEEWAY_SECONDS", Napi::Number::New(env, static_cast<double>(jwt::JWT_LEEWAY_SECONDS)));
+        return exports;
+    }
+
+    AuthContext::AuthContext(const Napi::CallbackInfo& info)
+        : Napi::ObjectWrap<AuthContext>(info)
+    {
+        Napi::Env env = info.Env();
+        if (info.Length() != 1 || !info[0].IsObject()) {
+            throwTypeError(env, "AuthContext", "Expected one argument: options ({ issuer, audience, durationSeconds, signer })");
+            return;
+        }
+        Napi::Object options = info[0].As<Napi::Object>();
+        Napi::Value signer = options.Get("signer");
+        mSigner = JwtSigner::FromValue(env, signer);
+        if (!mSigner) {
+            throwTypeError(env, "AuthContext", "Expected options.signer to be a JwtSigner");
+            return;
+        }
+        if (!readUrl(env, options.Get("issuer"), "issuer", mIssuer, mIssuerLength)
+            || !readUrl(env, options.Get("audience"), "audience", mAudience, mAudienceLength)
+            || !readSeconds(env, options.Get("durationSeconds"), "AuthContext", "options.durationSeconds", true, mDurationSeconds)) {
+            mSigner = nullptr;
+            return;
+        }
+        // keeps the signer alive as long as this context
+        mSignerObject = Napi::Persistent(signer.As<Napi::Object>());
+    }
+
+    Napi::Value AuthContext::GetIssuer(const Napi::CallbackInfo& info)
+    {
+        return Napi::String::New(info.Env(), mIssuer, mIssuerLength);
+    }
+
+    Napi::Value AuthContext::GetAudience(const Napi::CallbackInfo& info)
+    {
+        return Napi::String::New(info.Env(), mAudience, mAudienceLength);
+    }
+
+    Napi::Value AuthContext::GetDurationSeconds(const Napi::CallbackInfo& info)
+    {
+        return Napi::Number::New(info.Env(), static_cast<double>(mDurationSeconds));
+    }
+
+    Napi::Value AuthContext::GetSigner(const Napi::CallbackInfo&)
+    {
+        return mSignerObject.Value();
+    }
+
+    bool AuthContext::readNow(const Napi::CallbackInfo& info, size_t index, const char* where, int64_t& nowSeconds)
+    {
+        if (info.Length() > index + 1) {
+            throwTypeError(info.Env(), where, "Too many arguments");
+            return false;
+        }
+        if (info.Length() == index + 1 && !info[index].IsUndefined()) {
+            return readSeconds(info.Env(), info[index], where, "nowSeconds", false, nowSeconds);
+        }
+        nowSeconds = static_cast<int64_t>(std::time(nullptr));
+        return true;
+    }
+
+    Napi::Value AuthContext::CreateUserToken(const Napi::CallbackInfo& info)
+    {
+        constexpr const char* where = "AuthContext.createUserToken";
+        Napi::Env env = info.Env();
+        int64_t nowSeconds = 0;
+        if (info.Length() < 1 || !readNow(info, 1, where, nowSeconds)) {
+            if (!env.IsExceptionPending()) {
+                throwTypeError(env, where, "Expected the subject: a gradido id (uuid v4) or 'dlt-connector'");
+            }
+            return env.Null();
+        }
+        arnm* arena = mSigner->arena();
+        arnm_reset(arena);
+        arnm_memory_block subject{};
+        if (!readUtf8(env, info[0], where, "subject", arena, ARNM_UUID_STRING_LENGTH, subject)) {
+            if (!env.IsExceptionPending()) {
+                throwTypeError(env, where, "Expected the subject to be a uuid v4 or 'dlt-connector'");
+            }
+            return env.Null();
+        }
+        jwt::Payload payload{};
+        if (subject.size == jwt::DLT_CONNECTOR_SUBJECT_LENGTH && memcmp(subject.data, jwt::DLT_CONNECTOR_SUBJECT, subject.size) == 0) {
+            payload.subIsDltConnector = true;
+        } else if (!jwt::parseUuidV4(payload.sub, reinterpret_cast<const char*>(subject.data), subject.size)) {
+            throwTypeError(env, where, "Expected the subject to be a uuid v4 or 'dlt-connector'");
+            return env.Null();
+        }
+        payload.iss = issuer();
+        payload.aud = audience();
+        payload.hasIat = true;
+        payload.iat = static_cast<uint64_t>(nowSeconds);
+        payload.exp = static_cast<uint64_t>(nowSeconds + mDurationSeconds);
+        Napi::Value token = mSigner->create(env, where, payload);
+        return token.IsEmpty() ? env.Null() : token;
+    }
+
+    bool AuthContext::verify(const Napi::CallbackInfo& info, const char* where, int64_t nowSeconds, jwt::Payload& payload, Napi::Value& result)
+    {
+        Napi::Env env = info.Env();
+        result = env.Null();
+        arnm* arena = mSigner->arena();
+        arnm_reset(arena);
+        arnm_memory_block token{};
+        if (!readUtf8(env, info[0], where, "token", arena, JwtSigner::MAX_TOKEN_LENGTH, token)) {
+            if (!env.IsExceptionPending()) {
+                result = failureResult(env, jwt::verifyErrorName(jwt::VerifyError::INVALID_JWT_TOKEN), "token longer than " + std::to_string(JwtSigner::MAX_TOKEN_LENGTH) + " bytes");
+            }
+            return false;
+        }
+        // room for the foreign issuer or audience message, which names four urls
+        char message[1024];
+        jwt::VerifyError error = mSigner->hmac().verify(
+            reinterpret_cast<const char*>(token.data), token.size, issuer(), audience(),
+            nowSeconds, jwt::JWT_LEEWAY_SECONDS, arena, payload, message, sizeof(message)
+        );
+        if (error != jwt::VerifyError::NONE) {
+            result = failureResult(env, jwt::verifyErrorName(error), message);
+            return false;
+        }
+        return true;
+    }
+
+    Napi::Value AuthContext::VerifyUserToken(const Napi::CallbackInfo& info)
+    {
+        constexpr const char* where = "AuthContext.verifyUserToken";
+        int64_t nowSeconds = 0;
+        if (info.Length() < 1 || !readNow(info, 1, where, nowSeconds)) {
+            if (!info.Env().IsExceptionPending()) {
+                throwTypeError(info.Env(), where, "Expected the token");
+            }
+            return info.Env().Null();
+        }
+        jwt::Payload payload;
+        Napi::Value result;
+        if (!verify(info, where, nowSeconds, payload, result)) {
+            return result;
+        }
+        return successResult(info.Env(), subjectString(info.Env(), payload));
+    }
+
+    Napi::Value AuthContext::RenewUserToken(const Napi::CallbackInfo& info)
+    {
+        constexpr const char* where = "AuthContext.renewUserToken";
+        Napi::Env env = info.Env();
+        int64_t nowSeconds = 0;
+        if (info.Length() < 1 || !readNow(info, 1, where, nowSeconds)) {
+            if (!env.IsExceptionPending()) {
+                throwTypeError(env, where, "Expected the token");
+            }
+            return env.Null();
+        }
+        jwt::Payload payload;
+        Napi::Value result;
+        if (!verify(info, where, nowSeconds, payload, result)) {
+            return result;
+        }
+        Napi::Object value = Napi::Object::New(env);
+        value.Set("subject", subjectString(env, payload));
+
+        // the same user, issued now; a jti names one token and is not carried over
+        payload.iss = issuer();
+        payload.aud = audience();
+        payload.hasIat = true;
+        payload.iat = static_cast<uint64_t>(nowSeconds);
+        payload.exp = static_cast<uint64_t>(nowSeconds + mDurationSeconds);
+        payload.hasJti = false;
+        Napi::Value token = mSigner->create(env, where, payload);
+        if (token.IsEmpty()) {
+            return env.Null();
+        }
+        value.Set("token", token);
+        return successResult(env, value);
+    }
+
+} // namespace gradido

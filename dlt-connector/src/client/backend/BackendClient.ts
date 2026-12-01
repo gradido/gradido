@@ -1,13 +1,6 @@
 import { GraphQLClient } from 'graphql-request'
 import { getLogger, Logger } from 'log4js'
-import {
-  AuthContext,
-  AuthSigningType,
-  authContextSchema,
-  createUserToken,
-  Duration,
-  JwtSigner,
-} from 'shared'
+import { AuthContext, AuthSigningType, Duration, JwtSigner } from 'shared'
 import * as v from 'valibot'
 import { CONFIG } from '../../config'
 import { LOG4JS_BASE_CATEGORY } from '../../config/const'
@@ -43,10 +36,10 @@ export class BackendClient {
     this.urlValue = `http://localhost:${CONFIG.BACKEND_PORT}/graphql`
     this.logger.addContext('url', this.urlValue)
     // the backend expects its own url with a trailing slash as audience (backend/src/auth/JWT.ts)
-    this.authContext = v.parse(authContextSchema, {
+    this.authContext = new AuthContext({
       issuer: CONFIG.COMMUNITY_URL,
       audience: ensureUrlEndsWithSlash(CONFIG.COMMUNITY_URL),
-      duration: Duration.minutes(10),
+      durationSeconds: Number(Duration.minutes(10).seconds),
       signer: new JwtSigner(CONFIG.JWT_SECRET, AuthSigningType.HMAC),
     })
 
@@ -140,7 +133,7 @@ export class BackendClient {
   }
 
   private createJWTToken(): string {
-    return createUserToken('dlt-connector', this.authContext)
+    return this.authContext.createUserToken('dlt-connector')
   }
 }
 
