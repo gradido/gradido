@@ -4,8 +4,6 @@ import { getLogger } from 'log4js'
 import {
   AuthContext,
   AuthSigningType,
-  authContextSchema,
-  createUserToken,
   DomainError,
   Duration,
   JwtSigner,
@@ -426,17 +424,18 @@ export async function verifyAuthToken(apiKey: string, token: string): Promise<st
 // built once at module load: an invalid COMMUNITY_URL stops the server at startup
 // own audience and HS512: signed with the same secret for the same member as the session token
 // (auth/JWT.ts), and neither must pass for the other
-const authContext: AuthContext = v.parse(authContextSchema, {
+const authContext = new AuthContext({
   issuer: CONFIG.COMMUNITY_URL,
   audience: `${ensureUrlEndsWithSlash(CONFIG.COMMUNITY_URL)}hook/gms/`,
-  duration: Duration.minutes(5),
+  durationSeconds: Number(Duration.minutes(5).seconds),
   signer: new JwtSigner(CONFIG.JWT_SECRET, AuthSigningType.HMAC512),
 })
 
 export function createGmsHandshakeJWTToken(gradidoID: Uuidv4): string {
-  return createUserToken(gradidoID, authContext)
+  return authContext.createUserToken(gradidoID)
 }
 
 export function verifyGmsHandshakeJWTToken(token: string): string | null {
-  return verifyUserToken(token, authContext)
+  const verified = verifyUserToken(token, authContext)
+  return verified.success ? verified.value : null
 }

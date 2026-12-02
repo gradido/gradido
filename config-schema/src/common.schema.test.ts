@@ -4,6 +4,7 @@ import * as v from 'valibot'
 import {
   browserUrls,
   COMMUNITY_URL,
+  communityUrlFits,
   DLT_ACTIVE,
   DLT_CONNECTOR_URL,
   decayStartTimeSchema,
@@ -17,6 +18,28 @@ describe('COMMUNITY_URL', () => {
   it('takes no trailing slash', () => {
     expect(accepts(COMMUNITY_URL, 'http://localhost')).toBe(true)
     expect(accepts(COMMUNITY_URL, 'http://localhost/')).toBe(false)
+  })
+
+  it('takes at most 255 bytes', () => {
+    const url = (bytes: number) => `https://${'a'.repeat(bytes - 'https://'.length)}`
+    expect(accepts(COMMUNITY_URL, url(255))).toBe(true)
+    expect(accepts(COMMUNITY_URL, url(256))).toBe(false)
+  })
+})
+
+describe('communityUrlFits', () => {
+  const schema = v.pipe(v.object({ COMMUNITY_URL: v.string() }), communityUrlFits())
+  it('checks a COMMUNITY_URL put together from protocol and host', () => {
+    const url = (bytes: number) => `https://${'a'.repeat(bytes - 'https://'.length)}`
+    expect(accepts(schema, { COMMUNITY_URL: url(255) })).toBe(true)
+    expect(accepts(schema, { COMMUNITY_URL: url(256) })).toBe(false)
+  })
+
+  it('takes the localhost default and refuses a host that makes no URL', () => {
+    expect(accepts(schema, { COMMUNITY_URL: 'http://localhost' })).toBe(true)
+    expect(accepts(schema, { COMMUNITY_URL: 'https://gradido.net' })).toBe(true)
+    expect(accepts(schema, { COMMUNITY_URL: 'http://foo bar' })).toBe(false)
+    expect(accepts(schema, { COMMUNITY_URL: 'http://gradido.net/' })).toBe(false)
   })
 })
 

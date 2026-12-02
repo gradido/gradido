@@ -1,8 +1,6 @@
 import * as v from 'valibot'
 import { positiveIntegerSchema, urlSchema, uuidv4Schema } from '../schema/base.schema'
-import { durationSchema } from '../schema/node.schema'
 import { getPrivateKeyObjekt, getPublicKeyObject } from './JWT'
-import { JwtSigner } from './JwtSigner'
 
 export const privateJwtKeySchema = v.pipe(
   v.string(),
@@ -117,24 +115,3 @@ export const jwtPayloadSchema = v.object({
 
 export type JwtPayloadInput = v.InferInput<typeof jwtPayloadSchema>
 export type JwtPayload = v.InferOutput<typeof jwtPayloadSchema>
-
-/**
- * What a server needs to create and verify its own tokens of one purpose.
- * Meant to be built once at startup from the config, one per purpose, and then passed to
- * `createUserToken` / `verifyUserToken`.
- *
- * - `issuer`: public base url of the community server, written as `iss` and expected on verification
- * - `audience`: url of the part of the server that evaluates the token, written as `aud` and
- *   expected on verification. Give every purpose its own, it is what keeps their tokens apart
- * - `duration`: lifetime of a created token
- * - `signer`: it carries secret and signing type
- */
-export const authContextSchema = v.object({
-  issuer: urlSchema,
-  audience: urlSchema,
-  duration: durationSchema,
-  signer: v.instance(JwtSigner),
-})
-
-export type AuthContextInput = v.InferInput<typeof authContextSchema>
-export type AuthContext = v.InferOutput<typeof authContextSchema>

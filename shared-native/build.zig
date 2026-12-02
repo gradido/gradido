@@ -50,6 +50,7 @@ pub fn build(b: *std.Build) !void {
     // monotonic timer, the duration and hex/uuid conversions. It is a package of its
     // own, and the napi layer includes its headers directly.
     const arnm = addon.dependency("arnm", .{});
+    const magic_enum = b.dependency("magic_enum", .{});
 
     // Fetched by zig and checked against the hash pinned in build.zig.zon. Null on a target
     // its release has no prebuild for: the module still builds and reencodeImage throws.
@@ -69,6 +70,7 @@ pub fn build(b: *std.Build) !void {
         // so a consumer of its public headers needs third_party/ on the search path as well.
         compile.addIncludePath(core.path("third_party"));
         compile.addIncludePath(arnm.path("include"));
+        compile.addIncludePath(magic_enum.path("include"));
         // napi/ includes the Node-API free half as "crypto/Ed25519Keys.h" and so on
         compile.addIncludePath(b.path("src"));
 
