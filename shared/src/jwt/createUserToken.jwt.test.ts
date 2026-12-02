@@ -42,7 +42,7 @@ describe('AuthContext.createUserToken', () => {
     })
   })
 
-  it('is issued now, by the system clock', () => {
+  it('is issued now, by Date.now()', () => {
     const before = Math.floor(Date.now() / 1000)
     const [, payload] = testAuthContext().createUserToken(TEST_GRADIDO_ID).split('.')
     const after = Math.floor(Date.now() / 1000)

@@ -5,7 +5,7 @@ const { createHmac } = require('node:crypto')
 const { AuthContext, JWT_LEEWAY_SECONDS, JwtSigner } = require('../')
 
 const SECRET = 'secret123'
-// the AuthContext reads the system clock itself: the tests take the real time. Where a second
+// the AuthContext calls the Date.now it captured at load: the tests take the real time. Where a second
 // passing between this and the call would turn the answer, the limit is tested with MARGIN.
 const NOW = Math.floor(Date.now() / 1000)
 const MARGIN = 10

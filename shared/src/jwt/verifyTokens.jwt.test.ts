@@ -23,7 +23,7 @@ const refused = (type: AuthenticationFailed['type']) => ({
   error: expect.objectContaining({ type }),
 })
 
-// the native AuthContext reads the system clock: margins of a few seconds keep these tests from
+// the native AuthContext reads Date.now() itself: margins of a few seconds keep these tests from
 // depending on the second they run in; second-exact limits are tested in shared-native
 const MARGIN = 10
 

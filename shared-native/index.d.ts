@@ -815,7 +815,8 @@ export class JwtSigner {
  * `JWT_LEEWAY_SECONDS`, so a call hands over only the token or the subject. The time comes from
  * the original `Date.now` function: its reference is captured when the addon loads and called
  * on every `createUserToken`, `verifyUserToken` and `renewUserToken`. Bun's `setSystemTime`
- * moves its clock; a later replacement of the global `Date` (jest's fake timers) is ignored.
+ * moves its clock. A later replacement of the global `Date` is ignored, and jest's fake timers
+ * do not reach it at all, set before the addon loads or after.
  * Tokens longer than 2048 bytes are refused.
  */
 export class AuthContext {

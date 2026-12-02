@@ -15,7 +15,8 @@ namespace gradido {
      * Issuer and audience are kept as utf8 in the object itself and the leeway is
      * jwt::JWT_LEEWAY_SECONDS, so a call takes only the token or the subject across the Node-API
      * boundary. The time comes from the original Date.now function, captured at load and called
-     * on every create, verify and renew; a later replacement of the global Date is not seen.
+     * on every create, verify and renew; a later replacement of the global Date is not seen,
+     * jest's fake timers never are.
      * Signing and verifying work in the signer's arena.
      */
     class AuthContext : public Napi::ObjectWrap<AuthContext> {

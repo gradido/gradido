@@ -6,6 +6,7 @@ import {
   COMMUNITY_URL,
   communityDescriptionSchema,
   communityNameSchema,
+  communityUrlFits,
   communityUrlOf,
   configRule,
   DLT_ACTIVE,
@@ -313,6 +314,8 @@ export const schema = v.pipe(
       HUMHUB_API_URL: env.HUMHUB_API_URL ?? `${COMMUNITY_URL}/community/`,
     }
   }),
+  // the JWT AuthContexts (auth/JWT.ts, apis/gms/GmsClient.ts) are built from it
+  communityUrlFits(),
   requiredWhen('HUMHUB_JWT_KEY', 'HUMHUB_ACTIVE'),
   requiredWhen('ANTHROPIC_API_KEY', 'ANTHROPIC_ACTIVE'),
   // 0 lets the e2e tests ask for a password reset right after the registration mail; in
