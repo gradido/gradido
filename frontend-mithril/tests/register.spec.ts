@@ -245,6 +245,20 @@ test('sends no code that no link has', async ({ page, graphql }, info) => {
   })
 })
 
+// the server would register without the code: the member told they are vouched for, and are not
+test('refuses an address with a guarantor code beside a project or a link', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet shows the registration')
+  for (const address of [
+    `register?guarantor=${guarantorCode()}&project=garden`,
+    `register/0123456789abcdef0123c0de?guarantor=${guarantorCode()}`,
+  ]) {
+    await page.goto(address)
+    await expect(page).toHaveURL(/\/login$/)
+  }
+})
+
 test('registers for no project the server does not know', async ({ page, graphql }) => {
   graphql.answer({ projectBrandingBanner: new Failure('no such project'), createUser: true })
   await page.goto('register?project=nothing')

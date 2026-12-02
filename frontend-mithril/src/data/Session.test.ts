@@ -131,13 +131,6 @@ describe('the session', () => {
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
     expect(location.assign).toHaveBeenCalledWith('/login')
   })
-
-  it('logout opens the page it is told to instead', async () => {
-    signIn()
-    await session.logout('/redeem/abc')
-    expect(session.token).toBeUndefined()
-    expect(location.assign).toHaveBeenCalledWith('/redeem/abc')
-  })
 })
 
 describe('signInWithKeptToken', () => {
@@ -172,6 +165,17 @@ describe('loginFromAdmin', () => {
     answering(BIBI)
     await session.loginFromAdmin({})
     expect(session.state.member?.gradidoID).toBe(BIBI)
+  })
+
+  // from another origin: the token kept here is of an earlier session, nobody the admin meant
+  it('puts the kept token away, unasked, where the one handed over cannot be read', async () => {
+    session.updateToken(tokenOf(BOB))
+    await session.loginFromAdmin({ token: 'no-dots' })
+    expect(request).not.toHaveBeenCalled()
+    expect(session.token).toBeUndefined()
+    expect(session.state.member).toBeNull()
+    // loaded anew at the page asked for: one for members asks for the sign-in there
+    expect(location.assign).toHaveBeenCalledWith('/overview')
   })
 
   it("signs in nobody where another tab put another member's token meanwhile", async () => {

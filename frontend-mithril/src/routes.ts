@@ -23,7 +23,7 @@ import { FORGOT_PASSWORD_LINK } from './data/const'
 import { queryOptIn } from './graphql/account'
 import { ForgotPassword } from './pages/ForgotPassword'
 import { Login, LoginAttrs } from './pages/Login'
-import { Register } from './pages/Register'
+import { Register, RegisterAttrs } from './pages/Register'
 import { RegisterCommunity } from './pages/RegisterCommunity'
 import { ResetPassword, ResetPasswordAttrs } from './pages/ResetPassword'
 
@@ -58,6 +58,21 @@ async function projectBanner({ project }: { project?: unknown }) {
   if (v.is(projectAliasSchema, project) && project) {
     await projectBranding.ensureLoaded(undefined, { project })
   }
+}
+
+const registerResolver: m.RouteResolver<RegisterAttrs> = {
+  /**
+   * A guarantor code vouches alone: with a project or a link's code the server registers without
+   * it (registerUser.context.ts). No address of ours carries both; such an address is refused --
+   * Mithril leads on to the start.
+   */
+  onmatch: async (attrs: { guarantor?: unknown; project?: unknown; code?: unknown }) => {
+    if (attrs.guarantor && (attrs.project || attrs.code)) {
+      throw new Error('a guarantor code comes alone, without a project or a link')
+    }
+    await projectBanner(attrs)
+  },
+  render: (vnode) => m(AuthLayout, m(Register, vnode.attrs)),
 }
 
 async function validateOptInCode(attrs: ResetPasswordAttrs) {
@@ -142,14 +157,8 @@ export const routes: m.RouteDefs = {
   '/': { onmatch: () => redirect('/login') },
   '/login': loginResolver,
   '/login/:code': loginResolver,
-  '/register': {
-    onmatch: projectBanner,
-    render: (vnode) => m(AuthLayout, m(Register, vnode.attrs)),
-  },
-  '/register/:code': {
-    onmatch: projectBanner,
-    render: (vnode) => m(AuthLayout, m(Register, vnode.attrs)),
-  },
+  '/register': registerResolver,
+  '/register/:code': registerResolver,
   '/register-community': {
     onmatch: projectBanner,
     render: () => m(AuthLayout, m(RegisterCommunity)),

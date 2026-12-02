@@ -41,6 +41,35 @@ test('shows no balance over the other pages', async ({ page, graphql }) => {
   await expect(page.locator('.wallet-amount')).toHaveCount(0)
 })
 
+// a second answer, overtaking the first, would leave the session with the value clicked before
+test('switches an amount once at a time, and stays on its page', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet sends both clicks')
+  let release: (() => void) | undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  graphql.answer({
+    updateUserInfos: async () => {
+      await held
+      return true
+    },
+  })
+  await enterWallet(page, graphql, 'transactions')
+  // the GDT card is a link to its page: twice within one frame, before the redraw that locks
+  await page
+    .getByTestId('toggle-hide-amount-gdt')
+    .evaluate((button: HTMLElement) => [button.click(), button.click()])
+  await expect.poll(() => graphql.sentFor('updateUserInfos').length).toBe(1)
+  release?.()
+  await expect(page.getByTestId('toggle-hide-amount-gdt')).toHaveAttribute('aria-pressed', 'true')
+  await page.waitForTimeout(300)
+  expect(graphql.sentFor('updateUserInfos')).toHaveLength(1)
+  await expect(page).toHaveURL(/\/transactions$/)
+})
+
 test('hides an amount, for the next visit too, and shows it again', async ({
   page,
   graphql,

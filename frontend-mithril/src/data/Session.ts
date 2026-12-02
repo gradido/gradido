@@ -176,12 +176,6 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * goes on there after it, as any link into the wallet does.
    */
   async loginFromAdmin({ token }: { token?: string }) {
-    if (!isAdminShareOrigin && token) {
-      this.updateToken(token)
-    }
-    // Else the page asked for decides: one for members asks for the sign-in (routes.ts,
-    // `authGuard`) and goes on there after it.
-    await this.signInWithKeptToken()
     // Without a token as well: the page's own guard asks for the sign-in.
     // From the address itself, not Mithril's `redirect`: Mithril decodes a query twice, and the
     // page to go on to has a query of its own (`%2520` came back as a space, no own path).
@@ -190,7 +184,19 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       ownPathSchema,
       new URLSearchParams(location.search).get('redirect'),
     )
-    m.route.set(redirectParseResult.success ? redirectParseResult.output : '/overview', null, {
+    const redirect = redirectParseResult.success ? redirectParseResult.output : '/overview'
+    // A token handed over that cannot be read: the one kept on this device is nobody the admin
+    // meant, so it is put away rather than asked about. The page asked for still opens, and
+    // one for members asks for the sign-in and goes on there after it.
+    if (!isAdminShareOrigin && token && !this.updateToken(token)) {
+      this.revoke(redirect)
+      return
+    }
+    // Else the page asked for decides: one for members asks for the sign-in (routes.ts,
+    // `authGuard`) and goes on there after it.
+    await this.signInWithKeptToken()
+
+    m.route.set(redirect, null, {
       replace: true,
     })
   }
@@ -222,7 +228,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * nobody signed in with is put away; after a sign-in there is none.
    * Send logout request to backend, for logout event
    */
-  async logout(leaveTo = '/login') {
+  async logout() {
     const asking = this.holder()
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
     if (this.isLoggedIn()) {
@@ -232,13 +238,12 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     // somebody else signed in meanwhile, in another tab: their session stays (and this tab
     // reloads for it, AuthTokenStore)
     if (asking.sameMember()) {
-      this.revoke(leaveTo)
+      this.revoke()
     }
   }
 
   revoke(leaveTo = '/login') {
-    const { language, preLoginLanguage } = this.state
-    this.set(v.parse(sessionStateSchema, { language, preLoginLanguage }))
+    this.set(v.parse(sessionStateSchema, { ...this.state, member: null }))
     this.#authToken.set(null, true)
     location.assign(leaveTo)
   }

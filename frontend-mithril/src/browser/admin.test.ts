@@ -56,11 +56,12 @@ describe('the admin interface on another origin', () => {
     )
   })
 
+  // the token goes along to the admin interface: put away here, the server is not asked
   it('is gone to, signed out here', async () => {
     moderatorFrom('/creation-confirm')
     toAdmin()
     await new Promise((resolve) => setTimeout(resolve))
-    expect(request).toHaveBeenCalledTimes(1)
+    expect(request).not.toHaveBeenCalled()
     expect(location.assign).toHaveBeenCalledWith(
       `https://admin.example/admin/authenticate?token=${tokenOf(BIBI)}&redirect=%2Fcreation-confirm`,
     )

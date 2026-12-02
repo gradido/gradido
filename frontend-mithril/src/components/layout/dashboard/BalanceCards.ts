@@ -1,5 +1,6 @@
 import CONFIG from '@frontend/config'
 import m from 'mithril'
+import { BusyButton } from '@/components/ui/BusyButton'
 import { icon } from '@/components/ui/icon'
 import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { toastError } from '@/components/ui/Toasts'
@@ -90,9 +91,13 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
           ),
           m(
             '.col-3.border-start.border-dark',
+            // one switch at a time: a second answer, overtaking the first, would leave the
+            // session with the value clicked before
             m(
-              'button.transparent-button',
+              BusyButton,
               {
+                // the eye alone, without what `.btn` gives a button of words
+                baseClass: 'transparent-button',
                 'aria-label': t('settings.hide-amount', {
                   currency,
                 }),
@@ -100,10 +105,10 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
                 'data-test':
                   currency === 'GDD' ? 'toggle-hide-amount-gdd' : 'toggle-hide-amount-gdt',
                 // inside the card's link: the switch is not a way to the page
-                onclick: (event: Event) => {
+                onclick: (event: MouseEvent) => {
                   event.preventDefault()
                   event.stopPropagation()
-                  this.#toggle(field, !hidden)
+                  return this.#toggle(field, !hidden)
                 },
               },
               icon(hidden ? eyeSlash : eye, {

@@ -73,6 +73,6 @@ export function toAdmin() {
   if (isAdminShareOrigin) {
     location.assign(address)
   } else {
-    session.logout(address)
+    session.revoke(address)
   }
 }

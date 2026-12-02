@@ -181,15 +181,14 @@ describe('request', () => {
       )
     })
 
-    // the way back to the admin interface signs out on its way there
     it('leaves the end to the sign-out where its own question finds the certificate revoked', async () => {
       signIn(BIBI)
-      const signingOut = session.logout('/admin')
+      const signingOut = session.logout()
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] })
       await signingOut
       expect(session.token).toBeUndefined()
       expect(session.state.member).toBeNull()
-      expect(location.assign.mock.calls).toEqual([['/admin']])
+      expect(location.assign.mock.calls).toEqual([['/login']])
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()
     })
 
