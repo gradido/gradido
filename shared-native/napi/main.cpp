@@ -9,6 +9,7 @@
 #include "image.h"
 #include "JwtSigner.h"
 #include "LedgerAnchor.h"
+#include "mysql.h"
 #include "types.h"
 #include "utils.h"
 #include "X25519KeyPair.h"
@@ -50,6 +51,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("grdtTransactionToString", Napi::Function::New(env, gradido::types::GrdtTransactionToString));
     exports.Set("probeImage", Napi::Function::New(env, gradido::image::Probe));
     exports.Set("reencodeImage", Napi::Function::New(env, gradido::image::Reencode));
+    exports.Set("mysqlServerVersion", Napi::Function::New(env, gradido::mysql::ServerVersion));
+    exports.Set("hasNativeMysql", Napi::Boolean::New(env, gradido::mysql::AVAILABLE));
 
     // classes
     // before the classes' Init: they keep their constructors in it

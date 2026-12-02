@@ -60,6 +60,19 @@ pub fn build(b: *std.Build) !void {
         null;
     const os_tag = addon.target.result.os.tag;
 
+    // Trilogy, GitHub's MySQL client in C, from its release archive, for the MySQL/MariaDB access
+    // in napi/mysql.cpp. Its OpenSSL API (TLS, the password scrambles, RSA for caching_sha2) comes
+    // from LibreSSL, linked statically: Node carries an OpenSSL of its own and Bun a BoringSSL,
+    // and neither exports a complete one on every platform.
+    //
+    // Not on Windows: Trilogy's socket layer is POSIX only. There hasNativeMysql is false and the
+    // caller takes its TypeScript path.
+    const trilogy = if (os_tag != .windows) b.dependency("trilogy", .{}) else null;
+    const libressl = if (trilogy != null)
+        b.dependency("libressl", .{ .target = addon.target, .optimize = addon.optimize })
+    else
+        null;
+
     for (addon.compiles) |compile| {
         compile.linkLibrary(core.artifact("gradido_blockchain_core"));
         if (sodium) |dep| {
@@ -73,6 +86,26 @@ pub fn build(b: *std.Build) !void {
         compile.addIncludePath(magic_enum.path("include"));
         // napi/ includes the Node-API free half as "crypto/Ed25519Keys.h" and so on
         compile.addIncludePath(b.path("src"));
+
+        if (trilogy) |dep| {
+            compile.addIncludePath(dep.path("inc"));
+            compile.linkLibrary(libressl.?.artifact("ssl"));
+            compile.linkLibrary(libressl.?.artifact("crypto"));
+            compile.addCSourceFiles(.{
+                .root = dep.path("src"),
+                .files = &.{
+                    "blocking.c", "buffer.c", "builder.c",               "charset.c",
+                    "client.c",   "error.c",  "packet_parser.c",         "protocol.c",
+                    "reader.c",   "socket.c", "vendor/curl_hostcheck.c", "vendor/openssl_hostname_validation.c",
+                },
+                .flags = &.{ "-std=gnu99", "-Wno-unused-parameter" },
+            });
+            compile.root_module.addCMacro("HAVE_TRILOGY", "1");
+            // ELF only: Mach-O binds the addon's calls within the addon anyway
+            if (addon.target.result.ofmt == .elf) {
+                compile.setVersionScript(b.path("napi/exports.map"));
+            }
+        }
 
         // What the object needs beside itself (NATIVE_LIBS.txt in the archive) is libc and an
         // unwinder, both linked already, on macOS iconv, and on Windows, where the archive holds

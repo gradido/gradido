@@ -865,3 +865,28 @@ export class AuthContext {
    */
   renewUserToken(token: string): Result<{ subject: string; token: string }, JwtVerifyError>
 }
+
+/**
+ * napi/mysql.cpp: MySQL/MariaDB over Trilogy and a statically linked LibreSSL.
+ *
+ * False on Windows, where the addon is built without Trilogy (its socket layer is POSIX only):
+ * callers take their TypeScript path there.
+ */
+export const hasNativeMysql: boolean
+
+/**
+ * Connects, runs `SELECT VERSION()` and disconnects: a check that the native driver reaches the
+ * server, with TLS if asked for (the certificate is not verified). Blocks the calling thread.
+ * @returns the server's version string
+ * @throws Error with `code` TRILOGY_* (TRILOGY_ERR: the server refused, its message follows;
+ *   TRILOGY_SYSERR: the network, errno follows; TRILOGY_DNS_ERR; TRILOGY_OPENSSL_ERR: TLS), and
+ *   where `hasNativeMysql` is false always
+ */
+export function mysqlServerVersion(options: {
+  host: string
+  port: number
+  user: string
+  password?: string
+  database?: string
+  tls?: boolean
+}): string
