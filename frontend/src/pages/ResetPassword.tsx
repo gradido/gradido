@@ -31,9 +31,10 @@ export const ResetPassword = defineComponent({
     // `/checkEmail/:optin/:code?`, and that `code` IS the redeem code. It has to travel on to
     // `/login/:code?`, because the login page redeems it right after signing in. The collision
     // PR #3798 repaired has nothing to do with this page. Pinned by `ResetPassword.spec.js`.
-    // A link of another community names its community in the mail's address as well
-    // (`/checkEmail/:optin/:code?/:codeCommunityUuid?`); from here on it travels as the query the
-    // redeem page reads.
+    // A link of another community names its community in the mail's address as well: in the
+    // query (`?codeCommunityUuid=`), which goes on to the login page as it is, or in older mails
+    // as a path part (`/checkEmail/:optin/:code?/:codeCommunityUuid?`), from here on the query
+    // the redeem page reads.
     const { codeCommunityUuid } = useRoute().params
     const linkTo: RouteLocationRaw = routeWithParamsAndQuery(
       'Login',

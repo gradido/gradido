@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 import { createCipheriv, createDecipheriv, createHmac } from 'node:crypto'
-import * as v from 'valibot'
+import { GUARANTOR_CODE_SHAPE } from 'shared'
 import { CONFIG } from '@/config'
 import { CodeType } from './CodeType.enum'
 
@@ -50,8 +50,6 @@ export const GUARANTOR_CODE_VALID_MINUTES = 10
  * per cafe: two members at one table can vouch for twice as many between them.
  */
 export const GUARANTOR_LIMIT = 10
-
-const GUARANTOR_CODE_SHAPE = /^(\d+)\.([A-Za-z0-9_-]{22})$/
 
 /** A little room for clocks that differ between the server that minted and the one checking. */
 const CLOCK_SKEW_SECONDS = 60
@@ -153,5 +151,3 @@ export const verifyGuarantorCode = (
   }
   return Number(userId)
 }
-
-export const guarantorCodeSchema = v.pipe(v.string(), v.regex(GUARANTOR_CODE_SHAPE))

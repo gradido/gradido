@@ -1882,5 +1882,9 @@
   "via_card": "über eine Karte",
   "via_greeting": "über einen Gruß",
   "via_link": "über einen Link",
+  "wait": {
+    "failed": "Das konnte gerade nicht geladen werden.",
+    "retry": "Nochmal versuchen"
+  },
   "welcome": "Willkommen in der Gemeinschaft"
 }

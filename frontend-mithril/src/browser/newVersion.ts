@@ -1,13 +1,15 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
+import * as v from 'valibot'
 import { appOutdated } from '@/store/appOutdated'
+import { TabStore, TabStoreResult } from '@/store/TabStore'
 import { repeatWhileVisible } from './timer'
 
 // A deploy while the wallet is open leaves it running the bundle it started with. Two cures:
 // a page whose chunk the deploy removed is loaded anew, and the server is asked now and then
 // whether it serves another build, which raises the bar that offers the reload.
 
-const RELOADED_AT_KEY = 'stale-chunk-reloaded-at'
+const reloadedAt = new TabStore('stale-chunk-reloaded-at', v.number())
 
 /**
  * Loads the wallet anew where a page's chunk is gone from the server: index.html is never
@@ -17,14 +19,11 @@ const RELOADED_AT_KEY = 'stale-chunk-reloaded-at'
 export function reloadOnStaleChunk() {
   window.addEventListener('vite:preloadError', (event) => {
     const now = Date.now()
-    try {
-      const reloadedAt = Number(sessionStorage.getItem(RELOADED_AT_KEY)) || 0
-      if (Math.abs(now - reloadedAt) < 60_000) {
-        return
-      }
-      sessionStorage.setItem(RELOADED_AT_KEY, String(now))
-    } catch {
-      // no stamp can be kept: without it nothing would stop the next reload
+    if (Math.abs(now - (reloadedAt.state ?? 0)) < 60_000) {
+      return
+    }
+    // no stamp can be kept: without it nothing would stop the next reload
+    if (reloadedAt.set(now) !== TabStoreResult.succeed) {
       return
     }
     // the error is answered here, it need not reach the console

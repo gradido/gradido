@@ -6,7 +6,10 @@ import { BIBI, BOB, member } from '../../test/member'
 
 const { DeviceStoreBasicType } = await import('./DeviceStore')
 const { MemberStore } = await import('./MemberStore')
-const { login, session } = await import('./Session')
+const { session } = await import('../data/Session')
+// the store reads the member signed in, nothing else of the session
+const login = (signedIn: ReturnType<typeof member>) =>
+  session.set({ ...session.state, member: signedIn })
 
 const windowLarge = new MemberStore(
   'chat-window-large',
@@ -22,7 +25,6 @@ const windowLarge = new MemberStore(
 
 beforeEach(() => {
   localStorage.clear()
-  session.set(undefined, false)
 })
 
 describe('MemberStore', () => {

@@ -1882,5 +1882,9 @@
   "via_card": "via een kaart",
   "via_greeting": "via een groetje",
   "via_link": "via een link",
+  "wait": {
+    "failed": "Dit kon nu niet worden geladen.",
+    "retry": "Opnieuw proberen"
+  },
   "welcome": "Welkom in de gemeenschap"
 }

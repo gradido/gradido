@@ -13,7 +13,6 @@ export const memberSchema = v.object({
   role: v.nullable(v.string()),
   createdAt: v.string(),
   emailChecked: v.boolean(),
-  emailContact: v.nullable(v.object({ email: v.string() })),
   klickTipp: v.nullable(v.object({ newsletterState: v.boolean() })),
   avatar: v.nullable(v.string()),
   avatarVisibleToMembers: v.nullable(v.boolean()),
@@ -30,3 +29,6 @@ export const memberSchema = v.object({
 })
 
 export type Member = v.InferOutput<typeof memberSchema>
+
+/** The answer of `verifyLogin`: the member the token is of. */
+export const verifyLoginSchema = v.object({ verifyLogin: memberSchema })

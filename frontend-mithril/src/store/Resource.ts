@@ -1,6 +1,14 @@
 import type { DocumentNode } from 'graphql'
 import type * as v from 'valibot'
+import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
+import { projectBrandingBannerSchema } from '@/data/ProjectBranding.schema'
+import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
+import { balanceSchema } from '@/data/Transaction.schema'
+import { projectBrandingBanner } from '@/graphql/account'
 import { request } from '@/graphql/client'
+import { firstCreationStatus } from '@/graphql/firstCreation'
+import { thankYouCardSettings, thankYouCards } from '@/graphql/thankYouCard'
+import { balance as balanceDocument } from '@/graphql/transactions'
 
 /**
  * A fact more than one place reads (ARCHITECTURE.md, "A shared fact"): the last answer to
@@ -12,7 +20,8 @@ export class Resource<const TSchema extends v.GenericSchema> {
   error?: Error
   #value?: v.InferOutput<TSchema>
   #pendingRequest?: Promise<void>
-  // the variables of the last question, as JSON
+  // the variables of the last question, and as JSON
+  #variables: Record<string, unknown> = {}
   #asked = '{}'
   // when the last question was asked; 0 where none was, or it failed
   #askedAt = 0
@@ -32,6 +41,16 @@ export class Resource<const TSchema extends v.GenericSchema> {
     return this.#pendingRequest !== undefined
   }
 
+  /** Whether the last question failed, and none is on its way. */
+  get failed() {
+    return this.error !== undefined && !this.loading
+  }
+
+  /** Asks the last question again, with its variables. */
+  retry() {
+    return this.ensureLoaded(0, this.#variables)
+  }
+
   /**
    * Asks unless the last question is younger than `maxAge` milliseconds: `ensureLoaded()` where an
    * answer of some minutes ago will do, `ensureLoaded(0)` where it must be the current one. Under
@@ -39,9 +58,11 @@ export class Resource<const TSchema extends v.GenericSchema> {
    * replaces it. With other `variables` than the last question it asks at once, and `value` is
    * none until the answer: it was the answer to another question.
    */
+  // TODO: flip parameters
   ensureLoaded(maxAge = this.maxAge, variables: Record<string, unknown> = {}) {
     const asked = JSON.stringify(variables)
     if (asked !== this.#asked) {
+      this.#variables = variables
       this.#asked = asked
       this.#value = undefined
       this.error = undefined
@@ -80,3 +101,21 @@ export class Resource<const TSchema extends v.GenericSchema> {
     return pendingRequest
   }
 }
+
+/** The member's balance in GDD and GDT (todo.md, step 4). */
+export const balance = new Resource(balanceDocument, balanceSchema)
+
+/** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
+export const cardSettings = new Resource(thankYouCardSettings, thankYouCardSettingsSchema)
+export const cards = new Resource(thankYouCards, thankYouCardsSchema)
+
+/** Where the member stands with the first creation: read by its window and the settings menu. */
+// TODO: move into member
+export const firstCreation = new Resource(firstCreationStatus, firstCreationStatusSchema)
+
+/**
+ * The banner of the project a sign-in or a registration is for: the frame around the page asks
+ * for it, and the page sends the project's name along once the server knew it. A name the
+ * server does not know is no project.
+ */
+export const projectBranding = new Resource(projectBrandingBanner, projectBrandingBannerSchema)

@@ -1,6 +1,6 @@
 import type * as v from 'valibot'
+import { session } from '../data/Session'
 import { DeviceStore, type DeviceStoreBasicType } from './DeviceStore'
-import { session } from './Session'
 
 /**
  * A value this device keeps for each of its members apart, read through `schema`. It lies in

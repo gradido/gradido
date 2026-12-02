@@ -31,10 +31,15 @@ export class GradidoAddressCopy implements m.ClassComponent<Attrs> {
           copyText(link.href, t('gradidoid-copied-to-clipboard'), t('gradidoid-not-copied')),
       },
       // Two parts that each stay whole: the community on one line, `/u/name` on the next
-      // where both do not fit. The icon is in the second, and never stands alone.
-      m('span.address-part', { 'data-test': 'gradido-address-host' }, link.host),
+      // where both do not fit; only a part wider than the place breaks inside. The icon is in
+      // the second, and never stands alone.
       m(
-        'span.address-part',
+        'span.address-part.d-inline-block.mw-100',
+        { 'data-test': 'gradido-address-host' },
+        link.host,
+      ),
+      m(
+        'span.address-part.d-inline-block.mw-100',
         { 'data-test': 'gradido-address-path' },
         `/u/${alias} `,
         icon(copyIcon),

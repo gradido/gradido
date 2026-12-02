@@ -40,7 +40,7 @@ export const Register = defineComponent({
     const { toastError } = useAppToast()
     const { routeWithParamsAndQuery } = useAuthLinks()
 
-    const { mutate } = useMutation(createUser)
+    const { mutate } = useMutation(createUser, { context: { anonymous: true } })
 
     // The fields register themselves with this form (AccountFields).
     const { values: formValues, meta: formMeta } = useForm<RegisterValues>()

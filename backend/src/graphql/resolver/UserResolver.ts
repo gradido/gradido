@@ -405,11 +405,10 @@ export class UserResolver {
     const shortEmail = args.email.substring(0, 3)
     logger.addContext('email', shortEmail)
 
-    const shortRedeemCode = args.redeemCode?.substring(0, 6)
     const infos = []
     infos.push(`language=${args.language}`)
     if (args.redeemCode) {
-      infos.push(`redeemCode=${shortRedeemCode}`)
+      infos.push(`redeemCode=${args.redeemCode?.substring(0, 6)}`)
     }
     if (args.project) {
       infos.push(`project=${args.project}`)

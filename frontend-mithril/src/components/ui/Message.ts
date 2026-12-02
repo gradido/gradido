@@ -7,6 +7,7 @@ type Attrs = m.Attributes & {
   /** With both, a button that leads on to the page `linkTo`. */
   buttonText?: string
   linkTo?: string
+  linkToParams?: Object
 }
 
 /**
@@ -14,7 +15,9 @@ type Attrs = m.Attributes & {
  * and where to go on. Every other attribute goes to the block (`data-test`).
  */
 export class Message implements m.ClassComponent<Attrs> {
-  view({ attrs: { headline, subtitle, buttonText, linkTo, ...block } }: m.Vnode<Attrs>) {
+  view({
+    attrs: { headline, subtitle, buttonText, linkTo, linkToParams, ...block },
+  }: m.Vnode<Attrs>) {
     return m(
       'div',
       block,
@@ -30,7 +33,7 @@ export class Message implements m.ClassComponent<Attrs> {
             buttonText && linkTo
               ? m(
                   'button.btn.btn-secondary.test-message-button',
-                  { type: 'button', onclick: () => m.route.set(linkTo) },
+                  { type: 'button', onclick: () => m.route.set(linkTo, linkToParams) },
                   buttonText,
                 )
               : undefined,

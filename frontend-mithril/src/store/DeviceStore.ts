@@ -8,12 +8,10 @@ window.addEventListener('storage', ({ key, storageArea }) => {
     return
   }
   if (key) {
-    const deviceStore = deviceStores.get(key)
-    // load from storage, because if multiple tabs change at the same time, and events running after, we need the last, actual state
-    deviceStore?.set(deviceStore.load(), false)
+    deviceStores.get(key)?.notify()
   } else {
     // localStorage.clear was called in another tab
-    deviceStores.forEach((value) => value.set(value.load(), false))
+    deviceStores.forEach((deviceStore) => deviceStore.notify())
   }
   // a change from another tab happens outside of Mithril
   m.redraw()
@@ -27,19 +25,25 @@ export enum DeviceStoreBasicType {
 
 // Store in the name because device has so many meanings
 // TSchema is expected to work with undefined as input to return the default values or null like authTokenSchema
+/**
+ * A value of this device in localStorage, read anew at every access: what another tab wrote is
+ * there at once, nothing is held in memory. One store to a key hears the other tabs: a second one
+ * made for the same key takes the first one's place.
+ */
 export class DeviceStore<const TSchema extends v.GenericSchema> {
-  state: v.InferOutput<TSchema>
+  readonly #listeners = new Set<() => void>()
 
   constructor(
     public readonly key: string,
     public readonly schema: TSchema,
     public readonly type: DeviceStoreBasicType,
   ) {
-    this.state = this.load()
+    // read once: a schema without a fallback for nothing stored is an error, to be seen at once
+    this.state
     deviceStores.set(this.key, this)
   }
 
-  load() {
+  get state(): v.InferOutput<TSchema> {
     return this.itemToState(localStorage.getItem(this.key))
   }
 
@@ -75,27 +79,38 @@ export class DeviceStore<const TSchema extends v.GenericSchema> {
   }
 
   /**
-   * set new value or remove old value and set default if value was empty
+   * set new value or remove old value, so the default is read, if value was empty
    * @param value - undefined for removing, else new value, expected to be valid according to TSchema
-   * @param {boolean} persist - if true (default) update localStorage with the change
    */
-  set(value: v.InferOutput<TSchema> | undefined, persist: boolean = true) {
+  set(value: v.InferOutput<TSchema> | undefined) {
     if (value == null) {
-      if (persist) {
-        localStorage.removeItem(this.key)
-      }
-      this.state = v.parse(this.schema, undefined)
-    } else {
-      this.state = value
-      if (persist) {
-        const item = this.stateToItem(this.state)
-        try {
-          localStorage.setItem(this.key, item)
-        } catch {
-          // storage full: the value holds for this visit only
-          // TODO: send info to backend, which send e-mail to code maintainer/support
-        }
-      }
+      localStorage.removeItem(this.key)
+      return
     }
+    const item = this.stateToItem(value)
+    try {
+      localStorage.setItem(this.key, item)
+    } catch {
+      // origin over its quota (shared with the admin interface): the value is lost, what was kept
+      // before is read on, or the fallback where nothing was
+      // TODO: send info to backend, which send e-mail to code maintainer/support
+    }
+  }
+
+  /**
+   * Calls `listener` where another tab changed the entry, or cleared localStorage: `state` reads
+   * the new value then. Not for a change of this tab.
+   */
+  subscribe(listener: () => void) {
+    this.#listeners.add(listener)
+    // Every subscriber listens for the life of the tab. Return this, the way to stop listening,
+    // once the first one needs it (a component in `onremove`):
+    // return () => {
+    //   this.#listeners.delete(listener)
+    // }
+  }
+
+  notify() {
+    this.#listeners.forEach((listener) => listener())
   }
 }

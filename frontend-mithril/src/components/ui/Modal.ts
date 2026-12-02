@@ -28,6 +28,8 @@ interface Attrs {
   size?: 'lg'
   /** fills the screen: always, or below Bootstrap's `sm` or `md` */
   fullscreen?: true | keyof typeof FULLSCREEN_BELOW
+  /** of the window itself (`.modal`) */
+  class?: string
   dialogClass?: string
   contentClass?: string
   bodyClass?: string
@@ -159,6 +161,7 @@ export class Modal implements m.ClassComponent<Attrs> {
         '.modal.fade.show',
         {
           id: attrs.id,
+          class: attrs.class,
           'data-test': attrs['data-test'],
           role: attrs.alert ? 'alertdialog' : 'dialog',
           'aria-modal': 'true',

@@ -16,7 +16,7 @@ export type SignInCredentials = { email: string; password: string }
  */
 export function useSignIn() {
   const store = useWalletStore()
-  const { mutate } = useMutation(login)
+  const { mutate } = useMutation(login, { context: { anonymous: true } })
   const { mutate: mutateUpdateUserInfos } = useMutation(updateUserInfos)
 
   const signIn = async ({ email, password }: SignInCredentials) => {

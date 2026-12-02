@@ -314,7 +314,8 @@ export const DashboardLayout = defineComponent({
      * number and a fresh one are then the same value.
      */
     const balanceStamp = ref(0)
-    const GdtBalance = ref(0)
+    // null: the server could not ask the GDT server, or GDT is off -- no amount, not 0
+    const GdtBalance = ref<number | null>(0)
     /** The rows the column beside the overview draws from -- the newest, never a paged list. */
     const newestTransactions = ref<NewestBookings>([])
     const skeleton = ref(true)
@@ -459,7 +460,7 @@ export const DashboardLayout = defineComponent({
       if (value?.data) {
         if (value.data.transactionList) {
           const tr = value.data.transactionList
-          GdtBalance.value = tr.balance?.balanceGDT === null ? 0 : Number(tr.balance?.balanceGDT)
+          GdtBalance.value = tr.balance?.balanceGDT === null ? null : Number(tr.balance?.balanceGDT)
           newestTransactions.value = tr.transactions || []
           collectMemberAvatars(newestTransactions.value)
           balance.value = Number(tr.balance?.balance) || 0

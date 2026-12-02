@@ -97,6 +97,8 @@ const DATE_FORMATS = {
   year: { year: 'numeric' },
   monthAndYear: { year: 'numeric', month: 'long' },
   time: { hour: 'numeric', minute: 'numeric' },
+  // a moment to keep to, as the e-mail confirmation's deadline
+  dateAndTime: { dateStyle: 'medium', timeStyle: 'short' },
 } satisfies Record<string, Intl.DateTimeFormatOptions>
 
 /** `date` in the language shown, in one of the wallet's formats. */

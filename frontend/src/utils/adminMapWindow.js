@@ -40,7 +40,7 @@ export const isMapWindowOfAdmin = (win, adminAuthUrl) => {
   if (!behind || behind.closed) return false
   let admin
   try {
-    admin = new URL(adminAuthUrl, win.location.href)
+    admin = new URL(adminAuthUrl)
   } catch {
     return false
   }

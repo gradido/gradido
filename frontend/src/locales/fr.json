@@ -1882,5 +1882,9 @@
   "via_card": "par carte",
   "via_greeting": "par un mot",
   "via_link": "par lien",
+  "wait": {
+    "failed": "Le chargement n’a pas abouti.",
+    "retry": "Réessayer"
+  },
   "welcome": "Bienvenue dans la communauté"
 }
