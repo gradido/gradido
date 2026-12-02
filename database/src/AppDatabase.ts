@@ -4,12 +4,22 @@ import { drizzle, MySql2Database, MySql2Transaction } from 'drizzle-orm/mysql2'
 import Redis from 'ioredis'
 import { getLogger } from 'log4js'
 import { createPool, Pool } from 'mysql2/promise'
+import {
+  hasNativeMysql,
+  NativeDatabase,
+  NativeProjectBrandingQueries,
+  NativeUserQueries,
+} from 'shared-native'
 import { DataSource as DBDataSource, FileLogger } from 'typeorm'
 import { latestDbVersion } from '.'
 import { CONFIG } from './config'
 import { LOG4JS_BASE_CATEGORY_NAME } from './config/const'
 import { entities } from './entity'
 import { dbSelectLatestMigrationFileName } from './queries/migrations'
+import { NativeProjectBrandingRepository } from './repositories/NativeProjectBrandingRepository'
+import { NativeUserRepository } from './repositories/NativeUserRepository'
+import { ProjectBrandingRepository } from './repositories/ProjectBrandingRepository'
+import { UserRepository } from './repositories/UserRepository'
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.AppDatabase`)
 
@@ -18,6 +28,11 @@ export class AppDatabase {
   private dataSource: DBDataSource | undefined
   private drizzleDataSource: MySql2Database | undefined
   private drizzlePool: Pool | undefined
+  // set with the drizzle pool: EXPERIMENTAL_NATIVE_DB picks the native ones
+  private nativeDatabase: NativeDatabase | undefined
+  private repositories:
+    | { users: UserRepository; projectBrandings: ProjectBrandingRepository }
+    | undefined
   private redisClient: Redis | undefined
   // A connection which has subscribed to a channel may only send subscribe commands, so
   // pub/sub needs its own. One for all channels, the messages are dispatched per channel.
@@ -72,6 +87,21 @@ export class AppDatabase {
     // The core pool, not the promise pool: drizzle 1.0 reads `client.config`, which the
     // promise pool of mysql2 does not have, and wraps a core pool into a promise pool itself.
     return drizzle({ client: this.drizzlePool.pool })
+  }
+
+  public get users(): UserRepository {
+    return this.getRepositories().users
+  }
+
+  public get projectBrandings(): ProjectBrandingRepository {
+    return this.getRepositories().projectBrandings
+  }
+
+  private getRepositories() {
+    if (!this.repositories) {
+      throw new Error('Repositories not initialized')
+    }
+    return this.repositories
   }
 
   public getDefaultBatchSize(): number {
@@ -193,12 +223,39 @@ export class AppDatabase {
       })
       await this.checkDBVersion()
     }
+
+    if (!this.repositories) {
+      if (CONFIG.EXPERIMENTAL_NATIVE_DB && !hasNativeMysql) {
+        logger.warn('EXPERIMENTAL_NATIVE_DB: the native addon has no MySQL here, drizzle answers')
+      }
+      this.nativeDatabase =
+        CONFIG.EXPERIMENTAL_NATIVE_DB && hasNativeMysql
+          ? new NativeDatabase({
+              host: CONFIG.DB_HOST,
+              port: CONFIG.DB_PORT,
+              user: CONFIG.DB_USER,
+              password: CONFIG.DB_PASSWORD,
+              database: CONFIG.DB_DATABASE,
+            })
+          : undefined
+      this.repositories = this.nativeDatabase
+        ? {
+            users: new NativeUserRepository(new NativeUserQueries(this.nativeDatabase)),
+            projectBrandings: new NativeProjectBrandingRepository(
+              new NativeProjectBrandingQueries(this.nativeDatabase),
+            ),
+          }
+        : { users: new UserRepository(), projectBrandings: new ProjectBrandingRepository() }
+    }
   }
 
   public async destroy(): Promise<void> {
     await Promise.all([this.dataSource?.destroy(), this.drizzlePool?.end()])
     this.dataSource = undefined
     this.drizzlePool = undefined
+    this.nativeDatabase?.close()
+    this.nativeDatabase = undefined
+    this.repositories = undefined
     if (this.redisClient) {
       await this.redisClient.quit()
       this.redisClient = undefined

@@ -13,7 +13,6 @@ import {
   sendTransactionLinkRedeemedEmail,
   sendTransactionReceivedEmail,
   TransactionTypeId,
-  transactionLinksDecayed,
   transferTransaction,
 } from 'core'
 import {
@@ -44,6 +43,7 @@ import {
   EventType,
   findUserByIdentifier,
   getLastTransaction,
+  transactionLinksDecayed,
   typeOrmUserToDbLoginUser,
   typeOrmUserToDbUserCommunity,
   UserLoggingView,

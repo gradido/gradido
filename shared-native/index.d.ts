@@ -867,26 +867,47 @@ export class AuthContext {
 }
 
 /**
- * napi/mysql.cpp: MySQL/MariaDB over Trilogy and a statically linked LibreSSL.
+ * MySQL/MariaDB over Trilogy and a statically linked LibreSSL, for database's native
+ * repositories (src/db, napi/Native*.cpp). Each libuv worker thread holds a connection of its
+ * own, opened at its first call and kept; a call on a connection the server closed meanwhile runs
+ * once more on a new one.
  *
  * False on Windows, where the addon is built without Trilogy (its socket layer is POSIX only):
- * callers take their TypeScript path there.
+ * the three classes below are not exported there, and the repositories take their TypeScript path.
  */
 export const hasNativeMysql: boolean
 
-/**
- * Connects, runs `SELECT VERSION()` and disconnects: a check that the native driver reaches the
- * server, with TLS if asked for (the certificate is not verified). Blocks the calling thread.
- * @returns the server's version string
- * @throws Error with `code` TRILOGY_* (TRILOGY_ERR: the server refused, its message follows;
- *   TRILOGY_SYSERR: the network, errno follows; TRILOGY_DNS_ERR; TRILOGY_OPENSSL_ERR: TLS), and
- *   where `hasNativeMysql` is false always
- */
-export function mysqlServerVersion(options: {
-  host: string
-  port: number
-  user: string
-  password?: string
-  database?: string
-  tls?: boolean
-}): string
+export class NativeDatabase {
+  constructor(options: {
+    host: string
+    port: number
+    user: string
+    password: string
+    database: string
+  })
+  /** Asks the server, through a worker thread's connection: a check that the driver reaches it. */
+  serverVersion(): Promise<string>
+  /**
+   * Every later call rejects. The worker threads' connections go at their next call for another
+   * database, or when the server drops them after wait_timeout.
+   */
+  close(): void
+}
+
+/** The reads of database's NativeUserRepository; see UserRepository for what they answer. */
+export class NativeUserQueries {
+  constructor(db: NativeDatabase)
+  /** in gdd units (GradidoUnit's bigint), rounded to the cent */
+  currentBalance(userId: number, timeMs: number): Promise<bigint>
+  /** null where no member of this community has the gradido id */
+  roleByGradidoId(
+    gradidoId: string,
+  ): Promise<{ id: number; role: string | null; supportDuty: boolean } | null>
+}
+
+/** The reads of database's NativeProjectBrandingRepository. */
+export class NativeProjectBrandingQueries {
+  constructor(db: NativeDatabase)
+  /** the project's logo url, null where it has none, undefined for an alias no project has */
+  logoUrl(alias: string): Promise<string | null | undefined>
+}

@@ -60,10 +60,10 @@ pub fn build(b: *std.Build) !void {
         null;
     const os_tag = addon.target.result.os.tag;
 
-    // Trilogy, GitHub's MySQL client in C, from its release archive, for the MySQL/MariaDB access
-    // in napi/mysql.cpp. Its OpenSSL API (TLS, the password scrambles, RSA for caching_sha2) comes
-    // from LibreSSL, linked statically: Node carries an OpenSSL of its own and Bun a BoringSSL,
-    // and neither exports a complete one on every platform.
+    // Trilogy, GitHub's MySQL client in C, from its release archive, for the native repositories
+    // (src/db, napi/Native*.cpp). Its OpenSSL API (TLS, the password scrambles, RSA for
+    // caching_sha2) comes from LibreSSL, linked statically: Node carries an OpenSSL of its own
+    // and Bun a BoringSSL, and neither exports a complete one on every platform.
     //
     // Not on Windows: Trilogy's socket layer is POSIX only. There hasNativeMysql is false and the
     // caller takes its TypeScript path.

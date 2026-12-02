@@ -3,14 +3,18 @@ import { AddressInfo } from 'node:net'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironmentWithApp } from '@test/helpers'
 import { listenOnFreePort } from '@test/listenOnFreePort'
 import { AppDatabase, creationFactory, DbUser } from 'database'
+import { Elysia } from 'elysia'
 import { gql } from 'graphql-tag'
 import { encode } from '@/auth/JWT'
+import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
+import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
 import { creations } from '@/seeds/creation/index'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import { createTransactionLink, login } from '@/seeds/graphql/mutations'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { peterLustig } from '@/seeds/users/peter-lustig'
+import { authGuard } from './authGuard'
 
 CONFIG.DLT_ACTIVE = false
 
@@ -80,5 +84,35 @@ describe(`GET /api/balance`, () => {
   ])('refuses %s with 401', async (_, authorization) => {
     resetToken()
     expect((await ask(authorization)).status).toBe(401)
+  })
+})
+
+describe('authGuard', () => {
+  const adminOnly = new Elysia()
+    .use(authGuard)
+    .get('/admin', ({ member }) => member.gradidoId, { rights: [RIGHTS.SET_USER_ROLE] })
+  const askAdminOnly = (member: DbUser) =>
+    adminOnly.handle(
+      new Request('http://localhost/admin', {
+        headers: { authorization: `Bearer ${encode(member.gradidoId)}` },
+      }),
+    )
+
+  it('lets a role through that holds the right, and hands the member on', async () => {
+    const answer = await askAdminOnly(peter)
+    expect(answer.status).toBe(200)
+    expect(await answer.text()).toBe(peter.gradidoId)
+  })
+
+  it('refuses a role without the right with 401', async () => {
+    expect((await askAdminOnly(bibi)).status).toBe(401)
+  })
+
+  it('refuses at definition a right it cannot check the restrictions of', () => {
+    expect(() =>
+      new Elysia()
+        .use(authGuard)
+        .get('/x', () => '', { rights: [RESTRICTED_WHILE_UNCONFIRMED[0]] }),
+    ).toThrow('authGuard does not check the restrictions of')
   })
 })

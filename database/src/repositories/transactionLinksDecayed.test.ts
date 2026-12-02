@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test'
-import { bibiBloxberg } from 'database'
 import { CODE_VALID_DAYS_DURATION, Duration, GradidoUnit } from 'shared'
 import { calculateDecay } from 'shared-native'
+import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
 import { transactionLinksDecayed } from './transactionLinksDecayed'
 
 const startDate = new Date('2022-03-21T03:33:33Z')
@@ -61,7 +61,7 @@ describe('transactionLinksDecayed', () => {
       sumAmount = sumAmount.add(GradidoUnit.fromNumber(tx.amount))
     }
 
-    mock.module('database', () => {
+    mock.module('../queries/transactionLinks', () => {
       return {
         transactionLinksPendingFromUserOrderByIdASCDrizzle: mock(
           async (userId: number, count: number, lastId: number, date: Date) => transactionLinks,

@@ -1,13 +1,12 @@
 /** Open transaction links from a user, calculate decay to target date and return Link Summary*/
 
-import {
-  AppDatabase,
-  DrizzleTransaction,
-  transactionLinksBlockedAmounts,
-  transactionLinksPendingFromUserOrderByIdASCDrizzle,
-} from 'database'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { GradidoUnit } from 'shared'
+import { AppDatabase, DrizzleTransaction } from '../AppDatabase'
+import {
+  transactionLinksBlockedAmounts,
+  transactionLinksPendingFromUserOrderByIdASCDrizzle,
+} from '../queries/transactionLinks'
 
 export interface TransactionLinksDecayedResult {
   sumHoldAvailableDecayedAmount: GradidoUnit

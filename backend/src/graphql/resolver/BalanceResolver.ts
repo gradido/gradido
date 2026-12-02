@@ -1,9 +1,9 @@
 import { Balance } from '@model/Balance'
-import { transactionLinksDecayed } from 'core'
 import {
   Transaction as dbTransaction,
   TransactionLink as dbTransactionLink,
   getLastTransaction,
+  transactionLinksDecayed,
 } from 'database'
 import { getLogger } from 'log4js'
 import { GradidoUnit } from 'shared'

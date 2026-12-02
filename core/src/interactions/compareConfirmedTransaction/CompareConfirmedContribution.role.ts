@@ -1,5 +1,9 @@
-import { transactionLinksDecayed } from 'core'
-import { DltTransactionContribution, dbUpdateBalanceAndDate, TransactionTypeId } from 'database'
+import {
+  DltTransactionContribution,
+  dbUpdateBalanceAndDate,
+  TransactionTypeId,
+  transactionLinksDecayed,
+} from 'database'
 import { CompareError, CompleteTransaction, TemporalGradidoUnit, VoidResult } from 'shared'
 import { AbstractCompareConfirmedRole } from './AbstractCompareConfirmed.role'
 
