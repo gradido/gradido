@@ -9,7 +9,7 @@ import {
 } from './base.schema'
 import { DECAY_START_TIME } from './const'
 import { LOG_LEVEL as logLevelSchema } from './log4js-config/types/LogLevel'
-import { requiredWhen } from './rules'
+import { configRule, requiredWhen } from './rules'
 
 // Keys are named like the environment variables they check and describe one value each. A
 // module wraps a key in `v.optional(KEY, default)` where it has a default of its own; the
@@ -39,9 +39,15 @@ export const browserUrls = v.pipe(
   v.description('All URLs need to have same protocol to prevent mixed block errors'),
 )
 
+// The JWT AuthContext of shared-native keeps issuer and audience of up to 255 + 16 bytes: this
+// url, and a path appended to it (the GMS audience adds '/hook/gms/'). communities.url is a
+// varchar(255) as well.
+export const COMMUNITY_URL_MAX_BYTES = 255
+
 export const COMMUNITY_URL = v.pipe(
   httpUrlSchema,
   v.check((url) => !url.endsWith('/'), 'URL should not end with a slash (/)'),
+  v.maxBytes(COMMUNITY_URL_MAX_BYTES, `URL longer than ${COMMUNITY_URL_MAX_BYTES} bytes`),
   v.description(
     'The base URL of the community, should have the same protocol as frontend, admin and backend api to prevent mixed contend issues.',
   ),
@@ -69,6 +75,14 @@ export const communityUrlOf = (env: {
   URL_PROTOCOL: string
   COMMUNITY_HOST: string
 }): string => env.COMMUNITY_URL ?? `${env.URL_PROTOCOL}://${env.COMMUNITY_HOST}`
+
+/** After `communityUrlOf`: one put together from URL_PROTOCOL and COMMUNITY_HOST gets the COMMUNITY_URL checks here. */
+export const communityUrlFits = <TConfig extends { COMMUNITY_URL: string }>() =>
+  configRule<TConfig>(
+    'COMMUNITY_URL',
+    (config) => v.is(COMMUNITY_URL, config.COMMUNITY_URL),
+    `COMMUNITY_URL is no http(s) URL without a trailing slash of at most ${COMMUNITY_URL_MAX_BYTES} bytes`,
+  )
 
 export const DLT_ACTIVE = v.pipe(
   booleanSchema,

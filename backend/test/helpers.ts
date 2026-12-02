@@ -14,22 +14,40 @@ import { createServer } from '@/server/createServer'
 import { getLogger } from 'log4js'
 import { reencodeImage } from 'shared-native'
 
-export const headerPushMock = jest.fn((t) => {
-  context.token = t.value
-})
+// Every header an operation sets, of all operations; the token is taken from the answer instead.
+export const headerPushMock = jest.fn()
 
+// What the tests of a file share: the token of the member signed in last, the offset.
 const context = {
   token: '',
-  setHeaders: {
-    push: headerPushMock,
-    forEach: jest.fn(),
-  },
   clientTimezoneOffset: 0,
 }
 
-// The context of one operation, as the context function makes one for every HTTP request:
-// what the tests of a file share -- the token, the offset -- and a budget of its own.
-const operationContext = () => ({ ...context, requestBudget: newRequestBudget() })
+// The context of one operation, as the context function makes one for every HTTP request: the
+// token and offset of the file as they are when it is asked, and headers and a budget of its own.
+// The server's setHeadersPlugin writes the headers into the answer.
+const operationContext = () => {
+  const setHeaders: { key: string; value: string }[] = []
+  const push = setHeaders.push.bind(setHeaders)
+  setHeaders.push = (...headers) => {
+    headerPushMock(...headers)
+    return push(...headers)
+  }
+  return { ...context, setHeaders, requestBudget: newRequestBudget() }
+}
+
+/**
+ * The fresh token of an answer is taken as the wallet takes it (frontend/src/plugins/
+ * apolloProvider.js): only while the member who asked is still the one signed in, or from the
+ * answer to a sign-in. An answer that arrives after somebody else signed in -- operations of
+ * several members under way at once -- would otherwise sign that member out again.
+ */
+const takeToken = (askedWith: string, response: TestResponse<any>) => {
+  const token = response.http.headers.get('token')
+  if (token && (context.token === askedWith || response.data?.login)) {
+    context.token = token
+  }
+}
 
 type StringOrAst = string | DocumentNode
 interface TestResponse<TData> {
@@ -59,30 +77,26 @@ export interface ApolloServerTestClient {
 }
 
 /**
- * `contextFor`: makes the context an operation is run with, a new one each time.
+ * Runs every operation in a context of its own (`operationContext`) and takes the fresh token of
+ * its answer the way the wallet does (`takeToken`).
  *
  * The answer is handed on in the shape the tests read: data, errors and extensions at the
  * top, and each error a GraphQLError again -- the server answers with plain objects, which
  * no `new GraphQLError(...)` of an expectation equals.
  */
-export const createTestClient = (
-  server: ApolloServer<any>,
-  contextFor: () => object,
-): ApolloServerTestClient => {
+export const createTestClient = (server: ApolloServer<any>): ApolloServerTestClient => {
   const test = async ({ query, mutation, ...args }: any): Promise<any> => {
     const operation = query || mutation
     if (!operation || (query && mutation)) {
       throw new Error('Either `query` or `mutation` must be passed, but not both.')
     }
-    const response = await server.executeOperation(
-      { query: operation, ...args },
-      { contextValue: contextFor() },
-    )
+    const contextValue = operationContext()
+    const response = await server.executeOperation({ query: operation, ...args }, { contextValue })
     if (response.body.kind !== 'single') {
       throw new Error('The test client reads no answer that is delivered in parts.')
     }
     const { data, errors, extensions } = response.body.singleResult
-    return {
+    const answer = {
       data,
       errors: errors?.map(
         ({ message, path, extensions }) => new GraphQLError(message, { path, extensions }),
@@ -90,6 +104,8 @@ export const createTestClient = (
       extensions,
       http: response.http,
     }
+    takeToken(contextValue.token, answer)
+    return answer
   }
   return { query: test, mutate: test }
 }
@@ -108,7 +124,7 @@ export const cleanDB = async () => {
 export const testEnvironment = async (testLogger = getLogger('apollo')) => {
   const server = await createApolloServer(testLogger)
   await server.apollo.start()
-  const testClient = createTestClient(server.apollo, operationContext)
+  const testClient = createTestClient(server.apollo)
   return { mutate: testClient.mutate, query: testClient.query, con: server.con, db: server.db }
 }
 
@@ -118,7 +134,7 @@ export const testEnvironment = async (testLogger = getLogger('apollo')) => {
 // in over that port gets the context of a real request; the test client keeps its own.
 export const testEnvironmentWithApp = async (testLogger = getLogger('apollo')) => {
   const server = await createServer(testLogger)
-  const testClient = createTestClient(server.apollo, operationContext)
+  const testClient = createTestClient(server.apollo)
   return {
     mutate: testClient.mutate,
     query: testClient.query,

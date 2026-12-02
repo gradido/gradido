@@ -2,6 +2,9 @@
 
 #include <napi.h>
 
+#include "arnm/memory.h"
+#include "arnm/memory_block.h"
+
 #include <string>
 
 struct grdd_timestamp;
@@ -23,3 +26,15 @@ Napi::Object successResult(Napi::Env env, Napi::Value value);
 Napi::Object successResult(Napi::Env env);
 Napi::Object failureResult(Napi::Env env, Napi::Object error);
 Napi::Object failureResult(Napi::Env env, const char* name, const std::string& message);
+
+// TypeError "[where] message"
+void throwTypeError(Napi::Env env, const char* where, const std::string& message);
+
+// A JavaScript string as utf8 in arena memory, NUL terminated, without a copy on the C++ heap.
+// False with a TypeError pending for a non-string and an Error for a full arena; false without
+// an exception when it is longer than maxLength bytes, which the caller words.
+bool readUtf8(Napi::Env env, Napi::Value value, const char* where, const char* name, arnm* arena, size_t maxLength, arnm_memory_block& out);
+
+// A whole number of seconds up to Number.MAX_SAFE_INTEGER, not negative (or, with positive,
+// above zero). Otherwise throws a TypeError and returns false.
+bool readSeconds(Napi::Env env, Napi::Value value, const char* where, const char* name, bool positive, int64_t& out);

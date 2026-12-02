@@ -2,7 +2,7 @@ import { User } from 'database'
 import { AuthChecker } from 'type-graphql'
 
 import { INALIENABLE_RIGHTS } from '@/auth/INALIENABLE_RIGHTS'
-import { decode, encode } from '@/auth/JWT'
+import { renew } from '@/auth/JWT'
 import { RESTRICTED_FOR_PROJECT_ACCOUNT } from '@/auth/RESTRICTED_FOR_PROJECT_ACCOUNT'
 import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
 import { RIGHTS } from '@/auth/RIGHTS'
@@ -25,11 +25,12 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
     throw new LogError('401 Unauthorized')
   }
 
-  // Decode the token
-  const gradidoID = decode(context.token)
-  if (!gradidoID) {
+  // Decode the token, and issue its successor right away; it is sent only if the rights hold
+  const renewed = renew(context.token)
+  if (!renewed.success) {
     throw new LogError('403.13 - Client certificate revoked')
   }
+  const gradidoID = renewed.value.subject
   // Set context gradidoID
   context.gradidoID = gradidoID
 
@@ -37,7 +38,6 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
     context.role = ROLE_DLT_CONNECTOR
   } else {
     // TODO - load from database dynamically & admin - maybe encode this in the token to prevent many database requests
-    // TODO this implementation is bullshit - two database queries cause our user identifiers are not aligned and vary between email, id and pubKey
     try {
       const user = await User.findOneOrFail({
         where: { gradidoID },
@@ -95,7 +95,7 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
   // set new header token
   context.setHeaders.push({
     key: 'token',
-    value: encode(gradidoID),
+    value: renewed.value.token,
   })
   return true
 }

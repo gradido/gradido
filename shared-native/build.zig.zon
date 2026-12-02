@@ -63,6 +63,12 @@
             .hash = "N-V-__8AANPKigDcztolgHykiB-7Xb133pXZ5gELS8NF86__",
             .lazy = true,
         },
+        // header only, plain release tarball without build.zig: zig only fetches it, build.zig
+        // adds include/ to the search path
+        .magic_enum = .{
+            .url = "https://github.com/Neargye/magic_enum/archive/refs/tags/v0.10.0.tar.gz",
+            .hash = "N-V-__8AAOBpEwBOdcb_Hi9u_-MeFnXaBJQIo077L7vK3et5",
+        },
     },
     .paths = .{ "build.zig", "build.zig.zon", "napi" },
 }

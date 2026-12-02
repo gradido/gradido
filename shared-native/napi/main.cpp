@@ -1,4 +1,5 @@
 #include "AddonData.h"
+#include "AuthContext.h"
 #include "PasswordContext.h"
 #include "CompleteTransaction.h"
 #include "crypto.h"
@@ -6,6 +7,7 @@
 #include "gradidoUnit.h"
 #include "HomeCommunityNative.h"
 #include "image.h"
+#include "JwtSigner.h"
 #include "LedgerAnchor.h"
 #include "types.h"
 #include "utils.h"
@@ -59,6 +61,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     gradido::crypto::Ed25519KeyPair::Init(env, exports);
     gradido::crypto::X25519KeyPair::Init(env, exports);
     gradido::HomeCommunityNative::Init(env, exports);
+    gradido::JwtSigner::Init(env, exports);
+    gradido::AuthContext::Init(env, exports);
 
     return exports;
 }
