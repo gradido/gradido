@@ -33,9 +33,9 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
       toastError(answer.error.message)
       return
     }
-    const { member } = session.state
-    if (member) {
-      session.set({ ...session.state, member: { ...member, [field]: hidden } })
+    const kept = session.state
+    if (kept.member) {
+      session.set({ ...kept, member: { ...kept.member, [field]: hidden } })
     }
   }
 

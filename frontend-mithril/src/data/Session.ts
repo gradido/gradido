@@ -133,8 +133,9 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     // else in (it shares the token, not the member). The member goes, the token stays. The page
     // opened stays as well: a page for members asks the server whose the token is, or for the
     // sign-in (routes.ts, `authGuard`), and the address of a mail or a profile is not lost.
-    if (this.state.member && this.state.member.gradidoID !== this.#authToken.state?.tokenMemberId) {
-      this.set({ ...this.state, member: null })
+    const kept = this.state
+    if (kept.member && kept.member.gradidoID !== this.#authToken.state?.tokenMemberId) {
+      this.set({ ...kept, member: null })
     }
   }
 
@@ -162,14 +163,11 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    */
   async login(member: Member) {
     // read as the answer came, before the sign-in takes it: a choice made meanwhile counts
-    const { preLoginLanguage } = this.state
-    this.set({
-      ...this.state,
-      member,
-      language: this.state.preLoginLanguage ?? member.language,
-      preLoginLanguage: null,
-    })
-    const shown = await setLocale(this.state.language ?? member.language)
+    const kept = this.state
+    const { preLoginLanguage } = kept
+    const language = preLoginLanguage ?? member.language
+    this.set({ ...kept, member, language, preLoginLanguage: null })
+    const shown = await setLocale(language)
     if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
       // not said where it fails: the language shown is the chosen one all the same
       await request(updateLanguage, { locale: preLoginLanguage }, updateUserInfosSchema)
@@ -268,8 +266,9 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    */
   holder() {
     const memberId = this.state.member?.gradidoID
-    const tokenMemberId = this.#authToken.state?.tokenMemberId
-    const token = this.token
+    const kept = this.#authToken.state
+    const tokenMemberId = kept?.tokenMemberId
+    const token = kept?.token
     return {
       memberId,
       sameMember: () =>
@@ -284,20 +283,27 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * within them would be over before the first answer.
    */
   isLoggedIn() {
-    return this.#isTokenMember() && this.isTokenValid()
+    // each read once: every read parses localStorage anew
+    const token = this.#authToken.state
+    return this.#isTokenMember(this.state.member, token) && this.isTokenValid(token)
   }
   // the member signed in here is the one the kept token is of: another one is somebody the
   // admin interface (it shares the token) does not speak for
-  #isTokenMember() {
-    const { member } = this.state
-    return member !== null && member.gradidoID === this.#authToken.state?.tokenMemberId
+  #isTokenMember(member: Member | null, token: AuthToken) {
+    return member !== null && member.gradidoID === token?.tokenMemberId
   }
-  isTokenValid() {
-    return this.#authToken.state !== null && this.#authToken.state.endsAt - Date.now() > 5000
+  isTokenValid(token = this.#authToken.state) {
+    return (token?.endsAt ?? 0) - Date.now() > 5000
+  }
+  /** The token to send a question with: the one kept, while it is valid. */
+  validToken() {
+    const kept = this.#authToken.state
+    return this.isTokenValid(kept) ? kept?.token : undefined
   }
 
   isModerator(): boolean {
-    return this.#isTokenMember() && this.state.member?.role != null
+    const { member } = this.state
+    return this.#isTokenMember(member, this.#authToken.state) && member?.role != null
   }
 }
 

@@ -24,6 +24,12 @@ export const authWayAttrsSchema = v.pipe(
     /** who showed Gradido: their user name */
     referrer: wayPart(aliasSchema),
   }),
+  // A guarantor code vouches alone: with a project or a link's code the server registers without
+  // it (registerUser.context.ts). No address of ours carries both.
+  v.check(
+    (way) => !(way.guarantor && (way.project || way.code)),
+    'a guarantor code comes alone, without a project or a link',
+  ),
   // the community goes only with its code
   v.transform((way) => ({ ...way, codeCommunityUuid: way.code && way.codeCommunityUuid })),
 )

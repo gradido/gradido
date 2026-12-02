@@ -56,6 +56,7 @@ export async function request<const TSchema extends v.GenericSchema>(
   }
   // who asks: the session the answer belongs to
   const asking = session.holder()
+  const bearer = anonymous ? undefined : session.validToken()
   let answer: v.InferOutput<typeof answerSchema>
   let token: string | null
   try {
@@ -65,7 +66,7 @@ export async function request<const TSchema extends v.GenericSchema>(
       url: CONFIG.GRAPHQL_URI,
       body: { query: print(document), variables },
       headers: {
-        Authorization: session.isTokenValid() && !anonymous ? `Bearer ${session.token}` : '',
+        Authorization: bearer ? `Bearer ${bearer}` : '',
         clientTimezoneOffset: String(new Date().getTimezoneOffset()),
       },
       // with `extract` m.request leaves the status to us: GraphQL errors come with any of them

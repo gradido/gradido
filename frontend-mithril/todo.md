@@ -62,7 +62,12 @@ the end of a session — is in `ARCHITECTURE.md`, corrected with steps 2 and 3.
    `samePicture` still compares like with like. The specs hold the two pictures equal, not a
    file both read.
 7. **A change to the old wallet's behaviour during the rewrite** goes into `frontend/`, and into
-   `frontend-mithril/` where the page is ported (`AGENTS.md`).
+   `frontend-mithril/` where the page is ported (`AGENTS.md`). **An improvement the Mithril
+   wallet makes on its own is not ported back** — a wait shown, a failure that no longer strands
+   the member, an address checked by its schema: the old wallet goes at the switch. Its spec skips
+   `old` with what the old wallet does instead (`'the old wallet stays at the sign-in'`), so the
+   skip names the difference, and a review asking to backport it or drop the skip is answered
+   with this rule.
 8. **No `m.redraw()` on trust.** Mithril draws anew by itself after an event handler it
    attached, after the promise such a handler returns is fulfilled, and after `m.request`
    (unless `background`). Every `m.redraw()` is held by a Playwright spec that fails without

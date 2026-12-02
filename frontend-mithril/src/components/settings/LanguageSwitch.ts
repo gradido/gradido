@@ -33,10 +33,11 @@ export class LanguageSwitch implements m.ClassComponent<{ class?: string }> {
       return
     }
     const signedIn = session.isLoggedIn()
+    const kept = session.state
     session.set({
-      ...session.state,
+      ...kept,
       language,
-      preLoginLanguage: signedIn ? session.state.preLoginLanguage : language,
+      preLoginLanguage: signedIn ? kept.preLoginLanguage : language,
     })
     if (signedIn) {
       const saved = await request(updateLanguage, { locale: language }, updateUserInfosSchema)

@@ -1,7 +1,9 @@
 // AI-GENERATED — not an architecture reference
 import { describe, expect, it } from 'bun:test'
 import m from 'mithril'
+import * as v from 'valibot'
 import { authWay } from './AuthWayAttrs'
+import { authWayAttrsSchema } from './AuthWayAttrs.schema'
 
 const address = (way: ReturnType<typeof authWay>) => m.buildPathname(way.href, way.params)
 
@@ -17,13 +19,29 @@ describe('authWay', () => {
           code: '0123456789abcdef0123c0de',
           codeCommunityUuid: 'f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
           project: 'garden',
-          guarantor: '17.seal-AAAA_BBBB_CCCC_DD',
           referrer: 'bibi',
         }),
       ),
     ).toBe(
-      '/register/0123456789abcdef0123c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9&project=garden&guarantor=17.seal-AAAA_BBBB_CCCC_DD&referrer=bibi',
+      '/register/0123456789abcdef0123c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9&project=garden&referrer=bibi',
     )
+  })
+
+  it('keeps a guarantor code alone', () => {
+    const guarantor = '17.seal-AAAA_BBBB_CCCC_DD'
+    expect(address(authWay('/register', { guarantor, referrer: 'bibi' }))).toBe(
+      `/register?guarantor=${guarantor}&referrer=bibi`,
+    )
+  })
+
+  // refused by the schema: the registration refuses such an address itself (routes.ts)
+  it('leads to the page alone where a guarantor code comes beside a project or a link', () => {
+    const guarantor = '17.seal-AAAA_BBBB_CCCC_DD'
+    const beside = [{ project: 'garden' }, { code: '0123456789abcdef0123c0de' }]
+    for (const other of beside) {
+      expect(v.is(authWayAttrsSchema, { guarantor, ...other })).toBe(false)
+      expect(address(authWay('/login', { guarantor, referrer: 'bibi', ...other }))).toBe('/login')
+    }
   })
 
   it('drops a community without its code, and what is no part of the way', () => {

@@ -5,6 +5,7 @@ import * as v from 'valibot'
 import { AuthLayout } from '@/components/layout/auth/AuthLayout'
 import { DashboardLayout } from '@/components/layout/dashboard/DashboardLayout'
 import { authWay } from '@/data/AuthWayAttrs'
+import { authWayAttrsSchema } from '@/data/AuthWayAttrs.schema'
 import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
@@ -61,15 +62,10 @@ async function projectBanner({ project }: { project?: unknown }) {
 }
 
 const registerResolver: m.RouteResolver<RegisterAttrs> = {
-  /**
-   * A guarantor code vouches alone: with a project or a link's code the server registers without
-   * it (registerUser.context.ts). No address of ours carries both; such an address is refused --
-   * Mithril leads on to the start.
-   */
-  onmatch: async (attrs: { guarantor?: unknown; project?: unknown; code?: unknown }) => {
-    if (attrs.guarantor && (attrs.project || attrs.code)) {
-      throw new Error('a guarantor code comes alone, without a project or a link')
-    }
+  onmatch: async (attrs) => {
+    // refuses a guarantor code beside a project or a link (authWayAttrsSchema): Mithril leads on
+    // to the start
+    v.parse(authWayAttrsSchema, attrs)
     await projectBanner(attrs)
   },
   render: (vnode) => m(AuthLayout, m(Register, vnode.attrs)),
@@ -99,8 +95,14 @@ function redirect(address: string) {
 }
 
 async function authGuard() {
+  // Mithril shows the page before while the server is asked: a page opened from it meanwhile
+  // (a link of the page before, the way back) is not to be led away from
+  const asked = location.href
   // a token without its member here (the admin interface shares it): the server names them
   if (!session.isLoggedIn() && !(await session.signInWithKeptToken())) {
+    if (location.href !== asked) {
+      return
+    }
     // The sign-in goes on to the page asked for, with query and hash. From the address, not
     // Mithril's `requestedPath`: that is decoded, and a space is no part of a path.
     redirectPath.set(location.pathname + location.search + location.hash)

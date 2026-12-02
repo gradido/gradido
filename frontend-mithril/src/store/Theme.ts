@@ -23,7 +23,8 @@ export class ThemeStore extends DeviceStore<typeof themeModeSchema> {
   }
 
   get dark() {
-    return this.state === 'dark' || (this.state === 'system' && systemDark.matches)
+    const mode = this.state
+    return mode === 'dark' || (mode === 'system' && systemDark.matches)
   }
 
   set(mode: v.InferOutput<typeof themeModeSchema> | undefined) {

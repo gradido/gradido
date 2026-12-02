@@ -13,7 +13,14 @@ export const VALID_ALIAS_REGEX = /^(?=.{3,20}$)[a-zA-Z0-9]+(?:[_-][a-zA-Z0-9]+?)
 // last a character is expected
 export const VALID_NAME_REGEX = /^[\p{L}'][ \p{L}'-_]*[\p{L}]$/u
 
+/**
+ * What Mithril's router reads out of a query as a boolean, never as the text (`?ref=true` is
+ * `true`): an alias or a project's name such a link carries could not be read back.
+ */
+export const QUERY_BOOLEAN_WORDS = ['true', 'false']
+
 export const RESERVED_ALIAS = [
+  ...QUERY_BOOLEAN_WORDS,
   'admin',
   'email',
   'gast',

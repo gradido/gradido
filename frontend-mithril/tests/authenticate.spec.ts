@@ -104,3 +104,43 @@ test('asks for the sign-in where no token was handed over, and goes on to the pa
   await signInAndLandAt(page, graphql, /\/transactions$/)
   expect(graphql.sentFor('verifyLogin')).toHaveLength(0)
 })
+
+// Mithril shows the page before while the server is asked: a page opened from it meanwhile stays
+test('leads nowhere where another page was opened while the token was asked about', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(
+    info.project.name.startsWith('old'),
+    'the old wallet opens the page without asking whose the token is',
+  )
+  let release: (() => void) | undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  graphql.answer({
+    verifyLogin: async () => {
+      await held
+      return new Failure('401 Unauthorized')
+    },
+  })
+  await page.addInitScript(handedOver, BIBI_TOKEN)
+  await page.goto('login')
+  await expect(page.locator('#email-input-field')).toBeVisible()
+  // a page for members opened within the wallet, as a link of one of its pages would
+  await page.evaluate(() => {
+    history.pushState(null, '', '/transactions')
+    dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect.poll(() => graphql.sentFor('verifyLogin').length).toBe(1)
+  await page
+    .locator('.auth-header')
+    .getByRole('link', { name: text('signup') })
+    .click()
+  await expect(page).toHaveURL(/\/register$/)
+  release?.()
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/\/register$/)
+  // nor does the sign-in go on to the page left
+  expect(await page.evaluate(() => sessionStorage.getItem('gradido-redirect-path'))).toBeNull()
+})
