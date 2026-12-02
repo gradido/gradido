@@ -34,6 +34,13 @@ describe('communityUrlFits', () => {
     expect(accepts(schema, { COMMUNITY_URL: url(255) })).toBe(true)
     expect(accepts(schema, { COMMUNITY_URL: url(256) })).toBe(false)
   })
+
+  it('takes the localhost default and refuses a host that makes no URL', () => {
+    expect(accepts(schema, { COMMUNITY_URL: 'http://localhost' })).toBe(true)
+    expect(accepts(schema, { COMMUNITY_URL: 'https://gradido.net' })).toBe(true)
+    expect(accepts(schema, { COMMUNITY_URL: 'http://foo bar' })).toBe(false)
+    expect(accepts(schema, { COMMUNITY_URL: 'http://gradido.net/' })).toBe(false)
+  })
 })
 
 describe('browserUrls', () => {

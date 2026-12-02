@@ -76,12 +76,12 @@ export const communityUrlOf = (env: {
   COMMUNITY_HOST: string
 }): string => env.COMMUNITY_URL ?? `${env.URL_PROTOCOL}://${env.COMMUNITY_HOST}`
 
-/** After `communityUrlOf`: one put together from URL_PROTOCOL and COMMUNITY_HOST is checked here. */
+/** After `communityUrlOf`: one put together from URL_PROTOCOL and COMMUNITY_HOST gets the COMMUNITY_URL checks here. */
 export const communityUrlFits = <TConfig extends { COMMUNITY_URL: string }>() =>
   configRule<TConfig>(
     'COMMUNITY_URL',
-    (config) => new TextEncoder().encode(config.COMMUNITY_URL).length <= COMMUNITY_URL_MAX_BYTES,
-    `COMMUNITY_URL longer than ${COMMUNITY_URL_MAX_BYTES} bytes`,
+    (config) => v.is(COMMUNITY_URL, config.COMMUNITY_URL),
+    `COMMUNITY_URL is no http(s) URL without a trailing slash of at most ${COMMUNITY_URL_MAX_BYTES} bytes`,
   )
 
 export const DLT_ACTIVE = v.pipe(
