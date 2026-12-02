@@ -5,9 +5,9 @@ import path from 'node:path'
 
 // PurgeCSS (vite.config.ts) keeps a rule only where the sources name its class whole. A class put
 // together (`btn-${variant}`) is not found, its rule is cut from the build, and nothing fails:
-// the page is just drawn without it. Ids and the like are put together freely.
+// the page is just drawn without it. Ids, CSS variables and the like are put together freely.
 const PIECED = /[\w-]-\$\{|\}-[\w-]/
-const NOT_A_CLASS = /\bid\b|\bid:|Id\b|aria-|data-test/
+const NOT_A_CLASS = /\bid\b|\bid:|Id\b|aria-|data-test|var\(--/
 
 it('puts no class name together from pieces', () => {
   const pieced = readdirSync(import.meta.dir, { recursive: true })

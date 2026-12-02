@@ -57,7 +57,7 @@ describe('AdminWayBackBar', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     forgetWayBack()
-    pinia = walletStore({ token: 'valid-token', gradidoID: 'g-anna' })
+    pinia = walletStore({ token: 'valid-token', gradidoID: 'g-anna', role: 'MODERATOR' })
   })
 
   afterEach(() => {
@@ -117,7 +117,7 @@ describe('AdminWayBackBar', () => {
   // The sign-in a visit from the admin interface brings can come after its first page: the page
   // stays in the address until there is a member to keep it for.
   it('keeps it in the address until a member is signed in, then takes it', async () => {
-    pinia = walletStore({ token: 'valid-token', gradidoID: null })
+    pinia = walletStore({ token: 'valid-token', gradidoID: null, role: 'MODERATOR' })
     const wrapper = await mountBar(
       `/matching/karte?with=g-bibi&admin=${encodeURIComponent(ADMIN_PAGE)}`,
     )
@@ -129,6 +129,16 @@ describe('AdminWayBackBar', () => {
     await flushPromises()
     expect(bar(wrapper).exists()).toBe(true)
     expect(router.currentRoute.value.query).toEqual({ with: 'g-bibi' })
+  })
+
+  // Only a moderator came from the admin interface: a link with `?admin=` would lead anybody else
+  // there, signed out and with their token in the address.
+  it('shows nothing to a member without a role', async () => {
+    pinia = walletStore({ token: 'valid-token', gradidoID: 'g-anna', role: null })
+    const wrapper = await mountBar(`/overview?admin=${encodeURIComponent(ADMIN_PAGE)}`)
+    await flushPromises()
+    expect(bar(wrapper).exists()).toBe(false)
+    expect(moved()).toBe(false)
   })
 
   it('names no other site as the way back', async () => {

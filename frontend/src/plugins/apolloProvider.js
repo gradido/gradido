@@ -29,7 +29,10 @@ const authLink = new ApolloLink((operation, forward) => {
   const { gradidoID: member, communityUuid: community } = store
   operation.setContext({
     headers: {
-      Authorization: token && token.length > 0 ? `Bearer ${token}` : '',
+      // `anonymous`: the sign-in, a new account, a forgotten password -- asked as nobody: with
+      // another member's token left on the device the server would judge the answer by their role
+      Authorization:
+        token && token.length > 0 && !operation.getContext().anonymous ? `Bearer ${token}` : '',
       clientTimezoneOffset: new Date().getTimezoneOffset(),
     },
   })

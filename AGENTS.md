@@ -46,7 +46,7 @@ The admin interface (`admin/`) is written in Mithril and built with Vite; nginx 
 
 ## The wallet is being rewritten
 
-The wallet gets the same rewrite: `frontend/` (Vue) stays the wallet that is deployed, `frontend-mithril/` (Mithril) grows beside it page by page. The steps, cut into pull requests, are in `frontend-mithril/todo.md`. How the new wallet is built is in `frontend-mithril/ARCHITECTURE.md`; read it before writing a page. **Until the switch named there, changes to the wallet's behaviour are made in `frontend/`**, and in `frontend-mithril/` as well where the page is already ported.
+The wallet gets the same rewrite: `frontend/` (Vue) stays the wallet that is deployed, `frontend-mithril/` (Mithril) grows beside it page by page. The steps, cut into pull requests, are in `frontend-mithril/todo.md`. How the new wallet is built is in `frontend-mithril/ARCHITECTURE.md`; read it before writing a page. **Until the switch named there, changes to the wallet's behaviour are made in `frontend/`**, and in `frontend-mithril/` as well where the page is already ported. An improvement the Mithril wallet makes on its own is not ported back to `frontend/` (`frontend-mithril/todo.md`, rule 7).
 
 - **Not a 1:1 port:** before a page is ported, look at what Mithril makes unnecessary (reactivity wrappers, emit plumbing, the Apollo cache), what exists twice and what nothing uses. What the browser shows and does stays the same. Answers of the backend and forms are checked by valibot schemas (`src/data/*.schema.ts`), not value by value.
 - **Shared files:** `frontend-mithril` imports the GraphQL documents, locales, styles, config and the Vue-free utils from `frontend/src` through the `@frontend` alias, and serves `frontend/public`. They still live there and are changed there. Its settings come from `frontend/.env`; `frontend-mithril/.env` holds only a port of its own.
@@ -126,6 +126,15 @@ Turbo and `bun run` automatically invoke the correct test runner defined in the 
 - Tests: co-located `*.test.ts`, run with `bun test`. What a test covers and how it mocks: see *Testing strategy* below.
 - Test helpers: a file that only tests use -- a stub of the browser, a fixture, a builder of test data -- does not lie in `src/`. It goes into the workspace's folder `test/` beside `src/` (as `backend/test/helpers.ts`), and the tests import it from there. That holds also where the workspace has a folder `tests/`: that one is for the Playwright specs and what belongs to them. `src/` holds what ships and the `*.test.ts` beside it, nothing else.
 - Fake timers in Jest tests: use `useFakeTimersForDrizzle()` from `backend/test/helpers.ts` (or `dht-node/test/helpers.ts`) instead of `jest.useFakeTimers()`. Jest also fakes `process.nextTick`, which mysql2 — Drizzle's driver — needs to deliver every result, so any Drizzle query under plain fake timers hangs until the hook or test timeout. TypeORM runs on the `mysql` package and is unaffected, so this only surfaces once a query on that path moves to Drizzle.
+
+## Pull request titles
+
+CI checks the title (`.github/workflows/lint_pr.yml`): `type(scope): subject`, as Conventional Commits.
+
+- `type`: one of the Conventional Commits types (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `ci`, `perf`, `style`, `build`, `revert`).
+- `scope` is required, exactly one (the header pattern allows no comma), from: `backend`, `frontend`, `admin`, `database`, `dlt-database`, `release`, `federation`, `dht`, `dlt`, `workflow`, `docker`, `other`, `shared`, `shared-native`. The Mithril wallet is `frontend`; there is no `core`, `inspector` or `frontend-mithril` scope.
+- The subject does not start with a capital letter: `refactor(frontend): mithril wallet step 4`, not `… Mithril wallet step 4`.
+- `[WIP]` in front skips the check while the work is in progress.
 
 # Testing strategy
 

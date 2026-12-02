@@ -13,7 +13,14 @@ export const VALID_ALIAS_REGEX = /^(?=.{3,20}$)[a-zA-Z0-9]+(?:[_-][a-zA-Z0-9]+?)
 // last a character is expected
 export const VALID_NAME_REGEX = /^[\p{L}'][ \p{L}'-_]*[\p{L}]$/u
 
+/**
+ * What Mithril's router reads out of a query as a boolean, never as the text (`?ref=true` is
+ * `true`): an alias or a project's name such a link carries could not be read back.
+ */
+export const QUERY_BOOLEAN_WORDS = ['true', 'false']
+
 export const RESERVED_ALIAS = [
+  ...QUERY_BOOLEAN_WORDS,
   'admin',
   'email',
   'gast',
@@ -52,6 +59,13 @@ export const aliasSchema = v.pipe(
 )
 
 export type Alias = v.InferOutput<typeof aliasSchema>
+
+/**
+ * A guarantor code as a member hands it out: the second it ends at, a point, and the sealed block
+ * in base64url (backend, `GuarantorCode.logic`). Its shape only: the seal is the server's to open.
+ */
+export const GUARANTOR_CODE_SHAPE = /^(\d+)\.([A-Za-z0-9_-]{22})$/
+export const guarantorCodeSchema = v.pipe(v.string(), v.regex(GUARANTOR_CODE_SHAPE))
 
 // TODO: use this schemas in backend, think about case which currently not fullfil the regex
 // (some user start there name with : )

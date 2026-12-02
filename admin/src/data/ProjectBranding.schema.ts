@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { QUERY_BOOLEAN_WORDS } from 'shared/browser'
 import * as v from 'valibot'
 
 /** A project branding as projectBrandings and upsertProjectBranding answer it. */
@@ -81,6 +82,8 @@ const formEntries = (subjectOf: (key: string) => string) => ({
     ),
     minChars(subjectOf('alias'), 3),
     maxChars(subjectOf('alias'), 32),
+    // the wallet's link `?project=true` would carry a boolean, not the name
+    v.check((alias) => !QUERY_BOOLEAN_WORDS.includes(alias), 'Alias can not be "true" or "false".'),
   ),
   description: v.nullish(v.string()),
   spaceId: v.nullish(v.number()),

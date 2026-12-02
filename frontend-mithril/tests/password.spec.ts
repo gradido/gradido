@@ -69,13 +69,25 @@ test('says why, to whoever comes from a link that ran out', async ({ page, graph
   )
 })
 
+// the page is the address's row, not something its query says
+test('stays the page to reset the password, whatever the query says', async ({ page, graphql }) => {
+  graphql.answer({ queryOptIn: true })
+  await page.goto('reset-password/0pt1n?checkEmailRoute=true')
+  await expect(page.getByTestId('submit-new-password-btn')).toHaveText(
+    text('settings.password.change-password'),
+  )
+})
+
 test('sets the new password the link of the mail is for', async ({ page, graphql }, info) => {
   graphql.answer({ queryOptIn: true, setPassword: true })
   await page.goto('reset-password/0pt1n')
   const send = page.getByTestId('submit-new-password-btn')
   await expect(send).toHaveText(text('settings.password.change-password'))
   await expect(send).toBeDisabled()
-  expect(graphql.sentFor('queryOptIn')[0].variables).toEqual({ optIn: '0pt1n' })
+  // asked once, before the page is drawn
+  expect(graphql.sentFor('queryOptIn').map(({ variables }) => variables)).toEqual([
+    { optIn: '0pt1n' },
+  ])
   await samePicture(page, info, 'reset-password')
 
   await page.locator('#newPassword-input-field').fill('abc')
@@ -104,7 +116,10 @@ test('gives a new account its first password, and takes a link’s code on to th
   graphql,
 }) => {
   graphql.answer({ queryOptIn: true, setPassword: true })
-  await page.goto('checkEmail/0pt1n/c0de/f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9')
+  // the code of a link in the path, its community in the query
+  await page.goto(
+    'checkEmail/0pt1n/0123456789abcdef0123c0de?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
+  )
   await expect(page.getByTestId('submit-new-password-btn')).toHaveText(
     text('settings.password.set'),
   )
@@ -112,8 +127,9 @@ test('gives a new account its first password, and takes a link’s code on to th
   await page.getByTestId('submit-new-password-btn').click()
   await expect(page.locator('.test-message-subtitle')).toHaveText(text('message.checkEmail'))
   await page.locator('.test-message-button').click()
+  // the old wallet carries the code in the path, the new one in the query
   await expect(page).toHaveURL(
-    /\/login\/c0de\?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9$/,
+    /\/login(\/0123456789abcdef0123c0de\?|\?code=0123456789abcdef0123c0de&)codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9$/,
   )
 
   await page.goto('checkEmail/0pt1n')
@@ -146,6 +162,40 @@ test('lets the sign-in after it say nothing until the pointer goes to its button
   await page.mouse.move(20, 20)
   await page.mouse.move(button!.x + 11, button!.y + 6)
   await expect(page.locator('.is-invalid')).toHaveCount(2)
+})
+
+// Mithril shows the page before while the link is asked for: a page opened from it meanwhile stays
+test('leads nowhere where another page was opened while the link was asked for', async ({
+  page,
+  graphql,
+}) => {
+  let release: (() => void) | undefined
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  graphql.answer({
+    queryOptIn: async () => {
+      await held
+      return new Failure('Could not find any opt in code')
+    },
+  })
+  await page.goto('login')
+  await expect(page.locator('#email-input-field')).toBeVisible()
+  // the link opened within the wallet, as a link of one of its pages would
+  await page.evaluate(() => {
+    history.pushState(null, '', '/reset-password/0ld')
+    dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await expect.poll(() => graphql.sentFor('queryOptIn').length).toBe(1)
+  await page
+    .locator('.auth-header')
+    .getByRole('link', { name: text('signup') })
+    .click()
+  await expect(page).toHaveURL(/\/register$/)
+  release?.()
+  await page.waitForTimeout(500)
+  await expect(page).toHaveURL(/\/register$/)
+  await expect(page.locator(toast)).toHaveCount(0)
 })
 
 test('leads to a new mail where the link is not known any more', async ({ page, graphql }) => {

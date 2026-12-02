@@ -291,6 +291,18 @@ form .btn-gradido[type='submit']:disabled {
   color: #047006;
 }
 
+// Lines of about the same length, so that a last word does not stand alone. Inherited: on a
+// box it reaches the text inside. A browser that does not know the value wraps as before.
+.gradido-global-text-balance {
+  text-wrap: balance;
+}
+
+// A thin edge in the colour of the text, which the element's own class sets. Bootstrap's
+// `.border` draws in its grey (`--bs-border-color`).
+.gradido-global-border-current {
+  border: 1px solid currentColor;
+}
+
 .gradido-global-border-color-accent {
   border-color: #047006 !important;
 }
