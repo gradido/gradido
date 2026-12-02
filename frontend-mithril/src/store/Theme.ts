@@ -15,6 +15,7 @@ export class ThemeStore extends DeviceStore<typeof themeModeSchema> {
   constructor() {
     super('gradido-theme-mode', themeModeSchema, DeviceStoreBasicType.String)
     this.#show()
+    this.subscribe(() => this.#show())
     systemDark.addEventListener('change', () => {
       this.#show()
       m.redraw()
@@ -25,8 +26,8 @@ export class ThemeStore extends DeviceStore<typeof themeModeSchema> {
     return this.state === 'dark' || (this.state === 'system' && systemDark.matches)
   }
 
-  set(mode: v.InferOutput<typeof themeModeSchema> | undefined, persist = true) {
-    super.set(mode, persist)
+  set(mode: v.InferOutput<typeof themeModeSchema> | undefined) {
+    super.set(mode)
     this.#show()
   }
 

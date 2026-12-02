@@ -89,29 +89,38 @@ export type AuthToken = v.InferOutput<typeof authTokenSchema>
 export class AuthTokenStore extends DeviceStore<typeof authTokenSchema> {
   /**
    * The gradidoID of the member whose token lay in localStorage when this tab last looked, or
-   * null where none lay there. Tells a renewal for the same member from somebody new signing in.
+   * undefined where none lay there. Tells a renewal for the same member from somebody new signing
+   * in: another tab's token is in localStorage already when this tab hears of it.
    */
   #lastSeenMemberId?: Uuidv4
 
   constructor() {
     super(AUTH_TOKEN_KEY, authTokenSchema, DeviceStoreBasicType.Object)
     this.#lastSeenMemberId = this.state?.tokenMemberId
-  }
-
-  set(value: AuthToken, save = true) {
-    if (value) {
-      if (this.state && value.tokenMemberId !== this.#lastSeenMemberId) {
-        // reload page, this means all js state/memory will be cleared and started freshly over
+    this.subscribe(() => {
+      const tokenMemberId = this.state?.tokenMemberId
+      // Another tab signed somebody else in, signed out, or localStorage was cleared: loaded
+      // anew, a page for members asks for the sign-in (routes.ts, `authGuard`) and goes on there
+      // after it.
+      if (this.#lastSeenMemberId !== undefined && tokenMemberId !== this.#lastSeenMemberId) {
         location.reload()
       }
-      this.#lastSeenMemberId = value.tokenMemberId
-    } else if (this.state && !save) {
-      // Another tab signed out, or localStorage was cleared: loaded anew, a page for members
-      // asks for the sign-in (routes.ts, `authGuard`) and goes on there after it. A sign-out
-      // here (`save`) loads the wallet anew by itself.
+      this.#lastSeenMemberId = tokenMemberId
+    })
+  }
+
+  set(value: AuthToken) {
+    // A sign-out here loads the wallet anew by itself (Session.revoke).
+    if (
+      value &&
+      this.#lastSeenMemberId !== undefined &&
+      value.tokenMemberId !== this.#lastSeenMemberId
+    ) {
+      // reload page, this means all js state/memory will be cleared and started freshly over
       location.reload()
     }
-    super.set(value, save)
+    this.#lastSeenMemberId = value?.tokenMemberId
+    super.set(value)
   }
 }
 
@@ -244,7 +253,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
 
   revoke(leaveTo = '/login') {
     this.set(v.parse(sessionStateSchema, { ...this.state, member: null }))
-    this.#authToken.set(null, true)
+    this.#authToken.set(null)
     location.assign(leaveTo)
   }
 
@@ -254,19 +263,19 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * that one; a renewal meanwhile is another).
    * The same member is the one signed in here and the one the kept token names: another tab that
    * signs somebody in writes the token first and the member after it, and a renewal keeps both.
-   * Taken as this tab holds it (what a question is sent with), checked against localStorage: the
-   * other tab's writing is there before this tab hears of it (the storage event comes later).
+   * Taken as the question is sent, checked against localStorage after it: the other tab's
+   * writing is there before this tab hears of it (the storage event comes later).
    */
   holder() {
     const memberId = this.state.member?.gradidoID
     const tokenMemberId = this.#authToken.state?.tokenMemberId
     const token = this.token
-    const keptNow = () => this.#authToken.load()
     return {
       memberId,
       sameMember: () =>
-        this.state.member?.gradidoID === memberId && keptNow()?.tokenMemberId === tokenMemberId,
-      sameToken: () => keptNow()?.token === token,
+        this.state.member?.gradidoID === memberId &&
+        this.#authToken.state?.tokenMemberId === tokenMemberId,
+      sameToken: () => this.token === token,
     }
   }
 

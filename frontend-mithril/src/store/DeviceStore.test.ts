@@ -63,21 +63,22 @@ describe('DeviceStore', () => {
       expect(localStorage.getItem(KEY)).toBeNull()
     })
 
-    it('leaves localStorage alone where it is told not to persist', () => {
+    it('reads on what was kept where the storage is full, and does not throw', () => {
       const prefs = new DeviceStore(KEY, prefsSchema, AsObject)
-      prefs.set({ decimals: 3 }, false)
-      expect(prefs.state).toEqual({ decimals: 3 })
-      expect(localStorage.getItem(KEY)).toBeNull()
-    })
-
-    it('holds the value for this visit where the storage is full', () => {
+      prefs.set({ decimals: 3 })
       const full = spyOn(localStorage, 'setItem').mockImplementation(() => {
         throw new Error('QuotaExceededError')
       })
-      const prefs = new DeviceStore(KEY, prefsSchema, AsObject)
-      prefs.set({ decimals: 3 })
+      prefs.set({ decimals: 4 })
       expect(prefs.state).toEqual({ decimals: 3 })
       full.mockRestore()
+    })
+
+    // nothing held in memory: what lies in localStorage is the value
+    it('reads anew at every access', () => {
+      const prefs = new DeviceStore(KEY, prefsSchema, AsObject)
+      localStorage.setItem(KEY, '{"decimals":6}')
+      expect(prefs.state).toEqual({ decimals: 6 })
     })
   })
 
@@ -142,6 +143,17 @@ describe('DeviceStore', () => {
       prefs.set({ decimals: 3 })
       otherTabStores('gradido-theme-mode', 'dark')
       expect(prefs.state).toEqual({ decimals: 3 })
+    })
+
+    it('tells its subscribers, and not of a change of this tab', () => {
+      const prefs = new DeviceStore(KEY, prefsSchema, AsObject)
+      const heard: unknown[] = []
+      prefs.subscribe(() => heard.push(prefs.state))
+      prefs.set({ decimals: 3 })
+      otherTabStores(KEY, '{"decimals":5}')
+      otherTabStores(null, null)
+      otherTabStores('gradido-theme-mode', 'dark')
+      expect(heard).toEqual([{ decimals: 5 }, { decimals: 2 }])
     })
 
     // the change happens outside of Mithril, which would not draw it

@@ -25,7 +25,6 @@ const windowLarge = new MemberStore(
 
 beforeEach(() => {
   localStorage.clear()
-  session.set(undefined, false)
 })
 
 describe('MemberStore', () => {

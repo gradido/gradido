@@ -131,6 +131,13 @@ describe('the session', () => {
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
     expect(location.assign).toHaveBeenCalledWith('/login')
   })
+
+  // a page for members opened without a token (routes.ts, `authGuard`)
+  it('logout opens the sign-in, unasked, where no token is kept', async () => {
+    await session.logout()
+    expect(request).not.toHaveBeenCalled()
+    expect(location.assign).toHaveBeenCalledWith('/login')
+  })
 })
 
 describe('signInWithKeptToken', () => {
