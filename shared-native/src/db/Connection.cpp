@@ -4,9 +4,12 @@
 #ifdef HAVE_TRILOGY
 
 #include <cerrno>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+
+#include <poll.h>
 
 namespace gradido::db {
 
@@ -21,6 +24,42 @@ namespace gradido::db {
                 std::abort();
             }
             return next++;
+        }
+
+        timeval toTimeval(uint32_t ms)
+        {
+            return { static_cast<time_t>(ms / 1000), static_cast<suseconds_t>(ms % 1000 * 1000) };
+        }
+
+        // Trilogy's own wait (socket.c, _cb_wait) polls without a timeout and ignores the ones in
+        // the options: a server that stops answering would hold the worker thread for good
+        int waitWithDeadline(trilogy_sock_t* sock, trilogy_wait_t wait)
+        {
+            pollfd pfd = { trilogy_sock_fd(sock), 0, 0 };
+            const timeval* timeout = &sock->opts.read_timeout;
+            switch (wait) {
+            case TRILOGY_WAIT_HANDSHAKE:
+            case TRILOGY_WAIT_READ: pfd.events = POLLIN; break;
+            case TRILOGY_WAIT_CONNECT: pfd.events = POLLOUT; timeout = &sock->opts.connect_timeout; break;
+            case TRILOGY_WAIT_WRITE: pfd.events = POLLOUT; timeout = &sock->opts.write_timeout; break;
+            default: return TRILOGY_ERR;
+            }
+            using Clock = std::chrono::steady_clock;
+            const auto deadline = Clock::now() + std::chrono::seconds(timeout->tv_sec)
+                + std::chrono::microseconds(timeout->tv_usec);
+            while (true) {
+                const auto left = std::chrono::ceil<std::chrono::milliseconds>(deadline - Clock::now()).count();
+                const int rc = poll(&pfd, 1, left > 0 ? static_cast<int>(left) : 0);
+                if (rc > 0) {
+                    return TRILOGY_OK;
+                }
+                if (rc == 0) {
+                    return TRILOGY_TIMEOUT;
+                }
+                if (errno != EINTR) {
+                    return TRILOGY_SYSERR;
+                }
+            }
         }
 
         // days since 1970-01-01 of a civil date (Howard Hinnant's days_from_civil)
@@ -42,7 +81,7 @@ namespace gradido::db {
 
     Connection::~Connection() { close(); }
 
-    void Connection::fail(const char* what, int rc)
+    std::string Connection::describe(const char* what, int rc) const
     {
         std::string message = std::string(what) + ": " + trilogy_error(rc);
         if (rc == TRILOGY_ERR && mConn.error_message) {
@@ -50,7 +89,12 @@ namespace gradido::db {
         } else if (rc == TRILOGY_SYSERR) {
             message += std::string(" ") + std::strerror(errno);
         }
-        throw Error(message);
+        return message;
+    }
+
+    void Connection::fail(const char* what, int rc)
+    {
+        throw Error(describe(what, rc));
     }
 
     void Connection::open(const std::shared_ptr<const Config>& config)
@@ -65,15 +109,33 @@ namespace gradido::db {
         options.database = const_cast<char*>(config->database.c_str());
         // as the TypeORM connection of AppDatabase
         options.encoding = TRILOGY_CHARSET_UTF8MB4_UNICODE_CI;
+        options.connect_timeout = options.read_timeout = options.write_timeout = toTimeval(config->timeoutMs);
 
         trilogy_init(&mConn);
+        // trilogy_connect, with our wait put in before the socket first waits
+        trilogy_sock_t* sock = trilogy_sock_new(&options);
+        int rc = TRILOGY_ERR;
+        if (sock) {
+            sock->wait_cb = waitWithDeadline;
+            rc = trilogy_sock_resolve(sock);
+            if (rc == TRILOGY_OK) {
+                rc = trilogy_connect_sock(&mConn, sock);
+            }
+            // from the handshake on the connection owns the socket, and trilogy_free closes it
+            if (rc != TRILOGY_OK && mConn.socket != sock) {
+                trilogy_sock_close(sock);
+            }
+        }
+        if (rc != TRILOGY_OK) {
+            // the message first: it reads the server's error out of mConn, which trilogy_free frees.
+            // Not held after: the next call opens a new connection
+            const std::string message = describe("connect", rc);
+            trilogy_free(&mConn);
+            throw Error(message);
+        }
         mOpen = true;
         mConfig = config;
         std::memset(mPrepared, 0, sizeof(mPrepared));
-        const int rc = trilogy_connect(&mConn, &options);
-        if (rc != TRILOGY_OK) {
-            fail("connect", rc);
-        }
     }
 
     void Connection::close()

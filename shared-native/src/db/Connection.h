@@ -28,6 +28,8 @@ namespace gradido::db {
         std::string user;
         std::string password;
         std::string database;
+        // how long connecting, and each wait for the server to send or take bytes, may last
+        uint32_t timeoutMs = 10000;
     };
 
     // What a call failed on: the server, the connection, or rows that make no sense
@@ -65,6 +67,7 @@ namespace gradido::db {
         friend void withConnection(const std::shared_ptr<const Config>&, const std::function<void(Connection&)>&);
         void open(const std::shared_ptr<const Config>& config);
         void close();
+        std::string describe(const char* what, int rc) const;
         [[noreturn]] void fail(const char* what, int rc);
 
         trilogy_conn_t mConn;

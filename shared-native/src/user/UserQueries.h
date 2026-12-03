@@ -12,11 +12,18 @@
 /** The reads of database's NativeUserRepository; the same figures as UserRepository's. */
 namespace gradido::user {
 
+    struct Balance {
+        grdd_unit balance = 0;
+        // the open links held back from the balance
+        uint32_t linkCount = 0;
+    };
+
     /**
      * UserRepository.currentBalance: the last booking decayed up to @p nowMs, less what the
-     * member's open links hold back, to the cent. 0 without a booking.
+     * member's open links hold back, to the cent, and how many links that are. 0 and 0 without a
+     * booking.
      */
-    grdd_unit currentBalance(db::Connection& connection, uint32_t userId, int64_t nowMs);
+    Balance currentBalance(db::Connection& connection, uint32_t userId, int64_t nowMs);
 
     struct MemberRole {
         bool found = false;

@@ -90,6 +90,15 @@ namespace gradido {
             return;
         }
         config->port = static_cast<uint16_t>(portNumber);
+        Napi::Value timeout = options.Get("timeoutMs");
+        if (!timeout.IsUndefined()) {
+            const double ms = timeout.IsNumber() ? timeout.As<Napi::Number>().DoubleValue() : 0;
+            if (!(ms >= 1 && ms <= 600000) || ms != static_cast<uint32_t>(ms)) {
+                throwTypeError(env, WHERE, "Expected options.timeoutMs to be an integer from 1 to 600000");
+                return;
+            }
+            config->timeoutMs = static_cast<uint32_t>(ms);
+        }
         mConfig = std::move(config);
     }
 

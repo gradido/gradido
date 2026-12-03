@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
 #include "user/UserQueries.h"
 
+#include <algorithm>
+
 #ifdef HAVE_TRILOGY
 
 namespace gradido::user {
@@ -20,7 +22,7 @@ namespace gradido::user {
             " WHERE user_id = ? ORDER BY balance_date DESC, id DESC LIMIT 1)"
             " UNION ALL"
             " (SELECT 1, id, hold_available_amount_gdd4, amount_gdd4, createdAt FROM transaction_links"
-            " WHERE userId = ? AND redeemedBy IS NULL AND deletedAt IS NULL AND validUntil > ? AND createdAt <= ?)"
+            " WHERE userId = ? AND redeemedAt IS NULL AND deletedAt IS NULL AND validUntil > ? AND createdAt <= ?)"
             " ORDER BY kind");
 
         /**
@@ -46,7 +48,7 @@ namespace gradido::user {
         }
     }
 
-    grdd_unit currentBalance(db::Connection& connection, uint32_t userId, int64_t nowMs)
+    Balance currentBalance(db::Connection& connection, uint32_t userId, int64_t nowMs)
     {
         trilogy_binary_value_t binds[4];
         db::bindInteger(binds[0], userId);
@@ -56,34 +58,39 @@ namespace gradido::user {
         connection.execute(LAST_BALANCE_AND_OPEN_LINK_HOLDS, binds);
         db::Row row;
         int64_t kind = 0, lastId = 0, total = 0;
+        Balance answer;
         if (!connection.next(row)) {
-            return 0;
+            return answer;
         }
         // no booking: 0, whatever links there are
         if (!db::integerOf(row[0], kind) || kind != 0) {
             connection.finish();
-            return 0;
+            return answer;
         }
         db::integerOf(row[1], lastId);
         // TODO: remove after make balance column not null in db
         if (row[2].is_null || !db::integerOf(row[2], total)) {
             throw Error("transaction " + std::to_string(lastId) + " has no balance");
         }
-        total = decayed(total, decaySeconds(db::toMillis(row[4]), nowMs, "transaction", lastId), "transaction", lastId);
+        // a booking written after nowMs was taken (by a request at the same moment) is the newest
+        // state: counted undecayed, not decayed backwards
+        const int64_t bookedMs = db::toMillis(row[4]);
+        const int64_t endMs = std::max(nowMs, bookedMs);
+        total = decayed(total, decaySeconds(bookedMs, endMs, "transaction", lastId), "transaction", lastId);
         while (connection.next(row)) {
             int64_t linkId = 0, hold = 0;
             db::integerOf(row[1], linkId);
             if (row[3].is_null || row[2].is_null || !db::integerOf(row[2], hold)) {
                 throw Error("NULL amount and/or holdAvailableAmount on transaction_links: " + std::to_string(linkId));
             }
-            total -= decayed(hold, decaySeconds(db::toMillis(row[4]), nowMs, "transaction link", linkId), "transaction link", linkId);
+            total -= decayed(hold, decaySeconds(db::toMillis(row[4]), endMs, "transaction link", linkId), "transaction link", linkId);
+            ++answer.linkCount;
         }
 
-        grdd_unit rounded = 0;
-        if (!grdd_unit_round_to_precision(&rounded, total, 2)) {
+        if (!grdd_unit_round_to_precision(&answer.balance, total, 2)) {
             throw Error("rounding the balance failed");
         }
-        return rounded;
+        return answer;
     }
 
     MemberRole roleByGradidoId(db::Connection& connection, const std::string& gradidoId)

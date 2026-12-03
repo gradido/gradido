@@ -54,10 +54,15 @@ namespace gradido {
         if (!readMillis(env, info[1], where, nowMs)) {
             return env.Undefined();
         }
-        auto balance = std::make_shared<grdd_unit>(0);
+        auto balance = std::make_shared<user::Balance>();
         return NativeDatabase::Unwrap(mDatabase.Value())->read(env, where,
             [=](db::Connection& connection) { *balance = user::currentBalance(connection, static_cast<uint32_t>(userId), nowMs); },
-            [=](Napi::Env env) { return Napi::BigInt::New(env, *balance); });
+            [=](Napi::Env env) -> Napi::Value {
+                Napi::Object answer = Napi::Object::New(env);
+                answer.Set("balance", Napi::BigInt::New(env, balance->balance));
+                answer.Set("linkCount", Napi::Number::New(env, balance->linkCount));
+                return answer;
+            });
     }
 
     Napi::Value NativeUserQueries::RoleByGradidoId(const Napi::CallbackInfo& info)

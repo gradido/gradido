@@ -4,6 +4,7 @@ import { User as DbUser } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { CONFIG } from '../config'
 import { dbDeleteAllRowsExceptMigrations } from '../queries/informationSchemaTables'
+import { dbFindLastTransactionBalance } from '../queries/transactions'
 import { createCommunity } from '../seeds/community'
 import { creationFactory, nMonthsBefore } from '../seeds/factory/creation'
 import { transactionLinkFactory } from '../seeds/factory/transactionLink'
@@ -89,19 +90,32 @@ describe.each([
     ['with an open link', () => peter],
     ['without links', () => bob],
   ])('answers 0 for a member without bookings, %s', async (_, member) => {
-    expect((await make().currentBalance(member().id, time)).toString()).toBe('0')
+    expect(await make().currentBalance(member().id, time)).toMatchObject({ linkCount: 0 })
+    expect((await make().currentBalance(member().id, time)).balance.toString()).toBe('0')
   })
 
   it('answers the last booking decayed, less the open link, to the cent', async () => {
-    const balance = (await make().currentBalance(bibi.id, time)).toString()
-    expect(balance).not.toBe('0')
-    expect(balance).toBe((await reference.currentBalance(bibi.id, time)).toString())
+    const { balance, linkCount } = await make().currentBalance(bibi.id, time)
+    expect(balance.toString()).not.toBe('0')
+    expect(balance.toString()).toBe(
+      (await reference.currentBalance(bibi.id, time)).balance.toString(),
+    )
+    expect(linkCount).toBe(1)
+  })
+
+  it('counts a booking written after the time asked for undecayed, instead of failing', async () => {
+    // as when another request books between taking the time and reading
+    const booked = (await dbFindLastTransactionBalance(bibi.id))!.balanceDate
+    const before = new Date(booked.getTime() - 60_000)
+    expect((await make().currentBalance(bibi.id, before)).balance.toString()).toBe(
+      (await reference.currentBalance(bibi.id, booked)).balance.toString(),
+    )
   })
 
   it('answers the same inside a drizzle transaction', async () => {
-    const outside = (await make().currentBalance(bibi.id, time)).toString()
+    const outside = await make().currentBalance(bibi.id, time)
     const inside = await drizzleDb().transaction((tx) => make().currentBalance(bibi.id, time, tx))
-    expect(inside.toString()).toBe(outside)
+    expect(inside).toEqual(outside)
   })
 
   it.each([

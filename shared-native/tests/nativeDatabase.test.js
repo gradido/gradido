@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 const { describe, it } = require('node:test')
 const { strict: assert } = require('node:assert')
+const net = require('node:net')
 const native = require('../')
 
 // CI starts MariaDB from docker-compose.yml (root without password); elsewhere DB_USER asks for it
@@ -22,6 +23,28 @@ describe('NativeDatabase', () => {
   it('rejects a refused connection', { skip: !native.hasNativeMysql }, async () => {
     const db = new native.NativeDatabase({ ...options, user: 'x', port: 1 })
     await assert.rejects(db.serverVersion(), /connect: TRILOGY_SYSERR/)
+  })
+
+  it('gives up on a server that never answers', { skip: !native.hasNativeMysql }, async () => {
+    // takes the connection and sends no greeting
+    const silent = net.createServer(() => {})
+    await new Promise((resolve) => silent.listen(0, '127.0.0.1', resolve))
+    try {
+      const { port } = silent.address()
+      const db = new native.NativeDatabase({ ...options, user: 'x', port, timeoutMs: 200 })
+      const start = Date.now()
+      // a new connection is not tried again (withConnection), so the timeout runs once
+      await assert.rejects(db.serverVersion(), /connect: TRILOGY_TIMEOUT/)
+      assert.ok(Date.now() - start < 2000)
+    } finally {
+      silent.close()
+    }
+  })
+
+  it('takes timeoutMs only as an integer from 1 to 600000', { skip: !native.hasNativeMysql }, () => {
+    for (const timeoutMs of [0, 1.5, 600001, '200']) {
+      assert.throws(() => new native.NativeDatabase({ ...options, user: 'x', timeoutMs }), /timeoutMs/)
+    }
   })
 
   it('answers the server version', { skip: !native.hasNativeMysql || !user }, async () => {

@@ -23,6 +23,21 @@ fn rustImageFfiDependencyName(target: std.Build.ResolvedTarget) ?[]const u8 {
     };
 }
 
+/// Whether the pinned LibreSSL (build.zig.zon) builds for this target: its build.zig panics on
+/// any other CPU, and on Linux on any C library but glibc and musl. Windows is left out on
+/// Trilogy's account, whose socket layer is POSIX only.
+fn trilogyBuilds(target: std.Build.ResolvedTarget) bool {
+    const t = target.result;
+    const cpu = switch (t.cpu.arch) {
+        .x86_64, .x86, .aarch64, .aarch64_be, .riscv64 => true,
+        else => false,
+    };
+    return cpu and switch (t.os.tag) {
+        .linux => t.abi.isGnu() or t.abi.isMusl(),
+        else => t.os.tag.isDarwin(),
+    };
+}
+
 pub fn build(b: *std.Build) !void {
     // Compiles everything under src/ (the C++ free of Node-API) and napi/ (the bindings) and
     // installs shared_native.node into the output directory. See the c-cpp-zig-build README
@@ -65,9 +80,9 @@ pub fn build(b: *std.Build) !void {
     // caching_sha2) comes from LibreSSL, linked statically: Node carries an OpenSSL of its own
     // and Bun a BoringSSL, and neither exports a complete one on every platform.
     //
-    // Not on Windows: Trilogy's socket layer is POSIX only. There hasNativeMysql is false and the
-    // caller takes its TypeScript path.
-    const trilogy = if (os_tag != .windows) b.dependency("trilogy", .{}) else null;
+    // Not on Windows, nor where LibreSSL does not build (trilogyBuilds): there hasNativeMysql is
+    // false and the caller takes its TypeScript path.
+    const trilogy = if (trilogyBuilds(addon.target)) b.dependency("trilogy", .{}) else null;
     const libressl = if (trilogy != null)
         b.dependency("libressl", .{ .target = addon.target, .optimize = addon.optimize })
     else

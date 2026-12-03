@@ -172,7 +172,7 @@ export function dbSelectLastBalanceAndOpenLinkHolds(
         .where(
           and(
             eq(transactionLinksTable.userId, userId),
-            isNull(transactionLinksTable.redeemedBy),
+            isNull(transactionLinksTable.redeemedAt),
             isNull(transactionLinksTable.deletedAt),
             gt(transactionLinksTable.validUntil, time),
             lte(transactionLinksTable.createdAt, time),
@@ -996,6 +996,17 @@ export async function dbCountAndSumTransactionsOfTypeByWeek(
     .where(and(eq(transactionsTable.typeId, typeId), gte(transactionsTable.balanceDate, from)))
     .groupBy(week)
     .orderBy(week)
+}
+
+export async function dbTransactionCountFromUser(userId: number): Promise<number> {
+  const rows = await prepared((tx) => {
+    const userId = sql.placeholder('userId')
+    return tx
+      .select({ count: count() })
+      .from(transactionsTable)
+      .where(eq(transactionsTable.userId, userId))
+  }).execute({ userId })
+  return rows[0]?.count ?? 0
 }
 
 /** A member's latest booking, by booking time and then id, or null if they have none. */
