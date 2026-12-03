@@ -28,6 +28,13 @@ describe('fieldCheck', () => {
     )
   })
 
+  // the wallet's router reads `?project=true` as a boolean
+  it('refuses "true" and "false", which a link cannot carry as a name', () => {
+    expect(fieldCheck('alias', 'true').message).toBe('Alias can not be "true" or "false".')
+    expect(fieldCheck('alias', 'false').valid).toBe(false)
+    expect(fieldCheck('alias', 'truely').valid).toBe(true)
+  })
+
   it('takes a URL for the logo, nothing else', () => {
     expect(fieldCheck('logoUrl', 'https://example.org/logo.png').valid).toBe(true)
     expect(fieldCheck('logoUrl', 'nope').message).toBe('Logo URL must be a valid URL.')

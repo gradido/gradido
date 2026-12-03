@@ -153,6 +153,14 @@ describe('GdtAmount', () => {
     })
   })
 
+  it('says the GDT server could not be asked where the balance is none, and shows 0 as 0', () => {
+    wrapper = createWrapper({ gdtBalance: null })
+    expect(wrapper.text()).toContain('gdt.not-reachable')
+    wrapper = createWrapper({ gdtBalance: 0 })
+    expect(wrapper.text()).not.toContain('gdt.not-reachable')
+    expect(wrapper.text()).toContain('GDT')
+  })
+
   it('renders the component gdt-amount', () => {
     expect(wrapper.find('div.gdt-amount').exists()).toBe(true)
   })

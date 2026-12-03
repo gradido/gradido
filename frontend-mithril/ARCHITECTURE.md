@@ -448,9 +448,12 @@ m(Form<typeof sendSchema>, { schema: sendSchema, submitBusyButton, onsubmit: sen
 
 ### Routes
 
-One table, `ROUTES` in `routes.ts`. Each row: the address, the page, and the flags of today's
-`meta` (`requiresAuth`, the layout's flags); an address that only leads on (`/authenticate`)
-has `leadsOn` in place of a page. The pages are imported, not fetched when opened: the wallet
+One table, `ROUTES` in `routes.ts`. Each row: the address, `requiresAuth`, and `render`, which
+draws the page in its layout, as the inspector's rows do (`inspector/src/main.ts`):
+`m(DashboardLayout, { title, aside }, m(Page))`. What the layout shows of itself (the heading,
+the column beside the page, the room it gives up) are its attributes, handed in by the row, not
+flags it reads off the route; the column's words are components of `pages/`, beside the page they
+explain. An address that only leads on (`/authenticate`) has `leadsOn` in place of `render`. The pages are imported, not fetched when opened: the wallet
 is one bundle, and fetches apart only what is large and needed by few (the languages,
 maplibre). Mithril knows no part of an address that may be missing, so `/login/:code?` is two
 rows. `routeResolvers` (`router.ts`, apart from the table, so that its test loads no page)
@@ -467,11 +470,10 @@ turns the table into Mithril's `RouteResolver`s:
   moment this device received it.
 - "The wallet starts here" holds until the first page has opened, so that `/`, which only
   leads on to the sign-in, still counts as the start.
-- `render` draws the page inside the frame `routeResolvers` was handed (`components/layout/App.ts`),
-  which so stays mounted from page to page. The frame draws the layout by the row's
-  `requiresAuth`: the sign-in layout (`components/layout/auth/AuthLayout.ts`), and the member's
-  with step 4 of `todo.md`. Where `onmatch` led elsewhere Mithril draws a bare `div` in the
-  page's place; nothing is drawn then.
+- `render` draws what the row renders inside the frame `routeResolvers` was handed
+  (`components/layout/App.ts`). Frame and layout so stay mounted from page to page, as long as
+  two rows draw the same layout: Mithril keeps a component that stands in the same place. Where
+  `onmatch` led elsewhere Mithril draws a bare `div` in the page's place; nothing is drawn then.
 - Inside `onmatch` the query is read from `location.search`, not from `m.route.param()`:
   that still holds the parameters of the page shown before, and Mithril decodes a query
   twice, which breaks an address carried in one (`/authenticate?redirect=`).

@@ -6,19 +6,20 @@ import { emailField } from '@/components/form/emailField'
 import { Form } from '@/components/form/Form'
 import { PasswordField } from '@/components/form/PasswordField'
 import { AuthTriads } from '@/components/layout/auth/AuthTriads'
-import { authLink } from '@/components/layout/auth/authLink'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
+import { authWay } from '@/data/AuthWayAttrs'
+import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
 import { emailFieldSchema, requiredFieldSchema } from '@/data/Form.schema'
 import { memberSchema } from '@/data/Member.schema'
+import { session } from '@/data/Session'
 import { authenticateHumhubAutoLogin } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { login as loginDocument } from '@/graphql/member'
 import { t } from '@/i18n'
-import { knownProject } from '@/store/projectBranding'
-import { session } from '@/store/Session'
-import { signInAs } from '@/store/signIn'
+import { projectBranding } from '@/store/Resource'
+import { redirectPath } from '@/store/TabStore'
 
 // ⛔ One half of a contract with the backend, which cannot be imported here: what `login`
 // (UserResolver) throws for an account that cannot sign in yet. Held on this side by
@@ -28,19 +29,24 @@ const NO_PASSWORD_YET = {
   'The User has not set a password yet': () => t('message.unsetPassword'),
 }
 
+export type LoginAttrs = AuthWayAttrs
+
 /** The sign-in: address and password, and on to the page that was asked for. */
-export class Login implements m.ClassComponent {
+export class Login implements m.ClassComponent<LoginAttrs> {
   // why this account cannot sign in yet: said in the form's place, with the way to a password,
   // in the language shown
   #noPasswordYet?: () => string
 
-  async #signIn(email: string, password: string) {
-    // the project of the address goes along once the server said it knows it
-    const project = await knownProject()
+  async #signIn(email: string, password: string, attrs: LoginAttrs) {
+    // A project the server knows: it answered for it, before the page was drawn (routes.ts,
+    // `projectBanner`) -- with its banner, or with null where it has none. One it does not know
+    // has no answer: no project, and the way goes on into the wallet.
+    const project = projectBranding.value ? attrs.project : undefined
     const answer = await request(
       loginDocument,
       { email, password, project },
       v.object({ login: memberSchema }),
+      { anonymous: true },
     )
     if (!answer.success) {
       const { message } = answer.error
@@ -55,34 +61,45 @@ export class Login implements m.ClassComponent {
       }
       return
     }
-    await signInAs(answer.value.login)
+    await session.login(answer.value.login)
     // Released before the page changes under it: the home-screen app of an iPhone kept
     // offering the saved password after every later tap.
     if (document.activeElement instanceof HTMLElement) {
       document.activeElement.blur()
     }
-    // The way back is taken once: left in place, the next sign-in on this device would lead
-    // to the same address again.
-    const back = session.state.redirectPath
-    session.set({ ...session.state, redirectPath: '/overview' })
+    // The way back is taken once: left in place, the next sign-in in this tab would lead to the
+    // same address again.
+    const back = redirectPath.state ?? '/overview'
+    redirectPath.set(null)
     if (project) {
-      const handOver = await request(
+      const forwardHumhubLink = await request(
         authenticateHumhubAutoLogin,
         { project },
         v.object({ authenticateHumhubAutoLogin: v.string() }),
       )
-      if (handOver.success) {
-        location.href = handOver.value.authenticateHumhubAutoLogin
-      } else {
-        toastError(`${t('error.unknown-error')} ${handOver.error.message}`)
+      if (forwardHumhubLink.success) {
+        location.href = forwardHumhubLink.value.authenticateHumhubAutoLogin
+        return
       }
+      // signed in all the same: into the wallet, not left on a sign-in that cannot be repeated
+      toastError(`${t('error.unknown-error')} ${forwardHumhubLink.error.message}`)
+      m.route.set(back)
       return
     }
-    const { code } = m.route.param()
-    m.route.set(typeof code === 'string' ? `/redeem/${code}${location.search}` : back)
+    // the link's code alone: the redeem page has no use for why the way came. A code no link has
+    // is none (authWay): on to the page asked for.
+    const toRedeem = authWay('/redeem', {
+      code: attrs.code,
+      codeCommunityUuid: attrs.codeCommunityUuid,
+    })
+    if (toRedeem.params.code) {
+      m.route.set(toRedeem.href, toRedeem.params)
+    } else {
+      m.route.set(back)
+    }
   }
 
-  view() {
+  view({ attrs }: m.CVnode<LoginAttrs>) {
     if (this.#noPasswordYet) {
       return m(
         '.login-form',
@@ -113,7 +130,7 @@ export class Login implements m.ClassComponent {
             // a row, for the button: half the form wide on the desk
             class: 'row',
             schema,
-            onsubmit: ({ email, password }) => this.#signIn(email, password),
+            onsubmit: ({ email, password }) => this.#signIn(email, password, attrs),
             submitBusyButton: m(BusyButton, { class: 'btn-gradido w-100 fs-7' }, t('login')),
             submitPlaceClass: 'col-12 col-lg-6',
           },
@@ -150,7 +167,7 @@ export class Login implements m.ClassComponent {
         ),
         m(
           '.row',
-          m('.col.mt-1.auth-navbar', m(m.route.Link, { href: authLink('/register') }, t('signup'))),
+          m('.col.mt-1.auth-navbar', m(m.route.Link, authWay('/register', attrs), t('signup'))),
         ),
       ),
     )

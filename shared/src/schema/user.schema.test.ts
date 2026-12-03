@@ -14,6 +14,9 @@ describe('validate alias', () => {
   describe('alias is a reserved word', () => {
     it('throws and logs an error', () => {
       expect(() => v.parse(aliasSchema, 'admin')).toThrowError('Given alias is not allowed')
+      // a link's `?ref=true` reaches the wallet as a boolean
+      expect(() => v.parse(aliasSchema, 'true')).toThrowError('Given alias is not allowed')
+      expect(() => v.parse(aliasSchema, 'False')).toThrowError('Given alias is not allowed')
     })
   })
 

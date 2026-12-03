@@ -19,7 +19,3 @@
   color: #383838;
   text-align: center;
 }
-
-.app-outdated-bar :global(.app-outdated-text) {
-  font-weight: 400;
-}

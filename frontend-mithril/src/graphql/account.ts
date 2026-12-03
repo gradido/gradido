@@ -85,3 +85,16 @@ export const updateLanguage = gql`
     updateUserInfos(language: $locale)
   }
 `
+
+// one of the two, the other left as it is
+export const hideAmount = gql`
+  mutation ($hideAmountGDD: Boolean, $hideAmountGDT: Boolean) {
+    updateUserInfos(hideAmountGDD: $hideAmountGDD, hideAmountGDT: $hideAmountGDT)
+  }
+`
+
+export const resendConfirmationEmail = gql`
+  mutation {
+    resendConfirmationEmail
+  }
+`

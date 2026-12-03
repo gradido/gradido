@@ -1882,5 +1882,9 @@
   "via_card": "através de um cartão",
   "via_greeting": "através de um postal",
   "via_link": "através de um link",
+  "wait": {
+    "failed": "Não foi possível carregar agora.",
+    "retry": "Tentar novamente"
+  },
   "welcome": "Damos-te as boas-vindas à comunidade"
 }

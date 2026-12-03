@@ -119,4 +119,21 @@ describe('Resource', () => {
     expect(fact.value).toBeUndefined()
     expect(fact.loading).toBe(true)
   })
+
+  // the placeholder asks again without knowing the question
+  it('says it failed until asked again, and asks again with the last variables', async () => {
+    const fact = new Resource(document, schema)
+    const first = fact.ensureLoaded(undefined, { of: 'b' })
+    answers[0]({ success: false, error: new Error('no network') })
+    await first
+    expect(fact.failed).toBe(true)
+    const again = fact.retry()
+    expect(request.mock.calls[1]).toEqual([document, { of: 'b' }, schema] as never)
+    // asking: no failure to show while the answer is on its way
+    expect(fact.failed).toBe(false)
+    answers[1](answer(2))
+    await again
+    expect(fact.failed).toBe(false)
+    expect(fact.value).toEqual({ balance: 2 })
+  })
 })
