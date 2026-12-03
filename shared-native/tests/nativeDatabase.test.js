@@ -1,5 +1,9 @@
 // AI-GENERATED — not an architecture reference
-const { describe, it } = require('node:test')
+// Bun's node:test ignores a hook's timeout; this file's default, for waitForServer below
+if (process.versions.bun) {
+  require('bun:test').setDefaultTimeout(65_000)
+}
+const { before, describe, it } = require('node:test')
 const { strict: assert } = require('node:assert')
 const net = require('node:net')
 const native = require('../')
@@ -14,7 +18,31 @@ const options = {
   database: '',
 }
 
+async function waitForServer() {
+  if (!native.hasNativeMysql || !user) {
+    return
+  }
+  for (let attempt = 1; ; attempt++) {
+    const db = new native.NativeDatabase(options)
+    try {
+      await db.serverVersion()
+      return
+    } catch (error) {
+      if (attempt === 60) {
+        throw error
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000))
+    } finally {
+      db.close()
+    }
+  }
+}
+
 describe('NativeDatabase', () => {
+  // like AppDatabase's retries: on its first start in CI the MariaDB container sets the database
+  // up with networking off, and its published port takes connections and closes them
+  before(waitForServer, { timeout: 65_000 })
+
   it('is native everywhere but on Windows', () => {
     assert.equal(native.hasNativeMysql, process.platform !== 'win32')
     assert.equal(typeof native.NativeDatabase, native.hasNativeMysql ? 'function' : 'undefined')
