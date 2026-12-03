@@ -18,7 +18,7 @@ export class BalanceResolver {
   async balance(@Ctx() context: Context): Promise<Balance> {
     const user = getUser(context)
     const now = new Date()
-    
+
     let balanceGDT
     if (!context.balanceGDT) {
       const gdtResolver = new GdtResolver()
@@ -44,13 +44,13 @@ export class BalanceResolver {
 
     const [count, { balance, linkCount: openLinkCount }, linkCount] = await Promise.all([
       context.transactionCount != null
-          ? context.transactionCount
+        ? context.transactionCount
         : dbTransactionCountFromUser(user.id),
       usersRepro().currentBalance(user.id, now),
       // Deliberately unfiltered by validUntil: this is the number the list of links pages
       // against, and that list shows the expired ones as well. The count of links that can
       // still be redeemed is openLinkCount below.
-      dbTransactionLinkNotRedeemedCountFromUser(user.id)
+      dbTransactionLinkNotRedeemedCountFromUser(user.id),
     ])
 
     const newBalance = new Balance({

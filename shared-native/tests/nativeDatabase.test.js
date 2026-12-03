@@ -27,7 +27,7 @@ describe('NativeDatabase', () => {
 
   it('gives up on a server that never answers', { skip: !native.hasNativeMysql }, async () => {
     // takes the connection and sends no greeting
-    const silent = net.createServer(() => {})
+    const silent = net.createServer()
     await new Promise((resolve) => silent.listen(0, '127.0.0.1', resolve))
     try {
       const { port } = silent.address()
@@ -41,9 +41,14 @@ describe('NativeDatabase', () => {
     }
   })
 
-  it('takes timeoutMs only as an integer from 1 to 600000', { skip: !native.hasNativeMysql }, () => {
+  it('takes timeoutMs only as an integer from 1 to 600000', {
+    skip: !native.hasNativeMysql,
+  }, () => {
     for (const timeoutMs of [0, 1.5, 600001, '200']) {
-      assert.throws(() => new native.NativeDatabase({ ...options, user: 'x', timeoutMs }), /timeoutMs/)
+      assert.throws(
+        () => new native.NativeDatabase({ ...options, user: 'x', timeoutMs }),
+        /timeoutMs/,
+      )
     }
   })
 

@@ -344,7 +344,9 @@ export async function dbTransactionLinkNotRedeemedCountFromUser(userId: number):
     return tx
       .select({ count: count() })
       .from(transactionLinksTable)
-      .where(and(eq(transactionLinksTable.userId, userId), isNull(transactionLinksTable.redeemedAt)))
+      .where(
+        and(eq(transactionLinksTable.userId, userId), isNull(transactionLinksTable.redeemedAt)),
+      )
   }).execute({ userId })
   return rows[0]?.count ?? 0
 }
