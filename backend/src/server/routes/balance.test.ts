@@ -14,7 +14,7 @@ import { userFactoryDrizzle } from '@/seeds/factory/user'
 import { createTransactionLink, login } from '@/seeds/graphql/mutations'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { peterLustig } from '@/seeds/users/peter-lustig'
-import { authGuard } from './authGuard'
+import { authGuard } from '../authGuard'
 
 CONFIG.DLT_ACTIVE = false
 

@@ -2,7 +2,7 @@ import { AppDatabase } from 'database'
 import { Elysia } from 'elysia'
 import * as v from 'valibot'
 import { RIGHTS } from '@/auth/RIGHTS'
-import { authGuard } from './authGuard'
+import { authGuard } from '../authGuard'
 
 /**
  * The member's balance as it stands now, at GET /api/balance: the same figure as `balance` of

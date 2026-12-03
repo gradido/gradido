@@ -7,7 +7,7 @@ import { Elysia } from 'elysia'
 import { helmet } from 'elysia-helmet'
 import { CONFIG } from '@/config'
 import type { RedeemPreview } from '@/data/RedeemPreview.logic'
-import { cors } from './cors'
+import { cors } from '../cors'
 
 // What the route makes of a preview on the wire -- status, headers, the document line for line.
 // Everything below it is mocked: which link has which preview is redeemPreviewOf's
