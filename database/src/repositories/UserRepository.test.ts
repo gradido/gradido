@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { hasNativeMysql, NativeDatabase, NativeUserQueries } from 'shared-native'
 import { User as DbUser } from '..'
-import { AppDatabase } from '../AppDatabase'
+import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { CONFIG } from '../config'
 import { dbDeleteAllRowsExceptMigrations } from '../queries/informationSchemaTables'
 import { createCommunity } from '../seeds/community'
@@ -9,9 +9,9 @@ import { creationFactory, nMonthsBefore } from '../seeds/factory/creation'
 import { transactionLinkFactory } from '../seeds/factory/transactionLink'
 import { userFactory } from '../seeds/factory/user'
 import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
+import { bobBaumeister } from '../seeds/users/bob-baumeister'
 import { peterLustig } from '../seeds/users/peter-lustig'
-import { NativeUserRepository } from './NativeUserRepository'
-import { UserRepository } from './UserRepository'
+import { NativeUserRepository, UserRepository } from './UserRepository'
 
 const db = AppDatabase.getInstance()
 // what both implementations answer the same for: the drizzle one is the reference
@@ -19,6 +19,8 @@ const reference = new UserRepository()
 let native: NativeDatabase | undefined
 let bibi: DbUser
 let peter: DbUser
+// neither bookings nor links
+let bob: DbUser
 // with milliseconds, which the decay of the native side has to count like GradidoUnit does
 const time = new Date(Date.now() - 1234)
 
@@ -28,6 +30,7 @@ beforeAll(async () => {
   await createCommunity(false)
   bibi = await userFactory(bibiBloxberg)
   peter = await userFactory(peterLustig)
+  bob = await userFactory(bobBaumeister)
   await creationFactory(
     {
       email: bibi.emailContact.email,
@@ -49,6 +52,16 @@ beforeAll(async () => {
       createdAt: new Date(time.getTime() - 86_400_789),
     },
     bibi.id,
+  )
+  // a link without any booking: no balance to hold back from
+  await transactionLinkFactory(
+    {
+      email: peter.emailContact.email,
+      amount: 10,
+      memo: 'Danke für den Tee!',
+      createdAt: new Date(time.getTime() - 60_000),
+    },
+    peter.id,
   )
   native = hasNativeMysql
     ? new NativeDatabase({
@@ -72,14 +85,23 @@ describe.each([
     ? [['native', () => new NativeUserRepository(new NativeUserQueries(native!))] as const]
     : []),
 ] as const)('UserRepository, %s', (_, make) => {
-  it('answers 0 for a member without bookings', async () => {
-    expect((await make().currentBalance(peter.id, time)).toString()).toBe('0')
+  it.each([
+    ['with an open link', () => peter],
+    ['without links', () => bob],
+  ])('answers 0 for a member without bookings, %s', async (_, member) => {
+    expect((await make().currentBalance(member().id, time)).toString()).toBe('0')
   })
 
   it('answers the last booking decayed, less the open link, to the cent', async () => {
     const balance = (await make().currentBalance(bibi.id, time)).toString()
     expect(balance).not.toBe('0')
     expect(balance).toBe((await reference.currentBalance(bibi.id, time)).toString())
+  })
+
+  it('answers the same inside a drizzle transaction', async () => {
+    const outside = (await make().currentBalance(bibi.id, time)).toString()
+    const inside = await drizzleDb().transaction((tx) => make().currentBalance(bibi.id, time, tx))
+    expect(inside.toString()).toBe(outside)
   })
 
   it.each([

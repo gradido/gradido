@@ -2,7 +2,7 @@ import { describe, expect, it, mock } from 'bun:test'
 import { CODE_VALID_DAYS_DURATION, Duration, GradidoUnit } from 'shared'
 import { calculateDecay } from 'shared-native'
 import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
-import { transactionLinksDecayed } from './transactionLinksDecayed'
+import { transactionLinksDecayed } from './transactionLinks.logic'
 
 const startDate = new Date('2022-03-21T03:33:33Z')
 

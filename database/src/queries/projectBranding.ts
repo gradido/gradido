@@ -1,7 +1,6 @@
 import { eq } from 'drizzle-orm'
-import { ProjectBranding, Result } from 'shared'
+import { ProjectBranding } from 'shared'
 import { drizzleDb } from '../AppDatabase'
-import { DBNotFoundError } from '../errorTypes'
 import {
   ProjectBrandingInsert,
   ProjectBrandingSelect,
@@ -65,23 +64,6 @@ export async function dbFindProjectSpaceId(alias: string): Promise<number | null
     .where(eq(projectBrandingsTable.alias, alias))
     .limit(1)
   return result.at(0)?.spaceId
-}
-/**
- * The banner of the project with this alias: its logoUrl, null for a project without one.
- * An alias no project has is an expected miss, not an error; a failed query still throws.
- */
-export async function dbGetProjectLogoURL(
-  alias: string,
-): Promise<Result<string | null, DBNotFoundError>> {
-  const result = await drizzleDb()
-    .select({ logoUrl: projectBrandingsTable.logoUrl })
-    .from(projectBrandingsTable)
-    .where(eq(projectBrandingsTable.alias, alias))
-    .limit(1)
-  const firstEntry = result.at(0)
-  return firstEntry
-    ? { success: true, value: firstEntry.logoUrl }
-    : { success: false, error: new DBNotFoundError('project_brandings', `alias = ${alias}`) }
 }
 
 export async function dbFindAllProjectBrandings(): Promise<ProjectBrandingSelect[]> {

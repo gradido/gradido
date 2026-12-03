@@ -1,4 +1,4 @@
-import { AppDatabase } from 'database'
+import { projectBrandingsRepro } from 'database'
 import { Elysia, status } from 'elysia'
 import * as v from 'valibot'
 
@@ -10,11 +10,8 @@ import * as v from 'valibot'
 export const projectBrandingBannerRoutes = new Elysia().get(
   '/api/project-branding-banner/:alias',
   async ({ params: { alias } }) => {
-    const result = await AppDatabase.getInstance().projectBrandings.logoUrl(alias)
-    if (!result.success) {
-      return status(404, 'Not Found')
-    }
-    return { logoUrl: result.value }
+    const logoUrl = await projectBrandingsRepro().logoUrl(alias)
+    return logoUrl ? { logoUrl } : status(404, 'Not Found')
   },
   {
     params: v.object({ alias: v.pipe(v.string(), v.maxLength(32)) }),

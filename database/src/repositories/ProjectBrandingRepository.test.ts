@@ -4,8 +4,10 @@ import { AppDatabase } from '../AppDatabase'
 import { CONFIG } from '../config'
 import { dbDeleteAllRowsExceptMigrations } from '../queries/informationSchemaTables'
 import { dbUpsertProjectBranding } from '../queries/projectBranding'
-import { NativeProjectBrandingRepository } from './NativeProjectBrandingRepository'
-import { ProjectBrandingRepository } from './ProjectBrandingRepository'
+import {
+  NativeProjectBrandingRepository,
+  ProjectBrandingRepository,
+} from './ProjectBrandingRepository'
 
 const db = AppDatabase.getInstance()
 let native: NativeDatabase | undefined
@@ -48,18 +50,15 @@ describe.each([
     : []),
 ] as const)('ProjectBrandingRepository, %s', (_, make) => {
   it('answers the logo url', async () => {
-    expect(await make().logoUrl('banner')).toEqual({
-      success: true,
-      value: 'https://example.org/banner.png',
-    })
+    expect(await make().logoUrl('banner')).toBe('https://example.org/banner.png')
   })
 
   it('answers null for a project without a logo', async () => {
-    expect(await make().logoUrl('nobanner')).toEqual({ success: true, value: null })
+    expect(await make().logoUrl('nobanner')).toBeNull()
   })
 
   it('answers not found for an alias no project has', async () => {
     const result = await make().logoUrl('unknown')
-    expect(result.success).toBe(false)
+    expect(result).toBe(null)
   })
 })

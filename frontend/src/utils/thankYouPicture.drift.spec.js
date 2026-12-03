@@ -65,7 +65,7 @@ describe('the address of the picture on both sides', () => {
 
   it('is the path the server serves, and the code after it', () => {
     const [, path] =
-      repo('backend', 'src', 'server', 'thankYouGreetingPicture.ts').match(
+      repo('backend', 'src', 'server', 'routes', 'thankYouGreetingPicture.ts').match(
         /^export const THANK_YOU_GREETING_PICTURE_PATH = '([^']+)'$/m,
       ) ?? []
 

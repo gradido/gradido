@@ -617,6 +617,7 @@ export const projectBrandingsTable = mysqlTable(
     spaceId: int('space_id', { unsigned: true }).default(sql`NULL`),
     spaceUrl: varchar('space_url', { length: 255 }).default(sql`NULL`),
     newUserToSpace: tinyint('new_user_to_space').default(0).notNull(),
+    // TODO: not null
     logoUrl: varchar('logo_url', { length: 255 }).default(sql`NULL`),
   },
   (table) => [uniqueIndex('project_brandings_alias_unique').on(table.alias)],

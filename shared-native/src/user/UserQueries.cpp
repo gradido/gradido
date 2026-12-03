@@ -13,16 +13,15 @@ namespace gradido::user {
             "SELECT u.id, r.role, r.support_duty FROM users u"
             " LEFT JOIN user_roles r ON r.user_id = u.id"
             " WHERE u.gradido_id = ? AND u.`foreign` = 0 AND u.deleted_at IS NULL LIMIT 1");
-        // dbFindLastTransactionBalance
-        const db::Statement LAST_BALANCE(
-            "SELECT id, balance_gdd4, balance_date FROM transactions"
-            " WHERE user_id = ? ORDER BY balance_date DESC, id DESC LIMIT 1");
-        // transactionLinksPendingFromUserOrderByIdASCDrizzle, all at once: the rows are summed
-        // while they arrive, so there is nothing to page for
-        const db::Statement PENDING_LINKS(
-            "SELECT id, amount_gdd4, hold_available_amount_gdd4, createdAt FROM transaction_links"
-            " WHERE userId = ? AND redeemedBy IS NULL AND deletedAt IS NULL"
-            " AND validUntil > ? AND createdAt <= ?");
+        // dbSelectLastBalanceAndOpenLinkHolds: one statement, so booking and links see the same
+        // committed state; the booking (kind 0) first
+        const db::Statement LAST_BALANCE_AND_OPEN_LINK_HOLDS(
+            "(SELECT 0 AS kind, id, balance_gdd4, amount_gdd4, balance_date FROM transactions"
+            " WHERE user_id = ? ORDER BY balance_date DESC, id DESC LIMIT 1)"
+            " UNION ALL"
+            " (SELECT 1, id, hold_available_amount_gdd4, amount_gdd4, createdAt FROM transaction_links"
+            " WHERE userId = ? AND redeemedBy IS NULL AND deletedAt IS NULL AND validUntil > ? AND createdAt <= ?)"
+            " ORDER BY kind");
 
         /**
          * GradidoUnit.effectiveDecayDuration: whole seconds from @p fromMs to @p toMs, counted in
@@ -49,37 +48,39 @@ namespace gradido::user {
 
     grdd_unit currentBalance(db::Connection& connection, uint32_t userId, int64_t nowMs)
     {
-        trilogy_binary_value_t binds[3];
-        db::Row row;
+        trilogy_binary_value_t binds[4];
         db::bindInteger(binds[0], userId);
-        connection.execute(LAST_BALANCE, binds);
+        binds[1] = binds[0];
+        db::bindMillis(binds[2], nowMs);
+        binds[3] = binds[2];
+        connection.execute(LAST_BALANCE_AND_OPEN_LINK_HOLDS, binds);
+        db::Row row;
+        int64_t kind = 0, lastId = 0, total = 0;
         if (!connection.next(row)) {
             return 0;
         }
-        int64_t lastId = 0, total = 0;
-        db::integerOf(row[0], lastId);
+        // no booking: 0, whatever links there are
+        if (!db::integerOf(row[0], kind) || kind != 0) {
+            connection.finish();
+            return 0;
+        }
+        db::integerOf(row[1], lastId);
         // TODO: remove after make balance column not null in db
-        if (row[1].is_null || !db::integerOf(row[1], total)) {
+        if (row[2].is_null || !db::integerOf(row[2], total)) {
             throw Error("transaction " + std::to_string(lastId) + " has no balance");
         }
-        total = decayed(total, decaySeconds(db::toMillis(row[2]), nowMs, "transaction", lastId), "transaction", lastId);
-        connection.finish();
-
-        db::bindMillis(binds[1], nowMs);
-        binds[2] = binds[1];
-        connection.execute(PENDING_LINKS, binds);
-        grdd_unit held = 0;
+        total = decayed(total, decaySeconds(db::toMillis(row[4]), nowMs, "transaction", lastId), "transaction", lastId);
         while (connection.next(row)) {
             int64_t linkId = 0, hold = 0;
-            db::integerOf(row[0], linkId);
-            if (row[1].is_null || row[2].is_null || !db::integerOf(row[2], hold)) {
+            db::integerOf(row[1], linkId);
+            if (row[3].is_null || row[2].is_null || !db::integerOf(row[2], hold)) {
                 throw Error("NULL amount and/or holdAvailableAmount on transaction_links: " + std::to_string(linkId));
             }
-            held += decayed(hold, decaySeconds(db::toMillis(row[3]), nowMs, "transaction link", linkId), "transaction link", linkId);
+            total -= decayed(hold, decaySeconds(db::toMillis(row[4]), nowMs, "transaction link", linkId), "transaction link", linkId);
         }
 
         grdd_unit rounded = 0;
-        if (!grdd_unit_round_to_precision(&rounded, total - held, 2)) {
+        if (!grdd_unit_round_to_precision(&rounded, total, 2)) {
             throw Error("rounding the balance failed");
         }
         return rounded;

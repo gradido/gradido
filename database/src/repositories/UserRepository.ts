@@ -1,10 +1,8 @@
-// AI-GENERATED — not an architecture reference
-import { MySql2Database } from 'drizzle-orm/mysql2'
 import { GradidoUnit } from 'shared'
+import { NativeUserQueries } from 'shared-native'
 import { DrizzleTransaction } from '../AppDatabase'
-import { dbFindLastTransactionBalance } from '../queries/transactions'
+import { dbSelectLastBalanceAndOpenLinkHolds } from '../queries'
 import { dbFindUserRoleByGradidoId } from '../queries/user'
-import { transactionLinksDecayed } from './transactionLinksDecayed'
 
 export type MemberRole = { id: number; role: string | null; supportDuty: boolean }
 
@@ -16,27 +14,34 @@ export type MemberRole = { id: number; role: string | null; supportDuty: boolean
 export class UserRepository {
   /**
    * The member's balance as the wallet shows it: the last booking decayed up to `time`, less what
-   * their open links hold back, to the cent. 0 without a booking. Pass `tx` to read both on the
-   * same state of the data (one connection: the queries run one after the other).
+   * their open links hold back, to the cent. 0 without a booking. Booking and links come from one
+   * statement, so they see the same committed state; `tx` only puts it into the caller's transaction.
    */
   async currentBalance(
     userId: number,
     time: Date,
-    tx?: DrizzleTransaction | MySql2Database,
+    tx?: DrizzleTransaction,
   ): Promise<GradidoUnit> {
-    const last = await dbFindLastTransactionBalance(userId, tx)
+    const rows = await dbSelectLastBalanceAndOpenLinkHolds(userId, time, tx)
+    const last = rows.find((row) => Number(row.kind) === 0)
     if (!last) {
       return new GradidoUnit(0n)
     }
     // TODO: remove after make balance column not null in db
-    if (!last.balance) {
+    if (!last.value) {
       throw new Error(`transaction ${last.id} has no balance`)
     }
-    const { sumHoldAvailableDecayedAmount } = await transactionLinksDecayed(userId, time, tx)
-    return last.balance
-      .calculateDecay(last.balanceDate, time)
-      .balance.subtract(sumHoldAvailableDecayedAmount)
-      .toDecimalPlaces(2)
+    let balance = last.value.calculateDecay(last.date, time).balance
+    for (const link of rows) {
+      if (Number(link.kind) === 0) {
+        continue
+      }
+      if (!link.amount || !link.value) {
+        throw new Error(`NULL amount and/or holdAvailableAmount on transaction_links: ${link.id}`)
+      }
+      balance = balance.subtract(link.value.decayed(link.date, time))
+    }
+    return balance.toDecimalPlaces(2)
   }
 
   /**
@@ -46,5 +51,28 @@ export class UserRepository {
   async roleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
     const user = await dbFindUserRoleByGradidoId(gradidoId)
     return user && { ...user, supportDuty: user.supportDuty ?? false }
+  }
+}
+
+/** UserRepository with its reads in C++, on libuv's thread pool. */
+export class NativeUserRepository extends UserRepository {
+  constructor(private readonly native: NativeUserQueries) {
+    super()
+  }
+
+  override async currentBalance(
+    userId: number,
+    time: Date,
+    tx?: DrizzleTransaction,
+  ): Promise<GradidoUnit> {
+    // a transaction of drizzle's runs on a connection the native side cannot join
+    if (tx) {
+      return super.currentBalance(userId, time, tx)
+    }
+    return new GradidoUnit(await this.native.currentBalance(userId, time.getTime()))
+  }
+
+  override roleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
+    return this.native.roleByGradidoId(gradidoId)
   }
 }

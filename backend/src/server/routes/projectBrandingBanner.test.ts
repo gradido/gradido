@@ -36,11 +36,8 @@ describe('GET /api/project-branding-banner/:alias', () => {
     expect(await answer.json()).toEqual({ logoUrl: 'https://example.org/banner.png' })
   })
 
-  it('answers null for a project without a banner', async () => {
-    expect(await (await fetch(`${url}/nobanner`)).json()).toEqual({ logoUrl: null })
-  })
-
-  it('answers 404 for an unknown alias', async () => {
-    expect((await fetch(`${url}/unknown`)).status).toBe(404)
+  // a project without a logo counts as none
+  it.each(['nobanner', 'unknown'])('answers 404 for %s', async (alias) => {
+    expect((await fetch(`${url}/${alias}`)).status).toBe(404)
   })
 })

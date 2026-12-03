@@ -5,7 +5,7 @@ import { listenOnFreePort } from '@test/listenOnFreePort'
 import { AppDatabase, creationFactory, DbUser } from 'database'
 import { Elysia } from 'elysia'
 import { gql } from 'graphql-tag'
-import { encode } from '@/auth/JWT'
+import { decode, encode } from '@/auth/JWT'
 import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
@@ -98,14 +98,17 @@ describe('authGuard', () => {
       }),
     )
 
-  it('lets a role through that holds the right, and hands the member on', async () => {
+  it('lets a role through that holds the right, hands the member on and renews the token', async () => {
     const answer = await askAdminOnly(peter)
     expect(answer.status).toBe(200)
     expect(await answer.text()).toBe(peter.gradidoId)
+    expect(decode(answer.headers.get('token') ?? '')).toBe(peter.gradidoId)
   })
 
-  it('refuses a role without the right with 401', async () => {
-    expect((await askAdminOnly(bibi)).status).toBe(401)
+  it('refuses a role without the right with 401, without a new token', async () => {
+    const answer = await askAdminOnly(bibi)
+    expect(answer.status).toBe(401)
+    expect(answer.headers.get('token')).toBeNull()
   })
 
   it('refuses at definition a right it cannot check the restrictions of', () => {
