@@ -175,6 +175,9 @@ export enum RIGHTS {
   // moderates nothing gets null without a count: what may be counted, the role's own rights
   // decide (ADMIN_LIST_CONTRIBUTIONS, MANAGE_SUPPORT_TICKETS), not this key.
   MODERATION_WAITING = 'MODERATION_WAITING',
+  // "Angemeldet bleiben" (Bernd 04.12.2026): the long-lived sign-in of the device the member signs
+  // in on (LiteSession.ts). Not on LITE_RIGHTS: only a sign-in with the password starts one.
+  START_LITE_SESSION = 'START_LITE_SESSION',
   // Moderator AI
   AI_SEND_MESSAGE = 'AI_SEND_MESSAGE',
   SET_USER_SALUTATION = 'SET_USER_SALUTATION',

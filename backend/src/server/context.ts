@@ -1,4 +1,4 @@
-import { Transaction as dbTransaction, User as dbUser } from 'database'
+import { Transaction as dbTransaction, User as dbUser, LiteSession } from 'database'
 import { GradidoUnit } from 'shared'
 
 import { Role } from '@/auth/Role'
@@ -126,6 +126,11 @@ export interface Context {
   user?: dbUser
   clientTimezoneOffset?: number
   gradidoID?: string
+  // false where the wallet asked on its own, without the member doing anything (the header
+  // `renew-session: false`): such a request does not count as a use of the long-lived sign-in.
+  renewSession?: boolean
+  // The device's long-lived sign-in the request came with, where it came with one (LiteSession.ts).
+  liteSession?: LiteSession
   // hack to use less DB calls for Balance Resolver
   lastTransaction?: dbTransaction | null
   balanceGDT?: number | null
@@ -145,6 +150,7 @@ export const context = ({ request }: { request: Request }): Context => {
   const context: Context = {
     token: null,
     setHeaders: [],
+    renewSession: request.headers.get('renew-session') !== 'false',
     requestBudget: newRequestBudget(),
   }
   if (authorization) {

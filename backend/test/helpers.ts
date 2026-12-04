@@ -163,6 +163,12 @@ export const resetToken = () => {
   context.token = ''
 }
 
+// The token of a device's long-lived sign-in ("Angemeldet bleiben"): the server hands it out in the
+// body of an answer (startLiteSession), not in its header.
+export const setToken = (token: string) => {
+  context.token = token
+}
+
 // format date string as it comes from the frontend for the contribution date
 export const contributionDateFormatter = (date: Date): string => {
   return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`

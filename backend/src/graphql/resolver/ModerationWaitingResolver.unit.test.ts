@@ -38,13 +38,16 @@ jest.mock('./util/moderatorCreationGroupScope', () => ({
 
 type ResolverModule = typeof import('./ModerationWaitingResolver')
 type RolesModule = typeof import('@/auth/ROLES')
+type LiteSessionModule = typeof import('@/auth/LiteSession')
 let ModerationWaitingResolver: ResolverModule['ModerationWaitingResolver']
 let roleOfHolder: RolesModule['roleOfHolder']
+let liteRole: LiteSessionModule['liteRole']
 
 // ROLES as well: its role names come from `database`, which is one of the fakes
 beforeAll(async () => {
   ;({ ModerationWaitingResolver } = await import('./ModerationWaitingResolver'))
   ;({ roleOfHolder } = await import('@/auth/ROLES'))
+  ;({ liteRole } = await import('@/auth/LiteSession'))
 })
 
 const SCOPE = { tags: [], seesAllCreationGroups: true, seesUntagged: true }
@@ -110,6 +113,14 @@ describe('ModerationWaitingResolver', () => {
       expect(mockCountSupportTickets).toHaveBeenCalledWith(SCOPE, expect.any(Date), CHOICE)
     },
   )
+
+  it("counts both on the device's long-lived sign-in, whose own role holds no right of the moderation", async () => {
+    const request = { ...requestOf(ADMIN), role: liteRole(roleOfHolder(ADMIN)) } as Context
+    expect(await new ModerationWaitingResolver().moderationWaiting(request)).toEqual({
+      creations: 3,
+      supportTickets: 7,
+    })
+  })
 
   it.each([
     ['the creations', () => mockCountCreations.mockRejectedValueOnce(new Error('gone'))],

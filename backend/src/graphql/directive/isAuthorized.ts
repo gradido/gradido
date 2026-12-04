@@ -1,8 +1,16 @@
-import { User } from 'database'
+import { dbFindLiteSession, dbTouchLiteSession, LiteSession, User } from 'database'
 import { AuthChecker } from 'type-graphql'
 
 import { INALIENABLE_RIGHTS } from '@/auth/INALIENABLE_RIGHTS'
 import { renew } from '@/auth/JWT'
+import {
+  isLiteToken,
+  liteRole,
+  liteSessionNeedsTouch,
+  liteSessionUsedSince,
+  liteTokenHash,
+  PASSWORD_CONFIRMATION_REQUIRED,
+} from '@/auth/LiteSession'
 import { RESTRICTED_FOR_PROJECT_ACCOUNT } from '@/auth/RESTRICTED_FOR_PROJECT_ACCOUNT'
 import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
 import { RIGHTS } from '@/auth/RIGHTS'
@@ -25,37 +33,57 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
     throw new LogError('401 Unauthorized')
   }
 
-  // Decode the token, and issue its successor right away; it is sent only if the rights hold
-  const renewed = renew(context.token)
-  if (!renewed.success) {
-    throw new LogError('403.13 - Client certificate revoked')
-  }
-  const gradidoID = renewed.value.subject
-  // Set context gradidoID
-  context.gradidoID = gradidoID
-
-  if (context.gradidoID === 'dlt-connector') {
-    context.role = ROLE_DLT_CONNECTOR
+  // The device's long-lived sign-in ("Angemeldet bleiben", LiteSession.ts) or a session of the
+  // usual kind. A sign-in that ended -- signed out, a new password, a month unused -- is refused
+  // as a session that ran out is: the wallet signs out.
+  const now = new Date()
+  let lite: LiteSession | undefined
+  let successor: string | undefined
+  if (isLiteToken(context.token)) {
+    const found = await dbFindLiteSession(liteTokenHash(context.token), liteSessionUsedSince(now))
+    if (!found.success) {
+      throw new LogError('403.13 - Client certificate revoked')
+    }
+    lite = found.value
+    context.gradidoID = lite.gradidoId
   } else {
+    // Decode the token, and issue its successor right away; it is sent only if the rights hold
+    const renewed = renew(context.token)
+    if (!renewed.success) {
+      throw new LogError('403.13 - Client certificate revoked')
+    }
+    context.gradidoID = renewed.value.subject
+    successor = renewed.value.token
+  }
+
+  // the member's own role, before the long-lived sign-in narrows it
+  let holderRole = ROLE_DLT_CONNECTOR
+  if (context.gradidoID !== 'dlt-connector') {
     // TODO - load from database dynamically & admin - maybe encode this in the token to prevent many database requests
     try {
       const user = await User.findOneOrFail({
-        where: { gradidoID },
+        where: { gradidoID: context.gradidoID },
         relations: ['emailContact', 'userRole'],
       })
       context.user = user
       // the role row loaded above: its name, and for a moderator their tick (K6)
-      context.role = roleOfHolder(user.userRole)
+      holderRole = roleOfHolder(user.userRole)
     } catch {
       // in case the database query fails (user deleted)
       throw new LogError('401 Unauthorized')
     }
   }
+  context.role = lite ? liteRole(holderRole) : holderRole
 
-  // check for correct rights
+  // check for correct rights. A right the member holds and this sign-in leaves to the password
+  // asks for the password: the wallet confirms it and asks again with a session of the usual kind.
   const missingRights = (rights as RIGHTS[]).filter((right) => !context.role?.hasRight(right))
   if (missingRights.length !== 0) {
-    throw new LogError('401 Unauthorized')
+    throw new LogError(
+      lite && missingRights.every((right) => holderRole.hasRight(right))
+        ? PASSWORD_CONFIRMATION_REQUIRED
+        : '401 Unauthorized',
+    )
   }
 
   // EM-013: an account whose address was never confirmed keeps full access for the
@@ -92,10 +120,19 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
     }
   }
 
+  // The long-lived sign-in has no successor: it runs on as long as the member uses it. A question
+  // the wallet asked on its own is no use (renew-session: false), or an open tab would keep it.
+  if (lite) {
+    context.liteSession = lite
+    if (context.renewSession !== false && liteSessionNeedsTouch(lite.lastUsedAt, now)) {
+      await dbTouchLiteSession(lite.id, now)
+    }
+    return true
+  }
   // set new header token
   context.setHeaders.push({
     key: 'token',
-    value: renewed.value.token,
+    value: successor as string,
   })
   return true
 }
