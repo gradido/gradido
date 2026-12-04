@@ -19,11 +19,11 @@ namespace gradido::user {
     };
 
     /**
-     * UserRepository.currentBalance: the last booking decayed up to @p nowMs, less what the
-     * member's open links hold back, to the cent, and how many links that are. 0 and 0 without a
-     * booking.
+     * UserRepository.balanceAt: the last booking up to @p timeMs decayed to @p timeMs, less what
+     * the member's links open at @p timeMs hold back, to the cent, and how many links that are.
+     * 0 and 0 without a booking by then.
      */
-    Balance currentBalance(db::Connection& connection, uint32_t userId, int64_t nowMs);
+    Balance balanceAt(db::Connection& connection, uint32_t userId, int64_t timeMs);
 
     struct MemberRole {
         bool found = false;

@@ -46,7 +46,7 @@ export class BalanceResolver {
       context.transactionCount != null
         ? context.transactionCount
         : dbTransactionCountFromUser(user.id),
-      usersRepro().currentBalance(user.id, now),
+      usersRepro().balanceAt(user.id, now),
       // Deliberately unfiltered by validUntil: this is the number the list of links pages
       // against, and that list shows the expired ones as well. The count of links that can
       // still be redeemed is openLinkCount below.

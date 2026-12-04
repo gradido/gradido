@@ -13,11 +13,13 @@ export type MemberRole = { id: number; role: string | null; supportDuty: boolean
  */
 export class UserRepository {
   /**
-   * The member's balance as the wallet shows it: the last booking decayed up to `time`, less what
-   * their open links hold back, to the cent. 0 without a booking. Booking and links come from one
-   * statement, so they see the same committed state; `tx` only puts it into the caller's transaction.
+   * The member's balance at `time`, as the wallet shows it: their last booking up to `time` decayed
+   * to `time`, less what the links open at `time` hold back, to the cent, and how many links that
+   * are. 0 without a booking by then. A booking or link change after `time` does not count, so the
+   * answer for a given `time` stays the same. Booking and links come from one statement, so they
+   * see the same committed state; `tx` only puts it into the caller's transaction.
    */
-  async currentBalance(
+  async balanceAt(
     userId: number,
     time: Date,
     tx?: DrizzleTransaction,
@@ -32,10 +34,7 @@ export class UserRepository {
     if (!lastTransactionBalance) {
       throw new Error(`transaction ${lastTransaction.id} has no balance`)
     }
-    // a booking written after `time` was taken (by a request at the same moment) is the newest
-    // state: counted undecayed, not decayed backwards
-    const end = lastTransaction.date > time ? lastTransaction.date : time
-    let balance = lastTransactionBalance.calculateDecay(lastTransaction.date, end).balance
+    let balance = lastTransactionBalance.calculateDecay(lastTransaction.date, time).balance
     for (const link of rows) {
       if (Number(link.kind) === 0) {
         continue
@@ -44,7 +43,7 @@ export class UserRepository {
         throw new Error(`NULL amount and/or holdAvailableAmount on transaction_links: ${link.id}`)
       }
       // link.value = holdAvailableAmount
-      balance = balance.subtract(link.value.decayed(link.date, end))
+      balance = balance.subtract(link.value.decayed(link.date, time))
     }
     return { balance: balance.toDecimalPlaces(2), linkCount: rows.length - 1 }
   }
@@ -65,16 +64,16 @@ export class NativeUserRepository extends UserRepository {
     super()
   }
 
-  override async currentBalance(
+  override async balanceAt(
     userId: number,
     time: Date,
     tx?: DrizzleTransaction,
   ): Promise<{ balance: GradidoUnit; linkCount: number }> {
     // a transaction of drizzle's runs on a connection the native side cannot join
     if (tx) {
-      return super.currentBalance(userId, time, tx)
+      return super.balanceAt(userId, time, tx)
     }
-    const { balance, linkCount } = await this.native.currentBalance(userId, time.getTime())
+    const { balance, linkCount } = await this.native.balanceAt(userId, time.getTime())
     return { balance: new GradidoUnit(balance), linkCount }
   }
 

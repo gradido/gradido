@@ -1,8 +1,6 @@
 // AI-GENERATED — not an architecture reference
 #include "user/UserQueries.h"
 
-#include <algorithm>
-
 #ifdef HAVE_TRILOGY
 
 namespace gradido::user {
@@ -16,13 +14,14 @@ namespace gradido::user {
             " LEFT JOIN user_roles r ON r.user_id = u.id"
             " WHERE u.gradido_id = ? AND u.`foreign` = 0 AND u.deleted_at IS NULL LIMIT 1");
         // dbSelectLastBalanceAndOpenLinkHolds: one statement, so booking and links see the same
-        // committed state; the booking (kind 0) first
+        // committed state; the booking (kind 0) first. Every ? after the first user id is the time.
         const db::Statement LAST_BALANCE_AND_OPEN_LINK_HOLDS(
             "(SELECT 0 AS kind, id, balance_gdd4, amount_gdd4, balance_date FROM transactions"
-            " WHERE user_id = ? ORDER BY balance_date DESC, id DESC LIMIT 1)"
+            " WHERE user_id = ? AND balance_date <= ? ORDER BY balance_date DESC, id DESC LIMIT 1)"
             " UNION ALL"
             " (SELECT 1, id, hold_available_amount_gdd4, amount_gdd4, createdAt FROM transaction_links"
-            " WHERE userId = ? AND redeemedAt IS NULL AND deletedAt IS NULL AND validUntil > ? AND createdAt <= ?)"
+            " WHERE userId = ? AND (redeemedAt IS NULL OR redeemedAt > ?) AND (deletedAt IS NULL OR deletedAt > ?)"
+            " AND validUntil > ? AND createdAt <= ?)"
             " ORDER BY kind");
 
         /**
@@ -32,7 +31,7 @@ namespace gradido::user {
         grdd_duration_seconds decaySeconds(int64_t fromMs, int64_t toMs, const char* what, int64_t id)
         {
             if (toMs < fromMs) {
-                throw Error(std::string(what) + " " + std::to_string(id) + " lies after now");
+                throw Error(std::string(what) + " " + std::to_string(id) + " lies after the time asked for");
             }
             const int64_t startMs = static_cast<int64_t>(grdd_unit_decay_start_time()) * 1000;
             return startMs > toMs ? 0 : (toMs - (startMs < fromMs ? fromMs : startMs)) / 1000;
@@ -48,13 +47,12 @@ namespace gradido::user {
         }
     }
 
-    Balance currentBalance(db::Connection& connection, uint32_t userId, int64_t nowMs)
+    Balance balanceAt(db::Connection& connection, uint32_t userId, int64_t timeMs)
     {
-        trilogy_binary_value_t binds[4];
-        db::bindInteger(binds[0], userId);
-        binds[1] = binds[0];
-        db::bindMillis(binds[2], nowMs);
-        binds[3] = binds[2];
+        trilogy_binary_value_t user, time;
+        db::bindInteger(user, userId);
+        db::bindMillis(time, timeMs);
+        trilogy_binary_value_t binds[7] = { user, time, user, time, time, time, time };
         connection.execute(LAST_BALANCE_AND_OPEN_LINK_HOLDS, binds);
         db::Row row;
         int64_t kind = 0, lastId = 0, total = 0;
@@ -72,18 +70,14 @@ namespace gradido::user {
         if (row[2].is_null || !db::integerOf(row[2], total)) {
             throw Error("transaction " + std::to_string(lastId) + " has no balance");
         }
-        // a booking written after nowMs was taken (by a request at the same moment) is the newest
-        // state: counted undecayed, not decayed backwards
-        const int64_t bookedMs = db::toMillis(row[4]);
-        const int64_t endMs = std::max(nowMs, bookedMs);
-        total = decayed(total, decaySeconds(bookedMs, endMs, "transaction", lastId), "transaction", lastId);
+        total = decayed(total, decaySeconds(db::toMillis(row[4]), timeMs, "transaction", lastId), "transaction", lastId);
         while (connection.next(row)) {
             int64_t linkId = 0, hold = 0;
             db::integerOf(row[1], linkId);
             if (row[3].is_null || row[2].is_null || !db::integerOf(row[2], hold)) {
                 throw Error("NULL amount and/or holdAvailableAmount on transaction_links: " + std::to_string(linkId));
             }
-            total -= decayed(hold, decaySeconds(db::toMillis(row[4]), endMs, "transaction link", linkId), "transaction link", linkId);
+            total -= decayed(hold, decaySeconds(db::toMillis(row[4]), timeMs, "transaction link", linkId), "transaction link", linkId);
             ++answer.linkCount;
         }
 

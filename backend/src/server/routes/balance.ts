@@ -14,7 +14,7 @@ import { authGuard } from '../authGuard'
 export const balanceRoutes = new Elysia().use(authGuard).get(
   '/api/balance',
   async ({ member, set }) => {
-    const { balance } = await usersRepro().currentBalance(member.id, new Date())
+    const { balance } = await usersRepro().balanceAt(member.id, new Date())
     set.headers['cache-control'] = 'no-store'
     return { balance: balance.toString() }
   },

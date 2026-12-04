@@ -27,7 +27,7 @@ namespace gradido {
     Napi::Object NativeUserQueries::Init(Napi::Env env, Napi::Object exports)
     {
         exports.Set("NativeUserQueries", DefineClass(env, "NativeUserQueries", {
-            InstanceMethod("currentBalance", &NativeUserQueries::CurrentBalance),
+            InstanceMethod("balanceAt", &NativeUserQueries::BalanceAt),
             InstanceMethod("roleByGradidoId", &NativeUserQueries::RoleByGradidoId),
         }));
         return exports;
@@ -41,22 +41,22 @@ namespace gradido {
         }
     }
 
-    Napi::Value NativeUserQueries::CurrentBalance(const Napi::CallbackInfo& info)
+    Napi::Value NativeUserQueries::BalanceAt(const Napi::CallbackInfo& info)
     {
-        constexpr const char* where = "NativeUserQueries.currentBalance";
+        constexpr const char* where = "NativeUserQueries.balanceAt";
         Napi::Env env = info.Env();
         const int64_t userId = info[0].IsNumber() ? info[0].As<Napi::Number>().Int64Value() : 0;
         if (userId < 1 || userId > UINT32_MAX) {
             throwTypeError(env, where, "Expected userId to be a positive integer");
             return env.Undefined();
         }
-        int64_t nowMs = 0;
-        if (!readMillis(env, info[1], where, nowMs)) {
+        int64_t timeMs = 0;
+        if (!readMillis(env, info[1], where, timeMs)) {
             return env.Undefined();
         }
         auto balance = std::make_shared<user::Balance>();
         return NativeDatabase::Unwrap(mDatabase.Value())->read(env, where,
-            [=](db::Connection& connection) { *balance = user::currentBalance(connection, static_cast<uint32_t>(userId), nowMs); },
+            [=](db::Connection& connection) { *balance = user::balanceAt(connection, static_cast<uint32_t>(userId), timeMs); },
             [=](Napi::Env env) -> Napi::Value {
                 Napi::Object answer = Napi::Object::New(env);
                 answer.Set("balance", Napi::BigInt::New(env, balance->balance));

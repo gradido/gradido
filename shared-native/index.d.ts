@@ -905,7 +905,7 @@ export class NativeDatabase {
 export class NativeUserQueries {
   constructor(db: NativeDatabase)
   /** balance in gdd units (GradidoUnit's bigint), rounded to the cent; linkCount: the open links held back */
-  currentBalance(userId: number, timeMs: number): Promise<{ balance: bigint; linkCount: number }>
+  balanceAt(userId: number, timeMs: number): Promise<{ balance: bigint; linkCount: number }>
   /** null where no member of this community has the gradido id */
   roleByGradidoId(
     gradidoId: string,

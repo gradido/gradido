@@ -14,7 +14,7 @@ namespace gradido {
         NativeUserQueries(const Napi::CallbackInfo& info);
 
     private:
-        Napi::Value CurrentBalance(const Napi::CallbackInfo& info);
+        Napi::Value BalanceAt(const Napi::CallbackInfo& info);
         Napi::Value RoleByGradidoId(const Napi::CallbackInfo& info);
 
         Napi::ObjectReference mDatabase;

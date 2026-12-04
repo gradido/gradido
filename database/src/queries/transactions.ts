@@ -10,6 +10,7 @@ import {
   isNull,
   lte,
   ne,
+  or,
   SQL,
   sql,
 } from 'drizzle-orm'
@@ -133,10 +134,11 @@ export async function dbFindLastTransactionBalance(
 }
 
 /**
- * The member's last booking and the holds of their links still open at `time`, in ONE statement:
- * both read the same committed state without a transaction. The booking is the row with `kind` 0
- * (none without a booking), `value` its balance; a link row has `kind` 1, `value` its hold. In no
- * particular order.
+ * The member's last booking at or before `time` and the holds of their links open at `time`, in ONE
+ * statement: both read the same committed state without a transaction. Open at `time`: created by
+ * then, not yet expired, and neither redeemed nor deleted by then. The booking is the row with
+ * `kind` 0 (none without a booking), `value` its balance; a link row has `kind` 1, `value` its
+ * hold. In no particular order.
  */
 export function dbSelectLastBalanceAndOpenLinkHolds(
   userId: number,
@@ -144,7 +146,7 @@ export function dbSelectLastBalanceAndOpenLinkHolds(
   tx?: DrizzleTransaction,
 ) {
   return prepared((tx) => {
-    // the member's last booking (kind 0) and the links of theirs still open at `time` (kind 1)
+    // the member's last booking up to `time` (kind 0) and the links of theirs open at `time` (kind 1)
     const userId = sql.placeholder('userId')
     const time = sql.placeholder('time')
     return unionAll(
@@ -157,7 +159,7 @@ export function dbSelectLastBalanceAndOpenLinkHolds(
           date: transactionsTable.balanceDate,
         })
         .from(transactionsTable)
-        .where(eq(transactionsTable.userId, userId))
+        .where(and(eq(transactionsTable.userId, userId), lte(transactionsTable.balanceDate, time)))
         .orderBy(desc(transactionsTable.balanceDate), desc(transactionsTable.id))
         .limit(1),
       tx
@@ -172,8 +174,11 @@ export function dbSelectLastBalanceAndOpenLinkHolds(
         .where(
           and(
             eq(transactionLinksTable.userId, userId),
-            isNull(transactionLinksTable.redeemedAt),
-            isNull(transactionLinksTable.deletedAt),
+            or(
+              isNull(transactionLinksTable.redeemedAt),
+              gt(transactionLinksTable.redeemedAt, time),
+            ),
+            or(isNull(transactionLinksTable.deletedAt), gt(transactionLinksTable.deletedAt, time)),
             gt(transactionLinksTable.validUntil, time),
             lte(transactionLinksTable.createdAt, time),
           ),
