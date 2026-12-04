@@ -3,7 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { required } from '@vee-validate/rules'
 import { defineRule } from 'vee-validate'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick } from 'vue'
+import { nextTick, reactive } from 'vue'
 import { createI18n } from 'vue-i18n'
 import {
   confirmPassword,
@@ -24,8 +24,10 @@ vi.mock('@vue/apollo-composable', () => ({
     return { mutate }
   },
 }))
+// the member signed in, reactive as the store is: a test may sign somebody else in
+const signedIn = vi.hoisted(() => ({ store: null }))
 vi.mock('@/store/useWalletStore', () => ({
-  useWalletStore: () => ({ email: 'anna@example.org', project: null }),
+  useWalletStore: () => signedIn.store,
 }))
 // The window as its content: shown while open, as BModal does with `lazy`.
 vi.mock('bootstrap-vue-next', async (importOriginal) => ({
@@ -50,6 +52,12 @@ describe('PasswordConfirmation', () => {
 
   beforeEach(async () => {
     vi.clearAllMocks()
+    signedIn.store = reactive({
+      email: 'anna@example.org',
+      project: null,
+      gradidoID: 'aaaa-anna',
+      communityUuid: 'home',
+    })
     wrapper = mount(PasswordConfirmation, {
       global: { plugins: [createI18n({ legacy: false, locale: 'en', messages: { en: {} } })] },
     })
@@ -122,11 +130,31 @@ describe('PasswordConfirmation', () => {
       await expect(next).resolves.toBe(false)
     })
 
+    it('lets the new window send its password while the old one is still under way', async () => {
+      await sentThenClosed(() => undefined)
+      await wrapper.find('#password-input-field').setValue('Aa12345_')
+      await flushPromises()
+      const send = wrapper
+        .findAll('button')
+        .find((button) => button.attributes('type') === 'submit')
+      expect(send.attributes('disabled')).toBeUndefined()
+    })
+
     it('says nothing of a wrong password in the new window', async () => {
       await sentThenClosed((release) => release.reject(new Error('No user with this credentials')))
       expect(passwordWindowOpen.value).toBe(true)
       expect(wrapper.find('[role="alert"]').exists()).toBe(false)
     })
+  })
+
+  // the member signed out in another tab, and somebody else signed in: the window asked the
+  // first one, and the next one's password must not let that question go
+  it('closes unanswered where somebody else signed in meanwhile', async () => {
+    signedIn.store.gradidoID = 'bbbb-ben'
+    signedIn.store.email = 'ben@example.org'
+    await nextTick()
+    await expect(answer).resolves.toBe(false)
+    expect(passwordWindowOpen.value).toBe(false)
   })
 
   it('is not in the page while closed', async () => {

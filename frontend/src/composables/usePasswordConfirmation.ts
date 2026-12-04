@@ -16,11 +16,12 @@ export const passwordWindowOpen = ref(false)
 let pending: Promise<boolean> | null = null
 let settle: ((confirmed: boolean) => void) | null = null
 // Which window is open, counted: a password sent in one window answers that one and no later one
-// (PasswordConfirmation).
-let windowNumber = 0
+// (PasswordConfirmation). Reactive: a window closed and the next one opened at once change it
+// where the open flag stays as it was.
+const windowNumber = ref(0)
 
 /** The number of the window open, or of the last one: it changes with every window that opens. */
-export const currentPasswordWindow = () => windowNumber
+export const currentPasswordWindow = () => windowNumber.value
 
 /**
  * Opens the window and resolves true once the member has signed in with their password again --
@@ -29,7 +30,7 @@ export const currentPasswordWindow = () => windowNumber
  */
 export const confirmPassword = (): Promise<boolean> => {
   pending ??= new Promise((resolve) => {
-    windowNumber += 1
+    windowNumber.value += 1
     settle = resolve
     passwordWindowOpen.value = true
   })

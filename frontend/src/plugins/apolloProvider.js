@@ -39,14 +39,18 @@ const outdatedLink = onError((failure) => {
 // (`passwordWindow: false`: the state of the thank-you card in the settings menu, an address
 // change under way), fails as it is, without a window nobody expects. Where the member does not
 // confirm, the answer stays the refusal, in words.
+// ⛔ The question goes again only for the member it was asked for: signed out meanwhile and
+// somebody else signed in, it would go with their token -- a transfer filled in by one member,
+// sent from the account of the next.
 const passwordLink = onError(({ graphQLErrors, operation, forward, response }) => {
   const asksForPassword = graphQLErrors?.some(
     (error) => error.message === PASSWORD_CONFIRMATION_REQUIRED,
   )
   const { renewSession, passwordWindow } = operation.getContext()
   if (!asksForPassword || renewSession === false || passwordWindow === false) return
+  const { gradidoID: member, communityUuid: community } = store
   return fromPromise(confirmPassword()).flatMap((confirmed) => {
-    if (confirmed) {
+    if (confirmed && store.gradidoID === member && store.communityUuid === community) {
       // with the new hour: not with the long-lived sign-in a question at the hour's end went with
       // (`hourOver`, authLink), which would be refused once more
       operation.setContext({ hourOver: false })

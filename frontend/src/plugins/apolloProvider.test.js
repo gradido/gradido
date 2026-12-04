@@ -534,6 +534,19 @@ describe('apolloProvider', () => {
       expect(forward).toHaveBeenCalledWith(operation)
     })
 
+    // signed out while the window was open, and somebody else signed in and typed their
+    // password: the question was the first member's, and does not go with the next one's token
+    it('lets the question go for the member it was asked for only', async () => {
+      const operation = { getContext: () => ({}), setContext: vi.fn() }
+      const forward = vi.fn()
+      const { answered } = run(operation, forward)
+      store.gradidoID = 'member-b'
+      confirmation.settlePasswordWindow(true)
+
+      await expect(answered).resolves.toEqual({ errors: [{ message: 'lite.not-confirmed' }] })
+      expect(forward).not.toHaveBeenCalled()
+    })
+
     it('answers with the refusal in words where the member does not confirm', async () => {
       const forward = vi.fn()
       const { answered } = run({ getContext: () => ({}) }, forward)

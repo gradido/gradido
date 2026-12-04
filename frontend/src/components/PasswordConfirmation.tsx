@@ -31,12 +31,30 @@ export const PasswordConfirmation = defineComponent({
     const refused = ref(false)
     const busy = ref(false)
 
-    watch(passwordWindowOpen, (open) => {
-      if (open) {
-        resetForm()
-        refused.value = false
-      }
-    })
+    // every window that opens, also one that opens as the last one closes
+    watch(
+      () => (passwordWindowOpen.value ? currentPasswordWindow() : 0),
+      (open) => {
+        if (open) {
+          resetForm()
+          refused.value = false
+          // a password still under way belongs to a window closed before (onSubmit)
+          busy.value = false
+        }
+      },
+    )
+
+    // The window asks the member who was signed in when it opened. Signed out meanwhile -- in
+    // another tab, say -- and somebody else signed in, it closes unanswered: their password must
+    // not let the first member's question go (apolloProvider.js checks the same).
+    watch(
+      () => `${store.gradidoID}/${store.communityUuid}`,
+      () => {
+        if (passwordWindowOpen.value) {
+          settlePasswordWindow(false)
+        }
+      },
+    )
 
     const onSubmit = handleSubmit(async ({ password }) => {
       // The answer belongs to the window the password was sent in. Closed meanwhile and another
@@ -54,7 +72,9 @@ export const PasswordConfirmation = defineComponent({
           refused.value = true
         }
       } finally {
-        busy.value = false
+        if (stillOpen()) {
+          busy.value = false
+        }
       }
     })
 
