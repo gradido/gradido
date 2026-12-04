@@ -1,8 +1,4 @@
 // AI-GENERATED — not an architecture reference
-// Bun's node:test ignores a hook's timeout; this file's default, for waitForServer below
-if (process.versions.bun) {
-  require('bun:test').setDefaultTimeout(65_000)
-}
 const { before, describe, it } = require('node:test')
 const { strict: assert } = require('node:assert')
 const net = require('node:net')
@@ -18,20 +14,33 @@ const options = {
   database: '',
 }
 
+// the readiness hook's budget, and each attempt's: timeoutMs bounds every single wait, and a
+// connection waits up to four times (connect, greeting, login sent, its answer)
+const HOOK_MS = 65_000
+const WAIT_MS = 1_000
+const ATTEMPT_MS = 4 * WAIT_MS
+const PAUSE_MS = 1_000
+// Bun's node:test ignores a hook's timeout: this file's default instead
+if (process.versions.bun) {
+  require('bun:test').setDefaultTimeout(HOOK_MS)
+}
+
 async function waitForServer() {
   if (!native.hasNativeMysql || !user) {
     return
   }
-  for (let attempt = 1; ; attempt++) {
-    const db = new native.NativeDatabase(options)
+  // a second short of the hook's timeout, so the last error is the one reported
+  const deadline = Date.now() + HOOK_MS - 1_000
+  while (true) {
+    const db = new native.NativeDatabase({ ...options, timeoutMs: WAIT_MS })
     try {
       await db.serverVersion()
       return
     } catch (error) {
-      if (attempt === 60) {
+      if (Date.now() + PAUSE_MS + ATTEMPT_MS > deadline) {
         throw error
       }
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      await new Promise((resolve) => setTimeout(resolve, PAUSE_MS))
     } finally {
       db.close()
     }
@@ -41,7 +50,7 @@ async function waitForServer() {
 describe('NativeDatabase', () => {
   // like AppDatabase's retries: on its first start in CI the MariaDB container sets the database
   // up with networking off, and its published port takes connections and closes them
-  before(waitForServer, { timeout: 65_000 })
+  before(waitForServer, { timeout: HOOK_MS })
 
   it('is native where the pinned LibreSSL builds', () => {
     // build.zig's trilogyBuilds, in Node's names: Node on Linux runs on glibc or musl only
@@ -53,7 +62,7 @@ describe('NativeDatabase', () => {
   })
 
   it('rejects a refused connection', { skip: !native.hasNativeMysql }, async () => {
-    const db = new native.NativeDatabase({ ...options, user: 'x', port: 1 })
+    const db = new native.NativeDatabase({ ...options, host: '127.0.0.1', user: 'x', port: 1 })
     await assert.rejects(db.serverVersion(), /connect: TRILOGY_SYSERR/)
   })
 
