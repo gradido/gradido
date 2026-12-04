@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { readAuthToken, tokenSubject } from './authToken'
 
 /**
  * The token of the device's long-lived sign-in ("Angemeldet bleiben", Bernd 04.12.2026): kept
@@ -13,16 +14,24 @@
  *   before the sign-in would write it away again. Read where it is needed, so that every window
  *   goes by what the device holds now.
  * - with the member it belongs to: another member signed in on this device does not take it.
+ *
+ * ⛔ And it counts only while the token kept for both apps (`auth-token`) names that member too,
+ * run out or not -- as in the Mithril wallet (Session `#liteFor`). That token says who is signed
+ * in on this device: the admin interface signs out by removing it, and signs another member in by
+ * writing theirs, without knowing of this key. Without the check, the wallet's stored member and
+ * this token would go on as the member signed out there, or in place of the member signed in
+ * there -- also on the handover `/authenticate` with a token of that member that has run out.
  */
 export const LITE_TOKEN_KEY = 'gradido-lite-token'
 
-/** The token kept for `member` (a gradidoID), or null. */
+/** The token kept for `member` (a gradidoID) while `auth-token` names them too, or null. */
 export const readLiteToken = (member, win = window) => {
   try {
     const kept = JSON.parse(win.localStorage.getItem(LITE_TOKEN_KEY))
     return typeof member === 'string' &&
       kept?.member === member.toLowerCase() &&
-      typeof kept.token === 'string'
+      typeof kept.token === 'string' &&
+      tokenSubject(readAuthToken(win)?.token) === kept.member
       ? kept.token
       : null
   } catch {

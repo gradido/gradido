@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils'
+import { keepSignedIn } from '@test/keptSignedIn'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -1529,10 +1530,7 @@ describe('DashboardLayout', () => {
       // server as well (utils/liteToken.js)
       it("tells the server the device's long-lived sign-in that ends with it", async () => {
         useWalletStore(store).gradidoID = 'aaaa-anna'
-        window.localStorage.setItem(
-          'gradido-lite-token',
-          JSON.stringify({ token: 'lite_anna', member: 'aaaa-anna' }),
-        )
+        keepSignedIn('aaaa-anna', 'lite_anna')
         try {
           mockMutateFn.mockResolvedValue({ logout: 'success' })
           await wrapper.findComponent({ name: 'Sidebar' }).vm.$emit('logout')

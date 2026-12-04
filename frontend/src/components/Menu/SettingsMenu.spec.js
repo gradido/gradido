@@ -16,14 +16,17 @@ let failed = { value: null }
 // ⚠️ Told apart by the query's OWN name, not by stringifying it: a parsed GraphQL document
 // stringifies to "[object Object]", so both queries would have got the same answer -- and the
 // two states that matter would have looked fine while reading the wrong one.
+// what each query was asked with, by its name
+const askedWith = {}
 const answers = {
   thankYouCardSettings: () => cardSettings,
   thankYouCards: () => cards,
   firstCreationStatus: () => firstCreation,
 }
 vi.mock('@vue/apollo-composable', () => ({
-  useQuery: (query) => {
+  useQuery: (query, _variables, options) => {
     const name = query?.definitions?.[0]?.name?.value
+    askedWith[name] = options
     const answer = answers[name]
     // ⛔ Loud rather than a shrug: a query nobody wrote an answer for used to fall through
     // to `cards`, which reads as an empty result and makes an entry that should be there
@@ -176,6 +179,14 @@ describe('the settings menu', () => {
    */
   describe('the state beside an entry', () => {
     const stateOf = (wrapper, name) => wrapper.find(`[data-test="settings-state-${name}"]`).text()
+
+    // "Angemeldet bleiben": after the hour the card asks for the password, and this line is no
+    // reason for the window (apolloProvider.js)
+    it('asks for the state of the card without the password window', async () => {
+      await mountMenu()
+      expect(askedWith.thankYouCardSettings).toEqual({ context: { passwordWindow: false } })
+      expect(askedWith.thankYouCards).toEqual({ context: { passwordWindow: false } })
+    })
 
     it('says off while the thank you card was never set up', async () => {
       loading = { value: false }

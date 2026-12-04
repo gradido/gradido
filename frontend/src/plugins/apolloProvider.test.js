@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { keepSignedIn } from '@test/keptSignedIn'
 import { Observable } from '@apollo/client/utilities'
 import CONFIG from '../config'
 
@@ -366,10 +367,7 @@ describe('apolloProvider', () => {
 
     beforeEach(() => {
       authLink = ApolloLink.mock.calls[0][0]
-      window.localStorage.setItem(
-        'gradido-lite-token',
-        JSON.stringify({ token: 'lite_a', member: 'member-a' }),
-      )
+      keepSignedIn('member-a', 'lite_a')
     })
     afterEach(() => window.localStorage.clear())
 
@@ -393,6 +391,73 @@ describe('apolloProvider', () => {
     it('is told when a question is none the member asked', () => {
       expect(headersOf({ renewSession: false })['renew-session']).toBe('false')
       expect(headersOf()['renew-session']).toBeUndefined()
+    })
+
+    // A question sent in the last seconds of the hour may arrive after them: the server has ended
+    // the hour while this device still counts it.
+    describe('where the server has ended the hour already', () => {
+      const REVOKED = '403.13 - Client certificate revoked'
+      // runs the link with `context` and `answer`, and returns what it set in the context
+      const askedWith = (context, answer) => {
+        const setContext = vi.fn()
+        authLink(
+          { setContext, getContext: () => context },
+          vi.fn(() => ({ map: (callback) => callback(answer) })),
+        )
+        return setContext
+      }
+
+      beforeEach(() => {
+        store.tokenTime = Math.floor(Date.now() / 1000) + 600
+      })
+
+      it('signs nobody out, and has the question asked again', () => {
+        const setContext = askedWith({}, { errors: [{ message: REVOKED }] })
+        expect(setContext).toHaveBeenCalledWith({ hourOver: true })
+        expect(store.logout).not.toHaveBeenCalled()
+        expect(router.push).not.toHaveBeenCalled()
+      })
+
+      it('asks again with the long-lived sign-in', () => {
+        expect(headersOf({ hourOver: true }).Authorization).toBe('Bearer lite_a')
+      })
+
+      it('signs out where the long-lived sign-in is refused as well', () => {
+        askedWith({ hourOver: true }, { errors: [{ message: REVOKED }] })
+        expect(store.logout).toHaveBeenCalledWith(null)
+      })
+
+      it('signs out where the device keeps nobody signed in', () => {
+        window.localStorage.clear()
+        askedWith({}, { errors: [{ message: REVOKED }] })
+        expect(store.logout).toHaveBeenCalledWith(null)
+      })
+    })
+  })
+
+  describe('the link that asks again after the hour', () => {
+    let handler
+    beforeEach(() => {
+      handler = onError.mock.calls[2][0]
+    })
+
+    it('asks once more where the server ended the hour already', () => {
+      const context = { hourOver: true }
+      const operation = {
+        getContext: () => context,
+        setContext: vi.fn((next) => Object.assign(context, next)),
+      }
+      const forward = vi.fn(() => 'asked again')
+      expect(handler({ operation, forward })).toBe('asked again')
+      expect(forward).toHaveBeenCalledWith(operation)
+      expect(handler({ operation, forward })).toBeUndefined()
+      expect(forward).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves every other answer alone', () => {
+      const forward = vi.fn()
+      expect(handler({ operation: { getContext: () => ({}) }, forward })).toBeUndefined()
+      expect(forward).not.toHaveBeenCalled()
     })
   })
 
@@ -443,6 +508,13 @@ describe('apolloProvider', () => {
     // the chat's beat after the hour: no window nobody expects
     it('opens no window for a question the member did not ask', () => {
       const { result } = run({ getContext: () => ({ renewSession: false }) }, vi.fn())
+      expect(result).toBeUndefined()
+      expect(confirmation.passwordWindowOpen.value).toBe(false)
+    })
+
+    // the settings menu's line on the thank-you card: the member came for the settings
+    it('opens no window for a question a page asks by itself', () => {
+      const { result } = run({ getContext: () => ({ passwordWindow: false }) }, vi.fn())
       expect(result).toBeUndefined()
       expect(confirmation.passwordWindowOpen.value).toBe(false)
     })

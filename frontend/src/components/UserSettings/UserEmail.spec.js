@@ -6,6 +6,8 @@ import { walletStore } from '@test/walletStore'
 import { createI18n } from 'vue-i18n'
 import { UserEmail } from './UserEmail'
 import { cancelEmailChange, requestEmailChange, resendEmailChange } from '@/graphql/mutations'
+import { pendingEmailChange } from '@/graphql/queries'
+import { useQuery } from '@vue/apollo-composable'
 
 vi.mock('bootstrap-vue-next', () => ({
   BFormInput: {
@@ -99,6 +101,16 @@ describe('UserEmail', () => {
 
   it('shows the address the account currently has', () => {
     expect(wrapper.find('[data-test="email-current"]').element.value).toBe('old@example.org')
+  })
+
+  // "Angemeldet bleiben": after the hour the server asks for the password for it; the window comes
+  // with the member's own step, not with the page (apolloProvider.js)
+  it('asks for a change under way without the password window', () => {
+    expect(useQuery).toHaveBeenCalledWith(
+      pendingEmailChange,
+      null,
+      expect.objectContaining({ context: { passwordWindow: false } }),
+    )
   })
 
   describe('without a change under way', () => {

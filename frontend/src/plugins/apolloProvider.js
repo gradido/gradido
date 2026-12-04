@@ -18,6 +18,9 @@ import { readLiteToken } from '@/utils/liteToken'
 
 const httpLink = createHttpLink({ uri: CONFIG.GRAPHQL_URI })
 
+// The certificate of the session was revoked, or it ran out (backend isAuthorized).
+const REVOKED = '403.13 - Client certificate revoked'
+
 // A tab kept open across a deploy still sends the documents its bundle was built with. The
 // server validates a document in full before running it, so a renamed field kills the whole
 // operation -- the member cannot file a contribution and no retry helps, because the bundle
@@ -32,13 +35,16 @@ const outdatedLink = onError((failure) => {
 // A right the device's long-lived sign-in leaves to the password (backend LITE_RIGHTS): the
 // member confirms it in a window, and the question goes again, now with the session of the hour
 // (authLink). Only a question the member asked: one the wallet asked on its own
-// (`renewSession: false`) fails as it is, without a window nobody expects. Where the member does
-// not confirm, the answer stays the refusal, in words.
+// (`renewSession: false`), or one a page asks by itself beside what the member came for
+// (`passwordWindow: false`: the state of the thank-you card in the settings menu, an address
+// change under way), fails as it is, without a window nobody expects. Where the member does not
+// confirm, the answer stays the refusal, in words.
 const passwordLink = onError(({ graphQLErrors, operation, forward, response }) => {
   const asksForPassword = graphQLErrors?.some(
     (error) => error.message === PASSWORD_CONFIRMATION_REQUIRED,
   )
-  if (!asksForPassword || operation.getContext().renewSession === false) return
+  const { renewSession, passwordWindow } = operation.getContext()
+  if (!asksForPassword || renewSession === false || passwordWindow === false) return
   return fromPromise(confirmPassword()).flatMap((confirmed) => {
     if (confirmed) return forward(operation)
     response.errors = response.errors.map((error) =>
@@ -50,14 +56,25 @@ const passwordLink = onError(({ graphQLErrors, operation, forward, response }) =
   })
 })
 
+// The session of the hour refused at the server while this device still counts it (authLink,
+// `hourOver`): the question goes once more, with the long-lived sign-in. Once only.
+const hourRanOutLink = onError(({ operation, forward }) => {
+  const { hourOver, askedAgain } = operation.getContext()
+  if (!hourOver || askedAgain) return
+  operation.setContext({ askedAgain: true })
+  return forward(operation)
+})
+
 const authLink = new ApolloLink((operation, forward) => {
-  // The session of the hour while it runs; after it, the device's long-lived sign-in where it
-  // keeps the member signed in ("Angemeldet bleiben", utils/liteToken.js); else the token that ran
-  // out, which the server refuses (403.13, below).
-  const token = hourRuns(store) ? store.token : (readLiteToken(store.gradidoID) ?? store.token)
   // Who is signed in as the question goes out: the session its answer belongs to. A member is
   // named by the pair -- the id alone is unique within one community only.
   const { gradidoID: member, communityUuid: community } = store
+  // The session of the hour while it runs by this device's clock, and the server has not said
+  // otherwise (`hourOver`, below); after it, the device's long-lived sign-in where it keeps the
+  // member signed in ("Angemeldet bleiben", utils/liteToken.js); else the token that ran out,
+  // which the server refuses (403.13, below).
+  const withHour = hourRuns(store) && !operation.getContext().hourOver
+  const token = withHour ? store.token : (readLiteToken(member) ?? store.token)
   operation.setContext({
     headers: {
       // `anonymous`: the sign-in, a new account, a forgotten password -- asked as nobody: with
@@ -70,7 +87,14 @@ const authLink = new ApolloLink((operation, forward) => {
     },
   })
   return forward(operation).map((response) => {
-    if (response.errors && response.errors[0].message === '403.13 - Client certificate revoked') {
+    if (response.errors && response.errors[0].message === REVOKED) {
+      // The hour ran out at the server while this device still counted it: a question sent in its
+      // last seconds that arrived after them. Where the device keeps the member signed in, nobody
+      // is signed out -- the link outside asks again with the long-lived sign-in (hourRanOutLink).
+      if (withHour && store.gradidoID === member && readLiteToken(member)) {
+        operation.setContext({ hourOver: true })
+        return response
+      }
       response.errors[0].message = i18n.global.t('error.session-expired')
       store.logout(null)
       if (router.currentRoute.path !== '/login') router.push('/login')
@@ -97,7 +121,7 @@ const authLink = new ApolloLink((operation, forward) => {
 })
 
 export const apolloClient = new ApolloClient({
-  link: ApolloLink.from([outdatedLink, passwordLink, authLink, httpLink]),
+  link: ApolloLink.from([outdatedLink, passwordLink, hourRanOutLink, authLink, httpLink]),
   cache: new InMemoryCache({
     possibleTypes: {
       QueryLinkResult: ['TransactionLink', 'ContributionLink'],

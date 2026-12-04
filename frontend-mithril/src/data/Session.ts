@@ -326,6 +326,10 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   keepsSignedIn() {
     return this.#liteFor() !== undefined
   }
+  /** The device's long-lived token for the member the kept token is of, or undefined. */
+  liteToken() {
+    return this.#liteFor()
+  }
   // the long-lived token kept for the member the kept token is of, who may have run out
   #liteFor(token = this.#authToken.state) {
     const lite = this.#liteToken.state

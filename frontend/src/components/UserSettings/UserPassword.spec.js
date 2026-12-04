@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { keepSignedIn } from '@test/keptSignedIn'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -278,10 +279,7 @@ describe('UserPassword', () => {
         afterEach(() => window.localStorage.clear())
 
         it('keeps them signed in anew', async () => {
-          window.localStorage.setItem(
-            'gradido-lite-token',
-            JSON.stringify({ token: 'lite_old', member: ANNA }),
-          )
+          keepSignedIn(ANNA, 'lite_old')
           await change()
           expect(mutateMock).toHaveBeenCalledTimes(2)
           expect(keptLite()).toEqual({ token: 'lite_new', member: ANNA })

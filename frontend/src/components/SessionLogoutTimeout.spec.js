@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
+import { keepSignedIn } from '@test/keptSignedIn'
 import { mount, flushPromises } from '@vue/test-utils'
 import { nextTick, reactive } from 'vue'
 import { SessionLogoutTimeout } from './SessionLogoutTimeout'
@@ -128,10 +129,7 @@ describe('SessionLogoutTimeout', () => {
   describe('where the device keeps the member signed in', () => {
     const ANNA = '0b2f6e11-2c3d-4e5f-8a9b-0c1d2e3f4a5b'
     beforeEach(() => {
-      window.localStorage.setItem(
-        'gradido-lite-token',
-        JSON.stringify({ token: 'lite_anna', member: ANNA }),
-      )
+      keepSignedIn(ANNA, 'lite_anna')
     })
     afterEach(() => window.localStorage.clear())
 

@@ -1,6 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import type { ApolloQueryResult } from '@apollo/client/core'
-import { useQuery } from '@vue/apollo-composable'
+import { useApolloClient } from '@vue/apollo-composable'
 import { BAvatar, BCol, BCollapse, BRow } from 'bootstrap-vue-next'
 import { defineComponent, type PropType, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -41,9 +40,11 @@ export const TransactionLinkSummary = defineComponent({
     const pageSize = ref(5)
     const pending = ref(false)
 
-    const { refetch } = useQuery(listTransactionLinks, {
-      currentPage: currentPage.value,
-    })
+    // Asked only when the member opens the list, and from the network each time. It carries the
+    // codes of the links, and after the hour the server asks for the password for it (backend
+    // LITE_RIGHTS): asked as the row is drawn, the window would come with the booking list,
+    // unasked. The row itself is drawn from what the booking list carries.
+    const { client } = useApolloClient()
 
     const updateListTransactionLinks = async () => {
       if (currentPage.value === 0) {
@@ -52,12 +53,13 @@ export const TransactionLinkSummary = defineComponent({
       } else {
         pending.value = true
         try {
-          // `refetch` answers nothing only while the query is switched off, and this one never is.
-          const { data } = (await refetch({
-            currentPage: currentPage.value,
-          })) as ApolloQueryResult<{
+          const { data } = await client.query<{
             listTransactionLinks: { links: TransactionLinkRow[] }
-          }>
+          }>({
+            query: listTransactionLinks,
+            variables: { currentPage: currentPage.value },
+            fetchPolicy: 'network-only',
+          })
           transactionLinks.value = [...transactionLinks.value, ...data.listTransactionLinks.links]
           emit('update-transactions')
         } catch (err) {
