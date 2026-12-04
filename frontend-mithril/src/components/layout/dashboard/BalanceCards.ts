@@ -41,8 +41,9 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
 
   #amount(currency: 'GDD' | 'GDT', hidden: boolean) {
     const known = balance.value?.balance
-    // GDT is none of the long-lived sign-in's business (backend LITE_RIGHTS): hidden as by the eye
-    const withheld = currency === 'GDT' && known?.balanceGDT === null && !session.isTokenValid()
+    // GDT is none of the long-lived sign-in's business (backend LITE_RIGHTS): hidden as by the eye,
+    // also an amount asked for in the hour and kept (SessionLogoutTimeout redraws at its end)
+    const withheld = currency === 'GDT' && !session.isTokenValid()
     if (hidden || withheld) {
       return m('span.fw-bold.gradido-global-color-accent', t('asterisks'))
     }

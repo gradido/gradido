@@ -484,7 +484,7 @@ describe('apolloProvider', () => {
     })
 
     it('asks for the password, and asks the question again once it is confirmed', async () => {
-      const operation = { getContext: () => ({}) }
+      const operation = { getContext: () => ({}), setContext: vi.fn() }
       const forward = vi.fn(() => Observable.of({ data: { sent: true } }))
       const { answered } = run(operation, forward)
 
@@ -493,6 +493,23 @@ describe('apolloProvider', () => {
       confirmation.settlePasswordWindow(true)
 
       await expect(answered).resolves.toEqual({ data: { sent: true } })
+      expect(forward).toHaveBeenCalledWith(operation)
+    })
+
+    // A question sent at the hour's end went again with the long-lived sign-in (`hourOver`),
+    // which asked for the password: confirmed, it goes with the new hour, not refused once more.
+    it("asks the question again with the new hour, also where it went at the hour's end", async () => {
+      const context = { hourOver: true, askedAgain: true }
+      const operation = {
+        getContext: () => context,
+        setContext: vi.fn((next) => Object.assign(context, next)),
+      }
+      const forward = vi.fn(() => Observable.of({ data: { sent: true } }))
+      const { answered } = run(operation, forward)
+      confirmation.settlePasswordWindow(true)
+
+      await expect(answered).resolves.toEqual({ data: { sent: true } })
+      expect(context.hourOver).toBe(false)
       expect(forward).toHaveBeenCalledWith(operation)
     })
 

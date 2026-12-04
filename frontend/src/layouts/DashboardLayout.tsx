@@ -47,7 +47,7 @@ import { MatchingTemplate } from '@/layouts/templates/MatchingTemplate'
 import { RightSide } from '@/layouts/templates/RightSide'
 import { SupportTemplate } from '@/layouts/templates/SupportTemplate'
 import { useWalletStore } from '@/store/useWalletStore'
-import { goBackToAdmin, wayBackFor } from '@/utils/adminWayBack'
+import { goBackToAdmin, wayBackClosesOnly, wayBackFor } from '@/utils/adminWayBack'
 import { readLiteToken } from '@/utils/liteToken'
 import { routeSection } from '@/utils/routeSection'
 import IMdiCalculator from '~icons/mdi/calculator'
@@ -482,8 +482,9 @@ export const DashboardLayout = defineComponent({
 
     const admin = async () => {
       // The admin interface takes the session of the hour only: on the device's long-lived
-      // sign-in the password is asked first ("Angemeldet bleiben", usePasswordConfirmation).
-      if (!(await hourOrPassword(store))) {
+      // sign-in the password is asked first ("Angemeldet bleiben", usePasswordConfirmation) --
+      // except in the admin's map window, where the way back only closes the window.
+      if (!wayBackClosesOnly(CONFIG.ADMIN_AUTH_URL) && !(await hourOrPassword(store))) {
         return
       }
       // ⭐ In the window the admin interface opened for a look at the map, "Admin" is the way back:

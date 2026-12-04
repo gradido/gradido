@@ -95,6 +95,40 @@ describe('PasswordConfirmation', () => {
     expect(mutate).not.toHaveBeenCalled()
   })
 
+  // The member sent a password, closed the window before the answer came, and another question
+  // opened a new one: the late answer is no answer to that one.
+  describe('where the window was closed before the answer came, and another one opened', () => {
+    const sentThenClosed = async (late) => {
+      let release
+      mutate.mockReturnValue(new Promise((resolve, reject) => (release = { resolve, reject })))
+      await wrapper.find('#password-input-field').setValue('Aa12345_')
+      await flushPromises()
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(mutate).toHaveBeenCalledTimes(1)
+      settlePasswordWindow(false)
+      const next = confirmPassword()
+      await nextTick()
+      late(release)
+      await flushPromises()
+      // wrapped: an async function hands on a promise it returns, and waits for it
+      return { next }
+    }
+
+    it('does not confirm the new window', async () => {
+      const { next } = await sentThenClosed((release) => release.resolve({ data: { login: {} } }))
+      expect(passwordWindowOpen.value).toBe(true)
+      settlePasswordWindow(false)
+      await expect(next).resolves.toBe(false)
+    })
+
+    it('says nothing of a wrong password in the new window', async () => {
+      await sentThenClosed((release) => release.reject(new Error('No user with this credentials')))
+      expect(passwordWindowOpen.value).toBe(true)
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+    })
+  })
+
   it('is not in the page while closed', async () => {
     settlePasswordWindow(false)
     await nextTick()

@@ -46,7 +46,12 @@ const passwordLink = onError(({ graphQLErrors, operation, forward, response }) =
   const { renewSession, passwordWindow } = operation.getContext()
   if (!asksForPassword || renewSession === false || passwordWindow === false) return
   return fromPromise(confirmPassword()).flatMap((confirmed) => {
-    if (confirmed) return forward(operation)
+    if (confirmed) {
+      // with the new hour: not with the long-lived sign-in a question at the hour's end went with
+      // (`hourOver`, authLink), which would be refused once more
+      operation.setContext({ hourOver: false })
+      return forward(operation)
+    }
     response.errors = response.errors.map((error) =>
       error.message === PASSWORD_CONFIRMATION_REQUIRED
         ? { ...error, message: i18n.global.t('lite.not-confirmed') }

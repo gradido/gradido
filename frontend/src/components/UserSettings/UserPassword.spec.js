@@ -290,6 +290,24 @@ describe('UserPassword', () => {
           expect(mutateMock).toHaveBeenCalledTimes(1)
           expect(keptLite()).toBeNull()
         })
+
+        // signed out while the server answered, and somebody else signed in on this device:
+        // the answer was asked for with the first member's session, and stays theirs
+        it('keeps nothing for the member who signed in meanwhile, and takes nothing from them', async () => {
+          const BEN = '1c3a7f22-3d4e-4f60-9bac-1d2e3f4a5b6c'
+          keepSignedIn(ANNA, 'lite_old')
+          mutateMock.mockReset()
+          mutateMock
+            .mockResolvedValueOnce({ data: { updateUserInfos: true } })
+            .mockImplementationOnce(async () => {
+              useWalletStore(store).gradidoID = BEN
+              keepSignedIn(BEN, 'lite_ben')
+              return { data: { startLiteSession: 'lite_anna_new' } }
+            })
+          await change()
+          expect(mutateMock).toHaveBeenCalledTimes(2)
+          expect(keptLite()).toEqual({ token: 'lite_ben', member: BEN })
+        })
       })
     })
   })

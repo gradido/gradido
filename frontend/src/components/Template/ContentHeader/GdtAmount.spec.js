@@ -177,6 +177,24 @@ describe('GdtAmount', () => {
     }
   })
 
+  // An amount asked for in the hour, still on screen when it ends: gone with it, not left to the
+  // next redraw (coderabbit on gradido/gradido#4354)
+  it('hides an amount shown in the hour once the hour ends', async () => {
+    vi.useFakeTimers()
+    try {
+      mockStore.tokenTime = Math.floor(Date.now() / 1000) + 10
+      wrapper = createWrapper({ gdtBalance: 123.45 })
+      expect(wrapper.text()).toContain('123.45')
+      vi.advanceTimersByTime(6000)
+      await nextTick()
+      expect(wrapper.text()).toContain('asterisks')
+      expect(wrapper.text()).not.toContain('123.45')
+    } finally {
+      vi.useRealTimers()
+      mockStore.tokenTime = Math.floor(Date.now() / 1000) + 600
+    }
+  })
+
   it('renders the component gdt-amount', () => {
     expect(wrapper.find('div.gdt-amount').exists()).toBe(true)
   })

@@ -5,7 +5,11 @@ import { useForm } from 'vee-validate'
 import { defineComponent, ref, watch, withModifiers } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { InputPassword } from '@/components/Inputs/InputPassword'
-import { passwordWindowOpen, settlePasswordWindow } from '@/composables/usePasswordConfirmation'
+import {
+  currentPasswordWindow,
+  passwordWindowOpen,
+  settlePasswordWindow,
+} from '@/composables/usePasswordConfirmation'
 import { login } from '@/graphql/mutations'
 import { useWalletStore } from '@/store/useWalletStore'
 
@@ -33,12 +37,20 @@ export const PasswordConfirmation = defineComponent({
     })
 
     const onSubmit = handleSubmit(async ({ password }) => {
+      // The answer belongs to the window the password was sent in. Closed meanwhile and another
+      // one open, it neither confirms nor refuses that one: the member has not answered it yet.
+      const sentIn = currentPasswordWindow()
+      const stillOpen = () => passwordWindowOpen.value && currentPasswordWindow() === sentIn
       busy.value = true
       try {
         await mutate({ email: store.email, password, project: store.project })
-        settlePasswordWindow(true)
+        if (stillOpen()) {
+          settlePasswordWindow(true)
+        }
       } catch {
-        refused.value = true
+        if (stillOpen()) {
+          refused.value = true
+        }
       } finally {
         busy.value = false
       }

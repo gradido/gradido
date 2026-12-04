@@ -1,5 +1,6 @@
 import { mount } from '@vue/test-utils'
 import { keepSignedIn } from '@test/keptSignedIn'
+import { passwordWindowOpen } from '@/composables/usePasswordConfirmation'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -1817,6 +1818,24 @@ describe('DashboardLayout', () => {
 
       expect(closeSpy).toHaveBeenCalledTimes(1)
       expect(logoutSpy).not.toHaveBeenCalled()
+    })
+
+    // "Angemeldet bleiben": after the hour the way back from the map window closes it all the
+    // same -- no token goes anywhere, so no password is asked (coderabbit on #4354)
+    it('closes the map window after the hour without asking for the password', async () => {
+      useWalletStore(store).gradidoID = 'aaaa-anna'
+      useWalletStore(store).tokenTime = 1
+      keepSignedIn('aaaa-anna', 'lite_anna')
+      window.name = 'gradido-wallet-map'
+      window.opener = adminBehind()
+      try {
+        await pressAdmin()
+        await flushPromises()
+        expect(passwordWindowOpen.value).toBe(false)
+        expect(closeSpy).toHaveBeenCalledTimes(1)
+      } finally {
+        window.localStorage.removeItem('gradido-lite-token')
+      }
     })
 
     // Where the admin interface is NOT there behind the window any more -- closed, or on the

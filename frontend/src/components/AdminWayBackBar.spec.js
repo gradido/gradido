@@ -6,6 +6,7 @@ import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { walletStore } from '@test/walletStore'
 import { passwordWindowOpen, settlePasswordWindow } from '@/composables/usePasswordConfirmation'
+import CONFIG from '@/config'
 import { useWalletStore } from '@/store/useWalletStore'
 import { forgetWayBack, goBackToAdmin } from '@/utils/adminWayBack'
 import { AdminWayBackBar } from './AdminWayBackBar'
@@ -194,6 +195,28 @@ describe('AdminWayBackBar', () => {
       settlePasswordWindow(true)
       await flushPromises()
       expect(goBackToAdmin.mock.calls[0][0]).toMatchObject({ token: 'new-hour', back: ADMIN_PAGE })
+    })
+
+    // in the admin's map window the way back only closes the window: no token goes anywhere
+    it('asks nothing in the map window of the admin interface', async () => {
+      const adminAuthUrl = CONFIG.ADMIN_AUTH_URL
+      CONFIG.ADMIN_AUTH_URL = `${window.location.origin}/admin/authenticate?token=`
+      window.name = 'gradido-wallet-map'
+      window.opener = {
+        closed: false,
+        location: { origin: window.location.origin, pathname: '/admin/user' },
+      }
+      try {
+        const wrapper = await mountBar(`/matching/karte?admin=${encodeURIComponent(ADMIN_PAGE)}`)
+        await bar(wrapper).trigger('click')
+        await flushPromises()
+        expect(passwordWindowOpen.value).toBe(false)
+        expect(goBackToAdmin).toHaveBeenCalledTimes(1)
+      } finally {
+        CONFIG.ADMIN_AUTH_URL = adminAuthUrl
+        window.name = ''
+        window.opener = null
+      }
     })
 
     it('stays where the member does not confirm', async () => {

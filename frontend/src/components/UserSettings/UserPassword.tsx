@@ -60,15 +60,23 @@ export const UserPassword = defineComponent({
 
     // A new password ends every long-lived sign-in of the member, this device's as well (backend
     // setPassword, updateUserInfos): a device that kept the member signed in keeps them anew.
+    // ⛔ For the member who asked: signed out meanwhile, and somebody else signed in on this
+    // device, the answer is theirs no more -- kept, it would sign the next member in as this one
+    // after the hour. Nor is a sign-in the next member keeps taken from them.
     const keepSignedInAnew = async () => {
-      if (!readLiteToken(store.gradidoID)) {
+      const member = store.gradidoID
+      if (!readLiteToken(member)) {
         return
       }
       try {
         const answer = await mutateStartLiteSession()
-        keepLiteToken(answer?.data?.startLiteSession ?? null, store.gradidoID)
+        if (store.gradidoID === member) {
+          keepLiteToken(answer?.data?.startLiteSession ?? null, member)
+        }
       } catch {
-        keepLiteToken(null)
+        if (store.gradidoID === member) {
+          keepLiteToken(null)
+        }
       }
     }
 

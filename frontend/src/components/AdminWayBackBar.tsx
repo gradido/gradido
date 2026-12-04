@@ -5,7 +5,13 @@ import { useRoute, useRouter } from 'vue-router'
 import { hourOrPassword } from '@/composables/usePasswordConfirmation'
 import CONFIG from '@/config'
 import { useWalletStore } from '@/store/useWalletStore'
-import { adminPath, goBackToAdmin, rememberWayBack, wayBackFor } from '@/utils/adminWayBack'
+import {
+  adminPath,
+  goBackToAdmin,
+  rememberWayBack,
+  wayBackClosesOnly,
+  wayBackFor,
+} from '@/utils/adminWayBack'
 import IBiArrowLeft from '~icons/bi/arrow-left'
 import './AdminWayBackBar.css'
 
@@ -73,8 +79,9 @@ export const AdminWayBackBar = defineComponent({
     onBeforeUnmount(() => document.documentElement.classList.remove('has-admin-way-back'))
 
     const goBack = async () => {
-      // the admin interface takes the session of the hour only (usePasswordConfirmation)
-      if (!(await hourOrPassword(store))) {
+      // the admin interface takes the session of the hour only (usePasswordConfirmation); the
+      // admin's map window only closes, and hands no token on
+      if (!wayBackClosesOnly(CONFIG.ADMIN_AUTH_URL) && !(await hourOrPassword(store))) {
         return
       }
       goBackToAdmin({
