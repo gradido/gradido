@@ -1,11 +1,15 @@
 name: "gradido lint pull request CI"
 
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - edited
       - synchronize
+
+permissions:
+  pull-requests: read
+  statuses: write
 
 jobs:
   main:
@@ -76,4 +80,5 @@ jobs:
           # special "[WIP]" prefix to indicate this state. This will avoid the 
           # validation of the PR title and the pull request checks remain pending.
           # Note that a second check will be reported if this is enabled.
-          wip: true
+          # Fork PRs get a read-only token, so the WIP status cannot be written there; their "[WIP]" titles are validated like any other.
+          wip: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
