@@ -985,6 +985,14 @@
   "language": "Dil",
   "link-load": "Son linki yükle| Son {n} linki yükle",
   "link-load-more": "{n} link daha yükle",
+  "lite": {
+    "confirm": "Onayla",
+    "confirm-text": "Bunun için cüzdan, oturumun açık kalsa bile şifreni soruyor.",
+    "confirm-title": "Lütfen şifrenle onayla",
+    "keep-signed-in": "Oturumumu açık tut",
+    "not-confirmed": "Şifren olmadan bu mümkün değil.",
+    "wrong-password": "Şifre doğru değil."
+  },
   "login": "Giriş",
   "matching": {
     "about": {

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { Observable } from '@apollo/client/utilities'
 import CONFIG from '../config'
 
 vi.mock('@vue/apollo-composable')
@@ -348,6 +349,113 @@ describe('apolloProvider', () => {
           expect(store.setToken).not.toHaveBeenCalled()
         })
       })
+    })
+  })
+
+  // "Angemeldet bleiben": which token a question goes with, and what it says of itself
+  describe('the long-lived sign-in of the device', () => {
+    let authLink
+    const headersOf = (context = {}) => {
+      const setContext = vi.fn()
+      authLink(
+        { setContext, getContext: () => context },
+        vi.fn(() => ({ map: () => ({}) })),
+      )
+      return setContext.mock.calls[0][0].headers
+    }
+
+    beforeEach(() => {
+      authLink = ApolloLink.mock.calls[0][0]
+      window.localStorage.setItem(
+        'gradido-lite-token',
+        JSON.stringify({ token: 'lite_a', member: 'member-a' }),
+      )
+    })
+    afterEach(() => window.localStorage.clear())
+
+    it('is not used while the session of the hour runs', () => {
+      store.tokenTime = Math.floor(Date.now() / 1000) + 600
+      expect(headersOf().Authorization).toBe('Bearer some-token')
+    })
+
+    it('carries the questions after the hour', () => {
+      store.tokenTime = 1
+      expect(headersOf().Authorization).toBe('Bearer lite_a')
+    })
+
+    it("is not used for another member's questions", () => {
+      store.tokenTime = 1
+      store.gradidoID = 'member-b'
+      expect(headersOf().Authorization).toBe('Bearer some-token')
+    })
+
+    // the server extends the long-lived sign-in only for what the member does
+    it('is told when a question is none the member asked', () => {
+      expect(headersOf({ renewSession: false })['renew-session']).toBe('false')
+      expect(headersOf()['renew-session']).toBeUndefined()
+    })
+  })
+
+  describe('the password link', () => {
+    const REFUSAL = '403.14 - Password confirmation required'
+    let handler, confirmation
+
+    // runs the handler as Apollo does, and resolves with what the chain answers in the end
+    const run = (operation, forward) => {
+      const response = { errors: [{ message: REFUSAL }] }
+      const result = handler({ graphQLErrors: response.errors, operation, forward, response })
+      return {
+        result,
+        answered: result && new Promise((resolve) => result.subscribe({ next: resolve })),
+      }
+    }
+
+    beforeEach(async () => {
+      handler = onError.mock.calls[1][0]
+      confirmation = await import('@/composables/usePasswordConfirmation')
+    })
+    afterEach(() => {
+      if (confirmation.passwordWindowOpen.value) confirmation.settlePasswordWindow(false)
+    })
+
+    it('asks for the password, and asks the question again once it is confirmed', async () => {
+      const operation = { getContext: () => ({}) }
+      const forward = vi.fn(() => Observable.of({ data: { sent: true } }))
+      const { answered } = run(operation, forward)
+
+      expect(confirmation.passwordWindowOpen.value).toBe(true)
+      expect(forward).not.toHaveBeenCalled()
+      confirmation.settlePasswordWindow(true)
+
+      await expect(answered).resolves.toEqual({ data: { sent: true } })
+      expect(forward).toHaveBeenCalledWith(operation)
+    })
+
+    it('answers with the refusal in words where the member does not confirm', async () => {
+      const forward = vi.fn()
+      const { answered } = run({ getContext: () => ({}) }, forward)
+      confirmation.settlePasswordWindow(false)
+
+      await expect(answered).resolves.toEqual({ errors: [{ message: 'lite.not-confirmed' }] })
+      expect(forward).not.toHaveBeenCalled()
+    })
+
+    // the chat's beat after the hour: no window nobody expects
+    it('opens no window for a question the member did not ask', () => {
+      const { result } = run({ getContext: () => ({ renewSession: false }) }, vi.fn())
+      expect(result).toBeUndefined()
+      expect(confirmation.passwordWindowOpen.value).toBe(false)
+    })
+
+    it('leaves every other failure alone', () => {
+      const result = handler({
+        graphQLErrors: [{ message: '401 Unauthorized' }],
+        operation: { getContext: () => ({}) },
+        forward: vi.fn(),
+        response: {},
+      })
+      expect(result).toBeUndefined()
+      expect(confirmation.passwordWindowOpen.value).toBe(false)
     })
   })
 

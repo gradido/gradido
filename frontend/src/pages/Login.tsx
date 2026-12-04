@@ -1,6 +1,14 @@
 // AI-GENERATED — not an architecture reference
 import { useMutation } from '@vue/apollo-composable'
-import { BButton, BCol, BContainer, BLink, BRow, type ButtonVariant } from 'bootstrap-vue-next'
+import {
+  BButton,
+  BCol,
+  BContainer,
+  BFormCheckbox,
+  BLink,
+  BRow,
+  type ButtonVariant,
+} from 'bootstrap-vue-next'
 import { useForm } from 'vee-validate'
 import { computed, defineComponent, ref, withModifiers } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -41,13 +49,19 @@ export const Login = defineComponent({
       },
     })
 
+    // "Angemeldet bleiben": empty until the member ticks it (useSignIn, utils/liteToken.js)
+    const keepSignedIn = ref(false)
     const showPageMessage = ref(false)
     const errorSubtitle = ref('')
     const errorLinkTo = ref<RouteLocationRaw>('')
 
     const onSubmit = handleSubmit(async (values) => {
       try {
-        await signIn({ email: values.email, password: values.password })
+        await signIn({
+          email: values.email,
+          password: values.password,
+          keepSignedIn: keepSignedIn.value,
+        })
         // The way back is taken ONCE. The guard writes it for somebody who arrives signed out
         // (routes/guards.js), and it used to stay after it had served: only a sign-out put it
         // back. A wallet that later starts on this page with its session run out signs nobody
@@ -146,7 +160,16 @@ export const Login = defineComponent({
                 </BCol>
               </BRow>
               <BRow>
-                <BCol class='d-flex justify-content-end mb-4 mb-lg-0'>
+                <BCol class='d-flex justify-content-between flex-wrap gap-2 mb-4 mb-lg-0'>
+                  <BFormCheckbox
+                    id='keepSignedIn'
+                    modelValue={keepSignedIn.value}
+                    onUpdate:modelValue={(checked) => {
+                      keepSignedIn.value = Boolean(checked)
+                    }}
+                  >
+                    {t('lite.keep-signed-in')}
+                  </BFormCheckbox>
                   <RouterLink to={{ name: 'ForgotPassword' }} data-test='forgot-password-link'>
                     {t('settings.password.forgot_pwd')}
                   </RouterLink>

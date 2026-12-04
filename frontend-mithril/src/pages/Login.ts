@@ -36,6 +36,8 @@ export class Login implements m.ClassComponent<LoginAttrs> {
   // why this account cannot sign in yet: said in the form's place, with the way to a password,
   // in the language shown
   #noPasswordYet?: () => string
+  // "Angemeldet bleiben": empty until the member ticks it (Session.keepSignedIn)
+  #keepSignedIn = false
 
   async #signIn(email: string, password: string, attrs: LoginAttrs) {
     // A project the server knows: it answered for it, before the page was drawn (routes.ts,
@@ -62,6 +64,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       return
     }
     await session.login(answer.value.login)
+    await session.keepSignedIn(this.#keepSignedIn)
     // Released before the page changes under it: the home-screen app of an iPhone kept
     // offering the saved password after every later tap.
     if (document.activeElement instanceof HTMLElement) {
@@ -151,7 +154,18 @@ export class Login implements m.ClassComponent<LoginAttrs> {
             m(
               '.row',
               m(
-                '.col.d-flex.justify-content-end.mb-4.mb-lg-0',
+                '.col.d-flex.justify-content-between.flex-wrap.gap-2.mb-4.mb-lg-0',
+                m(
+                  '.form-check',
+                  m('input.form-check-input#keepSignedIn', {
+                    type: 'checkbox',
+                    checked: this.#keepSignedIn,
+                    onchange: (event: Event & { target: HTMLInputElement }) => {
+                      this.#keepSignedIn = event.target.checked
+                    },
+                  }),
+                  m('label.form-check-label', { for: 'keepSignedIn' }, t('lite.keep-signed-in')),
+                ),
                 m(
                   m.route.Link,
                   { href: '/forgot-password', 'data-test': 'forgot-password-link' },

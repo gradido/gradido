@@ -985,6 +985,14 @@
   "language": "Lingua",
   "link-load": "ricarica l'ultimo link | ricarica gli ultimi {n} link",
   "link-load-more": "ricarica altri {n} link",
+  "lite": {
+    "confirm": "Conferma",
+    "confirm-text": "Per questo il portafoglio ti chiede la password, anche se rimani connesso.",
+    "confirm-title": "Conferma con la tua password",
+    "keep-signed-in": "Rimani connesso",
+    "not-confirmed": "Senza la tua password non è possibile.",
+    "wrong-password": "La password non è corretta."
+  },
   "login": "Accedi",
   "matching": {
     "about": {

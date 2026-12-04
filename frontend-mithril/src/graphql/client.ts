@@ -68,6 +68,8 @@ export async function request<const TSchema extends v.GenericSchema>(
       headers: {
         Authorization: bearer ? `Bearer ${bearer}` : '',
         clientTimezoneOffset: String(new Date().getTimezoneOffset()),
+        // a question the member did not cause is no use of the long-lived sign-in either
+        ...(renewSession ? {} : { 'renew-session': 'false' }),
       },
       // with `extract` m.request leaves the status to us: GraphQL errors come with any of them
       extract: (xhr) => ({

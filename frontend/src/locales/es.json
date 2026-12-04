@@ -985,6 +985,14 @@
   "language": "Idioma",
   "link-load": "recargar el último enlace | recargar los últimos {n} enlaces",
   "link-load-more": "descargar más {n} enlaces",
+  "lite": {
+    "confirm": "Confirmar",
+    "confirm-text": "Para esto, la cartera te pide tu contraseña, aunque mantengas la sesión iniciada.",
+    "confirm-title": "Por favor, confirma con tu contraseña",
+    "keep-signed-in": "Mantener la sesión iniciada",
+    "not-confirmed": "Sin tu contraseña esto no es posible.",
+    "wrong-password": "La contraseña no es correcta."
+  },
   "login": "Iniciar sesión",
   "matching": {
     "about": {

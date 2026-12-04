@@ -15,6 +15,9 @@ const mockStore = {
     return mockHideAmountGDT.value
   },
   setHideAmountGDT: mockSetHideAmountGDT,
+  // the session of the hour runs, unless a test says otherwise
+  token: 'token',
+  tokenTime: Math.floor(Date.now() / 1000) + 600,
 }
 vi.mock('@/store/useWalletStore', () => ({
   useWalletStore: () => mockStore,
@@ -159,6 +162,19 @@ describe('GdtAmount', () => {
     wrapper = createWrapper({ gdtBalance: 0 })
     expect(wrapper.text()).not.toContain('gdt.not-reachable')
     expect(wrapper.text()).toContain('GDT')
+  })
+
+  // "Angemeldet bleiben": after the hour the server gives no GDT (backend LITE_RIGHTS), which is
+  // nothing to report: hidden as by the eye
+  it('hides the balance after the hour instead of saying the GDT server could not be asked', () => {
+    mockStore.tokenTime = 1
+    try {
+      wrapper = createWrapper({ gdtBalance: null })
+      expect(wrapper.text()).toContain('asterisks')
+      expect(wrapper.text()).not.toContain('gdt.not-reachable')
+    } finally {
+      mockStore.tokenTime = Math.floor(Date.now() / 1000) + 600
+    }
   })
 
   it('renders the component gdt-amount', () => {

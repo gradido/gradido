@@ -7,7 +7,9 @@ import { useI18n } from 'vue-i18n'
 import { InputPassword } from '@/components/Inputs/InputPassword'
 import { InputPasswordConfirmation } from '@/components/Inputs/InputPasswordConfirmation'
 import { useAppToast } from '@/composables/useToast'
-import { updateUserInfos } from '@/graphql/mutations'
+import { startLiteSession, updateUserInfos } from '@/graphql/mutations'
+import { useWalletStore } from '@/store/useWalletStore'
+import { keepLiteToken, readLiteToken } from '@/utils/liteToken'
 import IBiPencil from '~icons/bi/pencil'
 import IBiXCircle from '~icons/bi/x-circle'
 import classes from './UserPassword.module.scss'
@@ -53,6 +55,22 @@ export const UserPassword = defineComponent({
     }
 
     const { mutate: updateUserInfo } = useMutation(updateUserInfos)
+    const { mutate: mutateStartLiteSession } = useMutation(startLiteSession)
+    const store = useWalletStore()
+
+    // A new password ends every long-lived sign-in of the member, this device's as well (backend
+    // setPassword, updateUserInfos): a device that kept the member signed in keeps them anew.
+    const keepSignedInAnew = async () => {
+      if (!readLiteToken(store.gradidoID)) {
+        return
+      }
+      try {
+        const answer = await mutateStartLiteSession()
+        keepLiteToken(answer?.data?.startLiteSession ?? null, store.gradidoID)
+      } catch {
+        keepLiteToken(null)
+      }
+    }
 
     const onSubmit = handleSubmit(async () => {
       try {
@@ -62,6 +80,7 @@ export const UserPassword = defineComponent({
         })
         toastSuccess(t('message.reset'))
         cancelEdit()
+        await keepSignedInAnew()
       } catch (error) {
         toastError((error as Error).message)
       }

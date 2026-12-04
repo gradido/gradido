@@ -32,6 +32,7 @@ import { refreshContactsPanel } from '@/composables/useContactsPanel'
 import { ensureFavorites } from '@/composables/useFavorites'
 import { ensureKeptPictures, startKeptPictures } from '@/composables/useKeptPictures'
 import { fetchMemberAvatars } from '@/composables/useMemberAvatars'
+import { hourOrPassword } from '@/composables/usePasswordConfirmation'
 import { useRightSidePref } from '@/composables/useRightSidePref'
 import { supportTicketsActiveNow } from '@/composables/useSupportTicketsMenu'
 import { useAppToast } from '@/composables/useToast'
@@ -47,6 +48,7 @@ import { RightSide } from '@/layouts/templates/RightSide'
 import { SupportTemplate } from '@/layouts/templates/SupportTemplate'
 import { useWalletStore } from '@/store/useWalletStore'
 import { goBackToAdmin, wayBackFor } from '@/utils/adminWayBack'
+import { readLiteToken } from '@/utils/liteToken'
 import { routeSection } from '@/utils/routeSection'
 import IMdiCalculator from '~icons/mdi/calculator'
 import IMdiQrcodeScan from '~icons/mdi/qrcode-scan'
@@ -360,7 +362,8 @@ export const DashboardLayout = defineComponent({
     const logoutUser = async (how?: { ranOut?: boolean }) => {
       const said = { byOwnWord: how?.ranOut !== true, member: store.gradidoID }
       try {
-        await useLogoutMutation()
+        // the device's long-lived sign-in ends with it ("Angemeldet bleiben", utils/liteToken.js)
+        await useLogoutMutation({ liteToken: readLiteToken(store.gradidoID) })
         await store.logout(said)
         await router.push('/login')
       } catch {
@@ -477,7 +480,12 @@ export const DashboardLayout = defineComponent({
       toastError(error.message)
     })
 
-    const admin = () => {
+    const admin = async () => {
+      // The admin interface takes the session of the hour only: on the device's long-lived
+      // sign-in the password is asked first ("Angemeldet bleiben", usePasswordConfirmation).
+      if (!(await hourOrPassword(store))) {
+        return
+      }
       // ⭐ In the window the admin interface opened for a look at the map, "Admin" is the way back:
       // that admin interface is still there behind this window, signed in and where the
       // moderator left it. So the window closes, and nobody is signed out -- the wallet stays

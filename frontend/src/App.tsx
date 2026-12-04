@@ -4,6 +4,7 @@ import { computed, defineComponent, onBeforeUnmount, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { AdminWayBackBar } from '@/components/AdminWayBackBar'
 import { AppOutdatedBar } from '@/components/AppOutdatedBar'
+import { PasswordConfirmation } from '@/components/PasswordConfirmation'
 import { AuthLayout } from '@/layouts/AuthLayout'
 import { DashboardLayout } from '@/layouts/DashboardLayout'
 import { useWalletStore } from '@/store/useWalletStore'
@@ -87,6 +88,8 @@ export const App = defineComponent({
         <BToastOrchestrator />
         <AppOutdatedBar />
         <AdminWayBackBar />
+        {/* where the device's long-lived sign-in reaches no further, on every page */}
+        <PasswordConfirmation />
         <div class={route.meta.requiresAuth ? 'app-content' : ''}>
           {route.meta.requiresAuth ? <DashboardLayout /> : <AuthLayout />}
           <div class='goldrand position-fixed fixed-bottom zindex1000'></div>

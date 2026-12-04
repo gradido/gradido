@@ -6,6 +6,7 @@ import { useI18n } from 'vue-i18n'
 import { useAppToast } from '@/composables/useToast'
 import { verifyLogin } from '@/graphql/queries'
 import { useWalletStore } from '@/store/useWalletStore'
+import { readLiteToken } from '@/utils/liteToken'
 
 // Warn the user this many seconds before the session (JWT) expires.
 const MODAL_WARNING_SECONDS = 75
@@ -44,13 +45,18 @@ export const SessionLogoutTimeout = defineComponent({
     // as no number, as in the multiplication alone.
     const tokenExpirationTime = computed(() => new Date(Number(store.tokenTime) * 1000))
 
+    // "Angemeldet bleiben": where the device keeps the member signed in, the end of the hour asks
+    // nothing and signs nobody out -- the wallet goes on with the long-lived sign-in
+    // (apolloProvider.js). Asked at every tick: another window may sign in or out meanwhile.
+    const keepsSignedIn = () => Boolean(readLiteToken(store.gradidoID))
+
     const calculateRemainingTime = () => {
       const diff = tokenExpirationTime.value.getTime() - Date.now()
       remainingTime.value = Math.max(0, Math.floor(diff / 1000))
       // Single source of truth for visibility: show the modal only while the remaining
       // time is inside the warning span (the final MODAL_WARNING_SECONDS before expiry).
       sessionModalModel.value =
-        remainingTime.value > 0 && remainingTime.value <= MODAL_WARNING_SECONDS
+        !keepsSignedIn() && remainingTime.value > 0 && remainingTime.value <= MODAL_WARNING_SECONDS
       if (remainingTime.value <= 0 && intervalId) {
         clearInterval(intervalId)
         intervalId = null
@@ -108,7 +114,7 @@ export const SessionLogoutTimeout = defineComponent({
 
     watch(remainingTime, (newTime) => {
       // no session any more: a sign-out already under way cleared it, which is no second one
-      if (newTime <= 0 && store.tokenTime) {
+      if (newTime <= 0 && store.tokenTime && !keepsSignedIn()) {
         emit('logout', RAN_OUT)
       }
     })

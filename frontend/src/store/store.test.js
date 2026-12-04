@@ -581,6 +581,17 @@ describe('Pinia store', () => {
         expect(localStorage.getItem('gradido-kept-pictures')).toBeNull()
       })
 
+      // "Angemeldet bleiben" (utils/liteToken.js): the next member on this browser is kept by
+      // none of it
+      it("lets go of the device's long-lived sign-in", () => {
+        localStorage.setItem(
+          'gradido-lite-token',
+          JSON.stringify({ token: 'lite_one', member: 'user-one' }),
+        )
+        wallet.logout()
+        expect(localStorage.getItem('gradido-lite-token')).toBeNull()
+      })
+
       it('calls twenty-six setters', () => {
         wallet.logout()
         expect(calls).toHaveLength(26)

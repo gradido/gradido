@@ -5,6 +5,7 @@ import { computed, defineComponent, type PropType } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppToast } from '@/composables/useToast'
 import { updateUserInfos } from '@/graphql/mutations'
+import { hourRuns } from '@/routes/guards'
 import { useWalletStore } from '@/store/useWalletStore'
 import IBiEye from '~icons/bi/eye'
 import IBiEyeSlash from '~icons/bi/eye-slash'
@@ -82,7 +83,9 @@ export const GdtAmount = defineComponent({
           <BRow>
             <BCol cols='9'>
               <IBiLayers class='me-3 gradido-global-border-color-accent d-none d-lg-inline' />
-              {hideAmount.value ? (
+              {/* On the device's long-lived sign-in the server shows no GDT ("Angemeldet
+                  bleiben", backend LITE_RIGHTS): hidden, not "not reachable". */}
+              {hideAmount.value || (props.gdtBalance === null && !hourRuns(store)) ? (
                 <span class='fw-bold gradido-global-color-accent'>{t('asterisks')}</span>
               ) : props.gdtBalance === null ? (
                 <span class='text-muted'>{t('gdt.not-reachable')}</span>

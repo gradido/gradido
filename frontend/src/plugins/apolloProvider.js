@@ -4,10 +4,17 @@ import router from '../routes/router'
 import i18n from '../i18n'
 import { createHttpLink, ApolloLink, ApolloClient, InMemoryCache } from '@apollo/client/core'
 import { onError } from '@apollo/client/link/error'
+import { fromPromise } from '@apollo/client/link/utils'
 import { provideApolloClient } from '@vue/apollo-composable'
 import { registerApolloCacheClear } from '@/plugins/apolloCache'
 import { APOLLO_TYPE_POLICIES } from '@/plugins/apolloCachePolicies'
 import { isSchemaMismatch, markAppOutdated } from '@/composables/useAppOutdated'
+import {
+  confirmPassword,
+  PASSWORD_CONFIRMATION_REQUIRED,
+} from '@/composables/usePasswordConfirmation'
+import { hourRuns } from '@/routes/guards'
+import { readLiteToken } from '@/utils/liteToken'
 
 const httpLink = createHttpLink({ uri: CONFIG.GRAPHQL_URI })
 
@@ -22,8 +29,32 @@ const outdatedLink = onError((failure) => {
   }
 })
 
+// A right the device's long-lived sign-in leaves to the password (backend LITE_RIGHTS): the
+// member confirms it in a window, and the question goes again, now with the session of the hour
+// (authLink). Only a question the member asked: one the wallet asked on its own
+// (`renewSession: false`) fails as it is, without a window nobody expects. Where the member does
+// not confirm, the answer stays the refusal, in words.
+const passwordLink = onError(({ graphQLErrors, operation, forward, response }) => {
+  const asksForPassword = graphQLErrors?.some(
+    (error) => error.message === PASSWORD_CONFIRMATION_REQUIRED,
+  )
+  if (!asksForPassword || operation.getContext().renewSession === false) return
+  return fromPromise(confirmPassword()).flatMap((confirmed) => {
+    if (confirmed) return forward(operation)
+    response.errors = response.errors.map((error) =>
+      error.message === PASSWORD_CONFIRMATION_REQUIRED
+        ? { ...error, message: i18n.global.t('lite.not-confirmed') }
+        : error,
+    )
+    return fromPromise(Promise.resolve(response))
+  })
+})
+
 const authLink = new ApolloLink((operation, forward) => {
-  const token = store.token
+  // The session of the hour while it runs; after it, the device's long-lived sign-in where it
+  // keeps the member signed in ("Angemeldet bleiben", utils/liteToken.js); else the token that ran
+  // out, which the server refuses (403.13, below).
+  const token = hourRuns(store) ? store.token : (readLiteToken(store.gradidoID) ?? store.token)
   // Who is signed in as the question goes out: the session its answer belongs to. A member is
   // named by the pair -- the id alone is unique within one community only.
   const { gradidoID: member, communityUuid: community } = store
@@ -34,6 +65,8 @@ const authLink = new ApolloLink((operation, forward) => {
       Authorization:
         token && token.length > 0 && !operation.getContext().anonymous ? `Bearer ${token}` : '',
       clientTimezoneOffset: new Date().getTimezoneOffset(),
+      // a question the member did not cause is no use of the long-lived sign-in (isAuthorized)
+      ...(operation.getContext().renewSession === false ? { 'renew-session': 'false' } : {}),
     },
   })
   return forward(operation).map((response) => {
@@ -64,7 +97,7 @@ const authLink = new ApolloLink((operation, forward) => {
 })
 
 export const apolloClient = new ApolloClient({
-  link: ApolloLink.from([outdatedLink, authLink, httpLink]),
+  link: ApolloLink.from([outdatedLink, passwordLink, authLink, httpLink]),
   cache: new InMemoryCache({
     possibleTypes: {
       QueryLinkResult: ['TransactionLink', 'ContributionLink'],

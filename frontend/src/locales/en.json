@@ -985,6 +985,14 @@
   "language": "Language",
   "link-load": "Load the last link | Load the last {n} links",
   "link-load-more": "Load more {n} links",
+  "lite": {
+    "confirm": "Confirm",
+    "confirm-text": "The wallet asks for your password for this, even if you stay logged in.",
+    "confirm-title": "Please confirm with your password",
+    "keep-signed-in": "Stay logged in",
+    "not-confirmed": "This is not possible without your password.",
+    "wrong-password": "The password is not correct."
+  },
   "login": "Sign in",
   "matching": {
     "about": {

@@ -1,12 +1,13 @@
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { UserPassword } from './UserPassword'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { walletStore } from '@test/walletStore'
+import { useWalletStore } from '@/store/useWalletStore'
 import { BButton, BCard, BCol, BForm, BRow } from 'bootstrap-vue-next'
 import { useForm } from 'vee-validate'
 
@@ -253,6 +254,44 @@ describe('UserPassword', () => {
         await nextTick()
 
         expect(toastErrorMock).toHaveBeenCalledWith('Update failed')
+      })
+
+      // A new password ends every long-lived sign-in of the member at the server, this
+      // device's as well: "Angemeldet bleiben" holds on where it was ticked
+      describe('on a device that keeps the member signed in', () => {
+        const ANNA = '0b2f6e11-2c3d-4e5f-8a9b-0c1d2e3f4a5b'
+        const keptLite = () => JSON.parse(window.localStorage.getItem('gradido-lite-token'))
+        const change = async () => {
+          setFieldValue('password', 'oldPassword')
+          setFieldValue('newPassword', 'NewPassword123!')
+          setFieldValue('newPasswordRepeat', 'NewPassword123!')
+          await wrapper.find('form').trigger('submit')
+          await flushPromises()
+        }
+
+        beforeEach(() => {
+          useWalletStore(store).gradidoID = ANNA
+          mutateMock
+            .mockResolvedValueOnce({ data: { updateUserInfos: true } })
+            .mockResolvedValueOnce({ data: { startLiteSession: 'lite_new' } })
+        })
+        afterEach(() => window.localStorage.clear())
+
+        it('keeps them signed in anew', async () => {
+          window.localStorage.setItem(
+            'gradido-lite-token',
+            JSON.stringify({ token: 'lite_old', member: ANNA }),
+          )
+          await change()
+          expect(mutateMock).toHaveBeenCalledTimes(2)
+          expect(keptLite()).toEqual({ token: 'lite_new', member: ANNA })
+        })
+
+        it('starts none where the device kept nobody signed in', async () => {
+          await change()
+          expect(mutateMock).toHaveBeenCalledTimes(1)
+          expect(keptLite()).toBeNull()
+        })
       })
     })
   })

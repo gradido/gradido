@@ -93,6 +93,15 @@ describe('request', () => {
     expect(options.background).toBe(true)
   })
 
+  // the long-lived sign-in is used only by what the member does (backend isAuthorized)
+  it('says so for a question the member did not ask', () => {
+    signIn(BIBI)
+    request(balance, {}, balanceSchema, { renewSession: false })
+    request(balance, {}, balanceSchema)
+    expect(asked[0].options.headers['renew-session']).toBe('false')
+    expect(asked[1].options.headers['renew-session']).toBeUndefined()
+  })
+
   it('sends no token where nobody is signed in', () => {
     request(balance, {}, balanceSchema)
     expect(asked[0].options.headers.Authorization).toBe('')
