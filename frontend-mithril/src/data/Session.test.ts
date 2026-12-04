@@ -360,3 +360,77 @@ describe('isLoggedIn', () => {
     expect(session.isLoggedIn()).toBe(false)
   })
 })
+
+// "Angemeldet bleiben": the device's long-lived sign-in, in the old wallet's key and form
+describe('the long-lived sign-in', () => {
+  const LITE_TOKEN_KEY = 'gradido-lite-token'
+  const keepLite = (gradidoID: string, token = 'lite_bibi') =>
+    localStorage.setItem(LITE_TOKEN_KEY, JSON.stringify({ token, member: gradidoID }))
+  /** Bibi signed in, with the hour run out. */
+  const hourOver = () => {
+    signIn()
+    setSystemTime(new Date(NOW + 600_000))
+  }
+
+  it('keeps the member signed in after the hour, and asks with its token', () => {
+    hourOver()
+    expect(session.isLoggedIn()).toBe(false)
+    expect(session.validToken()).toBeUndefined()
+    keepLite(BIBI)
+    expect(session.isLoggedIn()).toBe(true)
+    expect(session.keepsSignedIn()).toBe(true)
+    expect(session.validToken()).toBe('lite_bibi')
+  })
+
+  it('asks with the token of the hour while it runs', () => {
+    signIn()
+    keepLite(BIBI)
+    expect(session.validToken()).toBe(tokenOf(BIBI))
+  })
+
+  // Bob signed in on this device since: Bibi's long-lived sign-in is not his
+  it("is no for another member's long-lived token", () => {
+    hourOver()
+    keepLite(BOB)
+    expect(session.isLoggedIn()).toBe(false)
+    expect(session.keepsSignedIn()).toBe(false)
+    expect(session.validToken()).toBeUndefined()
+  })
+
+  it('is kept for the member as ticked at the sign-in', async () => {
+    signIn()
+    request.mockResolvedValueOnce({ success: true, value: { startLiteSession: 'lite_new' } })
+    await session.keepSignedIn(true)
+    expect(JSON.parse(localStorage.getItem(LITE_TOKEN_KEY) ?? '')).toEqual({
+      token: 'lite_new',
+      member: BIBI,
+    })
+  })
+
+  // the member is signed in for the hour all the same
+  it('is let go where the box stays empty, or the server gives none', async () => {
+    signIn()
+    keepLite(BIBI)
+    await session.keepSignedIn(false)
+    expect(request).not.toHaveBeenCalled()
+    expect(localStorage.getItem(LITE_TOKEN_KEY)).toBeNull()
+    keepLite(BIBI)
+    request.mockResolvedValueOnce({ success: false, error: new Error('no') })
+    await session.keepSignedIn(true)
+    expect(localStorage.getItem(LITE_TOKEN_KEY)).toBeNull()
+  })
+
+  it('ends with the sign-out, at the server as well', async () => {
+    hourOver()
+    keepLite(BIBI)
+    await session.logout()
+    expect(request).toHaveBeenCalledWith(
+      expect.anything(),
+      { liteToken: 'lite_bibi' },
+      expect.anything(),
+      { signingOut: true },
+    )
+    expect(localStorage.getItem(LITE_TOKEN_KEY)).toBeNull()
+    expect(location.assign).toHaveBeenCalledWith('/login')
+  })
+})

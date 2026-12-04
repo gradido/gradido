@@ -20,8 +20,14 @@ export const UserEmail = defineComponent({
     // `cache-and-network`: this query takes no variables and therefore lives under one cache
     // key for everybody. The cache is emptied on logout, which is the real fix; this is the
     // second lock, for every way a member can change without that action running.
+    //
+    // After the hour a new address asks for the password ("Angemeldet bleiben", backend
+    // LITE_RIGHTS), and so does this question. The page is opened for more than the address: no
+    // window for it, the line stays empty then (apolloProvider.js, `passwordWindow`), and the
+    // window comes with the member's own step, the button.
     const { result, refetch } = useQuery(pendingEmailChange, null, {
       fetchPolicy: 'cache-and-network',
+      context: { passwordWindow: false },
     })
     const pending = computed<{ email: string; resendAllowedAt: string } | null>(
       () => result.value?.pendingEmailChange ?? null,

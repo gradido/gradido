@@ -85,6 +85,13 @@ export const adminAddress = (adminAuthUrl, token, back, win = window) => {
  * entry always did: there the token went along in the address. On one origin both apps hold the
  * one token (utils/authToken.js), and signing out here would sign the admin interface out too.
  */
+/**
+ * Whether the way back only closes this window (goBackToAdmin): no token goes anywhere, so it asks
+ * for no session of the hour either ("Angemeldet bleiben", usePasswordConfirmation).
+ */
+export const wayBackClosesOnly = (adminAuthUrl, win = window) =>
+  isMapWindowOfAdmin(win, adminAuthUrl)
+
 export const goBackToAdmin = ({ adminAuthUrl, token, back = null, signOut, win = window }) => {
   forgetWayBack(win)
   if (isMapWindowOfAdmin(win, adminAuthUrl)) {

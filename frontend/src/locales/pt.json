@@ -985,6 +985,14 @@
   "language": "Idioma",
   "link-load": "Carregar o último link | Carregar os últimos {n} links",
   "link-load-more": "Carregar mais {n} links",
+  "lite": {
+    "confirm": "Confirmar",
+    "confirm-text": "Para isto, a carteira pede a tua palavra-passe, mesmo que mantenhas a sessão iniciada.",
+    "confirm-title": "Por favor, confirma com a tua palavra-passe",
+    "keep-signed-in": "Manter sessão iniciada",
+    "not-confirmed": "Sem a tua palavra-passe isto não é possível.",
+    "wrong-password": "A palavra-passe não está correta."
+  },
   "login": "Iniciar sessão",
   "matching": {
     "about": {

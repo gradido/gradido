@@ -11,16 +11,25 @@ import {
 } from '../utils/eventMatchingLink'
 import { safeWalletPath } from '../utils/safeWalletPath'
 import { takeHandedOverToken } from '../utils/authToken'
+import { readLiteToken } from '../utils/liteToken'
 import CONFIG from '../config'
 
 /**
- * Whether the stored session still runs: a token, and more than five seconds before it ends --
- * the margin the redeem page allows too (pages/TransactionLink.tsx). `tokenTime` is when the session
- * ends by this device's clock, in seconds (`setToken` in useWalletStore.js). The language
- * switch asks the same before it saves a language to the account (LanguageSwitch2.tsx).
+ * Whether the session of the hour still runs: a token, and more than five seconds before it
+ * ends. `tokenTime` is when the session ends by this device's clock, in seconds (`setToken` in
+ * useWalletStore.js). It alone reaches everything; the long-lived sign-in does not
+ * (apolloProvider.js, usePasswordConfirmation).
  */
-export const sessionRuns = (state) =>
+export const hourRuns = (state) =>
   Boolean(state.token) && Boolean(state.tokenTime) && state.tokenTime * 1000 - Date.now() > 5000
+
+/**
+ * Whether the member is signed in: the session of the hour runs, or the device keeps them
+ * signed in ("Angemeldet bleiben", utils/liteToken.js). Whatever asks whether somebody is
+ * signed in asks this: the guards, the redeem page (pages/TransactionLink.tsx), the language
+ * switch before it saves a language to the account (LanguageSwitch2.tsx).
+ */
+export const sessionRuns = (state) => hourRuns(state) || Boolean(readLiteToken(state.gradidoID))
 
 /** Whether a route is the overview, however its address was written (the record decides). */
 const isOverview = (to) => to.matched[to.matched.length - 1]?.path === '/overview'

@@ -985,6 +985,14 @@
   "language": "Taal",
   "link-load": "de laatste link herladen | de laatste {n} links herladen",
   "link-load-more": "verdere {n} links herladen",
+  "lite": {
+    "confirm": "Bevestigen",
+    "confirm-text": "Hiervoor vraagt de wallet om je wachtwoord, ook als je aangemeld blijft.",
+    "confirm-title": "Bevestig met je wachtwoord",
+    "keep-signed-in": "Aangemeld blijven",
+    "not-confirmed": "Zonder je wachtwoord is dit niet mogelijk.",
+    "wrong-password": "Het wachtwoord klopt niet."
+  },
   "login": "Aanmelding",
   "matching": {
     "about": {

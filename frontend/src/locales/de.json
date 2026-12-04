@@ -985,6 +985,14 @@
   "language": "Sprache",
   "link-load": "den letzten Link nachladen | die letzten {n} Links nachladen",
   "link-load-more": "weitere {n} Links nachladen",
+  "lite": {
+    "confirm": "Bestätigen",
+    "confirm-text": "Dafür fragt die Wallet nach Deinem Passwort, auch wenn Du angemeldet bleibst.",
+    "confirm-title": "Bitte bestätige mit Deinem Passwort",
+    "keep-signed-in": "Angemeldet bleiben",
+    "not-confirmed": "Ohne Dein Passwort geht das nicht.",
+    "wrong-password": "Das Passwort stimmt nicht."
+  },
   "login": "Anmelden",
   "matching": {
     "about": {

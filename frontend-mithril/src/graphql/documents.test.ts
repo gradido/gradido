@@ -20,6 +20,7 @@ import {
   resendConfirmationEmailSchema,
   revokeEmailChangeSchema,
   setPasswordSchema,
+  startLiteSessionSchema,
   updateUserInfosSchema,
 } from '@/data/Account.schema'
 import { creationGroupSchema } from '@/data/CreationGroup.schema'
@@ -50,7 +51,7 @@ import {
   suggestedCreationGroup,
 } from './creationGroups'
 import { firstCreationStatus } from './firstCreation'
-import { login, logout, verifyLogin } from './member'
+import { login, logout, startLiteSession, verifyLogin } from './member'
 import { openCreations } from './openCreations'
 import { thankYouCardSettings, thankYouCards } from './thankYouCard'
 import { balance, communityStatistics } from './transactions'
@@ -67,6 +68,7 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   verifyLogin: [verifyLogin, verifyLoginSchema],
   login: [login, v.object({ login: memberSchema })],
   logout: [logout, logoutSchema],
+  startLiteSession: [startLiteSession, startLiteSessionSchema],
   resendConfirmationEmail: [resendConfirmationEmail, resendConfirmationEmailSchema],
   creationGroups: [creationGroups, v.object({ creationGroups: v.array(creationGroupSchema) })],
   communityCreationGroups: [

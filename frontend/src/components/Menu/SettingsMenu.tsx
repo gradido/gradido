@@ -35,12 +35,20 @@ export const SettingsMenu = defineComponent({
      * (the phone list and the desk menu are both in the DOM at /settings, one of them hidden by
      * a breakpoint) reads the cache instead of asking again.
      */
+    // After the hour the card asks for the password ("Angemeldet bleiben", backend LITE_RIGHTS).
+    // This line is no reason for the window -- the member came for the settings: it stays empty
+    // then, as on any failure (apolloProvider.js, `passwordWindow`).
+    const quiet = { context: { passwordWindow: false } }
     const {
       result: cardSettings,
       loading: loadingSettings,
       error: errorSettings,
-    } = useQuery(thankYouCardSettings)
-    const { result: cards, loading: loadingCards, error: errorCards } = useQuery(thankYouCards)
+    } = useQuery(thankYouCardSettings, null, quiet)
+    const {
+      result: cards,
+      loading: loadingCards,
+      error: errorCards,
+    } = useQuery(thankYouCards, null, quiet)
 
     const thankYouCardState = computed<string | null>(() => {
       // ⛔ Nothing at all while the answers are on their way, and nothing if they do not arrive.

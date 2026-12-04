@@ -93,6 +93,15 @@ describe('request', () => {
     expect(options.background).toBe(true)
   })
 
+  // the long-lived sign-in is used only by what the member does (backend isAuthorized)
+  it('says so for a question the member did not ask', () => {
+    signIn(BIBI)
+    request(balance, {}, balanceSchema, { renewSession: false })
+    request(balance, {}, balanceSchema)
+    expect(asked[0].options.headers['renew-session']).toBe('false')
+    expect(asked[1].options.headers['renew-session']).toBeUndefined()
+  })
+
   it('sends no token where nobody is signed in', () => {
     request(balance, {}, balanceSchema)
     expect(asked[0].options.headers.Authorization).toBe('')
@@ -216,6 +225,50 @@ describe('request', () => {
       expect((await answered).success).toBe(false)
       expect(session.state.member?.gradidoID).toBe(BOB)
       expect(session.token).toBe(tokenOf(BOB))
+    })
+  })
+
+  // "Angemeldet bleiben": a question sent in the last seconds of the hour may arrive after them --
+  // the server has ended the hour while this device still counts it
+  describe('where the server has ended the hour already', () => {
+    const REVOKED = { errors: [{ message: '403.13 - Client certificate revoked' }] }
+    const keepLite = () =>
+      localStorage.setItem(
+        'gradido-lite-token',
+        JSON.stringify({ token: 'lite_bibi', member: BIBI }),
+      )
+    // the question asked again, after the answer to the first one
+    const askedAgain = async () => {
+      for (let turn = 0; turn < 20 && asked.length < 2; turn++) {
+        await Promise.resolve()
+      }
+      return asked[1]
+    }
+
+    it('signs nobody out, and asks again with the long-lived sign-in', async () => {
+      signIn(BIBI)
+      keepLite()
+      const answered = request(balance, {}, balanceSchema)
+      expect(asked[0].options.headers.Authorization).toBe(`Bearer ${tokenOf(BIBI)}`)
+      asked[0].answer(REVOKED)
+      const again = await askedAgain()
+      expect(again.options.headers.Authorization).toBe('Bearer lite_bibi')
+      again.answer({ data: { balance: 7 } })
+      expect(await answered).toEqual({ success: true, value: { balance: 7 } })
+      expect(session.state.member?.gradidoID).toBe(BIBI)
+      expect(location.assign).not.toHaveBeenCalled()
+    })
+
+    it('signs out where the long-lived sign-in is refused as well', async () => {
+      signIn(BIBI)
+      keepLite()
+      const answered = request(balance, {}, balanceSchema)
+      asked[0].answer(REVOKED)
+      ;(await askedAgain()).answer(REVOKED)
+      expect((await answered).success).toBe(false)
+      expect(asked).toHaveLength(2)
+      expect(session.state.member).toBeNull()
+      expect(location.assign).toHaveBeenCalledWith('/login')
     })
   })
 

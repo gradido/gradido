@@ -1,4 +1,6 @@
 import { mount } from '@vue/test-utils'
+import { keepSignedIn } from '@test/keptSignedIn'
+import { passwordWindowOpen } from '@/composables/usePasswordConfirmation'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
@@ -1525,6 +1527,21 @@ describe('DashboardLayout', () => {
         })
       })
 
+      // "Angemeldet bleiben": the device's long-lived sign-in ends with the sign-out, at the
+      // server as well (utils/liteToken.js)
+      it("tells the server the device's long-lived sign-in that ends with it", async () => {
+        useWalletStore(store).gradidoID = 'aaaa-anna'
+        keepSignedIn('aaaa-anna', 'lite_anna')
+        try {
+          mockMutateFn.mockResolvedValue({ logout: 'success' })
+          await wrapper.findComponent({ name: 'Sidebar' }).vm.$emit('logout')
+          await nextTick()
+          expect(mockMutateFn).toHaveBeenCalledWith({ liteToken: 'lite_anna' })
+        } finally {
+          window.localStorage.removeItem('gradido-lite-token')
+        }
+      })
+
       /**
        * The store is told whether the member signed out by their own word: only that takes what
        * they wrote in a conversation and did not send off this device (utils/chatDraft). A
@@ -1751,12 +1768,18 @@ describe('DashboardLayout', () => {
       closed: false,
       location: { origin: window.location.origin, pathname },
     })
-    const pressAdmin = () => wrapper.findComponent({ name: 'Sidebar' }).vm.$emit('admin')
+    // the entry waits for the session of the hour (hourOrPassword): a step of its own
+    const pressAdmin = async () => {
+      wrapper.findComponent({ name: 'Sidebar' }).vm.$emit('admin')
+      await nextTick()
+    }
 
     beforeEach(async () => {
       // A fresh layout starts on the skeleton, and the skeleton has no menu.
       vi.advanceTimersByTime(1500)
       await nextTick()
+      // the session of the hour runs: its token goes to the admin interface as it is
+      useWalletStore(store).tokenTime = Math.floor(Date.now() / 1000) + 600
       closeSpy = vi.spyOn(window, 'close').mockImplementation(() => undefined)
       // An address this test window can go to: jsdom moves within a page and nowhere else.
       CONFIG.ADMIN_AUTH_URL = `${window.location.origin}/admin/authenticate?token=`
@@ -1795,6 +1818,24 @@ describe('DashboardLayout', () => {
 
       expect(closeSpy).toHaveBeenCalledTimes(1)
       expect(logoutSpy).not.toHaveBeenCalled()
+    })
+
+    // "Angemeldet bleiben": after the hour the way back from the map window closes it all the
+    // same -- no token goes anywhere, so no password is asked (coderabbit on #4354)
+    it('closes the map window after the hour without asking for the password', async () => {
+      useWalletStore(store).gradidoID = 'aaaa-anna'
+      useWalletStore(store).tokenTime = 1
+      keepSignedIn('aaaa-anna', 'lite_anna')
+      window.name = 'gradido-wallet-map'
+      window.opener = adminBehind()
+      try {
+        await pressAdmin()
+        await flushPromises()
+        expect(passwordWindowOpen.value).toBe(false)
+        expect(closeSpy).toHaveBeenCalledTimes(1)
+      } finally {
+        window.localStorage.removeItem('gradido-lite-token')
+      }
     })
 
     // Where the admin interface is NOT there behind the window any more -- closed, or on the

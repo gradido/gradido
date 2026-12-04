@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
-import { BOB, tokenOf } from '../test/member'
+import { BIBI, BOB, tokenOf } from '../test/member'
 import { expect, Failure, test } from './fixtures/graphql'
 import { samePicture } from './fixtures/picture'
 import { BIBI_TOKEN, bibi, landAt, signIn, signInAndLandAt } from './fixtures/session'
@@ -39,6 +39,25 @@ test('signs in with address and password, and goes on to the overview', async ({
   // the token the answer carried is the session's, where both apps read it
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem('auth-token') ?? '{}'))
   expect(kept.token).toBe(BIBI_TOKEN)
+})
+
+// "Angemeldet bleiben": empty until ticked; the box empty, the sign-in above asks for nothing more
+test('keeps the member signed in beyond the hour where the box is ticked', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({ startLiteSession: 'lite_bibi' })
+  await page.goto('login')
+  await expect(page.locator('#keepSignedIn')).not.toBeChecked()
+  await page.locator('label[for="keepSignedIn"]').click()
+  await expect(page.locator('#keepSignedIn')).toBeChecked()
+  await signInAndLandAt(page, graphql, /\/overview$/)
+  expect(graphql.sentFor('startLiteSession')).toHaveLength(1)
+  // in the key both wallets read, beside the session of the hour and not in it
+  const kept = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('gradido-lite-token') ?? 'null'),
+  )
+  expect(kept).toEqual({ token: 'lite_bibi', member: BIBI })
 })
 
 test('does not ask for the sign-in again where the wallet starts with a session', async ({

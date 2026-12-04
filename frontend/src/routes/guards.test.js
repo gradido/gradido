@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { hourTokenOf, keepSignedIn } from '@test/keptSignedIn'
 import addNavigationGuards from './guards'
 import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router'
 import { verifyLogin } from '../graphql/queries'
@@ -378,6 +379,63 @@ describe('navigation guards', () => {
   })
 
   describe('authorization', () => {
+    // "Angemeldet bleiben": after the hour the device's long-lived sign-in keeps the member in
+    describe('after the hour', () => {
+      const ANNA = '0b2f6e11-2c3d-4e5f-8a9b-0c1d2e3f4a5b'
+      const authGuard = () =>
+        addedGuards.find(
+          (guard) =>
+            guard.toString().includes('requiresAuth') &&
+            guard.toString().includes('setRedirectPath'),
+        )
+      const to = { path: '/protected', fullPath: '/protected', meta: { requiresAuth: true } }
+
+      beforeEach(() => {
+        store.token = 'run-out'
+        store.tokenTime = 1
+        store.gradidoID = ANNA
+      })
+      afterEach(() => {
+        store.gradidoID = undefined
+        window.localStorage.clear()
+      })
+
+      it('lets the member in whom the device keeps signed in', async () => {
+        keepSignedIn(ANNA, 'lite_anna')
+        const next = vi.fn()
+        await authGuard()(to, {}, next)
+        expect(next).toHaveBeenCalledWith()
+      })
+
+      it("leads to the sign-in with another member's long-lived sign-in", async () => {
+        keepSignedIn('7a6b5c4d-3e2f-4a1b-8c0d-9e8f7a6b5c4d', 'lite_ben')
+        const next = vi.fn()
+        await authGuard()(to, {}, next)
+        expect(next).toHaveBeenCalledWith({ path: '/login' })
+      })
+
+      // The admin interface signs out by removing the token kept for both apps, and signs another
+      // member in by writing theirs -- it knows nothing of the long-lived one (utils/liteToken.js).
+      it('leads to the sign-in where the admin interface has signed the member out', async () => {
+        keepSignedIn(ANNA, 'lite_anna')
+        window.localStorage.removeItem('auth-token')
+        const next = vi.fn()
+        await authGuard()(to, {}, next)
+        expect(next).toHaveBeenCalledWith({ path: '/login' })
+      })
+
+      it('leads to the sign-in where the admin interface has signed another member in', async () => {
+        keepSignedIn(ANNA, 'lite_anna')
+        window.localStorage.setItem(
+          'auth-token',
+          JSON.stringify({ token: hourTokenOf('7a6b5c4d-3e2f-4a1b-8c0d-9e8f7a6b5c4d'), at: 1 }),
+        )
+        const next = vi.fn()
+        await authGuard()(to, {}, next)
+        expect(next).toHaveBeenCalledWith({ path: '/login' })
+      })
+    })
+
     it('redirects to login when not authorized', async () => {
       // fullPath as well as path: the real router always provides it, and the guard
       // stores it so a query or hash survives the login.

@@ -63,7 +63,9 @@ export class GdtResolver {
   @Authorized([RIGHTS.GDT_BALANCE])
   @Query(() => Float, { nullable: true })
   async gdtBalance(@Ctx() context: Context): Promise<number | null> {
-    if (!CONFIG.GDT_ACTIVE) {
+    // The balance and the list of bookings ask it as well: on the device's long-lived sign-in
+    // (LITE_RIGHTS) the role holds no GDT_BALANCE, and no GDT is shown.
+    if (!CONFIG.GDT_ACTIVE || context.role?.hasRight(RIGHTS.GDT_BALANCE) !== true) {
       return null
     }
     const user = getUser(context)

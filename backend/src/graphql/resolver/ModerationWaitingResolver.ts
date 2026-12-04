@@ -4,6 +4,7 @@ import { dbCountOpenSupportTicketsInScope } from 'database'
 import { getLogger } from 'log4js'
 import { Authorized, Ctx, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
+import { roleOfHolder } from '@/auth/ROLES'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { ModerationWaiting } from '@/graphql/model/ModerationWaiting'
 import { Context } from '@/server/context'
@@ -39,12 +40,16 @@ export class ModerationWaitingResolver {
   @Query(() => ModerationWaiting, { nullable: true })
   async moderationWaiting(@Ctx() context: Context): Promise<ModerationWaiting | null> {
     try {
-      const countsCreations = context.role?.hasRight(RIGHTS.ADMIN_LIST_CONTRIBUTIONS) === true
-      const countsSupportTickets = context.role?.hasRight(RIGHTS.MANAGE_SUPPORT_TICKETS) === true
+      // By the member's own role (roleOfHolder), not by the request's: on the device's long-lived
+      // sign-in (LITE_RIGHTS) the request's role holds none of the moderation's rights, and the two
+      // numbers are to stand at "Admin" all the same -- numbers only, nothing to read or act on.
+      const role = context.user?.userRole
+      const holderRole = roleOfHolder(role)
+      const countsCreations = holderRole.hasRight(RIGHTS.ADMIN_LIST_CONTRIBUTIONS)
+      const countsSupportTickets = holderRole.hasRight(RIGHTS.MANAGE_SUPPORT_TICKETS)
       if (!countsCreations && !countsSupportTickets) {
         return null
       }
-      const role = context.user?.userRole
       const [creations, supportTickets] = await Promise.all([
         countsCreations ? countOpenContributions(role) : null,
         countsSupportTickets

@@ -20,6 +20,7 @@ import { useAppToast } from '@/composables/useToast'
 import CONFIG from '@/config'
 import { createUser, disburseTransactionLink, redeemTransactionLink } from '@/graphql/mutations'
 import { queryTransactionLink } from '@/graphql/queries'
+import { sessionRuns } from '@/routes/guards'
 import { useWalletStore } from '@/store/useWalletStore'
 
 /** A link as the page holds it: a member's redeem link, or a contribution link. */
@@ -157,7 +158,8 @@ export const TransactionLink = defineComponent({
           return 'TEXT_DELETED'
         }
         if (store.token && store.tokenTime) {
-          if (tokenExpiresInSeconds.value < 5) {
+          // run out, and kept signed in by no long-lived sign-in either (sessionRuns)
+          if (tokenExpiresInSeconds.value < 5 && !sessionRuns(store)) {
             // console.log(
             //   'TransactionLink.itemType... CONFIG.CROSS_TX_REDEEM_LINK_ACTIVE=',
             //   CONFIG.CROSS_TX_REDEEM_LINK_ACTIVE,
