@@ -43,8 +43,12 @@ describe('NativeDatabase', () => {
   // up with networking off, and its published port takes connections and closes them
   before(waitForServer, { timeout: 65_000 })
 
-  it('is native everywhere but on Windows', () => {
-    assert.equal(native.hasNativeMysql, process.platform !== 'win32')
+  it('is native where the pinned LibreSSL builds', () => {
+    // build.zig's trilogyBuilds, in Node's names: Node on Linux runs on glibc or musl only
+    const builds =
+      ['x64', 'ia32', 'arm64', 'riscv64'].includes(process.arch) &&
+      ['linux', 'darwin'].includes(process.platform)
+    assert.equal(native.hasNativeMysql, builds)
     assert.equal(typeof native.NativeDatabase, native.hasNativeMysql ? 'function' : 'undefined')
   })
 
@@ -59,7 +63,13 @@ describe('NativeDatabase', () => {
     await new Promise((resolve) => silent.listen(0, '127.0.0.1', resolve))
     try {
       const { port } = silent.address()
-      const db = new native.NativeDatabase({ ...options, user: 'x', port, timeoutMs: 200 })
+      const db = new native.NativeDatabase({
+        ...options,
+        host: '127.0.0.1',
+        user: 'x',
+        port,
+        timeoutMs: 200,
+      })
       const start = Date.now()
       // a new connection is not tried again (withConnection), so the timeout runs once
       await assert.rejects(db.serverVersion(), /connect: TRILOGY_TIMEOUT/)
