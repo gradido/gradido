@@ -119,12 +119,15 @@ describe('apolloProvider', () => {
         forwardMock,
       )
 
-      expect(setContextMock).toHaveBeenCalledWith({
-        headers: {
-          Authorization: 'Bearer some-token',
-          clientTimezoneOffset: expect.any(Number),
-        },
-      })
+      expect(setContextMock).toHaveBeenCalledWith(
+        // beside the member the question goes out for (passwordLink)
+        expect.objectContaining({
+          headers: {
+            Authorization: 'Bearer some-token',
+            clientTimezoneOffset: expect.any(Number),
+          },
+        }),
+      )
 
       expect(forwardMock).toHaveBeenCalled()
     })
@@ -139,12 +142,15 @@ describe('apolloProvider', () => {
 
       authLink({ setContext: setContextMock, getContext: getContextMock }, forwardMock)
 
-      expect(setContextMock).toHaveBeenCalledWith({
-        headers: {
-          Authorization: '',
-          clientTimezoneOffset: expect.any(Number),
-        },
-      })
+      expect(setContextMock).toHaveBeenCalledWith(
+        // beside the member the question goes out for (passwordLink)
+        expect.objectContaining({
+          headers: {
+            Authorization: '',
+            clientTimezoneOffset: expect.any(Number),
+          },
+        }),
+      )
     })
 
     // The sign-in, a new account, a forgotten password: a token left on the device, of another
@@ -158,12 +164,15 @@ describe('apolloProvider', () => {
 
       authLink({ setContext: setContextMock, getContext: getContextMock }, forwardMock)
 
-      expect(setContextMock).toHaveBeenCalledWith({
-        headers: {
-          Authorization: '',
-          clientTimezoneOffset: expect.any(Number),
-        },
-      })
+      expect(setContextMock).toHaveBeenCalledWith(
+        // beside the member the question goes out for (passwordLink)
+        expect.objectContaining({
+          headers: {
+            Authorization: '',
+            clientTimezoneOffset: expect.any(Number),
+          },
+        }),
+      )
     })
 
     it('handles 403.13 error correctly', () => {
@@ -392,6 +401,24 @@ describe('apolloProvider', () => {
     })
     afterEach(() => window.localStorage.clear())
 
+    // passwordLink asks whom a question went out for: noted as it goes, kept as it goes again
+    it('notes the member a question goes out for, and keeps it where the question goes again', () => {
+      const sentFor = (context) => {
+        const setContext = vi.fn()
+        authLink(
+          { setContext, getContext: () => context },
+          vi.fn(() => ({ map: () => ({}) })),
+        )
+        return setContext.mock.calls[0][0].sentFor
+      }
+      expect(sentFor({})).toEqual({ member: 'member-a', community: 'community-a' })
+      store.gradidoID = 'member-b'
+      expect(sentFor({ sentFor: { member: 'member-a', community: 'community-a' } })).toEqual({
+        member: 'member-a',
+        community: 'community-a',
+      })
+    })
+
     it('is not used while the session of the hour runs', () => {
       store.tokenTime = Math.floor(Date.now() / 1000) + 600
       expect(headersOf().Authorization).toBe('Bearer some-token')
@@ -541,6 +568,20 @@ describe('apolloProvider', () => {
       const forward = vi.fn()
       const { answered } = run(operation, forward)
       store.gradidoID = 'member-b'
+      confirmation.settlePasswordWindow(true)
+
+      await expect(answered).resolves.toEqual({ errors: [{ message: 'lite.not-confirmed' }] })
+      expect(forward).not.toHaveBeenCalled()
+    })
+
+    // the member changed while the question was under way: the window asks the next one, whose
+    // password must not let the first one's question go
+    it('goes by the member the question went out for, not by whoever is signed in', async () => {
+      const context = { sentFor: { member: 'member-a', community: 'community-a' } }
+      const operation = { getContext: () => context, setContext: vi.fn() }
+      const forward = vi.fn()
+      store.gradidoID = 'member-b'
+      const { answered } = run(operation, forward)
       confirmation.settlePasswordWindow(true)
 
       await expect(answered).resolves.toEqual({ errors: [{ message: 'lite.not-confirmed' }] })

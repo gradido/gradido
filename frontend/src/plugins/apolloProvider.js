@@ -46,9 +46,13 @@ const passwordLink = onError(({ graphQLErrors, operation, forward, response }) =
   const asksForPassword = graphQLErrors?.some(
     (error) => error.message === PASSWORD_CONFIRMATION_REQUIRED,
   )
-  const { renewSession, passwordWindow } = operation.getContext()
+  const { renewSession, passwordWindow, sentFor } = operation.getContext()
   if (!asksForPassword || renewSession === false || passwordWindow === false) return
-  const { gradidoID: member, communityUuid: community } = store
+  // the member the question went out for (authLink), not whoever is signed in when it is refused
+  const { member, community } = sentFor ?? {
+    member: store.gradidoID,
+    community: store.communityUuid,
+  }
   return fromPromise(confirmPassword()).flatMap((confirmed) => {
     if (confirmed && store.gradidoID === member && store.communityUuid === community) {
       // with the new hour: not with the long-lived sign-in a question at the hour's end went with
@@ -85,6 +89,8 @@ const authLink = new ApolloLink((operation, forward) => {
   const withHour = hourRuns(store) && !operation.getContext().hourOver
   const token = withHour ? store.token : (readLiteToken(member) ?? store.token)
   operation.setContext({
+    // the member the question goes out for, kept where it is asked again (passwordLink)
+    sentFor: operation.getContext().sentFor ?? { member, community },
     headers: {
       // `anonymous`: the sign-in, a new account, a forgotten password -- asked as nobody: with
       // another member's token left on the device the server would judge the answer by their role
