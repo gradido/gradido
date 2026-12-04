@@ -115,9 +115,12 @@ const authLink = new ApolloLink((operation, forward) => {
     // under way when its session ends -- the member signs out, or somebody else signs in --, and
     // its answer carries a fresh token of the session that is over. So the token is taken while
     // the member who asked is the one in the store. The answer to a sign-in begins a session
-    // and is taken whatever the store holds by then.
+    // and is taken whatever the store holds by then -- but the password window's
+    // (`confirmsPassword`, PasswordConfirmation): it signs in again the member who asked, and
+    // nobody who signed in since.
     const sameMember = store.gradidoID === member && store.communityUuid === community
-    const sameSession = sameMember || Boolean(response.data?.login)
+    const signsIn = Boolean(response.data?.login) && !context.confirmsPassword
+    const sameSession = sameMember || signsIn
     if (newToken && context.renewSession !== false && sameSession) {
       store.setToken(newToken)
     }

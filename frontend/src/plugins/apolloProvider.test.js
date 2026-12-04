@@ -248,8 +248,9 @@ describe('apolloProvider', () => {
       let answer
 
       // The question goes out now; its answer comes when the test says so.
-      const ask = () => {
+      const ask = (context = {}) => {
         const getContextMock = vi.fn().mockReturnValue({
+          ...context,
           response: { headers: { get: vi.fn(() => 'new-token') } },
         })
         const forwardMock = vi.fn().mockReturnValue({
@@ -336,6 +337,26 @@ describe('apolloProvider', () => {
           store.gradidoID = null
 
           answer({ data: { login: { gradidoID: 'member-b' } } })
+
+          expect(store.setToken).toHaveBeenCalledWith('new-token')
+        })
+
+        // The password window signs in again the member who asked: where somebody else signed in
+        // before its answer came, the answer is not theirs (coderabbit on #4354)
+        it('from the password window is taken for the member who asked only', () => {
+          ask({ confirmsPassword: true })
+          store.token = 'the-token-of-member-b'
+          store.gradidoID = 'member-b'
+
+          answer({ data: { login: { gradidoID: 'member-a' } } })
+
+          expect(store.setToken).not.toHaveBeenCalled()
+        })
+
+        it('from the password window is taken while the member who asked is signed in', () => {
+          ask({ confirmsPassword: true })
+
+          answer({ data: { login: { gradidoID: 'member-a' } } })
 
           expect(store.setToken).toHaveBeenCalledWith('new-token')
         })

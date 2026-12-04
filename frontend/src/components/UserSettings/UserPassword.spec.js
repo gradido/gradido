@@ -308,6 +308,22 @@ describe('UserPassword', () => {
           expect(mutateMock).toHaveBeenCalledTimes(2)
           expect(keptLite()).toEqual({ token: 'lite_ben', member: BEN })
         })
+
+        // signed out while the server answered, and signed in again without the box: the member
+        // declined the long-lived sign-in, and the late answer does not bring it back
+        it('keeps nothing where the member signed in again without "Angemeldet bleiben"', async () => {
+          keepSignedIn(ANNA, 'lite_old')
+          mutateMock.mockReset()
+          mutateMock
+            .mockResolvedValueOnce({ data: { updateUserInfos: true } })
+            .mockImplementationOnce(async () => {
+              window.localStorage.removeItem('gradido-lite-token')
+              return { data: { startLiteSession: 'lite_anna_new' } }
+            })
+          await change()
+          expect(mutateMock).toHaveBeenCalledTimes(2)
+          expect(keptLite()).toBeNull()
+        })
       })
     })
   })

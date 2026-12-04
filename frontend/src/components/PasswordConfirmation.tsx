@@ -24,7 +24,9 @@ export const PasswordConfirmation = defineComponent({
   setup() {
     const store = useWalletStore()
     const { t } = useI18n()
-    const { mutate } = useMutation(login, { context: { anonymous: true } })
+    // `confirmsPassword`: its answer renews the session of the member who asked, and is no sign-in
+    // of whoever stands in the store when it comes (apolloProvider.js)
+    const { mutate } = useMutation(login, { context: { anonymous: true, confirmsPassword: true } })
     const { handleSubmit, meta, resetForm } = useForm({ initialValues: { password: '' } })
     const refused = ref(false)
     const busy = ref(false)

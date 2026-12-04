@@ -67,7 +67,7 @@ describe('PasswordConfirmation', () => {
     await typeAndConfirm('Aa12345_')
 
     expect(asked.document).toBe(login)
-    expect(asked.options).toEqual({ context: { anonymous: true } })
+    expect(asked.options).toEqual({ context: { anonymous: true, confirmsPassword: true } })
     expect(mutate).toHaveBeenCalledWith({
       email: 'anna@example.org',
       password: 'Aa12345_',
