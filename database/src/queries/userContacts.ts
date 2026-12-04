@@ -1,12 +1,13 @@
 // AI-GENERATED — not an architecture reference
-import { and, asc, eq, getColumns, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, getColumns, inArray, isNull, or, sql } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { Email, OptInType, Result } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { DbUserContact } from '../data'
-import { AccountState } from '../enum'
+import { AccountState, EventType } from '../enum'
 import { DBDuplicateEntryError, DBInsertFailed, isDuplicateEntry } from '../errorTypes'
 import {
+  eventsTable,
   UserContactInsert,
   UserContactSelect,
   userContactsTable,
@@ -210,7 +211,7 @@ export async function dbFindUserContactByUserAndOptInType(
     .where(
       and(
         eq(userContactsTable.userId, userId),
-        eq(userContactsTable.emailOptInTypeId, OptInType.EMAIL_OPT_IN_CHANGE),
+        eq(userContactsTable.emailOptInTypeId, type),
       ),
     )
     .limit(1)
@@ -230,8 +231,8 @@ export async function dbFindUserContactByUserAndOptInType(
  * would write a `datetime` column's value as UTC, mysql2 writes a bare Date in the
  * connection's time zone - which is what the TypeORM version sent.
  */
-export async function dbPurgeExpiredEmailChanges(olderThan: Date, email?: string): Promise<number> {
-  const result = await drizzleDb()
+export async function dbPurgeExpiredEmailChanges(olderThan: Date, email?: string, tx: DrizzleTransaction | MySql2Database = drizzleDb()): Promise<number> {
+  const result = await tx
     .delete(userContactsTable)
     .where(
       and(
@@ -356,4 +357,77 @@ export async function dbFindEmailContactByUserId(
     .innerJoin(usersTable, eq(usersTable.emailId, userContactsTable.id))
     .where(and(eq(usersTable.id, userId), isNull(userContactsTable.deletedAt)))
   return rows[0]
+}
+
+export type EmailChangeState = {
+  /** The address in force (`users.email_id`). */
+  currentContact: UserContactSelect
+  /** This member's change under way, if any. */
+  pending: UserContactSelect | null
+  /** Whoever's row holds the requested address, deleted ones included. */
+  byEmail: UserContactSelect | null
+  lastRequestAt: Date | null
+}
+
+/**
+ * Everything `requestEmailChange` decides on, in one read: at most three rows, each found by
+ * an index (the member's contacts by `user_id`, the address by its unique key), and the last
+ * request from the covering events index. One row can play several parts (a take-back is both
+ * `byEmail` and `pending`). `null` when the member or their address in force is deleted.
+ * Run it after locking the member's row, so it reads what the lock holder committed.
+ */
+export async function dbFindEmailChangeState(
+  userId: number,
+  email: string,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<EmailChangeState | null> {
+  const rows = await tx
+    .select({
+      contact: userContactsTable,
+      emailId: usersTable.emailId,
+      lastRequestAt: sql<Date | null>`(
+        SELECT MAX(${eventsTable.createdAt}) FROM ${eventsTable}
+        WHERE ${eventsTable.type} = ${EventType.EMAIL_CHANGE_REQUEST}
+          AND ${eventsTable.affectedUserId} = ${usersTable.id}
+      )`.mapWith(eventsTable.createdAt),
+    })
+    .from(usersTable)
+    .innerJoin(
+      userContactsTable,
+      or(
+        and(
+          eq(userContactsTable.userId, usersTable.id),
+          or(
+            eq(userContactsTable.id, usersTable.emailId),
+            eq(userContactsTable.emailOptInTypeId, OptInType.EMAIL_OPT_IN_CHANGE),
+          ),
+        ),
+        eq(userContactsTable.email, email),
+      ),
+    )
+    .where(and(eq(usersTable.id, userId), isNull(usersTable.deletedAt)))
+
+  let currentContact: UserContactSelect | null = null
+  let pending: UserContactSelect | null = null
+  let byEmail: UserContactSelect | null = null
+  for (const row of rows) {
+    if (row.contact.id === row.emailId && row.contact.deletedAt === null) {
+      currentContact = row.contact
+    }
+    if (row.contact.userId === userId && row.contact.emailOptInTypeId === OptInType.EMAIL_OPT_IN_CHANGE) {
+      pending = row.contact
+    }
+    if (row.contact.email === email) {
+      byEmail = row.contact
+    }
+  }
+  if (!currentContact) {
+    return null
+  }
+  return {
+    currentContact,
+    pending,
+    byEmail,
+    lastRequestAt: rows[0].lastRequestAt,
+  }
 }

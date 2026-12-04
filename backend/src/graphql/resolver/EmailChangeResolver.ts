@@ -19,6 +19,7 @@ import {
   DrizzleTransaction,
   dbDeleteUserContact,
   dbEmailTaken,
+  dbFindEmailChangeState,
   dbFindLatestEventForAffectedUser,
   dbFindLatestEventForAffectedUserLegacy,
   dbFindOldestUserContact,
@@ -26,9 +27,7 @@ import {
   dbFindPendingEmailChangeByVetoCode,
   dbFindPendingEmailChangeLegacy,
   dbFindUserContact,
-  dbFindUserContactByEmail,
   dbFindUserContactByUserAndOptInType,
-  dbFindUserWithContactById,
   dbGetUserById,
   dbInsertEvent,
   dbInsertEventInTransaction,
@@ -326,9 +325,6 @@ export class EmailChangeResolver {
       throw new LogError('Invalid email address')
     }
 
-    // A change somebody else started for this address and never finished must not block it.
-    await dbPurgeExpiredEmailChanges(emailChangeExpiryCutoff(), email)
-
     // From the rate-limit read to the insert, the member's row is held under a lock: two
     // requests racing each other cannot both see "nothing pending" and both insert, nor
     // both slip through the window. One change at a time is an invariant, not a hope.
@@ -336,6 +332,8 @@ export class EmailChangeResolver {
     // cancelled and recreated at will, the event cannot.
     const { row: pending, currentContact } = await drizzleDb().transaction(async (tx) => {
       await dbLockUserRowDrizzle(user.id, tx)
+      // A change somebody else started for this address and never finished must not block it.
+      await dbPurgeExpiredEmailChanges(emailChangeExpiryCutoff(), email, tx)
       // The context user is a snapshot from before `verifyPassword` - hundreds of
       // milliseconds of Argon2id sit between it and this lock, and a confirm in another
       // tab can move the address in force inside that window. Everything that depends on
@@ -351,20 +349,17 @@ export class EmailChangeResolver {
       // change their messages. What it catches is the one read that can fail on its own:
       // a member soft-deleted after the auth layer let this request through has no row
       // here, and the raw EntityNotFoundError names the internal id and writes no log line.
-      const lockedUser = await dbFindUserWithContactById(user.id, false, tx)
-      if (!lockedUser) {
+      // One read for every row the decisions below look at - see `dbFindEmailChangeState`.
+      const state = await dbFindEmailChangeState(user.id, email, tx)
+      if (!state) {
         throw new LogError('Error requesting the email change')
       }
-      if (email === lockedUser.emailContact.email.toLowerCase()) {
+      const { currentContact, pending: previous, byEmail: existing, lastRequestAt } = state
+      if (email === currentContact.email.toLowerCase()) {
         throw new LogError('This is already the email address of this account')
       }
 
-      const lastRequest = await dbFindLatestEventForAffectedUser(
-        EventType.EMAIL_CHANGE_REQUEST,
-        user.id,
-        tx,
-      )
-      if (lastRequest && !canEmailResend(lastRequest.createdAt)) {
+      if (lastRequestAt && !canEmailResend(lastRequestAt)) {
         logger.warn('email change requested again inside the resend window')
         throw new LogError(
           `Email already sent less than ${printTimeDuration(CONFIG.EMAIL_CODE_REQUEST_TIME)} ago`,
@@ -390,7 +385,6 @@ export class EmailChangeResolver {
       // member without restoring those rows, so a member who was once deleted and recovered
       // hits it. Whether a soft-deleted row of one's own should be refused is a product
       // question - it is left as it has always been, but no longer described as fixed.
-      const existing = await dbFindUserContactByEmail(email, true, tx)
       if (existing && (existing.userId !== user.id || existing.deletedAt !== null)) {
         throw new LogError('Email address already in use')
       }
@@ -399,11 +393,6 @@ export class EmailChangeResolver {
       // Only one change at a time: a new request replaces whatever was pending - same
       // address (a fresh mail) or another one (a change of mind). Unless it IS the row we
       // are about to borrow, in which case releasing it first would only undo the work.
-      const previous = await dbFindUserContactByUserAndOptInType(
-        user.id,
-        OptInType.EMAIL_OPT_IN_CHANGE,
-        tx,
-      )
       if (previous && previous.id !== own?.id) {
         await releasePending(previous, tx)
       }
@@ -425,25 +414,16 @@ export class EmailChangeResolver {
         // so asking again starts a new change - fresh codes, fresh window, fresh notice.
         // `previous` IS the change under way (the one row of the CHANGE type), so "this
         // very row is already it" is one identity check against the one source of truth.
-        // const repeatInFlight =
         if (previous?.id === own.id && isEmailVerificationCodeValid(issuedAt(own))) {
           row = own
         } else {
-          await dbUserContactUpdate(
-            own.id,
-            {
-              emailOptInTypeId: OptInType.EMAIL_OPT_IN_CHANGE,
-              emailVerificationCode: random(64),
-              changeVetoCode: random(64),
-              updatedAt: new Date(),
-            },
-            tx,
-          )
-          const updatedUserContact = await dbFindUserContact(own.id, true, tx)
-          if (!updatedUserContact) {
-            throw new LogError(`missing user contact ${own.id} after updating it`)
+          const changes = {
+            emailOptInTypeId: OptInType.EMAIL_OPT_IN_CHANGE,
+            ...freshCodes(),
+            updatedAt: new Date(),
           }
-          row = updatedUserContact
+          await dbUserContactUpdate(own.id, changes, tx)
+          row = { ...own, ...changes }
         }
       } else if (own) {
         // ⛔ The member's own change on this very address, still running - they are asking
@@ -476,7 +456,7 @@ export class EmailChangeResolver {
         },
         tx,
       )
-      return { row, currentContact: lockedUser.emailContact }
+      return { row, currentContact }
     })
 
     // A moment, not a duration. A resend hands out the deadline the change already had, so
