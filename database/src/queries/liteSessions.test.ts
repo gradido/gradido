@@ -106,4 +106,17 @@ describe('liteSessions query test', () => {
     await dbEndLiteSessionsOf(me.id)
     expect(await owners()).toEqual([somebodyElse.id])
   })
+
+  // the password's write and the end of the sign-ins land together: where the password's
+  // transaction falls through, the sign-ins are still there
+  it('ends them within the transaction it is handed, and not where that falls through', async () => {
+    await dbStartLiteSession(me.id, PHONE, LATELY)
+    await expect(
+      drizzleDb().transaction(async (tx) => {
+        await dbEndLiteSessionsOf(me.id, tx)
+        throw new Error('the password was not written')
+      }),
+    ).rejects.toThrow('the password was not written')
+    expect(await owners()).toEqual([me.id])
+  })
 })

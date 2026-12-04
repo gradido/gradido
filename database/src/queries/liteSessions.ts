@@ -1,7 +1,8 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq, gte, lt } from 'drizzle-orm'
+import { MySql2Database } from 'drizzle-orm/mysql2'
 import { Result } from 'shared'
-import { drizzleDb } from '../AppDatabase'
+import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import { liteSessionsTable, usersTable } from '../schemas/drizzle.schema'
 
@@ -72,7 +73,13 @@ export async function dbEndLiteSession(userId: number, tokenHash: Buffer): Promi
     .where(and(eq(liteSessionsTable.userId, userId), eq(liteSessionsTable.tokenHash, tokenHash)))
 }
 
-/** Ends the sign-ins of every device of the member: their password changed. */
-export async function dbEndLiteSessionsOf(userId: number): Promise<void> {
-  await drizzleDb().delete(liteSessionsTable).where(eq(liteSessionsTable.userId, userId))
+/**
+ * Ends the sign-ins of every device of the member: their password changed. Pass `tx` of the
+ * password's own write: the two land together, or neither does.
+ */
+export async function dbEndLiteSessionsOf(
+  userId: number,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<void> {
+  await tx.delete(liteSessionsTable).where(eq(liteSessionsTable.userId, userId))
 }

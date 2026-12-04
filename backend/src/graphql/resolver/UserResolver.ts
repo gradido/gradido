@@ -613,13 +613,14 @@ export class UserResolver {
             throw new Error('Error on updating')
           }
         }
+        // A new password ends every long-lived sign-in of the member ("Angemeldet bleiben"):
+        // whoever asked for it may have lost a device. In the password's own transaction: a
+        // password that is set has ended them.
+        await dbEndLiteSessionsOf(user.id, tx)
       },
       { isolationLevel: 'repeatable read' },
     )
     logger.info('Password changed, account and contact is active')
-    // A new password ends every long-lived sign-in of the member ("Angemeldet bleiben"): whoever
-    // asked for it may have lost a device.
-    await dbEndLiteSessionsOf(user.id)
 
     // After the commit: an entry an event link noted at the registration must not be made
     // for a confirmation that then fell through, and a failing entry must not take the
@@ -908,12 +909,22 @@ export class UserResolver {
       return true
     }
 
-    // Everything else is one row in one table and needs no transaction.
+    // Everything else is one row in one table and needs no transaction -- but the password: every
+    // long-lived sign-in of the member ends with it, as with a reset (setPassword), and the two
+    // land together or not at all.
     try {
       if (newPasswordHash !== undefined) {
-        await dbUserUpdatePassword(user.id, PasswordEncryptionType.GRADIDO_ID, newPasswordHash)
-        // every long-lived sign-in of the member ends with it, as with a reset (setPassword)
-        await dbEndLiteSessionsOf(user.id)
+        const passwordHash = newPasswordHash
+        await drizzleDb().transaction(async (tx: DrizzleTransaction) => {
+          await dbUserUpdatePassword(
+            user.id,
+            PasswordEncryptionType.GRADIDO_ID,
+            passwordHash,
+            undefined,
+            tx,
+          )
+          await dbEndLiteSessionsOf(user.id, tx)
+        })
       }
       if (updated) {
         user = await DbUserLegacy.save(user)
