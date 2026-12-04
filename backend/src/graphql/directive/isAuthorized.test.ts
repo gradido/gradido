@@ -103,6 +103,9 @@ describe("isAuthorized on the device's long-lived sign-in", () => {
   it.each([
     ['sending Gradido', 'USER', 'SEND_COINS'],
     ['a link with Gradido', 'USER', 'CREATE_TRANSACTION_LINK'],
+    ['taking a link back', 'USER', 'DELETE_TRANSACTION_LINK'],
+    ['a thank-you card that pays', 'USER', 'MANAGE_OWN_THANK_YOU_CARD'],
+    ['declaring a project account', 'USER', 'DECLARE_PROJECT_ACCOUNT'],
     ['the GDT balance', 'USER', 'GDT_BALANCE'],
     ['the GDT list', 'USER', 'LIST_GDT_ENTRIES'],
     ['a new address', 'USER', 'MANAGE_OWN_EMAIL'],

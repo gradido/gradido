@@ -17,8 +17,9 @@ import { RIGHTS } from './RIGHTS'
  * DELETE_TRANSACTION_LINK (a link holds Gradido), MANAGE_OWN_THANK_YOU_CARD (a card pays),
  * GDT_BALANCE and LIST_GDT_ENTRIES, MANAGE_OWN_EMAIL, GUARANTOR_CODE, DECLARE_PROJECT_ACCOUNT,
  * START_LITE_SESSION. The password itself is changed through UPDATE_USER_INFOS, which asks for the
- * old one; its resolver refuses it on this sign-in all the same (isLiteSession). Receiving stays:
- * a link, a link of another community, a card payment all bring Gradido to the member.
+ * old one; its resolver refuses it on this sign-in all the same (`context.liteSession`).
+ * Receiving stays: a link, a link of another community, a card payment all bring Gradido to the
+ * member.
  *
  * The moderation's numbers at "Admin" are no right of their own: MODERATION_WAITING counts by the
  * role of the member, not by this list (ModerationWaitingResolver).
