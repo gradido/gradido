@@ -17,6 +17,8 @@ export class LiteSessionResolver {
   @Mutation(() => String)
   async startLiteSession(@Ctx() context: Context): Promise<string> {
     const token = newLiteToken()
+    // the answer carries the token: it stays out of the request log (plugins.ts)
+    context.requestBudget.liteTokensServed += 1
     await dbStartLiteSession(
       getUser(context).id,
       liteTokenHash(token),

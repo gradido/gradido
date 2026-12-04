@@ -80,7 +80,10 @@ export const logPlugin = {
           // A video room is open to whoever knows its address: the answer of a request that was
           // handed one (chatVideoRoom) stays out of the log. The request's budget counts the
           // rooms, over every alias.
-          if (requestContext.contextValue.requestBudget?.chatVideoRoomsServed) {
+          if (requestContext.contextValue.requestBudget?.liteTokensServed) {
+            // The long-lived sign-in of a device (startLiteSession): its token opens the account.
+            logger.trace('Response-Data: left out, it holds a sign-in')
+          } else if (requestContext.contextValue.requestBudget?.chatVideoRoomsServed) {
             logger.trace('Response-Data: left out, it holds a video room')
           } else if (requestContext.contextValue.requestBudget?.userNotesServed) {
             // A member's own notes (userNote, userNotes) are theirs alone.

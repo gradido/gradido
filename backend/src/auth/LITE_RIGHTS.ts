@@ -14,9 +14,10 @@ import { RIGHTS } from './RIGHTS'
  * right is therefore refused on this sign-in until it is written down here.
  *
  * Left off on purpose, of the member's own rights: SEND_COINS, CREATE_TRANSACTION_LINK and
- * DELETE_TRANSACTION_LINK (a link holds Gradido), MANAGE_OWN_THANK_YOU_CARD (a card pays),
- * GDT_BALANCE and LIST_GDT_ENTRIES, MANAGE_OWN_EMAIL, GUARANTOR_CODE, DECLARE_PROJECT_ACCOUNT,
- * START_LITE_SESSION. The password itself is changed through UPDATE_USER_INFOS, which asks for the
+ * DELETE_TRANSACTION_LINK (a link holds Gradido), LIST_TRANSACTION_LINKS (the list carries every
+ * open link with its code: whoever reads it redeems the Gradido), MANAGE_OWN_THANK_YOU_CARD (a
+ * card pays), GDT_BALANCE and LIST_GDT_ENTRIES, MANAGE_OWN_EMAIL, GUARANTOR_CODE,
+ * DECLARE_PROJECT_ACCOUNT, START_LITE_SESSION. The password itself is changed through UPDATE_USER_INFOS, which asks for the
  * old one; its resolver refuses it on this sign-in all the same (`context.liteSession`).
  * Receiving stays: a link, a link of another community, a card payment all bring Gradido to the
  * member.
@@ -43,7 +44,6 @@ export const LITE_RIGHTS = [
   RIGHTS.TRANSACTION_PICTURE,
   RIGHTS.THANK_YOU_GREETING_PICTURE,
   RIGHTS.REACT_TO_TRANSACTION,
-  RIGHTS.LIST_TRANSACTION_LINKS,
   RIGHTS.REDEEM_TRANSACTION_LINK,
   RIGHTS.DISBURSE_TRANSACTION_LINK,
   RIGHTS.RECEIVE_THANK_YOU_CARD_PAYMENT,

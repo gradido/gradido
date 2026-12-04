@@ -90,6 +90,9 @@ export interface RequestBudget {
   // members (memberAvatars). Not a cap -- memberAvatars caps its members, memberAvatarFull counts
   // in memberAvatarsFullServed. The answer of a request that was handed one stays out of the log.
   profilePicturesServed: number
+  // Long-lived sign-ins of a device handed out (startLiteSession). Not a cap: the answer carries
+  // the token, which opens the account for 30 days -- the answer stays out of the log.
+  liteTokensServed: number
 }
 
 /** A budget with nothing spent. The context function creates one per HTTP request. */
@@ -117,6 +120,7 @@ export const newRequestBudget = (): RequestBudget => ({
   supportTicketWritesServed: 0,
   keptPicturesServed: 0,
   profilePicturesServed: 0,
+  liteTokensServed: 0,
 })
 
 export interface Context {

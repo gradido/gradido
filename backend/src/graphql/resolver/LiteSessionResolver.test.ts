@@ -9,7 +9,7 @@ import {
 import { AppDatabase } from 'database'
 import { GraphQLError } from 'graphql'
 import { gql } from 'graphql-tag'
-import { getLogger as originalGetLogger } from 'log4js'
+import { Logger, getLogger as originalGetLogger } from 'log4js'
 import { PASSWORD_CONFIRMATION_REQUIRED } from '@/auth/LiteSession'
 import { userFactory } from '@/seeds/factory/user'
 import { login, sendCoins, updateUserInfos } from '@/seeds/graphql/mutations'
@@ -45,6 +45,8 @@ const logout = gql`
 let mutate: ApolloServerTestClient['mutate']
 let query: ApolloServerTestClient['query']
 let db: AppDatabase
+// the logger the server writes the request log to (server/plugins.ts)
+const apolloLogger: Logger = originalGetLogger('apollo')
 
 const PASSWORD = 'Aa12345_'
 const REVOKED = [new GraphQLError('403.13 - Client certificate revoked')]
@@ -69,7 +71,7 @@ const verifiedWith = async (token: string) => {
 }
 
 beforeAll(async () => {
-  const testEnv = await testEnvironment(originalGetLogger('apollo'))
+  const testEnv = await testEnvironment(apolloLogger)
   mutate = testEnv.mutate
   query = testEnv.query
   db = testEnv.db
@@ -87,6 +89,19 @@ describe('startLiteSession', () => {
   it('hands out the token of a long-lived sign-in after a sign-in with the password', async () => {
     await signIn()
     expect(await newLiteSession()).toMatch(/^lite_/)
+  })
+
+  it('keeps its token out of the request log', async () => {
+    await signIn()
+    const trace = jest.spyOn(apolloLogger, 'trace')
+    try {
+      const token = await newLiteSession()
+      const traced = trace.mock.calls.map((args) => args.join(' ')).join('\n')
+      expect(traced).toContain('Response-Data: left out, it holds a sign-in')
+      expect(traced).not.toContain(token)
+    } finally {
+      trace.mockRestore()
+    }
   })
 
   it('reaches the harmless part of the wallet with it', async () => {

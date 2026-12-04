@@ -104,6 +104,7 @@ describe("isAuthorized on the device's long-lived sign-in", () => {
     ['sending Gradido', 'USER', 'SEND_COINS'],
     ['a link with Gradido', 'USER', 'CREATE_TRANSACTION_LINK'],
     ['taking a link back', 'USER', 'DELETE_TRANSACTION_LINK'],
+    ['the open links with their codes', 'USER', 'LIST_TRANSACTION_LINKS'],
     ['a thank-you card that pays', 'USER', 'MANAGE_OWN_THANK_YOU_CARD'],
     ['declaring a project account', 'USER', 'DECLARE_PROJECT_ACCOUNT'],
     ['the GDT balance', 'USER', 'GDT_BALANCE'],
