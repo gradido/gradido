@@ -13,33 +13,44 @@ import {
 import {
   AccountState,
   AppDatabase,
-  User as DbUser,
+  DBDuplicateEntryError,
   UserContact as DbUserContact,
+  User as DbUserLegacy,
+  DrizzleTransaction,
   dbDeleteUserContact,
   dbEmailTaken,
   dbFindLatestEventForAffectedUser,
+  dbFindLatestEventForAffectedUserLegacy,
   dbFindOldestUserContact,
-  dbFindPendingEmailChange,
   dbFindPendingEmailChangeByCode,
   dbFindPendingEmailChangeByVetoCode,
+  dbFindPendingEmailChangeLegacy,
+  dbFindUserContact,
   dbFindUserContactByEmail,
+  dbFindUserContactByUserAndOptInType,
+  dbFindUserWithContactById,
   dbGetUserById,
   dbInsertEvent,
   dbInsertEventInTransaction,
-  dbInsertPendingEmailChange,
+  dbInsertUserContact,
   dbLockUserRow,
-  dbMarkUserContactPending,
+  dbLockUserRowDrizzle,
   dbPurgeExpiredEmailChanges,
-  dbReleasePendingEmailChange,
+  dbReleasePendingEmailChangeLegacy,
+  dbRemoveUserContact,
   dbSaveUser,
   dbSaveUserContact,
   dbUserContactUpdate,
   dbUserUpdatePassword,
+  drizzleDb,
   EventType,
+  UserContactInsert,
+  UserContactSelect,
 } from 'database'
+import { MySql2Database } from 'drizzle-orm/mysql2'
 import { getLogger } from 'log4js'
 import random from 'random-bigint'
-import { emailSchema, OptInType } from 'shared'
+import { emailSchema, OptInType, Result, UserContactType } from 'shared'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import { EntityManager } from 'typeorm'
 import * as v from 'valibot'
@@ -86,11 +97,12 @@ const confirmLink = (code: string): string => `${CONFIG.EMAIL_LINK_EMAIL_CHANGE}
 const revokeLink = (vetoCode: string): string =>
   `${CONFIG.EMAIL_LINK_EMAIL_CHANGE}revoke/${vetoCode}`
 
-const issuedAt = (contact: DbUserContact): Date => contact.updatedAt || contact.createdAt
+const issuedAt = (row: { updatedAt?: Date | null; createdAt: Date }): Date =>
+  row.updatedAt || row.createdAt
 
 const freshCodes = () => ({
-  verificationCode: random(64).toString(),
-  vetoCode: random(64).toString(),
+  emailVerificationCode: random(64),
+  changeVetoCode: random(64),
 })
 
 /**
@@ -151,13 +163,65 @@ const underMemberLock = <T>(userId: number, work: (manager: EntityManager) => Pr
  * is restored - and either way the mailed code stops working, which is why a new one is
  * handed in (see `dbReleasePendingEmailChange`).
  */
-const releasePending = async (
+const releasePendingLegacy = async (
   contact: DbUserContact,
   manager?: EntityManager,
 ): Promise<'restored' | 'deleted'> =>
-  dbReleasePendingEmailChange(contact, random(64).toString(), manager)
+  dbReleasePendingEmailChangeLegacy(contact, random(64).toString(), manager)
 
-const toPending = (contact: DbUserContact, lastRequestAt: Date | null): PendingEmailChange =>
+async function releasePending(
+  contact: UserContactSelect,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+) {
+  if (!contact.emailChecked) {
+    await dbRemoveUserContact(contact.id, tx)
+  } else {
+    await dbUserContactUpdate(
+      contact.id,
+      {
+        emailOptInTypeId: OptInType.EMAIL_OPT_IN_REGISTER,
+        emailVerificationCode: random(64),
+        changeVetoCode: null,
+        updatedAt: new Date(),
+      },
+      tx,
+    )
+  }
+}
+
+async function insertPendingEmailChange(
+  userContact: Pick<
+    UserContactInsert,
+    'userId' | 'email' | 'emailVerificationCode' | 'changeVetoCode'
+  >,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<Result<UserContactSelect, DBDuplicateEntryError>> {
+  const insertResult = await dbInsertUserContact(
+    {
+      ...userContact,
+      type: UserContactType.USER_CONTACT_EMAIL,
+      emailChecked: false,
+      emailOptInTypeId: OptInType.EMAIL_OPT_IN_CHANGE,
+    },
+    tx,
+  )
+  if (insertResult.success) {
+    const userContact = await dbFindUserContact(insertResult.value, false, tx)
+    if (!userContact) {
+      throw new LogError(`Freshly written user contact with id: ${insertResult.value} is missing`)
+    }
+    return { success: true, value: userContact }
+  }
+  if (insertResult.error instanceof DBDuplicateEntryError) {
+    return { success: false, error: insertResult.error }
+  }
+  throw new LogError(`error on insert user contact: ${insertResult.error.message}`)
+}
+
+const toPending = (
+  contact: DbUserContact | UserContactSelect,
+  lastRequestAt: Date | null,
+): PendingEmailChange =>
   new PendingEmailChange(
     contact.email,
     issuedAt(contact),
@@ -170,11 +234,14 @@ export class EmailChangeResolver {
   @Query(() => PendingEmailChange, { nullable: true })
   async pendingEmailChange(@Ctx() context: Context): Promise<PendingEmailChange | null> {
     const user = getUser(context)
-    let pending = await dbFindPendingEmailChange(user.id)
-    if (!pending) {
+    let pendingUserContact = await dbFindUserContactByUserAndOptInType(
+      user.id,
+      OptInType.EMAIL_OPT_IN_CHANGE,
+    )
+    if (!pendingUserContact) {
       return null
     }
-    if (!isEmailVerificationCodeValid(issuedAt(pending))) {
+    if (!isEmailVerificationCodeValid(issuedAt(pendingUserContact))) {
       // Ran past its window: it holds the address for nobody any more. Released under the
       // lock and on a row re-read there - opening the settings must not undo a change the
       // member started in another tab a moment ago.
@@ -187,18 +254,27 @@ export class EmailChangeResolver {
       // confirmation mail was already in their inbox, asked again, and got "email already
       // sent less than ... ago" from the rate limit: two screens in a row contradicting each
       // other, with `cache-and-network` writing the wrong `null` over the cached truth.
-      pending = await underMemberLock(user.id, async (manager) => {
-        const locked = await dbFindPendingEmailChange(user.id, manager)
-        if (!locked) {
-          return null
-        }
-        if (!isEmailVerificationCodeValid(issuedAt(locked))) {
-          await releasePending(locked, manager)
-          return null
-        }
-        return locked
-      })
-      if (!pending) {
+
+      pendingUserContact = await drizzleDb().transaction(
+        async (tx) => {
+          await dbLockUserRowDrizzle(user.id, tx)
+          const locked = await dbFindUserContactByUserAndOptInType(
+            user.id,
+            OptInType.EMAIL_OPT_IN_CHANGE,
+            tx,
+          )
+          if (!locked) {
+            return null
+          }
+          if (!isEmailVerificationCodeValid(issuedAt(locked))) {
+            await releasePending(locked, tx)
+            return null
+          }
+          return locked
+        },
+        { isolationLevel: 'repeatable read' },
+      )
+      if (!pendingUserContact) {
         return null
       }
     }
@@ -206,7 +282,7 @@ export class EmailChangeResolver {
       EventType.EMAIL_CHANGE_REQUEST,
       user.id,
     )
-    return toPending(pending, lastRequest?.createdAt ?? null)
+    return toPending(pendingUserContact, lastRequest?.createdAt ?? null)
   }
 
   // TODO: Move all password changes into one function/interaction
@@ -258,7 +334,8 @@ export class EmailChangeResolver {
     // both slip through the window. One change at a time is an invariant, not a hope.
     // The rate limit itself lives on the event, not on the pending row: the row can be
     // cancelled and recreated at will, the event cannot.
-    const { row: pending, currentContact } = await underMemberLock(user.id, async (manager) => {
+    const { row: pending, currentContact } = await drizzleDb().transaction(async (tx) => {
+      await dbLockUserRowDrizzle(user.id, tx)
       // The context user is a snapshot from before `verifyPassword` - hundreds of
       // milliseconds of Argon2id sit between it and this lock, and a confirm in another
       // tab can move the address in force inside that window. Everything that depends on
@@ -274,19 +351,18 @@ export class EmailChangeResolver {
       // change their messages. What it catches is the one read that can fail on its own:
       // a member soft-deleted after the auth layer let this request through has no row
       // here, and the raw EntityNotFoundError names the internal id and writes no log line.
-      const lockedUser = await dbGetUserById(user.id, false, true, manager).catch((e) => {
-        throw new LogError('Error requesting the email change', e)
-      })
+      const lockedUser = await dbFindUserWithContactById(user.id, false, tx)
+      if (!lockedUser) {
+        throw new LogError('Error requesting the email change')
+      }
       if (email === lockedUser.emailContact.email.toLowerCase()) {
         throw new LogError('This is already the email address of this account')
       }
 
-      let row: DbUserContact
-
       const lastRequest = await dbFindLatestEventForAffectedUser(
         EventType.EMAIL_CHANGE_REQUEST,
         user.id,
-        manager,
+        tx,
       )
       if (lastRequest && !canEmailResend(lastRequest.createdAt)) {
         logger.warn('email change requested again inside the resend window')
@@ -314,7 +390,7 @@ export class EmailChangeResolver {
       // member without restoring those rows, so a member who was once deleted and recovered
       // hits it. Whether a soft-deleted row of one's own should be refused is a product
       // question - it is left as it has always been, but no longer described as fixed.
-      const existing = await dbFindUserContactByEmail(email, manager)
+      const existing = await dbFindUserContactByEmail(email, true, tx)
       if (existing && (existing.userId !== user.id || existing.deletedAt !== null)) {
         throw new LogError('Email address already in use')
       }
@@ -323,11 +399,15 @@ export class EmailChangeResolver {
       // Only one change at a time: a new request replaces whatever was pending - same
       // address (a fresh mail) or another one (a change of mind). Unless it IS the row we
       // are about to borrow, in which case releasing it first would only undo the work.
-      const previous = await dbFindPendingEmailChange(user.id, manager)
+      const previous = await dbFindUserContactByUserAndOptInType(
+        user.id,
+        OptInType.EMAIL_OPT_IN_CHANGE,
+        tx,
+      )
       if (previous && previous.id !== own?.id) {
-        await releasePending(previous, manager)
+        await releasePending(previous, tx)
       }
-
+      let row: UserContactSelect
       if (own?.emailChecked) {
         // A real take-back: the member's own PROVEN address, borrowed for the change. Fresh
         // codes and a fresh window are right on the FIRST ask - the address is theirs
@@ -345,9 +425,26 @@ export class EmailChangeResolver {
         // so asking again starts a new change - fresh codes, fresh window, fresh notice.
         // `previous` IS the change under way (the one row of the CHANGE type), so "this
         // very row is already it" is one identity check against the one source of truth.
-        const repeatInFlight =
-          previous?.id === own.id && isEmailVerificationCodeValid(issuedAt(own))
-        row = repeatInFlight ? own : await dbMarkUserContactPending(own, freshCodes(), manager)
+        // const repeatInFlight =
+        if (previous?.id === own.id && isEmailVerificationCodeValid(issuedAt(own))) {
+          row = own
+        } else {
+          await dbUserContactUpdate(
+            own.id,
+            {
+              emailOptInTypeId: OptInType.EMAIL_OPT_IN_CHANGE,
+              emailVerificationCode: random(64),
+              changeVetoCode: random(64),
+              updatedAt: new Date(),
+            },
+            tx,
+          )
+          const updatedUserContact = await dbFindUserContact(own.id, true, tx)
+          if (!updatedUserContact) {
+            throw new LogError(`missing user contact ${own.id} after updating it`)
+          }
+          row = updatedUserContact
+        }
       } else if (own) {
         // ⛔ The member's own change on this very address, still running - they are asking
         // again because the mail did not arrive. Writing the row would move `updatedAt`, and
@@ -358,9 +455,9 @@ export class EmailChangeResolver {
         // go out again - which also means the mail names the deadline the change really has.
         row = own
       } else {
-        const inserted = await dbInsertPendingEmailChange(
+        const inserted = await insertPendingEmailChange(
           { userId: user.id, email, ...freshCodes() },
-          manager,
+          tx,
         )
         if (!inserted.success) {
           // Lost a race for the same address - the same answer as if it had been taken before.
@@ -371,11 +468,14 @@ export class EmailChangeResolver {
 
       // Also the rate limit: the pending row can be cancelled and recreated, this cannot.
       // Written under the same lock it is read under.
-      await dbInsertEventInTransaction(manager, {
-        type: EventType.EMAIL_CHANGE_REQUEST,
-        affectedUserId: user.id,
-        actingUserId: user.id,
-      })
+      await dbInsertEvent(
+        {
+          type: EventType.EMAIL_CHANGE_REQUEST,
+          affectedUserId: user.id,
+          actingUserId: user.id,
+        },
+        tx,
+      )
       return { row, currentContact: lockedUser.emailContact }
     })
 
@@ -386,12 +486,17 @@ export class EmailChangeResolver {
       emailVerificationCodeValidUntil(issuedAt(pending)),
       user.language,
     )
+    if (!pending.emailVerificationCode || !pending.changeVetoCode) {
+      throw new LogError(
+        `Pending user contact ${pending.id} is missing at least on of emailVerificationCode or changeVetoCode`,
+      )
+    }
     await sendEmailChangeConfirmEmail({
       firstName: user.firstName,
       lastName: user.lastName,
       email: pending.email,
       language: user.language,
-      confirmLink: confirmLink(pending.emailVerificationCode),
+      confirmLink: confirmLink(pending.emailVerificationCode.toString()),
       validUntil,
     })
     // A veto goes only to a CONFIRMED address (EM-013). A never-confirmed address has
@@ -407,7 +512,7 @@ export class EmailChangeResolver {
         email: currentContact.email,
         language: user.language,
         newEmail: pending.email,
-        revokeLink: revokeLink(pending.changeVetoCode as string),
+        revokeLink: revokeLink(pending.changeVetoCode.toString()),
         validUntil,
       })
     }
@@ -434,15 +539,15 @@ export class EmailChangeResolver {
     // it back and leave the address held by a change that is already over. The refusal is
     // raised after the transaction has committed.
     const resent = await underMemberLock(user.id, async (manager) => {
-      const found = await dbFindPendingEmailChange(user.id, manager)
+      const found = await dbFindPendingEmailChangeLegacy(user.id, manager)
       if (!found) {
         return null
       }
       if (!isEmailVerificationCodeValid(issuedAt(found))) {
-        await releasePending(found, manager)
+        await releasePendingLegacy(found, manager)
         return null
       }
-      const lastRequest = await dbFindLatestEventForAffectedUser(
+      const lastRequest = await dbFindLatestEventForAffectedUserLegacy(
         EventType.EMAIL_CHANGE_REQUEST,
         user.id,
         manager,
@@ -565,7 +670,7 @@ export class EmailChangeResolver {
         return null
       }
       if (!isEmailVerificationCodeValid(issuedAt(pending))) {
-        await releasePending(pending, manager)
+        await releasePendingLegacy(pending, manager)
         logger.warn('code ran past its window')
         return null
       }
@@ -718,7 +823,7 @@ export class EmailChangeResolver {
       if (!stillValid) {
         logger.warn('the change this veto code belonged to had already run out')
       }
-      await releasePending(locked, manager)
+      await releasePendingLegacy(locked, manager)
       return stillValid
     }).catch((e) => {
       // Same reason as in `confirmEmailChange`: the right is inalienable, so the caller
@@ -744,11 +849,11 @@ export class EmailChangeResolver {
     // would write over a request the member made in the meantime - and the mail for that
     // request had already gone out.
     const dropped = await underMemberLock(user.id, async (manager) => {
-      const pending = await dbFindPendingEmailChange(user.id, manager)
+      const pending = await dbFindPendingEmailChangeLegacy(user.id, manager)
       if (!pending) {
         return false
       }
-      await releasePending(pending, manager)
+      await releasePendingLegacy(pending, manager)
       return true
     })
     if (dropped) {
@@ -764,9 +869,9 @@ export class EmailChangeResolver {
   @Authorized([RIGHTS.VIEW_USER_EMAIL_STATUS])
   @Query(() => AdminEmailStatus)
   async adminEmailStatus(@Arg('userId', () => Int) userId: number): Promise<AdminEmailStatus> {
-    const user: DbUser = await dbGetUserById(userId, false, true)
+    const user: DbUserLegacy = await dbGetUserById(userId, false, true)
     const oldest = await dbFindOldestUserContact(user.id)
-    const pending = await dbFindPendingEmailChange(user.id)
+    const pending = await dbFindPendingEmailChangeLegacy(user.id)
     return new AdminEmailStatus({
       gdtEmail: oldest?.email ?? user.emailContact.email,
       currentConfirmed: user.emailContact.emailChecked,

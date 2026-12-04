@@ -155,6 +155,22 @@ export async function dbFindUserContactWithUserByEmail(
   return rows[0]
 }
 
+export async function dbFindUserContactByEmail(
+  email: Email,
+  withDeleted = false,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<UserContactSelect | null> {
+  const rows = await tx
+    .select()
+    .from(userContactsTable)
+    .where(
+      withDeleted
+        ? eq(userContactsTable.email, email)
+        : and(eq(userContactsTable.email, email), isNull(userContactsTable.deletedAt)),
+    )
+  return rows[0]
+}
+
 export async function dbIsUserContactFieldExist<K extends keyof UserContactInsert>(
   field: K,
   value: UserContactInsert[K],
@@ -171,14 +187,36 @@ export async function dbIsUserContactFieldExist<K extends keyof UserContactInser
 }
 
 // Not a soft delete, really remove the user from db, without side effects, used in RegisterUser if something after creating user failed
-export async function dbRemoveUserContact(userContactId: number): Promise<number> {
+export async function dbRemoveUserContact(
+  userContactId: number,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<number> {
   if (userContactId) {
-    const rows = await drizzleDb()
-      .delete(userContactsTable)
-      .where(eq(userContactsTable.id, userContactId))
+    const rows = await tx.delete(userContactsTable).where(eq(userContactsTable.id, userContactId))
     return rows[0] ? rows[0].affectedRows : 0
   }
   return 0
+}
+
+/** The change this member has under way, if any. */
+export async function dbFindUserContactByUserAndOptInType(
+  userId: number,
+  type: OptInType,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<UserContactSelect | null> {
+  const rows = await tx
+    .select()
+    .from(userContactsTable)
+    .where(
+      and(
+        eq(userContactsTable.userId, userId),
+        eq(userContactsTable.emailOptInTypeId, OptInType.EMAIL_OPT_IN_CHANGE),
+      ),
+    )
+    .limit(1)
+  // The type alone says it: a settled row is put back to REGISTER when it is confirmed,
+  // so nothing but a change in flight carries CHANGE - fresh or taken back.
+  return rows[0] ?? null
 }
 
 /**
