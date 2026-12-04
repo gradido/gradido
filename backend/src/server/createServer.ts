@@ -6,15 +6,17 @@ import { getLogger, Logger } from 'log4js'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { openIdConnectRoutes } from '@/openIDConnect'
-import { gmsWebhookRoutes } from '@/webhook/gms'
-import { balanceRoutes } from './balance'
 import { context as serverContext } from './context'
 import { cors } from './cors'
 import { ApolloServerDef, createApolloServer } from './createApolloServer'
-import { projectBrandingBannerRoutes } from './projectBrandingBanner'
-import { redeemPreviewRoutes } from './redeemPreview'
-import { thankYouGreetingPictureRoutes } from './thankYouGreetingPicture'
-import { versionRoutes } from './version'
+import {
+  balanceRoutes,
+  gmsWebhookRoutes,
+  projectBrandingBannerRoutes,
+  redeemPreviewRoutes,
+  thankYouGreetingPictureRoutes,
+  versionRoutes,
+} from './routes'
 
 // TODO implement
 // import queryComplexity, { simpleEstimator, fieldConfigEstimator } from "graphql-query-complexity";

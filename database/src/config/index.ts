@@ -23,6 +23,8 @@ const database = {
   TYPEORM_LOGGING_RELATIVE_PATH:
     process.env.TYPEORM_LOGGING_RELATIVE_PATH ?? 'typeorm.database.log',
   TYPEORM_LOGGING_ACTIVE: process.env.TYPEORM_LOGGING_ACTIVE === 'true' || false,
+  // the repositories' reads in C++ (shared-native) instead of drizzle, where the addon has them
+  EXPERIMENTAL_NATIVE_DB: process.env.EXPERIMENTAL_NATIVE_DB === 'true',
 }
 const PRODUCTION = process.env.NODE_ENV === 'production' || false
 const nodeEnv = process.env.NODE_ENV || 'development'

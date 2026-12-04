@@ -107,7 +107,8 @@ export const SessionLogoutTimeout = defineComponent({
     })
 
     watch(remainingTime, (newTime) => {
-      if (newTime <= 0) {
+      // no session any more: a sign-out already under way cleared it, which is no second one
+      if (newTime <= 0 && store.tokenTime) {
         emit('logout', RAN_OUT)
       }
     })

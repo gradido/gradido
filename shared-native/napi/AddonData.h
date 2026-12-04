@@ -15,6 +15,7 @@ namespace gradido {
         Napi::FunctionReference ed25519KeyPair;
         Napi::FunctionReference x25519KeyPair;
         Napi::FunctionReference jwtSigner;
+        Napi::FunctionReference nativeDatabase;
         // the original Date.now function, captured when the addon loads and called by AuthContext
         // on every create, verify and renew; bun's setSystemTime moves its clock, a later
         // replacement of the global Date is not seen, jest's fake timers never are

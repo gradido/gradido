@@ -865,3 +865,56 @@ export class AuthContext {
    */
   renewUserToken(token: string): Result<{ subject: string; token: string }, JwtVerifyError>
 }
+
+/**
+ * MySQL/MariaDB over Trilogy and a statically linked LibreSSL, for database's native
+ * repositories (src/db, napi/Native*.cpp). Each libuv worker thread holds a connection of its
+ * own, opened at its first call and kept; a call on a connection the server closed meanwhile runs
+ * once more on a new one.
+ *
+ * False where the addon is built without Trilogy: on Windows (its socket layer is POSIX only) and
+ * on targets the pinned LibreSSL does not build for, such as 32 bit ARM (build.zig,
+ * trilogyBuilds). The three classes below are not exported there, and the repositories take
+ * their TypeScript path.
+ */
+export const hasNativeMysql: boolean
+
+export class NativeDatabase {
+  /**
+   * @param options.timeoutMs - how long connecting, and each wait for the server to send or take
+   *   bytes, may last before the call rejects with TRILOGY_TIMEOUT; 1 to 600000, default 10000
+   */
+  constructor(options: {
+    host: string
+    port: number
+    user: string
+    password: string
+    database: string
+    timeoutMs?: number
+  })
+  /** Asks the server, through a worker thread's connection: a check that the driver reaches it. */
+  serverVersion(): Promise<string>
+  /**
+   * Every later call rejects. The worker threads' connections go at their next call for another
+   * database, or when the server drops them after wait_timeout.
+   */
+  close(): void
+}
+
+/** The reads of database's NativeUserRepository; see UserRepository for what they answer. */
+export class NativeUserQueries {
+  constructor(db: NativeDatabase)
+  /** balance in gdd units (GradidoUnit's bigint), rounded to the cent; linkCount: the open links held back */
+  balanceAt(userId: number, timeMs: number): Promise<{ balance: bigint; linkCount: number }>
+  /** null where no member of this community has the gradido id */
+  roleByGradidoId(
+    gradidoId: string,
+  ): Promise<{ id: number; role: string | null; supportDuty: boolean } | null>
+}
+
+/** The reads of database's NativeProjectBrandingRepository. */
+export class NativeProjectBrandingQueries {
+  constructor(db: NativeDatabase)
+  /** the project's logo url, null where it has none, undefined for an alias no project has */
+  logoUrl(alias: string): Promise<string | null | undefined>
+}

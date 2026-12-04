@@ -1,45 +1,40 @@
-import { describe, expect, it, mock } from 'bun:test'
-import { bibiBloxberg } from 'database'
+import { describe, expect, it } from 'bun:test'
 import { CODE_VALID_DAYS_DURATION, Duration, GradidoUnit } from 'shared'
 import { calculateDecay } from 'shared-native'
-import { transactionLinksDecayed } from './transactionLinksDecayed'
+import { addDecayedLinks } from './transactionLink.logic'
 
 const startDate = new Date('2022-03-21T03:33:33Z')
 
-describe('transactionLinksDecayed', () => {
+describe('addDecayedLinks', () => {
   it('should calculate decayed amounts correctly', async () => {
     const transactionLinks = [
       {
-        email: bibiBloxberg.email!,
+        id: 1,
         amount: GradidoUnit.fromNumber(100.5),
-        memo: 'test',
         createdAt: Duration.days(10).addToDate(startDate),
         holdAvailableAmount: GradidoUnit.fromNumber(100.5).requiredBeforeDecay(
           Duration.days(CODE_VALID_DAYS_DURATION),
         ),
       },
       {
-        email: bibiBloxberg.email!,
+        id: 2,
         amount: GradidoUnit.fromNumber(17.21),
-        memo: 'test',
         createdAt: Duration.days(7).addToDate(startDate),
         holdAvailableAmount: GradidoUnit.fromNumber(17.21).requiredBeforeDecay(
           Duration.days(CODE_VALID_DAYS_DURATION),
         ),
       },
       {
-        email: bibiBloxberg.email!,
+        id: 3,
         amount: GradidoUnit.fromNumber(124.64),
-        memo: 'test',
         createdAt: Duration.days(3).addToDate(startDate),
         holdAvailableAmount: GradidoUnit.fromNumber(124.64).requiredBeforeDecay(
           Duration.days(CODE_VALID_DAYS_DURATION),
         ),
       },
       {
-        email: bibiBloxberg.email!,
+        id: 4,
         amount: GradidoUnit.fromNumber(100),
-        memo: 'test',
         createdAt: Duration.days(1).addToDate(startDate),
         holdAvailableAmount: GradidoUnit.fromNumber(100).requiredBeforeDecay(
           Duration.days(CODE_VALID_DAYS_DURATION),
@@ -53,7 +48,7 @@ describe('transactionLinksDecayed', () => {
     const endDate = Duration.days(12).addToDate(startDate)
     const linkTime = Duration.days(CODE_VALID_DAYS_DURATION)
     for (const tx of transactionLinks) {
-      const duration = GradidoUnit.effectiveDecayDuration(tx.createdAt!, endDate)
+      const duration = GradidoUnit.effectiveDecayDuration(tx.createdAt, endDate)
       const gddAmount = GradidoUnit.fromNumber(tx.amount).gddCent
       const holdAvailableAmount = calculateDecay(gddAmount, BigInt(-linkTime.seconds))
       const decayed = calculateDecay(holdAvailableAmount, BigInt(duration.seconds))
@@ -61,15 +56,12 @@ describe('transactionLinksDecayed', () => {
       sumAmount = sumAmount.add(GradidoUnit.fromNumber(tx.amount))
     }
 
-    mock.module('database', () => {
-      return {
-        transactionLinksPendingFromUserOrderByIdASCDrizzle: mock(
-          async (userId: number, count: number, lastId: number, date: Date) => transactionLinks,
-        ),
-      }
-    })
-
-    const result = await transactionLinksDecayed(0, endDate)
+    const result = {
+      sumHoldAvailableDecayedAmount: new GradidoUnit(0n),
+      sumAmount: new GradidoUnit(0n),
+      transactionLinkCount: 0,
+    }
+    addDecayedLinks(result, transactionLinks, endDate)
     expect(result.sumAmount.comparedTo(sumAmount)).toBe(0n)
     expect(result.sumHoldAvailableDecayedAmount.comparedTo(decayedSum)).toBe(0n)
     expect(result.transactionLinkCount).toBe(transactionLinks.length)

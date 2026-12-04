@@ -35,7 +35,7 @@ import {
 } from 'shared'
 
 import * as v from 'valibot'
-import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
+import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { DbLoginUser, DbUser } from '../data'
 import { AccountState, EventType } from '../enum'
 import { FirstCreationStatus } from '../enum/FirstCreationStatus'
@@ -336,24 +336,27 @@ export async function dbFindUserByGradidoId(
  */
 export async function dbFindUserRoleByGradidoId(
   gradidoId: string,
-  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+  tx?: DrizzleTransaction,
 ): Promise<{ id: number; role: string | null; supportDuty: boolean | null } | null> {
-  const [row] = await tx
-    .select({
-      id: usersTable.id,
-      role: userRolesTable.role,
-      supportDuty: userRolesTable.supportDuty,
-    })
-    .from(usersTable)
-    .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
-    .where(
-      and(
-        eq(usersTable.gradidoId, gradidoId),
-        eq(usersTable.foreign, false),
-        isNull(usersTable.deletedAt),
-      ),
-    )
-    .limit(1)
+  const [row] = await prepared((tx) => {
+    const gradidoId = sql.placeholder('gradidoId')
+    return tx
+      .select({
+        id: usersTable.id,
+        role: userRolesTable.role,
+        supportDuty: userRolesTable.supportDuty,
+      })
+      .from(usersTable)
+      .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+      .where(
+        and(
+          eq(usersTable.gradidoId, gradidoId),
+          eq(usersTable.foreign, false),
+          isNull(usersTable.deletedAt),
+        ),
+      )
+      .limit(1)
+  }, tx).execute({ gradidoId })
   return row ?? null
 }
 

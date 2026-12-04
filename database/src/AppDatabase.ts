@@ -4,20 +4,41 @@ import { drizzle, MySql2Database, MySql2Transaction } from 'drizzle-orm/mysql2'
 import Redis from 'ioredis'
 import { getLogger } from 'log4js'
 import { createPool, Pool } from 'mysql2/promise'
+import {
+  hasNativeMysql,
+  NativeDatabase,
+  NativeProjectBrandingQueries,
+  NativeUserQueries,
+} from 'shared-native'
 import { DataSource as DBDataSource, FileLogger } from 'typeorm'
 import { latestDbVersion } from '.'
 import { CONFIG } from './config'
 import { LOG4JS_BASE_CATEGORY_NAME } from './config/const'
 import { entities } from './entity'
 import { dbSelectLatestMigrationFileName } from './queries/migrations'
+import {
+  NativeProjectBrandingRepository,
+  NativeUserRepository,
+  ProjectBrandingRepository,
+  UserRepository,
+} from './repositories'
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.AppDatabase`)
 
 export class AppDatabase {
   private static instance: AppDatabase
   private dataSource: DBDataSource | undefined
-  private drizzleDataSource: MySql2Database | undefined
   private drizzlePool: Pool | undefined
+  // one per pool: drizzle() builds dialect and session anew on every call
+  private drizzle: MySql2Database | undefined
+  // the queries prepared on the pool, by the source text of the function that builds them;
+  // emptied with the pool
+  private preparedQueries = new Map<string, PreparedQuery>()
+  // set with the drizzle pool: EXPERIMENTAL_NATIVE_DB picks the native ones
+  private nativeDatabase: NativeDatabase | undefined
+  private repositories:
+    | { users: UserRepository; projectBrandings: ProjectBrandingRepository }
+    | undefined
   private redisClient: Redis | undefined
   // A connection which has subscribed to a channel may only send subscribe commands, so
   // pub/sub needs its own. One for all channels, the messages are dispatched per channel.
@@ -71,7 +92,48 @@ export class AppDatabase {
     }
     // The core pool, not the promise pool: drizzle 1.0 reads `client.config`, which the
     // promise pool of mysql2 does not have, and wraps a core pool into a promise pool itself.
-    return drizzle({ client: this.drizzlePool.pool })
+    this.drizzle ??= drizzle({ client: this.drizzlePool.pool })
+    return this.drizzle
+  }
+
+  /**
+   * The query `build` makes, built once per pool instead of on every call: Drizzle's builder and
+   * the SQL text it renders cost ~60 µs per call, more than the query itself on the server.
+   * `build` fills the parameters with `sql.placeholder(name)`, `execute({ name: value })` the
+   * values.
+   *
+   * The key is the source text of `build` (`build.toString()`), so it may be written inline:
+   * an inline lambda is a new object on every call, its text stays the same. Measured ~0.01 µs
+   * per call with bun, ~0.4 µs with node. Two rules follow:
+   * - every value goes in as a placeholder: anything else `build` reads (a variable of the
+   *   calling function) is baked in on the first call and kept
+   * - two builders with the same text are the same query: the same text naming other tables
+   *   (another import under the same name) would get the first one's
+   *
+   * Inside a transaction the query is built anew: a prepared query keeps the client it
+   * was prepared on (the pool), and every transaction has a connection of its own.
+   */
+  public getPreparedQuery<Q extends Preparable>(
+    build: (db: DrizzleTransaction | MySql2Database) => Q,
+    tx?: DrizzleTransaction,
+  ): ReturnType<Q['prepare']> {
+    if (tx) {
+      return build(tx).prepare() as ReturnType<Q['prepare']>
+    }
+    const key = build.toString()
+    let query = this.preparedQueries.get(key)
+    if (!query) {
+      query = build(this.getDrizzleDataSource()).prepare()
+      this.preparedQueries.set(key, query)
+    }
+    return query as ReturnType<Q['prepare']>
+  }
+
+  get repros() {
+    if (!this.repositories) {
+      throw new Error(`AppDatabase isn't initalized`)
+    }
+    return this.repositories
   }
 
   public getDefaultBatchSize(): number {
@@ -193,12 +255,41 @@ export class AppDatabase {
       })
       await this.checkDBVersion()
     }
+
+    if (!this.repositories) {
+      if (CONFIG.EXPERIMENTAL_NATIVE_DB && !hasNativeMysql) {
+        logger.warn('EXPERIMENTAL_NATIVE_DB: the native addon has no MySQL here, drizzle answers')
+      }
+      this.nativeDatabase =
+        CONFIG.EXPERIMENTAL_NATIVE_DB && hasNativeMysql
+          ? new NativeDatabase({
+              host: CONFIG.DB_HOST,
+              port: CONFIG.DB_PORT,
+              user: CONFIG.DB_USER,
+              password: CONFIG.DB_PASSWORD,
+              database: CONFIG.DB_DATABASE,
+            })
+          : undefined
+      this.repositories = this.nativeDatabase
+        ? {
+            users: new NativeUserRepository(new NativeUserQueries(this.nativeDatabase)),
+            projectBrandings: new NativeProjectBrandingRepository(
+              new NativeProjectBrandingQueries(this.nativeDatabase),
+            ),
+          }
+        : { users: new UserRepository(), projectBrandings: new ProjectBrandingRepository() }
+    }
   }
 
   public async destroy(): Promise<void> {
     await Promise.all([this.dataSource?.destroy(), this.drizzlePool?.end()])
     this.dataSource = undefined
     this.drizzlePool = undefined
+    this.drizzle = undefined
+    this.preparedQueries.clear()
+    this.nativeDatabase?.close()
+    this.nativeDatabase = undefined
+    this.repositories = undefined
     if (this.redisClient) {
       await this.redisClient.quit()
       this.redisClient = undefined
@@ -306,7 +397,16 @@ export class AppDatabase {
 
 export const getDataSource = () => AppDatabase.getInstance().getDataSource()
 export const drizzleDb = () => AppDatabase.getInstance().getDrizzleDataSource()
+export const prepared: AppDatabase['getPreparedQuery'] = (build, tx) =>
+  AppDatabase.getInstance().getPreparedQuery(build, tx)
 export type DrizzleTransaction = MySql2Transaction<EmptyRelations>
+
+// Repositories
+export const projectBrandingsRepro = () => AppDatabase.getInstance().repros.projectBrandings
+export const usersRepro = () => AppDatabase.getInstance().repros.users
+
+type PreparedQuery = { execute(placeholders?: Record<string, unknown>): Promise<unknown> }
+type Preparable = { prepare(): PreparedQuery }
 
 /**
  * What arrives over Redis: normally `{ sender, message }` as publish() sends it. Anything

@@ -9,6 +9,9 @@
 #include "image.h"
 #include "JwtSigner.h"
 #include "LedgerAnchor.h"
+#include "NativeDatabase.h"
+#include "NativeProjectBrandingQueries.h"
+#include "NativeUserQueries.h"
 #include "types.h"
 #include "utils.h"
 #include "X25519KeyPair.h"
@@ -63,6 +66,16 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     gradido::HomeCommunityNative::Init(env, exports);
     gradido::JwtSigner::Init(env, exports);
     gradido::AuthContext::Init(env, exports);
+    // Trilogy's socket layer is POSIX only: on Windows the classes are missing and the
+    // repositories in database take their TypeScript path
+#ifdef HAVE_TRILOGY
+    gradido::NativeDatabase::Init(env, exports);
+    gradido::NativeUserQueries::Init(env, exports);
+    gradido::NativeProjectBrandingQueries::Init(env, exports);
+    exports.Set("hasNativeMysql", Napi::Boolean::New(env, true));
+#else
+    exports.Set("hasNativeMysql", Napi::Boolean::New(env, false));
+#endif
 
     return exports;
 }
