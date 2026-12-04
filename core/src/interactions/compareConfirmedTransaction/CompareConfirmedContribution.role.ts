@@ -1,10 +1,6 @@
-import {
-  DltTransactionContribution,
-  dbUpdateBalanceAndDate,
-  TransactionTypeId,
-  transactionLinksDecayed,
-} from 'database'
+import { DltTransactionContribution, dbUpdateBalanceAndDate, TransactionTypeId } from 'database'
 import { CompareError, CompleteTransaction, TemporalGradidoUnit, VoidResult } from 'shared'
+import { transactionLinksDecayed } from '../../logic/transactionLink.logic'
 import { AbstractCompareConfirmedRole } from './AbstractCompareConfirmed.role'
 
 export class CompareConfirmedContributionRole extends AbstractCompareConfirmedRole {

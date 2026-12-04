@@ -1,8 +1,5 @@
-import {
-  TransactionLink as dbTransactionLink,
-  getLastTransaction,
-  transactionLinksDecayed,
-} from 'database'
+import { transactionLinksDecayed } from 'core'
+import { TransactionLink as dbTransactionLink, getLastTransaction } from 'database'
 import { Decay, GradidoUnit } from 'shared'
 import { validate, version } from 'uuid'
 
