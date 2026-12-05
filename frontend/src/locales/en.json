@@ -969,7 +969,7 @@
     "after": "Then open Gradido from the new icon and sign in there.",
     "close": "Close hint",
     "install": "Install",
-    "installIntro": "Install Gradido on this device. Then it opens from its own icon, like an app.",
+    "installIntro": "Install Gradido on this device. Then it opens from its own icon.",
     "intro": "Put Gradido on your Home Screen. Then it opens with one tap, like an app.",
     "share": "Tap the Share icon. If you don’t see it, tap “•••” first.",
     "title": "Gradido as an app"
