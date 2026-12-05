@@ -968,7 +968,9 @@
     "add": "Scrol een stukje omlaag naar ‘Zet op beginscherm’, tik daar op ‘+’ en dan op ‘Voeg toe’.",
     "after": "Open Gradido daarna via het nieuwe symbool en log daar in.",
     "close": "Tip sluiten",
-    "intro": "Zet Gradido op je beginscherm. Dan open je het met één tik, als een app.",
+    "install": "Installeren",
+    "installIntro": "Installeer Gradido op dit apparaat. Dan open je het via een eigen symbool.",
+    "intro": "Zet Gradido op je beginscherm. Dan open je het met één tik.",
     "share": "Tik op het deelsymbool. Zie je het niet, tik dan eerst op ‘•••’.",
     "title": "Gradido als app"
   },

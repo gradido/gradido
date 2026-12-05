@@ -968,7 +968,9 @@
     "add": "“Ana Ekrana Ekle”ye kadar biraz aşağı kaydır, oradaki “+” simgesine ve ardından “Ekle”ye dokun.",
     "after": "Sonra Gradido’yu yeni simgeden aç ve orada giriş yap.",
     "close": "İpucunu kapat",
-    "intro": "Gradido’yu ana ekranına ekle. Böylece bir dokunuşla, bir uygulama gibi açılır.",
+    "install": "Yükle",
+    "installIntro": "Gradido’yu bu cihaza yükle. Böylece kendi simgesinden açılır.",
+    "intro": "Gradido’yu ana ekranına ekle. Böylece bir dokunuşla açılır.",
     "share": "Paylaş simgesine dokun. Göremiyorsan önce “•••” düğmesine dokun.",
     "title": "Uygulama olarak Gradido"
   },

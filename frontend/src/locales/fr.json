@@ -968,7 +968,9 @@
     "add": "Fais défiler un peu vers le bas jusqu’à « Sur l’écran d’accueil », touche le « + » sur cette ligne, puis « Ajouter ».",
     "after": "Ouvre ensuite Gradido avec la nouvelle icône et connecte-toi là.",
     "close": "Fermer l’indication",
-    "intro": "Place Gradido sur ton écran d’accueil. Il s’ouvre alors d’un geste, comme une app.",
+    "install": "Installer",
+    "installIntro": "Installe Gradido sur cet appareil. Il s’ouvre alors depuis sa propre icône.",
+    "intro": "Place Gradido sur ton écran d’accueil. Il s’ouvre alors d’un geste.",
     "share": "Touche l’icône de partage. Si tu ne la vois pas, touche d’abord « ••• ».",
     "title": "Gradido comme app"
   },
