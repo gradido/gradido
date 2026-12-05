@@ -2,9 +2,10 @@
 
 /**
  * The browser's offer to install the wallet as an app (Bernd, 05.12.2026): Chrome and Edge on
- * Android and on the desk announce it with `beforeinstallprompt` once the page qualifies, and the
- * button under the sign-in form (components/Auth/HomeScreenHint.tsx) hands it on. Safari and
- * Firefox announce nothing; the iPhone gets its written way instead (utils/homeScreenHint.js).
+ * Android and on the desk announce it with `beforeinstallprompt` once the page qualifies, and a
+ * button hands it on: under the sign-in form, on the overview and in the settings
+ * (components/Auth/HomeScreenHint.tsx). Safari and Firefox announce nothing; the iPhone gets its
+ * written way instead (utils/homeScreenHint.js).
  *
  * The announcement comes once per page load, whenever the browser decides, often before the
  * sign-in page is drawn: it is caught when the wallet starts, and kept here until it is used.

@@ -9,7 +9,9 @@
  *
  * Shown where Safari or another browser of iOS shows the page in a tab, never in the app of the
  * home screen itself. Closed once, it stays closed on this device: the home screen is a matter of
- * the device, not of a member, and nobody is signed in on the page it stands on.
+ * the device, not of a member, and nobody is signed in on the page it stands on. The overview
+ * shows the same hint and keeps the same entry; the settings show the way whether closed or not
+ * (components/Auth/HomeScreenHint.tsx).
  */
 
 /** The device's entry that the hint was closed, read by both wallets: `closed`, or nothing. */
