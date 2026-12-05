@@ -968,6 +968,8 @@
     "add": "Desloca a lista um pouco para baixo até «Adicionar ao ecrã principal», toca aí no «+» e depois em «Adicionar».",
     "after": "Depois abre o Gradido pelo novo ícone e inicia sessão lá.",
     "close": "Fechar aviso",
+    "install": "Instalar",
+    "installIntro": "Instala o Gradido neste dispositivo. Assim abre-se a partir do seu próprio ícone, como uma app.",
     "intro": "Põe o Gradido no teu ecrã principal. Assim abre-se com um toque, como uma app.",
     "share": "Toca no ícone de partilha. Se não o vires, toca primeiro em «•••».",
     "title": "Gradido como app"

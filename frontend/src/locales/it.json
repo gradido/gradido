@@ -968,6 +968,8 @@
     "add": "Scorri un po’ verso il basso fino ad «Aggiungi alla schermata Home», lì tocca il «+» e poi «Aggiungi».",
     "after": "Poi apri Gradido dalla nuova icona e accedi lì.",
     "close": "Chiudi il suggerimento",
+    "install": "Installa",
+    "installIntro": "Installa Gradido su questo dispositivo. Così si apre dalla sua icona, come un’app.",
     "intro": "Metti Gradido nella tua schermata Home. Così si apre con un tocco, come un’app.",
     "share": "Tocca l’icona di condivisione. Se non la vedi, tocca prima «•••».",
     "title": "Gradido come app"

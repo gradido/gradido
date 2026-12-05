@@ -20,7 +20,16 @@ describe('the hint on the home screen', () => {
 
   it.each(languages)('has all its sentences in %s', (file) => {
     const hint = hintIn(file)
-    for (const key of ['title', 'intro', 'share', 'add', 'after', 'close']) {
+    for (const key of [
+      'title',
+      'intro',
+      'share',
+      'add',
+      'after',
+      'close',
+      'installIntro',
+      'install',
+    ]) {
       expect(hint?.[key], key).toBeTruthy()
     }
   })

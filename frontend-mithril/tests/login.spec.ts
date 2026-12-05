@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import type { Page } from '@playwright/test'
 import { devices } from '@playwright/test'
 import { BIBI, BOB, tokenOf } from '../test/member'
 import { expect, Failure, test } from './fixtures/graphql'
@@ -18,7 +19,7 @@ test('offers the sign-in, and takes nothing before something is entered', async 
 
   await expect(page.getByTestId('forgot-password-link')).toBeVisible()
   await expect(page.locator('form button[type="submit"]')).toBeDisabled()
-  // on a desk and on Android: the browser offers the app itself
+  // on a desk and on Android: nothing until the browser offers to install (see below)
   await expect(page.getByTestId('home-screen-hint')).toHaveCount(0)
   await samePicture(page, info, 'login')
 })
@@ -260,5 +261,70 @@ test.describe('on an iPhone, in a tab', () => {
     await page.goto('login')
     await expect(page.locator('#email-input-field')).toBeVisible()
     await expect(page.getByTestId('home-screen-hint')).toHaveCount(0)
+  })
+})
+
+/** What Chrome announces once the page qualifies; its one dialog counts itself in the page. */
+const announceInstall = () => {
+  const counted = window as unknown as { installDialogs?: number }
+  window.dispatchEvent(
+    Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: () => {
+        counted.installDialogs = (counted.installDialogs ?? 0) + 1
+      },
+    }),
+  )
+}
+const installDialogs = (page: Page) =>
+  page.evaluate(() => (window as unknown as { installDialogs?: number }).installDialogs ?? 0)
+
+// Chrome and Edge announce that the wallet can be installed, on the desk and on Android: the wallet
+// offers it with its own button where the iPhone gets its way (Bernd, 05.12.2026).
+test.describe('where the browser offers to install the app', () => {
+  test('offers it under the form until its dialog is opened', async ({
+    page,
+    graphql: _backend,
+  }, info) => {
+    await page.goto('login')
+    await expect(page.locator('#email-input-field')).toBeVisible()
+    const hint = page.getByTestId('home-screen-hint')
+    await expect(hint).toHaveCount(0)
+    // after the page is drawn, as Chrome may announce it
+    await page.evaluate(announceInstall)
+    await expect(hint).toContainText(text('homeScreen.title'))
+    await expect(hint).toContainText(text('homeScreen.installIntro'))
+    await samePicture(page, info, 'login-install-offer')
+
+    await hint.getByRole('button', { name: text('homeScreen.install') }).click()
+    expect(await installDialogs(page)).toBe(1)
+    // the offer holds for one dialog only
+    await expect(hint).toHaveCount(0)
+  })
+
+  test('offers it where the browser announced it before the page was drawn', async ({
+    page,
+    graphql: _backend,
+  }) => {
+    await page.addInitScript(`document.addEventListener('DOMContentLoaded', ${announceInstall})`)
+    await page.goto('login')
+    await expect(
+      page
+        .getByTestId('home-screen-hint')
+        .getByRole('button', { name: text('homeScreen.install') }),
+    ).toBeVisible()
+  })
+
+  test('stays closed on the device, offered or not', async ({ page, graphql: _backend }) => {
+    await page.goto('login')
+    await page.evaluate(announceInstall)
+    const hint = page.getByTestId('home-screen-hint')
+    await hint.getByRole('button', { name: text('homeScreen.close') }).click()
+    await expect(hint).toHaveCount(0)
+    expect(await installDialogs(page)).toBe(0)
+
+    await page.reload()
+    await expect(page.locator('#email-input-field')).toBeVisible()
+    await page.evaluate(announceInstall)
+    await expect(hint).toHaveCount(0)
   })
 })
