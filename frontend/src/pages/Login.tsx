@@ -160,7 +160,9 @@ export const Login = defineComponent({
                 </BCol>
               </BRow>
               <BRow>
-                <BCol class='d-flex justify-content-between flex-wrap gap-2 mb-4 mb-lg-0'>
+                {/* On the desk the box stands right above the button: as much room to it as from
+                    the button to the line below (mt-3), on the phone as before (Bernd, 05.12.2026) */}
+                <BCol class='d-flex justify-content-between flex-wrap gap-2 mb-4 mb-lg-3'>
                   <BFormCheckbox
                     id='keepSignedIn'
                     modelValue={keepSignedIn.value}
