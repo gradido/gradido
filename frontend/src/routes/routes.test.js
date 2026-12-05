@@ -183,6 +183,20 @@ describe('the right-hand column is a property of the route', () => {
   })
 })
 
+// "Angemeldet bleiben": the guard that asks for the password before the settings after the hour
+// reads this flag (guards.js), so every settings page carries it, and nothing else does.
+describe('the settings are one flag on the route', () => {
+  it('stands on every settings page and on no other', async () => {
+    const routes = await loadRoutes(true)
+    const settings = routes.filter((route) => route.path.startsWith('/settings') && !route.redirect)
+    expect(settings.length).toBeGreaterThan(5)
+    expect(settings.filter((route) => !route.meta?.settingsChrome)).toEqual([])
+    expect(
+      routes.filter((route) => route.meta?.settingsChrome && !route.path.startsWith('/settings')),
+    ).toEqual([])
+  })
+})
+
 describe('routes', () => {
   describe('with MATCHING_ACTIVE on', () => {
     it('registers all three matching routes', async () => {

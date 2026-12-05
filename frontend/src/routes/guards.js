@@ -12,6 +12,7 @@ import {
 import { safeWalletPath } from '../utils/safeWalletPath'
 import { takeHandedOverToken } from '../utils/authToken'
 import { readLiteToken } from '../utils/liteToken'
+import { confirmPassword } from '../composables/usePasswordConfirmation'
 import CONFIG from '../config'
 
 /**
@@ -246,6 +247,25 @@ const addNavigationGuards = (router, store, apollo) => {
     } else {
       next()
     }
+  })
+
+  // "Angemeldet bleiben": after the hour every page of the settings asks for the password first
+  // (Bernd, 05.12.2026: "insgesamt einheitlicher und übersichtlicher"). One rule instead of a
+  // page that asks here and a line that stays empty there -- and name, visibility on the map and
+  // the like are not for whoever holds the device. The password brings the session of the hour
+  // back, so the settings stay open for that hour without another question. What lies outside
+  // them stays on the long-lived sign-in: the eye over the balance, the language switch.
+  //
+  // Refused, the member stays where they were. Where there is no "where" -- the wallet starts on
+  // the page, by a link out of a mail (the receipt's `?block=`) -- it goes on to the overview,
+  // since a navigation refused at the start leaves an empty page.
+  //
+  // The window is the app's own (App.tsx), outside the pages, so it opens before any page is
+  // shown. Read off the route record's flag, which every settings page carries (routes.js).
+  router.beforeEach(async (to, from, next) => {
+    if (!to.meta.settingsChrome || hourRuns(store) || !sessionRuns(store)) return next()
+    if (await confirmPassword()) return next()
+    return next(from === START_LOCATION ? { path: '/overview' } : false)
   })
 
   // ES-021: a project account does not create, so the whole creation area is gone for it --
