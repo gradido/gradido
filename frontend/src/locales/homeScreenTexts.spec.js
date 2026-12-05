@@ -30,4 +30,28 @@ describe('the hint on the home screen', () => {
   it.each(languages)('names the button of three dots of the newer Safari in %s', (file) => {
     expect(hintIn(file).share).toContain('•••')
   })
+
+  // "Zum Home-Bildschirm" stands further down in the share sheet, behind a plus; the step names
+  // the plus, the one mark that is the same in every language.
+  it.each(languages)('names the plus of the share sheet in %s', (file) => {
+    expect(hintIn(file).add).toContain('+')
+  })
+
+  // After the plus, Safari asks once more; the icon is only on the home screen after its button
+  // (Apple's guide for iOS 26: "Tippe auf „Hinzufügen“."), named as Safari names it in each language.
+  const confirm = {
+    'de.json': 'Hinzufügen',
+    'el.json': 'Προσθήκη»',
+    'en.json': 'Add”',
+    'es.json': 'Añadir»',
+    'fr.json': 'Ajouter',
+    'it.json': 'Aggiungi»',
+    'nl.json': 'Voeg toe',
+    'pt.json': 'Adicionar»',
+    'ru.json': 'Добавить',
+    'tr.json': 'Ekle”ye dokun',
+  }
+  it.each(languages)('ends with the button that confirms in %s', (file) => {
+    expect(hintIn(file).add).toContain(confirm[file])
+  })
 })
