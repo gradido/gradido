@@ -14,6 +14,7 @@ import { computed, defineComponent, ref, withModifiers } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type RouteLocationRaw, RouterLink, useRoute, useRouter } from 'vue-router'
 import { AuthTriads } from '@/components/Auth/AuthTriads'
+import { HomeScreenHint } from '@/components/Auth/HomeScreenHint'
 import { InputEmail } from '@/components/Inputs/InputEmail'
 import { InputPassword } from '@/components/Inputs/InputPassword'
 import { Message } from '@/components/Message/Message'
@@ -204,6 +205,8 @@ export const Login = defineComponent({
                 </BCol>
               </BRow>
             </form>
+            {/* on an iPhone or iPad in a tab: the way onto the home screen (Bernd, 05.12.2026) */}
+            <HomeScreenHint />
           </BContainer>
         ) : (
           <BContainer>

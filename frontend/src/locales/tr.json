@@ -964,6 +964,14 @@
   "gradidoid-copied-to-clipboard": "Gradido ID panoya kopyalandı.",
   "gradidoid-not-copied": "Cihazın kopyalamaya izin vermiyor. Lütfen adresi seçip elle kopyala.",
   "h": "sa",
+  "homeScreen": {
+    "add": "“Ana Ekrana Ekle”yi, ardından “Ekle”yi seç.",
+    "after": "Sonra Gradido’yu yeni simgeden aç ve orada giriş yap.",
+    "close": "İpucunu kapat",
+    "intro": "Gradido’yu ana ekranına ekle. Böylece bir dokunuşla, bir uygulama gibi açılır.",
+    "share": "“Paylaş”a dokun. Göremiyorsan önce “•••”a dokun.",
+    "title": "Uygulama olarak Gradido"
+  },
   "info": "Bilgi",
   "keptPicture": {
     "both": "{name} için iki resmi de göster",

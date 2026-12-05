@@ -964,6 +964,14 @@
   "gradidoid-copied-to-clipboard": "L'ID Gradido è stato copiato negli appunti.",
   "gradidoid-not-copied": "Il tuo dispositivo non consente di copiare. Seleziona l'indirizzo e copialo a mano.",
   "h": "h",
+  "homeScreen": {
+    "add": "Scegli «Aggiungi alla schermata Home», poi «Aggiungi».",
+    "after": "Poi apri Gradido dalla nuova icona e accedi lì.",
+    "close": "Chiudi il suggerimento",
+    "intro": "Metti Gradido nella tua schermata Home. Così si apre con un tocco, come un’app.",
+    "share": "Tocca «Condividi». Se non lo vedi, tocca prima «•••».",
+    "title": "Gradido come app"
+  },
   "info": "Informazione",
   "keptPicture": {
     "both": "Mostra entrambe le immagini di {name}",

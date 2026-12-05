@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { devices } from '@playwright/test'
 import { BIBI, BOB, tokenOf } from '../test/member'
 import { expect, Failure, test } from './fixtures/graphql'
 import { samePicture } from './fixtures/picture'
@@ -17,6 +18,8 @@ test('offers the sign-in, and takes nothing before something is entered', async 
 
   await expect(page.getByTestId('forgot-password-link')).toBeVisible()
   await expect(page.locator('form button[type="submit"]')).toBeDisabled()
+  // on a desk and on Android: the browser offers the app itself
+  await expect(page.getByTestId('home-screen-hint')).toHaveCount(0)
   await samePicture(page, info, 'login')
 })
 
@@ -196,4 +199,43 @@ test('leads to the forgotten password and to the registration', async ({
     .getByRole('link', { name: text('signup') })
     .click()
   await expect(page).toHaveURL(/\/register$/)
+})
+
+// Safari has no button for the home screen, unlike Chrome: the way is shown under the form
+// (Bernd, 05.12.2026), in every project with the name of an iPhone.
+test.describe('on an iPhone, in a tab', () => {
+  test.use({ userAgent: devices['iPhone 15'].userAgent })
+
+  test('shows the way onto the home screen until it is closed on the device', async ({
+    page,
+    graphql: _backend,
+  }, info) => {
+    await page.goto('login')
+    const hint = page.getByTestId('home-screen-hint')
+    await expect(hint).toContainText(text('homeScreen.title'))
+    await expect(hint).toContainText(text('homeScreen.share'))
+    await expect(hint).toContainText(text('homeScreen.add'))
+    await expect(hint).toContainText(text('homeScreen.after'))
+    await samePicture(page, info, 'login-home-screen-hint')
+
+    await hint.getByRole('button', { name: text('homeScreen.close') }).click()
+    await expect(hint).toHaveCount(0)
+    // the sign-in stays as it was
+    await expect(page.locator('#email-input-field')).toBeVisible()
+    await page.reload()
+    await expect(page.locator('#email-input-field')).toBeVisible()
+    await expect(hint).toHaveCount(0)
+  })
+
+  test('shows nothing in the app of the home screen itself', async ({
+    page,
+    graphql: _backend,
+  }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'standalone', { value: true })
+    })
+    await page.goto('login')
+    await expect(page.locator('#email-input-field')).toBeVisible()
+    await expect(page.getByTestId('home-screen-hint')).toHaveCount(0)
+  })
 })

@@ -1,0 +1,44 @@
+// AI-GENERATED — not an architecture reference
+import { homeScreenHintWanted } from '@frontend/utils/homeScreenHint'
+import m from 'mithril'
+import { icon } from '@/components/ui/icon'
+import { t } from '@/i18n'
+import { homeScreenHintClosed } from '@/store/homeScreenHint'
+import boxArrowUp from '~icons/bi/box-arrow-up'
+import plusSquare from '~icons/bi/plus-square'
+
+// the icons are those Safari shows, as near as the wallet's set has them
+const step = (picture: string, words: string) =>
+  m(
+    'li.d-flex.align-items-start.gap-2.mb-2',
+    icon(picture, { width: '1.5em', height: '1.5em', class: 'flex-shrink-0' }),
+    m('span', words),
+  )
+
+/**
+ * How the wallet goes onto the home screen of an iPhone or iPad, under the sign-in form of a tab
+ * (utils/homeScreenHint.js of the old wallet). The old wallet draws the same, class for class
+ * (components/Auth/HomeScreenHint.tsx); tests/login.spec.ts holds both to one picture.
+ */
+export const HomeScreenHint: m.Component = {
+  view: () =>
+    homeScreenHintWanted() && homeScreenHintClosed.state !== 'closed'
+      ? m(
+          'aside.position-relative.border.rounded-3.p-3.pe-5.mt-4',
+          { 'data-test': 'home-screen-hint', 'aria-label': t('homeScreen.title') },
+          m('button.btn-close.position-absolute.top-0.end-0.m-3', {
+            type: 'button',
+            'aria-label': t('homeScreen.close'),
+            onclick: () => homeScreenHintClosed.set('closed'),
+          }),
+          m('p.fw-bold.mb-1', t('homeScreen.title')),
+          m('p.mb-3', t('homeScreen.intro')),
+          m(
+            'ol.list-unstyled.mb-2',
+            step(boxArrowUp, t('homeScreen.share')),
+            step(plusSquare, t('homeScreen.add')),
+          ),
+          m('p.mb-0', t('homeScreen.after')),
+        )
+      : null,
+}

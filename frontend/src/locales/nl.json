@@ -964,6 +964,14 @@
   "gradidoid-copied-to-clipboard": "Gradido ID gekopieerd naar klembord.",
   "gradidoid-not-copied": "Je apparaat staat kopiëren niet toe. Selecteer het adres en kopieer het met de hand.",
   "h": "h",
+  "homeScreen": {
+    "add": "Kies ‘Zet op beginscherm’ en dan ‘Voeg toe’.",
+    "after": "Open Gradido daarna via het nieuwe symbool en log daar in.",
+    "close": "Tip sluiten",
+    "intro": "Zet Gradido op je beginscherm. Dan open je het met één tik, als een app.",
+    "share": "Tik op ‘Deel’. Zie je het niet, tik dan eerst op ‘•••’.",
+    "title": "Gradido als app"
+  },
   "info": "Informatie",
   "keptPicture": {
     "both": "Beide foto's van {name} tonen",

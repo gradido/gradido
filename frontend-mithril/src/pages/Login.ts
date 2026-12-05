@@ -6,6 +6,7 @@ import { emailField } from '@/components/form/emailField'
 import { Form } from '@/components/form/Form'
 import { PasswordField } from '@/components/form/PasswordField'
 import { AuthTriads } from '@/components/layout/auth/AuthTriads'
+import { HomeScreenHint } from '@/components/layout/auth/HomeScreenHint'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
@@ -185,6 +186,8 @@ export class Login implements m.ClassComponent<LoginAttrs> {
           '.row',
           m('.col.mt-1.auth-navbar', m(m.route.Link, authWay('/register', attrs), t('signup'))),
         ),
+        // on an iPhone or iPad in a tab: the way onto the home screen (Bernd, 05.12.2026)
+        m(HomeScreenHint),
       ),
     )
   }
