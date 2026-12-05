@@ -964,6 +964,14 @@
   "gradidoid-copied-to-clipboard": "O ID Gradido foi copiado para a área de transferência.",
   "gradidoid-not-copied": "O teu dispositivo não permite copiar. Seleciona o endereço e copia-o à mão.",
   "h": "h",
+  "homeScreen": {
+    "add": "Escolhe «Adicionar ao ecrã principal» e depois «Adicionar».",
+    "after": "Depois abre o Gradido pelo novo ícone e inicia sessão lá.",
+    "close": "Fechar aviso",
+    "intro": "Põe o Gradido no teu ecrã principal. Assim abre-se com um toque, como uma app.",
+    "share": "Toca em «Partilhar». Se não o vires, toca primeiro em «•••».",
+    "title": "Gradido como app"
+  },
   "info": "Informação",
   "keptPicture": {
     "both": "Mostrar as duas imagens de {name}",
