@@ -227,6 +227,29 @@ test.describe('on an iPhone, in a tab', () => {
     await expect(hint).toHaveCount(0)
   })
 
+  test('closes for this page where the device cannot keep it', async ({
+    page,
+    graphql: _backend,
+  }) => {
+    // storage over its quota, for the hint's entry only
+    await page.addInitScript(() => {
+      const setItem = Storage.prototype.setItem
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (key === 'gradido-home-screen-hint-closed') {
+          throw new DOMException('over quota', 'QuotaExceededError')
+        }
+        setItem.call(this, key, value)
+      }
+    })
+    await page.goto('login')
+    const hint = page.getByTestId('home-screen-hint')
+    await hint.getByRole('button', { name: text('homeScreen.close') }).click()
+    await expect(hint).toHaveCount(0)
+    // nothing was kept: back at the next visit
+    await page.reload()
+    await expect(hint).toBeVisible()
+  })
+
   test('shows nothing in the app of the home screen itself', async ({
     page,
     graphql: _backend,

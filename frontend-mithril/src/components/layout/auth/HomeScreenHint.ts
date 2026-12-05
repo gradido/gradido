@@ -20,16 +20,23 @@ const step = (picture: string, words: string) =>
  * (utils/homeScreenHint.js of the old wallet). The old wallet draws the same, class for class
  * (components/Auth/HomeScreenHint.tsx); tests/login.spec.ts holds both to one picture.
  */
-export const HomeScreenHint: m.Component = {
-  view: () =>
-    homeScreenHintWanted() && homeScreenHintClosed.state !== 'closed'
+export class HomeScreenHint implements m.ClassComponent {
+  // closed on this page even where the device cannot keep it (storage over its quota), as in the
+  // old wallet
+  #closed = false
+
+  view() {
+    return !this.#closed && homeScreenHintWanted() && homeScreenHintClosed.state !== 'closed'
       ? m(
           'aside.position-relative.border.rounded-3.p-3.pe-5.mt-4',
           { 'data-test': 'home-screen-hint', 'aria-label': t('homeScreen.title') },
           m('button.btn-close.position-absolute.top-0.end-0.m-3', {
             type: 'button',
             'aria-label': t('homeScreen.close'),
-            onclick: () => homeScreenHintClosed.set('closed'),
+            onclick: () => {
+              this.#closed = true
+              homeScreenHintClosed.set('closed')
+            },
           }),
           m('p.fw-bold.mb-1', t('homeScreen.title')),
           m('p.mb-3', t('homeScreen.intro')),
@@ -40,5 +47,6 @@ export const HomeScreenHint: m.Component = {
           ),
           m('p.mb-0', t('homeScreen.after')),
         )
-      : null,
+      : null
+  }
 }
