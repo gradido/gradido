@@ -965,7 +965,7 @@
   "gradidoid-not-copied": "Cihazın kopyalamaya izin vermiyor. Lütfen adresi seçip elle kopyala.",
   "h": "sa",
   "homeScreen": {
-    "add": "“Ana Ekrana Ekle”ye kadar biraz aşağı kaydır ve oradaki “+” simgesine dokun.",
+    "add": "“Ana Ekrana Ekle”ye kadar biraz aşağı kaydır, oradaki “+” simgesine ve ardından “Ekle”ye dokun.",
     "after": "Sonra Gradido’yu yeni simgeden aç ve orada giriş yap.",
     "close": "İpucunu kapat",
     "intro": "Gradido’yu ana ekranına ekle. Böylece bir dokunuşla, bir uygulama gibi açılır.",
