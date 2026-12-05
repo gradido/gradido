@@ -12,7 +12,13 @@ import { gql } from 'graphql-tag'
 import { getLogger as originalGetLogger } from 'log4js'
 import { PASSWORD_CONFIRMATION_REQUIRED } from '@/auth/LiteSession'
 import { userFactory } from '@/seeds/factory/user'
-import { login, sendCoins, updateUserInfos } from '@/seeds/graphql/mutations'
+import {
+  login,
+  removeUserAvatar,
+  sendCoins,
+  setUserAvatar,
+  updateUserInfos,
+} from '@/seeds/graphql/mutations'
 import { verifyLogin } from '@/seeds/graphql/queries'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { peterLustig } from '@/seeds/users/peter-lustig'
@@ -125,6 +131,25 @@ describe('startLiteSession', () => {
       mutation: updateUserInfos,
       variables: { password: PASSWORD, passwordNew: 'Bb12345_' },
     })
+    expect(errors).toEqual(ASKS_FOR_PASSWORD)
+  })
+
+  // Another face could deceive the member's contacts (Bernd, 05.12.2026). The pictures need not
+  // be pictures: the right is asked before the resolver reads them.
+  it('asks for the password before a new picture of the member is set', async () => {
+    await signIn()
+    setToken(await newLiteSession())
+    const { errors } = await mutate({
+      mutation: setUserAvatar,
+      variables: { avatarSmall: 'small', avatarFull: 'full' },
+    })
+    expect(errors).toEqual(ASKS_FOR_PASSWORD)
+  })
+
+  it('asks for the password before the picture is taken away', async () => {
+    await signIn()
+    setToken(await newLiteSession())
+    const { errors } = await mutate({ mutation: removeUserAvatar })
     expect(errors).toEqual(ASKS_FOR_PASSWORD)
   })
 })

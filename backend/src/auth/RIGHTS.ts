@@ -178,6 +178,10 @@ export enum RIGHTS {
   // "Angemeldet bleiben" (Bernd 04.12.2026): the long-lived sign-in of the device the member signs
   // in on (LiteSession.ts). Not on LITE_RIGHTS: only a sign-in with the password starts one.
   START_LITE_SESSION = 'START_LITE_SESSION',
+  // Setting or removing one's own picture (setUserAvatar, removeUserAvatar). A right of its own,
+  // apart from UPDATE_USER_INFOS, so that the long-lived sign-in can leave it to the password
+  // (Bernd 05.12.2026): whoever holds the device must not give the member another face.
+  MANAGE_OWN_AVATAR = 'MANAGE_OWN_AVATAR',
   // Moderator AI
   AI_SEND_MESSAGE = 'AI_SEND_MESSAGE',
   SET_USER_SALUTATION = 'SET_USER_SALUTATION',

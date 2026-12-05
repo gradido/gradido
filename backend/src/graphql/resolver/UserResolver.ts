@@ -1012,7 +1012,7 @@ export class UserResolver {
    * decoded and encoded again (acceptAvatarRenditions): what is stored was written by this
    * server from pixels alone. Once in an HTTP request, counted before any of that work is done.
    */
-  @Authorized([RIGHTS.UPDATE_USER_INFOS])
+  @Authorized([RIGHTS.MANAGE_OWN_AVATAR])
   @Mutation(() => Boolean)
   async setUserAvatar(
     @Arg('avatarSmall') avatarSmall: string,
@@ -1209,7 +1209,7 @@ export class UserResolver {
    * Removes the member's own profile picture. Removing one that is not there is not an
    * error worth raising — the member wanted it gone, and it is gone.
    */
-  @Authorized([RIGHTS.UPDATE_USER_INFOS])
+  @Authorized([RIGHTS.MANAGE_OWN_AVATAR])
   @Mutation(() => Boolean)
   async removeUserAvatar(@Ctx() context: Context): Promise<boolean> {
     const user = getUser(context)
