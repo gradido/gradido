@@ -30,4 +30,10 @@ describe('the hint on the home screen', () => {
   it.each(languages)('names the button of three dots of the newer Safari in %s', (file) => {
     expect(hintIn(file).share).toContain('•••')
   })
+
+  // "Zum Home-Bildschirm" stands further down in the share sheet, behind a plus; the step names
+  // the plus, the one mark that is the same in every language.
+  it.each(languages)('names the plus of the share sheet in %s', (file) => {
+    expect(hintIn(file).add).toContain('+')
+  })
 })

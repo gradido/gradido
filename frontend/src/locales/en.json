@@ -965,11 +965,11 @@
   "gradidoid-not-copied": "Your device does not allow copying. Please select the address and copy it by hand.",
   "h": "h",
   "homeScreen": {
-    "add": "Choose “Add to Home Screen”, then “Add”.",
+    "add": "Scroll down a little to “Add to Home Screen” and tap “+” there.",
     "after": "Then open Gradido from the new icon and sign in there.",
     "close": "Close hint",
     "intro": "Put Gradido on your Home Screen. Then it opens with one tap, like an app.",
-    "share": "Tap “Share”. If you don’t see it, tap “•••” first.",
+    "share": "Tap the Share icon. If you don’t see it, tap “•••” first.",
     "title": "Gradido as an app"
   },
   "info": "Information",
