@@ -256,16 +256,28 @@ const addNavigationGuards = (router, store, apollo) => {
   // back, so the settings stay open for that hour without another question. What lies outside
   // them stays on the long-lived sign-in: the eye over the balance, the language switch.
   //
-  // Refused, the member stays where they were. Where there is no "where" -- the wallet starts on
-  // the page, by a link out of a mail (the receipt's `?block=`) -- it goes on to the overview,
-  // since a navigation refused at the start leaves an empty page.
+  // Refused, the member stays where they were.
   //
-  // The window is the app's own (App.tsx), outside the pages, so it opens before any page is
-  // shown. Read off the route record's flag, which every settings page carries (routes.js).
+  // ⛔ Except where the wallet STARTS on the page -- a reload, a bookmark, a link out of a mail
+  // (the receipt's `?block=`), a start from the home screen: there it must not wait for the
+  // answer. The wallet mounts only once its first navigation is done (main.js), and the window
+  // with it (App.tsx), so a guard waiting here would wait forever on an empty page (coderabbit on
+  // #4356). The start goes on to the overview at once; the window opens once the wallet stands,
+  // and the page asked for follows the password, with its query. Refused, the overview stays.
+  //
+  // Read off the route record's flag, which every settings page carries (routes.js).
   router.beforeEach(async (to, from, next) => {
     if (!to.meta.settingsChrome || hourRuns(store) || !sessionRuns(store)) return next()
+    if (from === START_LOCATION) {
+      router.isReady().then(async () => {
+        if (await confirmPassword()) {
+          await router.push(to.fullPath)
+        }
+      })
+      return next({ path: '/overview' })
+    }
     if (await confirmPassword()) return next()
-    return next(from === START_LOCATION ? { path: '/overview' } : false)
+    return next(false)
   })
 
   // ES-021: a project account does not create, so the whole creation area is gone for it --
