@@ -970,7 +970,7 @@
     "close": "Fermer l’indication",
     "install": "Installer",
     "installIntro": "Installe Gradido sur cet appareil. Il s’ouvre alors depuis sa propre icône.",
-    "intro": "Place Gradido sur ton écran d’accueil. Il s’ouvre alors d’un geste, comme une app.",
+    "intro": "Place Gradido sur ton écran d’accueil. Il s’ouvre alors d’un geste.",
     "share": "Touche l’icône de partage. Si tu ne la vois pas, touche d’abord « ••• ».",
     "title": "Gradido comme app"
   },
