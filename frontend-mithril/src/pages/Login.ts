@@ -154,7 +154,9 @@ export class Login implements m.ClassComponent<LoginAttrs> {
             m(
               '.row',
               m(
-                '.col.d-flex.justify-content-between.flex-wrap.gap-2.mb-4.mb-lg-0',
+                // on the desk the box stands right above the button: as much room to it as from
+                // the button to the line below (mt-3), on the phone as before (Bernd, 05.12.2026)
+                '.col.d-flex.justify-content-between.flex-wrap.gap-2.mb-4.mb-lg-3',
                 m(
                   '.form-check',
                   m('input.form-check-input#keepSignedIn', {
