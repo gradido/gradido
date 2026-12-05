@@ -1,11 +1,17 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { hourTokenOf, keepSignedIn } from '@test/keptSignedIn'
 import addNavigationGuards from './guards'
-import { createMemoryHistory, createRouter, createWebHistory } from 'vue-router'
+import { START_LOCATION, createMemoryHistory, createRouter, createWebHistory } from 'vue-router'
+import { confirmPassword } from '../composables/usePasswordConfirmation'
+import { flushPromises } from '@vue/test-utils'
 import { verifyLogin } from '../graphql/queries'
 import { useEntryDraft } from '../composables/useEntryDraft'
 import { takeHeldChatText } from '../utils/chatReturn'
 import CONFIG from '../config'
+
+// The window "Bitte bestätige mit Deinem Passwort" (usePasswordConfirmation): what the member
+// answers, each case says.
+vi.mock('../composables/usePasswordConfirmation', () => ({ confirmPassword: vi.fn() }))
 
 vi.mock('../graphql/queries', () => ({
   verifyLogin: 'mocked-verify-login-query',
@@ -1371,5 +1377,185 @@ describe.each([['/project'], ['/event']])('the link at %s', (ADDRESS) => {
       expect(at()).toBe('/matching/entries')
       expect(history.location).toBe('/matching/entries')
     })
+  })
+})
+
+// "Angemeldet bleiben" (Bernd, 05.12.2026): after the hour every page of the settings asks for the
+// password first, and the password brings the hour back.
+describe('the settings after the hour', () => {
+  const ANNA = '0b2f6e11-2c3d-4e5f-8a9b-0c1d2e3f4a5b'
+  const settingsGuard = () =>
+    addedGuards.find((guard) => guard.toString().includes('settingsChrome'))
+  const settingsPage = {
+    path: '/settings/thank-you-card',
+    meta: { requiresAuth: true, settingsChrome: true },
+  }
+  const inside = { path: '/overview', meta: { requiresAuth: true } }
+
+  const afterTheHour = () => {
+    store.token = 'run-out'
+    store.tokenTime = 1
+    keepSignedIn(ANNA, 'lite_anna')
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    store.gradidoID = ANNA
+  })
+  afterEach(() => {
+    store.token = null
+    store.tokenTime = null
+    store.gradidoID = undefined
+    window.localStorage.clear()
+  })
+
+  it('opens the page without a question while the hour runs', async () => {
+    store.token = hourTokenOf(ANNA)
+    store.tokenTime = Date.now() / 1000 + 3600
+    const next = vi.fn()
+    await settingsGuard()(settingsPage, inside, next)
+    expect(confirmPassword).not.toHaveBeenCalled()
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  it('opens the page once the member has given the password', async () => {
+    afterTheHour()
+    vi.mocked(confirmPassword).mockResolvedValue(true)
+    const next = vi.fn()
+    await settingsGuard()(settingsPage, inside, next)
+    expect(confirmPassword).toHaveBeenCalledTimes(1)
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  it('stays where the member was when the window is closed', async () => {
+    afterTheHour()
+    vi.mocked(confirmPassword).mockResolvedValue(false)
+    const next = vi.fn()
+    await settingsGuard()(settingsPage, inside, next)
+    expect(next).toHaveBeenCalledWith(false)
+  })
+
+  describe('where the wallet starts on the page', () => {
+    // A link out of a mail, the receipt's `?block=`, a reload, a start from the home screen.
+    const asked = { ...settingsPage, fullPath: '/settings/thank-you-card?block=7' }
+    let answer
+    let push
+
+    beforeEach(() => {
+      afterTheHour()
+      vi.mocked(confirmPassword).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      )
+      vi.spyOn(router, 'isReady').mockResolvedValue()
+      push = vi.spyOn(router, 'push').mockResolvedValue()
+    })
+    afterEach(() => {
+      vi.mocked(router.isReady).mockRestore()
+      push.mockRestore()
+    })
+
+    // ⛔ The wallet mounts only once the first navigation is done (main.js), and the window with
+    // it: a start that waited for the answer would wait forever on an empty page.
+    it('goes on to the overview at once, before the window is answered', async () => {
+      const next = vi.fn()
+      settingsGuard()(asked, START_LOCATION, next)
+      await flushPromises()
+      expect(next).toHaveBeenCalledWith({ path: '/overview' })
+      expect(confirmPassword).toHaveBeenCalledTimes(1)
+      expect(push).not.toHaveBeenCalled()
+    })
+
+    it('opens the page asked for, with its query, once the password is given', async () => {
+      settingsGuard()(asked, START_LOCATION, vi.fn())
+      await flushPromises()
+      answer(true)
+      await flushPromises()
+      expect(push).toHaveBeenCalledWith('/settings/thank-you-card?block=7')
+    })
+
+    it('stays on the overview when the window is closed', async () => {
+      settingsGuard()(asked, START_LOCATION, vi.fn())
+      await flushPromises()
+      answer(false)
+      await flushPromises()
+      expect(push).not.toHaveBeenCalled()
+    })
+  })
+
+  // The start as main.js makes it: the wallet mounts once `isReady` resolves, and only then can
+  // the window be shown. A fresh router of its own, so that its first navigation is a real start.
+  describe('a start of the wallet on a settings page, as main.js makes it', () => {
+    const Page = { render: () => null }
+    let answer
+
+    const startOn = async (address) => {
+      const started = createRouter({
+        history: createMemoryHistory(),
+        routes: [
+          { path: '/overview', component: Page, meta: { requiresAuth: true } },
+          {
+            path: '/settings/thank-you-card',
+            component: Page,
+            meta: { requiresAuth: true, settingsChrome: true },
+          },
+        ],
+      })
+      addNavigationGuards(started, store, apollo)
+      const mounted = started.isReady().then(() => 'mounted')
+      started.push(address)
+      return { started, mounted }
+    }
+
+    beforeEach(() => {
+      afterTheHour()
+      vi.mocked(confirmPassword).mockImplementation(
+        () =>
+          new Promise((resolve) => {
+            answer = resolve
+          }),
+      )
+    })
+
+    it('mounts on the overview without waiting for the window, and opens the window then', async () => {
+      const { started, mounted } = await startOn('/settings/thank-you-card?block=7')
+      expect(await mounted).toBe('mounted')
+      expect(started.currentRoute.value.fullPath).toBe('/overview')
+      await flushPromises()
+      expect(confirmPassword).toHaveBeenCalledTimes(1)
+    })
+
+    it('goes on to the page asked for once the password is given', async () => {
+      const { started, mounted } = await startOn('/settings/thank-you-card?block=7')
+      await mounted
+      await flushPromises()
+      // the password brings the hour back
+      store.token = hourTokenOf(ANNA)
+      store.tokenTime = Date.now() / 1000 + 3600
+      answer(true)
+      await flushPromises()
+      expect(started.currentRoute.value.fullPath).toBe('/settings/thank-you-card?block=7')
+      expect(confirmPassword).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  it('asks nothing on a page outside the settings', async () => {
+    afterTheHour()
+    const next = vi.fn()
+    await settingsGuard()(inside, START_LOCATION, next)
+    expect(confirmPassword).not.toHaveBeenCalled()
+    expect(next).toHaveBeenCalledWith()
+  })
+
+  // Nobody signed in: the sign-in is asked for (the guard of `requiresAuth`), not a password.
+  it('asks nothing where nobody is signed in', async () => {
+    store.token = 'run-out'
+    store.tokenTime = 1
+    const next = vi.fn()
+    await settingsGuard()(settingsPage, inside, next)
+    expect(confirmPassword).not.toHaveBeenCalled()
+    expect(next).toHaveBeenCalledWith()
   })
 })

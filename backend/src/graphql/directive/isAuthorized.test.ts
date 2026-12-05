@@ -112,6 +112,7 @@ describe("isAuthorized on the device's long-lived sign-in", () => {
     ['a new address', 'USER', 'MANAGE_OWN_EMAIL'],
     ['the guarantor code', 'USER', 'GUARANTOR_CODE'],
     ['another long-lived sign-in', 'USER', 'START_LITE_SESSION'],
+    ['a new picture of oneself', 'USER', 'MANAGE_OWN_AVATAR'],
     ["the admin's list of contributions", 'ADMIN', 'ADMIN_LIST_CONTRIBUTIONS'],
   ])('asks for the password for %s, which the member holds', async (_, role, right) => {
     mockFindUser.mockResolvedValue(memberWith(role === 'USER' ? null : role))

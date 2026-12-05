@@ -17,8 +17,12 @@ import { RIGHTS } from './RIGHTS'
  * DELETE_TRANSACTION_LINK (a link holds Gradido), LIST_TRANSACTION_LINKS (the list carries every
  * open link with its code: whoever reads it redeems the Gradido), MANAGE_OWN_THANK_YOU_CARD (a
  * card pays), GDT_BALANCE and LIST_GDT_ENTRIES, MANAGE_OWN_EMAIL, GUARANTOR_CODE,
- * DECLARE_PROJECT_ACCOUNT, START_LITE_SESSION. The password itself is changed through UPDATE_USER_INFOS, which asks for the
- * old one; its resolver refuses it on this sign-in all the same (`context.liteSession`).
+ * DECLARE_PROJECT_ACCOUNT, START_LITE_SESSION, MANAGE_OWN_AVATAR (another face could deceive the
+ * member's contacts, Bernd 05.12.2026). The password itself is changed through UPDATE_USER_INFOS,
+ * which asks for the old one; its resolver refuses it on this sign-in all the same
+ * (`context.liteSession`). The wallet asks for the password before any page of its settings as
+ * well (routes/guards.js), the rest of UPDATE_USER_INFOS stays here for what lies outside them:
+ * the eye over the balance, the language switch, the visibility saved with a matching entry.
  * Receiving stays: a link, a link of another community, a card payment all bring Gradido to the
  * member.
  *

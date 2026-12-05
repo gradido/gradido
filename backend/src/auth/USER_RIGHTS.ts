@@ -103,4 +103,7 @@ export const USER_RIGHTS = [
   // RESTRICTED_* list: refused, it would write a 401 into the log at every beat of the account.
   RIGHTS.MODERATION_WAITING,
   RIGHTS.START_LITE_SESSION,
+  // One's own picture: the caller's own row and nothing else. Not on any RESTRICTED_* list, as
+  // UPDATE_USER_INFOS, which carried it until 05.12.2026, is not.
+  RIGHTS.MANAGE_OWN_AVATAR,
 ]

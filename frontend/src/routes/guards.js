@@ -12,6 +12,7 @@ import {
 import { safeWalletPath } from '../utils/safeWalletPath'
 import { takeHandedOverToken } from '../utils/authToken'
 import { readLiteToken } from '../utils/liteToken'
+import { confirmPassword } from '../composables/usePasswordConfirmation'
 import CONFIG from '../config'
 
 /**
@@ -246,6 +247,37 @@ const addNavigationGuards = (router, store, apollo) => {
     } else {
       next()
     }
+  })
+
+  // "Angemeldet bleiben": after the hour every page of the settings asks for the password first
+  // (Bernd, 05.12.2026: "insgesamt einheitlicher und übersichtlicher"). One rule instead of a
+  // page that asks here and a line that stays empty there -- and name, visibility on the map and
+  // the like are not for whoever holds the device. The password brings the session of the hour
+  // back, so the settings stay open for that hour without another question. What lies outside
+  // them stays on the long-lived sign-in: the eye over the balance, the language switch.
+  //
+  // Refused, the member stays where they were.
+  //
+  // ⛔ Except where the wallet STARTS on the page -- a reload, a bookmark, a link out of a mail
+  // (the receipt's `?block=`), a start from the home screen: there it must not wait for the
+  // answer. The wallet mounts only once its first navigation is done (main.js), and the window
+  // with it (App.tsx), so a guard waiting here would wait forever on an empty page (coderabbit on
+  // #4356). The start goes on to the overview at once; the window opens once the wallet stands,
+  // and the page asked for follows the password, with its query. Refused, the overview stays.
+  //
+  // Read off the route record's flag, which every settings page carries (routes.js).
+  router.beforeEach(async (to, from, next) => {
+    if (!to.meta.settingsChrome || hourRuns(store) || !sessionRuns(store)) return next()
+    if (from === START_LOCATION) {
+      router.isReady().then(async () => {
+        if (await confirmPassword()) {
+          await router.push(to.fullPath)
+        }
+      })
+      return next({ path: '/overview' })
+    }
+    if (await confirmPassword()) return next()
+    return next(false)
   })
 
   // ES-021: a project account does not create, so the whole creation area is gone for it --
