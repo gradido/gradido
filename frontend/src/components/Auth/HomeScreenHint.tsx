@@ -6,6 +6,7 @@ import {
   closeHomeScreenHint,
   homeScreenHintClosed,
   homeScreenHintWanted,
+  inAppBrowser,
 } from '@/utils/homeScreenHint'
 import { install, installOffered, watchInstallOffer } from '@/utils/installOffer'
 import IBiBoxArrowUp from '~icons/bi/box-arrow-up'
@@ -14,16 +15,18 @@ import IBiPlusSquare from '~icons/bi/plus-square'
 /**
  * The way the wallet comes onto a device as an app: on an iPhone or iPad the steps through
  * Safari's share menu (utils/homeScreenHint.js); where the browser offers to install it (Chrome
- * and Edge on Android and on the desk, utils/installOffer.js), a button for that offer. Where
- * neither applies -- another browser, or the app itself -- nothing is drawn.
+ * and Edge on Android and on the desk, utils/installOffer.js), a button for that offer; in the
+ * browser another app brings for its links (Instagram, Facebook), where neither works, the way to
+ * the real browser. Where none applies -- another browser, or the app itself -- nothing is drawn.
  */
 const useHomeScreenWay = () => {
   // decided as the page is drawn: nothing on it changes the device or how the tab was opened
   const iPhone = homeScreenHintWanted()
+  const inApp = inAppBrowser()
   // the browser's offer may come after the page is drawn, and goes with its one dialog
   const offered = ref(installOffered())
   onBeforeUnmount(watchInstallOffer(() => (offered.value = installOffered())))
-  return { iPhone, possible: computed(() => iPhone || offered.value) }
+  return { iPhone, inApp, possible: computed(() => iPhone || inApp || offered.value) }
 }
 
 /**
@@ -41,15 +44,24 @@ const useClosing = () => {
 }
 
 /**
- * The steps or the button, under the title the place draws itself, in the measure of that place:
- * under the sign-in form as it was first drawn; on the overview in the type and with the gold
- * button of the tiles beside it; in the settings in the type of the page, with its gold button.
+ * The steps, the button or the way to the real browser, under the title the place draws itself, in
+ * the measure of that place: under the sign-in form as it was first drawn; on the overview in the
+ * type and with the gold button of the tiles beside it; in the settings in the type of the page,
+ * with its gold button.
  */
 const homeScreenWay = (
   t: (key: string) => string,
   iPhone: boolean,
+  inApp: boolean,
   place: 'sign-in' | 'tile' | 'setting',
 ) => {
+  if (inApp) {
+    // Safari on an iPhone or iPad; elsewhere the member's own browser, which on Android is mostly
+    // Chrome
+    // two literal calls: the i18n lint counts only those
+    const words = iPhone ? t('homeScreen.openInSafari') : t('homeScreen.openInBrowser')
+    return place === 'tile' ? <div class='mt-3 small'>{words}</div> : <p class='mb-0'>{words}</p>
+  }
   // the icons are those Safari shows, as near as the wallet's set has them
   const step = (Picture: typeof IBiBoxArrowUp, words: string) => (
     <li class='d-flex align-items-start gap-2 mb-2'>
@@ -106,7 +118,7 @@ export const HomeScreenHint = defineComponent({
   name: 'HomeScreenHint',
   setup() {
     const { t } = useI18n()
-    const { iPhone, possible } = useHomeScreenWay()
+    const { iPhone, inApp, possible } = useHomeScreenWay()
     const { shown, close } = useClosing()
 
     return () =>
@@ -123,7 +135,7 @@ export const HomeScreenHint = defineComponent({
             onClick={close}
           />
           <p class='fw-bold mb-1'>{t('homeScreen.title')}</p>
-          {homeScreenWay(t, iPhone, 'sign-in')}
+          {homeScreenWay(t, iPhone, inApp, 'sign-in')}
         </aside>
       ) : null
   },
@@ -139,7 +151,7 @@ export const HomeScreenTile = defineComponent({
   name: 'HomeScreenTile',
   setup() {
     const { t } = useI18n()
-    const { iPhone, possible } = useHomeScreenWay()
+    const { iPhone, inApp, possible } = useHomeScreenWay()
     const { shown, close } = useClosing()
 
     return () =>
@@ -155,7 +167,7 @@ export const HomeScreenTile = defineComponent({
               onClick={close}
             />
             <div class='h3 pe-4'>{t('homeScreen.title')}</div>
-            {homeScreenWay(t, iPhone, 'tile')}
+            {homeScreenWay(t, iPhone, inApp, 'tile')}
           </BContainer>
         </aside>
       ) : null
@@ -170,14 +182,14 @@ export const HomeScreenSetting = defineComponent({
   name: 'HomeScreenSetting',
   setup() {
     const { t } = useI18n()
-    const { iPhone, possible } = useHomeScreenWay()
+    const { iPhone, inApp, possible } = useHomeScreenWay()
 
     return () =>
       possible.value ? (
         <div data-test='settings-home-screen'>
           <hr />
           <div class='mt-3 mb-2'>{t('homeScreen.title')}</div>
-          {homeScreenWay(t, iPhone, 'setting')}
+          {homeScreenWay(t, iPhone, inApp, 'setting')}
         </div>
       ) : null
   },

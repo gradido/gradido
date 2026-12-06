@@ -971,6 +971,8 @@
     "install": "Yükle",
     "installIntro": "Gradido’yu bu cihaza yükle. Böylece kendi simgesinden açılır.",
     "intro": "Gradido’yu ana ekranına ekle. Böylece bir dokunuşla açılır.",
+    "openInBrowser": "Bu sayfayı başka bir uygulamadan, örneğin Instagram ya da Telegram’dan açtın. Sayfayı o uygulamanın menüsünden tarayıcında, örneğin Chrome’da aç. Orada Gradido’yu yükleyebilirsin.",
+    "openInSafari": "Bu sayfayı başka bir uygulamadan, örneğin Instagram ya da Telegram’dan açtın. Sayfayı o uygulamanın menüsünden Safari’de aç. Orada Gradido’yu ana ekranına ekleyebilirsin.",
     "share": "Paylaş simgesine dokun. Göremiyorsan önce “•••” düğmesine dokun.",
     "title": "Uygulama olarak Gradido"
   },

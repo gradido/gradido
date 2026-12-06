@@ -971,6 +971,8 @@
     "install": "Installeren",
     "installIntro": "Installeer Gradido op dit apparaat. Dan open je het via een eigen symbool.",
     "intro": "Zet Gradido op je beginscherm. Dan open je het met één tik.",
+    "openInBrowser": "Je hebt deze pagina vanuit een andere app geopend, bijvoorbeeld Instagram of Telegram. Open deze pagina via het menu van die app in je browser, bijvoorbeeld Chrome. Daar kun je Gradido installeren.",
+    "openInSafari": "Je hebt deze pagina vanuit een andere app geopend, bijvoorbeeld Instagram of Telegram. Open deze pagina via het menu van die app in Safari. Daar kun je Gradido op je beginscherm zetten.",
     "share": "Tik op het deelsymbool. Zie je het niet, tik dan eerst op ‘•••’.",
     "title": "Gradido als app"
   },

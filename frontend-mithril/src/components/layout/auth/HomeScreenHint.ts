@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { homeScreenHintWanted } from '@frontend/utils/homeScreenHint'
+import { homeScreenHintWanted, inAppBrowser } from '@frontend/utils/homeScreenHint'
 import { install, installOffered } from '@frontend/utils/installOffer'
 import m from 'mithril'
 import { icon } from '@/components/ui/icon'
@@ -20,7 +20,8 @@ const step = (picture: string, words: string) =>
  * How the wallet goes onto the home screen of an iPhone or iPad, under the sign-in form of a tab
  * (utils/homeScreenHint.js of the old wallet); where the browser offers to install it (Chrome and
  * Edge on Android and on the desk, utils/installOffer.js there, caught and redrawn in main.ts), a
- * button for that offer in the same place, closed with the same entry. The old wallet draws the
+ * button for that offer in the same place, closed with the same entry; in the browser another app
+ * brings for its links (Instagram, Facebook), the way to the real browser. The old wallet draws the
  * same, class for class
  * (components/Auth/HomeScreenHint.tsx); tests/login.spec.ts holds both to one picture.
  */
@@ -31,7 +32,10 @@ export class HomeScreenHint implements m.ClassComponent {
 
   view() {
     const iPhone = homeScreenHintWanted()
-    return !this.#closed && (iPhone || installOffered()) && homeScreenHintClosed.state !== 'closed'
+    const inApp = inAppBrowser()
+    return !this.#closed &&
+      (iPhone || inApp || installOffered()) &&
+      homeScreenHintClosed.state !== 'closed'
       ? m(
           'aside.position-relative.border.rounded-3.p-3.pe-5.mt-4',
           { 'data-test': 'home-screen-hint', 'aria-label': t('homeScreen.title') },
@@ -44,24 +48,27 @@ export class HomeScreenHint implements m.ClassComponent {
             },
           }),
           m('p.fw-bold.mb-1', t('homeScreen.title')),
-          iPhone
-            ? [
-                m('p.mb-3', t('homeScreen.intro')),
-                m(
-                  'ol.list-unstyled.mb-2',
-                  step(boxArrowUp, t('homeScreen.share')),
-                  step(plusSquare, t('homeScreen.add')),
-                ),
-                m('p.mb-0', t('homeScreen.after')),
-              ]
-            : [
-                m('p.mb-3', t('homeScreen.installIntro')),
-                m(
-                  'button.btn.btn-outline-gradido',
-                  { type: 'button', onclick: install },
-                  t('homeScreen.install'),
-                ),
-              ],
+          inApp
+            ? // Safari on an iPhone or iPad; elsewhere the member's own browser, mostly Chrome
+              m('p.mb-0', iPhone ? t('homeScreen.openInSafari') : t('homeScreen.openInBrowser'))
+            : iPhone
+              ? [
+                  m('p.mb-3', t('homeScreen.intro')),
+                  m(
+                    'ol.list-unstyled.mb-2',
+                    step(boxArrowUp, t('homeScreen.share')),
+                    step(plusSquare, t('homeScreen.add')),
+                  ),
+                  m('p.mb-0', t('homeScreen.after')),
+                ]
+              : [
+                  m('p.mb-3', t('homeScreen.installIntro')),
+                  m(
+                    'button.btn.btn-outline-gradido',
+                    { type: 'button', onclick: install },
+                    t('homeScreen.install'),
+                  ),
+                ],
         )
       : null
   }

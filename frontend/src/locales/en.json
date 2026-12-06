@@ -971,6 +971,8 @@
     "install": "Install",
     "installIntro": "Install Gradido on this device. Then it opens from its own icon.",
     "intro": "Put Gradido on your Home Screen. Then it opens with one tap.",
+    "openInBrowser": "You opened this page from another app, such as Instagram or Telegram. Open it in your browser, such as Chrome, from that app’s menu. There you can install Gradido.",
+    "openInSafari": "You opened this page from another app, such as Instagram or Telegram. Open it in Safari from that app’s menu. There you can put Gradido on your Home Screen.",
     "share": "Tap the Share icon. If you don’t see it, tap “•••” first.",
     "title": "Gradido as an app"
   },
