@@ -64,6 +64,48 @@ test('keeps the member signed in beyond the hour where the box is ticked', async
   expect(kept).toEqual({ token: 'lite_bibi', member: BIBI })
 })
 
+// The line under the fields starts and ends where the text in a field does, a little below the
+// fields (Bernd, 06.12.2026). On a desk the link stands at the line's end; where it wraps, under
+// the box.
+test('lines up "Angemeldet bleiben" and the forgotten password with the text in the fields', async ({
+  page,
+  graphql: _backend,
+}) => {
+  await page.goto('login')
+  await expect(page.getByTestId('forgot-password-link')).toBeVisible()
+  const where = await page.evaluate(() => {
+    const box = (selector: string) => {
+      const element = document.querySelector(selector) as HTMLElement
+      const style = getComputedStyle(element)
+      const rect = element.getBoundingClientRect()
+      return {
+        left: rect.left,
+        right: rect.right,
+        top: rect.top,
+        bottom: rect.bottom,
+        textStart: rect.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft),
+        // mirrored: at the right the eye takes the padding, the field's inset stays the left one
+        textEnd: rect.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingLeft),
+      }
+    }
+    return {
+      email: box('#email-input-field'),
+      password: box('input[type="password"]'),
+      check: box('#keepSignedIn'),
+      label: box('label[for="keepSignedIn"]'),
+      link: box('[data-test="forgot-password-link"]'),
+    }
+  })
+  expect(where.check.left).toBeCloseTo(where.email.textStart, 0)
+  // the line's top is the label's: 8 px below the field above it
+  expect(where.label.top - where.password.bottom).toBeCloseTo(8, 0)
+  if (where.link.top > where.label.bottom - 1) {
+    expect(where.link.left).toBeCloseTo(where.check.left, 0)
+  } else {
+    expect(where.link.right).toBeCloseTo(where.password.textEnd, 0)
+  }
+})
+
 test('does not ask for the sign-in again where the wallet starts with a session', async ({
   page,
   graphql,
