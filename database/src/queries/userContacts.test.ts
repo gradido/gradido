@@ -487,9 +487,11 @@ describe('the user_contacts queries setPassword uses', () => {
       expect(await dbFindUserContactWithUserByEmail(raeuberHotzenplotz.email)).toBeUndefined()
 
       const gone = await dbFindUserContactWithUserByEmail('bob-gone@baumeister.de', true)
-      expect(gone?.deletedAt).not.toBeNull()
+      expect(gone?.email).toBe('bob-gone@baumeister.de')
+      expect(gone?.deletedAt).toBeInstanceOf(Date)
       const deletedMember = await dbFindUserContactWithUserByEmail(raeuberHotzenplotz.email, true)
-      expect(deletedMember?.user?.deletedAt).not.toBeNull()
+      expect(deletedMember?.user?.id).toBe(raeuber.id)
+      expect(deletedMember?.user?.deletedAt).toBeInstanceOf(Date)
     })
 
     it('finds nothing for an address nobody has', async () => {
@@ -599,6 +601,7 @@ describe('the user_contacts queries the e-mail change uses', () => {
   let peter: DbUser
   let raeuber: DbUser
   let pendingId: number
+  let goneId: number
   const lastRequest = new Date(2026, 0, 2, 12, 0, 0)
 
   const requestEvent = (affectedUserId: number, createdAt: Date) =>
@@ -622,7 +625,7 @@ describe('the user_contacts queries the e-mail change uses', () => {
       code: 7001n,
       vetoCode: 7002n,
     })
-    await insertContact({
+    goneId = await insertContact({
       userId: bibi.id,
       email: 'bibi-gone@bloxberg.de',
       emailChecked: true,
@@ -685,7 +688,8 @@ describe('the user_contacts queries the e-mail change uses', () => {
 
     it('finds a deleted row by its address', async () => {
       const state = await dbFindEmailChangeState(bibi.id, 'bibi-gone@bloxberg.de')
-      expect(state?.byEmail?.deletedAt).not.toBeNull()
+      expect(state?.byEmail?.id).toBe(goneId)
+      expect(state?.byEmail?.deletedAt).toBeInstanceOf(Date)
     })
 
     it('finds no holder for an address nobody has', async () => {
@@ -750,9 +754,9 @@ describe('the user_contacts queries the e-mail change uses', () => {
     it('finds a row by its address, a deleted one only withDeleted', async () => {
       expect((await dbFindUserContactByEmail('bibi-next@bloxberg.de'))?.id).toBe(pendingId)
       expect(await dbFindUserContactByEmail('bibi-gone@bloxberg.de')).toBeNull()
-      expect(
-        (await dbFindUserContactByEmail('bibi-gone@bloxberg.de', true))?.deletedAt,
-      ).not.toBeNull()
+      const gone = await dbFindUserContactByEmail('bibi-gone@bloxberg.de', true)
+      expect(gone?.id).toBe(goneId)
+      expect(gone?.deletedAt).toBeInstanceOf(Date)
     })
 
     it('answers null for an address nobody has', async () => {
