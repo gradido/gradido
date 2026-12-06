@@ -1,5 +1,4 @@
 import m from 'mithril'
-import type * as v from 'valibot'
 import { t } from '@/i18n'
 import type { Resource } from '@/store/Resource'
 import classes from './Placeholder.module.css'
@@ -20,7 +19,7 @@ type Attrs = {
   width?: string
   height?: string
   /** What is waited for: where its question failed, the placeholder says so and offers to ask again. */
-  resource: Resource<v.GenericSchema>
+  resource: Resource<unknown>
 }
 
 /**

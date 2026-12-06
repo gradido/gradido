@@ -1,7 +1,7 @@
-// AI-GENERATED — not an architecture reference
+import { projectBrandingSchema } from 'shared/browser'
 import * as v from 'valibot'
 
-/** The banner of a project, as `projectBrandingBanner` answers: null where it has none. */
+/** The banner of a project, as GET /api/project-branding-banner answers: null where it has none. */
 export const projectBrandingBannerSchema = v.object({
-  projectBrandingBanner: v.nullable(v.string()),
+  logoUrl: projectBrandingSchema.entries.logoUrl,
 })

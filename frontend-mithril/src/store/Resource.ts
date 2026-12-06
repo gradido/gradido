@@ -1,24 +1,23 @@
-import type { DocumentNode } from 'graphql'
-import type * as v from 'valibot'
+import type { Result } from 'shared/browser'
 import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
 import { projectBrandingBannerSchema } from '@/data/ProjectBranding.schema'
 import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
-import { balanceSchema } from '@/data/Transaction.schema'
-import { projectBrandingBanner } from '@/graphql/account'
+import { balanceSchema, gdtBalanceSchema } from '@/data/Transaction.schema'
 import { request } from '@/graphql/client'
 import { firstCreationStatus } from '@/graphql/firstCreation'
 import { thankYouCardSettings, thankYouCards } from '@/graphql/thankYouCard'
-import { balance as balanceDocument } from '@/graphql/transactions'
+import { rest, restRequest } from '@/rest/client'
 
 /**
- * A fact more than one place reads (ARCHITECTURE.md, "A shared fact"): the last answer to
- * `document`, valid for `maxAge` milliseconds after it was asked for, whatever happens in between.
- * Asked with other variables, it is another fact: the answer to the last ones is gone.
+ * A fact more than one place reads (ARCHITECTURE.md, "A shared fact"): the last answer `ask`
+ * gives -- a GraphQL `request` or a `restRequest` --, valid for `maxAge` milliseconds after it was
+ * asked for, whatever happens in between. Asked with other variables, it is another fact: the
+ * answer to the last ones is gone.
  */
-export class Resource<const TSchema extends v.GenericSchema> {
+export class Resource<T> {
   /** Why the last question failed, until one succeeds. */
   error?: Error
-  #value?: v.InferOutput<TSchema>
+  #value?: T
   #pendingRequest?: Promise<void>
   // the variables of the last question, and as JSON
   #variables: Record<string, unknown> = {}
@@ -27,8 +26,7 @@ export class Resource<const TSchema extends v.GenericSchema> {
   #askedAt = 0
 
   constructor(
-    private readonly document: DocumentNode,
-    private readonly schema: TSchema,
+    private readonly ask: (variables: Record<string, unknown>) => Promise<Result<T>>,
     private readonly maxAge = 10 * 60_000,
   ) {}
 
@@ -72,7 +70,7 @@ export class Resource<const TSchema extends v.GenericSchema> {
       return this.#pendingRequest ?? Promise.resolve()
     }
     this.#askedAt = Date.now()
-    const pendingRequest: Promise<void> = request(this.document, variables, this.schema).then(
+    const pendingRequest: Promise<void> = this.ask(variables).then(
       (answer) => {
         // a later question was asked: the newest wins
         if (this.#pendingRequest !== pendingRequest) {
@@ -89,7 +87,7 @@ export class Resource<const TSchema extends v.GenericSchema> {
         }
       },
       (thrown) => {
-        // `request` threw: no answer either, and the reader is to see it
+        // `ask` threw: no answer either, and the reader is to see it
         if (this.#pendingRequest === pendingRequest) {
           this.#pendingRequest = undefined
           this.#askedAt = 0
@@ -102,20 +100,39 @@ export class Resource<const TSchema extends v.GenericSchema> {
   }
 }
 
-/** The member's balance in GDD and GDT (todo.md, step 4). */
-export const balance = new Resource(balanceDocument, balanceSchema)
+/** The member's balance in GDD (todo.md, step 4). */
+export const balance = new Resource(() => restRequest(() => rest.api.balance.get(), balanceSchema))
+
+/** The member's GDT sum: only over the pages that show the GDT account. */
+export const gdtBalance = new Resource(() =>
+  restRequest(() => rest.api['gdt-balance'].get(), gdtBalanceSchema),
+)
 
 /** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
-export const cardSettings = new Resource(thankYouCardSettings, thankYouCardSettingsSchema)
-export const cards = new Resource(thankYouCards, thankYouCardsSchema)
+export const cardSettings = new Resource((variables) =>
+  request(thankYouCardSettings, variables, thankYouCardSettingsSchema),
+)
+export const cards = new Resource((variables) =>
+  request(thankYouCards, variables, thankYouCardsSchema),
+)
 
 /** Where the member stands with the first creation: read by its window and the settings menu. */
 // TODO: move into member
-export const firstCreation = new Resource(firstCreationStatus, firstCreationStatusSchema)
+export const firstCreation = new Resource((variables) =>
+  request(firstCreationStatus, variables, firstCreationStatusSchema),
+)
 
 /**
  * The banner of the project a sign-in or a registration is for: the frame around the page asks
  * for it, and the page sends the project's name along once the server knew it. A name the
  * server does not know is no project.
+ *
+ * The server answers 404 for a project without a banner and for a name it does not know, as
+ * GraphQL answered null for both: no banner, the project's name goes along all the same.
  */
-export const projectBranding = new Resource(projectBrandingBanner, projectBrandingBannerSchema)
+export const projectBranding = new Resource(({ project }) =>
+  restRequest(async () => {
+    const answer = await rest.api['project-branding-banner']({ alias: String(project) }).get()
+    return answer.status === 404 ? { data: { logoUrl: null }, error: null, status: 200 } : answer
+  }, projectBrandingBannerSchema),
+)

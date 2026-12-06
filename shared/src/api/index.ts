@@ -21,6 +21,10 @@ export type ProjectBrandingBannerResult = v.InferOutput<typeof projectBrandingBa
 export const balanceResultSchema = v.object({ balance: v.string() })
 export type BalanceResult = v.InferOutput<typeof balanceResultSchema>
 
+// null: GDT is off, or the GDT server could not be asked -- no amount, not 0
+export const gdtBalanceResultSchema = v.object({ balanceGDT: v.nullable(v.number()) })
+export type GdtBalanceResult = v.InferOutput<typeof gdtBalanceResultSchema>
+
 /** Who the session token names, and with `renew` its successor; null where the check fails: a 401. */
 type Check<Member> = (
   token: string | undefined,
@@ -39,6 +43,8 @@ type ApiCalls<Member> = {
   authGuard: (rights: string[], renew: boolean) => Check<Member>
   /** The member's balance as it stands now. */
   balance: (member: Member) => Promise<BalanceResult>
+  /** The member's GDT sum, asked of the GDT server. */
+  gdtBalance: (member: Member) => Promise<GdtBalanceResult>
 }
 
 // `Member` is what `authGuard` passes to the routes: the wallet's type of the routes does not need it
@@ -96,6 +102,19 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
         {
           rights: { rights: ['BALANCE'], renew: false },
           response: { 200: balanceResultSchema, 401: v.string() },
+        },
+      )
+      // The member's GDT sum, beside the balance on the pages that show both accounts: the token
+      // is checked, not renewed.
+      .get(
+        '/gdt-balance',
+        ({ member, set }) => {
+          set.headers['cache-control'] = 'no-store'
+          return call.gdtBalance(member)
+        },
+        {
+          rights: { rights: ['GDT_BALANCE'], renew: false },
+          response: { 200: gdtBalanceResultSchema, 401: v.string() },
         },
       )
   )

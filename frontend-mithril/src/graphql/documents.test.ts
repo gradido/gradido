@@ -26,9 +26,8 @@ import { creationGroupSchema } from '@/data/CreationGroup.schema'
 import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
 import { memberSchema, verifyLoginSchema } from '@/data/Member.schema'
 import { openCreationsSchema } from '@/data/OpenCreation.schema'
-import { projectBrandingBannerSchema } from '@/data/ProjectBranding.schema'
 import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
-import { balanceSchema, communityStatisticsSchema } from '@/data/Transaction.schema'
+import { communityStatisticsSchema } from '@/data/Transaction.schema'
 import {
   authenticateHumhubAutoLogin,
   confirmEmail,
@@ -36,7 +35,6 @@ import {
   createUser,
   forgotPassword,
   hideAmount,
-  projectBrandingBanner,
   queryOptIn,
   resendConfirmationEmail,
   revokeEmailChange,
@@ -53,7 +51,7 @@ import { firstCreationStatus } from './firstCreation'
 import { login, logout, verifyLogin } from './member'
 import { openCreations } from './openCreations'
 import { thankYouCardSettings, thankYouCards } from './thankYouCard'
-import { balance, communityStatistics } from './transactions'
+import { communityStatistics } from './transactions'
 
 const server = buildSchema(
   readFileSync(new URL('../../../backend/schema.graphql', import.meta.url), 'utf8'),
@@ -91,9 +89,7 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   revokeEmailChange: [revokeEmailChange, revokeEmailChangeSchema],
   updateLanguage: [updateLanguage, updateUserInfosSchema],
   hideAmount: [hideAmount, updateUserInfosSchema],
-  balance: [balance, balanceSchema],
   communityStatistics: [communityStatistics, communityStatisticsSchema],
-  projectBrandingBanner: [projectBrandingBanner, projectBrandingBannerSchema],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,
     v.object({ authenticateHumhubAutoLogin: v.string() }),

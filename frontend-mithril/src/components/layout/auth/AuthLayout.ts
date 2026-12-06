@@ -381,7 +381,7 @@ export class AuthLayout implements m.ClassComponent {
   }
 
   view({ children }: m.Vnode) {
-    const projectBanner = projectBranding.value?.projectBrandingBanner
+    const projectBanner = projectBranding.value?.logoUrl
     return m(
       App,
       { requiresAuth: false },

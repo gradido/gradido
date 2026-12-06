@@ -12,6 +12,7 @@ const routes = (passed: { member: number; token?: string } | null) => {
       return async (token) => (token === 'good' ? passed : null)
     },
     balance: async (member) => ({ balance: String(member) }),
+    gdtBalance: async () => ({ balanceGDT: null }),
   })
   const ask = (authorization?: string) =>
     app.handle(
@@ -23,8 +24,11 @@ const routes = (passed: { member: number; token?: string } | null) => {
 }
 
 describe('rights', () => {
-  it('asks authGuard once, at definition, with the rights of the route', () => {
-    expect(routes(null).authGuardCalls).toEqual([[['BALANCE'], false]])
+  it('asks authGuard once per route, at definition, with its rights', () => {
+    expect(routes(null).authGuardCalls).toEqual([
+      [['BALANCE'], false],
+      [['GDT_BALANCE'], false],
+    ])
   })
 
   it('hands the token without "Bearer " on, the member to the route and the successor back', async () => {
