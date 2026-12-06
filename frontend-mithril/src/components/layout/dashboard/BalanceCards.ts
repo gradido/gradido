@@ -12,7 +12,7 @@ import { hideAmount } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { communityStatistics } from '@/graphql/transactions'
 import { t } from '@/i18n'
-import { balance } from '@/store/Resource'
+import { balance, gdtBalance } from '@/store/Resource'
 import eye from '~icons/bi/eye'
 import eyeSlash from '~icons/bi/eye-slash'
 import layers from '~icons/bi/layers'
@@ -40,30 +40,37 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
   }
 
   #amount(currency: 'GDD' | 'GDT', hidden: boolean) {
-    const known = balance.value?.balance
     // GDT is none of the long-lived sign-in's business (backend LITE_RIGHTS): hidden as by the eye,
     // also an amount asked for in the hour and kept (SessionLogoutTimeout redraws at its end)
     const withheld = currency === 'GDT' && !session.isTokenValid()
     if (hidden || withheld) {
       return m('span.fw-bold.gradido-global-color-accent', t('asterisks'))
     }
-    if (currency === 'GDT' && known?.balanceGDT === null) {
-      return m('span.text-muted', t('gdt.not-reachable'))
-    }
-    if (known) {
+    if (currency === 'GDD' && balance.value) {
       return m(
         'span.fw-bold.gradido-global-color-accent',
-        currency === 'GDD'
-          ? formatGddForView(known.balance)
-          : formatGdtForView(known.balanceGDT ?? 0),
+        formatGddForView(Number(balance.value.balance)),
       )
     }
-    return m(Placeholder, { type: PlaceholderType.Line, width: '8rem', resource: balance })
+    if (currency === 'GDT' && gdtBalance.value) {
+      return gdtBalance.value.balanceGDT === null
+        ? m('span.text-muted', t('gdt.not-reachable'))
+        : m(
+            'span.fw-bold.gradido-global-color-accent',
+            formatGdtForView(gdtBalance.value.balanceGDT),
+          )
+    }
+    return m(Placeholder, {
+      type: PlaceholderType.Line,
+      width: '8rem',
+      resource: currency === 'GDD' ? balance : gdtBalance,
+    })
   }
 
   view({ attrs: { currency, showStatus, badgeShow } }: m.CVnode<CardAttrs>) {
     const field = currency === 'GDD' ? 'hideAmountGDD' : 'hideAmountGDT'
     const hidden = session.state.member?.[field] === true
+    const amount = currency === 'GDD' ? balance : gdtBalance
 
     return m(
       currency === 'GDD' ? '.gdd-amount.translucent-color-opacity' : '.gdt-amount.mt-3.mt-lg-0',
@@ -82,7 +89,7 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
         '.wallet-amount.bg-white.app-box-shadow.gradido-border-radius.gradido-global-border-current.p-4',
         {
           class: showStatus ? 'gradido-global-border-color-accent' : 'border-light opacity-05',
-          'aria-busy': String(!balance.value && !balance.error),
+          'aria-busy': String(!amount.value && !amount.error),
         },
         m('.row', m('.col.h4', currency === 'GDD' ? t('gddKonto') : t('gdt.gdtKonto'))),
         m(
@@ -191,6 +198,10 @@ export class BalanceCards implements m.ClassComponent<{ section: string }> {
     // Where a member checks the balance it is asked anew: a payment made elsewhere (a till,
     // another device) says nothing to this wallet. Elsewhere one of some minutes ago will do.
     balance.ensureLoaded(section === 'overview' || section === 'transactions' ? 0 : undefined)
+    // the overview shows no GDT account: the GDT server is not asked there
+    if (section !== 'overview') {
+      gdtBalance.ensureLoaded(section === 'transactions' ? 0 : undefined)
+    }
   }
 
   oninit(vnode: m.Vnode<{ section: string }>) {

@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import * as v from 'valibot'
-import { gddSchema } from './Gdd.schema'
+import { gddSchema } from './Transaction.schema'
 
 /** The answer to `graphql/openCreations.ts`: the months from the oldest to the current one. */
 export const openCreationsSchema = v.pipe(

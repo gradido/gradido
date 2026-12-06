@@ -2,14 +2,14 @@ import { RIGHTS } from './RIGHTS'
 
 export class Role {
   id: string
-  rights: RIGHTS[]
+  rightsSet = new Set<RIGHTS>()
 
   constructor(id: string, rights: RIGHTS[]) {
     this.id = id
-    this.rights = rights
+    this.rightsSet = new Set(rights)
   }
 
-  hasRight = (right: RIGHTS): boolean => {
-    return this.rights.includes(right)
+  hasRight(right: RIGHTS): boolean {
+    return this.rightsSet.has(right)
   }
 }

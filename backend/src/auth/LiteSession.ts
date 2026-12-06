@@ -41,5 +41,5 @@ export const liteSessionNeedsTouch = (lastUsedAt: Date, now: Date): boolean =>
 export const liteRole = (role: Role): Role =>
   new Role(
     role.id,
-    role.rights.filter((right) => LITE_RIGHTS.includes(right)),
+    [...role.rightsSet].filter((right) => LITE_RIGHTS.includes(right)),
   )

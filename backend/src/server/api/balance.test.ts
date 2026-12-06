@@ -3,7 +3,6 @@ import { AddressInfo } from 'node:net'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironmentWithApp } from '@test/helpers'
 import { listenOnFreePort } from '@test/listenOnFreePort'
 import { AppDatabase, creationFactory, DbUser } from 'database'
-import { Elysia } from 'elysia'
 import { gql } from 'graphql-tag'
 import { decode, encode } from '@/auth/JWT'
 import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
@@ -14,7 +13,7 @@ import { userFactoryDrizzle } from '@/seeds/factory/user'
 import { createTransactionLink, login } from '@/seeds/graphql/mutations'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { peterLustig } from '@/seeds/users/peter-lustig'
-import { authGuard } from '../authGuard'
+import { authGuard } from './authGuard'
 
 CONFIG.DLT_ACTIVE = false
 
@@ -88,34 +87,33 @@ describe(`GET /api/balance`, () => {
 })
 
 describe('authGuard', () => {
-  const adminOnly = new Elysia()
-    .use(authGuard)
-    .get('/admin', ({ member }) => member.gradidoId, { rights: [RIGHTS.SET_USER_ROLE] })
-  const askAdminOnly = (member: DbUser) =>
-    adminOnly.handle(
-      new Request('http://localhost/admin', {
-        headers: { authorization: `Bearer ${encode(member.gradidoId)}` },
-      }),
-    )
+  const checkAdmin = authGuard([RIGHTS.SET_USER_ROLE], true)
 
   it('lets a role through that holds the right, hands the member on and renews the token', async () => {
-    const answer = await askAdminOnly(peter)
-    expect(answer.status).toBe(200)
-    expect(await answer.text()).toBe(peter.gradidoId)
-    expect(decode(answer.headers.get('token') ?? '')).toBe(peter.gradidoId)
+    const passed = await checkAdmin(encode(peter.gradidoId))
+    expect(passed?.member.gradidoId).toBe(peter.gradidoId)
+    expect(decode(passed?.token ?? '')).toBe(peter.gradidoId)
   })
 
-  it('refuses a role without the right with 401, without a new token', async () => {
-    const answer = await askAdminOnly(bibi)
-    expect(answer.status).toBe(401)
-    expect(answer.headers.get('token')).toBeNull()
+  it('refuses a role without the right', async () => {
+    expect(await checkAdmin(encode(bibi.gradidoId))).toBeNull()
+  })
+
+  it('renews no token where the route says so', async () => {
+    const passed = await authGuard([RIGHTS.BALANCE], false)(encode(bibi.gradidoId))
+    expect(passed?.member.gradidoId).toBe(bibi.gradidoId)
+    expect(passed?.token).toBeUndefined()
   })
 
   it('refuses at definition a right it cannot check the restrictions of', () => {
-    expect(() =>
-      new Elysia()
-        .use(authGuard)
-        .get('/x', () => '', { rights: [RESTRICTED_WHILE_UNCONFIRMED[0]] }),
-    ).toThrow('authGuard does not check the restrictions of')
+    expect(() => authGuard([RESTRICTED_WHILE_UNCONFIRMED[0]], true)).toThrow(
+      'authGuard does not check the restrictions of',
+    )
+  })
+
+  it('refuses at definition a right that does not exist', () => {
+    expect(() => authGuard(['NO_SUCH_RIGHT'], true)).toThrow(
+      'authGuard knows no right NO_SUCH_RIGHT',
+    )
   })
 })

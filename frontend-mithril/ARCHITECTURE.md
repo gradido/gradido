@@ -82,7 +82,8 @@ src/
   main.ts              start: styles, theme, language, routes
   routes.ts            the route table
   router.ts            the table as Mithril's resolvers, and what may open a page
-  graphql/             client.ts: request(), the one way to the server; the documents it sends, as gql in .ts
+  graphql/             client.ts: request(), the way to the server's GraphQL; the documents it sends, as gql in .ts
+  rest/                client.ts: rest, the backend's REST routes through Eden, and restRequest()
   data/                Thing.schema.ts (valibot) and Thing.logic.ts (pure), each with its *.test.ts
   store/               state that outlives a page (Session.ts, …); Resource.ts and DeviceStore.ts, what it is built with
   browser/             what wraps a facility of the browser and knows nothing of Gradido's data
@@ -152,7 +153,7 @@ one kind kept as another.
 | **Session** | until sign-out, across reloads | `store/Session.ts` | `session.state.member` (who is signed in, with their settings), `session.state.language`, `session.state.redirectPath`, `authToken.state` |
 | **Device** | until deleted, per member or per device | a `DeviceStore` in `store/` | theme, calculator settings, drafts, window size |
 
-Mithril redraws after every event handler and every `request`. A store is therefore an
+Mithril redraws after every event handler, every `request` and every `restRequest`. A store is therefore an
 object with plain fields (the one instance of a class where it has methods, as `session`), and a
 component reads it in `view`. No subscription, no setter that only assigns, no
 copy of a store value in a component. Only what changes outside of Mithril (a timer, another
@@ -161,14 +162,21 @@ tab, an observer) calls `m.redraw()`.
 **A shared fact** is the one new primitive, in the cache's place:
 
 ```ts
-export const firstCreation = new Resource(firstCreationStatus, firstCreationStatusSchema)
+export const firstCreation = new Resource((variables) =>
+  request(firstCreationStatus, variables, firstCreationStatusSchema),
+)
+// a REST route alike
+export const balance = new Resource(() => restRequest(() => rest.api.balance.get(), balanceSchema))
 
 firstCreation.value            // the last answer, or undefined
 firstCreation.ensureLoaded()   // asks if nobody asked within the resource's limit; a second caller gets the same request
 firstCreation.ensureLoaded(0)  // asks for the current one; value stays on screen meanwhile
 
 // a fact that changes faster names its own limit
-export const reachableCommunities = new Resource(reachableCommunitiesQuery, communitiesSchema, 60_000)
+export const reachableCommunities = new Resource(
+  (variables) => request(reachableCommunitiesQuery, variables, communitiesSchema),
+  60_000,
+)
 
 // a question with variables: other ones are another fact, and `value` is none until it is answered
 projectBranding.ensureLoaded(undefined, { project })
@@ -202,7 +210,7 @@ with `value` still on screen until the new answer replaces it. Hard, because not
 prolongs it: not reading the value, not prolonging the session. Only a new answer of the
 server starts the ten minutes again. It is the wallet's side of
 `SESSION_HARD_TIMEOUT_MS` in the new backend's draft, a backstop against a fact that changed
-without the wallet hearing of it. The limit is the third argument of `Resource`, ten minutes
+without the wallet hearing of it. The limit is the second argument of `Resource`, ten minutes
 unless given; the reachable communities take one minute, since a community that went away
 makes a transfer fail. The token is session state, not a resource, and has its own end (below).
 No timer runs for it: the age is compared when `ensureLoaded` is called, so a page that stays open

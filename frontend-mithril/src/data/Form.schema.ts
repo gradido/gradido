@@ -1,8 +1,12 @@
 import {
+  emailSchemaWithMessage,
   MEMO_MAX_CHARS,
   MEMO_MIN_CHARS,
   MESSAGE_MAX_CHARS,
   MESSAGE_MIN_CHARS,
+  NAME_MAX_CHARS,
+  PASSWORD_MIN_CHARS,
+  PASSWORD_RULES,
   SUPPORT_TICKET_TEXT_MIN_CHARS,
 } from 'shared/browser'
 import * as v from 'valibot'
@@ -137,20 +141,13 @@ export const subjectSchema = v.pipe(
   v.maxLength(100, () => t('form.validation.subject.max', { max: 100 })),
 )
 
-/**
- * An e-mail address, given out trimmed and in lower case. `fieldName` is the label of the
- * field, which its sentences name.
- */
-export function emailFieldSchema(fieldName: string) {
-  return v.pipe(
-    // shared's `emailSchema` step by step: its own sentence is English and cannot be replaced
-    v.string(),
-    v.trim(),
-    v.toLowerCase(),
-    v.nonEmpty(() => t('form.validation.requiredField', { fieldName })),
-    v.rfcEmail(() => t('form.validation.email', { fieldName })),
-  )
-}
+/** An e-mail address, given out trimmed and in lower case; its sentences name the field. */
+export const emailFieldSchema = v.pipe(
+  v.string(),
+  v.trim(),
+  v.nonEmpty(() => t('form.validation.requiredField', { fieldName: t('form.email') })),
+  emailSchemaWithMessage(() => t('form.validation.email', { fieldName: t('form.email') })),
+)
 
 /** A field that must not stay empty, and takes whatever is typed: the password of a sign-in. */
 export function requiredFieldSchema(fieldName: string) {
@@ -160,27 +157,29 @@ export function requiredFieldSchema(fieldName: string) {
   )
 }
 
-/** A first or last name, of `min` characters at least. */
+/**
+ * A first or last name, of `min` characters at least (`FIRST_NAME_MIN_CHARS`, `LAST_NAME_MIN_CHARS`
+ * of shared): the rules of `firstNameSchema` and `lastNameSchema`, with sentences of the wallet.
+ */
 export function nameFieldSchema(fieldName: string, min: number) {
   return v.pipe(
-    // shared's `firstNameSchema` step by step: its own sentence is English
     v.string(),
     v.nonEmpty(() => t('form.validation.requiredField', { fieldName })),
     v.minLength(min, () => t('form.validation.minLength', { fieldName, min })),
-    v.maxLength(255),
+    v.maxLength(NAME_MAX_CHARS),
   )
 }
 
 /**
- * A password an account is given: every rule it breaks has a sentence of its own, and the
- * field lists them all.
+ * A password an account is given: the rules of shared's `passwordSchema`, but every rule it
+ * breaks has a sentence of its own, and the field lists them all.
  */
 export const newPasswordSchema = v.pipe(
   v.string(),
-  v.regex(/[a-z]/, () => t('site.signup.lowercase')),
-  v.regex(/[A-Z]/, () => t('site.signup.uppercase')),
-  v.regex(/[0-9]/, () => t('site.signup.one_number')),
-  v.minLength(8, () => t('site.signup.minimum')),
-  v.regex(/[^a-zA-Z0-9 \t\n\r]/, () => t('site.signup.special-char')),
-  v.regex(/^[^ \t\n\r]*$/, () => t('site.signup.no-whitespace')),
+  v.regex(PASSWORD_RULES.lowercase, () => t('site.signup.lowercase')),
+  v.regex(PASSWORD_RULES.uppercase, () => t('site.signup.uppercase')),
+  v.regex(PASSWORD_RULES.digit, () => t('site.signup.one_number')),
+  v.minLength(PASSWORD_MIN_CHARS, () => t('site.signup.minimum')),
+  v.regex(PASSWORD_RULES.specialCharacter, () => t('site.signup.special-char')),
+  v.regex(PASSWORD_RULES.noWhitespace, () => t('site.signup.no-whitespace')),
 )

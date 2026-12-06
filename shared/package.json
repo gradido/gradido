@@ -33,6 +33,7 @@
   },
   "dependencies": {
     "config-schema": "*",
+    "elysia": "1.4.30",
     "esbuild": "^0.25.2",
     "http-message-sig": "0.3.0",
     "shared-native": "*",
