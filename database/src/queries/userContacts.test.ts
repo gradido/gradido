@@ -3,8 +3,9 @@ import { eq, inArray } from 'drizzle-orm'
 import { OptInType, UserContactType } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { AccountState } from '../enum'
+import { EventType } from '../enum/EventType'
 import { DBDuplicateEntryError } from '../errorTypes'
-import { userContactsTable, usersTable } from '../schemas'
+import { eventsTable, userContactsTable, usersTable } from '../schemas'
 import { createCommunity } from '../seeds/community'
 import { userFactoryDrizzle } from '../seeds/factory/user'
 import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
@@ -16,9 +17,14 @@ import { DbUser } from './user'
 import {
   dbConfirmRegistrationContact,
   dbEmailTaken,
+  dbFindEmailChangeState,
   dbFindEmailContactByUserId,
+  dbFindPendingEmailChangeByCode,
+  dbFindPendingEmailChangeByVetoCode,
   dbFindUserContact,
   dbFindUserContactByCodeAndTypes,
+  dbFindUserContactByEmail,
+  dbFindUserContactByUserAndOptInType,
   dbFindUserContactWithUserByEmail,
   dbInsertUserContact,
   dbIsUserContactFieldExist,
@@ -46,6 +52,7 @@ async function insertContact(row: {
   emailChecked: boolean
   optInType: OptInType
   code?: bigint
+  vetoCode?: bigint
   createdAt?: Date
   updatedAt?: Date | null
   deletedAt?: Date | null
@@ -59,6 +66,7 @@ async function insertContact(row: {
       emailChecked: row.emailChecked ? 1 : 0,
       emailOptInTypeId: row.optInType,
       emailVerificationCode: row.code ?? null,
+      changeVetoCode: row.vetoCode ?? null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt ?? null,
       deletedAt: row.deletedAt ?? null,
@@ -449,7 +457,7 @@ describe('the user_contacts queries setPassword uses', () => {
     })
 
     it('reaches a code only through the types it is asked for', async () => {
-      expect(await dbFindUserContactByCodeAndTypes(9201n, SET_PASSWORD_TYPES)).toBeUndefined()
+      expect(await dbFindUserContactByCodeAndTypes(9201n, SET_PASSWORD_TYPES)).toBeNull()
       expect(
         (await dbFindUserContactByCodeAndTypes(9201n, [OptInType.EMAIL_OPT_IN_CHANGE]))?.email,
       ).toBe('bob-next@baumeister.de')
@@ -457,12 +465,12 @@ describe('the user_contacts queries setPassword uses', () => {
 
     // TypeORM left both out on its own, the contact and the member it joined.
     it('finds nothing behind a deleted address or a deleted member', async () => {
-      expect(await dbFindUserContactByCodeAndTypes(9301n, SET_PASSWORD_TYPES)).toBeUndefined()
-      expect(await dbFindUserContactByCodeAndTypes(9401n, SET_PASSWORD_TYPES)).toBeUndefined()
+      expect(await dbFindUserContactByCodeAndTypes(9301n, SET_PASSWORD_TYPES)).toBeNull()
+      expect(await dbFindUserContactByCodeAndTypes(9401n, SET_PASSWORD_TYPES)).toBeNull()
     })
 
     it('finds nothing for a code nobody has', async () => {
-      expect(await dbFindUserContactByCodeAndTypes(9999n, SET_PASSWORD_TYPES)).toBeUndefined()
+      expect(await dbFindUserContactByCodeAndTypes(9999n, SET_PASSWORD_TYPES)).toBeNull()
     })
   })
 
@@ -479,9 +487,11 @@ describe('the user_contacts queries setPassword uses', () => {
       expect(await dbFindUserContactWithUserByEmail(raeuberHotzenplotz.email)).toBeUndefined()
 
       const gone = await dbFindUserContactWithUserByEmail('bob-gone@baumeister.de', true)
-      expect(gone?.deletedAt).not.toBeNull()
+      expect(gone?.email).toBe('bob-gone@baumeister.de')
+      expect(gone?.deletedAt).toBeInstanceOf(Date)
       const deletedMember = await dbFindUserContactWithUserByEmail(raeuberHotzenplotz.email, true)
-      expect(deletedMember?.user?.deletedAt).not.toBeNull()
+      expect(deletedMember?.user?.id).toBe(raeuber.id)
+      expect(deletedMember?.user?.deletedAt).toBeInstanceOf(Date)
     })
 
     it('finds nothing for an address nobody has', async () => {
@@ -582,6 +592,175 @@ describe('the user_contacts queries setPassword uses', () => {
 
     it('finds nothing for a member nobody has', async () => {
       expect(await dbFindEmailContactByUserId(999999)).toBeUndefined()
+    })
+  })
+})
+
+describe('the user_contacts queries the e-mail change uses', () => {
+  let bibi: DbUser
+  let peter: DbUser
+  let raeuber: DbUser
+  let pendingId: number
+  let goneId: number
+  const lastRequest = new Date(2026, 0, 2, 12, 0, 0)
+
+  const requestEvent = (affectedUserId: number, createdAt: Date) =>
+    drizzleDb().insert(eventsTable).values({
+      type: EventType.EMAIL_CHANGE_REQUEST,
+      affectedUserId,
+      actingUserId: affectedUserId,
+      createdAt,
+    })
+
+  beforeAll(async () => {
+    await dbDeleteAllRowsExceptMigrations()
+    await createCommunity(false)
+    bibi = await userFactoryDrizzle(bibiBloxberg)
+    peter = await userFactoryDrizzle(peterLustig)
+    pendingId = await insertContact({
+      userId: bibi.id,
+      email: 'bibi-next@bloxberg.de',
+      emailChecked: false,
+      optInType: OptInType.EMAIL_OPT_IN_CHANGE,
+      code: 7001n,
+      vetoCode: 7002n,
+    })
+    goneId = await insertContact({
+      userId: bibi.id,
+      email: 'bibi-gone@bloxberg.de',
+      emailChecked: true,
+      optInType: OptInType.EMAIL_OPT_IN_REGISTER,
+      deletedAt: new Date(),
+    })
+    // A deleted change, and a REGISTER row carrying the same numbers as a live change.
+    await insertContact({
+      userId: peter.id,
+      email: 'peter-gone@lustig.de',
+      emailChecked: false,
+      optInType: OptInType.EMAIL_OPT_IN_CHANGE,
+      code: 7101n,
+      vetoCode: 7102n,
+      deletedAt: new Date(),
+    })
+    await insertContact({
+      userId: peter.id,
+      email: 'peter-former@lustig.de',
+      emailChecked: true,
+      optInType: OptInType.EMAIL_OPT_IN_REGISTER,
+      code: 7002n,
+      vetoCode: 7001n,
+    })
+    await requestEvent(bibi.id, new Date(2026, 0, 1, 12, 0, 0))
+    await requestEvent(bibi.id, lastRequest)
+    await requestEvent(peter.id, new Date(2026, 0, 3, 12, 0, 0))
+
+    raeuber = await userFactoryDrizzle(raeuberHotzenplotz)
+    await drizzleDb()
+      .update(usersTable)
+      .set({ deletedAt: new Date() })
+      .where(eq(usersTable.id, raeuber.id))
+  })
+
+  describe('dbFindEmailChangeState', () => {
+    it('reads the address in force, the change under way and the last request of the member', async () => {
+      const state = await dbFindEmailChangeState(bibi.id, null)
+      expect(state?.user.id).toBe(bibi.id)
+      expect(state?.currentContact.id).toBe(bibi.emailId)
+      expect(state?.pending?.id).toBe(pendingId)
+      expect(state?.byEmail).toBeNull()
+      expect(state?.lastRequestAt).toEqual(lastRequest)
+    })
+
+    it('finds the holder of an address of somebody else', async () => {
+      const state = await dbFindEmailChangeState(bibi.id, peterLustig.email)
+      expect(state?.byEmail?.id).toBe(peter.emailId)
+      expect(state?.currentContact.id).toBe(bibi.emailId)
+    })
+
+    it('gives the same row in each role it holds', async () => {
+      const onPending = await dbFindEmailChangeState(bibi.id, 'bibi-next@bloxberg.de')
+      expect(onPending?.byEmail?.id).toBe(pendingId)
+      expect(onPending?.pending?.id).toBe(pendingId)
+      const onCurrent = await dbFindEmailChangeState(bibi.id, bibiBloxberg.email)
+      expect(onCurrent?.byEmail?.id).toBe(bibi.emailId)
+      expect(onCurrent?.currentContact.id).toBe(bibi.emailId)
+    })
+
+    it('finds a deleted row by its address', async () => {
+      const state = await dbFindEmailChangeState(bibi.id, 'bibi-gone@bloxberg.de')
+      expect(state?.byEmail?.id).toBe(goneId)
+      expect(state?.byEmail?.deletedAt).toBeInstanceOf(Date)
+    })
+
+    it('finds no holder for an address nobody has', async () => {
+      expect((await dbFindEmailChangeState(bibi.id, 'nobody@example.org'))?.byEmail).toBeNull()
+    })
+
+    it.todo('leaves out a deleted change as pending (#4365)')
+
+    it('finds nothing for a deleted member, an unknown one, or one whose address in force is deleted', async () => {
+      expect(await dbFindEmailChangeState(raeuber.id, null)).toBeNull()
+      expect(await dbFindEmailChangeState(999999, null)).toBeNull()
+      await drizzleDb()
+        .update(userContactsTable)
+        .set({ deletedAt: new Date() })
+        .where(eq(userContactsTable.id, peter.emailId!))
+      try {
+        expect(await dbFindEmailChangeState(peter.id, null)).toBeNull()
+      } finally {
+        await drizzleDb()
+          .update(userContactsTable)
+          .set({ deletedAt: null })
+          .where(eq(userContactsTable.id, peter.emailId!))
+      }
+    })
+  })
+
+  describe('dbFindUserContactByUserAndOptInType', () => {
+    it('finds the change under way of that member only', async () => {
+      const row = await dbFindUserContactByUserAndOptInType(bibi.id, OptInType.EMAIL_OPT_IN_CHANGE)
+      expect(row?.id).toBe(pendingId)
+      expect(
+        await dbFindUserContactByUserAndOptInType(raeuber.id, OptInType.EMAIL_OPT_IN_CHANGE),
+      ).toBeNull()
+    })
+  })
+
+  describe('dbFindPendingEmailChangeByCode', () => {
+    it('finds the change by its confirmation code', async () => {
+      expect((await dbFindPendingEmailChangeByCode(7001n))?.id).toBe(pendingId)
+    })
+
+    it('does not take the veto code, a REGISTER row or a deleted change', async () => {
+      expect(await dbFindPendingEmailChangeByCode(7002n)).toBeNull()
+      expect(await dbFindPendingEmailChangeByCode(7101n)).toBeNull()
+      expect(await dbFindPendingEmailChangeByCode(9999n)).toBeNull()
+    })
+  })
+
+  describe('dbFindPendingEmailChangeByVetoCode', () => {
+    it('finds the change by its veto code', async () => {
+      expect((await dbFindPendingEmailChangeByVetoCode(7002n))?.id).toBe(pendingId)
+    })
+
+    it('does not take the confirmation code, a REGISTER row or a deleted change', async () => {
+      expect(await dbFindPendingEmailChangeByVetoCode(7001n)).toBeNull()
+      expect(await dbFindPendingEmailChangeByVetoCode(7102n)).toBeNull()
+      expect(await dbFindPendingEmailChangeByVetoCode(9999n)).toBeNull()
+    })
+  })
+
+  describe('dbFindUserContactByEmail', () => {
+    it('finds a row by its address, a deleted one only withDeleted', async () => {
+      expect((await dbFindUserContactByEmail('bibi-next@bloxberg.de'))?.id).toBe(pendingId)
+      expect(await dbFindUserContactByEmail('bibi-gone@bloxberg.de')).toBeNull()
+      const gone = await dbFindUserContactByEmail('bibi-gone@bloxberg.de', true)
+      expect(gone?.id).toBe(goneId)
+      expect(gone?.deletedAt).toBeInstanceOf(Date)
+    })
+
+    it('answers null for an address nobody has', async () => {
+      expect(await dbFindUserContactByEmail('nobody@example.org', true)).toBeNull()
     })
   })
 })

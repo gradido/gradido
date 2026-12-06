@@ -1,14 +1,16 @@
 // AI-GENERATED — not an architecture reference
-import { and, asc, eq, getColumns, inArray, isNull, sql } from 'drizzle-orm'
+import { and, asc, eq, getColumns, inArray, isNull, or, sql } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { Email, OptInType, Result } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { DbUserContact } from '../data'
-import { AccountState } from '../enum'
+import { AccountState, EventType } from '../enum'
 import { DBDuplicateEntryError, DBInsertFailed, isDuplicateEntry } from '../errorTypes'
 import {
+  eventsTable,
   UserContactInsert,
   UserContactSelect,
+  UserSelect,
   userContactsTable,
   usersTable,
 } from '../schemas/drizzle.schema'
@@ -114,7 +116,7 @@ export async function dbFindUserContactByCodeAndTypes(
   code: bigint,
   optInTypes: OptInType[],
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
-): Promise<DbUserContact | undefined> {
+): Promise<DbUserContact | null> {
   const rows = await tx
     .select({ ...getColumns(userContactsTable), user: usersTable })
     .from(userContactsTable)
@@ -127,7 +129,7 @@ export async function dbFindUserContactByCodeAndTypes(
         isNull(usersTable.deletedAt),
       ),
     )
-  return rows[0]
+  return rows[0] ?? null
 }
 
 /**
@@ -155,6 +157,22 @@ export async function dbFindUserContactWithUserByEmail(
   return rows[0]
 }
 
+export async function dbFindUserContactByEmail(
+  email: Email,
+  withDeleted = false,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<UserContactSelect | null> {
+  const rows = await tx
+    .select()
+    .from(userContactsTable)
+    .where(
+      withDeleted
+        ? eq(userContactsTable.email, email)
+        : and(eq(userContactsTable.email, email), isNull(userContactsTable.deletedAt)),
+    )
+  return rows[0] ?? null
+}
+
 export async function dbIsUserContactFieldExist<K extends keyof UserContactInsert>(
   field: K,
   value: UserContactInsert[K],
@@ -171,14 +189,31 @@ export async function dbIsUserContactFieldExist<K extends keyof UserContactInser
 }
 
 // Not a soft delete, really remove the user from db, without side effects, used in RegisterUser if something after creating user failed
-export async function dbRemoveUserContact(userContactId: number): Promise<number> {
+export async function dbRemoveUserContact(
+  userContactId: number,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<number> {
   if (userContactId) {
-    const rows = await drizzleDb()
-      .delete(userContactsTable)
-      .where(eq(userContactsTable.id, userContactId))
+    const rows = await tx.delete(userContactsTable).where(eq(userContactsTable.id, userContactId))
     return rows[0] ? rows[0].affectedRows : 0
   }
   return 0
+}
+
+/** The change this member has under way, if any. */
+export async function dbFindUserContactByUserAndOptInType(
+  userId: number,
+  type: OptInType,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<UserContactSelect | null> {
+  const rows = await tx
+    .select()
+    .from(userContactsTable)
+    .where(and(eq(userContactsTable.userId, userId), eq(userContactsTable.emailOptInTypeId, type)))
+    .limit(1)
+  // The type alone says it: a settled row is put back to REGISTER when it is confirmed,
+  // so nothing but a change in flight carries CHANGE - fresh or taken back.
+  return rows[0] ?? null
 }
 
 /**
@@ -192,19 +227,21 @@ export async function dbRemoveUserContact(userContactId: number): Promise<number
  * would write a `datetime` column's value as UTC, mysql2 writes a bare Date in the
  * connection's time zone - which is what the TypeORM version sent.
  */
-export async function dbPurgeExpiredEmailChanges(olderThan: Date, email?: string): Promise<number> {
-  const result = await drizzleDb()
-    .delete(userContactsTable)
-    .where(
-      and(
-        eq(userContactsTable.emailOptInTypeId, OptInType.EMAIL_OPT_IN_CHANGE),
-        // Only fresh rows. A take-back is one of the member's own confirmed addresses and is
-        // never deleted; it is restored by the paths that know whose it is.
-        eq(userContactsTable.emailChecked, false),
-        sql`COALESCE(${userContactsTable.updatedAt}, ${userContactsTable.createdAt}) < ${olderThan}`,
-        email ? eq(userContactsTable.email, email) : undefined,
-      ),
-    )
+export async function dbPurgeExpiredEmailChanges(
+  olderThan: Date,
+  email?: string,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<number> {
+  const result = await tx.delete(userContactsTable).where(
+    and(
+      eq(userContactsTable.emailOptInTypeId, OptInType.EMAIL_OPT_IN_CHANGE),
+      // Only fresh rows. A take-back is one of the member's own confirmed addresses and is
+      // never deleted; it is restored by the paths that know whose it is.
+      eq(userContactsTable.emailChecked, false),
+      sql`COALESCE(${userContactsTable.updatedAt}, ${userContactsTable.createdAt}) < ${olderThan}`,
+      email ? eq(userContactsTable.email, email) : undefined,
+    ),
+  )
   return result[0]?.affectedRows ?? 0
 }
 
@@ -318,4 +355,119 @@ export async function dbFindEmailContactByUserId(
     .innerJoin(usersTable, eq(usersTable.emailId, userContactsTable.id))
     .where(and(eq(usersTable.id, userId), isNull(userContactsTable.deletedAt)))
   return rows[0]
+}
+
+export type EmailChangeState = {
+  /** The address in force (`users.email_id`). */
+  currentContact: UserContactSelect
+  user: UserSelect
+  /** This member's change under way, if any. */
+  pending: UserContactSelect | null
+  /** Whoever's row holds `email`, deleted ones included; null without `email`. */
+  byEmail: UserContactSelect | null
+  lastRequestAt: Date | null
+}
+
+/**
+ * Everything an e-mail change decides on, in one read: at most three rows, each found by
+ * an index (the member's contacts by `user_id`, the address by its unique key), and the last
+ * request from the covering events index. One row can play several parts (a take-back is both
+ * `byEmail` and `pending`). `null` when the member or their address in force is deleted.
+ * Run it after locking the member's row, so it reads what the lock holder committed.
+ */
+export async function dbFindEmailChangeState(
+  userId: number,
+  email: string | null,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<EmailChangeState | null> {
+  const rows = await tx
+    .select({
+      user: usersTable,
+      contact: userContactsTable,
+      emailId: usersTable.emailId,
+      lastRequestAt: sql<Date | null>`(
+        SELECT MAX(${eventsTable.createdAt}) FROM ${eventsTable}
+        WHERE ${eventsTable.type} = ${EventType.EMAIL_CHANGE_REQUEST}
+          AND ${eventsTable.affectedUserId} = ${usersTable.id}
+      )`.mapWith(eventsTable.createdAt),
+    })
+    .from(usersTable)
+    .innerJoin(
+      userContactsTable,
+      or(
+        and(
+          eq(userContactsTable.userId, usersTable.id),
+          or(
+            eq(userContactsTable.id, usersTable.emailId),
+            eq(userContactsTable.emailOptInTypeId, OptInType.EMAIL_OPT_IN_CHANGE),
+          ),
+        ),
+        email ? eq(userContactsTable.email, email) : undefined,
+      ),
+    )
+    .where(and(eq(usersTable.id, userId), isNull(usersTable.deletedAt)))
+
+  let currentContact: UserContactSelect | null = null
+  let pending: UserContactSelect | null = null
+  let byEmail: UserContactSelect | null = null
+  for (const row of rows) {
+    if (row.contact.id === row.emailId && row.contact.deletedAt === null) {
+      currentContact = row.contact
+    }
+    if (
+      row.contact.userId === userId &&
+      row.contact.emailOptInTypeId === OptInType.EMAIL_OPT_IN_CHANGE
+    ) {
+      pending = row.contact
+    }
+    if (row.contact.email === email) {
+      byEmail = row.contact
+    }
+  }
+  if (!currentContact) {
+    return null
+  }
+  return {
+    currentContact,
+    user: rows[0].user,
+    pending,
+    byEmail,
+    lastRequestAt: rows[0].lastRequestAt,
+  }
+}
+
+/** The pending change the code from the confirmation mail belongs to. */
+export async function dbFindPendingEmailChangeByCode(
+  emailVerificationCode: bigint,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<UserContactSelect | null> {
+  const rows = await tx
+    .select()
+    .from(userContactsTable)
+    .where(
+      and(
+        eq(userContactsTable.emailVerificationCode, emailVerificationCode),
+        eq(userContactsTable.emailOptInTypeId, OptInType.EMAIL_OPT_IN_CHANGE),
+        isNull(userContactsTable.deletedAt),
+      ),
+    )
+  return rows[0] ?? null
+}
+
+/** The pending change the veto code from the notice to the old address belongs to. */
+export async function dbFindPendingEmailChangeByVetoCode(
+  changeVetoCode: bigint,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<UserContactSelect | null> {
+  const rows = await tx
+    .select()
+    .from(userContactsTable)
+    .where(
+      and(
+        eq(userContactsTable.changeVetoCode, changeVetoCode),
+        eq(userContactsTable.emailOptInTypeId, OptInType.EMAIL_OPT_IN_CHANGE),
+        isNull(userContactsTable.deletedAt),
+      ),
+    )
+  return rows[0] ?? null
 }
