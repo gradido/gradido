@@ -162,8 +162,10 @@ export const Login = defineComponent({
               </BRow>
               <BRow>
                 {/* On the desk the box stands right above the button: as much room to it as from
-                    the button to the line below (mt-3), on the phone as before (Bernd, 05.12.2026) */}
-                <BCol class='d-flex justify-content-between flex-wrap gap-2 mb-4 mb-lg-3'>
+                    the button to the line below (mt-3), on the phone as before (Bernd, 05.12.2026).
+                    A little room below the fields, and in from both ends as far as the text in a
+                    field (under-rounded-input, gradido-template.scss; Bernd, 06.12.2026) */}
+                <BCol class='d-flex justify-content-between flex-wrap gap-2 mt-2 mb-4 mb-lg-3 under-rounded-input'>
                   <BFormCheckbox
                     id='keepSignedIn'
                     modelValue={keepSignedIn.value}
