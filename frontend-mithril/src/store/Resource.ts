@@ -1,8 +1,11 @@
-import type { Result } from 'shared/browser'
+import {
+  balanceResultSchema,
+  gdtBalanceResultSchema,
+  projectBrandingBannerResultSchema,
+  type Result,
+} from 'shared/browser'
 import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
-import { projectBrandingBannerSchema } from '@/data/ProjectBranding.schema'
 import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
-import { balanceSchema, gdtBalanceSchema } from '@/data/Transaction.schema'
 import { request } from '@/graphql/client'
 import { firstCreationStatus } from '@/graphql/firstCreation'
 import { thankYouCardSettings, thankYouCards } from '@/graphql/thankYouCard'
@@ -101,11 +104,13 @@ export class Resource<T> {
 }
 
 /** The member's balance in GDD (todo.md, step 4). */
-export const balance = new Resource(() => restRequest(() => rest.api.balance.get(), balanceSchema))
+export const balance = new Resource(() =>
+  restRequest(() => rest.api.balance.get(), balanceResultSchema),
+)
 
 /** The member's GDT sum: only over the pages that show the GDT account. */
 export const gdtBalance = new Resource(() =>
-  restRequest(() => rest.api['gdt-balance'].get(), gdtBalanceSchema),
+  restRequest(() => rest.api['gdt-balance'].get(), gdtBalanceResultSchema),
 )
 
 /** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
@@ -134,5 +139,5 @@ export const projectBranding = new Resource(({ project }) =>
   restRequest(async () => {
     const answer = await rest.api['project-branding-banner']({ alias: String(project) }).get()
     return answer.status === 404 ? { data: { logoUrl: null }, error: null, status: 200 } : answer
-  }, projectBrandingBannerSchema),
+  }, projectBrandingBannerResultSchema),
 )

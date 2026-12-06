@@ -157,7 +157,7 @@ describe('the texts', () => {
 })
 
 describe('emailFieldSchema', () => {
-  const email = emailFieldSchema('Email')
+  const email = emailFieldSchema
 
   it('gives the address out trimmed and in lower case', () => {
     expect(read(email, ' Bibi@Bloxberg.de ')).toBe('bibi@bloxberg.de')

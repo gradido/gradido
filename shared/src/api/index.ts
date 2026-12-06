@@ -1,29 +1,17 @@
 import Elysia, { status } from 'elysia'
 import * as v from 'valibot'
-import { projectBrandingSchema } from '../schema/projectBranding.schema'
-
-export const versionSchema = v.object({
-  commit: v.string(),
-  source: v.picklist(['git', 'env', 'unknown']),
-})
-export type VersionResult = v.InferOutput<typeof versionSchema>
-
-export const projectBrandingBannerParameterSchema = v.object({
-  alias: projectBrandingSchema.entries.alias,
-})
-export type ProjectBrandingBannerParameter = v.InferOutput<
-  typeof projectBrandingBannerParameterSchema
->
-
-export const projectBrandingBannerResultSchema = v.object({ logoUrl: v.string() })
-export type ProjectBrandingBannerResult = v.InferOutput<typeof projectBrandingBannerResultSchema>
-
-export const balanceResultSchema = v.object({ balance: v.string() })
-export type BalanceResult = v.InferOutput<typeof balanceResultSchema>
-
-// null: GDT is off, or the GDT server could not be asked -- no amount, not 0
-export const gdtBalanceResultSchema = v.object({ balanceGDT: v.nullable(v.number()) })
-export type GdtBalanceResult = v.InferOutput<typeof gdtBalanceResultSchema>
+import {
+  BalanceResult,
+  balanceResultSchema,
+  GdtBalanceResult,
+  gdtBalanceResultSchema,
+  ProjectBrandingBannerParameter,
+  ProjectBrandingBannerResult,
+  projectBrandingBannerParameterSchema,
+  projectBrandingBannerResultSchema,
+  VersionResult,
+  versionSchema,
+} from '../schema/api.schema'
 
 /** Who the session token names, and with `renew` its successor; null where the check fails: a 401. */
 type Check<Member> = (

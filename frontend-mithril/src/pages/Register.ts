@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import CONFIG from '@frontend/config'
 import m from 'mithril'
+import { FIRST_NAME_MIN_CHARS, LAST_NAME_MIN_CHARS } from 'shared/browser'
 import * as v from 'valibot'
 import { emailField } from '@/components/form/emailField'
 import { Field } from '@/components/form/Field'
@@ -65,9 +66,9 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
       m('p.alert.gradido-border-radius', { role, 'data-test': test }, text)
     // built anew with every draw: the sentences name the field in the language shown
     const schema = v.object({
-      firstname: nameFieldSchema(t('form.firstname'), 3),
-      lastname: nameFieldSchema(t('form.lastname'), 2),
-      email: emailFieldSchema(t('form.email')),
+      firstname: nameFieldSchema(t('form.firstname'), FIRST_NAME_MIN_CHARS),
+      lastname: nameFieldSchema(t('form.lastname'), LAST_NAME_MIN_CHARS),
+      email: emailFieldSchema,
       // asked for only where a member vouches
       newPassword: v.optional(newPasswordSchema),
     })
@@ -145,7 +146,7 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
               }),
             ),
           ),
-          m('.row', m('.col', emailField(schema.entries.email))),
+          m('.row', m('.col', emailField())),
           vouched
             ? [
                 m(NewPasswordFields),

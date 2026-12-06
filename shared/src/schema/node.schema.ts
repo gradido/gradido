@@ -2,6 +2,7 @@ import { KeyObject } from 'node:crypto'
 import * as v from 'valibot'
 import { Duration } from '../data/Duration'
 import { GradidoUnit } from '../data/GradidoUnit'
+import { decimalStringSchema } from './base.schema'
 
 // The schemas that need Node (Buffer, node:crypto) or shared-native (GradidoUnit, Duration).
 // They stand apart from base.schema.ts so that one stays loadable in a browser (../browser.ts).
@@ -92,7 +93,7 @@ export const gddAmountSchema = v.pipe(
   }),
 )
 export const gddAmountStringSchema = v.pipe(
-  v.union([v.pipe(v.string(), v.decimal()), v.instance(GradidoUnit)]),
+  v.union([decimalStringSchema, v.instance(GradidoUnit)]),
   v.transform((input) => {
     if (typeof input === 'string') {
       return input

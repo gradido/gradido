@@ -1,3 +1,4 @@
+export * from './api.schema'
 export * from './base.schema'
 export * from './community.schema'
 export * from './federation.schema'

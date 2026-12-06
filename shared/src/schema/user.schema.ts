@@ -41,11 +41,21 @@ export const RESERVED_ALIAS = [
 ]
 
 // At least 8 characters, with a lower and an upper case letter, a digit and one other character,
-// and no whitespace. The same rules as the wallet's password field (validation-rules.js).
+// and no whitespace. One by one, so that the wallet's password field names each rule missed.
+export const PASSWORD_MIN_CHARS = 8
+export const PASSWORD_RULES = {
+  lowercase: /[a-z]/,
+  uppercase: /[A-Z]/,
+  digit: /[0-9]/,
+  specialCharacter: /[^a-zA-Z0-9 \t\n\r]/,
+  noWhitespace: /^[^ \t\n\r]*$/,
+}
 export const passwordSchema = v.pipe(
   v.string(),
-  v.regex(
-    /^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9 \t\n\r])[^ \t\n\r]{8,}$/,
+  v.check(
+    (password) =>
+      password.length >= PASSWORD_MIN_CHARS &&
+      Object.values(PASSWORD_RULES).every((rule) => rule.test(password)),
     'Please enter a valid password with at least 8 characters, upper and lower case letters, at least one number and one special character, and no spaces!',
   ),
 )
@@ -69,10 +79,13 @@ export const guarantorCodeSchema = v.pipe(v.string(), v.regex(GUARANTOR_CODE_SHA
 
 // TODO: use this schemas in backend, think about case which currently not fullfil the regex
 // (some user start there name with : )
+export const FIRST_NAME_MIN_CHARS = 3
+export const LAST_NAME_MIN_CHARS = 2
+export const NAME_MAX_CHARS = 255
 export const firstNameSchema = v.pipe(
   v.string(),
-  v.minLength(3, 'First name is too short'),
-  v.maxLength(255, 'First name is too long'),
+  v.minLength(FIRST_NAME_MIN_CHARS, 'First name is too short'),
+  v.maxLength(NAME_MAX_CHARS, 'First name is too long'),
 )
 // Off for now: VALID_NAME_REGEX would refuse about one in eight of today's names. Whether and
 // how names are restricted is an open question of its own.
@@ -80,8 +93,8 @@ export const firstNameSchema = v.pipe(
 
 export const lastNameSchema = v.pipe(
   v.string(),
-  v.minLength(2, 'Last name is too short'),
-  v.maxLength(255, 'Last name is too long'),
+  v.minLength(LAST_NAME_MIN_CHARS, 'Last name is too short'),
+  v.maxLength(NAME_MAX_CHARS, 'Last name is too long'),
 )
 // Off for now, see firstNameSchema.
 // .regex(VALID_NAME_REGEX)
