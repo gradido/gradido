@@ -971,6 +971,8 @@
     "install": "Installer",
     "installIntro": "Installe Gradido sur cet appareil. Il s’ouvre alors depuis sa propre icône.",
     "intro": "Place Gradido sur ton écran d’accueil. Il s’ouvre alors d’un geste.",
+    "openInBrowser": "Tu as ouvert cette page depuis une autre application, par exemple Instagram ou Telegram. Ouvre-la dans ton navigateur, par exemple Chrome, depuis le menu de cette application. Tu pourras y installer Gradido.",
+    "openInSafari": "Tu as ouvert cette page depuis une autre application, par exemple Instagram ou Telegram. Ouvre-la dans Safari depuis le menu de cette application. Tu pourras y placer Gradido sur ton écran d’accueil.",
     "share": "Touche l’icône de partage. Si tu ne la vois pas, touche d’abord « ••• ».",
     "title": "Gradido comme app"
   },

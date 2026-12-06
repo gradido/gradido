@@ -9,10 +9,11 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }))
 
 // Which device the page is drawn on. The rest of the module is the real one: the closing is kept
 // in the device's storage, and that is part of what is held here.
-const device = vi.hoisted(() => ({ iPhone: false }))
+const device = vi.hoisted(() => ({ iPhone: false, inApp: false }))
 vi.mock('@/utils/homeScreenHint', async (original) => ({
   ...(await original()),
   homeScreenHintWanted: () => device.iPhone,
+  inAppBrowser: () => device.inApp,
 }))
 
 // The browser's offer, as utils/installOffer.js hands it on: its own spec holds how it is caught.
@@ -40,6 +41,7 @@ const mountOf = (component) => {
 
 beforeEach(() => {
   device.iPhone = false
+  device.inApp = false
   offer.offered = false
   offer.watchers.clear()
   offer.install = vi.fn()
@@ -106,5 +108,34 @@ describe('the app hint in the settings', () => {
     await announce(true)
     await setting.find('button.btn-gradido').trigger('click')
     expect(offer.install).toHaveBeenCalledTimes(1)
+  })
+})
+
+// In the browser another app brings for its links (Instagram, Facebook), neither Safari's steps nor
+// the install button work: every place sends the member to the real browser instead.
+describe('the app hint in the browser of another app', () => {
+  it('sends an iPhone to Safari instead of showing steps that are not there', () => {
+    device.iPhone = true
+    device.inApp = true
+    for (const component of [HomeScreenTile, HomeScreenSetting]) {
+      const hint = mountOf(component)
+      expect(hint.text()).toContain('homeScreen.openInSafari')
+      expect(hint.text()).not.toContain('homeScreen.share')
+    }
+  })
+
+  it('sends Android to its browser, where nothing at all showed before', () => {
+    device.inApp = true
+    for (const component of [HomeScreenTile, HomeScreenSetting]) {
+      const hint = mountOf(component)
+      expect(hint.text()).toContain('homeScreen.openInBrowser')
+      expect(hint.find('button.btn-gradido').exists()).toBe(false)
+    }
+  })
+
+  it('keeps the tile closed on the device, as everywhere else', () => {
+    device.inApp = true
+    localStorage.setItem(HOME_SCREEN_HINT_CLOSED_KEY, 'closed')
+    expect(mountOf(HomeScreenTile).find('[data-test="home-screen-tile"]').exists()).toBe(false)
   })
 })

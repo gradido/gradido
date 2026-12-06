@@ -17,16 +17,50 @@
 /** The device's entry that the hint was closed, read by both wallets: `closed`, or nothing. */
 export const HOME_SCREEN_HINT_CLOSED_KEY = 'gradido-home-screen-hint-closed'
 
+/** An iPhone or iPad: iPadOS asks for the pages of the desk and names itself a Mac, told apart from
+ * one by its touch screen. */
+const appleTouchDevice = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
+  (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+
+/** The app itself: from the home screen of an iPhone, or the window of an installed app. */
+const installedApp = () =>
+  navigator.standalone === true ||
+  window.matchMedia?.('(display-mode: standalone)').matches === true
+
 /**
- * Whether this tab offers the way onto the home screen, closed or not: on an iPhone or iPad (iPadOS
- * asks for the pages of the desk and names itself a Mac, told apart from one by its touch screen),
- * and not in the app of the home screen itself.
+ * Whether this tab offers the way onto the home screen, closed or not: on an iPhone or iPad, and not
+ * in the app of the home screen itself.
  */
-export const homeScreenHintWanted = () =>
-  (/iPhone|iPad|iPod/.test(navigator.userAgent) ||
-    (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) &&
-  navigator.standalone !== true &&
-  window.matchMedia?.('(display-mode: standalone)').matches !== true
+export const homeScreenHintWanted = () => appleTouchDevice() && !installedApp()
+
+/**
+ * The apps that name themselves in the browser they bring: Instagram, Facebook and its Messenger,
+ * TikTok. Most of them are also caught by the two rules below; the names hold where an app dresses
+ * its browser up as a real one.
+ */
+const NAMED_APPS = /Instagram|FBAN|FBAV|FB_IAB|musical_ly|BytedanceWebview/
+
+/**
+ * The page is open in the browser another app brings for its links, rather than in the device's own
+ * (Bernd, 06.12.2026): Instagram, Facebook and the like. Neither way onto the device works there --
+ * no share menu with the home screen, no install offer -- so the hint sends the member to the real
+ * browser instead of showing steps that are not there.
+ *
+ * On an iPhone or iPad every real browser names Safari (Chrome and Firefox too); the view an app
+ * builds into itself leaves it out. On Android that view adds `wv`. Not caught: Chrome's custom tab,
+ * which Telegram on Android opens by default (it is Chrome itself, with Chrome's sign-in), and
+ * Safari's view inside an app, which names Safari like Safari does.
+ */
+export const inAppBrowser = () => {
+  const userAgent = navigator.userAgent
+  if (installedApp()) return false
+  return (
+    NAMED_APPS.test(userAgent) ||
+    (appleTouchDevice() && !/Safari\//.test(userAgent)) ||
+    /Android.*; wv\)/.test(userAgent)
+  )
+}
 
 /** The hint was closed on this device. */
 export const homeScreenHintClosed = () => {

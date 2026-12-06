@@ -29,6 +29,8 @@ describe('the hint on the home screen', () => {
       'close',
       'installIntro',
       'install',
+      'openInSafari',
+      'openInBrowser',
     ]) {
       expect(hint?.[key], key).toBeTruthy()
     }
@@ -62,5 +64,12 @@ describe('the hint on the home screen', () => {
   }
   it.each(languages)('ends with the button that confirms in %s', (file) => {
     expect(hintIn(file).add).toContain(confirm[file])
+  })
+
+  // In the browser of another app (Instagram, Facebook) neither way works: the member is sent to the
+  // real browser, named by its own name, which is the same in every language.
+  it.each(languages)('names the browser to open the page in, in %s', (file) => {
+    expect(hintIn(file).openInSafari).toContain('Safari')
+    expect(hintIn(file).openInBrowser).toContain('Chrome')
   })
 })

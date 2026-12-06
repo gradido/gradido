@@ -264,6 +264,50 @@ test.describe('on an iPhone, in a tab', () => {
   })
 })
 
+// In the browser another app brings for its links, neither Safari's steps nor Chrome's offer work:
+// the hint sends the member to the real browser instead (Bernd, 06.12.2026).
+test.describe('in the browser of another app', () => {
+  test.describe('on an iPhone', () => {
+    test.use({
+      userAgent:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22F76 Instagram 385.0.0.38.81 (iPhone15,2; iOS 18_5; de_DE; de; scale=3.00; 1179x2556; 734297648)',
+    })
+
+    test('sends the member to Safari instead of showing its steps', async ({
+      page,
+      graphql: _backend,
+    }, info) => {
+      await page.goto('login')
+      const hint = page.getByTestId('home-screen-hint')
+      await expect(hint).toContainText(text('homeScreen.title'))
+      await expect(hint).toContainText(text('homeScreen.openInSafari'))
+      await expect(hint).not.toContainText(text('homeScreen.share'))
+      await samePicture(page, info, 'login-in-app-browser')
+    })
+  })
+
+  test.describe('on Android', () => {
+    test.use({
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 14; Pixel 7 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36 Instagram 358.0.0.51.97 Android (34/14; 420dpi; 1080x2400; Google/google; Pixel 7; panther; panther; de_DE; 667458301)',
+    })
+
+    test('sends the member to the browser, where nothing showed before', async ({
+      page,
+      graphql: _backend,
+    }) => {
+      await page.goto('login')
+      const hint = page.getByTestId('home-screen-hint')
+      await expect(hint).toContainText(text('homeScreen.openInBrowser'))
+      await hint.getByRole('button', { name: text('homeScreen.close') }).click()
+      await expect(hint).toHaveCount(0)
+      await page.reload()
+      await expect(page.locator('#email-input-field')).toBeVisible()
+      await expect(hint).toHaveCount(0)
+    })
+  })
+})
+
 /** What Chrome announces once the page qualifies; its one dialog counts itself in the page. */
 const announceInstall = () => {
   const counted = window as unknown as { installDialogs?: number }
