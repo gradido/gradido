@@ -34,6 +34,7 @@ export const emailChangeExpiryCutoff = (): Date => {
   return new Date(Date.now() - CONFIG.EMAIL_CODE_VALID_TIME * 60 * 1000)
 }
 
+// TODO: Maybe add type enum so it is clear for which module this resend allowed is
 /** When the next mail for something issued at `issuedAt` may go out. */
 export const resendAllowedAt = (issuedAt: Date): Date => {
   return new Date(new Date(issuedAt).getTime() + CONFIG.EMAIL_CODE_REQUEST_TIME * 60 * 1000)

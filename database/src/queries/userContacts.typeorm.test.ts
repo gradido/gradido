@@ -17,8 +17,8 @@ import {
 } from './userContacts'
 import {
   dbDeleteUserContact,
-  dbFindPendingEmailChangeByCode,
-  dbFindPendingEmailChangeByVetoCode,
+  dbFindPendingEmailChangeByCodeLegacy,
+  dbFindPendingEmailChangeByVetoCodeLegacy,
   dbFindPendingEmailChangeLegacy,
   dbFindUserContactByEmailLegacy,
   dbInsertPendingEmailChange,
@@ -80,13 +80,13 @@ describe('userContacts.typeorm.queries', () => {
 
     it('is found by user, by its own code and by its veto code', async () => {
       expect((await dbFindPendingEmailChangeLegacy(bibi.id))?.id).toBe(pending.id)
-      expect((await dbFindPendingEmailChangeByCode('1111'))?.id).toBe(pending.id)
-      expect((await dbFindPendingEmailChangeByVetoCode('2222'))?.id).toBe(pending.id)
+      expect((await dbFindPendingEmailChangeByCodeLegacy('1111'))?.id).toBe(pending.id)
+      expect((await dbFindPendingEmailChangeByVetoCodeLegacy('2222'))?.id).toBe(pending.id)
     })
 
     it('never lets one code stand in for the other', async () => {
-      expect(await dbFindPendingEmailChangeByCode('2222')).toBeNull()
-      expect(await dbFindPendingEmailChangeByVetoCode('1111')).toBeNull()
+      expect(await dbFindPendingEmailChangeByCodeLegacy('2222')).toBeNull()
+      expect(await dbFindPendingEmailChangeByVetoCodeLegacy('1111')).toBeNull()
     })
 
     it('holds the address against everybody else', async () => {
@@ -108,7 +108,9 @@ describe('userContacts.typeorm.queries', () => {
       const registration = await DbUserContact.findOneOrFail({
         where: { email: 'bibi@bloxberg.de' },
       })
-      expect(await dbFindPendingEmailChangeByCode(registration.emailVerificationCode)).toBeNull()
+      expect(
+        await dbFindPendingEmailChangeByCodeLegacy(registration.emailVerificationCode),
+      ).toBeNull()
     })
 
     it('frees the address once hard-deleted', async () => {
@@ -217,8 +219,8 @@ describe('userContacts.typeorm.queries', () => {
       const pending = await dbFindPendingEmailChangeLegacy(bibi.id)
       expect(pending?.id).toBe(earlier.id)
       expect(pending?.emailChecked).toBe(true)
-      expect((await dbFindPendingEmailChangeByCode('9002'))?.id).toBe(earlier.id)
-      expect((await dbFindPendingEmailChangeByVetoCode('9003'))?.id).toBe(earlier.id)
+      expect((await dbFindPendingEmailChangeByCodeLegacy('9002'))?.id).toBe(earlier.id)
+      expect((await dbFindPendingEmailChangeByVetoCodeLegacy('9003'))?.id).toBe(earlier.id)
     })
 
     // ⛔ The bulk purge works by SQL and cannot tell whose row it is - so it must never

@@ -72,7 +72,7 @@ export async function dbFindPendingEmailChangeLegacy(
  * reads the latest committed version instead: the delete either blocks until this
  * transaction ends, or has already happened and the row is correctly not found.
  */
-export async function dbFindPendingEmailChangeByCode(
+export async function dbFindPendingEmailChangeByCodeLegacy(
   code: string,
   manager?: EntityManager,
   forUpdate = false,
@@ -88,7 +88,7 @@ export async function dbFindPendingEmailChangeByCode(
 }
 
 /** A pending change by the veto code from the notice to the old address. */
-export async function dbFindPendingEmailChangeByVetoCode(
+export async function dbFindPendingEmailChangeByVetoCodeLegacy(
   vetoCode: string,
   manager?: EntityManager,
 ): Promise<DbUserContact | null> {
