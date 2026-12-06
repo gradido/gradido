@@ -6,7 +6,7 @@ import { listenOnFreePort } from '@test/listenOnFreePort'
 import { DrizzleQueryError } from 'drizzle-orm'
 import { Elysia } from 'elysia'
 import { helmet } from 'elysia-helmet'
-import { cors } from '../cors'
+import { cors } from './cors'
 
 // Which picture a code gets is thankYouGreetingPictureForCode's, tested in core, and mocked
 // here: the subject is what an answer of the address looks like on the wire.

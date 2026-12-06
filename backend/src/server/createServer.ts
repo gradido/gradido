@@ -6,17 +6,13 @@ import { getLogger, Logger } from 'log4js'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { openIdConnectRoutes } from '@/openIDConnect'
+import { apiRoutes } from './api'
 import { context as serverContext } from './context'
 import { cors } from './cors'
 import { ApolloServerDef, createApolloServer } from './createApolloServer'
-import {
-  balanceRoutes,
-  gmsWebhookRoutes,
-  projectBrandingBannerRoutes,
-  redeemPreviewRoutes,
-  thankYouGreetingPictureRoutes,
-  versionRoutes,
-} from './routes'
+import { gmsWebhookRoutes } from './gms'
+import { redeemPreviewRoutes } from './redeemPreview'
+import { thankYouGreetingPictureRoutes } from './thankYouGreetingPicture'
 
 // TODO implement
 // import queryComplexity, { simpleEstimator, fieldConfigEstimator } from "graphql-query-complexity";
@@ -80,10 +76,6 @@ export async function createServer(apolloLogger: Logger): Promise<ServerDef> {
     // OpenID Connect
     .use(openIdConnectRoutes)
 
-    // Build version — lets a backend-only deploy be verified from outside (the frontend/
-    // admin bundle hashes only track their own builds). Public, read-only, no secrets.
-    .use(versionRoutes)
-
     // The picture of a thank-you greeting, for whoever holds the code of an OPEN link -- public
     // like the page of the link itself, a plain image for an <img>. Behind nginx's limiter for
     // /api; it has none of its own.
@@ -93,12 +85,6 @@ export async function createServer(apolloLogger: Logger): Promise<ServerDef> {
     // picture of an OPEN link, for whoever holds its code -- public like the page of the link
     // itself. Behind the same limiter.
     .use(redeemPreviewRoutes)
-
-    // The member's balance, cheap enough to be asked for often: the token is checked, not renewed.
-    .use(balanceRoutes)
-
-    // The banner of a project, for the sign-in and registration pages: public, no token read.
-    .use(projectBrandingBannerRoutes)
 
     // Apollo Server, started by the plugin and answering a POST. One context per HTTP request.
     .use(
@@ -110,8 +96,12 @@ export async function createServer(apolloLogger: Logger): Promise<ServerDef> {
           serverContext(elysiaContext as unknown as { request: Request }),
       }),
     )
+
     // The plugin answers a GET with a landing page of its own, whatever Apollo's plugins say.
     .get(GRAPHQL_PATH, () => status(404))
+    // new rest api routes for frontend
+    .use(apiRoutes)
+
   logger.info(
     `running with PRODUCTION=${CONFIG.PRODUCTION}, sending EMAIL enabled=${CORE_CONFIG.EMAIL} and EMAIL_TEST_MODUS=${CORE_CONFIG.EMAIL_TEST_MODUS} ...`,
   )

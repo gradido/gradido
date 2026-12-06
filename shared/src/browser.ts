@@ -1,6 +1,8 @@
 // What a browser can load of `shared`: the entry `shared/browser`, for frontend and admin.
 // Nothing here may reach Node (its modules, its globals) or `shared-native`, neither directly nor
 // through an import -- so no barrel that also exports such a file. browser.test.ts holds that.
+// only the type: the routes themselves are built with elysia, which a browser does not load
+export type { ApiRoutes } from './api'
 export * from './auth/const'
 export * from './const/constants'
 export * from './data/AvatarColor.logic'

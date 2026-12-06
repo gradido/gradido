@@ -208,3 +208,5 @@ export enum RIGHTS {
   // riding along on MANAGE_CREATION_GROUPS -- a shared right cannot be withdrawn separately.
   ADOPT_LEGACY_HASHTAGS = 'ADOPT_LEGACY_HASHTAGS',
 }
+
+export const rightsSet = new Set<string>(Object.values(RIGHTS) as string[])
