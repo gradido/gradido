@@ -1,0 +1,9 @@
+/* Block comments only: lightningcss parses this sheet and a double slash is not a comment to
+   it. Every rule stands under the root's class: the scoped rules these were had one level
+   more (the scope attribute). */
+
+/* The bar mixes its colour from `currentcolor`; it used to be the version link's own border
+   and so took the link colour, and it keeps that colour as an element of its own. */
+.footer :global(.copyright .separator-start) {
+  color: rgba(var(--bs-link-color-rgb), var(--bs-link-opacity, 1));
+}

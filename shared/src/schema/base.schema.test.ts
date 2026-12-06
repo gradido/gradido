@@ -9,6 +9,7 @@ import {
   positiveIntegerSchema,
   uint32Schema,
   uint64StringSchema,
+  urlSchema,
   uuidv4Schema,
 } from './base.schema'
 import { durationSchema, hexBytesSchema, nodeCryptoKeyObjectSchema } from './node.schema'
@@ -215,5 +216,19 @@ describe('positiveInteger schema', () => {
     expect(v.safeParse(positiveIntegerSchema, 1.5).success).toBe(false)
     expect(v.safeParse(positiveIntegerSchema, '1').success).toBe(false)
     expect(v.safeParse(positiveIntegerSchema, Number.NaN).success).toBe(false)
+  })
+})
+
+describe('urlSchema', () => {
+  const base = 'https://community.example/'
+
+  it('accepts a url of 255 bytes', () => {
+    expect(v.safeParse(urlSchema, base.padEnd(255, 'a')).success).toBe(true)
+  })
+
+  // communities.url is a varchar(255), and the native AuthContext keeps 255 bytes
+  it('rejects a url of 256 bytes, also when it is shorter in characters', () => {
+    expect(v.safeParse(urlSchema, base.padEnd(256, 'a')).success).toBe(false)
+    expect(v.safeParse(urlSchema, base.padEnd(254, 'a') + 'ä').success).toBe(false)
   })
 })

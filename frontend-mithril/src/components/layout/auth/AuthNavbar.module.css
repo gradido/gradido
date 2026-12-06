@@ -1,19 +1,6 @@
-.authNavbar {
-  display: flex;
-  align-content: center;
-}
-
 .authHeader {
   height: 150px;
   z-index: 1;
-}
-
-.authHeader > nav {
-  padding: 0 !important;
-}
-
-.authHeader > nav > :global(.navbar-brand) {
-  padding: 0 !important;
 }
 
 .authHeader :global(#nav-collapse) {

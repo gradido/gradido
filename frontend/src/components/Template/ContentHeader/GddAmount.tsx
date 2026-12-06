@@ -106,7 +106,11 @@ export const GddAmount = defineComponent({
                 aria-label={t('settings.hide-amount', { currency: t('GDD') })}
                 aria-pressed={hideAmount.value ?? undefined}
                 data-test='toggle-hide-amount-gdd'
-                onClick={updateHideAmountGDD}
+                onClick={(event: MouseEvent) => {
+                  // inside the card's link: the switch is not a way to the page
+                  event.preventDefault()
+                  updateHideAmountGDD()
+                }}
               >
                 {hideAmount.value ? (
                   <IBiEyeSlash class='me-3 gradido-global-border-color-accent eye-icon' />

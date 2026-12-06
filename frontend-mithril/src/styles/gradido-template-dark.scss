@@ -246,8 +246,8 @@ html:has(body.dark-mode) {
 }
 
 // Footer meta links (imprint / privacy / whitepaper / support) are hardcoded
-// #383838 in ContentFooter's scoped style -> barely legible on the dark canvas.
-// Lift them to muted text; #app.dark-mode outweighs the scoped !important rule.
+// #383838 (`c-grey`, which in light mode is --text) -> barely legible on the dark canvas.
+// Lift them to muted text; #app.dark-mode outweighs the !important of `c-grey`.
 #app.dark-mode .footer .nav-link {
   color: var(--text-muted) !important;
 }

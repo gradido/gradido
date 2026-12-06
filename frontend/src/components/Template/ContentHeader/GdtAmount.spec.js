@@ -15,6 +15,9 @@ const mockStore = {
     return mockHideAmountGDT.value
   },
   setHideAmountGDT: mockSetHideAmountGDT,
+  // the session of the hour runs, unless a test says otherwise
+  token: 'token',
+  tokenTime: Math.floor(Date.now() / 1000) + 600,
 }
 vi.mock('@/store/useWalletStore', () => ({
   useWalletStore: () => mockStore,
@@ -151,6 +154,45 @@ describe('GdtAmount', () => {
       expect(badge.classes()).toContain('bg-gradido-gradient')
       expect(badge.classes()).not.toContain('bg-gradido-muted')
     })
+  })
+
+  it('says the GDT server could not be asked where the balance is none, and shows 0 as 0', () => {
+    wrapper = createWrapper({ gdtBalance: null })
+    expect(wrapper.text()).toContain('gdt.not-reachable')
+    wrapper = createWrapper({ gdtBalance: 0 })
+    expect(wrapper.text()).not.toContain('gdt.not-reachable')
+    expect(wrapper.text()).toContain('GDT')
+  })
+
+  // "Angemeldet bleiben": after the hour the server gives no GDT (backend LITE_RIGHTS), which is
+  // nothing to report: hidden as by the eye
+  it('hides the balance after the hour instead of saying the GDT server could not be asked', () => {
+    mockStore.tokenTime = 1
+    try {
+      wrapper = createWrapper({ gdtBalance: null })
+      expect(wrapper.text()).toContain('asterisks')
+      expect(wrapper.text()).not.toContain('gdt.not-reachable')
+    } finally {
+      mockStore.tokenTime = Math.floor(Date.now() / 1000) + 600
+    }
+  })
+
+  // An amount asked for in the hour, still on screen when it ends: gone with it, not left to the
+  // next redraw (coderabbit on gradido/gradido#4354)
+  it('hides an amount shown in the hour once the hour ends', async () => {
+    vi.useFakeTimers()
+    try {
+      mockStore.tokenTime = Math.floor(Date.now() / 1000) + 10
+      wrapper = createWrapper({ gdtBalance: 123.45 })
+      expect(wrapper.text()).toContain('123.45')
+      vi.advanceTimersByTime(6000)
+      await nextTick()
+      expect(wrapper.text()).toContain('asterisks')
+      expect(wrapper.text()).not.toContain('123.45')
+    } finally {
+      vi.useRealTimers()
+      mockStore.tokenTime = Math.floor(Date.now() / 1000) + 600
+    }
   })
 
   it('renders the component gdt-amount', () => {

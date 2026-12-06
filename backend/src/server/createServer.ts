@@ -6,13 +6,17 @@ import { getLogger, Logger } from 'log4js'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { openIdConnectRoutes } from '@/openIDConnect'
-import { gmsWebhookRoutes } from '@/webhook/gms'
 import { context as serverContext } from './context'
 import { cors } from './cors'
 import { ApolloServerDef, createApolloServer } from './createApolloServer'
-import { redeemPreviewRoutes } from './redeemPreview'
-import { thankYouGreetingPictureRoutes } from './thankYouGreetingPicture'
-import { versionRoutes } from './version'
+import {
+  balanceRoutes,
+  gmsWebhookRoutes,
+  projectBrandingBannerRoutes,
+  redeemPreviewRoutes,
+  thankYouGreetingPictureRoutes,
+  versionRoutes,
+} from './routes'
 
 // TODO implement
 // import queryComplexity, { simpleEstimator, fieldConfigEstimator } from "graphql-query-complexity";
@@ -89,6 +93,12 @@ export async function createServer(apolloLogger: Logger): Promise<ServerDef> {
     // picture of an OPEN link, for whoever holds its code -- public like the page of the link
     // itself. Behind the same limiter.
     .use(redeemPreviewRoutes)
+
+    // The member's balance, cheap enough to be asked for often: the token is checked, not renewed.
+    .use(balanceRoutes)
+
+    // The banner of a project, for the sign-in and registration pages: public, no token read.
+    .use(projectBrandingBannerRoutes)
 
     // Apollo Server, started by the plugin and answering a POST. One context per HTTP request.
     .use(

@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { BCol, BRow } from 'bootstrap-vue-next'
 import { computed, defineComponent } from 'vue'
+import { HomeScreenTile } from '@/components/Auth/HomeScreenHint'
 import { CardCircles } from '@/components/Overview/CardCircles'
 import { MatchingTile } from '@/components/Overview/MatchingTile'
 import { ShowFriendsTile } from '@/components/Overview/ShowFriendsTile'
@@ -64,6 +65,12 @@ export const Overview = defineComponent({
                 </BRow>
               </div>
             ) : null}
+            {/* Last: the way onto the device as an app, until it is closed there or installed. It
+                decides for itself whether it shows, and the browser's offer may come after the
+                tiles are painted -- standing last, it moves none of them. */}
+            <BRow>
+              <HomeScreenTile />
+            </BRow>
           </BCol>
         ) : null}
       </div>

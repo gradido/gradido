@@ -6,13 +6,6 @@ export const LOG4JS_BASE_CATEGORY_NAME = 'shared'
 // for transaction links
 export const CODE_VALID_DAYS_DURATION = 14
 
-/**
- * Clock skew tolerance when verifying the expiration time of a JWT:
- * a token is still accepted up to this many seconds after its `exp`.
- * @constant {number} JWT_LEEWAY_SECONDS
- */
-export const JWT_LEEWAY_SECONDS = 3 * 60
-
 // for contributions
 // 1'000 gdd = 10'000'000 gdd cent
 export const MAX_CREATION_AMOUNT = 10000000n

@@ -1,7 +1,11 @@
 #include "napiUtils.h"
 #include "gradido_blockchain_core/data/timestamp.h"
 
+#include "arnm/result.h"
+
 #include <napi.h>
+
+#include <cmath>
 
 Napi::Value GrddTimestampToDate(const Napi::CallbackInfo& info, const grdd_timestamp* timestamp)
 {
@@ -95,4 +99,44 @@ Napi::Object failureResult(Napi::Env env, const char* name, const std::string& m
     Napi::Object error = Napi::Error::New(env, message).Value();
     error.Set("name", Napi::String::New(env, name));
     return failureResult(env, error);
+}
+
+void throwTypeError(Napi::Env env, const char* where, const std::string& message)
+{
+    Napi::TypeError::New(env, std::string("[") + where + "] " + message).ThrowAsJavaScriptException();
+}
+
+bool readUtf8(Napi::Env env, Napi::Value value, const char* where, const char* name, arnm* arena, size_t maxLength, arnm_memory_block& out)
+{
+    if (!value.IsString()) {
+        throwTypeError(env, where, std::string("Expected ") + name + " to be a string");
+        return false;
+    }
+    size_t length = 0;
+    napi_get_value_string_utf8(env, value, nullptr, 0, &length);
+    if (length > maxLength) {
+        return false;
+    }
+    uint8_t* buffer = nullptr;
+    if (arnm_alloc(&buffer, static_cast<uint32_t>(length + 1), arena) != ARNM_SUCCESS) {
+        Napi::Error::New(env, std::string("[") + where + "] out of scratch memory for " + name).ThrowAsJavaScriptException();
+        return false;
+    }
+    napi_get_value_string_utf8(env, value, reinterpret_cast<char*>(buffer), length + 1, &length);
+    out.data = buffer;
+    out.size = static_cast<uint32_t>(length);
+    return true;
+}
+
+bool readSeconds(Napi::Env env, Napi::Value value, const char* where, const char* name, bool positive, int64_t& out)
+{
+    constexpr double MAX_SAFE_INTEGER = 9007199254740991.0;
+    double number = value.IsNumber() ? value.As<Napi::Number>().DoubleValue() : NAN;
+    if (!std::isfinite(number) || number != std::floor(number) || number > MAX_SAFE_INTEGER
+        || number < 0 || (positive && number == 0)) {
+        throwTypeError(env, where, std::string("Expected ") + name + (positive ? " to be a positive integer" : " to be a non-negative integer"));
+        return false;
+    }
+    out = static_cast<int64_t>(number);
+    return true;
 }

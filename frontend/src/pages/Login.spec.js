@@ -169,6 +169,39 @@ describe('Login', () => {
     })
   })
 
+  // "Angemeldet bleiben": empty until the member ticks it (useSignIn, utils/liteToken.js)
+  describe('the box "Angemeldet bleiben"', () => {
+    const submit = async () => {
+      await wrapper.find('#email-input-field').setValue('user@example.org')
+      await wrapper.find('#password-input-field').setValue('1234')
+      mockMutate.mockResolvedValue({ data: { login: { language: 'en', gradidoID: 'aaaa-anna' } } })
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+    }
+    afterEach(() => window.localStorage.clear())
+
+    it('stands beside "Forgot Password", empty', () => {
+      const box = wrapper.find('input#keepSignedIn')
+      expect(box.exists()).toBe(true)
+      expect(box.element.checked).toBe(false)
+      expect(
+        box.element.closest('.col').querySelector('[data-test="forgot-password-link"]'),
+      ).not.toBeNull()
+    })
+
+    it('left empty, signs in for the hour only', async () => {
+      await submit()
+      expect(mockMutate).toHaveBeenCalledTimes(1)
+    })
+
+    it('ticked, asks the server for the long-lived sign-in after the sign-in', async () => {
+      await wrapper.find('input#keepSignedIn').setValue(true)
+      await submit()
+      expect(mockMutate).toHaveBeenCalledTimes(2)
+      expect(mockMutate.mock.calls[1]).toEqual([])
+    })
+  })
+
   describe('submit', () => {
     // iOS kept offering the saved password after every later tap in the home-screen app
     // (Bernd, 28.09.2026): the form went away while its field still held the focus.

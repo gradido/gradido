@@ -3,23 +3,32 @@ import {
   count,
   desc,
   eq,
+  gt,
   gte,
   inArray,
   isNotNull,
   isNull,
   lte,
   ne,
+  or,
   SQL,
   sql,
 } from 'drizzle-orm'
+import { unionAll } from 'drizzle-orm/mysql-core'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { ContactOrigin, GradidoUnit, isAliasEraName, Order, Result, VoidResult } from 'shared'
 import { FindOptionsWhere, In, IsNull } from 'typeorm'
-import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
+import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
 import { TransactionTypeId } from '../enum'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
-import { TransactionInsert, TransactionSelect, transactionsTable, usersTable } from '../schemas'
+import {
+  TransactionInsert,
+  TransactionSelect,
+  transactionLinksTable,
+  transactionsTable,
+  usersTable,
+} from '../schemas'
 import { ChatMemberRef } from './chatConversationMembers'
 import { dbSelectDirectChatContactsByMember } from './chatConversations'
 import {
@@ -122,6 +131,60 @@ export async function dbFindLastTransactionBalance(
     .orderBy(desc(transactionsTable.balanceDate), desc(transactionsTable.id))
     .limit(1)
   return rows[0] ?? null
+}
+
+/**
+ * The member's last booking at or before `time` and the holds of their links open at `time`, in ONE
+ * statement: both read the same committed state without a transaction. Open at `time`: created by
+ * then, not yet expired, and neither redeemed nor deleted by then. The booking is the row with
+ * `kind` 0 (none without a booking), `value` its balance; a link row has `kind` 1, `value` its
+ * hold. In no particular order.
+ */
+export function dbSelectLastBalanceAndOpenLinkHolds(
+  userId: number,
+  time: Date,
+  tx?: DrizzleTransaction,
+) {
+  return prepared((tx) => {
+    // the member's last booking up to `time` (kind 0) and the links of theirs open at `time` (kind 1)
+    const userId = sql.placeholder('userId')
+    const time = sql.placeholder('time')
+    return unionAll(
+      tx
+        .select({
+          kind: sql<number>`0`.as('kind'),
+          id: transactionsTable.id,
+          value: transactionsTable.balance,
+          amount: transactionsTable.amount,
+          date: transactionsTable.balanceDate,
+        })
+        .from(transactionsTable)
+        .where(and(eq(transactionsTable.userId, userId), lte(transactionsTable.balanceDate, time)))
+        .orderBy(desc(transactionsTable.balanceDate), desc(transactionsTable.id))
+        .limit(1),
+      tx
+        .select({
+          kind: sql<number>`1`.as('kind'),
+          id: transactionLinksTable.id,
+          value: transactionLinksTable.holdAvailableAmount,
+          amount: transactionLinksTable.amount,
+          date: transactionLinksTable.createdAt,
+        })
+        .from(transactionLinksTable)
+        .where(
+          and(
+            eq(transactionLinksTable.userId, userId),
+            or(
+              isNull(transactionLinksTable.redeemedAt),
+              gt(transactionLinksTable.redeemedAt, time),
+            ),
+            or(isNull(transactionLinksTable.deletedAt), gt(transactionLinksTable.deletedAt, time)),
+            gt(transactionLinksTable.validUntil, time),
+            lte(transactionLinksTable.createdAt, time),
+          ),
+        ),
+    )
+  }, tx).execute({ userId, time })
 }
 
 export async function dbRemoveTransaction(
@@ -938,6 +1001,17 @@ export async function dbCountAndSumTransactionsOfTypeByWeek(
     .where(and(eq(transactionsTable.typeId, typeId), gte(transactionsTable.balanceDate, from)))
     .groupBy(week)
     .orderBy(week)
+}
+
+export async function dbTransactionCountFromUser(userId: number): Promise<number> {
+  const rows = await prepared((tx) => {
+    const userId = sql.placeholder('userId')
+    return tx
+      .select({ count: count() })
+      .from(transactionsTable)
+      .where(eq(transactionsTable.userId, userId))
+  }).execute({ userId })
+  return rows[0]?.count ?? 0
 }
 
 /** A member's latest booking, by booking time and then id, or null if they have none. */

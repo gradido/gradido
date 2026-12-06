@@ -15,7 +15,7 @@ export class AppOutdatedBar implements m.ClassComponent {
       ? m(
           '.app-outdated-bar',
           { class: classes['app-outdated-bar'], role: 'status', 'data-test': 'app-outdated-bar' },
-          m('span.app-outdated-text', t('appOutdated.text')),
+          m('span.app-outdated-text.fw-normal', t('appOutdated.text')),
           m(
             'button.btn.btn-light.btn-sm',
             {

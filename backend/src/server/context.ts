@@ -1,4 +1,4 @@
-import { Transaction as dbTransaction, User as dbUser } from 'database'
+import { Transaction as dbTransaction, User as dbUser, LiteSession } from 'database'
 import { GradidoUnit } from 'shared'
 
 import { Role } from '@/auth/Role'
@@ -90,6 +90,9 @@ export interface RequestBudget {
   // members (memberAvatars). Not a cap -- memberAvatars caps its members, memberAvatarFull counts
   // in memberAvatarsFullServed. The answer of a request that was handed one stays out of the log.
   profilePicturesServed: number
+  // Long-lived sign-ins of a device handed out (startLiteSession). Not a cap: the answer carries
+  // the token, which opens the account for 30 days -- the answer stays out of the log.
+  liteTokensServed: number
 }
 
 /** A budget with nothing spent. The context function creates one per HTTP request. */
@@ -117,6 +120,7 @@ export const newRequestBudget = (): RequestBudget => ({
   supportTicketWritesServed: 0,
   keptPicturesServed: 0,
   profilePicturesServed: 0,
+  liteTokensServed: 0,
 })
 
 export interface Context {
@@ -126,6 +130,11 @@ export interface Context {
   user?: dbUser
   clientTimezoneOffset?: number
   gradidoID?: string
+  // false where the wallet asked on its own, without the member doing anything (the header
+  // `renew-session: false`): such a request does not count as a use of the long-lived sign-in.
+  renewSession?: boolean
+  // The device's long-lived sign-in the request came with, where it came with one (LiteSession.ts).
+  liteSession?: LiteSession
   // hack to use less DB calls for Balance Resolver
   lastTransaction?: dbTransaction | null
   balanceGDT?: number | null
@@ -145,6 +154,7 @@ export const context = ({ request }: { request: Request }): Context => {
   const context: Context = {
     token: null,
     setHeaders: [],
+    renewSession: request.headers.get('renew-session') !== 'false',
     requestBudget: newRequestBudget(),
   }
   if (authorization) {

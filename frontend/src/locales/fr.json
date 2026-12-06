@@ -964,6 +964,18 @@
   "gradidoid-copied-to-clipboard": "Gradido ID copié dans le presse-papier.",
   "gradidoid-not-copied": "Ton appareil n'autorise pas la copie. Sélectionne l'adresse et copie-la à la main.",
   "h": "h",
+  "homeScreen": {
+    "add": "Fais défiler un peu vers le bas jusqu’à « Sur l’écran d’accueil », touche le « + » sur cette ligne, puis « Ajouter ».",
+    "after": "Ouvre ensuite Gradido avec la nouvelle icône et connecte-toi là.",
+    "close": "Fermer l’indication",
+    "install": "Installer",
+    "installIntro": "Installe Gradido sur cet appareil. Il s’ouvre alors depuis sa propre icône.",
+    "intro": "Place Gradido sur ton écran d’accueil. Il s’ouvre alors d’un geste.",
+    "openInBrowser": "Tu as ouvert cette page depuis une autre application, par exemple Instagram ou Telegram. Ouvre-la dans ton navigateur, par exemple Chrome, depuis le menu de cette application. Tu pourras y installer Gradido.",
+    "openInSafari": "Tu as ouvert cette page depuis une autre application, par exemple Instagram ou Telegram. Ouvre-la dans Safari depuis le menu de cette application. Tu pourras y placer Gradido sur ton écran d’accueil.",
+    "share": "Touche l’icône de partage. Si tu ne la vois pas, touche d’abord « ••• ».",
+    "title": "Gradido comme app"
+  },
   "info": "Information",
   "keptPicture": {
     "both": "Afficher les deux photos de {name}",
@@ -985,6 +997,14 @@
   "language": "Langage",
   "link-load": "recharger le dernier lien | recharger les {n} derniers liens",
   "link-load-more": "Enregistrer plus de {n} liens",
+  "lite": {
+    "confirm": "Confirmer",
+    "confirm-text": "Pour cela, le portefeuille te demande ton mot de passe, même si tu restes connecté.",
+    "confirm-title": "Merci de confirmer avec ton mot de passe",
+    "keep-signed-in": "Rester connecté",
+    "not-confirmed": "Ce n'est pas possible sans ton mot de passe.",
+    "wrong-password": "Le mot de passe n'est pas correct."
+  },
   "login": "Connexion",
   "matching": {
     "about": {
@@ -1254,8 +1274,8 @@
     }
   },
   "navigation": {
-    "adminCreations": "{n} création attend la modération | {n} créations attendent la modération",
-    "adminSupportTickets": "{n} demande d'aide attend la modération | {n} demandes d'aide attendent la modération",
+    "adminCreations": "{n} création ouverte | {n} créations ouvertes",
+    "adminSupportTickets": "{n} demande d'aide ouverte | {n} demandes d'aide ouvertes",
     "admin_area": "Admin",
     "back-to-account": "Retour au compte",
     "back-to-settings": "Retour à la configuration",
@@ -1882,5 +1902,9 @@
   "via_card": "par carte",
   "via_greeting": "par un mot",
   "via_link": "par lien",
+  "wait": {
+    "failed": "Le chargement n’a pas abouti.",
+    "retry": "Réessayer"
+  },
   "welcome": "Bienvenue dans la communauté"
 }

@@ -11,16 +11,26 @@ import {
 } from '../utils/eventMatchingLink'
 import { safeWalletPath } from '../utils/safeWalletPath'
 import { takeHandedOverToken } from '../utils/authToken'
+import { readLiteToken } from '../utils/liteToken'
+import { confirmPassword } from '../composables/usePasswordConfirmation'
 import CONFIG from '../config'
 
 /**
- * Whether the stored session still runs: a token, and more than five seconds before it ends --
- * the margin the redeem page allows too (pages/TransactionLink.tsx). `tokenTime` is when the session
- * ends by this device's clock, in seconds (`setToken` in useWalletStore.js). The language
- * switch asks the same before it saves a language to the account (LanguageSwitch2.tsx).
+ * Whether the session of the hour still runs: a token, and more than five seconds before it
+ * ends. `tokenTime` is when the session ends by this device's clock, in seconds (`setToken` in
+ * useWalletStore.js). It alone reaches everything; the long-lived sign-in does not
+ * (apolloProvider.js, usePasswordConfirmation).
  */
-export const sessionRuns = (state) =>
+export const hourRuns = (state) =>
   Boolean(state.token) && Boolean(state.tokenTime) && state.tokenTime * 1000 - Date.now() > 5000
+
+/**
+ * Whether the member is signed in: the session of the hour runs, or the device keeps them
+ * signed in ("Angemeldet bleiben", utils/liteToken.js). Whatever asks whether somebody is
+ * signed in asks this: the guards, the redeem page (pages/TransactionLink.tsx), the language
+ * switch before it saves a language to the account (LanguageSwitch2.tsx).
+ */
+export const sessionRuns = (state) => hourRuns(state) || Boolean(readLiteToken(state.gradidoID))
 
 /** Whether a route is the overview, however its address was written (the record decides). */
 const isOverview = (to) => to.matched[to.matched.length - 1]?.path === '/overview'
@@ -237,6 +247,37 @@ const addNavigationGuards = (router, store, apollo) => {
     } else {
       next()
     }
+  })
+
+  // "Angemeldet bleiben": after the hour every page of the settings asks for the password first
+  // (Bernd, 05.12.2026: "insgesamt einheitlicher und übersichtlicher"). One rule instead of a
+  // page that asks here and a line that stays empty there -- and name, visibility on the map and
+  // the like are not for whoever holds the device. The password brings the session of the hour
+  // back, so the settings stay open for that hour without another question. What lies outside
+  // them stays on the long-lived sign-in: the eye over the balance, the language switch.
+  //
+  // Refused, the member stays where they were.
+  //
+  // ⛔ Except where the wallet STARTS on the page -- a reload, a bookmark, a link out of a mail
+  // (the receipt's `?block=`), a start from the home screen: there it must not wait for the
+  // answer. The wallet mounts only once its first navigation is done (main.js), and the window
+  // with it (App.tsx), so a guard waiting here would wait forever on an empty page (coderabbit on
+  // #4356). The start goes on to the overview at once; the window opens once the wallet stands,
+  // and the page asked for follows the password, with its query. Refused, the overview stays.
+  //
+  // Read off the route record's flag, which every settings page carries (routes.js).
+  router.beforeEach(async (to, from, next) => {
+    if (!to.meta.settingsChrome || hourRuns(store) || !sessionRuns(store)) return next()
+    if (from === START_LOCATION) {
+      router.isReady().then(async () => {
+        if (await confirmPassword()) {
+          await router.push(to.fullPath)
+        }
+      })
+      return next({ path: '/overview' })
+    }
+    if (await confirmPassword()) return next()
+    return next(false)
   })
 
   // ES-021: a project account does not create, so the whole creation area is gone for it --

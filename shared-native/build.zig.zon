@@ -63,6 +63,22 @@
             .hash = "N-V-__8AANPKigDcztolgHykiB-7Xb133pXZ5gELS8NF86__",
             .lazy = true,
         },
+        // GitHub's MySQL client in C, from its release archive; build.zig compiles it into the addon
+        .trilogy = .{
+            .url = "https://github.com/trilogy-libraries/trilogy/archive/refs/tags/v2.13.3.tar.gz",
+            .hash = "N-V-__8AABB-DAAtDe42w_kMxQwYSOnhoiFjfPNNZ1H83Fjw",
+        },
+        // the OpenSSL API Trilogy is written against, linked statically; same pin as gradido2
+        .libressl = .{
+            .url = "git+https://github.com/allyourcodebase/libressl?ref=master#8c63fadf71925d74942a847b9a6b3a28930792a3",
+            .hash = "libressl-4.0.0--kqV4FHUAABdqKrbT3i3K-m1m7s_HyZZMMoBpbHjCiNQ",
+        },
+        // header only, plain release tarball without build.zig: zig only fetches it, build.zig
+        // adds include/ to the search path
+        .magic_enum = .{
+            .url = "https://github.com/Neargye/magic_enum/archive/refs/tags/v0.10.0.tar.gz",
+            .hash = "N-V-__8AAOBpEwBOdcb_Hi9u_-MeFnXaBJQIo077L7vK3et5",
+        },
     },
     .paths = .{ "build.zig", "build.zig.zon", "napi" },
 }

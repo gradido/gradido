@@ -4,15 +4,14 @@ import './browser/requireStorage'
 // to its picture by the specs (tests/fixtures/picture.ts).
 import '@/styles/gradido.scss'
 import '@/styles/open-sans.css'
+import { catchInstallOffer, watchInstallOffer } from '@frontend/utils/installOffer'
 import m from 'mithril'
-import { App } from '@/components/layout/App'
 import { AppOutdatedBar } from '@/components/layout/AppOutdatedBar'
 import { Toasts } from '@/components/ui/Toasts'
 import { reloadOnStaleChunk, watchForNewVersion } from './browser/newVersion'
+import { session } from './data/Session'
 import { setLocale } from './i18n'
-import { routeResolvers } from './router'
-import { ROUTES } from './routes'
-import { session } from './store/Session'
+import { routes } from './routes'
 // follows the theme from here on, whether or not a page asks for it
 import './store/Theme'
 
@@ -23,12 +22,16 @@ if (!root) {
 // before a language is fetched: a deploy takes the old files away
 reloadOnStaleChunk()
 watchForNewVersion()
+// the browser's offer to install the wallet comes once, often before the sign-in page is drawn
+catchInstallOffer()
+watchInstallOffer(m.redraw)
 // The language chosen on this device, else the browser's. Drawn only once its texts are here:
 // nothing is shown in another language first.
+// TODO: show at least a placeholder
 setLocale(session.state.language ?? navigator.language).then(() => {
   m.mount(document.body.appendChild(document.createElement('div')), Toasts)
   // above the pages, which own #app
   m.mount(document.body.insertBefore(document.createElement('div'), root), AppOutdatedBar)
   m.route.prefix = ''
-  m.route(root, '/', routeResolvers(ROUTES, App))
+  m.route(root, '/', routes)
 })

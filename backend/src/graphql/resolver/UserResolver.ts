@@ -40,6 +40,8 @@ import {
   dbCountChosenAliasesSince,
   dbDeleteUserAvatar,
   dbEmailTaken,
+  dbEndLiteSession,
+  dbEndLiteSessionsOf,
   dbFindAdminUsersPage,
   dbFindAliasesByUser,
   dbFindAuthenticatedForeignCommunityByIdentifier,
@@ -118,6 +120,7 @@ import { GetUser } from '@/apis/humhub/model/GetUser'
 import { PostUser } from '@/apis/humhub/model/PostUser'
 import { subscribe } from '@/apis/KlicktippController'
 import { encode } from '@/auth/JWT'
+import { liteTokenHash, PASSWORD_CONFIRMATION_REQUIRED } from '@/auth/LiteSession'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -384,9 +387,19 @@ export class UserResolver {
     return user
   }
 
+  /**
+   * `liteToken`: the device's long-lived sign-in ("Angemeldet bleiben"), which ends with it. The
+   * wallet hands it over also where the request comes with the session of the hour.
+   */
   @Authorized([RIGHTS.LOGOUT])
   @Mutation(() => Boolean)
-  async logout(@Ctx() context: Context): Promise<boolean> {
+  async logout(
+    @Ctx() context: Context,
+    @Arg('liteToken', () => String, { nullable: true }) liteToken?: string | null,
+  ): Promise<boolean> {
+    if (liteToken) {
+      await dbEndLiteSession(getUser(context).id, liteTokenHash(liteToken))
+    }
     await dbInsertEvent({
       type: EventType.USER_LOGOUT,
       affectedUserId: getUser(context).id,
@@ -405,11 +418,10 @@ export class UserResolver {
     const shortEmail = args.email.substring(0, 3)
     logger.addContext('email', shortEmail)
 
-    const shortRedeemCode = args.redeemCode?.substring(0, 6)
     const infos = []
     infos.push(`language=${args.language}`)
     if (args.redeemCode) {
-      infos.push(`redeemCode=${shortRedeemCode}`)
+      infos.push(`redeemCode=${args.redeemCode?.substring(0, 6)}`)
     }
     if (args.project) {
       infos.push(`project=${args.project}`)
@@ -601,6 +613,10 @@ export class UserResolver {
             throw new Error('Error on updating')
           }
         }
+        // A new password ends every long-lived sign-in of the member ("Angemeldet bleiben"):
+        // whoever asked for it may have lost a device. In the password's own transaction: a
+        // password that is set has ended them.
+        await dbEndLiteSessionsOf(user.id, tx)
       },
       { isolationLevel: 'repeatable read' },
     )
@@ -813,6 +829,11 @@ export class UserResolver {
 
     let newPasswordHash: bigint | undefined
     if (password && passwordNew) {
+      // Not on the device's long-lived sign-in (LITE_RIGHTS): the wallet asks for the password and
+      // sends the change again with a session of the usual kind.
+      if (context.liteSession) {
+        throw new LogError(PASSWORD_CONFIRMATION_REQUIRED)
+      }
       // Validate Password
       const validPassword = v.safeParse(passwordSchema, passwordNew)
       if (!validPassword.success) {
@@ -888,10 +909,22 @@ export class UserResolver {
       return true
     }
 
-    // Everything else is one row in one table and needs no transaction.
+    // Everything else is one row in one table and needs no transaction -- but the password: every
+    // long-lived sign-in of the member ends with it, as with a reset (setPassword), and the two
+    // land together or not at all.
     try {
       if (newPasswordHash !== undefined) {
-        await dbUserUpdatePassword(user.id, PasswordEncryptionType.GRADIDO_ID, newPasswordHash)
+        const passwordHash = newPasswordHash
+        await drizzleDb().transaction(async (tx: DrizzleTransaction) => {
+          await dbUserUpdatePassword(
+            user.id,
+            PasswordEncryptionType.GRADIDO_ID,
+            passwordHash,
+            undefined,
+            tx,
+          )
+          await dbEndLiteSessionsOf(user.id, tx)
+        })
       }
       if (updated) {
         user = await DbUserLegacy.save(user)
@@ -979,7 +1012,7 @@ export class UserResolver {
    * decoded and encoded again (acceptAvatarRenditions): what is stored was written by this
    * server from pixels alone. Once in an HTTP request, counted before any of that work is done.
    */
-  @Authorized([RIGHTS.UPDATE_USER_INFOS])
+  @Authorized([RIGHTS.MANAGE_OWN_AVATAR])
   @Mutation(() => Boolean)
   async setUserAvatar(
     @Arg('avatarSmall') avatarSmall: string,
@@ -1176,7 +1209,7 @@ export class UserResolver {
    * Removes the member's own profile picture. Removing one that is not there is not an
    * error worth raising — the member wanted it gone, and it is gone.
    */
-  @Authorized([RIGHTS.UPDATE_USER_INFOS])
+  @Authorized([RIGHTS.MANAGE_OWN_AVATAR])
   @Mutation(() => Boolean)
   async removeUserAvatar(@Ctx() context: Context): Promise<boolean> {
     const user = getUser(context)

@@ -6,8 +6,8 @@ import {
   dbDeleteProjectBranding,
   dbFindAllProjectBrandings,
   dbFindProjectBrandingById,
-  dbGetProjectLogoURL,
   dbUpsertProjectBranding,
+  projectBrandingsRepro,
   projectBrandingsTable,
 } from 'database'
 import { getLogger } from 'log4js'
@@ -44,7 +44,7 @@ export class ProjectBrandingResolver {
   @Query(() => String, { nullable: true })
   @Authorized([RIGHTS.PROJECT_BRANDING_BANNER])
   async projectBrandingBanner(@Arg('alias', () => String) alias: string): Promise<string | null> {
-    return await dbGetProjectLogoURL(alias)
+    return await projectBrandingsRepro().logoUrl(alias)
   }
 
   @Mutation(() => ProjectBranding, { nullable: true })

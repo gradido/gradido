@@ -61,7 +61,7 @@ type Query {
   spaces(limit: Int! = 20, page: Int! = 1): SpaceList!
   showFriends: ShowFriends!
   communityStatistics: CommunityStatistics!
-  adminListSupportTickets(hideResubmission: Boolean! = false, creationGroup: String! = "", query: String! = "", pageSize: Int!, currentPage: Int!, statuses: [SupportTicketStatus!]!): AdminSupportTicketList!
+  adminListSupportTickets(onlyResubmission: Boolean! = false, hideResubmission: Boolean! = false, creationGroup: String! = "", query: String! = "", pageSize: Int!, currentPage: Int!, statuses: [SupportTicketStatus!]!): AdminSupportTicketList!
   adminListSupportTicketMessages(supportTicketId: Int!): [AdminSupportTicketMessage!]!
   adminCountOpenSupportTickets: AdminOpenSupportTickets!
   supportTicketsMenu: SupportTicketsMenu
@@ -698,6 +698,7 @@ input SearchContributionsFilterArgs {
   userId: Int
   query: String = ""
   hideResubmission: Boolean
+  onlyResubmission: Boolean
   creationGroup: String = null
 }
 
@@ -1177,6 +1178,7 @@ type Mutation {
   removeKeptPicture(ref: MemberAvatarRefInput!): Boolean!
   unsubscribeNewsletter: Boolean!
   subscribeNewsletter: Boolean!
+  startLiteSession: String!
   createMatchingEntry(input: MatchingEntryInput!): MatchingEntry!
   acceptEventMatchingEntry(input: EventMatchingEntryInput!): EventMatchingEntryAccepted!
   settleEventMatchingArrival: Boolean!
@@ -1214,7 +1216,7 @@ type Mutation {
   setUserNote(about: UserNoteSubjectInput!, note: String!): Boolean!
   setUserRemark(userId: Int!, remark: String!): UserRemark
   login(email: String!, password: String!, project: String): User!
-  logout: Boolean!
+  logout(liteToken: String): Boolean!
   createUser(alias: String, email: String!, firstName: String!, lastName: String!, language: String, redeemCode: String, redeemCodeCommunityUuid: String, project: String, referrerAlias: String, guarantorCode: String, password: String, eventMatchingEntry: EventMatchingEntryInput): Boolean!
   forgotPassword(email: String!): Boolean!
   setPassword(password: String!, code: String!): Boolean!

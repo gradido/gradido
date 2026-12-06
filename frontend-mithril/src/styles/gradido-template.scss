@@ -291,6 +291,18 @@ form .btn-gradido[type='submit']:disabled {
   color: #047006;
 }
 
+// Lines of about the same length, so that a last word does not stand alone. Inherited: on a
+// box it reaches the text inside. A browser that does not know the value wraps as before.
+.gradido-global-text-balance {
+  text-wrap: balance;
+}
+
+// A thin edge in the colour of the text, which the element's own class sets. Bootstrap's
+// `.border` draws in its grey (`--bs-border-color`).
+.gradido-global-border-current {
+  border: 1px solid currentColor;
+}
+
 .gradido-global-border-color-accent {
   border-color: #047006 !important;
 }
@@ -387,6 +399,13 @@ $rounded-input-radius: 17px;
 
 input.rounded-input {
   border-radius: $rounded-input-radius;
+}
+
+// The line right under the sign-in fields ("Angemeldet bleiben" | "Passwort vergessen?") starts
+// and ends where the text inside a field does: the column's own room, the field's border and its
+// padding (Bernd, 06.12.2026). `.row >` outweighs Bootstrap's `.row > *`, which comes later.
+.row > .under-rounded-input {
+  padding-inline: calc(var(--bs-gutter-x) * 0.5 + var(--bs-border-width) + #{$input-padding-x});
 }
 
 .fs-7 {

@@ -1,5 +1,7 @@
 import m from 'mithril'
+import * as v from 'valibot'
 import { t } from '@/i18n'
+import { TabStore, TabStoreResult } from '@/store/TabStore'
 
 type Toast = { id: number; variant: 'success' | 'danger' | 'warning'; title: string; text: string }
 // named whole: PurgeCSS keeps only the class names it finds in the sources
@@ -12,7 +14,7 @@ const TOAST_CLASS = {
 // as long as the old wallet showed one
 const SHOWN_MS = 5000
 // where a toast waits for the page loaded next
-const AFTER_RELOAD_KEY = 'gradido-toast-after-reload'
+const afterReload = new TabStore('gradido-toast-after-reload', v.string())
 
 let shown: Toast[] = []
 let lastId = 0
@@ -47,13 +49,9 @@ export function toastInfo(text: string) {
  * it. In sessionStorage, which is this tab's and survives the reload.
  */
 export function toastErrorAfterReload(text: string) {
-  try {
-    sessionStorage.setItem(AFTER_RELOAD_KEY, text)
-  } catch (e) {
+  if (afterReload.set(text) !== TabStoreResult.succeed) {
     // biome-ignore lint/suspicious/noConsole: the only word left where sessionStorage is not to be had; the caller's sign-out must go on
-    console.error(
-      `calling setItem on sessionStorage with ${text} failed because ${e instanceof Error ? e.message : e}`,
-    )
+    console.error(`sessionStorage did not take the toast after the reload: ${text}`)
   }
 }
 
@@ -64,9 +62,9 @@ export function toastErrorAfterReload(text: string) {
  */
 export class Toasts implements m.ClassComponent {
   oninit() {
-    const waiting = sessionStorage.getItem(AFTER_RELOAD_KEY)
+    const waiting = afterReload.state
     if (waiting) {
-      sessionStorage.removeItem(AFTER_RELOAD_KEY)
+      afterReload.set(null)
       toastError(waiting)
     }
   }

@@ -18,7 +18,7 @@ import {
 } from 'shared'
 import * as v from 'valibot'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
-import { transactionLinksDecayed } from './transactionLinksDecayed'
+import { transactionLinksDecayed } from './transactionLink.logic'
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.logic.user`)
 

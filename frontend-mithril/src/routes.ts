@@ -1,110 +1,338 @@
-// AI-GENERATED — not an architecture reference
 import CONFIG from '@frontend/config'
-import { safeWalletPath } from '@frontend/utils/safeWalletPath'
 import m from 'mithril'
+import { projectAliasSchema } from 'shared/browser'
 import * as v from 'valibot'
-import { memberSchema } from '@/data/Member.schema'
+import { AuthLayout } from '@/components/layout/auth/AuthLayout'
+import { DashboardLayout } from '@/components/layout/dashboard/DashboardLayout'
+import { authWay } from '@/data/AuthWayAttrs'
+import { authWayAttrsSchema } from '@/data/AuthWayAttrs.schema'
+import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
-import { verifyLogin } from '@/graphql/member'
+import { t } from '@/i18n'
 import { ConfirmEmail } from '@/pages/ConfirmEmail'
+import { ContributionsInfo } from '@/pages/ContributionsInfo'
 import { EmailChange } from '@/pages/EmailChange'
-import { ForgotPassword } from '@/pages/ForgotPassword'
-import { Login } from '@/pages/Login'
+import { MatchingInfo } from '@/pages/MatchingInfo'
 import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
-import { Register } from '@/pages/Register'
-import { RegisterCommunity } from '@/pages/RegisterCommunity'
-import { ResetPassword } from '@/pages/ResetPassword'
-import type { Route } from '@/router'
-import { authToken, authTokenSchema, logout } from '@/store/Session'
-import { signInAs } from '@/store/signIn'
+import { SupportInfo } from '@/pages/SupportInfo'
+import { projectBranding } from '@/store/Resource'
+import { redirectPath } from '@/store/TabStore'
+import { toastError } from './components/ui/Toasts'
+import { queryOptInSchema } from './data/Account.schema'
+import { FORGOT_PASSWORD_LINK } from './data/const'
+import { queryOptIn } from './graphql/account'
+import { ForgotPassword } from './pages/ForgotPassword'
+import { Login, LoginAttrs } from './pages/Login'
+import { Register, RegisterAttrs } from './pages/Register'
+import { RegisterCommunity } from './pages/RegisterCommunity'
+import { ResetPassword, ResetPasswordAttrs } from './pages/ResetPassword'
 
-// A page of a later step of todo.md, which a page ported already leads to: the address
-// exists, with its guard, and says which build answers.
 const notPortedYet = {
   view: () => m('main', `Gradido ${CONFIG.APP_VERSION} (Mithril)`),
 }
 
-const signIn = { page: Login }
-const register = { page: Register }
-const forgotPassword = { page: ForgotPassword }
-const resetPassword = { page: ResetPassword }
-const emailChange = { page: EmailChange }
-
-/**
- * Every address of the wallet. `:name` takes one part of an address, `:name...` the rest of
- * it; Mithril knows no part that may be missing, so such an address has a row for each length.
- * The pages are imported, not fetched when opened: one bundle, and a page opens without a
- * further request. Fetched apart: the languages (i18n.ts).
- */
-export const ROUTES: Record<string, Route> = {
-  // never opened: the guard leads on to the sign-in
-  '/': signIn,
-  '/login': signIn,
-  // with the code of a link to redeem, which the sign-in goes on to
-  '/login/:code': signIn,
-  '/register': register,
-  '/register/:code': register,
-  '/register-community': { page: RegisterCommunity },
-  '/forgot-password': forgotPassword,
-  // from a link that ran out: the page says so
-  '/forgot-password/:comingFrom': forgotPassword,
-  '/reset-password/:optin': resetPassword,
-  // a new account's first password; the code of a link to redeem and its community go on
-  '/checkEmail/:optin': resetPassword,
-  '/checkEmail/:optin/:code': resetPassword,
-  '/checkEmail/:optin/:code/:codeCommunityUuid': resetPassword,
-  '/email-change/revoke/:changeCode': emailChange,
-  '/email-change/:changeCode': emailChange,
-  '/confirm-email/:confirmationCode': { page: ConfirmEmail },
-  '/u/:alias': { page: PublicProfile },
-  '/authenticate': { leadsOn: authenticate },
-  '/overview': { page: notPortedYet, requiresAuth: true },
-  '/send/:communityIdentifier/:userIdentifier': { page: notPortedYet, requiresAuth: true },
-  '/redeem/:code': { page: notPortedYet },
-  '/:path...': { page: NotFound },
+const loginResolver: m.RouteResolver<LoginAttrs> = {
+  render: (vnode) => m(AuthLayout, m(Login, vnode.attrs)),
+  onmatch: async ({ code, codeCommunityUuid, project }) => {
+    if (session.isLoggedIn()) {
+      // a code no link has is none (authWay)
+      const toRedeem = authWay('/redeem', { code, codeCommunityUuid })
+      if (toRedeem.params.code && !project) {
+        m.route.set(toRedeem.href, toRedeem.params)
+      } else {
+        m.route.set('/overview')
+      }
+    } else {
+      await projectBanner({ project })
+    }
+  },
 }
 
 /**
- * The way in for a member the admin interface hands over (`/authenticate`). Where the two
- * share an origin they share the token, which is there already; from another origin it
- * comes in the address (`?token=`). The server says whose it is, and the way goes on to the
- * page of the wallet `?redirect=` names, else to the overview. Where it takes the token for
- * none, the way goes on to that page all the same: one for members asks for the sign-in and
- * goes on there after it, as any link into the wallet does.
+ * A link of a project draws every page of the way in with the project's banner in the greeting's
+ * place: asked before the page is drawn, so that the greeting does not show first. A project the
+ * server does not know draws the greeting.
  */
-async function authenticate() {
-  // From the address itself: Mithril decodes a query twice, and the page to go on to has a
-  // query of its own. And its parameters are those of the page shown, not of this way in.
-  const query = new URLSearchParams(location.search)
-  const token = query.get('token')
-  const page = safeWalletPath(query.get('redirect'))
-  if (token && new URL(CONFIG.ADMIN_AUTH_URL, location.href).origin !== location.origin) {
-    authToken.set(v.parse(authTokenSchema, { token, at: Date.now() }))
+async function projectBanner({ project }: { project?: unknown }) {
+  // a project's name, not what else Mithril reads a query as (`?project[]=` an array)
+  if (v.is(projectAliasSchema, project) && project) {
+    await projectBranding.ensureLoaded(undefined, { project })
   }
-  const asked = authToken.state?.tokenMemberId
-  const answer = authToken.state
-    ? await request(verifyLogin, {}, v.object({ verifyLogin: memberSchema }))
-    : undefined
-  // Another tab may have signed somebody in or out meanwhile: the answer is then of a token
-  // that is gone, and neither signs in nor out. By member, not by token: a renewal of the
-  // same member's token keeps the answer.
-  // shortcut: where it led on to then is not decided yet, the way stops here; decide with step 4.
-  const holder = authToken.state?.tokenMemberId
-  if (answer?.success ? holder !== answer.value.verifyLogin.gradidoID : holder !== asked) {
+}
+
+const registerResolver: m.RouteResolver<RegisterAttrs> = {
+  onmatch: async (attrs) => {
+    // refuses a guarantor code beside a project or a link (authWayAttrsSchema): Mithril leads on
+    // to the start
+    v.parse(authWayAttrsSchema, attrs)
+    await projectBanner(attrs)
+  },
+  render: (vnode) => m(AuthLayout, m(Register, vnode.attrs)),
+}
+
+async function validateOptInCode(attrs: ResetPasswordAttrs) {
+  // both asked at once; a code of no use leads on without waiting for the banner
+  // Mithril shows the page before while this asks, and draws no overtaken answer -- but this
+  // would lead away from a page opened meanwhile (the way back, a link of the page before)
+  const asked = location.href
+  const banner = projectBanner(attrs)
+  const validOptInCode = await request(queryOptIn, { optIn: attrs.optin }, queryOptInSchema)
+  if (!validOptInCode.success) {
+    if (location.href === asked) {
+      toastError(validOptInCode.error.message)
+      m.route.set(FORGOT_PASSWORD_LINK)
+    }
     return
   }
-  if (answer?.success) {
-    // as the sign-in itself does it, with a language chosen before
-    await signInAs(answer.value.verifyLogin)
-    m.route.set(page ?? '/overview', null, { replace: true })
-  } else {
-    // A token the server does not take is none. The sign-out loads the wallet anew, at the
-    // page named: one for members asks for the sign-in there and goes on to it after.
-    if (authToken.state) {
-      logout(page ?? '/login')
-    } else {
-      m.route.set(page ?? '/login', null, { replace: true })
+  await banner
+}
+
+// The short address's query and hash go along: a page for members asks for the sign-in at the
+// address led to, and goes on there after it, with all of it.
+function redirect(address: string) {
+  m.route.set(address + location.search + location.hash, null, { replace: true })
+}
+
+async function authGuard() {
+  // Mithril shows the page before while the server is asked: a page opened from it meanwhile
+  // (a link of the page before, the way back) is not to be led away from
+  const asked = location.href
+  // a token without its member here (the admin interface shares it): the server names them
+  if (!session.isLoggedIn() && !(await session.signInWithKeptToken())) {
+    if (location.href !== asked) {
+      return
     }
+    // The sign-in goes on to the page asked for, with query and hash. From the address, not
+    // Mithril's `requestedPath`: that is decoded, and a space is no part of a path.
+    redirectPath.set(location.pathname + location.search + location.hash)
+    // cleanup and redirect to login
+    await session.logout()
+    await new Promise(() => {
+      // Never resolved: the wallet loads anew at the sign-in, and the page for members is never
+      // drawn. Resolved, Mithril would draw it once in between, asking the server as nobody.
+    })
   }
+}
+
+type TabAttrs = {
+  tab: string
+}
+
+const contributionsResolver: m.RouteResolver<TabAttrs> = {
+  onmatch: async () => {
+    await authGuard()
+    // A project account does not create.
+    if (session.state.member?.creationAllowed === false) {
+      m.route.set('/overview')
+    }
+  },
+  render: ({ attrs: { tab } }) =>
+    m(
+      DashboardLayout,
+      {
+        title: t('pageTitle.contributions'),
+        aside: m(ContributionsInfo, { tab }),
+        asideOnPhone: true,
+      },
+      m(notPortedYet),
+    ),
+}
+
+const supportResolver: m.RouteResolver<TabAttrs> = {
+  onmatch: authGuard,
+  render: ({ attrs: { tab } }) =>
+    m(
+      DashboardLayout,
+      { title: t('pageTitle.support'), aside: m(SupportInfo, { tab }) },
+      m(notPortedYet),
+    ),
+}
+
+const settingsResolver: m.RouteResolver = {
+  onmatch: authGuard,
+  render: () =>
+    m(DashboardLayout, { title: t('pageTitle.settings'), settingsMenu: true }, m(notPortedYet)),
+}
+
+export const routes: m.RouteDefs = {
+  '/': { onmatch: () => redirect('/login') },
+  '/login': loginResolver,
+  '/login/:code': loginResolver,
+  '/register': registerResolver,
+  '/register/:code': registerResolver,
+  '/register-community': {
+    onmatch: projectBanner,
+    render: () => m(AuthLayout, m(RegisterCommunity)),
+  },
+  '/forgot-password': {
+    onmatch: projectBanner,
+    render: () => m(AuthLayout, m(ForgotPassword)),
+  },
+  '/forgot-password/:comingFrom': {
+    onmatch: projectBanner,
+    render: (vnode) => m(AuthLayout, m(ForgotPassword, vnode.attrs)),
+  },
+  '/reset-password/:optin': {
+    // the row says which page it is, not the query: `?checkEmailRoute=` would make it another
+    render: (vnode) => m(AuthLayout, m(ResetPassword, { ...vnode.attrs, checkEmailRoute: false })),
+    onmatch: validateOptInCode,
+  },
+  '/reset-password/:optin/:code': {
+    // the row says which page it is, not the query: `?checkEmailRoute=` would make it another
+    render: (vnode) => m(AuthLayout, m(ResetPassword, { ...vnode.attrs, checkEmailRoute: false })),
+    onmatch: validateOptInCode,
+  },
+  '/checkEmail/:optin': {
+    render: (vnode) => m(AuthLayout, m(ResetPassword, { ...vnode.attrs, checkEmailRoute: true })),
+    onmatch: validateOptInCode,
+  },
+  '/checkEmail/:optin/:code': {
+    render: (vnode) => m(AuthLayout, m(ResetPassword, { ...vnode.attrs, checkEmailRoute: true })),
+    onmatch: validateOptInCode,
+  },
+  '/email-change/revoke/:changeCode': {
+    onmatch: projectBanner,
+    render: ({ attrs: { changeCode } }) =>
+      m(AuthLayout, m(EmailChange, { changeCode, revoking: true })),
+  },
+  '/email-change/:changeCode': {
+    onmatch: projectBanner,
+    render: ({ attrs: { changeCode } }) =>
+      m(AuthLayout, m(EmailChange, { changeCode, revoking: false })),
+  },
+  '/confirm-email/:confirmationCode': {
+    onmatch: projectBanner,
+    render: (vnode) => m(AuthLayout, m(ConfirmEmail, vnode.attrs)),
+  },
+  '/u/:identifier': {
+    onmatch: projectBanner,
+    render: (vnode) => m(AuthLayout, m(PublicProfile, vnode.attrs)),
+  },
+  '/authenticate': {
+    onmatch: async (vnode) => await session.loginFromAdmin(vnode),
+  },
+  '/overview': {
+    onmatch: authGuard,
+    render: () =>
+      m(DashboardLayout, {
+        title: t('pageTitle.overview', { name: session.state.member?.firstName ?? '' }),
+      }),
+  },
+  '/send': {
+    onmatch: authGuard,
+    render: () => m(DashboardLayout, { title: t('pageTitle.send') }, m(notPortedYet)),
+  },
+  '/send/:communityIdentifier': {
+    onmatch: authGuard,
+    render: () => m(DashboardLayout, { title: t('pageTitle.send') }, m(notPortedYet)),
+  },
+  '/send/:communityIdentifier/:userIdentifier': {
+    onmatch: authGuard,
+    render: () => m(DashboardLayout, { title: t('pageTitle.send') }, m(notPortedYet)),
+  },
+  '/transactions': {
+    onmatch: authGuard,
+    render: () => m(DashboardLayout, { title: t('pageTitle.transactions') }, m(notPortedYet)),
+  },
+  '/gdt': {
+    onmatch: authGuard,
+    render: () => m(DashboardLayout, { title: t('pageTitle.gdt') }, m(notPortedYet)),
+  },
+  '/contributions': {
+    onmatch: () => redirect('/contributions/contribute'),
+  },
+  '/contributions/:tab': contributionsResolver,
+  '/contributions/:tab/:page': contributionsResolver,
+  // shortcut: "my requests" where a request waits for an answer, and the information without
+  // support requests, come with the chat's beat that knows both (todo.md, step 15)
+  '/support': {
+    onmatch: () => redirect('/support/write'),
+  },
+  '/support/:tab': supportResolver,
+  '/support/:tab/:page': supportResolver,
+  '/information': { onmatch: () => redirect('/support/information') }, // redirect legacy route
+  ...(CONFIG.MATCHING_ACTIVE
+    ? {
+        '/matching': { onmatch: () => redirect('/matching/entries') },
+        // before `/matching/:tab`: the map takes the whole window
+        // TODO: change because karte is a german word
+        '/matching/karte': {
+          onmatch: authGuard,
+          render: () =>
+            m(DashboardLayout, { title: t('pageTitle.matching'), bare: true }, m(notPortedYet)),
+        },
+        '/matching/:tab': {
+          onmatch: authGuard,
+          render: ({ attrs: { tab } }) =>
+            m(
+              DashboardLayout,
+              {
+                title: t('pageTitle.matching'),
+                aside: m(MatchingInfo, { tab }),
+                asideOnPhone: true,
+              },
+              m(notPortedYet),
+            ),
+        },
+      }
+    : {}),
+  '/contacts': {
+    onmatch: authGuard,
+    render: () => m(DashboardLayout, { title: t('pageTitle.contacts') }, m(notPortedYet)),
+  },
+  '/show-friends': {
+    onmatch: authGuard,
+    render: () => m(DashboardLayout, { title: t('pageTitle.show-friends') }, m(notPortedYet)),
+  },
+  '/thank-you-greeting': {
+    onmatch: authGuard,
+    render: () => m(DashboardLayout, { title: t('pageTitle.thank-you-greeting') }, m(notPortedYet)),
+  },
+  // the tools held out to somebody else: on a phone the page needs the whole width
+  '/calculator': {
+    onmatch: authGuard,
+    render: () => m(DashboardLayout, { bare: 'phone' }, m(notPortedYet)),
+  },
+  '/scan': {
+    onmatch: authGuard,
+    render: () =>
+      m(DashboardLayout, { title: t('pageTitle.scanner'), bare: 'phone' }, m(notPortedYet)),
+  },
+  '/my-gradido-card': {
+    onmatch: authGuard,
+    render: () =>
+      m(DashboardLayout, { title: t('pageTitle.my-gradido-card'), bare: 'phone' }, m(notPortedYet)),
+  },
+  '/my-thank-you-card': {
+    onmatch: authGuard,
+    render: () =>
+      m(
+        DashboardLayout,
+        { title: t('pageTitle.my-thank-you-card'), bare: 'phone' },
+        m(notPortedYet),
+      ),
+  },
+  '/settings': settingsResolver,
+  '/settings/account': settingsResolver,
+  '/settings/appearance': settingsResolver,
+  '/settings/gradido-card': settingsResolver,
+  '/settings/thank-you-card': settingsResolver,
+  '/settings/visibility': settingsResolver,
+  '/settings/notifications': settingsResolver,
+  '/settings/function-tests': settingsResolver,
+  ...(CONFIG.HUMHUB_ACTIVE ? { '/settings/communities': settingsResolver } : {}),
+  // the one address of the settings that works in every community: the news link to it
+  // TODO: check if still needed
+  '/settings/extern': {
+    onmatch: () => redirect(CONFIG.HUMHUB_ACTIVE ? '/settings/communities' : '/settings'),
+  },
+  '/redeem/:code': {
+    onmatch: projectBanner,
+    render: () => m(AuthLayout, m(notPortedYet)),
+  },
+  '/:path...': {
+    onmatch: projectBanner,
+    render: () => m(AuthLayout, m(NotFound)),
+  },
 }

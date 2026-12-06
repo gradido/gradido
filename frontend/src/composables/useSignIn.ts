@@ -1,10 +1,12 @@
 // AI-GENERATED — not an architecture reference
 import { useMutation } from '@vue/apollo-composable'
-import { login, updateUserInfos } from '@/graphql/mutations'
+import { login, startLiteSession, updateUserInfos } from '@/graphql/mutations'
 import { clearApolloCache } from '@/plugins/apolloCache'
 import { useWalletStore } from '@/store/useWalletStore'
+import { keepLiteToken } from '@/utils/liteToken'
 
-export type SignInCredentials = { email: string; password: string }
+// keepSignedIn: the box "Angemeldet bleiben" of the login page; the page of a thank-you has none
+export type SignInCredentials = { email: string; password: string; keepSignedIn?: boolean }
 
 /**
  * Signing in: everything the wallet does with an address and a password, before and after the
@@ -16,10 +18,11 @@ export type SignInCredentials = { email: string; password: string }
  */
 export function useSignIn() {
   const store = useWalletStore()
-  const { mutate } = useMutation(login)
+  const { mutate } = useMutation(login, { context: { anonymous: true } })
   const { mutate: mutateUpdateUserInfos } = useMutation(updateUserInfos)
+  const { mutate: mutateStartLiteSession } = useMutation(startLiteSession)
 
-  const signIn = async ({ email, password }: SignInCredentials) => {
+  const signIn = async ({ email, password, keepSignedIn = false }: SignInCredentials) => {
     const result = await mutate({
       email,
       password,
@@ -67,6 +70,18 @@ export function useSignIn() {
     // stale address into the store again. What keeps it fresh AFTERWARDS is the
     // `/authenticate` guard, which commits the address from a real `verifyLogin` answer.
     store.setEmail(email)
+    // "Angemeldet bleiben": the device keeps a long-lived sign-in beside the session of the hour
+    // (utils/liteToken.js). A sign-in without the box keeps none -- not one of a member before.
+    // Where it cannot be started, the member is signed in all the same, for the hour.
+    let liteToken: string | null = null
+    if (keepSignedIn) {
+      try {
+        liteToken = (await mutateStartLiteSession())?.data?.startLiteSession ?? null
+      } catch {
+        liteToken = null
+      }
+    }
+    keepLiteToken(liteToken, loginResponse.gradidoID)
     // Release the field before the page changes under it: in the iPhone's home-screen app, iOS
     // kept offering the saved password after every later tap (Bernd, 28.09.2026) -- the form
     // went away while its field still held the focus.

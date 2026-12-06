@@ -64,8 +64,14 @@ vi.mock('@vue/apollo-composable', async () => {
   const { ref } = await import('vue')
   const { queryTransactionLink } = await import('@/graphql/queries')
   const { reachableCommunities } = await import('@/graphql/communities.graphql')
-  const { redeemTransactionLink, disburseTransactionLink, createUser, login, updateUserInfos } =
-    await import('@/graphql/mutations')
+  const {
+    redeemTransactionLink,
+    disburseTransactionLink,
+    createUser,
+    login,
+    updateUserInfos,
+    startLiteSession,
+  } = await import('@/graphql/mutations')
   return {
     useQuery: (document, variables) => {
       if (document === reachableCommunities) {
@@ -95,6 +101,14 @@ vi.mock('@vue/apollo-composable', async () => {
       if (document === login) return { mutate: (...args) => apollo.login(...args) }
       if (document === updateUserInfos) {
         return { mutate: (...args) => apollo.updateUserInfos(...args) }
+      }
+      // the page of a thank-you has no box "Angemeldet bleiben": the sign-in never asks for it
+      if (document === startLiteSession) {
+        return {
+          mutate: () => {
+            throw new Error('a thank-you keeps nobody signed in beyond the hour')
+          },
+        }
       }
       throw new Error('a mutation this test does not know')
     },

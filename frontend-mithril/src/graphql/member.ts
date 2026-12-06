@@ -3,6 +3,9 @@ import gql from 'graphql-tag'
 
 // The member signed in, as `data/Member.schema.ts` reads them: asked the same way by the
 // sign-in and by a page loaded anew.
+// ⛔ Not the address (`emailContact`): at the sign-in the server knows the member but not yet
+// their role, and refuses the field to every role but a signed-in one -- the whole sign-in
+// fails. Who needs it asks `verifyLogin` for it apart, as the old wallet does.
 const member = gql`
   fragment member on User {
     gradidoID
@@ -14,9 +17,6 @@ const member = gql`
     role
     createdAt
     emailChecked
-    emailContact {
-      email
-    }
     klickTipp {
       newsletterState
     }
@@ -50,4 +50,16 @@ export const login = gql`
     }
   }
   ${member}
+`
+
+export const logout = gql`
+  mutation ($liteToken: String) {
+    logout(liteToken: $liteToken)
+  }
+`
+
+export const startLiteSession = gql`
+  mutation {
+    startLiteSession
+  }
 `

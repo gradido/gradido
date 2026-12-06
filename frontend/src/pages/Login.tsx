@@ -1,11 +1,20 @@
 // AI-GENERATED — not an architecture reference
 import { useMutation } from '@vue/apollo-composable'
-import { BButton, BCol, BContainer, BLink, BRow, type ButtonVariant } from 'bootstrap-vue-next'
+import {
+  BButton,
+  BCol,
+  BContainer,
+  BFormCheckbox,
+  BLink,
+  BRow,
+  type ButtonVariant,
+} from 'bootstrap-vue-next'
 import { useForm } from 'vee-validate'
 import { computed, defineComponent, ref, withModifiers } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { type RouteLocationRaw, RouterLink, useRoute, useRouter } from 'vue-router'
 import { AuthTriads } from '@/components/Auth/AuthTriads'
+import { HomeScreenHint } from '@/components/Auth/HomeScreenHint'
 import { InputEmail } from '@/components/Inputs/InputEmail'
 import { InputPassword } from '@/components/Inputs/InputPassword'
 import { Message } from '@/components/Message/Message'
@@ -41,13 +50,19 @@ export const Login = defineComponent({
       },
     })
 
+    // "Angemeldet bleiben": empty until the member ticks it (useSignIn, utils/liteToken.js)
+    const keepSignedIn = ref(false)
     const showPageMessage = ref(false)
     const errorSubtitle = ref('')
     const errorLinkTo = ref<RouteLocationRaw>('')
 
     const onSubmit = handleSubmit(async (values) => {
       try {
-        await signIn({ email: values.email, password: values.password })
+        await signIn({
+          email: values.email,
+          password: values.password,
+          keepSignedIn: keepSignedIn.value,
+        })
         // The way back is taken ONCE. The guard writes it for somebody who arrives signed out
         // (routes/guards.js), and it used to stay after it had served: only a sign-out put it
         // back. A wallet that later starts on this page with its session run out signs nobody
@@ -146,7 +161,20 @@ export const Login = defineComponent({
                 </BCol>
               </BRow>
               <BRow>
-                <BCol class='d-flex justify-content-end mb-4 mb-lg-0'>
+                {/* On the desk the box stands right above the button: as much room to it as from
+                    the button to the line below (mt-3), on the phone as before (Bernd, 05.12.2026).
+                    A little room below the fields, and in from both ends as far as the text in a
+                    field (under-rounded-input, gradido-template.scss; Bernd, 06.12.2026) */}
+                <BCol class='d-flex justify-content-between flex-wrap gap-2 mt-2 mb-4 mb-lg-3 under-rounded-input'>
+                  <BFormCheckbox
+                    id='keepSignedIn'
+                    modelValue={keepSignedIn.value}
+                    onUpdate:modelValue={(checked) => {
+                      keepSignedIn.value = Boolean(checked)
+                    }}
+                  >
+                    {t('lite.keep-signed-in')}
+                  </BFormCheckbox>
                   <RouterLink to={{ name: 'ForgotPassword' }} data-test='forgot-password-link'>
                     {t('settings.password.forgot_pwd')}
                   </RouterLink>
@@ -179,6 +207,8 @@ export const Login = defineComponent({
                 </BCol>
               </BRow>
             </form>
+            {/* on an iPhone or iPad in a tab: the way onto the home screen (Bernd, 05.12.2026) */}
+            <HomeScreenHint />
           </BContainer>
         ) : (
           <BContainer>

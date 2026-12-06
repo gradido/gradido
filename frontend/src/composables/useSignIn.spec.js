@@ -7,17 +7,20 @@ import { useSignIn } from './useSignIn'
  * held here is the order of the steps and that a refusal leaves everything as it was; the two
  * pages hold what they do around it (Login.spec.js, TransactionLink.thanks.spec.js).
  */
-const apollo = vi.hoisted(() => ({ login: null, updateUserInfos: null }))
+const apollo = vi.hoisted(() => ({ login: null, updateUserInfos: null, startLiteSession: null }))
 const cache = vi.hoisted(() => ({ clear: null }))
 const session = vi.hoisted(() => ({ store: null }))
 
 vi.mock('@vue/apollo-composable', async () => {
-  const { login, updateUserInfos } = await import('@/graphql/mutations')
+  const { login, updateUserInfos, startLiteSession } = await import('@/graphql/mutations')
   return {
     useMutation: (document) => {
       if (document === login) return { mutate: (...args) => apollo.login(...args) }
       if (document === updateUserInfos) {
         return { mutate: (...args) => apollo.updateUserInfos(...args) }
+      }
+      if (document === startLiteSession) {
+        return { mutate: (...args) => apollo.startLiteSession(...args) }
       }
       throw new Error('a mutation this test does not know')
     },
@@ -45,6 +48,8 @@ describe('useSignIn', () => {
       })
     apollo.login = step('login', { data: { login: MEMBER } })
     apollo.updateUserInfos = step('updateUserInfos', { data: { updateUserInfos: true } })
+    apollo.startLiteSession = step('startLiteSession', { data: { startLiteSession: 'lite_new' } })
+    window.localStorage.clear()
     cache.clear = step('clear the cache')
     session.store = {
       project: 'probe',
@@ -146,6 +151,44 @@ describe('useSignIn', () => {
 
     expect(document.activeElement).not.toBe(field)
     field.remove()
+  })
+
+  // "Angemeldet bleiben": the device's long-lived sign-in, in a key of its own (utils/liteToken.js)
+  describe('the box "Angemeldet bleiben"', () => {
+    const keptLite = () => JSON.parse(window.localStorage.getItem('gradido-lite-token'))
+
+    it('ticked, keeps the long-lived sign-in for the member, after they stand in the store', async () => {
+      await useSignIn().signIn({ ...TYPED, keepSignedIn: true })
+
+      expect(steps).toEqual([
+        'login',
+        'clear the cache',
+        'store: login',
+        'store: email',
+        'startLiteSession',
+      ])
+      expect(keptLite()).toEqual({ token: 'lite_new', member: MEMBER.gradidoID })
+    })
+
+    // not one of a member before: it is let go
+    it('left empty, asks for none and keeps none', async () => {
+      window.localStorage.setItem(
+        'gradido-lite-token',
+        JSON.stringify({ token: 'lite_old', member: MEMBER.gradidoID }),
+      )
+      await useSignIn().signIn(TYPED)
+
+      expect(apollo.startLiteSession).not.toHaveBeenCalled()
+      expect(keptLite()).toBeNull()
+    })
+
+    it('signs in for the hour where the server starts none', async () => {
+      apollo.startLiteSession = vi.fn(async () => {
+        throw new Error('no')
+      })
+      await expect(useSignIn().signIn({ ...TYPED, keepSignedIn: true })).resolves.toEqual(MEMBER)
+      expect(keptLite()).toBeNull()
+    })
   })
 
   it('keeps the password to itself: it goes into the request and nowhere else', async () => {

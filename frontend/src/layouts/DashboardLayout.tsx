@@ -32,6 +32,7 @@ import { refreshContactsPanel } from '@/composables/useContactsPanel'
 import { ensureFavorites } from '@/composables/useFavorites'
 import { ensureKeptPictures, startKeptPictures } from '@/composables/useKeptPictures'
 import { fetchMemberAvatars } from '@/composables/useMemberAvatars'
+import { hourOrPassword } from '@/composables/usePasswordConfirmation'
 import { useRightSidePref } from '@/composables/useRightSidePref'
 import { supportTicketsActiveNow } from '@/composables/useSupportTicketsMenu'
 import { useAppToast } from '@/composables/useToast'
@@ -46,7 +47,8 @@ import { MatchingTemplate } from '@/layouts/templates/MatchingTemplate'
 import { RightSide } from '@/layouts/templates/RightSide'
 import { SupportTemplate } from '@/layouts/templates/SupportTemplate'
 import { useWalletStore } from '@/store/useWalletStore'
-import { goBackToAdmin, wayBackFor } from '@/utils/adminWayBack'
+import { goBackToAdmin, wayBackClosesOnly, wayBackFor } from '@/utils/adminWayBack'
+import { readLiteToken } from '@/utils/liteToken'
 import { routeSection } from '@/utils/routeSection'
 import IMdiCalculator from '~icons/mdi/calculator'
 import IMdiQrcodeScan from '~icons/mdi/qrcode-scan'
@@ -314,7 +316,8 @@ export const DashboardLayout = defineComponent({
      * number and a fresh one are then the same value.
      */
     const balanceStamp = ref(0)
-    const GdtBalance = ref(0)
+    // null: the server could not ask the GDT server, or GDT is off -- no amount, not 0
+    const GdtBalance = ref<number | null>(0)
     /** The rows the column beside the overview draws from -- the newest, never a paged list. */
     const newestTransactions = ref<NewestBookings>([])
     const skeleton = ref(true)
@@ -359,7 +362,8 @@ export const DashboardLayout = defineComponent({
     const logoutUser = async (how?: { ranOut?: boolean }) => {
       const said = { byOwnWord: how?.ranOut !== true, member: store.gradidoID }
       try {
-        await useLogoutMutation()
+        // the device's long-lived sign-in ends with it ("Angemeldet bleiben", utils/liteToken.js)
+        await useLogoutMutation({ liteToken: readLiteToken(store.gradidoID) })
         await store.logout(said)
         await router.push('/login')
       } catch {
@@ -459,7 +463,7 @@ export const DashboardLayout = defineComponent({
       if (value?.data) {
         if (value.data.transactionList) {
           const tr = value.data.transactionList
-          GdtBalance.value = tr.balance?.balanceGDT === null ? 0 : Number(tr.balance?.balanceGDT)
+          GdtBalance.value = tr.balance?.balanceGDT === null ? null : Number(tr.balance?.balanceGDT)
           newestTransactions.value = tr.transactions || []
           collectMemberAvatars(newestTransactions.value)
           balance.value = Number(tr.balance?.balance) || 0
@@ -476,7 +480,13 @@ export const DashboardLayout = defineComponent({
       toastError(error.message)
     })
 
-    const admin = () => {
+    const admin = async () => {
+      // The admin interface takes the session of the hour only: on the device's long-lived
+      // sign-in the password is asked first ("Angemeldet bleiben", usePasswordConfirmation) --
+      // except in the admin's map window, where the way back only closes the window.
+      if (!wayBackClosesOnly(CONFIG.ADMIN_AUTH_URL) && !(await hourOrPassword(store))) {
+        return
+      }
       // ⭐ In the window the admin interface opened for a look at the map, "Admin" is the way back:
       // that admin interface is still there behind this window, signed in and where the
       // moderator left it. So the window closes, and nobody is signed out -- the wallet stays

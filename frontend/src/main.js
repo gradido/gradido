@@ -29,6 +29,8 @@ import { installStaleChunkReload } from './utils/reloadOnStaleChunk'
 
 import { installNewVersionCheck } from './utils/newVersionCheck'
 
+import { catchInstallOffer } from './utils/installOffer'
+
 import { createBootstrap } from 'bootstrap-vue-next'
 
 import { plugin as vueTransitionsPlugin } from '@morev/vue-transitions/vue3'
@@ -43,6 +45,9 @@ installStaleChunkReload()
 // AppOutdatedBar reads. The router is handed over because an in-app navigation is the one
 // trigger that needs no browser event -- see the module itself.
 installNewVersionCheck({ router })
+
+// The browser's offer to install the wallet comes once, often before the sign-in page is drawn.
+catchInstallOffer()
 
 const app = createApp(App)
 

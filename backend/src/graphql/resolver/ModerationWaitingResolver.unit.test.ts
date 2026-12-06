@@ -31,20 +31,23 @@ jest.mock('database', () => ({
 jest.mock('core', () => ({ databaseErrorCode: mockDatabaseErrorCode }))
 jest.mock('log4js', () => ({ getLogger: () => ({ error: mockLogError }) }))
 jest.mock('./util/moderatorCreationGroupScope', () => ({
-  countContributionsWaitingForModeration: mockCountCreations,
+  countOpenContributions: mockCountCreations,
   describeModeratorCreationGroups: mockDescribe,
   handledSupportGroupsOfRole: mockHandledSupport,
 }))
 
 type ResolverModule = typeof import('./ModerationWaitingResolver')
 type RolesModule = typeof import('@/auth/ROLES')
+type LiteSessionModule = typeof import('@/auth/LiteSession')
 let ModerationWaitingResolver: ResolverModule['ModerationWaitingResolver']
 let roleOfHolder: RolesModule['roleOfHolder']
+let liteRole: LiteSessionModule['liteRole']
 
 // ROLES as well: its role names come from `database`, which is one of the fakes
 beforeAll(async () => {
   ;({ ModerationWaitingResolver } = await import('./ModerationWaitingResolver'))
   ;({ roleOfHolder } = await import('@/auth/ROLES'))
+  ;({ liteRole } = await import('@/auth/LiteSession'))
 })
 
 const SCOPE = { tags: [], seesAllCreationGroups: true, seesUntagged: true }
@@ -101,15 +104,23 @@ describe('ModerationWaitingResolver', () => {
     ['a moderator who handles the support', SUPPORTING_MODERATOR],
     ['an administrator', ADMIN],
   ])(
-    "counts both for %s: of the support only what waits for the moderation, in the role's groups",
+    "counts both for %s: of the support what is open, waiting for the moderation or the member, in the role's groups",
     async (_, row) => {
-      expect(await waiting(row)).toEqual({ creations: 3, supportTickets: 2 })
+      expect(await waiting(row)).toEqual({ creations: 3, supportTickets: 7 })
       expect(mockCountCreations).toHaveBeenCalledWith(row)
       expect(mockDescribe).toHaveBeenCalledWith(row)
       expect(mockHandledSupport).toHaveBeenCalledWith(row)
       expect(mockCountSupportTickets).toHaveBeenCalledWith(SCOPE, expect.any(Date), CHOICE)
     },
   )
+
+  it("counts both on the device's long-lived sign-in, whose own role holds no right of the moderation", async () => {
+    const request = { ...requestOf(ADMIN), role: liteRole(roleOfHolder(ADMIN)) } as Context
+    expect(await new ModerationWaitingResolver().moderationWaiting(request)).toEqual({
+      creations: 3,
+      supportTickets: 7,
+    })
+  })
 
   it.each([
     ['the creations', () => mockCountCreations.mockRejectedValueOnce(new Error('gone'))],

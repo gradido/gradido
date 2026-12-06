@@ -52,7 +52,7 @@ export const Navbar = defineComponent({
       store.creationAllowed !== false ? contributionsInProgress.value : 0,
     )
 
-    // What waits for the moderation ("Meine Gruppen" MG3), the two numbers at "Admin" in the menu
+    // What is open in the moderation ("Meine Gruppen" MG3), the two numbers at "Admin" in the menu
     // behind the opener. Only where that menu shows "Admin" (a role, as the Sidebar asks): a figure
     // on the opener must lead to the same figure in the menu.
     const moderationCreations = computed(() => (store.role ? moderationCreationsWaiting.value : 0))
@@ -237,7 +237,7 @@ export const Navbar = defineComponent({
                         data-test='chat-unread-dot'
                       />
                     ) : null}
-                    {/* Below the lines, what waits for the moderation: the creations at the left,
+                    {/* Below the lines, what is open in the moderation: the creations at the left,
                         the support requests at the right (Bernd, 24.11.2026). Figures, unlike the
                         dot: they are the same two numbers as at "Admin" behind the opener, in the
                         same form, and each place says what is counted. Under the bottom line and

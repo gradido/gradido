@@ -82,7 +82,11 @@ describe('web app manifest', () => {
   it('is installable: display, scope and the two icon sizes browsers ask for', () => {
     expect(manifest.display).toBe('standalone')
     expect(manifest.scope).toBe('/')
-    expect(manifest.icons.map((icon) => icon.sizes).sort()).toEqual(['192x192', '512x512'])
+    for (const purpose of ['any', 'maskable']) {
+      expect(
+        manifest.icons.filter((icon) => icon.purpose === purpose).map((icon) => icon.sizes),
+      ).toEqual(['192x192', '512x512'])
+    }
   })
 
   it('names icons that are really there, at the size it claims', () => {
@@ -114,12 +118,24 @@ describe('home screen icons', () => {
   // and there the coin stands round on a transparent ground (Bernd, 24.11.2026), inset as
   // on iOS. iOS takes the apple-touch-icon above and never these.
   it("gives the installed app's icon a transparent ground", () => {
-    expect(everyIcon.length).toBe(3)
-    for (const icon of manifest.icons) {
+    expect(everyIcon.length).toBe(5)
+    for (const icon of manifest.icons.filter(({ purpose }) => purpose === 'any')) {
       expect({ src: icon.src, corners: topCornerAlphas(icon.src) }).toEqual({
         src: icon.src,
         corners: [0, 0],
       })
+    }
+  })
+
+  // Android cuts the icon of an installed app to its launcher's shape, round or a rounded square.
+  // An icon it may not cut it shrinks into a white circle; the "maskable" one has the ground of
+  // the page baked in, as on iOS, and the coin within the circle Android always keeps (80 %).
+  it('gives Android an icon to cut to its own shape, without transparency', () => {
+    for (const icon of manifest.icons.filter(({ purpose }) => purpose === 'maskable')) {
+      const png = readPng(icon.src)
+      expect({ src: icon.src, alpha: png.hasAlphaChannel, tRNS: png.hasTransparencyChunk }).toEqual(
+        { src: icon.src, alpha: false, tRNS: false },
+      )
     }
   })
 

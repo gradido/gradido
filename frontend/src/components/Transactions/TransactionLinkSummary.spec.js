@@ -28,13 +28,9 @@ vi.mock('vue-i18n', () => ({
   }),
 }))
 
-const mockRefetch = vi.fn()
+const mockQuery = vi.fn()
 vi.mock('@vue/apollo-composable', () => ({
-  useQuery: vi.fn(() => ({
-    refetch: mockRefetch,
-    loading: false,
-    error: null,
-  })),
+  useApolloClient: vi.fn(() => ({ client: { query: mockQuery } })),
 }))
 
 const mockToastError = vi.fn()
@@ -178,6 +174,15 @@ describe('TransactionLinkSummary', () => {
       expect(wrapper.vm.visible).toBe(false)
     })
 
+    // The list carries the codes of the links: after the hour the server asks for the password
+    // for it (backend LITE_RIGHTS), which must not come with the booking list.
+    it('asks for the links only when the member opens them', async () => {
+      expect(mockQuery).not.toHaveBeenCalled()
+      mockQuery.mockResolvedValue({ data: { listTransactionLinks: { links: [] } } })
+      await wrapper.find('.transaction-slot-link').trigger('click')
+      expect(mockQuery).toHaveBeenCalledTimes(1)
+    })
+
     it('does not toggle visibility when clicking on link-menu-opener', async () => {
       const showTransactionLinksSpy = vi.spyOn(wrapper.vm, 'showTransactionLinks')
       await wrapper.vm.showTransactionLinks({ target: { classList: ['link-menu-opener'] } })
@@ -197,7 +202,7 @@ describe('TransactionLinkSummary', () => {
 
   describe('updateListTransactionLinks', () => {
     it('fetches transaction links when called', async () => {
-      mockRefetch.mockResolvedValue({
+      mockQuery.mockResolvedValue({
         data: {
           listTransactionLinks: {
             links: [{ id: 1 }, { id: 2 }],
@@ -205,12 +210,14 @@ describe('TransactionLinkSummary', () => {
         },
       })
       await wrapper.vm.updateListTransactionLinks()
-      expect(mockRefetch).toHaveBeenCalledWith({ currentPage: 1 })
+      expect(mockQuery).toHaveBeenCalledWith(
+        expect.objectContaining({ variables: { currentPage: 1 }, fetchPolicy: 'network-only' }),
+      )
       expect(wrapper.vm.transactionLinks).toHaveLength(2)
     })
 
     it('handles errors when fetching transaction links', async () => {
-      mockRefetch.mockRejectedValue(new Error('API Error'))
+      mockQuery.mockRejectedValue(new Error('API Error'))
       await wrapper.vm.updateListTransactionLinks()
       expect(mockToastError).toHaveBeenCalledWith('API Error')
     })
@@ -225,7 +232,7 @@ describe('TransactionLinkSummary', () => {
   })
 
   it('emits update-transactions event after fetching links', async () => {
-    mockRefetch.mockResolvedValue({
+    mockQuery.mockResolvedValue({
       data: {
         listTransactionLinks: {
           links: [{ id: 1 }],

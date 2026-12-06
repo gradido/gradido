@@ -7,7 +7,9 @@ import { useI18n } from 'vue-i18n'
 import { InputPassword } from '@/components/Inputs/InputPassword'
 import { InputPasswordConfirmation } from '@/components/Inputs/InputPasswordConfirmation'
 import { useAppToast } from '@/composables/useToast'
-import { updateUserInfos } from '@/graphql/mutations'
+import { startLiteSession, updateUserInfos } from '@/graphql/mutations'
+import { useWalletStore } from '@/store/useWalletStore'
+import { keepLiteToken, readLiteToken } from '@/utils/liteToken'
 import IBiPencil from '~icons/bi/pencil'
 import IBiXCircle from '~icons/bi/x-circle'
 import classes from './UserPassword.module.scss'
@@ -53,6 +55,34 @@ export const UserPassword = defineComponent({
     }
 
     const { mutate: updateUserInfo } = useMutation(updateUserInfos)
+    const { mutate: mutateStartLiteSession } = useMutation(startLiteSession)
+    const store = useWalletStore()
+
+    // A new password ends every long-lived sign-in of the member, this device's as well (backend
+    // setPassword, updateUserInfos): a device that kept the member signed in keeps them anew.
+    // ⛔ For the sign-in that asked: the device's sign-in kept when the answer comes is still the
+    // one it replaces. Signed out meanwhile and signed in again -- somebody else, or the member
+    // without "Angemeldet bleiben", or with it anew --, the answer is nobody's: kept, it would
+    // sign the next member in as this one, or keep a sign-in the member declined. Nor is a
+    // sign-in kept since taken away.
+    const keepSignedInAnew = async () => {
+      const member = store.gradidoID
+      const replaced = readLiteToken(member)
+      if (!replaced) {
+        return
+      }
+      const stillAsked = () => readLiteToken(member) === replaced
+      try {
+        const answer = await mutateStartLiteSession()
+        if (stillAsked()) {
+          keepLiteToken(answer?.data?.startLiteSession ?? null, member)
+        }
+      } catch {
+        if (stillAsked()) {
+          keepLiteToken(null)
+        }
+      }
+    }
 
     const onSubmit = handleSubmit(async () => {
       try {
@@ -62,6 +92,7 @@ export const UserPassword = defineComponent({
         })
         toastSuccess(t('message.reset'))
         cancelEdit()
+        await keepSignedInAnew()
       } catch (error) {
         toastError((error as Error).message)
       }

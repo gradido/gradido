@@ -1,0 +1,88 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* Block comments only: lightningcss parses this sheet and a double slash is not a comment to
+   it. Every rule stands under the root's class: the scoped rules these were had one level
+   more (the scope attribute), and the `:deep()` ones reached everything under the root. */
+.sidebar :global(.sidebar-logo) {
+  display: block;
+  margin-top: 1.5rem;
+  padding-left: 0.5rem;
+}
+
+.sidebar :global(.nav-item > a) {
+  color: rgb(56 56 56) !important;
+  border-left: 4px transparent solid;
+  display: block;
+}
+
+.sidebar :global(.active-route) {
+  display: block;
+  font-weight: bold;
+  color: rgb(2 2 1);
+  border-left-color: rgb(219 129 19) !important;
+}
+
+.sidebar :global(.nav-link) {
+  padding: 0;
+}
+
+.sidebar :global(.logout-text),
+.sidebar :global(.logout-icon) {
+  color: #cd5556;
+}
+
+.sidebar :global(.sidebar-menu-item-wrapper) {
+  padding: 4px 12px;
+}
+
+/* Gold B with white figures, the gold of the chat's send buttons (E-032 point 5); round for one
+   figure, a pill for "99+", which grows to the left over the symbol and not into the word. A
+   ring in the colour of the menu card keeps it off the symbol's lines. */
+.sidebar :global(.chat-unread-badge) {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.4rem;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  padding: 0 0.28rem;
+  border-radius: 0.525rem;
+  background: #c08935;
+  box-shadow: 0 0 0 2px var(--surface, #fff);
+  color: #fff;
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.05rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* The second mark of "Admin" (MG3), on the lower corner: as far below the symbol as the first
+   stands above it, and nothing else of the mark is different, so the two stand one under the
+   other. The symbol is 20 px high, which leaves 2.4 px between them -- more than the ring of
+   either. */
+.sidebar :global(.chat-unread-badge.chat-unread-badge-below) {
+  top: auto;
+  bottom: -0.5rem;
+}
+
+.sidebar :global(.svg-icon) {
+  filter: brightness(1) invert(0);
+}
+
+.sidebar :global(.active-route .svg-icon) {
+  filter: brightness(0) invert(0);
+}
+
+.sidebar:global(#component-sidebar) {
+  min-width: 200px;
+}
+
+@media screen and (width >= 1025px) {
+  .sidebar :global(#side-menu) {
+    max-width: 180px;
+  }
+
+  .sidebar:global(#component-sidebar) {
+    min-width: 180px;
+  }
+}

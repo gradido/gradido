@@ -788,7 +788,7 @@ describe('RegisterUserFromTransactionLinkRole', () => {
     expect(dbFindTransactionLinkByCode).not.toHaveBeenCalled()
     expect(sendAccountActivationEmail).toHaveBeenCalledWith(
       expect.objectContaining({
-        activationLink: `${CONFIG.EMAIL_LINK_VERIFICATION}${storedVerificationCode()}/abc123/${LINK_COMMUNITY}`,
+        activationLink: `${CONFIG.EMAIL_LINK_VERIFICATION}${storedVerificationCode()}/abc123?codeCommunityUuid=${LINK_COMMUNITY}`,
       }),
     )
   })

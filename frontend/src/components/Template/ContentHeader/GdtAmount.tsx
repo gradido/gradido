@@ -1,10 +1,11 @@
 // AI-GENERATED — not an architecture reference
 import { useMutation } from '@vue/apollo-composable'
 import { BBadge, BCol, BRow, type ColorVariant } from 'bootstrap-vue-next'
-import { computed, defineComponent } from 'vue'
+import { computed, defineComponent, onUnmounted, type PropType, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppToast } from '@/composables/useToast'
 import { updateUserInfos } from '@/graphql/mutations'
+import { hourRuns } from '@/routes/guards'
 import { useWalletStore } from '@/store/useWalletStore'
 import IBiEye from '~icons/bi/eye'
 import IBiEyeSlash from '~icons/bi/eye-slash'
@@ -14,7 +15,8 @@ import classes from './GdtAmount.module.scss'
 export const GdtAmount = defineComponent({
   name: 'GdtAmount',
   props: {
-    gdtBalance: { type: Number, required: true },
+    // null: the GDT server could not be asked -- said so, where 0 is an amount
+    gdtBalance: { type: [Number, null] as PropType<number | null>, required: true },
     badgeShow: { type: Boolean, default: true },
     showStatus: { type: Boolean, default: false },
   },
@@ -25,6 +27,23 @@ export const GdtAmount = defineComponent({
     const { toastError } = useAppToast()
 
     const hideAmount = computed(() => store.hideAmountGDT)
+
+    // Whether the session of the hour runs, in step with the clock. On the device's long-lived
+    // sign-in nobody is shown GDT (backend LITE_RIGHTS), also not an amount asked for in the hour
+    // and still on screen: it goes when the hour ends. hourRuns asks Date.now(), which redraws
+    // nothing, so a timer asks again at the hour's end; a new token sets it anew.
+    const hourOn = ref(hourRuns(store))
+    let hourEnds: ReturnType<typeof setTimeout> | undefined
+    const followHour = () => {
+      clearTimeout(hourEnds)
+      hourOn.value = hourRuns(store)
+      if (hourOn.value) {
+        // hourRuns ends five seconds early; asked a moment after that
+        hourEnds = setTimeout(followHour, Number(store.tokenTime) * 1000 - 5000 - Date.now() + 100)
+      }
+    }
+    watch(() => [store.token, store.tokenTime], followHour, { immediate: true })
+    onUnmounted(() => clearTimeout(hourEnds))
 
     const updateHideAmountGDT = async () => {
       // ⛔ Read ONCE, before the waiting. `hideAmount` is a computed on the store, so asking it
@@ -81,8 +100,12 @@ export const GdtAmount = defineComponent({
           <BRow>
             <BCol cols='9'>
               <IBiLayers class='me-3 gradido-global-border-color-accent d-none d-lg-inline' />
-              {hideAmount.value ? (
+              {/* On the device's long-lived sign-in the server shows no GDT ("Angemeldet
+                  bleiben", backend LITE_RIGHTS): hidden, not "not reachable". */}
+              {hideAmount.value || !hourOn.value ? (
                 <span class='fw-bold gradido-global-color-accent'>{t('asterisks')}</span>
+              ) : props.gdtBalance === null ? (
+                <span class='text-muted'>{t('gdt.not-reachable')}</span>
               ) : (
                 <span class='fw-bold gradido-global-color-accent'>
                   {n(props.gdtBalance, 'decimal')} {t('GDT')}
@@ -102,7 +125,11 @@ export const GdtAmount = defineComponent({
                 aria-label={t('settings.hide-amount', { currency: t('GDT') })}
                 aria-pressed={hideAmount.value ?? undefined}
                 data-test='toggle-hide-amount-gdt'
-                onClick={updateHideAmountGDT}
+                onClick={(event: MouseEvent) => {
+                  // inside the card's link: the switch is not a way to the page
+                  event.preventDefault()
+                  updateHideAmountGDT()
+                }}
               >
                 {hideAmount.value ? (
                   <IBiEyeSlash class='me-3 gradido-global-border-color-accent pointer hover-icon eye-icon' />

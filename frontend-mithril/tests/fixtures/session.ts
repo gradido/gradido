@@ -40,6 +40,9 @@ export async function signIn(
  * spec of the sign-in is about, so what was asked from the landing on is let go; what was
  * asked on the way there is kept for the fixture to report.
  */
+// what the Mithril wallet's frame asks over the pages for members (BalanceCards)
+const FRAME_ASKS = ['balance', 'communityStatistics']
+
 export async function landAt(
   page: Page,
   graphql: Graphql,
@@ -51,7 +54,12 @@ export async function landAt(
   const { length: unanswered } = graphql.unanswered
   const { length: objections } = graphql.objections
   await page.waitForLoadState('networkidle')
-  graphql.unanswered.length = unanswered
+  // The Mithril wallet's frame may ask before the address is seen here (the balance, on a fast
+  // runner): what it asks is let go wherever it stands, the rest of the way there kept.
+  const onTheWay = graphql.unanswered
+    .slice(0, unanswered)
+    .filter((name) => !FRAME_ASKS.includes(name))
+  graphql.unanswered.splice(0, graphql.unanswered.length, ...onTheWay)
   graphql.objections.length = objections
 }
 

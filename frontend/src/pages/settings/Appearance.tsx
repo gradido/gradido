@@ -2,6 +2,7 @@
 import { BCol, BFormRadioGroup, BRow } from 'bootstrap-vue-next'
 import { computed, defineComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { HomeScreenSetting } from '@/components/Auth/HomeScreenHint'
 import { LanguageSwitch2 as UserLanguage } from '@/components/LanguageSwitch2'
 import { SettingsSection } from '@/components/UserSettings/SettingsSection'
 import { useWalletStore } from '@/store/useWalletStore'
@@ -58,6 +59,9 @@ export const Appearance = defineComponent({
             <div class='mt-2 text-muted small'>{t('settings.theme.hint')}</div>
           </BCol>
         </BRow>
+        {/* Gradido as an app on this device, where the device can take it: the place to find the
+            way again after the hint on the overview was closed (Bernd, 05.12.2026). */}
+        <HomeScreenSetting />
       </SettingsSection>
     )
   },

@@ -964,6 +964,18 @@
   "gradidoid-copied-to-clipboard": "Gradido ID panoya kopyalandı.",
   "gradidoid-not-copied": "Cihazın kopyalamaya izin vermiyor. Lütfen adresi seçip elle kopyala.",
   "h": "sa",
+  "homeScreen": {
+    "add": "“Ana Ekrana Ekle”ye kadar biraz aşağı kaydır, oradaki “+” simgesine ve ardından “Ekle”ye dokun.",
+    "after": "Sonra Gradido’yu yeni simgeden aç ve orada giriş yap.",
+    "close": "İpucunu kapat",
+    "install": "Yükle",
+    "installIntro": "Gradido’yu bu cihaza yükle. Böylece kendi simgesinden açılır.",
+    "intro": "Gradido’yu ana ekranına ekle. Böylece bir dokunuşla açılır.",
+    "openInBrowser": "Bu sayfayı başka bir uygulamadan, örneğin Instagram ya da Telegram’dan açtın. Sayfayı o uygulamanın menüsünden tarayıcında, örneğin Chrome’da aç. Orada Gradido’yu yükleyebilirsin.",
+    "openInSafari": "Bu sayfayı başka bir uygulamadan, örneğin Instagram ya da Telegram’dan açtın. Sayfayı o uygulamanın menüsünden Safari’de aç. Orada Gradido’yu ana ekranına ekleyebilirsin.",
+    "share": "Paylaş simgesine dokun. Göremiyorsan önce “•••” düğmesine dokun.",
+    "title": "Uygulama olarak Gradido"
+  },
   "info": "Bilgi",
   "keptPicture": {
     "both": "{name} için iki resmi de göster",
@@ -985,6 +997,14 @@
   "language": "Dil",
   "link-load": "Son linki yükle| Son {n} linki yükle",
   "link-load-more": "{n} link daha yükle",
+  "lite": {
+    "confirm": "Onayla",
+    "confirm-text": "Bunun için cüzdan, oturumun açık kalsa bile şifreni soruyor.",
+    "confirm-title": "Lütfen şifrenle onayla",
+    "keep-signed-in": "Oturumumu açık tut",
+    "not-confirmed": "Şifren olmadan bu mümkün değil.",
+    "wrong-password": "Şifre doğru değil."
+  },
   "login": "Giriş",
   "matching": {
     "about": {
@@ -1254,8 +1274,8 @@
     }
   },
   "navigation": {
-    "adminCreations": "{n} yaratım moderasyonu bekliyor",
-    "adminSupportTickets": "{n} destek talebi moderasyonu bekliyor",
+    "adminCreations": "{n} açık yaratım",
+    "adminSupportTickets": "{n} açık destek talebi",
     "admin_area": "Admin",
     "back-to-account": "Hesaba dön",
     "back-to-settings": "Ayarlara dön",
@@ -1882,5 +1902,9 @@
   "via_card": "kart ile",
   "via_greeting": "teşekkür mesajı yoluyla",
   "via_link": "link yoluyla",
+  "wait": {
+    "failed": "Şu anda yüklenemedi.",
+    "retry": "Tekrar dene"
+  },
   "welcome": "Topluluğa hoş geldin"
 }

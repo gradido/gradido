@@ -617,6 +617,7 @@ export const projectBrandingsTable = mysqlTable(
     spaceId: int('space_id', { unsigned: true }).default(sql`NULL`),
     spaceUrl: varchar('space_url', { length: 255 }).default(sql`NULL`),
     newUserToSpace: tinyint('new_user_to_space').default(0).notNull(),
+    // TODO: not null
     logoUrl: varchar('logo_url', { length: 255 }).default(sql`NULL`),
   },
   (table) => [uniqueIndex('project_brandings_alias_unique').on(table.alias)],
@@ -1708,3 +1709,24 @@ export const supportTicketMessagesTable = mysqlTable(
 
 export type SupportTicketMessageSelect = typeof supportTicketMessagesTable.$inferSelect
 export type SupportTicketMessageInsert = typeof supportTicketMessagesTable.$inferInsert
+
+// "Angemeldet bleiben" (migration 0181): one row per device that keeps a long-lived sign-in to the
+// harmless part of the wallet. The token is kept as its SHA-256 only.
+export const liteSessionsTable = mysqlTable(
+  'lite_sessions',
+  {
+    id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
+    userId: int('user_id', { unsigned: true }).notNull(),
+    tokenHash: customBinary('token_hash', { length: 32 }).notNull(),
+    createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
+      .default(sql`current_timestamp(3)`)
+      .notNull(),
+    lastUsedAt: datetime('last_used_at', { mode: 'date', fsp: 3 })
+      .default(sql`current_timestamp(3)`)
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex('lite_sessions_token_hash_unique').on(table.tokenHash),
+    index('lite_sessions_user_id_idx').on(table.userId),
+  ],
+)

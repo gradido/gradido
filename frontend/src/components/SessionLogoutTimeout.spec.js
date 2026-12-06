@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
+import { keepSignedIn } from '@test/keptSignedIn'
 import { mount, flushPromises } from '@vue/test-utils'
-import { nextTick } from 'vue'
+import { nextTick, reactive } from 'vue'
 import { SessionLogoutTimeout } from './SessionLogoutTimeout'
 import { useLazyQuery } from '@vue/apollo-composable'
 import { useWalletStore } from '@/store/useWalletStore'
@@ -44,11 +45,11 @@ const setTokenTime = (seconds) => {
 
 describe('SessionLogoutTimeout', () => {
   let wrapper
+  let store
 
   const createWrapper = (tokenTime = setTokenTime(120)) => {
-    vi.mocked(useWalletStore).mockReturnValue({
-      tokenTime,
-    })
+    store = reactive({ tokenTime })
+    vi.mocked(useWalletStore).mockReturnValue(store)
     return mount(SessionLogoutTimeout, {
       global: {
         mocks: {
@@ -110,6 +111,57 @@ describe('SessionLogoutTimeout', () => {
 
       expect(wrapper.emitted('logout')).toBeTruthy()
       expect(wrapper.emitted('logout')[0]).toEqual([{ ranOut: true }])
+    })
+
+    // "Abmelden" clears the session before the layout is gone: its clock must not sign out again
+    it('does not emit logout when the session was cleared by a sign-out under way', async () => {
+      wrapper = createWrapper(setTokenTime(120))
+      await nextTick()
+      store.tokenTime = null
+      vi.advanceTimersByTime(1000)
+      await nextTick()
+
+      expect(wrapper.emitted('logout')).toBeFalsy()
+    })
+  })
+
+  // "Angemeldet bleiben": the end of the hour asks nothing and signs nobody out
+  describe('where the device keeps the member signed in', () => {
+    const ANNA = '0b2f6e11-2c3d-4e5f-8a9b-0c1d2e3f4a5b'
+    beforeEach(() => {
+      keepSignedIn(ANNA, 'lite_anna')
+    })
+    afterEach(() => window.localStorage.clear())
+
+    it('shows no question before the hour ends', async () => {
+      wrapper = createWrapper(setTokenTime(74))
+      store.gradidoID = ANNA
+      await nextTick()
+      vi.runOnlyPendingTimers()
+      await nextTick()
+
+      expect(wrapper.findComponent({ name: 'BModal' }).props('modelValue')).toBe(false)
+    })
+
+    it('signs nobody out when the hour has run out', async () => {
+      wrapper = createWrapper(setTokenTime(2))
+      store.gradidoID = ANNA
+      await nextTick()
+      vi.runAllTimers()
+      await nextTick()
+
+      expect(wrapper.emitted('logout')).toBeFalsy()
+    })
+
+    // the token is another member's: the hour ends as before
+    it('asks as before where the long-lived sign-in is not the member’s', async () => {
+      wrapper = createWrapper(setTokenTime(2))
+      store.gradidoID = '7a6b5c4d-3e2f-4a1b-8c0d-9e8f7a6b5c4d'
+      await nextTick()
+      vi.runAllTimers()
+      await nextTick()
+
+      expect(wrapper.emitted('logout')).toBeTruthy()
     })
   })
 

@@ -4,7 +4,8 @@
 # rows have -- without the address, which stands beside the member (userEmail): User.emailContact
 # asks the database again where no address is in force, and fails there for the whole page. A
 # search and a group narrow them (K4): '' is none, and any group; and on the open tab what waits
-# for a resubmission still to come is hidden.
+# for a resubmission still to come is hidden -- or, opened from the start page's line of the
+# resubmissions, alone listed (`onlyResubmission`, sent only then).
 query adminListSupportTickets(
   $statuses: [SupportTicketStatus!]!
   $currentPage: Int!
@@ -12,6 +13,7 @@ query adminListSupportTickets(
   $query: String!
   $creationGroup: String!
   $hideResubmission: Boolean!
+  $onlyResubmission: Boolean
 ) {
   adminListSupportTickets(
     statuses: $statuses
@@ -20,6 +22,7 @@ query adminListSupportTickets(
     query: $query
     creationGroup: $creationGroup
     hideResubmission: $hideResubmission
+    onlyResubmission: $onlyResubmission
   ) {
     count
     tickets {
@@ -65,6 +68,7 @@ query adminListSupportTicketsCount(
   $query: String!
   $creationGroup: String!
   $hideResubmission: Boolean!
+  $onlyResubmission: Boolean
 ) {
   adminListSupportTickets(
     statuses: $statuses
@@ -73,6 +77,7 @@ query adminListSupportTicketsCount(
     query: $query
     creationGroup: $creationGroup
     hideResubmission: $hideResubmission
+    onlyResubmission: $onlyResubmission
   ) {
     count
   }
