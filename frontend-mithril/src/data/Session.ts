@@ -1,12 +1,13 @@
+import { LITE_TOKEN_KEY } from '@frontend/utils/liteToken'
 import m from 'mithril'
 import { Uuidv4, uuidv4Schema } from 'shared/browser'
 import * as v from 'valibot'
 import { isAdminShareOrigin } from '@/browser/admin'
-import { logoutSchema, updateUserInfosSchema } from '@/data/Account.schema'
+import { logoutSchema, startLiteSessionSchema, updateUserInfosSchema } from '@/data/Account.schema'
 import { Member, memberSchema, verifyLoginSchema } from '@/data/Member.schema'
 import { updateLanguage } from '@/graphql/account'
 import { request } from '@/graphql/client'
-import { logout as logoutDocument, verifyLogin } from '@/graphql/member'
+import { logout as logoutDocument, startLiteSession, verifyLogin } from '@/graphql/member'
 import { setLocale } from '@/i18n'
 import { DeviceStore, DeviceStoreBasicType } from '../store/DeviceStore'
 import { ownPathSchema } from './Path.schema'
@@ -20,6 +21,17 @@ const STATE_KEY = 'gradido-frontend'
  * one ends both. The admin and the old wallet read the same key, and a test in each holds it.
  */
 const AUTH_TOKEN_KEY = 'auth-token'
+
+/**
+ * The device's long-lived sign-in ("Angemeldet bleiben"), in the old wallet's key and form
+ * (@frontend/utils/liteToken.js): the token, and the gradidoID of the member it is of, lowercased.
+ * Taken where the session of the hour has run out; it reaches the harmless part of the wallet
+ * only (backend LITE_RIGHTS). Not in `auth-token`: the admin interface never sees it.
+ */
+const liteTokenSchema = v.fallback(
+  v.nullable(v.object({ token: v.pipe(v.string(), v.nonEmpty()), member: v.string() })),
+  null,
+)
 
 const sessionStateSchema = v.fallback(
   v.object({
@@ -126,6 +138,7 @@ export class AuthTokenStore extends DeviceStore<typeof authTokenSchema> {
 
 export class Session extends DeviceStore<typeof sessionStateSchema> {
   #authToken: AuthTokenStore
+  #liteToken = new DeviceStore(LITE_TOKEN_KEY, liteTokenSchema, DeviceStoreBasicType.Object)
   constructor() {
     super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
     this.#authToken = new AuthTokenStore()
@@ -175,6 +188,21 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   }
 
   /**
+   * "Angemeldet bleiben" as ticked at the sign-in: the server's long-lived sign-in of this device
+   * kept for the member just signed in, else the one kept before let go. Where the server gives
+   * none, the member is signed in for the hour all the same.
+   */
+  async keepSignedIn(wanted: boolean) {
+    const memberId = this.#authToken.state?.tokenMemberId
+    const answer = wanted ? await request(startLiteSession, {}, startLiteSessionSchema) : undefined
+    this.#liteToken.set(
+      answer?.success && memberId
+        ? { token: answer.value.startLiteSession, member: memberId }
+        : null,
+    )
+  }
+
+  /**
    * The way in for a member the admin interface hands over (`/authenticate`). Where the two
    * share an origin they share the token, which is there already; from another origin it
    * comes in the address (`?token=`). The server says whose it is, and the way goes on to the
@@ -214,7 +242,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * whether somebody is signed in after it.
    */
   async signInWithKeptToken() {
-    if (this.isTokenValid()) {
+    if (this.validToken()) {
       const answer = await request(verifyLogin, {}, verifyLoginSchema)
       // Only with a token of that member still kept: another tab (the admin's as well) may have
       // put another one meanwhile, which `request` then did not replace. The answer's own
@@ -240,7 +268,10 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
     if (this.isLoggedIn()) {
       // a revoked certificate is the sign-out's to end, at `leaveTo`, not the client's
-      await request(logoutDocument, {}, logoutSchema, { signingOut: true })
+      // the device's long-lived sign-in ends with it, at the server as well
+      await request(logoutDocument, { liteToken: this.#liteFor() }, logoutSchema, {
+        signingOut: true,
+      })
     }
     // somebody else signed in meanwhile, in another tab: their session stays (and this tab
     // reloads for it, AuthTokenStore)
@@ -252,6 +283,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   revoke(leaveTo = '/login') {
     this.set(v.parse(sessionStateSchema, { ...this.state, member: null }))
     this.#authToken.set(null)
+    this.#liteToken.set(null)
     location.assign(leaveTo)
   }
 
@@ -279,13 +311,29 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   }
 
   /**
-   * Whether a session runs: a token, and more than five seconds before it ends. One that ends
-   * within them would be over before the first answer.
+   * Whether a session runs: a token, and more than five seconds before it ends -- one that ends
+   * within them would be over before the first answer --, or the device keeps its member signed in.
    */
   isLoggedIn() {
     // each read once: every read parses localStorage anew
     const token = this.#authToken.state
-    return this.#isTokenMember(this.state.member, token) && this.isTokenValid(token)
+    return (
+      this.#isTokenMember(this.state.member, token) &&
+      (this.isTokenValid(token) || this.#liteFor(token) !== undefined)
+    )
+  }
+  /** Whether the device keeps the member signed in beyond the hour ("Angemeldet bleiben"). */
+  keepsSignedIn() {
+    return this.#liteFor() !== undefined
+  }
+  /** The device's long-lived token for the member the kept token is of, or undefined. */
+  liteToken() {
+    return this.#liteFor()
+  }
+  // the long-lived token kept for the member the kept token is of, who may have run out
+  #liteFor(token = this.#authToken.state) {
+    const lite = this.#liteToken.state
+    return lite && lite.member === token?.tokenMemberId ? lite.token : undefined
   }
   // the member signed in here is the one the kept token is of: another one is somebody the
   // admin interface (it shares the token) does not speak for
@@ -295,10 +343,13 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   isTokenValid(token = this.#authToken.state) {
     return (token?.endsAt ?? 0) - Date.now() > 5000
   }
-  /** The token to send a question with: the one kept, while it is valid. */
+  /**
+   * The token to send a question with: the one kept, while it is valid; after it the device's
+   * long-lived one, where it keeps the member signed in.
+   */
   validToken() {
     const kept = this.#authToken.state
-    return this.isTokenValid(kept) ? kept?.token : undefined
+    return this.isTokenValid(kept) ? kept?.token : this.#liteFor(kept)
   }
 
   isModerator(): boolean {

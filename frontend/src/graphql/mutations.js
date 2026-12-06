@@ -345,9 +345,17 @@ export const login = gql`
   }
 `
 
+// liteToken: the device's long-lived sign-in, which ends with it (utils/liteToken.js)
 export const logout = gql`
+  mutation ($liteToken: String) {
+    logout(liteToken: $liteToken)
+  }
+`
+
+// "Angemeldet bleiben": the token of the device's long-lived sign-in, after a sign-in with the box ticked
+export const startLiteSession = gql`
   mutation {
-    logout
+    startLiteSession
   }
 `
 

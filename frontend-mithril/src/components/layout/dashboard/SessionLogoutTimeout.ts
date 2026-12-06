@@ -13,13 +13,24 @@ import { t } from '@/i18n'
 /**
  * The question before a session ends: the seconds left, "sign out" and "stay signed in". A click
  * beside it does not close it. Where nobody answers, the session ends with the seconds.
+ * Where the device keeps the member signed in ("Angemeldet bleiben"), the end of the hour asks
+ * nothing and signs nobody out: the wallet goes on with the long-lived sign-in. Asked at every
+ * tick: another tab may sign in or out meanwhile.
  */
 export class SessionLogoutTimeout implements m.ClassComponent {
   #stop?: () => void
+  // whether the hour ran at the last tick: where it ends on the long-lived sign-in, the page is
+  // drawn once, so what the hour alone shows goes with it (the GDT amount, BalanceCards)
+  #hourRan = session.isTokenValid()
 
   oncreate() {
     this.#stop = repeatWhileVisible(1000, () => {
-      const left = session.secondsLeft()
+      const hourRuns = session.isTokenValid()
+      if (hourRuns !== this.#hourRan) {
+        this.#hourRan = hourRuns
+        m.redraw()
+      }
+      const left = session.keepsSignedIn() ? Number.POSITIVE_INFINITY : session.secondsLeft()
       if (left === 0) {
         this.#stop?.()
         session.logout()
@@ -45,7 +56,7 @@ export class SessionLogoutTimeout implements m.ClassComponent {
   }
 
   view() {
-    const left = session.secondsLeft()
+    const left = session.keepsSignedIn() ? Number.POSITIVE_INFINITY : session.secondsLeft()
     return m(
       '.session-logout-timeout',
       left > 0 && left <= WARNING_SECONDS

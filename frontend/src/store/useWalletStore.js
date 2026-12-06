@@ -26,6 +26,7 @@ import { forgetChatDrafts, letOldChatDraftsGo } from '../utils/chatDraft'
 import { forgetChatReturn } from '../utils/chatReturn'
 import { clearApolloCache } from '../plugins/apolloCache'
 import { keepAuthToken, readAuthToken } from '../utils/authToken'
+import { keepLiteToken } from '../utils/liteToken'
 
 // Dedicated localStorage key mirroring state.themeMode. The pre-paint script in
 // index.html reads it with a single getItem, so it never has to parse the whole
@@ -306,6 +307,9 @@ export const useWalletStore = defineStore('wallet', {
       // give null, there would be no key, and a stranger's amount would stay on the device.
       const signedOutMember = this.gradidoID
       this.setToken(null)
+      // and the device's long-lived sign-in (utils/liteToken.js): the server ended it with the
+      // sign-out where the member asked for it (DashboardLayout), or ended it before
+      keepLiteToken(null)
       this.setUsername('')
       this.setGradidoID(null)
       this.setCommunityUuid(null)

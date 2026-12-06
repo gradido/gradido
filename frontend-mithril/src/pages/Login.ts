@@ -6,6 +6,7 @@ import { emailField } from '@/components/form/emailField'
 import { Form } from '@/components/form/Form'
 import { PasswordField } from '@/components/form/PasswordField'
 import { AuthTriads } from '@/components/layout/auth/AuthTriads'
+import { HomeScreenHint } from '@/components/layout/auth/HomeScreenHint'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
@@ -36,6 +37,8 @@ export class Login implements m.ClassComponent<LoginAttrs> {
   // why this account cannot sign in yet: said in the form's place, with the way to a password,
   // in the language shown
   #noPasswordYet?: () => string
+  // "Angemeldet bleiben": empty until the member ticks it (Session.keepSignedIn)
+  #keepSignedIn = false
 
   async #signIn(email: string, password: string, attrs: LoginAttrs) {
     // A project the server knows: it answered for it, before the page was drawn (routes.ts,
@@ -62,6 +65,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       return
     }
     await session.login(answer.value.login)
+    await session.keepSignedIn(this.#keepSignedIn)
     // Released before the page changes under it: the home-screen app of an iPhone kept
     // offering the saved password after every later tap.
     if (document.activeElement instanceof HTMLElement) {
@@ -151,7 +155,22 @@ export class Login implements m.ClassComponent<LoginAttrs> {
             m(
               '.row',
               m(
-                '.col.d-flex.justify-content-end.mb-4.mb-lg-0',
+                // on the desk the box stands right above the button: as much room to it as from
+                // the button to the line below (mt-3), on the phone as before (Bernd, 05.12.2026);
+                // a little room below the fields, and in from both ends as far as the text in a
+                // field (under-rounded-input, gradido-template.scss; Bernd, 06.12.2026)
+                '.col.d-flex.justify-content-between.flex-wrap.gap-2.mt-2.mb-4.mb-lg-3.under-rounded-input',
+                m(
+                  '.form-check',
+                  m('input.form-check-input#keepSignedIn', {
+                    type: 'checkbox',
+                    checked: this.#keepSignedIn,
+                    onchange: (event: Event & { target: HTMLInputElement }) => {
+                      this.#keepSignedIn = event.target.checked
+                    },
+                  }),
+                  m('label.form-check-label', { for: 'keepSignedIn' }, t('lite.keep-signed-in')),
+                ),
                 m(
                   m.route.Link,
                   { href: '/forgot-password', 'data-test': 'forgot-password-link' },
@@ -169,6 +188,8 @@ export class Login implements m.ClassComponent<LoginAttrs> {
           '.row',
           m('.col.mt-1.auth-navbar', m(m.route.Link, authWay('/register', attrs), t('signup'))),
         ),
+        // on an iPhone or iPad in a tab: the way onto the home screen (Bernd, 05.12.2026)
+        m(HomeScreenHint),
       ),
     )
   }

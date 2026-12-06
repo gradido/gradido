@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { nextTick } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { walletStore } from '@test/walletStore'
+import { passwordWindowOpen, settlePasswordWindow } from '@/composables/usePasswordConfirmation'
+import CONFIG from '@/config'
 import { useWalletStore } from '@/store/useWalletStore'
 import { forgetWayBack, goBackToAdmin } from '@/utils/adminWayBack'
 import { AdminWayBackBar } from './AdminWayBackBar'
@@ -30,6 +32,8 @@ vi.mock('@/utils/adminWayBack', async (importOriginal) => {
 })
 
 const ADMIN_PAGE = '/creation-confirm'
+// the session of the hour runs: the token is handed on as it is
+const HOUR = Math.floor(Date.now() / 1000) + 600
 
 describe('AdminWayBackBar', () => {
   let router
@@ -57,7 +61,12 @@ describe('AdminWayBackBar', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     forgetWayBack()
-    pinia = walletStore({ token: 'valid-token', gradidoID: 'g-anna', role: 'MODERATOR' })
+    pinia = walletStore({
+      token: 'valid-token',
+      tokenTime: HOUR,
+      gradidoID: 'g-anna',
+      role: 'MODERATOR',
+    })
   })
 
   afterEach(() => {
@@ -117,7 +126,12 @@ describe('AdminWayBackBar', () => {
   // The sign-in a visit from the admin interface brings can come after its first page: the page
   // stays in the address until there is a member to keep it for.
   it('keeps it in the address until a member is signed in, then takes it', async () => {
-    pinia = walletStore({ token: 'valid-token', gradidoID: null, role: 'MODERATOR' })
+    pinia = walletStore({
+      token: 'valid-token',
+      tokenTime: HOUR,
+      gradidoID: null,
+      role: 'MODERATOR',
+    })
     const wrapper = await mountBar(
       `/matching/karte?with=g-bibi&admin=${encodeURIComponent(ADMIN_PAGE)}`,
     )
@@ -134,7 +148,7 @@ describe('AdminWayBackBar', () => {
   // Only a moderator came from the admin interface: a link with `?admin=` would lead anybody else
   // there, signed out and with their token in the address.
   it('shows nothing to a member without a role', async () => {
-    pinia = walletStore({ token: 'valid-token', gradidoID: 'g-anna', role: null })
+    pinia = walletStore({ token: 'valid-token', tokenTime: HOUR, gradidoID: 'g-anna', role: null })
     const wrapper = await mountBar(`/overview?admin=${encodeURIComponent(ADMIN_PAGE)}`)
     await flushPromises()
     expect(bar(wrapper).exists()).toBe(false)
@@ -154,5 +168,64 @@ describe('AdminWayBackBar', () => {
     expect(goBackToAdmin.mock.calls[0][0]).toMatchObject({ token: 'valid-token', back: ADMIN_PAGE })
     expect(bar(wrapper).exists()).toBe(false)
     expect(moved()).toBe(false)
+  })
+
+  // "Angemeldet bleiben": after the hour the admin interface gets no token without the password
+  describe('after the hour', () => {
+    beforeEach(() => {
+      pinia = walletStore({
+        token: 'run-out',
+        tokenTime: 1,
+        gradidoID: 'g-anna',
+        role: 'MODERATOR',
+      })
+    })
+    afterEach(() => {
+      if (passwordWindowOpen.value) settlePasswordWindow(false)
+    })
+
+    it('asks for the password first, and goes back with the token of the new hour', async () => {
+      const wrapper = await mountBar(`/matching/karte?admin=${encodeURIComponent(ADMIN_PAGE)}`)
+      await bar(wrapper).trigger('click')
+      await flushPromises()
+      expect(passwordWindowOpen.value).toBe(true)
+      expect(goBackToAdmin).not.toHaveBeenCalled()
+
+      useWalletStore(pinia).token = 'new-hour'
+      settlePasswordWindow(true)
+      await flushPromises()
+      expect(goBackToAdmin.mock.calls[0][0]).toMatchObject({ token: 'new-hour', back: ADMIN_PAGE })
+    })
+
+    // in the admin's map window the way back only closes the window: no token goes anywhere
+    it('asks nothing in the map window of the admin interface', async () => {
+      const adminAuthUrl = CONFIG.ADMIN_AUTH_URL
+      CONFIG.ADMIN_AUTH_URL = `${window.location.origin}/admin/authenticate?token=`
+      window.name = 'gradido-wallet-map'
+      window.opener = {
+        closed: false,
+        location: { origin: window.location.origin, pathname: '/admin/user' },
+      }
+      try {
+        const wrapper = await mountBar(`/matching/karte?admin=${encodeURIComponent(ADMIN_PAGE)}`)
+        await bar(wrapper).trigger('click')
+        await flushPromises()
+        expect(passwordWindowOpen.value).toBe(false)
+        expect(goBackToAdmin).toHaveBeenCalledTimes(1)
+      } finally {
+        CONFIG.ADMIN_AUTH_URL = adminAuthUrl
+        window.name = ''
+        window.opener = null
+      }
+    })
+
+    it('stays where the member does not confirm', async () => {
+      const wrapper = await mountBar(`/matching/karte?admin=${encodeURIComponent(ADMIN_PAGE)}`)
+      await bar(wrapper).trigger('click')
+      settlePasswordWindow(false)
+      await flushPromises()
+      expect(goBackToAdmin).not.toHaveBeenCalled()
+      expect(bar(wrapper).exists()).toBe(true)
+    })
   })
 })

@@ -964,6 +964,18 @@
   "gradidoid-copied-to-clipboard": "Gradido-Adresse wurde in die Zwischenablage kopiert.",
   "gradidoid-not-copied": "Dein Gerät lässt das Kopieren leider nicht zu. Bitte markiere die Adresse und kopiere sie von Hand.",
   "h": "h",
+  "homeScreen": {
+    "add": "Scrolle etwas nach unten bis „Zum Home‑Bildschirm“, tippe dort auf „+“ und dann auf „Hinzufügen“.",
+    "after": "Öffne Gradido danach über das neue Symbol und melde Dich dort an.",
+    "close": "Hinweis schließen",
+    "install": "Installieren",
+    "installIntro": "Installiere Gradido auf diesem Gerät. Dann öffnest Du es über ein eigenes Symbol.",
+    "intro": "Lege Gradido auf Deinen Home-Bildschirm. Dann öffnest Du es mit einem Tipp.",
+    "openInBrowser": "Du hast diese Seite aus einer anderen App heraus geöffnet, etwa aus Instagram oder Telegram. Öffne sie über das Menü dieser App in Deinem Browser, etwa in Chrome. Dort kannst Du Gradido installieren.",
+    "openInSafari": "Du hast diese Seite aus einer anderen App heraus geöffnet, etwa aus Instagram oder Telegram. Öffne sie über das Menü dieser App in Safari. Dort kannst Du Gradido auf Deinen Home-Bildschirm legen.",
+    "share": "Tippe auf das Teilen-Symbol. Siehst Du es nicht, tippe zuerst auf „•••“.",
+    "title": "Gradido als App"
+  },
   "info": "Information",
   "keptPicture": {
     "both": "Beide Bilder von {name} zeigen",
@@ -985,6 +997,14 @@
   "language": "Sprache",
   "link-load": "den letzten Link nachladen | die letzten {n} Links nachladen",
   "link-load-more": "weitere {n} Links nachladen",
+  "lite": {
+    "confirm": "Bestätigen",
+    "confirm-text": "Dafür fragt die Wallet nach Deinem Passwort, auch wenn Du angemeldet bleibst.",
+    "confirm-title": "Bitte bestätige mit Deinem Passwort",
+    "keep-signed-in": "Angemeldet bleiben",
+    "not-confirmed": "Ohne Dein Passwort geht das nicht.",
+    "wrong-password": "Das Passwort stimmt nicht."
+  },
   "login": "Anmelden",
   "matching": {
     "about": {

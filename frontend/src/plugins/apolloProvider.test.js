@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { keepSignedIn } from '@test/keptSignedIn'
+import { Observable } from '@apollo/client/utilities'
 import CONFIG from '../config'
 
 vi.mock('@vue/apollo-composable')
@@ -117,12 +119,15 @@ describe('apolloProvider', () => {
         forwardMock,
       )
 
-      expect(setContextMock).toHaveBeenCalledWith({
-        headers: {
-          Authorization: 'Bearer some-token',
-          clientTimezoneOffset: expect.any(Number),
-        },
-      })
+      expect(setContextMock).toHaveBeenCalledWith(
+        // beside the member the question goes out for (passwordLink)
+        expect.objectContaining({
+          headers: {
+            Authorization: 'Bearer some-token',
+            clientTimezoneOffset: expect.any(Number),
+          },
+        }),
+      )
 
       expect(forwardMock).toHaveBeenCalled()
     })
@@ -137,12 +142,15 @@ describe('apolloProvider', () => {
 
       authLink({ setContext: setContextMock, getContext: getContextMock }, forwardMock)
 
-      expect(setContextMock).toHaveBeenCalledWith({
-        headers: {
-          Authorization: '',
-          clientTimezoneOffset: expect.any(Number),
-        },
-      })
+      expect(setContextMock).toHaveBeenCalledWith(
+        // beside the member the question goes out for (passwordLink)
+        expect.objectContaining({
+          headers: {
+            Authorization: '',
+            clientTimezoneOffset: expect.any(Number),
+          },
+        }),
+      )
     })
 
     // The sign-in, a new account, a forgotten password: a token left on the device, of another
@@ -156,12 +164,15 @@ describe('apolloProvider', () => {
 
       authLink({ setContext: setContextMock, getContext: getContextMock }, forwardMock)
 
-      expect(setContextMock).toHaveBeenCalledWith({
-        headers: {
-          Authorization: '',
-          clientTimezoneOffset: expect.any(Number),
-        },
-      })
+      expect(setContextMock).toHaveBeenCalledWith(
+        // beside the member the question goes out for (passwordLink)
+        expect.objectContaining({
+          headers: {
+            Authorization: '',
+            clientTimezoneOffset: expect.any(Number),
+          },
+        }),
+      )
     })
 
     it('handles 403.13 error correctly', () => {
@@ -246,8 +257,9 @@ describe('apolloProvider', () => {
       let answer
 
       // The question goes out now; its answer comes when the test says so.
-      const ask = () => {
+      const ask = (context = {}) => {
         const getContextMock = vi.fn().mockReturnValue({
+          ...context,
           response: { headers: { get: vi.fn(() => 'new-token') } },
         })
         const forwardMock = vi.fn().mockReturnValue({
@@ -338,6 +350,26 @@ describe('apolloProvider', () => {
           expect(store.setToken).toHaveBeenCalledWith('new-token')
         })
 
+        // The password window signs in again the member who asked: where somebody else signed in
+        // before its answer came, the answer is not theirs (coderabbit on #4354)
+        it('from the password window is taken for the member who asked only', () => {
+          ask({ confirmsPassword: true })
+          store.token = 'the-token-of-member-b'
+          store.gradidoID = 'member-b'
+
+          answer({ data: { login: { gradidoID: 'member-a' } } })
+
+          expect(store.setToken).not.toHaveBeenCalled()
+        })
+
+        it('from the password window is taken while the member who asked is signed in', () => {
+          ask({ confirmsPassword: true })
+
+          answer({ data: { login: { gradidoID: 'member-a' } } })
+
+          expect(store.setToken).toHaveBeenCalledWith('new-token')
+        })
+
         it('is no sign-in where the server refused it', () => {
           ask()
           store.token = null
@@ -348,6 +380,246 @@ describe('apolloProvider', () => {
           expect(store.setToken).not.toHaveBeenCalled()
         })
       })
+    })
+  })
+
+  // "Angemeldet bleiben": which token a question goes with, and what it says of itself
+  describe('the long-lived sign-in of the device', () => {
+    let authLink
+    const headersOf = (context = {}) => {
+      const setContext = vi.fn()
+      authLink(
+        { setContext, getContext: () => context },
+        vi.fn(() => ({ map: () => ({}) })),
+      )
+      return setContext.mock.calls[0][0].headers
+    }
+
+    beforeEach(() => {
+      authLink = ApolloLink.mock.calls[0][0]
+      keepSignedIn('member-a', 'lite_a')
+    })
+    afterEach(() => window.localStorage.clear())
+
+    // passwordLink asks whom a question went out for: noted as it goes, kept as it goes again
+    it('notes the member a question goes out for, and keeps it where the question goes again', () => {
+      const sentFor = (context) => {
+        const setContext = vi.fn()
+        authLink(
+          { setContext, getContext: () => context },
+          vi.fn(() => ({ map: () => ({}) })),
+        )
+        return setContext.mock.calls[0][0].sentFor
+      }
+      expect(sentFor({})).toEqual({ member: 'member-a', community: 'community-a' })
+      store.gradidoID = 'member-b'
+      expect(sentFor({ sentFor: { member: 'member-a', community: 'community-a' } })).toEqual({
+        member: 'member-a',
+        community: 'community-a',
+      })
+    })
+
+    it('is not used while the session of the hour runs', () => {
+      store.tokenTime = Math.floor(Date.now() / 1000) + 600
+      expect(headersOf().Authorization).toBe('Bearer some-token')
+    })
+
+    it('carries the questions after the hour', () => {
+      store.tokenTime = 1
+      expect(headersOf().Authorization).toBe('Bearer lite_a')
+    })
+
+    it("is not used for another member's questions", () => {
+      store.tokenTime = 1
+      store.gradidoID = 'member-b'
+      expect(headersOf().Authorization).toBe('Bearer some-token')
+    })
+
+    // the server extends the long-lived sign-in only for what the member does
+    it('is told when a question is none the member asked', () => {
+      expect(headersOf({ renewSession: false })['renew-session']).toBe('false')
+      expect(headersOf()['renew-session']).toBeUndefined()
+    })
+
+    // A question sent in the last seconds of the hour may arrive after them: the server has ended
+    // the hour while this device still counts it.
+    describe('where the server has ended the hour already', () => {
+      const REVOKED = '403.13 - Client certificate revoked'
+      // runs the link with `context` and `answer`, and returns what it set in the context
+      const askedWith = (context, answer) => {
+        const setContext = vi.fn()
+        authLink(
+          { setContext, getContext: () => context },
+          vi.fn(() => ({ map: (callback) => callback(answer) })),
+        )
+        return setContext
+      }
+
+      beforeEach(() => {
+        store.tokenTime = Math.floor(Date.now() / 1000) + 600
+      })
+
+      it('signs nobody out, and has the question asked again', () => {
+        const setContext = askedWith({}, { errors: [{ message: REVOKED }] })
+        expect(setContext).toHaveBeenCalledWith({ hourOver: true })
+        expect(store.logout).not.toHaveBeenCalled()
+        expect(router.push).not.toHaveBeenCalled()
+      })
+
+      it('asks again with the long-lived sign-in', () => {
+        expect(headersOf({ hourOver: true }).Authorization).toBe('Bearer lite_a')
+      })
+
+      it('signs out where the long-lived sign-in is refused as well', () => {
+        askedWith({ hourOver: true }, { errors: [{ message: REVOKED }] })
+        expect(store.logout).toHaveBeenCalledWith(null)
+      })
+
+      it('signs out where the device keeps nobody signed in', () => {
+        window.localStorage.clear()
+        askedWith({}, { errors: [{ message: REVOKED }] })
+        expect(store.logout).toHaveBeenCalledWith(null)
+      })
+    })
+  })
+
+  describe('the link that asks again after the hour', () => {
+    let handler
+    beforeEach(() => {
+      handler = onError.mock.calls[2][0]
+    })
+
+    it('asks once more where the server ended the hour already', () => {
+      const context = { hourOver: true }
+      const operation = {
+        getContext: () => context,
+        setContext: vi.fn((next) => Object.assign(context, next)),
+      }
+      const forward = vi.fn(() => 'asked again')
+      expect(handler({ operation, forward })).toBe('asked again')
+      expect(forward).toHaveBeenCalledWith(operation)
+      expect(handler({ operation, forward })).toBeUndefined()
+      expect(forward).toHaveBeenCalledTimes(1)
+    })
+
+    it('leaves every other answer alone', () => {
+      const forward = vi.fn()
+      expect(handler({ operation: { getContext: () => ({}) }, forward })).toBeUndefined()
+      expect(forward).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('the password link', () => {
+    const REFUSAL = '403.14 - Password confirmation required'
+    let handler, confirmation
+
+    // runs the handler as Apollo does, and resolves with what the chain answers in the end
+    const run = (operation, forward) => {
+      const response = { errors: [{ message: REFUSAL }] }
+      const result = handler({ graphQLErrors: response.errors, operation, forward, response })
+      return {
+        result,
+        answered: result && new Promise((resolve) => result.subscribe({ next: resolve })),
+      }
+    }
+
+    beforeEach(async () => {
+      handler = onError.mock.calls[1][0]
+      confirmation = await import('@/composables/usePasswordConfirmation')
+    })
+    afterEach(() => {
+      if (confirmation.passwordWindowOpen.value) confirmation.settlePasswordWindow(false)
+    })
+
+    it('asks for the password, and asks the question again once it is confirmed', async () => {
+      const operation = { getContext: () => ({}), setContext: vi.fn() }
+      const forward = vi.fn(() => Observable.of({ data: { sent: true } }))
+      const { answered } = run(operation, forward)
+
+      expect(confirmation.passwordWindowOpen.value).toBe(true)
+      expect(forward).not.toHaveBeenCalled()
+      confirmation.settlePasswordWindow(true)
+
+      await expect(answered).resolves.toEqual({ data: { sent: true } })
+      expect(forward).toHaveBeenCalledWith(operation)
+    })
+
+    // A question sent at the hour's end went again with the long-lived sign-in (`hourOver`),
+    // which asked for the password: confirmed, it goes with the new hour, not refused once more.
+    it("asks the question again with the new hour, also where it went at the hour's end", async () => {
+      const context = { hourOver: true, askedAgain: true }
+      const operation = {
+        getContext: () => context,
+        setContext: vi.fn((next) => Object.assign(context, next)),
+      }
+      const forward = vi.fn(() => Observable.of({ data: { sent: true } }))
+      const { answered } = run(operation, forward)
+      confirmation.settlePasswordWindow(true)
+
+      await expect(answered).resolves.toEqual({ data: { sent: true } })
+      expect(context.hourOver).toBe(false)
+      expect(forward).toHaveBeenCalledWith(operation)
+    })
+
+    // signed out while the window was open, and somebody else signed in and typed their
+    // password: the question was the first member's, and does not go with the next one's token
+    it('lets the question go for the member it was asked for only', async () => {
+      const operation = { getContext: () => ({}), setContext: vi.fn() }
+      const forward = vi.fn()
+      const { answered } = run(operation, forward)
+      store.gradidoID = 'member-b'
+      confirmation.settlePasswordWindow(true)
+
+      await expect(answered).resolves.toEqual({ errors: [{ message: 'lite.not-confirmed' }] })
+      expect(forward).not.toHaveBeenCalled()
+    })
+
+    // the member changed while the question was under way: the window asks the next one, whose
+    // password must not let the first one's question go
+    it('goes by the member the question went out for, not by whoever is signed in', async () => {
+      const context = { sentFor: { member: 'member-a', community: 'community-a' } }
+      const operation = { getContext: () => context, setContext: vi.fn() }
+      const forward = vi.fn()
+      store.gradidoID = 'member-b'
+      const { answered } = run(operation, forward)
+      confirmation.settlePasswordWindow(true)
+
+      await expect(answered).resolves.toEqual({ errors: [{ message: 'lite.not-confirmed' }] })
+      expect(forward).not.toHaveBeenCalled()
+    })
+
+    it('answers with the refusal in words where the member does not confirm', async () => {
+      const forward = vi.fn()
+      const { answered } = run({ getContext: () => ({}) }, forward)
+      confirmation.settlePasswordWindow(false)
+
+      await expect(answered).resolves.toEqual({ errors: [{ message: 'lite.not-confirmed' }] })
+      expect(forward).not.toHaveBeenCalled()
+    })
+
+    // the chat's beat after the hour: no window nobody expects
+    it('opens no window for a question the member did not ask', () => {
+      const { result } = run({ getContext: () => ({ renewSession: false }) }, vi.fn())
+      expect(result).toBeUndefined()
+      expect(confirmation.passwordWindowOpen.value).toBe(false)
+    })
+
+    // the settings menu's line on the thank-you card: the member came for the settings
+    it('opens no window for a question a page asks by itself', () => {
+      const { result } = run({ getContext: () => ({ passwordWindow: false }) }, vi.fn())
+      expect(result).toBeUndefined()
+      expect(confirmation.passwordWindowOpen.value).toBe(false)
+    })
+
+    it('leaves every other failure alone', () => {
+      const result = handler({
+        graphQLErrors: [{ message: '401 Unauthorized' }],
+        operation: { getContext: () => ({}) },
+        forward: vi.fn(),
+        response: {},
+      })
+      expect(result).toBeUndefined()
+      expect(confirmation.passwordWindowOpen.value).toBe(false)
     })
   })
 

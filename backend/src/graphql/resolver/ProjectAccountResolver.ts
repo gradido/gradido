@@ -4,7 +4,7 @@ import {
   AppDatabase,
   User as DbUser,
   dbCountOpenContributionsByUserId,
-  dbFindLatestEventForAffectedUser,
+  dbFindLatestEventForAffectedUserLegacy,
   dbGetUserWithRoleById,
   dbInsertEvent,
   dbInsertEventInTransaction,
@@ -162,14 +162,14 @@ async function requestCreationRight(
   const mutex = requestLock(user.id)
   await mutex.acquire()
   try {
-    const lastRequest = await dbFindLatestEventForAffectedUser(
+    const lastRequest = await dbFindLatestEventForAffectedUserLegacy(
       EventType.CREATION_RIGHT_REQUEST,
       user.id,
     )
     if (isCreationRightRequestTooSoon(lastRequest?.createdAt ?? null)) {
       return { success: false, error: new CreationRightRequestRefused('RATE_LIMITED') }
     }
-    const declared = await dbFindLatestEventForAffectedUser(
+    const declared = await dbFindLatestEventForAffectedUserLegacy(
       EventType.PROJECT_ACCOUNT_DECLARE,
       user.id,
     )

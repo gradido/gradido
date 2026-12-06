@@ -4,6 +4,7 @@ import './browser/requireStorage'
 // to its picture by the specs (tests/fixtures/picture.ts).
 import '@/styles/gradido.scss'
 import '@/styles/open-sans.css'
+import { catchInstallOffer, watchInstallOffer } from '@frontend/utils/installOffer'
 import m from 'mithril'
 import { AppOutdatedBar } from '@/components/layout/AppOutdatedBar'
 import { Toasts } from '@/components/ui/Toasts'
@@ -21,6 +22,9 @@ if (!root) {
 // before a language is fetched: a deploy takes the old files away
 reloadOnStaleChunk()
 watchForNewVersion()
+// the browser's offer to install the wallet comes once, often before the sign-in page is drawn
+catchInstallOffer()
+watchInstallOffer(m.redraw)
 // The language chosen on this device, else the browser's. Drawn only once its texts are here:
 // nothing is shown in another language first.
 // TODO: show at least a placeholder

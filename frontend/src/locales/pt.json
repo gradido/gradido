@@ -964,6 +964,18 @@
   "gradidoid-copied-to-clipboard": "O ID Gradido foi copiado para a área de transferência.",
   "gradidoid-not-copied": "O teu dispositivo não permite copiar. Seleciona o endereço e copia-o à mão.",
   "h": "h",
+  "homeScreen": {
+    "add": "Desloca a lista um pouco para baixo até «Adicionar ao ecrã principal», toca aí no «+» e depois em «Adicionar».",
+    "after": "Depois abre o Gradido pelo novo ícone e inicia sessão lá.",
+    "close": "Fechar aviso",
+    "install": "Instalar",
+    "installIntro": "Instala o Gradido neste dispositivo. Assim abre-se a partir do seu próprio ícone.",
+    "intro": "Põe o Gradido no teu ecrã principal. Assim abre-se com um toque.",
+    "openInBrowser": "Abriste esta página a partir de outra app, por exemplo o Instagram ou o Telegram. Abre-a no teu navegador, por exemplo o Chrome, através do menu dessa app. Aí podes instalar o Gradido.",
+    "openInSafari": "Abriste esta página a partir de outra app, por exemplo o Instagram ou o Telegram. Abre-a no Safari através do menu dessa app. Aí podes pôr o Gradido no teu ecrã principal.",
+    "share": "Toca no ícone de partilha. Se não o vires, toca primeiro em «•••».",
+    "title": "Gradido como app"
+  },
   "info": "Informação",
   "keptPicture": {
     "both": "Mostrar as duas imagens de {name}",
@@ -985,6 +997,14 @@
   "language": "Idioma",
   "link-load": "Carregar o último link | Carregar os últimos {n} links",
   "link-load-more": "Carregar mais {n} links",
+  "lite": {
+    "confirm": "Confirmar",
+    "confirm-text": "Para isto, a carteira pede a tua palavra-passe, mesmo que mantenhas a sessão iniciada.",
+    "confirm-title": "Por favor, confirma com a tua palavra-passe",
+    "keep-signed-in": "Manter sessão iniciada",
+    "not-confirmed": "Sem a tua palavra-passe isto não é possível.",
+    "wrong-password": "A palavra-passe não está correta."
+  },
   "login": "Iniciar sessão",
   "matching": {
     "about": {

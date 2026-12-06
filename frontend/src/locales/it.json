@@ -964,6 +964,18 @@
   "gradidoid-copied-to-clipboard": "L'ID Gradido è stato copiato negli appunti.",
   "gradidoid-not-copied": "Il tuo dispositivo non consente di copiare. Seleziona l'indirizzo e copialo a mano.",
   "h": "h",
+  "homeScreen": {
+    "add": "Scorri un po’ verso il basso fino ad «Aggiungi alla schermata Home», lì tocca il «+» e poi «Aggiungi».",
+    "after": "Poi apri Gradido dalla nuova icona e accedi lì.",
+    "close": "Chiudi il suggerimento",
+    "install": "Installa",
+    "installIntro": "Installa Gradido su questo dispositivo. Così si apre dalla sua icona.",
+    "intro": "Metti Gradido nella tua schermata Home. Così si apre con un tocco.",
+    "openInBrowser": "Hai aperto questa pagina da un’altra app, per esempio Instagram o Telegram. Aprila nel tuo browser, per esempio Chrome, dal menu di quell’app. Lì puoi installare Gradido.",
+    "openInSafari": "Hai aperto questa pagina da un’altra app, per esempio Instagram o Telegram. Aprila in Safari dal menu di quell’app. Lì puoi mettere Gradido nella tua schermata Home.",
+    "share": "Tocca l’icona di condivisione. Se non la vedi, tocca prima «•••».",
+    "title": "Gradido come app"
+  },
   "info": "Informazione",
   "keptPicture": {
     "both": "Mostra entrambe le immagini di {name}",
@@ -985,6 +997,14 @@
   "language": "Lingua",
   "link-load": "ricarica l'ultimo link | ricarica gli ultimi {n} link",
   "link-load-more": "ricarica altri {n} link",
+  "lite": {
+    "confirm": "Conferma",
+    "confirm-text": "Per questo il portafoglio ti chiede la password, anche se rimani connesso.",
+    "confirm-title": "Conferma con la tua password",
+    "keep-signed-in": "Rimani connesso",
+    "not-confirmed": "Senza la tua password non è possibile.",
+    "wrong-password": "La password non è corretta."
+  },
   "login": "Accedi",
   "matching": {
     "about": {

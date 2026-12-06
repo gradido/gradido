@@ -4,7 +4,7 @@ import {
   AppDatabase,
   Contribution as DbContribution,
   User as DbUser,
-  dbFindLatestEventForAffectedUser,
+  dbFindLatestEventForAffectedUserLegacy,
   dbFindReferrerAlias,
   dbGetFirstCreationSignerUserId,
   dbInsertEvent,
@@ -212,7 +212,8 @@ export async function readFirstCreationStatus(
     message: showsBundle ? await messageOf(user, status) : null,
     entries,
     skippedBefore:
-      (await dbFindLatestEventForAffectedUser(EventType.FIRST_CREATION_SKIP, user.id)) !== null,
+      (await dbFindLatestEventForAffectedUserLegacy(EventType.FIRST_CREATION_SKIP, user.id)) !==
+      null,
     referrerAlias: isSettled(status) ? await dbFindReferrerAlias(user.id) : null,
     ...(await functionTestView(user, clientTimezoneOffset)),
   }

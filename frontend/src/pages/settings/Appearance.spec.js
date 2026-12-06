@@ -5,6 +5,7 @@ import { walletStore } from '@test/walletStore'
 import { BCol, BRow } from 'bootstrap-vue-next'
 import { Appearance } from './Appearance'
 import { SettingsSection } from '@/components/UserSettings/SettingsSection'
+import { HomeScreenSetting } from '@/components/Auth/HomeScreenHint'
 
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }))
 // The store sets the language on the app's own i18n, which needs the real vue-i18n.
@@ -44,5 +45,15 @@ describe('the appearance section', () => {
     // The control: this is the card that clips by default.
     expect(card.classes()).toContain('gradido-border-radius')
     expect(card.classes()).toContain('overflow-visible')
+  })
+
+  /**
+   * The place to find the way onto the device again once the hint on the overview is closed.
+   * What it shows, and where, is the component's own spec; that the page carries it, on its card,
+   * is held here.
+   */
+  it('carries the way to Gradido as an app on its card', () => {
+    const wrapper = mountAppearance()
+    expect(wrapper.find('.card').findComponent(HomeScreenSetting).exists()).toBe(true)
   })
 })

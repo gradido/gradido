@@ -27,6 +27,7 @@ import { GdtResolver } from './resolver/GdtResolver'
 import { GuarantorCodeResolver } from './resolver/GuarantorCodeResolver'
 import { KeptPictureResolver } from './resolver/KeptPictureResolver'
 import { KlicktippResolver } from './resolver/KlicktippResolver'
+import { LiteSessionResolver } from './resolver/LiteSessionResolver'
 import { MatchingEntryResolver } from './resolver/MatchingEntryResolver'
 import { ModerationWaitingResolver } from './resolver/ModerationWaitingResolver'
 import { ProjectAccountResolver } from './resolver/ProjectAccountResolver'
@@ -78,6 +79,7 @@ export const schema = (): Promise<GraphQLSchema> => {
       GdtResolver,
       CreationGroupResolver,
       MatchingEntryResolver,
+      LiteSessionResolver,
       ModerationWaitingResolver,
       KlicktippResolver,
       GuarantorCodeResolver,

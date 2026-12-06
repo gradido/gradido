@@ -12,4 +12,8 @@ export const confirmEmailChangeSchema = v.object({ confirmEmailChange: v.string(
 export const revokeEmailChangeSchema = v.object({ revokeEmailChange: v.boolean() })
 export const updateUserInfosSchema = v.object({ updateUserInfos: v.boolean() })
 export const logoutSchema = v.object({ logout: v.boolean() })
+/** The token of the device's long-lived sign-in ("Angemeldet bleiben"). */
+export const startLiteSessionSchema = v.object({
+  startLiteSession: v.pipe(v.string(), v.nonEmpty()),
+})
 export const resendConfirmationEmailSchema = v.object({ resendConfirmationEmail: v.boolean() })

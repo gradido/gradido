@@ -17,13 +17,13 @@ import {
 } from './userContacts'
 import {
   dbDeleteUserContact,
-  dbFindPendingEmailChange,
-  dbFindPendingEmailChangeByCode,
-  dbFindPendingEmailChangeByVetoCode,
-  dbFindUserContactByEmail,
+  dbFindPendingEmailChangeByCodeLegacy,
+  dbFindPendingEmailChangeByVetoCodeLegacy,
+  dbFindPendingEmailChangeLegacy,
+  dbFindUserContactByEmailLegacy,
   dbInsertPendingEmailChange,
   dbMarkUserContactPending,
-  dbReleasePendingEmailChange,
+  dbReleasePendingEmailChangeLegacy,
 } from './userContacts.typeorm'
 
 const db = AppDatabase.getInstance()
@@ -79,14 +79,14 @@ describe('userContacts.typeorm.queries', () => {
     })
 
     it('is found by user, by its own code and by its veto code', async () => {
-      expect((await dbFindPendingEmailChange(bibi.id))?.id).toBe(pending.id)
-      expect((await dbFindPendingEmailChangeByCode('1111'))?.id).toBe(pending.id)
-      expect((await dbFindPendingEmailChangeByVetoCode('2222'))?.id).toBe(pending.id)
+      expect((await dbFindPendingEmailChangeLegacy(bibi.id))?.id).toBe(pending.id)
+      expect((await dbFindPendingEmailChangeByCodeLegacy('1111'))?.id).toBe(pending.id)
+      expect((await dbFindPendingEmailChangeByVetoCodeLegacy('2222'))?.id).toBe(pending.id)
     })
 
     it('never lets one code stand in for the other', async () => {
-      expect(await dbFindPendingEmailChangeByCode('2222')).toBeNull()
-      expect(await dbFindPendingEmailChangeByVetoCode('1111')).toBeNull()
+      expect(await dbFindPendingEmailChangeByCodeLegacy('2222')).toBeNull()
+      expect(await dbFindPendingEmailChangeByVetoCodeLegacy('1111')).toBeNull()
     })
 
     it('holds the address against everybody else', async () => {
@@ -108,14 +108,16 @@ describe('userContacts.typeorm.queries', () => {
       const registration = await DbUserContact.findOneOrFail({
         where: { email: 'bibi@bloxberg.de' },
       })
-      expect(await dbFindPendingEmailChangeByCode(registration.emailVerificationCode)).toBeNull()
+      expect(
+        await dbFindPendingEmailChangeByCodeLegacy(registration.emailVerificationCode),
+      ).toBeNull()
     })
 
     it('frees the address once hard-deleted', async () => {
       const deleted = await dbDeleteUserContact(pending.id)
       expect(deleted.success).toBe(true)
       expect(await dbEmailTaken('bibi-new@bloxberg.de')).toBe(false)
-      expect(await dbFindPendingEmailChange(bibi.id)).toBeNull()
+      expect(await dbFindPendingEmailChangeLegacy(bibi.id)).toBeNull()
     })
 
     it('reports a row that is not there', async () => {
@@ -153,7 +155,7 @@ describe('userContacts.typeorm.queries', () => {
       const olderThan = new Date(Date.now() - 24 * HOUR_MS)
       expect(await dbPurgeExpiredEmailChanges(olderThan)).toBe(1)
       expect(await dbEmailTaken('peter-stale@lustig.de')).toBe(false)
-      expect((await dbFindPendingEmailChange(bibi.id))?.id).toBe(fresh.id)
+      expect((await dbFindPendingEmailChangeLegacy(bibi.id))?.id).toBe(fresh.id)
     })
 
     it('never touches a confirmed address, however old', async () => {
@@ -195,7 +197,7 @@ describe('userContacts.typeorm.queries', () => {
       // One question, one visibility. Whose the address is follows from the row, so the
       // caller can no longer get "not yours" and "already taken" out of two lookups that
       // disagree - the way a member used to be told their OWN earlier address was in use.
-      const row = await dbFindUserContactByEmail('bibi-earlier@bloxberg.de')
+      const row = await dbFindUserContactByEmailLegacy('bibi-earlier@bloxberg.de')
       expect(row?.id).toBe(earlier.id)
       expect(row?.userId).toBe(bibi.id)
       // ⛔ The other half of the title needs a row that is somebody ELSE's, and asked for
@@ -203,7 +205,7 @@ describe('userContacts.typeorm.queries', () => {
       // `expect(row?.userId).not.toBe(peter.id)` on the row above - which the assertion two
       // lines up had already settled, so it could not fail on any input and the "no other"
       // half was carried by nothing.
-      const petersRow = await dbFindUserContactByEmail('peter@lustig.de')
+      const petersRow = await dbFindUserContactByEmailLegacy('peter@lustig.de')
       expect(petersRow?.userId).toBe(peter.id)
       expect(petersRow?.userId).not.toBe(bibi.id)
       // ...while the plain question still says the address is spoken for - which is what
@@ -214,11 +216,11 @@ describe('userContacts.typeorm.queries', () => {
     it('becomes the pending change without losing that it was confirmed', async () => {
       await dbMarkUserContactPending(earlier, { verificationCode: '9002', vetoCode: '9003' })
 
-      const pending = await dbFindPendingEmailChange(bibi.id)
+      const pending = await dbFindPendingEmailChangeLegacy(bibi.id)
       expect(pending?.id).toBe(earlier.id)
       expect(pending?.emailChecked).toBe(true)
-      expect((await dbFindPendingEmailChangeByCode('9002'))?.id).toBe(earlier.id)
-      expect((await dbFindPendingEmailChangeByVetoCode('9003'))?.id).toBe(earlier.id)
+      expect((await dbFindPendingEmailChangeByCodeLegacy('9002'))?.id).toBe(earlier.id)
+      expect((await dbFindPendingEmailChangeByVetoCodeLegacy('9003'))?.id).toBe(earlier.id)
     })
 
     // ⛔ The bulk purge works by SQL and cannot tell whose row it is - so it must never
@@ -230,7 +232,7 @@ describe('userContacts.typeorm.queries', () => {
     })
 
     it('is restored, never deleted, when the change is called off', async () => {
-      const outcome = await dbReleasePendingEmailChange(earlier, '9004')
+      const outcome = await dbReleasePendingEmailChangeLegacy(earlier, '9004')
 
       expect(outcome).toBe('restored')
       const row = await DbUserContact.findOneByOrFail({ id: earlier.id })
@@ -240,7 +242,7 @@ describe('userContacts.typeorm.queries', () => {
       // The mailed code has to die with the change: a restored row is of the REGISTER type
       // again, and `setPassword` accepts codes of that kind.
       expect(row.emailVerificationCode).toBe('9004')
-      expect(await dbFindPendingEmailChange(bibi.id)).toBeNull()
+      expect(await dbFindPendingEmailChangeLegacy(bibi.id)).toBeNull()
     })
 
     it('deletes a fresh row instead - that address was never theirs', async () => {
@@ -254,7 +256,7 @@ describe('userContacts.typeorm.queries', () => {
         throw inserted.error
       }
 
-      expect(await dbReleasePendingEmailChange(inserted.value, '9007')).toBe('deleted')
+      expect(await dbReleasePendingEmailChangeLegacy(inserted.value, '9007')).toBe('deleted')
       expect(await dbEmailTaken('bibi-never-had@bloxberg.de')).toBe(false)
     })
   })
@@ -290,7 +292,7 @@ describe('userContacts.typeorm.queries', () => {
     it('gives up a change that is still well inside its window', async () => {
       expect(await dbReleaseUnconfirmedEmailChangeFor('wanted@example.org')).toBe(1)
       expect(await dbEmailTaken('wanted@example.org')).toBe(false)
-      expect(await dbFindPendingEmailChange(bibi.id)).toBeNull()
+      expect(await dbFindPendingEmailChangeLegacy(bibi.id)).toBeNull()
       expect(await DbUserContact.findOne({ where: { id: held.id }, withDeleted: true })).toBeNull()
     })
 
@@ -320,9 +322,9 @@ describe('userContacts.typeorm.queries', () => {
 
       expect(await dbReleaseUnconfirmedEmailChangeFor('bibi-earlier@bloxberg.de')).toBe(0)
       expect(await dbEmailTaken('bibi-earlier@bloxberg.de')).toBe(true)
-      expect((await dbFindPendingEmailChange(bibi.id))?.id).toBe(earlierBack.id)
+      expect((await dbFindPendingEmailChangeLegacy(bibi.id))?.id).toBe(earlierBack.id)
 
-      await dbReleasePendingEmailChange(earlierBack, '9105')
+      await dbReleasePendingEmailChangeLegacy(earlierBack, '9105')
     })
   })
 })

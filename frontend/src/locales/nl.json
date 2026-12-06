@@ -964,6 +964,18 @@
   "gradidoid-copied-to-clipboard": "Gradido ID gekopieerd naar klembord.",
   "gradidoid-not-copied": "Je apparaat staat kopiëren niet toe. Selecteer het adres en kopieer het met de hand.",
   "h": "h",
+  "homeScreen": {
+    "add": "Scrol een stukje omlaag naar ‘Zet op beginscherm’, tik daar op ‘+’ en dan op ‘Voeg toe’.",
+    "after": "Open Gradido daarna via het nieuwe symbool en log daar in.",
+    "close": "Tip sluiten",
+    "install": "Installeren",
+    "installIntro": "Installeer Gradido op dit apparaat. Dan open je het via een eigen symbool.",
+    "intro": "Zet Gradido op je beginscherm. Dan open je het met één tik.",
+    "openInBrowser": "Je hebt deze pagina vanuit een andere app geopend, bijvoorbeeld Instagram of Telegram. Open deze pagina via het menu van die app in je browser, bijvoorbeeld Chrome. Daar kun je Gradido installeren.",
+    "openInSafari": "Je hebt deze pagina vanuit een andere app geopend, bijvoorbeeld Instagram of Telegram. Open deze pagina via het menu van die app in Safari. Daar kun je Gradido op je beginscherm zetten.",
+    "share": "Tik op het deelsymbool. Zie je het niet, tik dan eerst op ‘•••’.",
+    "title": "Gradido als app"
+  },
   "info": "Informatie",
   "keptPicture": {
     "both": "Beide foto's van {name} tonen",
@@ -985,6 +997,14 @@
   "language": "Taal",
   "link-load": "de laatste link herladen | de laatste {n} links herladen",
   "link-load-more": "verdere {n} links herladen",
+  "lite": {
+    "confirm": "Bevestigen",
+    "confirm-text": "Hiervoor vraagt de wallet om je wachtwoord, ook als je aangemeld blijft.",
+    "confirm-title": "Bevestig met je wachtwoord",
+    "keep-signed-in": "Aangemeld blijven",
+    "not-confirmed": "Zonder je wachtwoord is dit niet mogelijk.",
+    "wrong-password": "Het wachtwoord klopt niet."
+  },
   "login": "Aanmelding",
   "matching": {
     "about": {

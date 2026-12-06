@@ -1,5 +1,12 @@
-import { usersRepro } from 'database'
+import { dbFindLiteSession, dbTouchLiteSession, LiteSession, usersRepro } from 'database'
 import { decode, renew } from '@/auth/JWT'
+import {
+  isLiteToken,
+  liteRole,
+  liteSessionNeedsTouch,
+  liteSessionUsedSince,
+  liteTokenHash,
+} from '@/auth/LiteSession'
 import { RESTRICTED_FOR_PROJECT_ACCOUNT } from '@/auth/RESTRICTED_FOR_PROJECT_ACCOUNT'
 import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
 import { RIGHTS, rightsSet } from '@/auth/RIGHTS'
@@ -10,6 +17,10 @@ import { roleOfHolder } from '@/auth/ROLES'
  * to verify, its member to be one of this community, and the role of their role row to hold every
  * right (roleOfHolder, as isAuthorized). Else null, a 401. It passes the member (id, gradidoId,
  * role), and with `renewToken` the token's successor.
+ *
+ * A device's long-lived sign-in ("Angemeldet bleiben", LiteSession.ts) reaches a route as it
+ * reaches a resolver: with the rights of LITE_RIGHTS only, and a request of the member counts as a
+ * use of it, one with `renewToken` false does not.
  *
  * Cheaper than isAuthorized on purpose: one query for the role. Not covered: the dlt-connector,
  * and the two deny-lists isAuthorized lays over the role, which need the address and the account
@@ -31,9 +42,15 @@ export function authGuard(rightNames: string[], renewToken: boolean) {
     throw new Error(`authGuard does not check the restrictions of ${restricted.join(', ')}`)
   }
   return async (token: string | undefined) => {
+    const now = new Date()
     let gradidoId: string | null = null
     let successor: string | undefined
-    if (token && renewToken) {
+    let lite: LiteSession | undefined
+    if (token && isLiteToken(token)) {
+      const found = await dbFindLiteSession(liteTokenHash(token), liteSessionUsedSince(now))
+      lite = found.success ? found.value : undefined
+      gradidoId = lite?.gradidoId ?? null
+    } else if (token && renewToken) {
       const renewed = renew(token)
       if (renewed.success) {
         gradidoId = renewed.value.subject
@@ -46,9 +63,12 @@ export function authGuard(rightNames: string[], renewToken: boolean) {
     if (!member) {
       return null
     }
-    const role = roleOfHolder(member)
+    const role = lite ? liteRole(roleOfHolder(member)) : roleOfHolder(member)
     if (!rights.every((right) => role.hasRight(right))) {
       return null
+    }
+    if (lite && renewToken && liteSessionNeedsTouch(lite.lastUsedAt, now)) {
+      await dbTouchLiteSession(lite.id, now)
     }
     // the successor only once the rights hold, as isAuthorized does
     return { member: { id: member.id, gradidoId: gradidoId as string, role }, token: successor }

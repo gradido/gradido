@@ -46,7 +46,7 @@ import { DBDuplicateEntryError, DBNotFoundError, isDuplicateEntry } from '../err
 const UserContactNotFound = (where: string) => new DBNotFoundError('user_contacts', where)
 
 /** The change this member has under way, if any. */
-export async function dbFindPendingEmailChange(
+export async function dbFindPendingEmailChangeLegacy(
   userId: number,
   manager?: EntityManager,
 ): Promise<DbUserContact | null> {
@@ -72,7 +72,7 @@ export async function dbFindPendingEmailChange(
  * reads the latest committed version instead: the delete either blocks until this
  * transaction ends, or has already happened and the row is correctly not found.
  */
-export async function dbFindPendingEmailChangeByCode(
+export async function dbFindPendingEmailChangeByCodeLegacy(
   code: string,
   manager?: EntityManager,
   forUpdate = false,
@@ -88,7 +88,7 @@ export async function dbFindPendingEmailChangeByCode(
 }
 
 /** A pending change by the veto code from the notice to the old address. */
-export async function dbFindPendingEmailChangeByVetoCode(
+export async function dbFindPendingEmailChangeByVetoCodeLegacy(
   vetoCode: string,
   manager?: EntityManager,
 ): Promise<DbUserContact | null> {
@@ -112,7 +112,7 @@ export async function dbFindPendingEmailChangeByVetoCode(
  * their OWN earlier address is already in use, which is the very thing the change-back was
  * built to end.
  */
-export async function dbFindUserContactByEmail(
+export async function dbFindUserContactByEmailLegacy(
   email: string,
   manager?: EntityManager,
 ): Promise<DbUserContact | null> {
@@ -184,7 +184,7 @@ export async function dbMarkUserContactPending(
  * leaving the mailed code in place would turn a cancelled change into a working
  * activation ticket for whoever still holds that link.
  */
-export async function dbReleasePendingEmailChange(
+export async function dbReleasePendingEmailChangeLegacy(
   contact: DbUserContact,
   freshVerificationCode: string,
   manager?: EntityManager,

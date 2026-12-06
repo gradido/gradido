@@ -964,6 +964,18 @@
   "gradidoid-copied-to-clipboard": "Gradido address copied to clipboard.",
   "gradidoid-not-copied": "Your device does not allow copying. Please select the address and copy it by hand.",
   "h": "h",
+  "homeScreen": {
+    "add": "Scroll down a little to “Add to Home Screen”, tap “+” there, then “Add”.",
+    "after": "Then open Gradido from the new icon and sign in there.",
+    "close": "Close hint",
+    "install": "Install",
+    "installIntro": "Install Gradido on this device. Then it opens from its own icon.",
+    "intro": "Put Gradido on your Home Screen. Then it opens with one tap.",
+    "openInBrowser": "You opened this page from another app, such as Instagram or Telegram. Open it in your browser, such as Chrome, from that app’s menu. There you can install Gradido.",
+    "openInSafari": "You opened this page from another app, such as Instagram or Telegram. Open it in Safari from that app’s menu. There you can put Gradido on your Home Screen.",
+    "share": "Tap the Share icon. If you don’t see it, tap “•••” first.",
+    "title": "Gradido as an app"
+  },
   "info": "Information",
   "keptPicture": {
     "both": "Show both pictures of {name}",
@@ -985,6 +997,14 @@
   "language": "Language",
   "link-load": "Load the last link | Load the last {n} links",
   "link-load-more": "Load more {n} links",
+  "lite": {
+    "confirm": "Confirm",
+    "confirm-text": "The wallet asks for your password for this, even if you stay logged in.",
+    "confirm-title": "Please confirm with your password",
+    "keep-signed-in": "Stay logged in",
+    "not-confirmed": "This is not possible without your password.",
+    "wrong-password": "The password is not correct."
+  },
   "login": "Sign in",
   "matching": {
     "about": {
