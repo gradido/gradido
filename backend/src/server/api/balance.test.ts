@@ -112,6 +112,8 @@ describe('authGuard', () => {
   })
 
   it('refuses at definition a right that does not exist', () => {
-    expect(() => authGuard(['NO_SUCH_RIGHT'], true)).toThrow('authGuard knows no right NO_SUCH_RIGHT')
+    expect(() => authGuard(['NO_SUCH_RIGHT'], true)).toThrow(
+      'authGuard knows no right NO_SUCH_RIGHT',
+    )
   })
 })

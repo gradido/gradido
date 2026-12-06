@@ -168,7 +168,7 @@ describe('findableOnMap', () => {
       const theSearchAlone = new Role('the search alone', [RIGHTS.SEARCH_USERS])
       // The fixture proves itself: the first role really lost one right and kept the rest.
       expect(MODERATOR_RIGHTS).toContain(RIGHTS.SEARCH_USERS)
-      expect(everythingButTheSearch.rights).toHaveLength(
+      expect(everythingButTheSearch.rightsSet.size).toBe(
         USER_RIGHTS.length + MODERATOR_RIGHTS.length - 1,
       )
 

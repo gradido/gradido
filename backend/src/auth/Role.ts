@@ -2,7 +2,7 @@ import { RIGHTS } from './RIGHTS'
 
 export class Role {
   id: string
-  rightsSet = new Set<RIGHTS>
+  rightsSet = new Set<RIGHTS>()
 
   constructor(id: string, rights: RIGHTS[]) {
     this.id = id
