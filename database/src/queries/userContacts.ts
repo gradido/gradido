@@ -10,8 +10,8 @@ import {
   eventsTable,
   UserContactInsert,
   UserContactSelect,
-  userContactsTable,
   UserSelect,
+  userContactsTable,
   usersTable,
 } from '../schemas/drizzle.schema'
 
@@ -116,7 +116,7 @@ export async function dbFindUserContactByCodeAndTypes(
   code: bigint,
   optInTypes: OptInType[],
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
-): Promise<DbUserContact | undefined> {
+): Promise<DbUserContact | null> {
   const rows = await tx
     .select({ ...getColumns(userContactsTable), user: usersTable })
     .from(userContactsTable)
@@ -129,7 +129,7 @@ export async function dbFindUserContactByCodeAndTypes(
         isNull(usersTable.deletedAt),
       ),
     )
-  return rows[0]
+  return rows[0] ?? null
 }
 
 /**
@@ -170,7 +170,7 @@ export async function dbFindUserContactByEmail(
         ? eq(userContactsTable.email, email)
         : and(eq(userContactsTable.email, email), isNull(userContactsTable.deletedAt)),
     )
-  return rows[0]
+  return rows[0] ?? null
 }
 
 export async function dbIsUserContactFieldExist<K extends keyof UserContactInsert>(
@@ -436,11 +436,7 @@ export async function dbFindEmailChangeState(
   }
 }
 
-/**
- * The pending change the code from the confirmation mail belongs to. `forUpdate` locks the
- * row itself: the member's lock does not cover it against the unlocked deleters, and an
- * update on a row deleted after a snapshot read would match nothing.
- */
+/** The pending change the code from the confirmation mail belongs to. */
 export async function dbFindPendingEmailChangeByCode(
   emailVerificationCode: bigint,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),

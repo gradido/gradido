@@ -399,7 +399,7 @@ export class EmailChangeResolver {
         return null
       }
       const pending = state.pending
-      if (pending.id !== found.id) {
+      if (pending.id !== found.id || pending.emailVerificationCode !== emailVerificationCode) {
         logger.warn('the change this code belonged to was replaced')
         return null
       }
@@ -410,7 +410,7 @@ export class EmailChangeResolver {
       }
       const oldContact = state.currentContact
 
-      await dbUserContactUpdate(
+      const confirmed = await dbUserContactUpdate(
         pending.id,
         {
           emailChecked: true,
@@ -422,6 +422,11 @@ export class EmailChangeResolver {
         },
         tx,
       )
+      // A registration on the same address deletes the row without the member's lock.
+      if (confirmed === 0) {
+        logger.warn('the change this code belonged to was deleted meanwhile')
+        return null
+      }
       await dbUserUpdateFields(
         state.user.id,
         { emailId: pending.id, accountState: AccountState.ACTIVATED },
