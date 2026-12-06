@@ -972,7 +972,7 @@ describe('EmailChangeResolver', () => {
       // Tab 1's snapshot, taken while racer@example.org was still in force ...
       stale = await User.findOneOrFail({
         where: { id: racer.id },
-        relations: ['emailContact'],
+        relations: ['emailContact', 'userRole'],
       })
       expect(stale.emailContact.email).toBe('racer@example.org')
       // ... and tab 2 confirms before tab 1's request reaches the lock.

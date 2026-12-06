@@ -443,10 +443,9 @@ export async function dbFindEmailChangeState(
  */
 export async function dbFindPendingEmailChangeByCode(
   emailVerificationCode: bigint,
-  forUpdate = false,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
 ): Promise<UserContactSelect | null> {
-  const query = tx
+  const rows = await tx
     .select()
     .from(userContactsTable)
     .where(
@@ -456,7 +455,6 @@ export async function dbFindPendingEmailChangeByCode(
         isNull(userContactsTable.deletedAt),
       ),
     )
-  const rows = await (forUpdate ? query.for('update') : query)
   return rows[0] ?? null
 }
 

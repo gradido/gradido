@@ -174,9 +174,7 @@ async function sendEmailChangeMails(
 }
 
 const emailAlreadySentError = () =>
-  new Error(
-    `Email already sent less than ${printTimeDuration(CONFIG.EMAIL_CODE_REQUEST_TIME)} ago`,
-  )
+  new Error(`Email already sent less than ${printTimeDuration(CONFIG.EMAIL_CODE_REQUEST_TIME)} ago`)
 
 @Resolver()
 export class EmailChangeResolver {
@@ -258,7 +256,7 @@ export class EmailChangeResolver {
       // Going back to an address of one's own is allowed; a deleted row of one's own is
       // still refused, as it always was.
       if (existing && (existing.userId !== user.id || existing.deletedAt !== null)) {
-        logger.warn(`user tried to change there email to one already existing`)
+        logger.warn(`user tried to change their email to one already existing`)
         throw new Error('Email address already in use')
       }
       const own = existing
@@ -302,7 +300,9 @@ export class EmailChangeResolver {
         if (!inserted.success) {
           if (inserted.error instanceof DBDuplicateEntryError) {
             // Lost a race for the same address.
-            logger.warn(`insert new user contact failed, even with duplication check before, someone tried it at the same time?`)
+            logger.warn(
+              `insert new user contact failed, even with duplication check before, someone tried it at the same time?`,
+            )
             throw new Error('Email address already in use')
           }
           logger.error(`error on insert user contact: ${inserted.error.message}`)
@@ -357,7 +357,7 @@ export class EmailChangeResolver {
       if (lastRequestAt && !canEmailResend(lastRequestAt)) {
         throw emailAlreadySentError()
       }
-      // The Event marks the timepoint where the last email was sended
+      // The Event marks the timepoint where the last email was sent
       await dbInsertEvent(
         {
           type: EventType.EMAIL_CHANGE_REQUEST,
@@ -393,12 +393,16 @@ export class EmailChangeResolver {
     // Refusals are returned, so the release of a run-out row is committed. The `.catch` keeps
     // internal errors off the public confirmation page: the caller is anonymous.
     const settled = await underMemberLock(found.userId, async (tx) => {
-      const state = await dbFindEmailChangeState(found.userId, found.email, tx)
+      const state = await dbFindEmailChangeState(found.userId, null, tx)
       if (!state || !state.pending) {
         logger.warn('the change this code belonged to was already gone')
         return null
       }
       const pending = state.pending
+      if (pending.id !== found.id) {
+        logger.warn('the change this code belonged to was replaced')
+        return null
+      }
       if (!isEmailVerificationCodeValid(issuedAt(pending))) {
         await releasePending(pending, tx)
         logger.warn('code ran past its window')
@@ -419,7 +423,7 @@ export class EmailChangeResolver {
         tx,
       )
       await dbUserUpdateFields(
-        user.id,
+        state.user.id,
         { emailId: pending.id, accountState: AccountState.ACTIVATED },
         tx,
       )
@@ -431,13 +435,18 @@ export class EmailChangeResolver {
       await dbInsertEvent(
         {
           type: EventType.EMAIL_CHANGE_CONFIRMED,
-          affectedUserId: user.id,
-          actingUserId: user.id,
+          affectedUserId: state.user.id,
+          actingUserId: state.user.id,
         },
         tx,
       )
       // An already confirmed row is a change back: nothing to merge on the GDT server.
-      return { user: state.user, newEmail: pending.email, oldContact, takeBack: pending.emailChecked }
+      return {
+        user: state.user,
+        newEmail: pending.email,
+        oldContact,
+        takeBack: pending.emailChecked,
+      }
     }).catch((e) => {
       logger.error('Error confirming the email change', e)
       throw new Error('Error confirming the email change')
