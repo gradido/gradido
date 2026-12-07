@@ -2,7 +2,7 @@ import { Server } from 'node:http'
 import { AddressInfo } from 'node:net'
 import { cleanDB, testEnvironmentWithApp } from '@test/helpers'
 import { listenOnFreePort } from '@test/listenOnFreePort'
-import { AppDatabase, DbUser } from 'database'
+import { AppDatabase, DbUser, dbFindOldestUserContact } from 'database'
 import { apiPost } from '@/apis/HttpRequest'
 import { encode } from '@/auth/JWT'
 import { CONFIG } from '@/config'
@@ -11,6 +11,13 @@ import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 
 jest.mock('@/apis/HttpRequest', () => ({ apiPost: jest.fn(), apiGet: jest.fn() }))
 const mockApiPost = apiPost as jest.MockedFunction<typeof apiPost>
+jest.mock('database', () => {
+  const actual = jest.requireActual('database')
+  return { ...actual, dbFindOldestUserContact: jest.fn(actual.dbFindOldestUserContact) }
+})
+const mockDbFindOldestUserContact = dbFindOldestUserContact as jest.MockedFunction<
+  typeof dbFindOldestUserContact
+>
 
 let db: AppDatabase
 let server: Server
@@ -68,6 +75,14 @@ describe('GET /api/gdt-balance', () => {
     mockApiPost.mockResolvedValue({ success: false })
     const answer = await ask(`Bearer ${encode(bibi.gradidoId)}`)
     expect(await answer.json()).toEqual({ balanceGDT: null })
+  })
+
+  it('answers no amount where the address cannot be read', async () => {
+    CONFIG.GDT_ACTIVE = true
+    mockDbFindOldestUserContact.mockRejectedValueOnce(new Error('database gone'))
+    const answer = await ask(`Bearer ${encode(bibi.gradidoId)}`)
+    expect(await answer.json()).toEqual({ balanceGDT: null })
+    expect(mockApiPost).not.toHaveBeenCalled()
   })
 
   it('refuses a request without a token with 401', async () => {

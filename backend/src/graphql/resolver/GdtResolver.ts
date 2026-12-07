@@ -31,11 +31,11 @@ export async function gdtBalanceOfUser(userId: number): Promise<number | null> {
   if (!CONFIG.GDT_ACTIVE) {
     return null
   }
-  const userContact = await dbFindOldestUserContact(userId)
-  if (!userContact) {
-    return null
-  }
   try {
+    const userContact = await dbFindOldestUserContact(userId)
+    if (!userContact) {
+      return null
+    }
     const resultGDTSum = await apiPost(`${CONFIG.GDT_API_URL}/GdtEntries/sumPerEmailApi`, {
       email: userContact.email,
     })
@@ -61,12 +61,11 @@ export class GdtResolver {
     if (!CONFIG.GDT_ACTIVE) {
       return new GdtEntryList('disabled', 0, [], 0, 0)
     }
-    const userContact = await dbFindOldestUserContact(getUser(context).id)
-    if (!userContact) {
-      return new GdtEntryList()
-    }
-
     try {
+      const userContact = await dbFindOldestUserContact(getUser(context).id)
+      if (!userContact) {
+        return new GdtEntryList()
+      }
       const resultGDT = await apiGet(
         `${CONFIG.GDT_API_URL}/GdtEntries/listPerEmailApi/${userContact.email}/${currentPage}/${pageSize}/${order}`,
       )
