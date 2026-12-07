@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
-import { beforeEach, describe, expect, it, mock, setSystemTime } from 'bun:test'
+import { beforeEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test'
 import type { Result } from 'shared/browser'
+import '../../test/browserStub'
+import { BIBI, tokenOf } from '../../test/member'
 
 // the answers the question gives, in the order they are asked for; each resolves when told to
 let answers: ((value: unknown) => void)[] = []
@@ -15,6 +17,7 @@ mock.module('@/graphql/client', () => ({ request: () => undefined }))
 mock.module('@/rest/client', () => ({ rest: {}, restRequest: () => undefined }))
 
 const { Resource } = await import('./Resource')
+const { session } = await import('@/data/Session')
 
 const answer = (balance: number) => ({ success: true, value: { balance } })
 
@@ -35,7 +38,7 @@ describe('Resource', () => {
   })
 
   it('asks again only once the answer is older than its limit, whatever was read', async () => {
-    const fact = new Resource(ask, 60_000)
+    const fact = new Resource(ask, { maxAge: 60_000 })
     const first = fact.ensureLoaded()
     answers[0](answer(5))
     await first
@@ -139,5 +142,42 @@ describe('Resource', () => {
     await again
     expect(fact.failed).toBe(false)
     expect(fact.value).toEqual({ balance: 2 })
+  })
+
+  describe("none of the long-lived sign-in's business", () => {
+    it("is not asked for while only that holds, and anew once the hour's token is back", async () => {
+      let hourToken = true
+      const valid = spyOn(session, 'isTokenValid').mockImplementation(() => hourToken)
+      const fact = new Resource(ask, { updatableInLiteMode: false })
+      const first = fact.ensureLoaded()
+      answers[0](answer(5))
+      await first
+
+      hourToken = false
+      await fact.ensureLoaded(0)
+      expect(ask).toHaveBeenCalledTimes(1)
+      // what was kept stays, the page shows it hidden
+      expect(fact.value).toEqual({ balance: 5 })
+
+      // the hour's token is back on the page open: asked at once, however young the last answer
+      hourToken = true
+      session.updateToken(tokenOf(BIBI))
+      expect(ask).toHaveBeenCalledTimes(2)
+      answers[1](answer(7))
+      await fact.ensureLoaded()
+      expect(fact.value).toEqual({ balance: 7 })
+      valid.mockRestore()
+    })
+
+    it('is asked as ever where nothing was held back', async () => {
+      const valid = spyOn(session, 'isTokenValid').mockImplementation(() => true)
+      const fact = new Resource(ask, { updatableInLiteMode: false })
+      const first = fact.ensureLoaded()
+      answers[0](answer(5))
+      await first
+      session.updateToken(tokenOf(BIBI))
+      expect(ask).toHaveBeenCalledTimes(1)
+      valid.mockRestore()
+    })
   })
 })

@@ -52,7 +52,8 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
         formatGddForView(Number(balance.value.balance)),
       )
     }
-    if (currency === 'GDT' && gdtBalance.value) {
+    // a sum whose refresh failed is no current one: the placeholder says so and asks again
+    if (currency === 'GDT' && gdtBalance.value && !gdtBalance.failed) {
       return gdtBalance.value.balanceGDT === null
         ? m('span.text-muted', t('gdt.not-reachable'))
         : m(
@@ -198,7 +199,8 @@ export class BalanceCards implements m.ClassComponent<{ section: string }> {
     // Where a member checks the balance it is asked anew: a payment made elsewhere (a till,
     // another device) says nothing to this wallet. Elsewhere one of some minutes ago will do.
     balance.ensureLoaded(section === 'overview' || section === 'transactions' ? 0 : undefined)
-    // the overview shows no GDT account: the GDT server is not asked there
+    // the overview shows no GDT account: the GDT server is not asked there. Under the long-lived
+    // sign-in the resource holds the question back until the hour's token is back.
     if (section !== 'overview') {
       gdtBalance.ensureLoaded(section === 'transactions' ? 0 : undefined)
     }

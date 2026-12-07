@@ -139,9 +139,11 @@ export class AuthTokenStore extends DeviceStore<typeof authTokenSchema> {
 export class Session extends DeviceStore<typeof sessionStateSchema> {
   #authToken: AuthTokenStore
   #liteToken = new DeviceStore(LITE_TOKEN_KEY, liteTokenSchema, DeviceStoreBasicType.Object)
+  readonly #tokenListeners = new Set<() => void>()
   constructor() {
     super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
     this.#authToken = new AuthTokenStore()
+    this.#authToken.subscribe(() => this.#tokenChanged())
     // A member kept without their token: the admin interface signed out, or signed somebody
     // else in (it shares the token, not the member). The member goes, the token stays. The page
     // opened stays as well: a page for members asks the server whose the token is, or for the
@@ -164,7 +166,18 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       return false
     }
     this.#authToken.set(parsedAuthToken)
+    this.#tokenChanged()
     return true
+  }
+  /**
+   * Calls `listener` where this tab or another one took a new token: a sign-in, a renewal. For
+   * the life of the tab, as `subscribe`.
+   */
+  onTokenChange(listener: () => void) {
+    this.#tokenListeners.add(listener)
+  }
+  #tokenChanged() {
+    this.#tokenListeners.forEach((listener) => listener())
   }
   secondsLeft() {
     return Math.max(0, Math.floor(((this.#authToken.state?.endsAt ?? 0) - Date.now()) / 1000))
