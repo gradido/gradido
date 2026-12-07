@@ -6,10 +6,10 @@ import { Field } from './Field'
 
 /** The field `email` of a form: an address, checked by `emailFieldSchema`. */
 export function emailField() {
-  return m(Field<typeof emailFieldSchema>, {
+  return m(Field<ReturnType<typeof emailFieldSchema>>, {
     label: t('form.email'),
     name: 'email',
-    schema: emailFieldSchema,
+    schema: emailFieldSchema(),
     type: 'email',
     placeholder: t('form.email'),
     class: 'rounded-input',

@@ -1,7 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import CONFIG from '@frontend/config'
 import m from 'mithril'
-import { FIRST_NAME_MIN_CHARS, LAST_NAME_MIN_CHARS } from 'shared/browser'
 import * as v from 'valibot'
 import { emailField } from '@/components/form/emailField'
 import { Field } from '@/components/form/Field'
@@ -15,7 +14,12 @@ import { toastError } from '@/components/ui/Toasts'
 import { createUserSchema } from '@/data/Account.schema'
 import { authWay } from '@/data/AuthWayAttrs'
 import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
-import { emailFieldSchema, nameFieldSchema, newPasswordSchema } from '@/data/Form.schema'
+import {
+  emailFieldSchema,
+  firstNameFieldSchema,
+  lastNameFieldSchema,
+  newPasswordSchema,
+} from '@/data/Form.schema'
 import { guarantorCodeState } from '@/data/Guarantor.logic'
 import { createUser } from '@/graphql/account'
 import { request } from '@/graphql/client'
@@ -66,11 +70,11 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
       m('p.alert.gradido-border-radius', { role, 'data-test': test }, text)
     // built anew with every draw: the sentences name the field in the language shown
     const schema = v.object({
-      firstname: nameFieldSchema(t('form.firstname'), FIRST_NAME_MIN_CHARS),
-      lastname: nameFieldSchema(t('form.lastname'), LAST_NAME_MIN_CHARS),
-      email: emailFieldSchema,
+      firstname: firstNameFieldSchema(),
+      lastname: lastNameFieldSchema(),
+      email: emailFieldSchema(),
       // asked for only where a member vouches
-      newPassword: v.optional(newPasswordSchema),
+      newPassword: v.optional(newPasswordSchema()),
     })
     return m(
       '#registerform',

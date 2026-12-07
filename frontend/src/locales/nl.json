@@ -866,6 +866,7 @@
         "typeError": "Ontvanger moet een email, een gebruikersnaam of een Gradido ID zijn."
       },
       "is-not": "Je kunt geen Gradidos aan jezelf overmaken",
+      "maxLength": "{fieldName} mag maximaal {max} karakters zijn",
       "memo": {
         "max": "Het bericht mag niet langer zijn dan {max} tekens.",
         "min": "Het bericht moet minstens {min} tekens lang zijn.",

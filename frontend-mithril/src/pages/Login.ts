@@ -120,7 +120,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
     }
     // built anew with every draw: the sentences name the field in the language shown
     const schema = v.object({
-      email: emailFieldSchema,
+      email: emailFieldSchema(),
       password: requiredFieldSchema(t('form.password')),
     })
     return m(

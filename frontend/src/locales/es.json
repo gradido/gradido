@@ -866,6 +866,7 @@
         "typeError": "El destinatario debe ser un email, un nombre de usuario o un Gradido ID."
       },
       "is-not": "No es posible  transferirte Gradidos a ti mismo",
+      "maxLength": "El campo {fieldName} debe tener como máximo {max} caracteres",
       "memo": {
         "max": "El mensaje no debe superar los {max} caracteres.",
         "min": "El mensaje debe tener al menos {min} caracteres.",

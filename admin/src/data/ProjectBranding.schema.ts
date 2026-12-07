@@ -1,5 +1,9 @@
 // AI-GENERATED — not an architecture reference
-import { QUERY_BOOLEAN_WORDS } from 'shared/browser'
+import {
+  PROJECT_ALIAS_MAX_CHARS,
+  PROJECT_ALIAS_MIN_CHARS,
+  projectAliasSchemaWithMessages,
+} from 'shared/browser'
 import * as v from 'valibot'
 
 /** A project branding as projectBrandings and upsertProjectBranding answer it. */
@@ -74,17 +78,13 @@ const optionalUrl = (subject: string, message: string) =>
 
 const formEntries = (subjectOf: (key: string) => string) => ({
   name: v.pipe(v.string(), minChars(subjectOf('name'), 3), maxChars(subjectOf('name'), 255)),
-  alias: v.pipe(
-    v.string(),
-    v.regex(
-      /^[a-z0-9-_]+$/,
-      'Alias can only contain lowercase letters, numbers, hyphens, and underscores.',
-    ),
-    minChars(subjectOf('alias'), 3),
-    maxChars(subjectOf('alias'), 32),
-    // the wallet's link `?project=true` would carry a boolean, not the name
-    v.check((alias) => !QUERY_BOOLEAN_WORDS.includes(alias), 'Alias can not be "true" or "false".'),
-  ),
+  // shared's projectAliasSchema, with the sentences of the old admin
+  alias: projectAliasSchemaWithMessages({
+    characters: 'Alias can only contain lowercase letters, numbers, hyphens, and underscores.',
+    tooShort: `${subjectOf('alias')} must be at least ${PROJECT_ALIAS_MIN_CHARS} characters`,
+    tooLong: `${subjectOf('alias')} must be at most ${PROJECT_ALIAS_MAX_CHARS} characters`,
+    notAllowed: 'Alias can not be "true" or "false".',
+  }),
   description: v.nullish(v.string()),
   spaceId: v.nullish(v.number()),
   spaceUrl: optionalUrl(subjectOf('spaceUrl'), 'Space URL must be a valid URL.'),

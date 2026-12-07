@@ -14,7 +14,7 @@ import { setPassword } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
 
-const schema = v.object({ newPassword: newPasswordSchema })
+const passwordFormSchema = () => v.object({ newPassword: newPasswordSchema() })
 // where a link that is of no use any more leads: to a new mail, which says why
 export interface ResetPasswordAttrs extends AuthWayAttrs {
   optin: string
@@ -37,6 +37,8 @@ export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
     if (this.#message) {
       return m('div', this.#message)
     }
+    // built anew with every draw: the sentences are said in the language shown
+    const schema = passwordFormSchema()
     return m(
       '.resetpwd-form',
       m('.pb-5', t('site.resetPassword.heading')),

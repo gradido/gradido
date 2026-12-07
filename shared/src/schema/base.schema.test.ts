@@ -6,6 +6,7 @@ import { Duration } from '../data/Duration'
 import {
   blankAsNull,
   emailSchema,
+  emailSchemaWithMessages,
   positiveIntegerSchema,
   uint32Schema,
   uint64StringSchema,
@@ -146,6 +147,10 @@ describe('email schema', () => {
     if (!result.success) {
       expect(result.issues[0].message).toBe('Invalid email')
     }
+  })
+  it('says first of an empty address that it is required, in the sentence it is given', () => {
+    const email = emailSchemaWithMessages({ required: 'leer' })
+    expect(v.safeParse(email, '   ').issues?.[0].message).toBe('leer')
   })
 })
 

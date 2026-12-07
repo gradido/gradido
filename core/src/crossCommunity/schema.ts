@@ -7,8 +7,8 @@ import {
   gddAmountStringSchema,
   MEMBER_AVATARS_MAX_REFS,
   MESSAGE_MAX_CHARS,
-  memoSchema,
   positiveIntegerSchema,
+  storedMemoSchema,
   userIdentifierSchema,
   userPublicInfoSchema,
   uuidv4Schema,
@@ -30,7 +30,7 @@ export const crossGroupTransactionSchema = v.object({
   ...involvedParties.entries,
   balanceDate: dateSchema,
   amount: gddAmountSchema,
-  memo: memoSchema,
+  memo: storedMemoSchema,
   transactionLinkId: v.nullish(positiveIntegerSchema),
 })
 
@@ -53,7 +53,7 @@ export const crossGroupTransactionWireSchema = v.object({
   }),
   balanceDate: dateStringSchema,
   amount: gddAmountStringSchema,
-  memo: memoSchema,
+  memo: storedMemoSchema,
   transactionLinkId: v.nullish(positiveIntegerSchema),
 })
 

@@ -11,13 +11,20 @@ export const uuidv4Schema = v.pipe(
 export type Uuidv4Input = v.InferInput<typeof uuidv4Schema>
 export type Uuidv4 = v.InferOutput<typeof uuidv4Schema>
 
-/** An e-mail address with the caller's message for one it refuses: the wallet shows its own words. */
-export function emailSchemaWithMessage(message: v.ErrorMessage<v.RfcEmailIssue<string>>) {
-  return v.pipe(v.string(), v.trim(), v.toLowerCase(), v.rfcEmail(message))
+/**
+ * An e-mail address, trimmed and in lower case; a form passes its own sentences. Never valibot's
+ * default: it quotes the address it refuses, and a message ends up in the error log.
+ */
+export function emailSchemaWithMessages(messages: { required?: string; invalid?: string } = {}) {
+  return v.pipe(
+    v.string(),
+    v.trim(),
+    v.toLowerCase(),
+    v.nonEmpty(messages.required ?? 'The email is required'),
+    v.rfcEmail(messages.invalid ?? 'Invalid email'),
+  )
 }
-// With a message of its own: valibot's default quotes the address it refuses, and a message
-// ends up in the error log.
-export const emailSchema = emailSchemaWithMessage('Invalid email')
+export const emailSchema = emailSchemaWithMessages()
 export type Email = v.InferOutput<typeof emailSchema>
 
 /** A decimal number as text, as the server sends an amount to lose no digit on the way. */

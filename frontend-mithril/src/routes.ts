@@ -56,8 +56,9 @@ const loginResolver: m.RouteResolver<LoginAttrs> = {
  */
 async function projectBanner({ project }: { project?: unknown }) {
   // a project's name, not what else Mithril reads a query as (`?project[]=` an array)
-  if (v.is(projectAliasSchema, project) && project) {
-    await projectBranding.ensureLoaded(undefined, { project })
+  const alias = v.safeParse(projectAliasSchema, project)
+  if (alias.success) {
+    await projectBranding.ensureLoaded(undefined, { project: alias.output })
   }
 }
 

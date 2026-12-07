@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 import m, { type ClassComponent, type Vnode } from 'mithril'
+import { PROJECT_ALIAS_MAX_CHARS, PROJECT_ALIAS_MIN_CHARS } from 'shared/browser'
 import * as v from 'valibot'
 import { Modal } from '@/components/bootstrap/Modal'
 import { toastError } from '@/components/Toasts'
@@ -28,7 +29,7 @@ interface Attrs {
 // the length a field allows, as the old admin wrote it onto the input
 const LIMITS: Record<ProjectBrandingField, { min?: number; max?: number }> = {
   name: { min: 3, max: 255 },
-  alias: { min: 3, max: 32 },
+  alias: { min: PROJECT_ALIAS_MIN_CHARS, max: PROJECT_ALIAS_MAX_CHARS },
   description: {},
   logoUrl: { max: 255 },
 }

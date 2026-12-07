@@ -40,7 +40,7 @@ export class ForgotPassword implements m.ClassComponent<ForgotPasswordAttrs> {
       )
     }
     // built anew with every draw: the sentences name the field in the language shown
-    const schema = v.object({ email: emailFieldSchema })
+    const schema = v.object({ email: emailFieldSchema() })
     return m(
       '.forgot-password',
       m(
