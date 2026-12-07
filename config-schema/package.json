@@ -1,6 +1,6 @@
 {
   "name": "config-schema",
-  "version": "3.2.2",
+  "version": "3.2.3",
   "description": "Gradido Config for validate config",
   "main": "./build/index.js",
   "types": "./src/index.ts",
