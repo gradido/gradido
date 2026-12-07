@@ -59,13 +59,15 @@ export function passwordSchemaWithMessages(
     noWhitespace?: string
   } = {},
 ) {
+  // `^.*` as the one regex the rules were before: a letter, a digit or another character counts
+  // only before the first line separator (U+2028, U+2029), which `.` does not pass
   return v.pipe(
     v.string(),
-    v.regex(/[a-z]/, messages.lowercase ?? PASSWORD_MESSAGE),
-    v.regex(/[A-Z]/, messages.uppercase ?? PASSWORD_MESSAGE),
-    v.regex(/[0-9]/, messages.digit ?? PASSWORD_MESSAGE),
+    v.regex(/^.*[a-z]/, messages.lowercase ?? PASSWORD_MESSAGE),
+    v.regex(/^.*[A-Z]/, messages.uppercase ?? PASSWORD_MESSAGE),
+    v.regex(/^.*[0-9]/, messages.digit ?? PASSWORD_MESSAGE),
     v.minLength(PASSWORD_MIN_CHARS, messages.minimum ?? PASSWORD_MESSAGE),
-    v.regex(/[^a-zA-Z0-9 \t\n\r]/, messages.specialCharacter ?? PASSWORD_MESSAGE),
+    v.regex(/^.*[^a-zA-Z0-9 \t\n\r]/, messages.specialCharacter ?? PASSWORD_MESSAGE),
     v.regex(/^[^ \t\n\r]*$/, messages.noWhitespace ?? PASSWORD_MESSAGE),
   )
 }
