@@ -34,8 +34,9 @@ import { answerOpenSupportTickets, followingOpenSupportTickets } from './openSup
  * (Bernd, 08.12.2026: the icon is to tell of what arrives also after the hour). Where it does not,
  * or that sign-in ends too, the beat stops -- the number leaves the icon, the numbers in the bar
  * keep their last state. A sign-out in another window of the origin signs this admin out without
- * leaving the page (authToken.ts): with the token gone the numbers go at once, and the beat stops
- * before it would ask without one.
+ * leaving the page (authToken.ts): with the token gone the number at the face and the one on the
+ * icon go at once, an answer still on its way sets nothing, and the beat stops before it would ask
+ * without one.
  *
  * One state for the admin, here in the module and not in adminStore: that one is kept in
  * localStorage, and these numbers are the moderator's of this moment.
@@ -123,6 +124,12 @@ const ask = async () => {
     asking = null
   }
   if (mine !== generation) {
+    return
+  }
+  // signed out meanwhile, in another window: the answer is nobody's here any more -- its numbers
+  // would write the admin's blob anew, for whoever signs in next on this device
+  if (!adminStore.token) {
+    end()
     return
   }
   if (!answer.success) {

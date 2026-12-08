@@ -829,3 +829,35 @@ test('signs out on the next click after the session, where the device keeps nobo
   expect(storage['auth-token']).toBeUndefined()
   expect(storage['gradido-admin']).toBeUndefined()
 })
+
+// A sign-out in another window while the bar's question is on its way: its answer sets nothing --
+// the admin keeps nothing of the moderator's numbers for whoever signs in next on this device.
+test('keeps nothing of an answer that comes after a sign-out in another window', async ({
+  page,
+  graphql,
+}) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  graphql.answer(groupsOpen(2, 1))
+  await signIn(page, '/contribution-links')
+  await expect.poll(() => appBadge(page)).toBe(3)
+
+  const held: ((value: unknown) => void)[] = []
+  graphql.answer({ groupsOpen: () => new Promise((resolve) => held.push(resolve)) })
+  await page.clock.runFor(15000)
+  await expect.poll(() => held.length).toBe(1)
+  await page.evaluate(() => {
+    localStorage.removeItem('auth-token')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth-token' }))
+  })
+  await expect.poll(() => appBadge(page)).toBe(0)
+
+  const answered = page.waitForResponse((response) =>
+    String(response.request().postData()).includes('moderatorWalletNews'),
+  )
+  held[0]({ creations: 4, supportTickets: 3 })
+  await answered
+  await page.waitForTimeout(250)
+  expect((await adminStorage(page))['gradido-admin']).toBeUndefined()
+  expect(await appBadge(page)).toBe(0)
+})

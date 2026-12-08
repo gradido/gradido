@@ -9,9 +9,10 @@ import { readAuthToken, tokenSubject } from './authToken'
  * nothing of the admin's.
  *
  * The admin reads it once its own session is over, for two things and nothing else (Bernd,
- * 08.12.2026): the bar's question for the numbers on the app's icon (walletNews.store), and where
- * the moderator's next click leads -- into the wallet that goes on with it, not to the sign-in
- * (graphql/client.ts). It never writes it, and it signs nobody in or out with it.
+ * 08.12.2026): the bar's question for its numbers, which also stand on the app's icon
+ * (walletNews.store), and where the moderator's next click leads -- into the wallet that goes on
+ * with it, not to the sign-in (graphql/client.ts). It never writes it, and it signs nobody in or
+ * out with it.
  *
  * ⛔ As in the wallet, it counts only for the member it belongs to, and only while the token kept
  * for both apps (`auth-token`) names that member too, run out or not: that token says who is

@@ -9,9 +9,9 @@ import { readAuthToken, tokenSubject } from './authToken'
  *
  * In a key of its own, `{ token, member }`, not in the wallet's blob and not in `auth-token`:
  * - not in `auth-token`, which the admin interface takes its session from (utils/authToken.js):
- *   it reads this token only once its own session is over, for the numbers on the app's icon and
- *   to lead the moderator's next click back here (admin/src/utils/liteToken.ts), and signs
- *   nobody in or out with it;
+ *   it reads this token only once its own session is over, for the numbers of its bar (also on
+ *   the app's icon) and to lead the moderator's next click back here
+ *   (admin/src/utils/liteToken.ts), and signs nobody in or out with it;
  * - not in the blob, which every window writes as a whole with each change: a window opened
  *   before the sign-in would write it away again. Read where it is needed, so that every window
  *   goes by what the device holds now.
