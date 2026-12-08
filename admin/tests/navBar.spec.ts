@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test'
 import adminPackage from '../package.json' with { type: 'json' }
 import de from '../src/locales/de.json' with { type: 'json' }
 import en from '../src/locales/en.json' with { type: 'json' }
+import { appBadge, appBadges, recordAppBadge } from './fixtures/appBadge'
 import { listContributionLinks } from './fixtures/contributionLinks'
 import { expect, Failure, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn, tokenFor } from './fixtures/signIn'
@@ -404,6 +405,7 @@ test("keeps the session's clock: the token of the bar's answer is not taken", as
             walletChat: { unreadConversations: 1 },
             walletSupport: { inProgress: 0 },
             walletContributions: 0,
+            groupsOpen: null,
           },
         },
         headers: { token: renewed('bar') },
@@ -475,3 +477,154 @@ for (const [kind, message] of [
     expect((await adminStorage(page))['auth-token']).toBeDefined()
   })
 }
+
+/**
+ * In the window of the installed app (Bernd, 08.12.2026) the icon carries what the bar shows, added
+ * up -- the face, "Schöpfung", "Support" --, and the bar asks once a minute out of sight, so that the
+ * icon tells whoever works in another program that something arrived. The numbers at "Schöpfung"
+ * and "Support" come with the bar's question, without a page change.
+ */
+const creationNumber = (page: Page) =>
+  page.locator('nav.navbar').getByRole('link', { name: de.creation }).locator('.badge')
+const supportNumber = (page: Page) =>
+  page.locator('nav.navbar').getByRole('link', { name: de.navbar.support }).locator('.badge')
+const groupsOpen = (creations: number | null, supportTickets: number | null) => ({
+  groupsOpen: { creations, supportTickets },
+})
+
+test('puts what the bar shows on the icon of the installed app, added up', async ({
+  page,
+  graphql,
+}) => {
+  await recordAppBadge(page)
+  graphql.answer({
+    walletChat: { unreadConversations: 2 },
+    walletSupport: { inProgress: 1 },
+    walletContributions: 0,
+    ...groupsOpen(3, 1),
+  })
+  await signIn(page, '/contribution-links')
+
+  await expect(news(page)).toHaveText('3')
+  await expect(creationNumber(page)).toHaveText('3')
+  await expect(supportNumber(page)).toHaveText('1')
+  await expect.poll(() => appBadge(page)).toBe(7)
+})
+
+test('leaves the support off the icon where the bar does not show it (K6)', async ({
+  page,
+  graphql,
+}) => {
+  await recordAppBadge(page)
+  const withoutSupport = { ...moderator, role: 'MODERATOR', handlesSupportTickets: false }
+  graphql.answer({ verifyLogin: withoutSupport, ...groupsOpen(2, 3) })
+  await signIn(page, '/contribution-links', withoutSupport)
+
+  await expect(creationNumber(page)).toHaveText('2')
+  await expect(
+    page.locator('nav.navbar').getByRole('link', { name: de.navbar.support }),
+  ).toHaveCount(0)
+  await expect.poll(() => appBadge(page)).toBe(2)
+})
+
+test('puts nothing on the icon from a tab', async ({ page, graphql }) => {
+  await recordAppBadge(page, { installed: false })
+  graphql.answer(groupsOpen(3, 1))
+  await signIn(page, '/contribution-links')
+
+  await expect(creationNumber(page)).toHaveText('3')
+  await page.waitForTimeout(250)
+  expect(await appBadges(page)).toEqual([])
+})
+
+test('asks once a minute while the installed app is out of sight, and the icon follows', async ({
+  page,
+  graphql,
+}) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  graphql.answer(groupsOpen(1, 0))
+  await signIn(page, '/contribution-links')
+  await expect.poll(() => appBadge(page)).toBe(1)
+
+  await setHidden(page, true)
+  graphql.answer(groupsOpen(2, 0))
+  await page.clock.runFor(30000)
+  await page.waitForTimeout(250)
+  expect(graphql.sentFor('groupsOpen')).toHaveLength(1)
+  await page.clock.runFor(30000)
+  await expect.poll(() => graphql.sentFor('groupsOpen').length).toBe(2)
+  await expect.poll(() => appBadge(page)).toBe(2)
+})
+
+test('the numbers at "Schöpfung" and "Support" follow what arrives, without a page change', async ({
+  page,
+  graphql,
+}) => {
+  await page.clock.install()
+  graphql.answer(groupsOpen(1, 2))
+  await signIn(page, '/contribution-links')
+  await expect(creationNumber(page)).toHaveText('1')
+  await expect(supportNumber(page)).toHaveText('2')
+
+  graphql.answer(groupsOpen(4, 0))
+  await page.clock.runFor(15000)
+  await expect(creationNumber(page)).toHaveText('4')
+  await expect(supportNumber(page)).toHaveCount(0)
+})
+
+// as in the wallet: a number the server could not count keeps what it was, the others go on
+test('keeps a number of the bar where the server could not count it', async ({ page, graphql }) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  graphql.answer(groupsOpen(3, 1))
+  await signIn(page, '/contribution-links')
+  await expect(creationNumber(page)).toHaveText('3')
+
+  graphql.answer({ groupsOpen: null })
+  await page.clock.runFor(15000)
+  await expect.poll(() => graphql.sentFor('groupsOpen').length).toBe(2)
+  graphql.answer(groupsOpen(null, 5))
+  await page.clock.runFor(15000)
+  await expect(supportNumber(page)).toHaveText('5')
+  await expect(creationNumber(page)).toHaveText('3')
+  await expect.poll(() => appBadge(page)).toBe(8)
+})
+
+test('takes the number off the icon when the session ends, and leaves the page as it is', async ({
+  page,
+  graphql,
+}) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  await serveWallet(page)
+  graphql.answer(groupsOpen(2, 0))
+  await signIn(page, '/contribution-links')
+  await expect.poll(() => appBadge(page)).toBe(2)
+
+  graphql.answer({ walletChat: new Failure('403.13 - Client certificate revoked') })
+  await page.clock.runFor(15000)
+  await expect.poll(() => appBadge(page)).toBe(0)
+  // a redraw puts nothing back
+  await page.getByTestId('navbar-account').getByRole('button').click()
+  await page.waitForTimeout(250)
+  expect(await appBadge(page)).toBe(0)
+  await expect(creationNumber(page)).toHaveText('2')
+  await expect(page).toHaveURL(/\/admin\/contribution-links$/)
+})
+
+test('takes the number off the icon when the moderator signs out in another window', async ({
+  page,
+  graphql,
+}) => {
+  await recordAppBadge(page)
+  graphql.answer(groupsOpen(2, 0))
+  await signIn(page, '/contribution-links')
+  await expect.poll(() => appBadge(page)).toBe(2)
+
+  await page.evaluate(() => {
+    localStorage.removeItem('auth-token')
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth-token' }))
+  })
+  await expect.poll(() => appBadge(page)).toBe(0)
+})

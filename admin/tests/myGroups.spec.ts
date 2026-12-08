@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import type { Locator, Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
+import { appBadge, recordAppBadge } from './fixtures/appBadge'
 import { expect, Failure, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 import { serveWalletAssets } from './fixtures/walletAssets'
@@ -760,4 +761,62 @@ test('shows twenty rows to a page, the ticked first, and searches through all', 
   await page.getByPlaceholder(de.myGroups.search).fill('Gruppe 3')
   await expect(rows(page)).toHaveText(Array.from({ length: 10 }, (_, index) => `Gruppe 3${index}`))
   await expect(page.locator('.my-groups .pagination')).toHaveCount(0)
+})
+
+// Bernd, 08.12.2026: in the window of the installed app, a column switched off takes its number
+// off the icon at once -- with the count the save asks anew, not only with the bar's next question.
+test('takes the number at "Schöpfung" off the icon at once when the column is switched off', async ({
+  page,
+  graphql,
+}) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  graphql.answer({ groupsOpen: { creations: 3, supportTickets: 0 } })
+  await signIn(page, '/my-groups')
+  await expect.poll(() => appBadge(page)).toBe(3)
+
+  // the server counts nothing of a column switched off
+  graphql.answer({
+    adminListContributions: { contributionCount: 0 },
+    groupsOpen: { creations: 0, supportTickets: 0 },
+  })
+  await handleSwitch(page).uncheck()
+  await expect.poll(() => graphql.sentFor('adminListContributions').length).toBe(1)
+  await expect.poll(() => appBadge(page)).toBe(0)
+  expect(graphql.sentFor('groupsOpen')).toHaveLength(1)
+})
+
+// the bar's question asked before the switch, and answered after the count the save asked anew,
+// does not put the number back: it follows the pages' questions, it does not overtake them
+test('keeps the number a switch-off counted where the bar answers a question from before it', async ({
+  page,
+  graphql,
+}) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  graphql.answer({ groupsOpen: { creations: 3, supportTickets: 0 } })
+  await signIn(page, '/my-groups')
+  await expect.poll(() => appBadge(page)).toBe(3)
+
+  const held: ((value: unknown) => void)[] = []
+  graphql.answer({
+    walletChat: { unreadConversations: 2 },
+    groupsOpen: () => new Promise((resolve) => held.push(resolve)),
+  })
+  await page.clock.runFor(15000)
+  await expect.poll(() => held.length).toBe(1)
+  graphql.answer({ adminListContributions: { contributionCount: 0 } })
+  await handleSwitch(page).uncheck()
+  const creationNumber = page
+    .locator('nav.navbar')
+    .getByRole('link', { name: de.creation })
+    .locator('.badge')
+  await expect(creationNumber).toHaveCount(0)
+  await expect.poll(() => appBadge(page)).toBe(0)
+
+  // the answer lands: the face counts it, "Schöpfung" keeps what the save counted
+  held[0]({ creations: 3, supportTickets: 0 })
+  await expect(page.getByTestId('navbar-face-news')).toHaveText('2')
+  await expect.poll(() => appBadge(page)).toBe(2)
+  await expect(creationNumber).toHaveCount(0)
 })
