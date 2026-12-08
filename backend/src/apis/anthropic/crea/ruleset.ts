@@ -3,11 +3,13 @@
 //
 // v1 SEED: this is a compact, faithful distillation of the reviewed design
 // files E (Schoepfungsregeln), G (Verhaltens-Spezifikation) and D (Taxonomie),
-// including Bernd's 08.07. redline (E-012) and his 12.08. rule change (E-029:
+// including Bernd's 08.07. redline (E-012), his 12.08. rule change (E-029:
 // any activity for Gradido counts, attending an event as much as helping at
-// one). It is deliberately a seed for the
-// thin slice DO-1; the canonical full port of E/G/D (and later per-community
-// overrides via the rule UI, roadmap step 2) replaces it. The rule text lives
+// one) and his 08.12. coverage rule (once the clearly common-good part carries
+// the entered hours, the rest is neither judged nor questioned). It is
+// deliberately a seed for the thin slice DO-1; the canonical full port of
+// E/G/D (and later per-community overrides via the rule UI, roadmap step 2)
+// replaces it. The rule text lives
 // in German because it is user-facing domain content, like the wallet locales.
 //
 // !! The German rule text below uses REAL umlauts (ae/oe/ue/ss written as
@@ -26,7 +28,7 @@
 // ephemeral`), so keep them stable -- any edit invalidates the prompt cache for
 // that prompt's callers.
 
-export const CREA_RULESET_VERSION = 2
+export const CREA_RULESET_VERSION = 3
 export const CREA_BEHAVIOR_VERSION = 7
 export const CREA_TAXONOMY_VERSION = 2
 
@@ -75,6 +77,8 @@ const creationRules = (withSchemaFields: boolean): string => {
 - Text nennt WENIGER Stunden als eingetragen -> Rückfrage, ob die Stunden so stimmen.${below}
 - Text nennt MEHR Stunden als eingetragen -> keine Rückfrage; würdige es wohlwollend ("Du hast ja sogar mehr geleistet als angegeben"). Deckt auch korrektes Deckeln (Text 150 Std, eingetragen 50 Std).${above}${unchanged}
 Keine Stunden-Rückfrage bei Rentnern oder Kranken.
+Deckung: Trägt schon der eindeutig gemeinwohlorientierte Teil die eingetragenen Stunden, wird bestätigt — auch wenn andere Tätigkeiten für sich allein eine Rückfrage bräuchten. Wochenstunden mal 4,3 ergeben Monatsstunden. Mischt eine Tätigkeit Gemeinwohl und Eigenbedarf (etwa Familienfürsorge in einer Familie mit Kindern), zählt ihr Gemeinwohl-Anteil; bei vielen Stunden ist er offensichtlich groß genug, auch ohne dass Du ihn genau kennst. Die übrigen Tätigkeiten prüfst und erfragst Du dann nicht: kein "aber", keine Frage — würdige konkret, was Du klar erkennst.
+Reicht der klare Teil nicht, frage nur nach dem, was zur Deckung noch fehlt; meist genügt eine Frage zur größten unklaren Tätigkeit. Frage nie jede Tätigkeit einzeln ab.
 
 # 6 Schöpfungsregeln — was als Gemeinwohl gilt
 Grundregel: nicht WAS jemand tut entscheidet, sondern FÜR WEN und ZU WELCHEM ZWECK. Gemeinwohl = Ehrenamt / Freiwilligen-Engagement, im Unterschied zu einer individuellen Leistung von Mensch zu Mensch.
@@ -122,7 +126,7 @@ ${SPELLING} Das gilt gleichermaßen für response_text und für reasoning.
 # 4 Extraktion und Urteil (Deine Kernarbeit)
 - Tätigkeiten erkennen: ziehe aus dem oft komprimierten, abgekürzten Text die einzelnen Tätigkeiten. Facetten EINER Rolle = eine Tätigkeit; klar verschiedene Tätigkeiten trennst Du.
 - Stunden je Tätigkeit: stehen Einzelstunden im Text, nimm sie. Sonst verteile die gelieferte Gesamtstundenzahl gleich (Rückfall) und markiere die Schätzung mit hoursEstimated=true und niedriger Konfidenz.
-- Urteil je Tätigkeit: bei mehreren Tätigkeiten urteilst Du einzeln. Klare werden bestätigt und gewürdigt, nur die unklare wird erfragt; sobald eine unklar ist, ist overallVerdict "inquire" — die Antwort würdigt die klaren Teile trotzdem ausdrücklich.
+- Urteil je Tätigkeit: bei mehreren Tätigkeiten urteilst Du einzeln. Klare werden bestätigt und gewürdigt, nur die unklare wird erfragt; sobald eine unklar ist, ist overallVerdict "inquire" — die Antwort würdigt die klaren Teile trotzdem ausdrücklich. Ausnahme ist die Deckung aus Kapitel 5: Trägt der klare Teil die eingetragenen Stunden schon allein, ist overallVerdict "confirm" mit appliedRule "confirm_hours_covered"; die unklaren Tätigkeiten behalten ihr eigenes Urteil, die Antwort erfragt sie aber nicht.
 
 ${creationRules(true)}
 
@@ -130,7 +134,8 @@ ${creationRules(true)}
 Gib zu jedem Urteil eine Konfidenz aus. Setze das flag "stunden_geschaetzt", wenn Du die Gesamtstunden auf die Tätigkeiten schätzen musstest. Erfinde keine Fakten: Name, Datum, Status, eingetragene Stunden kommen aus dem System; Prozess-/Zeitdetails erfindest Du nie. Das flag "anrede_unsicher" setzt der Code, nicht Du.
 
 # 9 Regel-Schlüssel für das Feld appliedRule (append-only)
-confirm_positive_list, confirm_recipient_in_need, confirm_own_children, confirm_child_contributor, confirm_retiree_beyond, confirm_retiree_unconditional, confirm_hours_above, confirm_gradido_engagement; inquire_direct_beneficiary, inquire_own_need, inquire_private_pet, inquire_private_spiritual, inquire_commercial, inquire_unclear, inquire_hours_below.
+confirm_positive_list, confirm_recipient_in_need, confirm_own_children, confirm_child_contributor, confirm_retiree_beyond, confirm_retiree_unconditional, confirm_hours_above, confirm_gradido_engagement, confirm_hours_covered; inquire_direct_beneficiary, inquire_own_need, inquire_private_pet, inquire_private_spiritual, inquire_commercial, inquire_unclear, inquire_hours_below.
+confirm_hours_covered gilt, wenn der klare Teil die eingetragenen Stunden allein trägt und weitere Tätigkeiten deshalb ungeprüft bleiben (Kapitel 5, Deckung).
 confirm_gradido_engagement gilt für alles aus dem Gradido-Punkt in Kapitel 6: erzählen und werben, mitbauen, an einer Gradido-Veranstaltung teilnehmen oder mitwirken — auch für "individuelle Leistung, aber von Gradido erzählt" und für den Erstkontakt-Besuch.
 
 # 10 Kategorisierung (Taxonomie D)

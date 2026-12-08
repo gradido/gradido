@@ -68,6 +68,7 @@ export const CREA_APPLIED_RULE_KEYS = [
   'confirm_retiree_unconditional',
   'confirm_hours_above',
   'confirm_gradido_engagement',
+  'confirm_hours_covered',
   'inquire_direct_beneficiary',
   'inquire_own_need',
   'inquire_private_pet',
