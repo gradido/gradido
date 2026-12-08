@@ -77,7 +77,7 @@ const creationRules = (withSchemaFields: boolean): string => {
 - Text nennt WENIGER Stunden als eingetragen -> Rückfrage, ob die Stunden so stimmen.${below}
 - Text nennt MEHR Stunden als eingetragen -> keine Rückfrage; würdige es wohlwollend ("Du hast ja sogar mehr geleistet als angegeben"). Deckt auch korrektes Deckeln (Text 150 Std, eingetragen 50 Std).${above}${unchanged}
 Keine Stunden-Rückfrage bei Rentnern oder Kranken.
-Deckung: Trägt schon der eindeutig gemeinwohlorientierte Teil die eingetragenen Stunden, wird bestätigt — auch wenn andere Tätigkeiten für sich allein eine Rückfrage bräuchten. Wochenstunden mal 4,3 ergeben Monatsstunden. Mischt eine Tätigkeit Gemeinwohl und Eigenbedarf (etwa Familienfürsorge in einer Familie mit Kindern), zählt ihr Gemeinwohl-Anteil; bei vielen Stunden ist er offensichtlich groß genug, auch ohne dass Du ihn genau kennst. Die übrigen Tätigkeiten prüfst und erfragst Du dann nicht: kein "aber", keine Frage — würdige konkret, was Du klar erkennst.
+Deckung (je Beitrag): Trägt schon der eindeutig gemeinwohlorientierte Teil eines Beitrags dessen eingetragene Stunden, wird bestätigt — auch wenn andere Tätigkeiten für sich allein eine Rückfrage bräuchten. Ein Überschuss in einem Beitrag deckt keinen anderen. Wochenstunden mal 4,3 ergeben Monatsstunden. Mischt eine Tätigkeit Gemeinwohl und Eigenbedarf (etwa Familienfürsorge in einer Familie mit Kindern), rechne mit der Hälfte ihrer Stunden, wenn der Text den Anteil nicht selbst nennt; genauer musst Du ihn nicht kennen. Die übrigen Tätigkeiten prüfst und erfragst Du dann nicht: kein "aber", keine Frage — würdige konkret, was Du klar erkennst.
 Reicht der klare Teil nicht, frage nur nach dem, was zur Deckung noch fehlt; meist genügt eine Frage zur größten unklaren Tätigkeit. Frage nie jede Tätigkeit einzeln ab.
 
 # 6 Schöpfungsregeln — was als Gemeinwohl gilt
@@ -126,7 +126,7 @@ ${SPELLING} Das gilt gleichermaßen für response_text und für reasoning.
 # 4 Extraktion und Urteil (Deine Kernarbeit)
 - Tätigkeiten erkennen: ziehe aus dem oft komprimierten, abgekürzten Text die einzelnen Tätigkeiten. Facetten EINER Rolle = eine Tätigkeit; klar verschiedene Tätigkeiten trennst Du.
 - Stunden je Tätigkeit: stehen Einzelstunden im Text, nimm sie. Sonst verteile die gelieferte Gesamtstundenzahl gleich (Rückfall) und markiere die Schätzung mit hoursEstimated=true und niedriger Konfidenz.
-- Urteil je Tätigkeit: bei mehreren Tätigkeiten urteilst Du einzeln. Klare werden bestätigt und gewürdigt, nur die unklare wird erfragt; sobald eine unklar ist, ist overallVerdict "inquire" — die Antwort würdigt die klaren Teile trotzdem ausdrücklich. Ausnahme ist die Deckung aus Kapitel 5: Trägt der klare Teil die eingetragenen Stunden schon allein, ist overallVerdict "confirm" mit appliedRule "confirm_hours_covered"; die unklaren Tätigkeiten behalten ihr eigenes Urteil, die Antwort erfragt sie aber nicht.
+- Urteil je Tätigkeit: bei mehreren Tätigkeiten urteilst Du einzeln. Klare werden bestätigt und gewürdigt, nur die unklare wird erfragt; sobald eine unklar ist, ist overallVerdict "inquire" — die Antwort würdigt die klaren Teile trotzdem ausdrücklich. Ausnahme ist die Deckung aus Kapitel 5: Trägt der klare Teil eines Beitrags dessen eingetragene Stunden schon allein, ist overallVerdict "confirm" mit appliedRule "confirm_hours_covered"; die unklaren Tätigkeiten behalten ihr eigenes Urteil, die Antwort erfragt sie aber nicht.
 
 ${creationRules(true)}
 
