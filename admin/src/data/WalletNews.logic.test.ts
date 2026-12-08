@@ -6,6 +6,8 @@ const answer = (chat: number, support: number | null, contributions: number | nu
   walletChat: { unreadConversations: chat },
   walletSupport: support === null ? null : { inProgress: support },
   walletContributions: contributions,
+  // the groups' numbers are the bar's (walletNews.store), not the wallet's marks
+  groupsOpen: { creations: 7, supportTickets: 8 },
 })
 
 describe('walletNewsOf', () => {

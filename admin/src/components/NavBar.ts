@@ -13,8 +13,14 @@ import { graphqlRequest } from '@/graphql/client'
 import { logout as logoutMutation } from '@/graphql/logout'
 import { t } from '@/i18n'
 import { adminStore, logout } from '@/store/admin.store'
-import { startWalletNews, stopWalletNews, walletNewsCount } from '@/store/walletNews.store'
+import {
+  appBadgeCount,
+  startWalletNews,
+  stopWalletNews,
+  walletNewsCount,
+} from '@/store/walletNews.store'
 import { type ThemeMode, themeMode, writeThemeMode } from '@/theme'
+import { showAppBadge } from '@/utils/appBadge'
 import { handOverAddress, sharesOrigin } from '@/utils/authToken'
 import { avatarLettering } from '@/utils/avatarLettering'
 import { redirectTo } from '@/utils/redirect'
@@ -69,9 +75,15 @@ export class NavBar implements ClassComponent {
   // below the breakpoint the entries are a list that covers the page
   private menuOpen = false
 
-  // what waits in the moderator's own wallet, asked while the bar stands (walletNews.store)
+  // what waits for the moderator, asked while the bar stands (walletNews.store)
   oncreate() {
     startWalletNews()
+  }
+
+  // In the app's window the icon carries what the bar shows, added up (utils/appBadge): also
+  // right after a click of the moderator's that changed a number, not only with the next question.
+  onupdate() {
+    showAppBadge(appBadgeCount())
   }
 
   onremove() {

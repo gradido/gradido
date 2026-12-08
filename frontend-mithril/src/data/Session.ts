@@ -26,7 +26,8 @@ const AUTH_TOKEN_KEY = 'auth-token'
  * The device's long-lived sign-in ("Angemeldet bleiben"), in the old wallet's key and form
  * (@frontend/utils/liteToken.js): the token, and the gradidoID of the member it is of, lowercased.
  * Taken where the session of the hour has run out; it reaches the harmless part of the wallet
- * only (backend LITE_RIGHTS). Not in `auth-token`: the admin interface never sees it.
+ * only (backend LITE_RIGHTS). Not in `auth-token`, which the admin interface takes its session
+ * from: it reads this key only once its own session is over (admin/src/utils/liteToken.ts).
  */
 const liteTokenSchema = v.fallback(
   v.nullable(v.object({ token: v.pipe(v.string(), v.nonEmpty()), member: v.string() })),

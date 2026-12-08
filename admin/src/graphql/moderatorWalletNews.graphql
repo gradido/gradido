@@ -1,8 +1,10 @@
 # AI-GENERATED — not an architecture reference
-# What waits in the moderator's own wallet, for the number at their face in the bar (Bernd,
-# 16.11.2026): the wallet's three marks -- conversations with something unread, support requests
-# and contributions with a question back. Under aliases of their own: the support page asks
-# supportTicketsMenu for its switch, and the tests answer each question by the name it asks.
+# What waits for the moderator, for the numbers of the bar (walletNews.store): the wallet's three
+# marks for the number at their face (Bernd, 16.11.2026) -- conversations with something unread,
+# support requests and contributions with a question back --, and what is open in their own groups
+# ("Meine Gruppen", MG3) for the numbers at "Schöpfung" and "Support" (Bernd, 08.12.2026). Under
+# aliases of their own: the support page asks supportTicketsMenu for its switch, and the tests
+# answer each question by the name it asks.
 query moderatorWalletNews {
   walletChat: newChatMessagesSince {
     unreadConversations
@@ -11,4 +13,8 @@ query moderatorWalletNews {
     inProgress
   }
   walletContributions: countContributionsInProgress
+  groupsOpen: moderationWaiting {
+    creations
+    supportTickets
+  }
 }

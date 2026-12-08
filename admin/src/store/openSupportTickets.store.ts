@@ -12,6 +12,24 @@ const NO_RIGHT = '401 Unauthorized'
 // the question last asked: the answer to an earlier one, coming later, does not set the badges
 let lastAsked = 0
 
+/** A question whose answer is to set the badges goes out: the mark to set them with. */
+export const askingOpenSupportTickets = () => ++lastAsked
+
+/**
+ * A question that only follows the pages' goes out (the bar's beat, walletNews.store): the mark to
+ * set the badges with, taking none. Its answer sets them where no question went out after it, and
+ * it sets aside none whose answer a page waits for -- nor a refusal (K6) that would take the
+ * support away.
+ */
+export const followingOpenSupportTickets = () => lastAsked
+
+/** Sets the badges to the count answered, where no later question went out after it was asked. */
+export const answerOpenSupportTickets = (asked: number, count: number) => {
+  if (asked === lastAsked) {
+    setOpenSupportTickets(count)
+  }
+}
+
 /**
  * Asks for the two halves of the open support tab (K3) and sets the badges in the bar to their sum
  * (adminStore.openSupportTickets) -- where no later question was asked in the meantime: a slow
@@ -31,7 +49,7 @@ let lastAsked = 0
  * after a reload, until the next coming in reads it anew. Any other failure takes nothing away.
  */
 export const askOpenSupportTickets = async () => {
-  const asked = ++lastAsked
+  const asked = askingOpenSupportTickets()
   const answer = await graphqlRequest(adminCountOpenSupportTickets)
   if (!answer.success) {
     // only the question last asked decides, as for the count: an earlier refusal that arrives
@@ -43,8 +61,6 @@ export const askOpenSupportTickets = async () => {
     return null
   }
   const halves = v.parse(openSupportTicketsSchema, answer.value).adminCountOpenSupportTickets
-  if (asked === lastAsked) {
-    setOpenSupportTickets(halves.forModeration + halves.forMember)
-  }
+  answerOpenSupportTickets(asked, halves.forModeration + halves.forMember)
   return halves
 }

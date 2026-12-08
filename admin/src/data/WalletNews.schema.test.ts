@@ -35,27 +35,45 @@ describe('moderatorWalletNews and its reader', () => {
     expect(asked).toEqual(read)
   })
 
-  // supportTicketsMenu and countContributionsInProgress answer null where the server could not
-  // count: the reader takes that, or the number at the face would stop for good
-  it('read an answer whose support and contributions the server could not count', () => {
+  // supportTicketsMenu, countContributionsInProgress and moderationWaiting answer null where the
+  // server could not count: the reader takes that, or the numbers of the bar would stop for good
+  it('read an answer whose support, contributions and groups the server could not count', () => {
     const answer = {
       walletChat: { unreadConversations: 1 },
       walletSupport: null,
       walletContributions: null,
+      groupsOpen: null,
     }
     expect(v.parse(walletNewsSchema, answer)).toEqual(answer)
   })
 
-  it('ask the three marks of the wallet, under aliases of their own', () => {
+  // a number moderationWaiting does not count for the moderator -- the support without the tick
+  it('read an answer with a number of the groups that is not theirs to count', () => {
+    const answer = {
+      walletChat: { unreadConversations: 0 },
+      walletSupport: { inProgress: 0 },
+      walletContributions: 0,
+      groupsOpen: { creations: 2, supportTickets: null },
+    }
+    expect(v.parse(walletNewsSchema, answer)).toEqual(answer)
+  })
+
+  it("ask the wallet's three marks and the groups' numbers, under aliases of their own", () => {
     expect(
       operation.selectionSet.selections.map((selection) =>
         selection.kind === Kind.FIELD ? selection.name.value : '',
       ),
-    ).toEqual(['newChatMessagesSince', 'supportTicketsMenu', 'countContributionsInProgress'])
+    ).toEqual([
+      'newChatMessagesSince',
+      'supportTicketsMenu',
+      'countContributionsInProgress',
+      'moderationWaiting',
+    ])
     expect(asked.map(({ key }) => key)).toEqual([
       'walletChat',
       'walletSupport',
       'walletContributions',
+      'groupsOpen',
     ])
   })
 })

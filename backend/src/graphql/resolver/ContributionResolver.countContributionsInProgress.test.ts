@@ -68,8 +68,9 @@ const chatBeat = gql`
     countContributionsInProgress
   }
 `
-// the admin's question for the number at the moderator's face, as the admin sends it: the
-// document itself, with its aliases, through the server's own rules
+// the admin's question for the numbers of its bar -- at the moderator's face, and at "Schöpfung"
+// and "Support" (moderationWaiting) --, as the admin sends it: the document itself, with its
+// aliases, through the server's own rules
 const moderatorWalletNews = gql(
   readFileSync(
     join(
@@ -185,7 +186,7 @@ describe('countContributionsInProgress', () => {
     }
   })
 
-  it("answers a moderator the admin's question for the number at their face", async () => {
+  it("answers a moderator the admin's question for the numbers of its bar", async () => {
     // peter is the one administrator of the seeds
     await contribution(peter.id, ContributionStatus.IN_PROGRESS)
     await loginAs('peter@lustig.de')
@@ -196,6 +197,9 @@ describe('countContributionsInProgress', () => {
       walletChat: { unreadConversations: 0 },
       walletSupport: { inProgress: 0 },
       walletContributions: 1,
+      // his own contribution with a question back is open in "Meine Gruppen" too: an
+      // administrator who chose nothing counts every group, the one without a group with them
+      groupsOpen: { creations: 1, supportTickets: 0 },
     })
   })
 })

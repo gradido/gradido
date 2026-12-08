@@ -28,16 +28,25 @@ export const tokenFor = (gradidoID: string) =>
 
 /**
  * The questions the bar asks on every page of the Mithril admin, in the background and every
- * fifteen seconds: what waits in the moderator's own wallet (walletNews.store). A test that names
- * the questions of its page leaves these out.
+ * fifteen seconds: what waits in the moderator's own wallet, and what is open in their groups
+ * (walletNews.store). A test that names the questions of its page leaves these out.
  */
-export const WALLET_NEWS_FIELDS = ['walletChat', 'walletSupport', 'walletContributions']
+export const WALLET_NEWS_FIELDS = [
+  'walletChat',
+  'walletSupport',
+  'walletContributions',
+  'groupsOpen',
+]
 
-/** Nothing waits in the moderator's own wallet: the face carries no number. */
+/**
+ * Nothing waits in the moderator's own wallet: the face carries no number. What is open in their
+ * groups the server could not count, so the bar's numbers stay those its pages ask for.
+ */
 export const noWalletNews = (): Record<string, Answer> => ({
   walletChat: { unreadConversations: 0 },
   walletSupport: { inProgress: 0 },
   walletContributions: 0,
+  groupsOpen: null,
 })
 
 /**
