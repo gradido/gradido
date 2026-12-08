@@ -651,7 +651,10 @@ const barNumbers = (chat: number, creations: number) => ({
 type BarAnswer = ReturnType<typeof barNumbers> | Failure
 
 /** The bar's question answered by the token it carries, the rest by the fixture: what each carried. */
-const answerTheBarBy = async (page: Page, answer: (token: string) => BarAnswer) => {
+const answerTheBarBy = async (
+  page: Page,
+  answer: (token: string) => BarAnswer | Promise<BarAnswer>,
+) => {
   const asked: { token: string; renewSession: string | undefined }[] = []
   await page.route('**/graphql', async (route) => {
     const request = route.request()
@@ -662,7 +665,7 @@ const answerTheBarBy = async (page: Page, answer: (token: string) => BarAnswer) 
     const headers = request.headers()
     const token = (headers.authorization ?? '').replace(/^Bearer /, '')
     asked.push({ token, renewSession: headers['renew-session'] })
-    const answered = answer(token)
+    const answered = await answer(token)
     await route.fulfill({
       json:
         answered instanceof Failure
@@ -860,4 +863,42 @@ test('keeps nothing of an answer that comes after a sign-out in another window',
   await page.waitForTimeout(250)
   expect((await adminStorage(page))['gradido-admin']).toBeUndefined()
   expect(await appBadge(page)).toBe(0)
+})
+
+// coderabbit on #4369: the wallet signs in anew while the bar's question with the long-lived
+// sign-in is on its way, and that sign-in ends with it -- the bar goes on with the new session
+test('asks with a new session at once where the long-lived sign-in is refused while it comes in', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  await serveWallet(page)
+  await keepSignedIn(page)
+  const renewed = session.replace(/signature$/, 'renewed')
+  let holdLite = false
+  let release: ((answer: BarAnswer) => void) | undefined
+  const asked = await answerTheBarBy(page, (token) =>
+    token === LITE
+      ? holdLite
+        ? new Promise<BarAnswer>((resolve) => {
+            release = resolve
+          })
+        : barNumbers(1, 1)
+      : token === renewed
+        ? barNumbers(2, 2)
+        : new Failure(SESSION_ENDED),
+  )
+  await signIn(page, '/contribution-links')
+  await expect.poll(() => appBadge(page)).toBe(2)
+
+  holdLite = true
+  await page.clock.runFor(15000)
+  await expect.poll(() => release !== undefined).toBe(true)
+  await page.evaluate((token) => {
+    localStorage.setItem('auth-token', JSON.stringify({ token, at: Date.now() }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth-token' }))
+  }, renewed)
+  release?.(new Failure(SESSION_ENDED))
+  await expect.poll(() => appBadge(page)).toBe(4)
+  expect(asked.map(({ token }) => token)).toEqual([session, LITE, LITE, renewed])
 })

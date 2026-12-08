@@ -140,6 +140,12 @@ const ask = async () => {
       return
     }
     if (answer.error.messages.some((message) => SESSION_OVER.includes(message))) {
+      // a new session came in while the question was on its way (another window): the answer was
+      // the old sign-in's, and the new session is asked with at once
+      if (adminStore.token !== session) {
+        ask()
+        return
+      }
       end()
       return
     }
