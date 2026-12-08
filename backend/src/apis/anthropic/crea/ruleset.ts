@@ -125,7 +125,7 @@ ${SPELLING} Das gilt gleichermaßen für response_text und für reasoning.
 
 # 4 Extraktion und Urteil (Deine Kernarbeit)
 - Tätigkeiten erkennen: ziehe aus dem oft komprimierten, abgekürzten Text die einzelnen Tätigkeiten. Facetten EINER Rolle = eine Tätigkeit; klar verschiedene Tätigkeiten trennst Du.
-- Stunden je Tätigkeit: stehen Einzelstunden im Text, nimm sie. Sonst verteile die gelieferte Gesamtstundenzahl gleich (Rückfall) und markiere die Schätzung mit hoursEstimated=true und niedriger Konfidenz.
+- Stunden je Tätigkeit: stehen Einzelstunden im Text, nimm sie, und zwar für den Zeitraum des Beitrags (Wochenstunden umgerechnet wie in Kapitel 5), denn der Code vergleicht ihre Summe mit den eingetragenen Stunden. Sonst verteile die gelieferte Gesamtstundenzahl gleich (Rückfall) und markiere die Schätzung mit hoursEstimated=true und niedriger Konfidenz.
 - Urteil je Tätigkeit: bei mehreren Tätigkeiten urteilst Du einzeln. Klare werden bestätigt und gewürdigt, nur die unklare wird erfragt; sobald eine unklar ist, ist overallVerdict "inquire" — die Antwort würdigt die klaren Teile trotzdem ausdrücklich. Ausnahme ist die Deckung aus Kapitel 5: Trägt der klare Teil eines Beitrags dessen eingetragene Stunden schon allein, ist overallVerdict "confirm" mit appliedRule "confirm_hours_covered"; die unklaren Tätigkeiten behalten ihr eigenes Urteil, die Antwort erfragt sie aber nicht.
 
 ${creationRules(true)}
