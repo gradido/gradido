@@ -792,3 +792,40 @@ test('asks with the session again once a new one comes in from another window', 
   await expect.poll(() => appBadge(page)).toBe(4)
   expect(asked.map(({ token }) => token)).toEqual([session, LITE, renewed])
 })
+
+// A click after the session (Bernd, 08.12.2026): where the device keeps the moderator signed in,
+// it leads into the wallet, which goes on with that sign-in -- the session's token stays kept, as
+// that sign-in counts only while it names the member. Where it keeps nobody, the admin signs out.
+test('leads the next click after the session into the wallet, where the device keeps the moderator signed in', async ({
+  page,
+  graphql,
+}) => {
+  await serveWallet(page)
+  await keepSignedIn(page)
+  await signIn(page, '/contribution-links')
+  await expect(page.getByTestId('navbar-account')).toBeVisible()
+
+  graphql.answer({ listContributionLinks: new Failure(SESSION_ENDED) })
+  await page.reload()
+  await expect(page).toHaveURL(
+    new RegExp(`^http://0\\.0\\.0\\.0:\\d+/authenticate\\?token=${session}$`),
+  )
+  expect(JSON.parse((await adminStorage(page))['auth-token']).token).toBe(session)
+})
+
+test('signs out on the next click after the session, where the device keeps nobody signed in', async ({
+  page,
+  graphql,
+}) => {
+  await serveWallet(page)
+  await keepSignedIn(page, 'f3a1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a5b')
+  await signIn(page, '/contribution-links')
+  await expect(page.getByTestId('navbar-account')).toBeVisible()
+
+  graphql.answer({ listContributionLinks: new Failure(SESSION_ENDED) })
+  await page.reload()
+  await expect(page).toHaveURL(/^http:\/\/0\.0\.0\.0:\d+\/login$/)
+  const storage = await adminStorage(page)
+  expect(storage['auth-token']).toBeUndefined()
+  expect(storage['gradido-admin']).toBeUndefined()
+})

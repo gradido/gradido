@@ -6,6 +6,8 @@ import type { Result } from 'shared'
 import { CONFIG } from '@/config'
 import { adminStore, logout, setToken } from '@/store/admin.store'
 import { appOutdated } from '@/store/appOutdated.store'
+import { handOverAddress } from '@/utils/authToken'
+import { readLiteToken } from '@/utils/liteToken'
 import { redirectTo } from '@/utils/redirect'
 
 /** The server answered with errors, or did not answer at all (`messages` then holds why). */
@@ -21,6 +23,23 @@ type Answer<T> = { data?: T; errors?: { message: string; extensions?: { code?: u
 
 // The certificate of the session was revoked, or it ran out: the session is over, in both apps.
 export const REVOKED = '403.13 - Client certificate revoked'
+
+/**
+ * The moderator's own request found the session over. Where the device keeps them signed in
+ * ("Angemeldet bleiben", utils/liteToken), it leads into the wallet, which goes on with that
+ * sign-in (Bernd, 08.12.2026) -- and the session's token stays kept: that sign-in counts only
+ * while auth-token names the member, so a sign-out here would end it on the whole device. Back
+ * into the admin the wallet asks for the password, as for anything beyond that sign-in.
+ * Otherwise the admin signs out, and the wallet asks for the sign-in.
+ */
+const sessionOver = () => {
+  if (readLiteToken(adminStore.moderator?.gradidoID)) {
+    redirectTo(handOverAddress(CONFIG.WALLET_AUTH_URL, adminStore.token))
+    return
+  }
+  logout()
+  redirectTo(CONFIG.WALLET_LOGIN_URL)
+}
 
 /**
  * Sends `document` to the backend, as the moderator signed in. A token the server renews in the
@@ -71,8 +90,7 @@ export const graphqlRequest = async <T>(
     // in the background the moderator did nothing: neither the session's end nor its renewal is
     // this answer's
     if (!background && answer.errors?.[0]?.message === REVOKED) {
-      logout()
-      redirectTo(CONFIG.WALLET_LOGIN_URL)
+      sessionOver()
     } else if (!background && token) {
       setToken(token)
     }
