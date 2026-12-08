@@ -866,6 +866,7 @@
         "typeError": "Alıcı bir e-posta, kullanıcı adı veya Gradido ID olmalı."
       },
       "is-not": "Gradidoları kendine gönderemezsin",
+      "maxLength": "{fieldName} alanına en fazla {max} karakter girilebilir",
       "memo": {
         "max": "Mesaj en fazla {max} karakter olmalı.",
         "min": "Mesaj en az {min} karakter olmalı.",

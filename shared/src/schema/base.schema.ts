@@ -11,15 +11,24 @@ export const uuidv4Schema = v.pipe(
 export type Uuidv4Input = v.InferInput<typeof uuidv4Schema>
 export type Uuidv4 = v.InferOutput<typeof uuidv4Schema>
 
-// With a message of its own: valibot's default quotes the address it refuses, and a message
-// ends up in the error log.
-export const emailSchema = v.pipe(
-  v.string(),
-  v.trim(),
-  v.toLowerCase(),
-  v.rfcEmail('Invalid email'),
-)
+/**
+ * An e-mail address, trimmed and in lower case; a form passes its own sentences. Never valibot's
+ * default: it quotes the address it refuses, and a message ends up in the error log.
+ */
+export function emailSchemaWithMessages(messages: { required?: string; invalid?: string } = {}) {
+  return v.pipe(
+    v.string(),
+    v.trim(),
+    v.toLowerCase(),
+    v.nonEmpty(messages.required ?? 'The email is required'),
+    v.rfcEmail(messages.invalid ?? 'Invalid email'),
+  )
+}
+export const emailSchema = emailSchemaWithMessages()
 export type Email = v.InferOutput<typeof emailSchema>
+
+/** A decimal number as text, as the server sends an amount to lose no digit on the way. */
+export const decimalStringSchema = v.pipe(v.string(), v.decimal())
 // at most 255 bytes: communities.url is a varchar(255), and the native AuthContext (shared-native)
 // keeps issuer and audience in buffers of that size
 export const urlSchema = v.pipe(

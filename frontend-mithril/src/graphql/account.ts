@@ -67,12 +67,6 @@ export const revokeEmailChange = gql`
   }
 `
 
-export const projectBrandingBanner = gql`
-  query ($project: String!) {
-    projectBrandingBanner(alias: $project)
-  }
-`
-
 export const authenticateHumhubAutoLogin = gql`
   mutation ($project: String!) {
     authenticateHumhubAutoLogin(project: $project)

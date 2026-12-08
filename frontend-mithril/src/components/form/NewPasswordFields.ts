@@ -30,10 +30,10 @@ export class NewPasswordFields implements m.ClassComponent {
         '.row.mb-2',
         m(
           '.col',
-          m(PasswordField<typeof newPasswordSchema>, {
+          m(PasswordField<ReturnType<typeof newPasswordSchema>>, {
             label: t('form.password'),
             name: 'newPassword',
-            schema: newPasswordSchema,
+            schema: newPasswordSchema(),
             autocomplete: 'new-password',
             oninput: (typed) => {
               this.#typed = typed

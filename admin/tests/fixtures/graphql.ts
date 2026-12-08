@@ -94,6 +94,42 @@ const schemaObjections = async (
     .map(({ path, message }) => `${path ? path.join('.') : 'variables'}: ${message}`)
 }
 
+/**
+ * The backend's REST routes the Mithril wallet asks (shared/src/api), each answered from the
+ * answer of the GraphQL field the old wallet asks for the same: one answer serves both wallets.
+ * Recorded under `field`, with the variables the GraphQL field would have had. `null` from `body`
+ * is a 404.
+ */
+const REST_ROUTES: {
+  path: RegExp
+  field: string
+  answeredBy: string
+  variables: (match: RegExpMatchArray) => Variables
+  body: (value: unknown) => unknown
+}[] = [
+  {
+    path: /\/api\/balance$/,
+    field: 'balance',
+    answeredBy: 'balance',
+    variables: () => ({}),
+    body: (value) => ({ balance: (value as { balance: string }).balance }),
+  },
+  {
+    path: /\/api\/gdt-balance$/,
+    field: 'gdtBalance',
+    answeredBy: 'balance',
+    variables: () => ({}),
+    body: (value) => ({ balanceGDT: (value as { balanceGDT: number | null }).balanceGDT }),
+  },
+  {
+    path: /\/api\/project-branding-banner\/([^/]+)$/,
+    field: 'projectBrandingBanner',
+    answeredBy: 'projectBrandingBanner',
+    variables: (match) => ({ project: decodeURIComponent(match[1]) }),
+    body: (value) => (value === null ? null : { logoUrl: value }),
+  },
+]
+
 /** What the app asked for: one entry per root field, in the order sent. */
 export type SentRequest = { field: string; variables: Variables }
 
@@ -153,6 +189,33 @@ const mockGraphql = async (page: Page) => {
       })
     }
   })
+
+  await page.route(
+    (url) => REST_ROUTES.some(({ path }) => path.test(url.pathname)),
+    async (route) => {
+      const { pathname } = new URL(route.request().url())
+      const rest = REST_ROUTES.find(({ path }) => path.test(pathname))
+      const match = rest && pathname.match(rest.path)
+      if (!rest || !match) {
+        return route.fallback()
+      }
+      const variables = rest.variables(match)
+      sent.push({ field: rest.field, variables })
+      if (!(rest.answeredBy in answers)) {
+        unanswered.push(rest.field)
+        return route.fulfill({ status: 500, body: `not mocked: ${rest.answeredBy}` })
+      }
+      const answer = answers[rest.answeredBy]
+      const value = typeof answer === 'function' ? await answer(variables) : answer
+      if (value instanceof Failure) {
+        return route.fulfill({ status: 500, body: value.message })
+      }
+      const body = rest.body(value)
+      return body === null
+        ? route.fulfill({ status: 404, body: 'Not Found' })
+        : route.fulfill({ json: body })
+    },
+  )
 
   return {
     /** Sets the answers for the root fields named, on top of those set before. */

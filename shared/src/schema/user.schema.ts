@@ -40,15 +40,38 @@ export const RESERVED_ALIAS = [
   'unknown',
 ]
 
-// At least 8 characters, with a lower and an upper case letter, a digit and one other character,
-// and no whitespace. The same rules as the wallet's password field (validation-rules.js).
-export const passwordSchema = v.pipe(
-  v.string(),
-  v.regex(
-    /^(?=.*[a-z])(?=.*[A-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9 \t\n\r])[^ \t\n\r]{8,}$/,
-    'Please enter a valid password with at least 8 characters, upper and lower case letters, at least one number and one special character, and no spaces!',
-  ),
-)
+export const PASSWORD_MIN_CHARS = 8
+const PASSWORD_MESSAGE =
+  'Please enter a valid password with at least 8 characters, upper and lower case letters, at least one number and one special character, and no spaces!'
+
+/**
+ * At least 8 characters, with a lower and an upper case letter, a digit and one other character,
+ * and no whitespace. Each rule says what it misses in the sentence it is given; the server's one
+ * sentence names them all.
+ */
+export function passwordSchemaWithMessages(
+  messages: {
+    lowercase?: string
+    uppercase?: string
+    digit?: string
+    minimum?: string
+    specialCharacter?: string
+    noWhitespace?: string
+  } = {},
+) {
+  // `^.*` as the one regex the rules were before: a letter, a digit or another character counts
+  // only before the first line separator (U+2028, U+2029), which `.` does not pass
+  return v.pipe(
+    v.string(),
+    v.regex(/^.*[a-z]/, messages.lowercase ?? PASSWORD_MESSAGE),
+    v.regex(/^.*[A-Z]/, messages.uppercase ?? PASSWORD_MESSAGE),
+    v.regex(/^.*[0-9]/, messages.digit ?? PASSWORD_MESSAGE),
+    v.minLength(PASSWORD_MIN_CHARS, messages.minimum ?? PASSWORD_MESSAGE),
+    v.regex(/^.*[^a-zA-Z0-9 \t\n\r]/, messages.specialCharacter ?? PASSWORD_MESSAGE),
+    v.regex(/^[^ \t\n\r]*$/, messages.noWhitespace ?? PASSWORD_MESSAGE),
+  )
+}
+export const passwordSchema = passwordSchemaWithMessages()
 
 export const aliasSchema = v.pipe(
   v.string(),
@@ -69,20 +92,38 @@ export const guarantorCodeSchema = v.pipe(v.string(), v.regex(GUARANTOR_CODE_SHA
 
 // TODO: use this schemas in backend, think about case which currently not fullfil the regex
 // (some user start there name with : )
-export const firstNameSchema = v.pipe(
-  v.string(),
-  v.minLength(3, 'First name is too short'),
-  v.maxLength(255, 'First name is too long'),
-)
+export const FIRST_NAME_MIN_CHARS = 3
+export const LAST_NAME_MIN_CHARS = 2
+export const NAME_MAX_CHARS = 255
+
+/** A first name; a form passes its own sentences. */
+export function firstNameSchemaWithMessages(
+  messages: { required?: string; tooShort?: string; tooLong?: string } = {},
+) {
+  return v.pipe(
+    v.string(),
+    v.nonEmpty(messages.required ?? 'First name is required'),
+    v.minLength(FIRST_NAME_MIN_CHARS, messages.tooShort ?? 'First name is too short'),
+    v.maxLength(NAME_MAX_CHARS, messages.tooLong ?? 'First name is too long'),
+  )
+}
+export const firstNameSchema = firstNameSchemaWithMessages()
 // Off for now: VALID_NAME_REGEX would refuse about one in eight of today's names. Whether and
 // how names are restricted is an open question of its own.
 // v.regex(VALID_NAME_REGEX)
 
-export const lastNameSchema = v.pipe(
-  v.string(),
-  v.minLength(2, 'Last name is too short'),
-  v.maxLength(255, 'Last name is too long'),
-)
+/** A last name; a form passes its own sentences. */
+export function lastNameSchemaWithMessages(
+  messages: { required?: string; tooShort?: string; tooLong?: string } = {},
+) {
+  return v.pipe(
+    v.string(),
+    v.nonEmpty(messages.required ?? 'Last name is required'),
+    v.minLength(LAST_NAME_MIN_CHARS, messages.tooShort ?? 'Last name is too short'),
+    v.maxLength(NAME_MAX_CHARS, messages.tooLong ?? 'Last name is too long'),
+  )
+}
+export const lastNameSchema = lastNameSchemaWithMessages()
 // Off for now, see firstNameSchema.
 // .regex(VALID_NAME_REGEX)
 

@@ -36,11 +36,11 @@ export const ROLE_DLT_CONNECTOR = new Role(RoleNames.DLT_CONNECTOR, DLT_CONNECTO
 // The two moderator kinds with the tick "may handle support requests" (Support-Anfragen K6,
 // SUA-025): the support's right on top of what they hold anyway. Only roleOfHolder hands them out.
 const ROLE_MODERATOR_SUPPORT = new Role(RoleNames.MODERATOR, [
-  ...ROLE_MODERATOR.rights,
+  ...ROLE_MODERATOR.rightsSet.values(),
   RIGHTS.MANAGE_SUPPORT_TICKETS,
 ])
 const ROLE_MODERATOR_AI_SUPPORT = new Role(RoleNames.MODERATOR_AI, [
-  ...ROLE_MODERATOR_AI.rights,
+  ...ROLE_MODERATOR_AI.rightsSet.values(),
   RIGHTS.MANAGE_SUPPORT_TICKETS,
 ])
 

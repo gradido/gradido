@@ -866,6 +866,7 @@
         "typeError": "Der Empfänger muss eine E-Mail, ein Nutzername oder eine Gradido-Adresse sein."
       },
       "is-not": "Du kannst Dir selbst keine Gradidos überweisen!",
+      "maxLength": "{fieldName} darf höchstens {max} Zeichen lang sein",
       "memo": {
         "max": "Die Nachricht sollte höchstens {max} Zeichen lang sein.",
         "min": "Die Nachricht sollte mindestens {min} Zeichen lang sein.",

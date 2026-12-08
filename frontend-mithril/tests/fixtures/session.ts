@@ -41,7 +41,7 @@ export async function signIn(
  * asked on the way there is kept for the fixture to report.
  */
 // what the Mithril wallet's frame asks over the pages for members (BalanceCards)
-const FRAME_ASKS = ['balance', 'communityStatistics']
+const FRAME_ASKS = ['balance', 'gdtBalance', 'communityStatistics']
 
 export async function landAt(
   page: Page,

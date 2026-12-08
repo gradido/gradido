@@ -16,26 +16,24 @@ import {
   THANK_YOU_PICTURE_GROUND,
   THANK_YOU_PICTURE_LARGE,
   THANK_YOU_PICTURE_SMALL,
-  thankYouPictureAddress,
 } from './thankYouPicture'
 
 // The photo of a thank-you greeting is described in three places that do not know of each other:
 // the wallet makes it (this folder), the server takes and serves it (`shared`, `backend`), and
 // the stylesheets of the places that show it give its room a colour. The wallet takes the
-// server's bounds from `shared`; its own targets below them, and the backend, it does not.
+// server's bounds, the path of the picture and the form of a code from `shared`; its own targets
+// below the bounds, and the stylesheets, it does not.
 //
 // What drift costs:
 // - a rendition made larger than the server takes is a greeting that cannot be made, or -- for
 //   the large one -- a card that silently shows the small rendition;
-// - an address the server does not serve is a card without its picture;
 // - a ground that is not the colour of the place shows as an edge around a photo that was fitted
 //   in whole: the margin is part of the picture, and it has to vanish into the place.
 //
-// ⚠️ The backend's files are read as text, not imported: they reach for the database. And `fileURLToPath`, not `new URL(...)`: jsdom brings
-// its own `URL` class, and node turns an instance of it away as coming from another realm.
+// ⚠️ `fileURLToPath`, not `new URL(...)`: jsdom brings its own `URL` class, and node turns an
+// instance of it away as coming from another realm.
 const here = dirname(fileURLToPath(import.meta.url))
 const read = (...path) => readFileSync(join(here, ...path), 'utf8')
-const repo = (...path) => read('..', '..', '..', ...path)
 
 describe('the two renditions against what the server takes', () => {
   it('aims the small one below the bound of a chat picture', () => {
@@ -57,34 +55,6 @@ describe('the two renditions against what the server takes', () => {
   it('makes the large one fit into one request as base64', () => {
     const asBase64 = Math.ceil(THANK_YOU_PICTURE_LARGE_MAX_BYTES / 3) * 4
     expect(asBase64).toBeLessThan(100 * 1024)
-  })
-})
-
-describe('the address of the picture on both sides', () => {
-  const CODE = 'a3f9c2d41b7e19981fa0c4e2'
-
-  it('is the path the server serves, and the code after it', () => {
-    const [, path] =
-      repo('backend', 'src', 'server', 'routes', 'thankYouGreetingPicture.ts').match(
-        /^export const THANK_YOU_GREETING_PICTURE_PATH = '([^']+)'$/m,
-      ) ?? []
-
-    expect(path).toBeDefined()
-    expect(new URL(thankYouPictureAddress(CODE)).pathname).toBe(`${path}/${CODE}`)
-  })
-
-  it('takes the form of a code the server takes', () => {
-    const [, form] =
-      repo('core', 'src', 'logic', 'ThankYouGreetingPictureAccess.logic.ts').match(
-        /typeof text === 'string' && (\/\^.+\$\/i?)\.test\(text\)/,
-      ) ?? []
-    const [, ours] =
-      read('thankYouPicture.js').match(
-        /typeof code !== 'string' \|\| !(\/\^.+\$\/i?)\.test\(code\)/,
-      ) ?? []
-
-    expect(form).toBeDefined()
-    expect(ours).toBe(form)
   })
 })
 

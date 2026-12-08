@@ -14,7 +14,12 @@ import { toastError } from '@/components/ui/Toasts'
 import { createUserSchema } from '@/data/Account.schema'
 import { authWay } from '@/data/AuthWayAttrs'
 import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
-import { emailFieldSchema, nameFieldSchema, newPasswordSchema } from '@/data/Form.schema'
+import {
+  emailFieldSchema,
+  firstNameFieldSchema,
+  lastNameFieldSchema,
+  newPasswordSchema,
+} from '@/data/Form.schema'
 import { guarantorCodeState } from '@/data/Guarantor.logic'
 import { createUser } from '@/graphql/account'
 import { request } from '@/graphql/client'
@@ -65,11 +70,11 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
       m('p.alert.gradido-border-radius', { role, 'data-test': test }, text)
     // built anew with every draw: the sentences name the field in the language shown
     const schema = v.object({
-      firstname: nameFieldSchema(t('form.firstname'), 3),
-      lastname: nameFieldSchema(t('form.lastname'), 2),
-      email: emailFieldSchema(t('form.email')),
+      firstname: firstNameFieldSchema(),
+      lastname: lastNameFieldSchema(),
+      email: emailFieldSchema(),
       // asked for only where a member vouches
-      newPassword: v.optional(newPasswordSchema),
+      newPassword: v.optional(newPasswordSchema()),
     })
     return m(
       '#registerform',
@@ -145,7 +150,7 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
               }),
             ),
           ),
-          m('.row', m('.col', emailField(schema.entries.email))),
+          m('.row', m('.col', emailField())),
           vouched
             ? [
                 m(NewPasswordFields),
