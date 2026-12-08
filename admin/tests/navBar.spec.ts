@@ -628,3 +628,167 @@ test('takes the number off the icon when the moderator signs out in another wind
   })
   await expect.poll(() => appBadge(page)).toBe(0)
 })
+
+/**
+ * After the session (Bernd, 08.12.2026): where the device keeps the moderator signed in
+ * ("Angemeldet bleiben"), the bar goes on with that sign-in, for its numbers only, so that the icon
+ * tells of what arrives also after the hour. Each question keeps that sign-in's clock where it was
+ * (`renew-session: false`); the page stays as it is, and the session's token stays kept.
+ */
+const LITE = 'lite-token-of-this-device'
+const SESSION_ENDED = '403.13 - Client certificate revoked'
+const keepSignedIn = (page: Page, member = moderator.gradidoID) =>
+  page.addInitScript(
+    ([key, value]) => localStorage.setItem(key, value),
+    ['gradido-lite-token', JSON.stringify({ token: LITE, member })],
+  )
+const barNumbers = (chat: number, creations: number) => ({
+  walletChat: { unreadConversations: chat },
+  walletSupport: { inProgress: 0 },
+  walletContributions: 0,
+  groupsOpen: { creations, supportTickets: 0 },
+})
+type BarAnswer = ReturnType<typeof barNumbers> | Failure
+
+/** The bar's question answered by the token it carries, the rest by the fixture: what each carried. */
+const answerTheBarBy = async (page: Page, answer: (token: string) => BarAnswer) => {
+  const asked: { token: string; renewSession: string | undefined }[] = []
+  await page.route('**/graphql', async (route) => {
+    const request = route.request()
+    if (!request.postDataJSON().query.includes('moderatorWalletNews')) {
+      await route.fallback()
+      return
+    }
+    const headers = request.headers()
+    const token = (headers.authorization ?? '').replace(/^Bearer /, '')
+    asked.push({ token, renewSession: headers['renew-session'] })
+    const answered = answer(token)
+    await route.fulfill({
+      json:
+        answered instanceof Failure
+          ? { data: null, errors: [{ message: answered.message, path: ['walletChat'] }] }
+          : { data: answered },
+    })
+  })
+  return asked
+}
+const session = tokenFor(moderator.gradidoID)
+
+test('goes on with the long-lived sign-in after the session, also out of sight', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  await serveWallet(page)
+  await keepSignedIn(page)
+  let sessionOver = false
+  let lite = barNumbers(2, 3)
+  const asked = await answerTheBarBy(page, (token) =>
+    token === session
+      ? sessionOver
+        ? new Failure(SESSION_ENDED)
+        : barNumbers(1, 2)
+      : token === LITE
+        ? lite
+        : new Failure('401 Unauthorized'),
+  )
+  await signIn(page, '/contribution-links')
+  await expect.poll(() => appBadge(page)).toBe(3)
+
+  // the session ends at the server: asked again at once, with the long-lived sign-in
+  sessionOver = true
+  await page.clock.runFor(15000)
+  await expect.poll(() => appBadge(page)).toBe(5)
+  await expect(news(page)).toHaveText('2')
+  await expect(creationNumber(page)).toHaveText('3')
+  expect(asked.map(({ token }) => token)).toEqual([session, session, LITE])
+
+  // from then on with that one alone, once a minute out of sight
+  await setHidden(page, true)
+  lite = barNumbers(4, 3)
+  await page.clock.runFor(60000)
+  await expect.poll(() => appBadge(page)).toBe(7)
+  expect(asked.map(({ token }) => token)).toEqual([session, session, LITE, LITE])
+  expect(asked.every(({ renewSession }) => renewSession === 'false')).toBe(true)
+  await expect(page).toHaveURL(/\/admin\/contribution-links$/)
+  expect(JSON.parse((await adminStorage(page))['auth-token']).token).toBe(session)
+})
+
+test('takes the number off the icon once the long-lived sign-in ends too, and stops', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  await serveWallet(page)
+  await keepSignedIn(page)
+  let liteOver = false
+  const asked = await answerTheBarBy(page, (token) =>
+    token === LITE && !liteOver ? barNumbers(1, 1) : new Failure(SESSION_ENDED),
+  )
+  await signIn(page, '/contribution-links')
+  await expect.poll(() => appBadge(page)).toBe(2)
+
+  liteOver = true
+  await page.clock.runFor(15000)
+  await expect.poll(() => appBadge(page)).toBe(0)
+  for (let step = 0; step < 3; step++) {
+    await page.clock.runFor(15000)
+    await page.waitForTimeout(250)
+  }
+  // nor does coming back into sight ask, nor a redraw put the number back
+  await setHidden(page, true)
+  await setHidden(page, false)
+  await page.getByTestId('navbar-account').getByRole('button').click()
+  await page.waitForTimeout(250)
+  expect(await appBadge(page)).toBe(0)
+  expect(asked.map(({ token }) => token)).toEqual([session, LITE, LITE])
+  await expect(page).toHaveURL(/\/admin\/contribution-links$/)
+})
+
+test('takes no long-lived sign-in of another member', async ({ page }) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  await serveWallet(page)
+  await keepSignedIn(page, 'f3a1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a5b')
+  let sessionOver = false
+  const asked = await answerTheBarBy(page, (token) =>
+    token === session && !sessionOver ? barNumbers(1, 2) : new Failure(SESSION_ENDED),
+  )
+  await signIn(page, '/contribution-links')
+  await expect.poll(() => appBadge(page)).toBe(3)
+
+  sessionOver = true
+  await page.clock.runFor(15000)
+  await expect.poll(() => appBadge(page)).toBe(0)
+  await page.clock.runFor(15000)
+  await page.waitForTimeout(250)
+  expect(asked.map(({ token }) => token)).toEqual([session, session])
+})
+
+test('asks with the session again once a new one comes in from another window', async ({
+  page,
+}) => {
+  await page.clock.install()
+  await recordAppBadge(page)
+  await serveWallet(page)
+  await keepSignedIn(page)
+  const renewed = session.replace(/signature$/, 'renewed')
+  const asked = await answerTheBarBy(page, (token) =>
+    token === LITE
+      ? barNumbers(1, 1)
+      : token === renewed
+        ? barNumbers(2, 2)
+        : new Failure(SESSION_ENDED),
+  )
+  await signIn(page, '/contribution-links')
+  await expect.poll(() => appBadge(page)).toBe(2)
+
+  // the wallet signs in anew with the password, in another window of the origin
+  await page.evaluate((token) => {
+    localStorage.setItem('auth-token', JSON.stringify({ token, at: Date.now() }))
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth-token' }))
+  }, renewed)
+  await page.clock.runFor(15000)
+  await expect.poll(() => appBadge(page)).toBe(4)
+  expect(asked.map(({ token }) => token)).toEqual([session, LITE, renewed])
+})

@@ -26,17 +26,25 @@ export const REVOKED = '403.13 - Client certificate revoked'
  * Sends `document` to the backend, as the moderator signed in. A token the server renews in the
  * `token` header is kept. m.request redraws once the answer is handled.
  *
- * `background`: a question the moderator did not ask (the number at the face, walletNews.store).
+ * `background`: a question the moderator did not ask (the numbers of the bar, walletNews.store).
  * It keeps the session's clock where the moderator left it -- the renewed token is not taken, as
  * the wallet's beat does not take it (`renewSession: false`) -- and leaves an ended session to the
- * moderator's next own request, as before; nor does it redraw.
+ * moderator's next own request, as before; nor does it redraw. Nor does it count as a use of the
+ * wallet's long-lived sign-in (`renew-session: false`, backend isAuthorized): an admin left open
+ * would keep that one for good.
+ *
+ * `token`: the token to ask with in place of the moderator's session -- the wallet's long-lived
+ * sign-in, which the bar asks with once the session is over (walletNews.store).
  *
  * As Apollo did before: an answer with errors is a failure, whatever data it carries.
  */
 export const graphqlRequest = async <T>(
   document: DocumentNode,
   variables: Record<string, unknown> = {},
-  { background = false }: { background?: boolean } = {},
+  {
+    background = false,
+    token: askWith = adminStore.token,
+  }: { background?: boolean; token?: string | null } = {},
 ): Promise<Result<T, GraphqlRequestError>> => {
   try {
     const { answer, token } = await m.request({
@@ -45,8 +53,9 @@ export const graphqlRequest = async <T>(
       url: CONFIG.GRAPHQL_URI,
       body: { query: print(document), variables },
       headers: {
-        Authorization: adminStore.token ? `Bearer ${adminStore.token}` : '',
+        Authorization: askWith ? `Bearer ${askWith}` : '',
         clientTimezoneOffset: String(new Date().getTimezoneOffset()),
+        ...(background ? { 'renew-session': 'false' } : {}),
       },
       // with `extract` m.request leaves the status to us: GraphQL errors come with any of them
       extract: (xhr) => ({

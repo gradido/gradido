@@ -8,6 +8,7 @@ import { walletNewsSchema } from '@/data/WalletNews.schema'
 import { graphqlRequest, REVOKED } from '@/graphql/client'
 import { moderatorWalletNews } from '@/graphql/moderatorWalletNews.graphql'
 import { APP_BADGE_HIDDEN_INTERVAL_MS, appBadgeShown, showAppBadge } from '@/utils/appBadge'
+import { readLiteToken } from '@/utils/liteToken'
 import { adminStore } from './admin.store'
 import { answerOpenCreations, followingOpenCreations } from './openCreations.store'
 import { answerOpenSupportTickets, followingOpenSupportTickets } from './openSupportTickets.store'
@@ -27,11 +28,14 @@ import { answerOpenSupportTickets, followingOpenSupportTickets } from './openSup
  *
  * ⛔ The questions are the admin's, not the moderator's (`background`): they keep the session's
  * clock where the moderator left it, so a session without a click of their own still ends. Then
- * the answer is the ended session, and the beat stops -- the number leaves the icon, the numbers in
- * the bar keep their last state, and the moderator's next click finds the session's end, as before.
- * A sign-out in another window of the origin signs this admin out without leaving the page
- * (authToken.ts): with the token gone the numbers go at once, and the beat stops before it would
- * ask without one.
+ * the answer is the ended session, and the moderator's next click finds its end (graphql/client).
+ * Where the device keeps the moderator signed in ("Angemeldet bleiben", utils/liteToken) the bar
+ * goes on with that sign-in, for these numbers only, until a new session comes into auth-token
+ * (Bernd, 08.12.2026: the icon is to tell of what arrives also after the hour). Where it does not,
+ * or that sign-in ends too, the beat stops -- the number leaves the icon, the numbers in the bar
+ * keep their last state. A sign-out in another window of the origin signs this admin out without
+ * leaving the page (authToken.ts): with the token gone the numbers go at once, and the beat stops
+ * before it would ask without one.
  *
  * One state for the admin, here in the module and not in adminStore: that one is kept in
  * localStorage, and these numbers are the moderator's of this moment.
@@ -45,6 +49,9 @@ let timer: ReturnType<typeof setTimeout> | undefined
 let generation = 0
 // the start whose question is on its way, if any: never two of one start at once
 let asking: number | null = null
+// the session the server answered as over: the bar asks with the long-lived sign-in while
+// auth-token holds it, and with the next one that comes in -- a sign-in, another window's renewal
+let ended: string | null = null
 
 // what the server answers where the session is over: ended or revoked, and without a token or
 // for an account that is gone
@@ -96,7 +103,12 @@ const ask = async () => {
   if (!running || asking === generation || !(inSight() || appBadgeShown())) {
     return
   }
-  if (!adminStore.token) {
+  const session = adminStore.token
+  // after the session, the device's long-lived sign-in -- of this moderator, while auth-token
+  // still names them (readLiteToken): a sign-out takes both
+  const token =
+    session && session !== ended ? session : readLiteToken(adminStore.moderator?.gradidoID)
+  if (!token) {
     end()
     return
   }
@@ -106,7 +118,7 @@ const ask = async () => {
   // answer, and the answer -- which may hold no number -- overtakes none a page waits for
   const creationsAsked = followingOpenCreations()
   const supportAsked = followingOpenSupportTickets()
-  const answer = await graphqlRequest(moderatorWalletNews, {}, { background: true })
+  const answer = await graphqlRequest(moderatorWalletNews, {}, { background: true, token })
   if (asking === mine) {
     asking = null
   }
@@ -114,6 +126,12 @@ const ask = async () => {
     return
   }
   if (!answer.success) {
+    if (token === session && answer.error.messages.includes(REVOKED)) {
+      // the session is over: asked again at once, with the long-lived sign-in where there is one
+      ended = session
+      ask()
+      return
+    }
     if (answer.error.messages.some((message) => SESSION_OVER.includes(message))) {
       end()
       return
@@ -160,6 +178,7 @@ export const startWalletNews = () => {
 /** Stops it and forgets the number: the bar is gone, and with it the moderator it was for. */
 export const stopWalletNews = () => {
   generation += 1
+  ended = null
   clearTimeout(timer)
   document.removeEventListener('visibilitychange', onVisibility)
   news = NO_WALLET_NEWS

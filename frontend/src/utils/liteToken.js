@@ -8,8 +8,10 @@ import { readAuthToken, tokenSubject } from './authToken'
  * (usePasswordConfirmation).
  *
  * In a key of its own, `{ token, member }`, not in the wallet's blob and not in `auth-token`:
- * - not in `auth-token`, which the admin interface reads (utils/authToken.js): it never sees
- *   this token;
+ * - not in `auth-token`, which the admin interface takes its session from (utils/authToken.js):
+ *   it reads this token only once its own session is over, for the numbers on the app's icon and
+ *   to lead the moderator's next click back here (admin/src/utils/liteToken.ts), and signs
+ *   nobody in or out with it;
  * - not in the blob, which every window writes as a whole with each change: a window opened
  *   before the sign-in would write it away again. Read where it is needed, so that every window
  *   goes by what the device holds now.
@@ -18,7 +20,7 @@ import { readAuthToken, tokenSubject } from './authToken'
  * ⛔ And it counts only while the token kept for both apps (`auth-token`) names that member too,
  * run out or not -- as in the Mithril wallet (Session `#liteFor`). That token says who is signed
  * in on this device: the admin interface signs out by removing it, and signs another member in by
- * writing theirs, without knowing of this key. Without the check, the wallet's stored member and
+ * writing theirs, without touching this key. Without the check, the wallet's stored member and
  * this token would go on as the member signed out there, or in place of the member signed in
  * there -- also on the handover `/authenticate` with a token of that member that has run out.
  */
