@@ -20,7 +20,8 @@ function ungrouped(typed: string, locale: string) {
   // (no looking behind: Safari before 16.4 refuses the whole file for it)
   const text = typed.replace(/(\d)[\s'’](?=\d{3}(?!\d))/g, '$1')
   const signs: string[] = text.match(/[.,]/g) ?? []
-  const last = signs.at(-1)
+  // not `at(-1)`: the dlt-connector compiles shared for ES2021
+  const last: string | undefined = signs[signs.length - 1]
   const other = signs.find((sign) => sign !== last)
   if (last && other && signs.indexOf(last) === signs.length - 1) {
     const whole = text.slice(0, text.lastIndexOf(last))

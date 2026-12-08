@@ -32,7 +32,8 @@ const pagers = (new URLSearchParams(location.search).get('pagination') ?? '')
   .split(',')
   .map((pager) => pager.split('/').map(Number))
 
-const numberSchema = v.object({ amount: amountSchema(10000) })
+// built with every draw, as a page builds it: it reads the language shown
+const numberSchema = () => v.object({ amount: amountSchema(10000) })
 const amountType = new URLSearchParams(location.search).get('amount')
 let sentAmounts: number[] = []
 let colour = 'red'
@@ -80,27 +81,30 @@ const BLOCKS: Record<string, m.Component> = {
   },
   // `?amount=text`, as the wallet draws an amount, or `?amount=number`, the browser's own
   amount: {
-    view: () => [
-      m(
-        Form<typeof numberSchema>,
-        {
-          schema: numberSchema,
-          submitBusyButton: m(BusyButton, { class: 'btn-primary' }, 'Send'),
-          onsubmit: (values) => {
-            sentAmounts = [...sentAmounts, values.amount]
+    view: () => {
+      const schema = numberSchema()
+      return [
+        m(
+          Form<typeof schema>,
+          {
+            schema,
+            submitBusyButton: m(BusyButton, { class: 'btn-primary' }, 'Send'),
+            onsubmit: (values) => {
+              sentAmounts = [...sentAmounts, values.amount]
+            },
           },
-        },
-        m(Field, {
-          label: 'Amount',
-          name: 'amount',
-          type: amountType,
-          inputmode: 'decimal',
-          step: '0.01',
-          schema: numberSchema.entries.amount,
-        }),
-      ),
-      m('pre', { 'data-test': 'sent' }, JSON.stringify(sentAmounts)),
-    ],
+          m(Field, {
+            label: 'Amount',
+            name: 'amount',
+            type: amountType,
+            inputmode: 'decimal',
+            step: '0.01',
+            schema: schema.entries.amount,
+          }),
+        ),
+        m('pre', { 'data-test': 'sent' }, JSON.stringify(sentAmounts)),
+      ]
+    },
   },
   // a choice between two other buttons, to see where Tab goes
   select: {
