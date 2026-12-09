@@ -9,7 +9,7 @@ import { MemberAvatar } from '@/components/member/MemberAvatar'
 import { icon } from '@/components/ui/icon'
 import { authWay } from '@/data/AuthWayAttrs'
 import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
-import { session } from '@/data/Session'
+import { SessionStateType, session } from '@/data/Session'
 import { locale, t } from '@/i18n'
 import { projectBranding } from '@/store/Resource'
 import { theme } from '@/store/Theme'
@@ -90,7 +90,7 @@ export class AuthLayout implements m.ClassComponent {
     const { member } = session.state
     // The member alone is not enough: the device keeps them after a session ran out, and
     // the sign-in form would stand under their face.
-    const signedIn = session.isLoggedIn()
+    const signedIn = session.getSessionStateType() !== SessionStateType.None
     // dark mode has a light logo of its own
     const logo = theme.dark ? '/img/brand/gradido-logo-white.png' : '/img/brand/gradido-logo.png'
     // A guarantor code in a Gradido address (`/u/<name>?guarantor=`) names nobody by itself:

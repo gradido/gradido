@@ -6,7 +6,7 @@ import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { toastError } from '@/components/ui/Toasts'
 import { formatGddForView, formatGdtForView } from '@/components/ui/viewHelper'
 import { updateUserInfosSchema } from '@/data/Account.schema'
-import { session } from '@/data/Session'
+import { SessionStateType, session } from '@/data/Session'
 import { communityStatisticsSchema } from '@/data/Transaction.schema'
 import { hideAmount } from '@/graphql/account'
 import { request } from '@/graphql/client'
@@ -21,7 +21,7 @@ import people from '~icons/bi/people'
 type CardAttrs = {
   currency: 'GDD' | 'GDT'
   /** The account of the page open: full colour and the green edge; the other is dimmed. */
-  showStatus: boolean
+  active: boolean
   badgeShow: boolean
 }
 
@@ -39,21 +39,28 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
     }
   }
 
-  #amount(currency: 'GDD' | 'GDT', hidden: boolean) {
-    // GDT is none of the long-lived sign-in's business (backend LITE_RIGHTS): hidden as by the eye,
-    // also an amount asked for in the hour and kept (SessionLogoutTimeout redraws at its end)
-    const withheld = currency === 'GDT' && !session.isTokenValid()
-    if (hidden || withheld) {
+  #amountGDD(hidden: boolean) {
+    if (hidden) {
       return m('span.fw-bold.gradido-global-color-accent', t('asterisks'))
     }
-    if (currency === 'GDD' && balance.value) {
+    if (balance.value) {
       return m(
         'span.fw-bold.gradido-global-color-accent',
         formatGddForView(Number(balance.value.balance)),
       )
     }
-    // a sum whose refresh failed is no current one: the placeholder says so and asks again
-    if (currency === 'GDT' && gdtBalance.value && !gdtBalance.failed) {
+    return m(Placeholder, {
+      type: PlaceholderType.Line,
+      width: '8rem',
+      resource: balance,
+    })
+  }
+  #amountGdt(hidden: boolean) {
+    // GDT is none of the long-lived sign-in's business (backend LITE_RIGHTS): hidden as by the eye,
+    if (hidden || session.getSessionStateType() !== SessionStateType.Full) {
+      return m('span.fw-bold.gradido-global-color-accent', t('asterisks'))
+    }
+    if (gdtBalance.value) {
       return gdtBalance.value.balanceGDT === null
         ? m('span.text-muted', t('gdt.not-reachable'))
         : m(
@@ -64,11 +71,11 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
     return m(Placeholder, {
       type: PlaceholderType.Line,
       width: '8rem',
-      resource: currency === 'GDD' ? balance : gdtBalance,
+      resource: gdtBalance,
     })
   }
 
-  view({ attrs: { currency, showStatus, badgeShow } }: m.CVnode<CardAttrs>) {
+  view({ attrs: { currency, active, badgeShow } }: m.CVnode<CardAttrs>) {
     const field = currency === 'GDD' ? 'hideAmountGDD' : 'hideAmountGDT'
     const hidden = session.state.member?.[field] === true
     const amount = currency === 'GDD' ? balance : gdtBalance
@@ -80,7 +87,7 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
         badgeShow
           ? m(
               'span.badge.position-absolute.mt--2.px-3.zindex1',
-              { class: showStatus ? 'bg-gradido-gradient' : 'bg-gradido-muted' },
+              { class: active ? 'bg-gradido-gradient' : 'bg-gradido-muted' },
               // the currency's name is the same in every language
               currency,
             )
@@ -89,7 +96,7 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
       m(
         '.wallet-amount.bg-white.app-box-shadow.gradido-border-radius.gradido-global-border-current.p-4',
         {
-          class: showStatus ? 'gradido-global-border-color-accent' : 'border-light opacity-05',
+          class: active ? 'gradido-global-border-color-accent' : 'border-light opacity-05',
           'aria-busy': String(!amount.value && !amount.error),
         },
         m('.row', m('.col.h4', currency === 'GDD' ? t('gddKonto') : t('gdt.gdtKonto'))),
@@ -98,7 +105,7 @@ class AmountCard implements m.ClassComponent<CardAttrs> {
           m(
             '.col-9',
             icon(layers, { class: 'me-3 gradido-global-border-color-accent d-none d-lg-inline' }),
-            this.#amount(currency, hidden),
+            currency === 'GDD' ? this.#amountGDD(hidden) : this.#amountGdt(hidden),
           ),
           m(
             '.col-3.border-start.border-dark',
@@ -221,23 +228,23 @@ export class BalanceCards implements m.ClassComponent<{ section: string }> {
         m(
           '.col-lg-5.col-12',
           // the one account on the overview: as the open card, without a badge beside the tile
-          card({ currency: 'GDD', showStatus: true, badgeShow: false }, '/transactions'),
+          card({ currency: 'GDD', active: true, badgeShow: false }, '/transactions'),
         ),
         m('.col-lg-7.col-12', m('.h-100.d-flex.flex-column', m(CommunityMember))),
       )
     }
     const pair = {
       send: [
-        card({ currency: 'GDD', showStatus: true, badgeShow: false }),
-        card({ currency: 'GDT', showStatus: false, badgeShow: false }, '/gdt'),
+        card({ currency: 'GDD', active: true, badgeShow: false }),
+        card({ currency: 'GDT', active: false, badgeShow: false }, '/gdt'),
       ],
       transactions: [
-        card({ currency: 'GDD', showStatus: true, badgeShow: true }),
-        card({ currency: 'GDT', showStatus: false, badgeShow: true }, '/gdt'),
+        card({ currency: 'GDD', active: true, badgeShow: true }),
+        card({ currency: 'GDT', active: false, badgeShow: true }, '/gdt'),
       ],
       gdt: [
-        card({ currency: 'GDD', showStatus: false, badgeShow: true }, '/transactions'),
-        card({ currency: 'GDT', showStatus: true, badgeShow: true }),
+        card({ currency: 'GDD', active: false, badgeShow: true }, '/transactions'),
+        card({ currency: 'GDT', active: true, badgeShow: true }),
       ],
     }[section]
     return pair

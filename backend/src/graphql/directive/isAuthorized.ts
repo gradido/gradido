@@ -1,7 +1,6 @@
 import { dbFindLiteSession, dbTouchLiteSession, LiteSession, User } from 'database'
 import { AuthChecker } from 'type-graphql'
 
-import { INALIENABLE_RIGHTS } from '@/auth/INALIENABLE_RIGHTS'
 import { renew } from '@/auth/JWT'
 import {
   isLiteToken,
@@ -22,10 +21,15 @@ import { LogError } from '@/server/LogError'
 export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) => {
   context.role = ROLE_UNAUTHORIZED // unauthorized user
 
-  // is rights an inalienable right?
-  if (
-    (rights as RIGHTS[]).reduce((acc, right) => acc && INALIENABLE_RIGHTS.includes(right), true)
-  ) {
+  // are all rights an inalienable rights?
+  let allInalienable = true
+  for (const right of rights) {
+    if (!ROLE_UNAUTHORIZED.hasRight(right as RIGHTS)) {
+      allInalienable = false
+      break
+    }
+  }
+  if (allInalienable) {
     return true
   }
 

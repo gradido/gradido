@@ -18,7 +18,7 @@ localStorage.setItem(STATE_KEY, JSON.stringify({ member: member(BIBI), language:
 // the sign-out of a session that runs tells the server first
 const request = mock(async (): Promise<unknown> => ({ success: true, value: { logout: true } }))
 mock.module('@/graphql/client', () => ({ request }))
-const { AuthTokenStore, authTokenSchema, session } = await import('./Session')
+const { AuthToken, authTokenSchema, session } = await import('./Session')
 // after the stub: Mithril takes the browser's frame timer as it loads
 const { default: m } = await import('mithril')
 /** What the store holds for `token`: with the gradidoID read out of it. */
@@ -37,7 +37,7 @@ const tabWith = (token: string | null) => {
   if (token) {
     localStorage.setItem(AUTH_TOKEN_KEY, kept(token))
   }
-  return new AuthTokenStore()
+  return new AuthToken()
 }
 
 beforeEach(() => {
@@ -65,7 +65,7 @@ describe('the session', () => {
     session.set({ ...session.state, language: 'de' })
     await session.logout()
     expect(request).toHaveBeenCalledTimes(1)
-    expect(session.token).toBeUndefined()
+    expect(session.authToken).toBeUndefined()
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
     expect(JSON.parse(localStorage.getItem(STATE_KEY) ?? '')).toEqual({
       member: null,
@@ -92,7 +92,7 @@ describe('the session', () => {
       return { success: true, value: { logout: true } }
     })
     await session.logout()
-    expect(session.token).toBe(tokenOf(BOB))
+    expect(session.authToken).toBe(tokenOf(BOB))
     expect(session.state.member?.gradidoID).toBe(BOB)
     expect(location.assign).not.toHaveBeenCalled()
   })
@@ -149,7 +149,7 @@ describe('signInWithKeptToken', () => {
     }))
     expect(await session.signInWithKeptToken()).toBe(true)
     expect(session.state.member?.gradidoID).toBe(BOB)
-    expect(session.token).toBe(tokenOf(BOB))
+    expect(session.authToken).toBe(tokenOf(BOB))
   })
 
   it('signs in nobody, and asks nothing, without a token', async () => {
@@ -179,7 +179,7 @@ describe('loginFromAdmin', () => {
     session.updateToken(tokenOf(BOB))
     await session.loginFromAdmin({ token: 'no-dots' })
     expect(request).not.toHaveBeenCalled()
-    expect(session.token).toBeUndefined()
+    expect(session.authToken).toBeUndefined()
     expect(session.state.member).toBeNull()
     // loaded anew at the page asked for: one for members asks for the sign-in there
     expect(location.assign).toHaveBeenCalledWith('/overview')
@@ -190,7 +190,7 @@ describe('loginFromAdmin', () => {
     answering(BIBI, () => otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BOB))))
     await session.loginFromAdmin({})
     expect(session.state.member).toBeNull()
-    expect(session.token).toBe(tokenOf(BOB))
+    expect(session.authToken).toBe(tokenOf(BOB))
   })
 })
 
@@ -400,7 +400,7 @@ describe('the long-lived sign-in', () => {
   it('is kept for the member as ticked at the sign-in', async () => {
     signIn()
     request.mockResolvedValueOnce({ success: true, value: { startLiteSession: 'lite_new' } })
-    await session.keepSignedIn(true)
+    await session.updateLiteToken(true)
     expect(JSON.parse(localStorage.getItem(LITE_TOKEN_KEY) ?? '')).toEqual({
       token: 'lite_new',
       member: BIBI,
@@ -411,12 +411,12 @@ describe('the long-lived sign-in', () => {
   it('is let go where the box stays empty, or the server gives none', async () => {
     signIn()
     keepLite(BIBI)
-    await session.keepSignedIn(false)
+    await session.updateLiteToken(false)
     expect(request).not.toHaveBeenCalled()
     expect(localStorage.getItem(LITE_TOKEN_KEY)).toBeNull()
     keepLite(BIBI)
     request.mockResolvedValueOnce({ success: false, error: new Error('no') })
-    await session.keepSignedIn(true)
+    await session.updateLiteToken(true)
     expect(localStorage.getItem(LITE_TOKEN_KEY)).toBeNull()
   })
 

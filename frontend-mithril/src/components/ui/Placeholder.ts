@@ -40,7 +40,7 @@ export class Placeholder implements m.ClassComponent<Attrs> {
 
   view({ attrs }: m.Vnode<Attrs>) {
     const { resource } = attrs
-    if (resource.failed) {
+    if (resource.hasErrors() && !resource.isLoading()) {
       return m(
         'span.small.text-muted',
         { role: 'status' },

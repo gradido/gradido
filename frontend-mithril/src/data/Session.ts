@@ -1,15 +1,18 @@
 import { LITE_TOKEN_KEY } from '@frontend/utils/liteToken'
+import { nonEmptyStringSchema } from 'config-schema/schema'
 import m from 'mithril'
 import { Uuidv4, uuidv4Schema } from 'shared/browser'
 import * as v from 'valibot'
 import { isAdminShareOrigin } from '@/browser/admin'
-import { logoutSchema, startLiteSessionSchema, updateUserInfosSchema } from '@/data/Account.schema'
+import { toastError, toastErrorAfterReload, toastSuccess } from '@/components/ui/Toasts'
+import { logoutSchema, updateUserInfosSchema } from '@/data/Account.schema'
 import { Member, memberSchema, verifyLoginSchema } from '@/data/Member.schema'
 import { updateLanguage } from '@/graphql/account'
 import { request } from '@/graphql/client'
-import { logout as logoutDocument, startLiteSession, verifyLogin } from '@/graphql/member'
-import { setLocale } from '@/i18n'
+import { logout as logoutDocument, verifyLogin } from '@/graphql/member'
+import { Language, setLocale, t } from '@/i18n'
 import { DeviceStore, DeviceStoreBasicType } from '../store/DeviceStore'
+import { FULL_AUTH_TOKEN_VALID_BUFFER_MS } from './const'
 import { ownPathSchema } from './Path.schema'
 
 /** Where the wallet keeps its state in localStorage; the key of the old wallet. */
@@ -29,9 +32,10 @@ const AUTH_TOKEN_KEY = 'auth-token'
  * only (backend LITE_RIGHTS). Not in `auth-token`: the admin interface never sees it.
  */
 const liteTokenSchema = v.fallback(
-  v.nullable(v.object({ token: v.pipe(v.string(), v.nonEmpty()), member: v.string() })),
+  v.nullable(v.object({ token: nonEmptyStringSchema, tokenMemberId: uuidv4Schema })),
   null,
 )
+export type LiteToken = v.InferOutput<typeof liteTokenSchema>
 
 const sessionStateSchema = v.fallback(
   v.object({
@@ -43,6 +47,14 @@ const sessionStateSchema = v.fallback(
   }),
   { member: null, language: null, preLoginLanguage: null },
 )
+
+export type SessionState = v.InferOutput<typeof sessionStateSchema>
+
+export enum SessionStateType {
+  Full,
+  Lite,
+  None,
+}
 
 // What the wallet reads out of the token's middle part; `exp` and `iat` in seconds.
 const tokenPayloadSchema = v.object({
@@ -67,7 +79,7 @@ export const authTokenSchema = v.fallback(
   v.nullable(
     v.pipe(
       v.object({
-        token: v.pipe(v.string(), v.nonEmpty()),
+        token: nonEmptyStringSchema,
         at: v.pipe(v.number(), v.finite()),
       }),
       v.transform((input) => {
@@ -96,9 +108,9 @@ export const authTokenSchema = v.fallback(
   null,
 )
 
-export type AuthToken = v.InferOutput<typeof authTokenSchema>
+export type AuthTokenState = v.InferOutput<typeof authTokenSchema>
 
-export class AuthTokenStore extends DeviceStore<typeof authTokenSchema> {
+export class AuthToken extends DeviceStore<typeof authTokenSchema> {
   /**
    * The gradidoID of the member whose token lay in localStorage when this tab last looked, or
    * undefined where none lay there. Tells a renewal for the same member from somebody new signing
@@ -121,7 +133,7 @@ export class AuthTokenStore extends DeviceStore<typeof authTokenSchema> {
     })
   }
 
-  set(value: AuthToken) {
+  set(value: AuthTokenState) {
     // A sign-out here loads the wallet anew by itself (Session.revoke).
     if (
       value &&
@@ -134,16 +146,30 @@ export class AuthTokenStore extends DeviceStore<typeof authTokenSchema> {
     this.#lastSeenMemberId = value?.tokenMemberId
     super.set(value)
   }
+  get validToken() {
+    const t = this.state
+    return AuthToken.getValidMsLeft(t) > FULL_AUTH_TOKEN_VALID_BUFFER_MS ? t : null
+  }
+  get validMsLeft() {
+    return AuthToken.getValidMsLeft(this.state)
+  }
+  get validSecondsLeft() {
+    return Math.max(0, Math.ceil(this.validMsLeft) / 1000)
+  }
+  static getValidMsLeft(token: AuthTokenState) {
+    return token ? token.endsAt - Date.now() : 0
+  }
 }
 
 export class Session extends DeviceStore<typeof sessionStateSchema> {
-  #authToken: AuthTokenStore
+  #authTokenTimeoutTimer: Timer | undefined // call m.redraw after auth token was going invalid
+  #authToken: AuthToken
   #liteToken = new DeviceStore(LITE_TOKEN_KEY, liteTokenSchema, DeviceStoreBasicType.Object)
-  readonly #tokenListeners = new Set<() => void>()
+
   constructor() {
     super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
-    this.#authToken = new AuthTokenStore()
-    this.#authToken.subscribe(() => this.#tokenChanged())
+    this.#authToken = new AuthToken()
+    this.#updateTimer()
     // A member kept without their token: the admin interface signed out, or signed somebody
     // else in (it shares the token, not the member). The member goes, the token stays. The page
     // opened stays as well: a page for members asks the server whose the token is, or for the
@@ -155,33 +181,78 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   }
 
   /*
-   * @return auth token
+   * @return auth token if it is still valid and enough time left for a backend call, else return null
    */
-  get token() {
-    return this.#authToken.state?.token
+  get authToken(): AuthTokenState | null {
+    const token = this.#authToken.validToken
+    return this.#isTokenMember(token) ? token : null
   }
-  updateToken(token: string): boolean {
-    const parsedAuthToken = v.parse(authTokenSchema, { token, at: Date.now() })
-    if (!parsedAuthToken) {
-      return false
-    }
-    this.#authToken.set(parsedAuthToken)
-    this.#tokenChanged()
-    return true
+  getAuthTokenValidSeconds() {
+    return this.#authToken.validSecondsLeft
   }
+
+  get authTokenLite(): LiteToken | null {
+    const liteToken = this.#liteToken.state
+    return this.#isTokenMember(liteToken) ? liteToken : null
+  }
+
+  get member(): Member | null {
+    const member = this.state.member
+    const validToken = this.#authToken.validToken || this.#liteToken.state
+    return this.#isTokenMember(validToken, member) ? member : null
+  }
+
   /**
-   * Calls `listener` where this tab or another one took a new token: a sign-in, a renewal. For
-   * the life of the tab, as `subscribe`.
+   * The token to send a question with: the one kept, while it is valid; after it the device's
+   * long-lived one, where it keeps the member signed in.
    */
-  onTokenChange(listener: () => void) {
-    this.#tokenListeners.add(listener)
+  validToken(): string | null | undefined {
+    const validToken = this.#authToken.validToken || this.#liteToken.state
+    return this.#isTokenMember(validToken) ? validToken?.token : null
   }
-  #tokenChanged() {
-    this.#tokenListeners.forEach((listener) => listener())
+
+  isModerator(): boolean {
+    return this.member?.role != null
   }
-  secondsLeft() {
-    return Math.max(0, Math.floor(((this.#authToken.state?.endsAt ?? 0) - Date.now()) / 1000))
+
+  updateToken(token: string, holder?: ReturnType<Session['holder']>): boolean {
+    if (!holder || (holder.memberId ? holder.sameMember() : holder.sameToken())) {
+      const parsedAuthToken = v.parse(authTokenSchema, { token, at: Date.now() })
+      if (!parsedAuthToken) {
+        if (holder?.memberId && holder?.sameToken()) {
+          toastErrorAfterReload(t('error.session-renewal-failed'))
+          // not `logout`: its question to the server would come back with a token as unreadable,
+          // and end the session once more
+          this.revoke()
+        }
+        return false
+      }
+
+      this.#authToken.set(parsedAuthToken)
+      return true
+    }
+    return false
   }
+
+  async updateLanguage(language: Language) {
+    const kept = session.state
+    const signedIn =
+      Session.deriveSessionStateType(this.#authToken, kept.member) === SessionStateType.Full
+    session.set({
+      ...kept,
+      language,
+      preLoginLanguage: signedIn ? kept.preLoginLanguage : language,
+    })
+    if (signedIn) {
+      const saved = await request(updateLanguage, { locale: language }, updateUserInfosSchema)
+      if (saved.success) {
+        toastSuccess(t('settings.language.success'))
+      } else {
+        toastError(t('settings.language.error'))
+      }
+    }
+  }
+
   /**
    * Takes the member the server named as signed in, in the language to show. A language chosen
    * before is saved to the account, unless another one was chosen while the texts came: that one
@@ -189,30 +260,48 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    */
   async login(member: Member) {
     // read as the answer came, before the sign-in takes it: a choice made meanwhile counts
-    const kept = this.state
-    const { preLoginLanguage } = kept
+    const storedMember = this.state
+    const { preLoginLanguage } = storedMember
     const language = preLoginLanguage ?? member.language
-    this.set({ ...kept, member, language, preLoginLanguage: null })
+    this.set({ ...storedMember, member, language, preLoginLanguage: null })
     const shown = await setLocale(language)
     if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
       // not said where it fails: the language shown is the chosen one all the same
       await request(updateLanguage, { locale: preLoginLanguage }, updateUserInfosSchema)
     }
+    /**
+     * "Angemeldet bleiben" as ticked at the sign-in: the server's long-lived sign-in of this device
+     * kept for the member just signed in, else the one kept before let go. Where the server gives
+     * none, the member is signed in for the hour all the same.
+     */
+    if (member.liteToken) {
+      this.#liteToken.set(
+        v.parse(liteTokenSchema, { token: member.liteToken, tokenMemberId: member.gradidoID }),
+      )
+    }
   }
 
-  /**
-   * "Angemeldet bleiben" as ticked at the sign-in: the server's long-lived sign-in of this device
-   * kept for the member just signed in, else the one kept before let go. Where the server gives
-   * none, the member is signed in for the hour all the same.
-   */
-  async keepSignedIn(wanted: boolean) {
-    const memberId = this.#authToken.state?.tokenMemberId
-    const answer = wanted ? await request(startLiteSession, {}, startLiteSessionSchema) : undefined
-    this.#liteToken.set(
-      answer?.success && memberId
-        ? { token: answer.value.startLiteSession, member: memberId }
-        : null,
-    )
+  #updateTimer() {
+    if (this.#authTokenTimeoutTimer) {
+      clearTimeout(this.#authTokenTimeoutTimer)
+      this.#authTokenTimeoutTimer = undefined
+    }
+    const msLeft = this.#authToken.validMsLeft
+    if (msLeft > FULL_AUTH_TOKEN_VALID_BUFFER_MS) {
+      this.#authTokenTimeoutTimer = setTimeout(() => {
+        this.#authTokenTimeoutTimer = undefined
+        m.redraw()
+        if (!this.#authTokenTimeoutTimer) {
+          session.#updateTimer()
+        }
+      }, msLeft)
+    }
+  }
+
+  // the member signed in here is the one the kept token is of: another one is somebody the
+  // admin interface (it shares the token) does not speak for
+  #isTokenMember(token: AuthTokenState | LiteToken, member: Member | null = this.state.member) {
+    return member !== null && member.gradidoID === token?.tokenMemberId
   }
 
   /**
@@ -267,7 +356,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
         await this.login(answer.value.verifyLogin)
       }
     }
-    return this.isLoggedIn()
+    return this.getSessionStateType() !== SessionStateType.None
   }
 
   /**
@@ -279,10 +368,10 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   async logout() {
     const asking = this.holder()
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
-    if (this.isLoggedIn()) {
+    if (this.validToken()) {
       // a revoked certificate is the sign-out's to end, at `leaveTo`, not the client's
       // the device's long-lived sign-in ends with it, at the server as well
-      await request(logoutDocument, { liteToken: this.#liteFor() }, logoutSchema, {
+      await request(logoutDocument, { liteToken: this.authTokenLite }, logoutSchema, {
         signingOut: true,
       })
     }
@@ -319,55 +408,27 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       sameMember: () =>
         this.state.member?.gradidoID === memberId &&
         this.#authToken.state?.tokenMemberId === tokenMemberId,
-      sameToken: () => this.token === token,
+      sameToken: () => this.authToken?.token === token,
     }
   }
 
-  /**
-   * Whether a session runs: a token, and more than five seconds before it ends -- one that ends
-   * within them would be over before the first answer --, or the device keeps its member signed in.
-   */
-  isLoggedIn() {
-    // each read once: every read parses localStorage anew
-    const token = this.#authToken.state
-    return (
-      this.#isTokenMember(this.state.member, token) &&
-      (this.isTokenValid(token) || this.#liteFor(token) !== undefined)
-    )
-  }
-  /** Whether the device keeps the member signed in beyond the hour ("Angemeldet bleiben"). */
-  keepsSignedIn() {
-    return this.#liteFor() !== undefined
-  }
-  /** The device's long-lived token for the member the kept token is of, or undefined. */
-  liteToken() {
-    return this.#liteFor()
-  }
-  // the long-lived token kept for the member the kept token is of, who may have run out
-  #liteFor(token = this.#authToken.state) {
-    const lite = this.#liteToken.state
-    return lite && lite.member === token?.tokenMemberId ? lite.token : undefined
-  }
-  // the member signed in here is the one the kept token is of: another one is somebody the
-  // admin interface (it shares the token) does not speak for
-  #isTokenMember(member: Member | null, token: AuthToken) {
-    return member !== null && member.gradidoID === token?.tokenMemberId
-  }
-  isTokenValid(token = this.#authToken.state) {
-    return (token?.endsAt ?? 0) - Date.now() > 5000
-  }
-  /**
-   * The token to send a question with: the one kept, while it is valid; after it the device's
-   * long-lived one, where it keeps the member signed in.
-   */
-  validToken() {
-    const kept = this.#authToken.state
-    return this.isTokenValid(kept) ? kept?.token : this.#liteFor(kept)
+  getSessionStateType(): SessionStateType {
+    return Session.deriveSessionStateType(this.#authToken, this.state.member, this.#liteToken.state)
   }
 
-  isModerator(): boolean {
-    const { member } = this.state
-    return this.#isTokenMember(member, this.#authToken.state) && member?.role != null
+  static deriveSessionStateType(
+    token?: AuthToken | null,
+    member?: Member | null,
+    liteAuthToken?: LiteToken | null,
+  ): SessionStateType {
+    if (member != null) {
+      if (token?.validToken && member.gradidoID === token.state?.tokenMemberId) {
+        return SessionStateType.Full
+      } else if (liteAuthToken != null && member.gradidoID === liteAuthToken.tokenMemberId) {
+        return SessionStateType.Lite
+      }
+    }
+    return SessionStateType.None
   }
 }
 

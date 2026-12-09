@@ -79,7 +79,7 @@ export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
             checkEmailRoute ? t('settings.password.set') : t('settings.password.change-password'),
           ),
         },
-        m(NewPasswordFields),
+        m(NewPasswordFields, { schema: schema.entries.newPassword }),
       ),
     )
   }

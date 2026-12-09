@@ -65,7 +65,7 @@ describe('the admin interface on another origin', () => {
     expect(location.assign).toHaveBeenCalledWith(
       `https://admin.example/admin/authenticate?token=${tokenOf(BIBI)}&redirect=%2Fcreation-confirm`,
     )
-    expect(session.token).toBeUndefined()
+    expect(session.authToken).toBeUndefined()
   })
 })
 

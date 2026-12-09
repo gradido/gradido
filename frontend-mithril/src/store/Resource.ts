@@ -5,7 +5,7 @@ import {
   type Result,
 } from 'shared/browser'
 import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
-import { session } from '@/data/Session'
+import { SessionStateType, session } from '@/data/Session'
 import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
 import { request } from '@/graphql/client'
 import { firstCreationStatus } from '@/graphql/firstCreation'
@@ -26,31 +26,21 @@ export class Resource<T> {
   /** Why the last question failed, until one succeeds. */
   error?: Error
   #value?: T
-  #pendingRequest?: Promise<void>
-  // the variables of the last question, and as JSON
+  #pendingRequest?: Promise<T | undefined>
+  // the variables of the last question
   #variables: Record<string, unknown> = {}
-  #asked = '{}'
-  // when the last question was asked; 0 where none was, or it failed
-  #askedAt = 0
-  // a question came while only the long-lived sign-in held: asked once the hour's token is back
-  #withheld = false
-  private readonly maxAge: number
-  private readonly updatableInLiteMode: boolean
+  // when the last question was asked; null where none was, or it failed
+  #askedAt: number | null = null
+
+  readonly #maxAge: number
+  readonly #updatableInLiteMode: boolean
 
   constructor(
     private readonly ask: (variables: Record<string, unknown>) => Promise<Result<T>>,
     { maxAge = 10 * 60_000, updatableInLiteMode = true } = {},
   ) {
-    this.maxAge = maxAge
-    this.updatableInLiteMode = updatableInLiteMode
-    if (!updatableInLiteMode) {
-      // the hour's token back on the page open (a sign-in, another tab): what was withheld now
-      session.onTokenChange(() => {
-        if (this.#withheld && session.isTokenValid()) {
-          this.ensureLoaded(0, this.#variables)
-        }
-      })
-    }
+    this.#maxAge = maxAge
+    this.#updatableInLiteMode = updatableInLiteMode
   }
 
   get value() {
@@ -58,13 +48,13 @@ export class Resource<T> {
   }
 
   /** Whether a question is on its way. */
-  get loading() {
+  isLoading() {
     return this.#pendingRequest !== undefined
   }
 
-  /** Whether the last question failed, and none is on its way. */
-  get failed() {
-    return this.error !== undefined && !this.loading
+  /** Whether the last question failed. */
+  hasErrors() {
+    return this.error !== undefined
   }
 
   /** Asks the last question again, with its variables. */
@@ -80,28 +70,18 @@ export class Resource<T> {
    * none until the answer: it was the answer to another question.
    */
   // TODO: flip parameters
-  ensureLoaded(maxAge = this.maxAge, variables: Record<string, unknown> = {}) {
-    const asked = JSON.stringify(variables)
-    if (asked !== this.#asked) {
-      this.#variables = variables
-      this.#asked = asked
-      this.#value = undefined
-      this.error = undefined
-      this.#askedAt = 0
-    }
-    if (!this.updatableInLiteMode && !session.isTokenValid()) {
-      this.#withheld = true
-      return this.#pendingRequest ?? Promise.resolve()
-    }
-    if (this.#withheld) {
-      this.#withheld = false
-      this.#askedAt = 0
-    }
-    if (this.#askedAt && Date.now() - this.#askedAt < Math.max(maxAge, 100)) {
+  ensureLoaded(maxAge = this.#maxAge, variables: Record<string, unknown> = {}) {
+    this.#variables = variables
+    this.error = undefined
+
+    if (
+      (!this.#updatableInLiteMode && session.getSessionStateType() !== SessionStateType.Full) ||
+      (this.#askedAt && Date.now() - this.#askedAt < Math.max(maxAge, 100))
+    ) {
       return this.#pendingRequest ?? Promise.resolve()
     }
     this.#askedAt = Date.now()
-    const pendingRequest: Promise<void> = this.ask(variables).then(
+    const pendingRequest: Promise<T | undefined> = this.ask(variables).then(
       (answer) => {
         // a later question was asked: the newest wins
         if (this.#pendingRequest !== pendingRequest) {
@@ -116,6 +96,7 @@ export class Resource<T> {
           // a failed question is no answer: the next reader asks again
           this.#askedAt = 0
         }
+        return this.#value
       },
       (thrown) => {
         // `ask` threw: no answer either, and the reader is to see it

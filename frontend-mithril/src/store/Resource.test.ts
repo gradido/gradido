@@ -118,13 +118,13 @@ describe('Resource', () => {
     answers[1](answer(2))
     await second
     expect(fact.value).toEqual({ balance: 2 })
-    expect(fact.loading).toBe(false)
+    expect(fact.isLoading).toBe(false)
     // the same again counts as asked
     await fact.ensureLoaded(undefined, { of: 'b' })
     expect(ask).toHaveBeenCalledTimes(2)
     fact.ensureLoaded(undefined, { of: 'a' })
     expect(fact.value).toBeUndefined()
-    expect(fact.loading).toBe(true)
+    expect(fact.isLoading).toBe(true)
   })
 
   // the placeholder asks again without knowing the question

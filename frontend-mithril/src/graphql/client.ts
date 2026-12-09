@@ -45,13 +45,7 @@ export async function request<const TSchema extends v.GenericSchema>(
   document: DocumentNode,
   variables: Record<string, unknown>,
   schema: TSchema,
-  {
-    renewSession = true,
-    background = false,
-    anonymous = false,
-    signingOut = false,
-    hourOver = false,
-  } = {},
+  { renewSession = true, background = false, anonymous = false, signingOut = false } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
   const declared = document.definitions.flatMap((definition) =>
     definition.kind === 'OperationDefinition'
@@ -64,7 +58,7 @@ export async function request<const TSchema extends v.GenericSchema>(
   }
   // who asks: the session the answer belongs to
   const asking = session.holder()
-  const bearer = anonymous ? undefined : hourOver ? session.liteToken() : session.validToken()
+  const bearer = anonymous ? undefined : session.validToken()
   let answer: v.InferOutput<typeof answerSchema>
   let token: string | null
   try {
@@ -96,48 +90,23 @@ export async function request<const TSchema extends v.GenericSchema>(
     // a question asked in the background draws nothing by itself
     m.redraw()
   }
-  // The hour ran out at the server while this device still counted it: a question sent in its last
-  // seconds that arrived after them. Where the device keeps the member signed in, nobody is signed
-  // out: the question goes again with the long-lived sign-in -- once, that one is not the hour.
-  const lite = hourOver || anonymous ? undefined : session.liteToken()
-  if (answer.errors?.[0]?.message === REVOKED && asking.sameToken() && lite && bearer !== lite) {
-    return request(document, variables, schema, {
-      renewSession,
-      background,
-      anonymous,
-      signingOut,
-      hourOver: true,
-    })
-  }
+
   if (answer.errors?.[0]?.message === REVOKED && !signingOut && asking.sameToken()) {
     // logout loads the page anew, at the sign-in: said there
     toastErrorAfterReload(t('error.session-expired'))
     session.revoke()
   } else if (token) {
-    if (asking.memberId ? renewSession && asking.sameMember() : asking.sameToken()) {
-      // Only while the member who asked is still the one signed in: an answer that arrives after
-      // the session ended would otherwise keep its token for the next one. Asked by nobody (a
-      // sign-in, /authenticate): only while the token it was asked with is still the one kept,
-      // else it would take the place of somebody another tab signed in meanwhile.
-      const resultTokenUpdate = session.updateToken(token)
-      if (!resultTokenUpdate) {
-        // The server sends a token the wallet cannot read: the two no longer fit. A session that
-        // runs ends at the sign-in, which says so; a sign-in fails, and its page says so. Not a
-        // session renewed since this was asked: a token the wallet reads has come meanwhile.
-        if (asking.memberId && asking.sameToken()) {
-          toastErrorAfterReload(t('error.session-renewal-failed'))
-          // not `logout`: its question to the server would come back with a token as unreadable,
-          // and end the session once more
-          session.revoke()
-        }
+    const resultTokenUpdate = session.updateToken(token, asking)
+    if (!resultTokenUpdate) {
+      if (!asking.sameMember()) {
+        // user has changed in between, so this answear isn't for him
+        return { success: false, error: new Error('logged in user changed or logged out') }
+      } else {
         return {
           success: false,
           error: new Error('the server sent a token the wallet cannot read'),
         }
       }
-    } else if (!asking.sameMember()) {
-      // user has changed in between, so this answear isn't for him
-      return { success: false, error: new Error('logged in user changed or logged out') }
     }
   }
   if (answer.errors) {

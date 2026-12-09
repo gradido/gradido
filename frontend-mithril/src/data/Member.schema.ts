@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { nonEmptyStringSchema } from 'config-schema/schema'
 import { locationSchema, uuidv4Schema } from 'shared/browser'
 import * as v from 'valibot'
 
@@ -26,6 +27,7 @@ export const memberSchema = v.object({
   // never chosen is not hidden, as in the old wallet
   hideAmountGDD: v.nullable(v.boolean(), false),
   hideAmountGDT: v.nullable(v.boolean(), false),
+  liteToken: v.nullable(nonEmptyStringSchema),
 })
 
 export type Member = v.InferOutput<typeof memberSchema>

@@ -47,7 +47,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
     const project = projectBranding.value ? attrs.project : undefined
     const answer = await request(
       loginDocument,
-      { email, password, project },
+      { email, password, project, keepSignedIn: this.#keepSignedIn },
       v.object({ login: memberSchema }),
       { anonymous: true },
     )
@@ -65,7 +65,6 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       return
     }
     await session.login(answer.value.login)
-    await session.keepSignedIn(this.#keepSignedIn)
     // Released before the page changes under it: the home-screen app of an iPhone kept
     // offering the saved password after every later tap.
     if (document.activeElement instanceof HTMLElement) {
@@ -142,7 +141,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
             '.col-12',
             m(
               '.row',
-              m('.col-sm-12.col-md-12.col-lg-6', emailField()),
+              m('.col-sm-12.col-md-12.col-lg-6', emailField(schema.entries.email)),
               m(
                 '.col-sm-12.col-md-12.col-lg-6',
                 m(PasswordField<typeof schema.entries.password>, {

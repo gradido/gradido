@@ -115,7 +115,7 @@ describe('request', () => {
     expect(asked[0].options.headers.Authorization).toBe('')
     asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI))
     await signedIn
-    expect(session.token).toBe(tokenOf(BIBI))
+    expect(session.authToken).toBe(tokenOf(BIBI))
   })
 
   describe('the answer', () => {
@@ -181,7 +181,7 @@ describe('request', () => {
       expect((await answered).success).toBe(false)
       // the server is not asked again: it would answer with the same
       expect(asked).toHaveLength(1)
-      expect(session.token).toBeUndefined()
+      expect(session.authToken).toBeUndefined()
       expect(session.state.member).toBeNull()
       expect(location.assign).toHaveBeenCalledWith('/login')
       // said by the sign-in page, loaded anew
@@ -195,7 +195,7 @@ describe('request', () => {
       const signingOut = session.logout()
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] })
       await signingOut
-      expect(session.token).toBeUndefined()
+      expect(session.authToken).toBeUndefined()
       expect(session.state.member).toBeNull()
       expect(location.assign.mock.calls).toEqual([['/login']])
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()
@@ -211,7 +211,7 @@ describe('request', () => {
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] })
       expect((await answered).success).toBe(false)
       kept.mockRestore()
-      expect(session.token).toBeUndefined()
+      expect(session.authToken).toBeUndefined()
       expect(location.assign).toHaveBeenCalledWith('/login')
       expect(said).toHaveBeenCalledTimes(1)
       said.mockRestore()
@@ -224,7 +224,7 @@ describe('request', () => {
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] }, null)
       expect((await answered).success).toBe(false)
       expect(session.state.member?.gradidoID).toBe(BOB)
-      expect(session.token).toBe(tokenOf(BOB))
+      expect(session.authToken).toBe(tokenOf(BOB))
     })
   })
 
@@ -281,9 +281,9 @@ describe('request', () => {
       setSystemTime(new Date(NOW + 1000))
       asked[0].answer({ data: { balance: 1 } }, renewed)
       await answered
-      expect(session.token).toBe(renewed)
+      expect(session.authToken).toBe(renewed)
       // its ten minutes less the second it was issued after the first, from when it came
-      expect(session.secondsLeft()).toBe(598)
+      expect(session.getFullAuthTokenValidSecondsLeft()).toBe(598)
       expect(location.reload).not.toHaveBeenCalled()
     })
 
@@ -293,7 +293,7 @@ describe('request', () => {
       const answered = request(balance, {}, balanceSchema, { renewSession: false })
       asked[0].answer({ data: { balance: 1 } }, renewed)
       await answered
-      expect(session.token).toBe(tokenOf(BIBI))
+      expect(session.authToken).toBe(tokenOf(BIBI))
     })
 
     // a sign-in: nobody asked, and whether the session may be renewed is no question
@@ -301,8 +301,8 @@ describe('request', () => {
       const answered = request(balance, {}, balanceSchema, { renewSession: false })
       asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI))
       await answered
-      expect(session.token).toBe(tokenOf(BIBI))
-      expect(session.secondsLeft()).toBe(600)
+      expect(session.authToken).toBe(tokenOf(BIBI))
+      expect(session.getFullAuthTokenValidSecondsLeft()).toBe(600)
       expect(location.reload).not.toHaveBeenCalled()
       expect(location.assign).not.toHaveBeenCalled()
     })
@@ -315,7 +315,7 @@ describe('request', () => {
       otherTabStores('auth-token', JSON.stringify({ token: tokenOf(BOB), at: NOW }))
       asked[0].answer({ data: { balance: 1 } }, renewed)
       await verified
-      expect(session.token).toBe(tokenOf(BOB))
+      expect(session.authToken).toBe(tokenOf(BOB))
     })
 
     // A question of the sign-in page, answered after the sign-in: it carries no token, and
@@ -325,7 +325,7 @@ describe('request', () => {
       signIn(BIBI)
       asked[0].answer({ data: { balance: 1 } })
       await ofTheSignInPage
-      expect(session.token).toBe(tokenOf(BIBI))
+      expect(session.authToken).toBe(tokenOf(BIBI))
       expect(location.assign).not.toHaveBeenCalled()
     })
 
@@ -335,7 +335,7 @@ describe('request', () => {
       signedOut()
       asked[0].answer({ data: { balance: 1 } }, renewed)
       await afterSignOut
-      expect(session.token).toBeUndefined()
+      expect(session.authToken).toBeUndefined()
 
       signIn(BIBI)
       const afterBobSignedIn = request(balance, {}, balanceSchema)
@@ -343,7 +343,7 @@ describe('request', () => {
       signIn(BOB)
       asked[1].answer({ data: { balance: 1 } }, renewed)
       await afterBobSignedIn
-      expect(session.token).toBe(tokenOf(BOB))
+      expect(session.authToken).toBe(tokenOf(BOB))
     })
 
     // the server and the wallet no longer fit
@@ -354,7 +354,7 @@ describe('request', () => {
         success: false,
         error: new Error('the server sent a token the wallet cannot read'),
       })
-      expect(session.token).toBeUndefined()
+      expect(session.authToken).toBeUndefined()
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()
     })
 
@@ -365,7 +365,7 @@ describe('request', () => {
       expect((await renewing).success).toBe(false)
       // ended here only: asking the server would bring back a token as unreadable
       expect(asked).toHaveLength(1)
-      expect(session.token).toBeUndefined()
+      expect(session.authToken).toBeUndefined()
       expect(session.state.member).toBeNull()
       expect(location.assign).toHaveBeenCalledWith('/login')
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBe(
@@ -404,7 +404,7 @@ describe('request', () => {
         success: false,
         error: new Error('the server sent a token the wallet cannot read'),
       })
-      expect(session.token).toBe(renewed)
+      expect(session.authToken).toBe(renewed)
       expect(session.state.member?.gradidoID).toBe(BIBI)
       expect(location.assign).not.toHaveBeenCalled()
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()

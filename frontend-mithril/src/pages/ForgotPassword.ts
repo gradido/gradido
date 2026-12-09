@@ -77,7 +77,7 @@ export class ForgotPassword implements m.ClassComponent<ForgotPasswordAttrs> {
               t('settings.password.send_now'),
             ),
           },
-          m('.mb-4', emailField()),
+          m('.mb-4', emailField(schema.entries.email)),
         ),
       ),
     )

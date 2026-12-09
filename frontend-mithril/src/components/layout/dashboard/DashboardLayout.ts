@@ -1,6 +1,7 @@
 import './DashboardLayout.css'
 import m from 'mithril'
 import { isPhone } from '@/browser/viewport'
+import { session } from '@/data/Session'
 import { App } from '../App'
 import { BalanceCards } from './BalanceCards'
 import { Breadcrumb } from './Breadcrumb'
@@ -154,7 +155,7 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
             { class: bare === 'phone' ? 'd-none d-lg-block' : '' },
             m('.col', m(ContentFooter)),
           ),
-          m(SessionLogoutTimeout),
+          !session.authTokenLite ? m(SessionLogoutTimeout) : undefined,
         ),
       ),
     )

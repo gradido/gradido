@@ -6,7 +6,7 @@ import { AuthLayout } from '@/components/layout/auth/AuthLayout'
 import { DashboardLayout } from '@/components/layout/dashboard/DashboardLayout'
 import { authWay } from '@/data/AuthWayAttrs'
 import { authWayAttrsSchema } from '@/data/AuthWayAttrs.schema'
-import { session } from '@/data/Session'
+import { SessionStateType, session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
 import { ConfirmEmail } from '@/pages/ConfirmEmail'
@@ -35,7 +35,7 @@ const notPortedYet = {
 const loginResolver: m.RouteResolver<LoginAttrs> = {
   render: (vnode) => m(AuthLayout, m(Login, vnode.attrs)),
   onmatch: async ({ code, codeCommunityUuid, project }) => {
-    if (session.isLoggedIn()) {
+    if (session.getSessionStateType() !== SessionStateType.None) {
       // a code no link has is none (authWay)
       const toRedeem = authWay('/redeem', { code, codeCommunityUuid })
       if (toRedeem.params.code && !project) {
@@ -100,7 +100,10 @@ async function authGuard() {
   // (a link of the page before, the way back) is not to be led away from
   const asked = location.href
   // a token without its member here (the admin interface shares it): the server names them
-  if (!session.isLoggedIn() && !(await session.signInWithKeptToken())) {
+  if (
+    session.getSessionStateType() === SessionStateType.None &&
+    !(await session.signInWithKeptToken())
+  ) {
     if (location.href !== asked) {
       return
     }
