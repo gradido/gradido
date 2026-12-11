@@ -3,7 +3,7 @@ import m from 'mithril'
 import { isPhone } from '@/browser/viewport'
 import { session } from '@/data/Session'
 import { App } from '../App'
-import { BalanceCards } from './BalanceCards'
+import { AboveContentRow } from './AboveContentRow'
 import { Breadcrumb } from './Breadcrumb'
 import { ContentFooter } from './ContentFooter'
 import { EmailConfirmationStrip } from './EmailConfirmationStrip'
@@ -120,7 +120,7 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
                   m(
                     '.row.row-cols-12.d-lg-flex',
                     { class: chrome },
-                    m('.col', m(BalanceCards, { section })),
+                    m('.col', m(AboveContentRow, { section })),
                   ),
                 ),
                 // on a phone above the page, for creating and matching only: the support's words

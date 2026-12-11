@@ -5,15 +5,15 @@ import { Uuidv4, uuidv4Schema } from 'shared/browser'
 import * as v from 'valibot'
 import { isAdminShareOrigin } from '@/browser/admin'
 import { toastError, toastErrorAfterReload, toastSuccess } from '@/components/ui/Toasts'
-import { logoutSchema, updateUserInfosSchema } from '@/data/Account.schema'
-import { Member, memberSchema, verifyLoginSchema } from '@/data/Member.schema'
-import { updateLanguage } from '@/graphql/account'
+import { updateUserInfos } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { logout as logoutDocument, verifyLogin } from '@/graphql/member'
 import { Language, setLocale, t } from '@/i18n'
+import { logoutSchema, updateUserInfosSchema } from '@/schema/Account'
+import { BackendMember, Member, memberSchema, verifyLoginSchema } from '@/schema/Member'
+import { ownPathSchema } from '../schema/Path'
 import { DeviceStore, DeviceStoreBasicType } from '../store/DeviceStore'
 import { FULL_AUTH_TOKEN_VALID_BUFFER_MS } from './const'
-import { ownPathSchema } from './Path.schema'
 
 /** Where the wallet keeps its state in localStorage; the key of the old wallet. */
 const STATE_KEY = 'gradido-frontend'
@@ -154,7 +154,7 @@ export class AuthToken extends DeviceStore<typeof authTokenSchema> {
     return AuthToken.getValidMsLeft(this.state)
   }
   get validSecondsLeft() {
-    return Math.max(0, Math.ceil(this.validMsLeft) / 1000)
+    return Math.max(0, Math.ceil(this.validMsLeft / 1000))
   }
   static getValidMsLeft(token: AuthTokenState) {
     return token ? token.endsAt - Date.now() : 0
@@ -215,17 +215,14 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     return this.member?.role != null
   }
 
-  updateToken(token: string, holder?: ReturnType<Session['holder']>): boolean {
-    if (!holder || (holder.memberId ? holder.sameMember() : holder.sameToken())) {
+  updateToken(token: string, askingValidToken?: string | null): boolean {
+    if (!askingValidToken || askingValidToken === this.validToken()) {
       const parsedAuthToken = v.parse(authTokenSchema, { token, at: Date.now() })
       if (!parsedAuthToken) {
-        if (holder?.memberId && holder?.sameToken()) {
-          toastErrorAfterReload(t('error.session-renewal-failed'))
-          // not `logout`: its question to the server would come back with a token as unreadable,
-          // and end the session once more
-          this.revoke()
-        }
-        return false
+        toastErrorAfterReload(t('error.session-renewal-failed'))
+        // not `logout`: its question to the server would come back with a token as unreadable,
+        // and end the session once more
+        this.revoke(askingValidToken)
       }
 
       this.#authToken.set(parsedAuthToken)
@@ -244,7 +241,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       preLoginLanguage: signedIn ? kept.preLoginLanguage : language,
     })
     if (signedIn) {
-      const saved = await request(updateLanguage, { locale: language }, updateUserInfosSchema)
+      const saved = await request(updateUserInfos, { locale: language }, updateUserInfosSchema)
       if (saved.success) {
         toastSuccess(t('settings.language.success'))
       } else {
@@ -258,27 +255,27 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * before is saved to the account, unless another one was chosen while the texts came: that one
    * is saved by the choice itself, signed in by then, and an older save after it would undo it.
    */
-  async login(member: Member) {
+  async login(member: BackendMember) {
     // read as the answer came, before the sign-in takes it: a choice made meanwhile counts
     const storedMember = this.state
     const { preLoginLanguage } = storedMember
     const language = preLoginLanguage ?? member.language
-    this.set({ ...storedMember, member, language, preLoginLanguage: null })
+    this.set(
+      v.parse(sessionStateSchema, { ...storedMember, member, language, preLoginLanguage: null }),
+    )
     const shown = await setLocale(language)
     if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
       // not said where it fails: the language shown is the chosen one all the same
-      await request(updateLanguage, { locale: preLoginLanguage }, updateUserInfosSchema)
+      await request(updateUserInfos, { locale: preLoginLanguage }, updateUserInfosSchema)
     }
     /**
      * "Angemeldet bleiben" as ticked at the sign-in: the server's long-lived sign-in of this device
      * kept for the member just signed in, else the one kept before let go. Where the server gives
      * none, the member is signed in for the hour all the same.
      */
-    if (member.liteToken) {
-      this.#liteToken.set(
-        v.parse(liteTokenSchema, { token: member.liteToken, tokenMemberId: member.gradidoID }),
-      )
-    }
+    this.#liteToken.set(
+      v.parse(liteTokenSchema, { token: member.liteToken, tokenMemberId: member.gradidoID }),
+    )
   }
 
   #updateTimer() {
@@ -288,12 +285,17 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     }
     const msLeft = this.#authToken.validMsLeft
     if (msLeft > FULL_AUTH_TOKEN_VALID_BUFFER_MS) {
+      const the = this
       this.#authTokenTimeoutTimer = setTimeout(() => {
-        this.#authTokenTimeoutTimer = undefined
-        m.redraw()
-        if (!this.#authTokenTimeoutTimer) {
-          session.#updateTimer()
+        the.#authTokenTimeoutTimer = undefined
+        if (!the.authTokenLite) {
+          // no lite session, so logout on timeout of auth token
+          the.logout()
+        } else {
+          // lite session exist, so we simply redraw and let handle all components there necessary changes for session state type change
+          m.redraw()
         }
+        session.#updateTimer()
       }, msLeft)
     }
   }
@@ -366,50 +368,31 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * Send logout request to backend, for logout event
    */
   async logout() {
-    const asking = this.holder()
+    const askingValidToken = this.validToken()
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
     if (this.validToken()) {
       // a revoked certificate is the sign-out's to end, at `leaveTo`, not the client's
       // the device's long-lived sign-in ends with it, at the server as well
-      await request(logoutDocument, { liteToken: this.authTokenLite }, logoutSchema, {
+      await request(logoutDocument, { liteToken: this.authTokenLite?.token }, logoutSchema, {
         signingOut: true,
       })
     }
     // somebody else signed in meanwhile, in another tab: their session stays (and this tab
     // reloads for it, AuthTokenStore)
-    if (asking.sameMember()) {
-      this.revoke()
+    const currentValidToken = this.validToken()
+    if (currentValidToken === askingValidToken) {
+      this.revoke(currentValidToken)
     }
   }
 
-  revoke(leaveTo = '/login') {
+  revoke(token = session.validToken(), leaveTo = '/login') {
     this.set(v.parse(sessionStateSchema, { ...this.state, member: null }))
-    this.#authToken.set(null)
-    this.#liteToken.set(null)
-    location.assign(leaveTo)
-  }
-
-  /**
-   * The session as it is held now. After an await, its checks say whether it still is: by the
-   * same member (an answer for them, a sign-out), or by the same token (what the server said of
-   * that one; a renewal meanwhile is another).
-   * The same member is the one signed in here and the one the kept token names: another tab that
-   * signs somebody in writes the token first and the member after it, and a renewal keeps both.
-   * Taken as the question is sent, checked against localStorage after it: the other tab's
-   * writing is there before this tab hears of it (the storage event comes later).
-   */
-  holder() {
-    const memberId = this.state.member?.gradidoID
-    const kept = this.#authToken.state
-    const tokenMemberId = kept?.tokenMemberId
-    const token = kept?.token
-    return {
-      memberId,
-      sameMember: () =>
-        this.state.member?.gradidoID === memberId &&
-        this.#authToken.state?.tokenMemberId === tokenMemberId,
-      sameToken: () => this.authToken?.token === token,
+    if (token === this.#authToken.state?.token) {
+      this.#authToken.set(null)
+    } else if (token === this.#liteToken.state?.token) {
+      this.#liteToken.set(null)
     }
+    location.assign(leaveTo)
   }
 
   getSessionStateType(): SessionStateType {

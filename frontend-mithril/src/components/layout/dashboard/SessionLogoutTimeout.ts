@@ -4,11 +4,11 @@ import { BusyButton } from '@/components/ui/BusyButton'
 import { Modal } from '@/components/ui/Modal'
 import { toastErrorAfterReload } from '@/components/ui/Toasts'
 import { WARNING_SECONDS } from '@/data/const'
-import { verifyLoginSchema } from '@/data/Member.schema'
 import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { verifyLogin } from '@/graphql/member'
 import { t } from '@/i18n'
+import { verifyLoginSchema } from '@/schema/Member'
 
 /**
  * The question before a session ends: the seconds left, "sign out" and "stay signed in". A click

@@ -6,9 +6,6 @@ import { RIGHTS } from '@/auth/RIGHTS'
 import { Context, getUser } from '@/server/context'
 
 export async function startLiteSession(context: Context): Promise<string> {
-  if (!context.role?.hasRight(RIGHTS.START_LITE_SESSION)) {
-    throw new Error("Current user hasn't the correct Right")
-  }
   const token = newLiteToken()
   // the answer carries the token: it stays out of the request log (plugins.ts)
   context.requestBudget.liteTokensServed += 1

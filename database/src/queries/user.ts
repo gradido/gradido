@@ -45,6 +45,7 @@ import {
   DBNotFoundError,
   isDuplicateEntry,
 } from '../errorTypes'
+import { MemberRole } from '../repositories'
 import {
   eventsTable,
   transactionsTable,
@@ -337,7 +338,7 @@ export async function dbFindUserByGradidoId(
 export async function dbFindUserRoleByGradidoId(
   gradidoId: string,
   tx?: DrizzleTransaction,
-): Promise<{ id: number; role: string | null; supportDuty: boolean | null } | null> {
+): Promise<MemberRole | null> {
   const [row] = await prepared((tx) => {
     const gradidoId = sql.placeholder('gradidoId')
     return tx
@@ -357,7 +358,10 @@ export async function dbFindUserRoleByGradidoId(
       )
       .limit(1)
   }, tx).execute({ gradidoId })
-  return row ?? null
+  if (row) {
+    return { id: row.id, role: row.role, supportDuty: row.supportDuty ?? false }
+  }
+  return null
 }
 
 // if searched by alias, there is a high probability for collision with other communities, so we need also the community uuid here

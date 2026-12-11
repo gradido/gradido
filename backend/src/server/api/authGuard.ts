@@ -1,5 +1,7 @@
 import { dbFindLiteSession, dbTouchLiteSession, LiteSession, usersRepro } from 'database'
-import { decode, renew } from '@/auth/JWT'
+import { AuthError, AuthErrorType, Result, Uuidv4 } from 'shared'
+import { verifyOrRenew } from '@/auth/JWT'
+import { LITE_RIGHTS } from '@/auth/LITE_RIGHTS'
 import {
   isLiteToken,
   liteRole,
@@ -11,6 +13,7 @@ import { RESTRICTED_FOR_PROJECT_ACCOUNT } from '@/auth/RESTRICTED_FOR_PROJECT_AC
 import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
 import { RIGHTS, rightsSet } from '@/auth/RIGHTS'
 import { roleOfHolder } from '@/auth/ROLES'
+import { Role } from '@/auth/Role'
 
 /**
  * The check behind `{ rights: [...] }` of the REST routes (shared/src/api): the session token has
@@ -27,7 +30,7 @@ import { roleOfHolder } from '@/auth/ROLES'
  * loaded -- a route asking for such a right fails when it is defined, as one with a right that
  * does not exist: the routes name theirs as text.
  */
-export function authGuard(rightNames: string[], renewToken: boolean) {
+export function authGuard(rightNames: string[]) {
   const unknown = rightNames.filter((rightName) => !rightsSet.has(rightName))
   if (unknown.length) {
     throw new Error(`authGuard knows no right ${unknown.join(', ')}`)
@@ -41,36 +44,60 @@ export function authGuard(rightNames: string[], renewToken: boolean) {
   if (restricted.length) {
     throw new Error(`authGuard does not check the restrictions of ${restricted.join(', ')}`)
   }
-  return async (token: string | undefined) => {
+  // TODO: different result type like revoked, invalid, wrong right
+  return async (
+    token: string | undefined,
+    renewToken: boolean,
+  ): Promise<
+    Result<
+      { member: { id: number; gradidoId: Uuidv4; role: Role }; renewedToken?: string },
+      AuthError
+    >
+  > => {
+    if (!token) {
+      return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
+    }
     const now = new Date()
-    let gradidoId: string | null = null
+    let gradidoId: string
     let successor: string | undefined
-    let lite: LiteSession | undefined
-    if (token && isLiteToken(token)) {
-      const found = await dbFindLiteSession(liteTokenHash(token), liteSessionUsedSince(now))
-      lite = found.success ? found.value : undefined
-      gradidoId = lite?.gradidoId ?? null
-    } else if (token && renewToken) {
-      const renewed = renew(token)
-      if (renewed.success) {
-        gradidoId = renewed.value.subject
-        successor = renewed.value.token
+    let liteSession: LiteSession | undefined
+    if (isLiteToken(token)) {
+      if (!rights.every((right) => LITE_RIGHTS.has(right))) {
+        return { success: false, error: new AuthError(AuthErrorType.Forbidden) }
       }
-    } else if (token) {
-      gradidoId = decode(token)
+      const foundLiteSession = await dbFindLiteSession(
+        liteTokenHash(token),
+        liteSessionUsedSince(now),
+      )
+      if (!foundLiteSession.success) {
+        return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
+      }
+      liteSession = foundLiteSession.value
+      gradidoId = liteSession.gradidoId
+    } else {
+      const tokenResult = verifyOrRenew(token, renewToken)
+      if (!tokenResult.success) {
+        return tokenResult
+      }
+      successor = tokenResult.value.token
+      gradidoId = tokenResult.value.subject
     }
-    const member = gradidoId && (await usersRepro().roleByGradidoId(gradidoId))
+    const member = await usersRepro().userRoleByGradidoId(gradidoId)
     if (!member) {
-      return null
+      // missing member means gradido id in token is invalid or member was deleted
+      return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
     }
-    const role = lite ? liteRole(roleOfHolder(member)) : roleOfHolder(member)
+    const role = liteSession ? liteRole(roleOfHolder(member)) : roleOfHolder(member)
     if (!rights.every((right) => role.hasRight(right))) {
-      return null
+      return { success: false, error: new AuthError(AuthErrorType.Forbidden) }
     }
-    if (lite && renewToken && liteSessionNeedsTouch(lite.lastUsedAt, now)) {
-      await dbTouchLiteSession(lite.id, now)
+    if (liteSession && renewToken && liteSessionNeedsTouch(liteSession.lastUsedAt, now)) {
+      await dbTouchLiteSession(liteSession.id, now)
     }
     // the successor only once the rights hold, as isAuthorized does
-    return { member: { id: member.id, gradidoId: gradidoId as string, role }, token: successor }
+    return {
+      success: true,
+      value: { member: { id: member.id, gradidoId, role }, renewedToken: successor },
+    }
   }
 }

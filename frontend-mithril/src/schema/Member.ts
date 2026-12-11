@@ -27,10 +27,16 @@ export const memberSchema = v.object({
   // never chosen is not hidden, as in the old wallet
   hideAmountGDD: v.nullable(v.boolean(), false),
   hideAmountGDT: v.nullable(v.boolean(), false),
-  liteToken: v.nullable(nonEmptyStringSchema),
 })
 
 export type Member = v.InferOutput<typeof memberSchema>
+
+export const backendMemberSchema = v.object({
+  ...memberSchema.entries,
+  liteToken: v.nullish(nonEmptyStringSchema),
+})
+
+export type BackendMember = v.InferOutput<typeof backendMemberSchema>
 
 /** The answer of `verifyLogin`: the member the token is of. */
 export const verifyLoginSchema = v.object({ verifyLogin: memberSchema })

@@ -45,7 +45,7 @@ export async function request<const TSchema extends v.GenericSchema>(
   document: DocumentNode,
   variables: Record<string, unknown>,
   schema: TSchema,
-  { renewSession = true, background = false, anonymous = false, signingOut = false } = {},
+  { background = false, anonymous = false, signingOut = false } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
   const declared = document.definitions.flatMap((definition) =>
     definition.kind === 'OperationDefinition'
@@ -57,8 +57,8 @@ export async function request<const TSchema extends v.GenericSchema>(
     throw new Error(`the document declares no variable ${unknown.join(', ')}`)
   }
   // who asks: the session the answer belongs to
-  const asking = session.holder()
-  const bearer = anonymous ? undefined : session.validToken()
+  const askingValidToken = session.validToken()
+  const bearer = anonymous ? undefined : askingValidToken
   let answer: v.InferOutput<typeof answerSchema>
   let token: string | null
   try {
@@ -70,8 +70,6 @@ export async function request<const TSchema extends v.GenericSchema>(
       headers: {
         Authorization: bearer ? `Bearer ${bearer}` : '',
         clientTimezoneOffset: String(new Date().getTimezoneOffset()),
-        // a question the member did not cause is no use of the long-lived sign-in either
-        ...(renewSession ? {} : { 'renew-session': 'false' }),
       },
       // with `extract` m.request leaves the status to us: GraphQL errors come with any of them
       extract: (xhr) => ({
@@ -83,25 +81,30 @@ export async function request<const TSchema extends v.GenericSchema>(
     // no answer, none that is JSON, or JSON that is no GraphQL answer
     return { success: false, error: new Error(String(error)) }
   }
+  if (signingOut) {
+    return { success: true, value: null }
+  }
   // The documents no longer fit the server's schema, in a tab open across a deploy:
   // AppOutdatedBar offers the reload.
   if (answer.errors?.some(({ extensions }) => extensions?.code === 'GRAPHQL_VALIDATION_FAILED')) {
     appOutdated.value = true
     // a question asked in the background draws nothing by itself
     m.redraw()
+    return { success: true, value: null }
   }
-
-  if (answer.errors?.[0]?.message === REVOKED && !signingOut && asking.sameToken()) {
-    // logout loads the page anew, at the sign-in: said there
-    toastErrorAfterReload(t('error.session-expired'))
-    session.revoke()
-  } else if (token) {
-    const resultTokenUpdate = session.updateToken(token, asking)
-    if (!resultTokenUpdate) {
-      if (!asking.sameMember()) {
-        // user has changed in between, so this answear isn't for him
-        return { success: false, error: new Error('logged in user changed or logged out') }
-      } else {
+  const currentValidToken = session.validToken()
+  if (askingValidToken && askingValidToken !== currentValidToken) {
+    // user has changed in between, so this answear isn't for him
+    return { success: false, error: new Error('logged in user changed or logged out') }
+  }
+  if (askingValidToken === currentValidToken) {
+    if (answer.errors?.[0]?.message === REVOKED) {
+      // logout loads the page anew, at the sign-in: said there
+      toastErrorAfterReload(t('error.session-expired'))
+      session.revoke(askingValidToken)
+    } else if (token) {
+      const resultTokenUpdate = session.updateToken(token, askingValidToken)
+      if (!resultTokenUpdate) {
         return {
           success: false,
           error: new Error('the server sent a token the wallet cannot read'),
@@ -109,6 +112,7 @@ export async function request<const TSchema extends v.GenericSchema>(
       }
     }
   }
+
   if (answer.errors) {
     return {
       success: false,
@@ -122,5 +126,6 @@ export async function request<const TSchema extends v.GenericSchema>(
       error: new Error(`the answer does not fit:\n${v.summarize(parsed.issues)}`),
     }
   }
+  // await new Promise(r => setTimeout(r, 2000))
   return { success: true, value: parsed.output }
 }

@@ -13,7 +13,7 @@ import {
   requiredFieldSchema,
   subjectSchema,
   supportTicketTextSchema,
-} from './Form.schema'
+} from './Form'
 
 /** What the schema says to `typed`: its value where it fits, else the sentences. */
 function read(schema: v.GenericSchema, typed: string) {

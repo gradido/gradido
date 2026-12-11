@@ -10,6 +10,12 @@ import {
   validate,
 } from 'graphql'
 import * as v from 'valibot'
+import { creationGroupSchema } from '@/data/CreationGroup.schema'
+import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
+import { memberSchema, verifyLoginSchema } from '@/data/Member.schema'
+import { openCreationsSchema } from '@/data/OpenCreation.schema'
+import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
+import { communityStatisticsSchema } from '@/data/Transaction.schema'
 import {
   confirmEmailChangeSchema,
   confirmEmailSchema,
@@ -22,13 +28,7 @@ import {
   setPasswordSchema,
   startLiteSessionSchema,
   updateUserInfosSchema,
-} from '@/data/Account.schema'
-import { creationGroupSchema } from '@/data/CreationGroup.schema'
-import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
-import { memberSchema, verifyLoginSchema } from '@/data/Member.schema'
-import { openCreationsSchema } from '@/data/OpenCreation.schema'
-import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
-import { communityStatisticsSchema } from '@/data/Transaction.schema'
+} from '@/schema/Account'
 import {
   authenticateHumhubAutoLogin,
   confirmEmail,

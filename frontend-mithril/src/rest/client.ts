@@ -24,6 +24,7 @@ export const rest = treaty<ApiRoutes>(
 /** What Eden answers a call with: the body on success, else the status and the body as `error`. */
 type RestAnswer = { data: unknown; error: unknown; status: number }
 
+// TODO: take updated token from POST requests
 /**
  * Asks a REST route with `call` and reads the answer through `schema`, as `request` does for
  * GraphQL: a failure the wallet is not to blame for -- no network, a status other than 2xx, an
@@ -35,7 +36,7 @@ export async function restRequest<const TSchema extends v.GenericSchema>(
   schema: TSchema,
   { background = false } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
-  const asking = session.holder()
+  const askingValidToken = session.validToken()
   let answer: RestAnswer
   try {
     answer = await call()
@@ -46,7 +47,8 @@ export async function restRequest<const TSchema extends v.GenericSchema>(
       m.redraw()
     }
   }
-  if (asking.memberId && !asking.sameMember()) {
+  const currentValidToken = session.validToken()
+  if (askingValidToken !== currentValidToken) {
     return { success: false, error: new Error('logged in user changed or logged out') }
   }
   if (answer.error) {

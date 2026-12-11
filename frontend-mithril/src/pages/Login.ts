@@ -11,15 +11,18 @@ import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { authWay } from '@/data/AuthWayAttrs'
-import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
-import { emailFieldSchema, requiredFieldSchema } from '@/data/Form.schema'
-import { memberSchema } from '@/data/Member.schema'
+import { projectBranding } from '@/data/Resource'
 import { session } from '@/data/Session'
 import { authenticateHumhubAutoLogin } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { login as loginDocument } from '@/graphql/member'
 import { t } from '@/i18n'
-import { projectBranding } from '@/store/Resource'
+import {
+  type AuthWayAttrs,
+  backendMemberSchema,
+  emailFieldSchema,
+  requiredFieldSchema,
+} from '@/schema'
 import { redirectPath } from '@/store/TabStore'
 
 // ⛔ One half of a contract with the backend, which cannot be imported here: what `login`
@@ -48,7 +51,9 @@ export class Login implements m.ClassComponent<LoginAttrs> {
     const answer = await request(
       loginDocument,
       { email, password, project, keepSignedIn: this.#keepSignedIn },
-      v.object({ login: memberSchema }),
+      v.object({
+        login: backendMemberSchema,
+      }),
       { anonymous: true },
     )
     if (!answer.success) {

@@ -73,17 +73,10 @@ export const authenticateHumhubAutoLogin = gql`
   }
 `
 
-// The language of the account alone; the settings change more of it (step 9 of todo.md).
-export const updateLanguage = gql`
-  mutation ($locale: String!) {
-    updateUserInfos(language: $locale)
-  }
-`
-
-// one of the two, the other left as it is
-export const hideAmount = gql`
-  mutation ($hideAmountGDD: Boolean, $hideAmountGDT: Boolean) {
-    updateUserInfos(hideAmountGDD: $hideAmountGDD, hideAmountGDT: $hideAmountGDT)
+// mutation will update only given attrs
+export const updateUserInfos = gql`
+  mutation ($hideAmountGDD: Boolean, $hideAmountGDT: Boolean, $locale: String) {
+    updateUserInfos(hideAmountGDD: $hideAmountGDD, hideAmountGDT: $hideAmountGDT, language: $locale)
   }
 `
 

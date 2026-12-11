@@ -1,10 +1,12 @@
 import { ensureUrlEndsWithSlash } from 'core'
 import {
   AuthContext,
+  AuthError,
   AuthSigningType,
   Duration,
   JwtPayloadSubject,
   JwtSigner,
+  Result,
   renewUserToken,
   verifyUserToken,
 } from 'shared'
@@ -21,15 +23,6 @@ const authContext = new AuthContext({
 })
 
 /**
- * Verifies the session token of a request.
- * @returns user gradidoId if valid or null
- */
-export function decode(token: string): JwtPayloadSubject | null {
-  const verified = verifyUserToken(token, authContext)
-  return verified.success ? verified.value : null
-}
-
-/**
  * Creates the session token for a user, valid for `CONFIG.JWT_EXPIRES_IN`.
  * @throws if gradidoID is neither a uuid v4 nor 'dlt-connector'
  */
@@ -38,9 +31,19 @@ export function encode(gradidoID: string): string {
 }
 
 /**
- * Verifies the session token of a request and creates its successor in the same native call.
- * @returns user gradidoId (subject) and the fresh token if valid, else why not
+ * Verifies the session token of a request and if renewToken, creates its successor in the same native call.
+ * @returns user gradidoId (subject) and the fresh token if renewToken was true and token was valid, else why not
  */
-export function renew(token: string): ReturnType<typeof renewUserToken> {
+export function verifyOrRenew(
+  token: string,
+  renewToken?: boolean,
+): Result<{ subject: JwtPayloadSubject; token?: string }, AuthError> {
+  if (renewToken === false) {
+    const verified = verifyUserToken(token, authContext)
+    if (!verified.success) {
+      return verified
+    }
+    return { success: true, value: { subject: verified.value } }
+  }
   return renewUserToken(token, authContext)
 }

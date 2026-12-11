@@ -6,11 +6,11 @@ import { Form } from '@/components/form/Form'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { forgotPasswordSchema } from '@/data/Account.schema'
-import { emailFieldSchema } from '@/data/Form.schema'
 import { forgotPassword } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
+import { forgotPasswordSchema } from '@/schema/Account'
+import { emailFieldSchema } from '@/schema/Form'
 
 export type ForgotPasswordAttrs = {
   comingFrom?: string

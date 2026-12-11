@@ -45,7 +45,7 @@ export const verifyLogin = gql`
 `
 
 export const login = gql`
-  mutation ($email: String!, $password: String!, $project: String, $keepSignedIn: String) {
+  mutation ($email: String!, $password: String!, $project: String, $keepSignedIn: Boolean) {
     login(email: $email, password: $password, project: $project, keepSignedIn: $keepSignedIn) {
       ...member
     }

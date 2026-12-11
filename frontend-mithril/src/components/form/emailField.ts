@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
-import type { emailFieldSchema } from '@/data/Form.schema'
 import { t } from '@/i18n'
+import type { emailFieldSchema } from '@/schema/Form'
 import { Field } from './Field'
 
 /**

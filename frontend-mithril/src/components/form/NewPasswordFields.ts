@@ -1,8 +1,8 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import * as v from 'valibot'
-import type { newPasswordSchema } from '@/data/Form.schema'
 import { t } from '@/i18n'
+import type { newPasswordSchema } from '@/schema/Form'
 import { PasswordField } from './PasswordField'
 
 /**

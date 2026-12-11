@@ -11,20 +11,20 @@ import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { createUserSchema } from '@/data/Account.schema'
 import { authWay } from '@/data/AuthWayAttrs'
-import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
+import { guarantorCodeState } from '@/data/Guarantor.logic'
+import { projectBranding } from '@/data/Resource'
+import { createUser } from '@/graphql/account'
+import { request } from '@/graphql/client'
+import { locale, t } from '@/i18n'
 import {
+  type AuthWayAttrs,
+  createUserSchema,
   emailFieldSchema,
   firstNameFieldSchema,
   lastNameFieldSchema,
   newPasswordSchema,
-} from '@/data/Form.schema'
-import { guarantorCodeState } from '@/data/Guarantor.logic'
-import { createUser } from '@/graphql/account'
-import { request } from '@/graphql/client'
-import { locale, t } from '@/i18n'
-import { projectBranding } from '@/store/Resource'
+} from '@/schema'
 
 export type RegisterAttrs = AuthWayAttrs
 

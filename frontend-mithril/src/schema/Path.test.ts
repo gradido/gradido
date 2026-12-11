@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { describe, expect, it } from 'bun:test'
 import * as v from 'valibot'
-import { ownPathSchema } from './Path.schema'
+import { ownPathSchema } from './Path'
 
 const MAP =
   '/matching/karte?with=1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d&community=9f8e7d6c-5b4a-4c3d-9e2f-1a0b9c8d7e6f'

@@ -177,6 +177,9 @@ export class Duration {
   get seconds(): bigint {
     return this._seconds
   }
+  public toMsNumber(): number {
+    return Number(this._seconds * 1000n)
+  }
 
   public toNumber(): number {
     return Number(this._seconds)

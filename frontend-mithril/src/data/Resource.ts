@@ -1,16 +1,12 @@
-import {
-  balanceResultSchema,
-  gdtBalanceResultSchema,
-  projectBrandingBannerResultSchema,
-  type Result,
-} from 'shared/browser'
-import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
+import { balanceResultSchema, projectBrandingBannerResultSchema, type Result } from 'shared/browser'
+import { RESOURCE_RELOAD_MIN_AGE_MS } from '@/data/const'
 import { SessionStateType, session } from '@/data/Session'
-import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
 import { request } from '@/graphql/client'
 import { firstCreationStatus } from '@/graphql/firstCreation'
 import { thankYouCardSettings, thankYouCards } from '@/graphql/thankYouCard'
 import { rest, restRequest } from '@/rest/client'
+import { firstCreationStatusSchema } from '@/schema/FirstCreation'
+import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/schema/ThankYouCard'
 
 /**
  * A fact more than one place reads (ARCHITECTURE.md, "A shared fact"): the last answer `ask`
@@ -29,6 +25,7 @@ export class Resource<T> {
   #pendingRequest?: Promise<T | undefined>
   // the variables of the last question
   #variables: Record<string, unknown> = {}
+  #variablesJson?: string
   // when the last question was asked; null where none was, or it failed
   #askedAt: number | null = null
 
@@ -70,17 +67,26 @@ export class Resource<T> {
    * none until the answer: it was the answer to another question.
    */
   // TODO: flip parameters
-  ensureLoaded(maxAge = this.#maxAge, variables: Record<string, unknown> = {}) {
-    this.#variables = variables
-    this.error = undefined
+  ensureLoaded(maxAgeMs = this.#maxAge, variables: Record<string, unknown> = {}) {
+    const variablesJson = JSON.stringify(variables)
+    // TODO: Check if it is better to use a map and variablesJson as key instead of overwriting dataset with other input variables,
+    // for example for pagination
+    if (variablesJson !== this.#variablesJson) {
+      this.#variables = variables
+      this.#variablesJson = variablesJson
+      this.#value = undefined
+      this.error = undefined
+      this.#pendingRequest = undefined
+    }
 
     if (
       (!this.#updatableInLiteMode && session.getSessionStateType() !== SessionStateType.Full) ||
-      (this.#askedAt && Date.now() - this.#askedAt < Math.max(maxAge, 100))
+      (this.#askedAt && Date.now() - this.#askedAt < Math.max(maxAgeMs, RESOURCE_RELOAD_MIN_AGE_MS))
     ) {
       return this.#pendingRequest ?? Promise.resolve()
     }
     this.#askedAt = Date.now()
+    this.error = undefined
     const pendingRequest: Promise<T | undefined> = this.ask(variables).then(
       (answer) => {
         // a later question was asked: the newest wins
@@ -112,15 +118,11 @@ export class Resource<T> {
   }
 }
 
+// Global resources, every resource which need to be accessed from more than one Component
+
 /** The member's balance in GDD (todo.md, step 4). */
 export const balance = new Resource(() =>
   restRequest(() => rest.api.balance.get(), balanceResultSchema),
-)
-
-/** The member's GDT sum: only over the pages that show the GDT account. */
-export const gdtBalance = new Resource(
-  () => restRequest(() => rest.api['gdt-balance'].get(), gdtBalanceResultSchema),
-  { updatableInLiteMode: false },
 )
 
 /** The thank-you card's limits and the cards: read by the settings menu and the card's page. */

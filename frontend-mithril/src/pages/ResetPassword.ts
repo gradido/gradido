@@ -5,14 +5,14 @@ import { NewPasswordFields } from '@/components/form/NewPasswordFields'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { setPasswordSchema } from '@/data/Account.schema'
 import { authWay } from '@/data/AuthWayAttrs'
-import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
 import { FORGOT_PASSWORD_LINK } from '@/data/const'
-import { newPasswordSchema } from '@/data/Form.schema'
 import { setPassword } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
+import { setPasswordSchema } from '@/schema/Account'
+import type { AuthWayAttrs } from '@/schema/AuthWayAttrs'
+import { newPasswordSchema } from '@/schema/Form'
 
 const passwordFormSchema = () => v.object({ newPassword: newPasswordSchema() })
 // where a link that is of no use any more leads: to a new mail, which says why

@@ -1,5 +1,6 @@
 import Elysia, { status } from 'elysia'
 import * as v from 'valibot'
+import { AuthError, Result } from '../errorTypes'
 import {
   BalanceResult,
   balanceResultSchema,
@@ -16,7 +17,8 @@ import {
 /** Who the session token names, and with `renew` its successor; null where the check fails: a 401. */
 type Check<Member> = (
   token: string | undefined,
-) => Promise<{ member: Member; token?: string } | null>
+  renewToken: boolean,
+) => Promise<Result<{ member: Member; renewedToken?: string }, AuthError>>
 
 type ApiCalls<Member> = {
   version: () => VersionResult
@@ -28,7 +30,7 @@ type ApiCalls<Member> = {
    * The check of a route that needs `rights`, made once where the route is defined: it throws for
    * a right it cannot check. It passes a member whose role holds every right.
    */
-  authGuard: (rights: string[], renew: boolean) => Check<Member>
+  authGuard: (rights: string[]) => Check<Member>
   /** The member's balance as it stands now. */
   balance: (member: Member) => Promise<BalanceResult>
   /** The member's GDT sum, asked of the GDT server. */
@@ -58,23 +60,24 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
       // the wallet asks on its own opts out with `{ rights: { rights: [...], renew: false } }`:
       // else an open tab keeps the session alive.
       .macro({
-        rights: (options: string[] | { rights: string[]; renew: boolean }) => {
-          const { rights, renew } = Array.isArray(options)
-            ? { rights: options, renew: true }
-            : options
-          const check = call.authGuard(rights, renew)
+        rights: (options: string[] | { rights: string[] }) => {
+          const { rights } = Array.isArray(options) ? { rights: options } : options
+
+          const check = call.authGuard(rights)
           return {
             async resolve({ request, set }) {
               const passed = await check(
                 request.headers.get('authorization')?.replace(/^Bearer /, ''),
+                request.method === 'POST', // token refresh only on post requests, TODO: check if PUT and/or DELETE should join the club
               )
-              if (!passed) {
-                return status(401, 'Unauthorized')
+              if (!passed.success) {
+                const { code, response } = passed.error.status
+                return status(code, response)
               }
-              if (passed.token) {
-                set.headers.token = passed.token
+              if (passed.value?.renewedToken) {
+                set.headers.token = passed.value?.renewedToken
               }
-              return { member: passed.member }
+              return { member: passed.value?.member }
             },
           }
         },
@@ -88,7 +91,7 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
           return call.balance(member)
         },
         {
-          rights: { rights: ['BALANCE'], renew: false },
+          rights: { rights: ['BALANCE'] },
           response: { 200: balanceResultSchema, 401: v.string() },
         },
       )
@@ -101,7 +104,7 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
           return call.gdtBalance(member)
         },
         {
-          rights: { rights: ['GDT_BALANCE'], renew: false },
+          rights: { rights: ['GDT_BALANCE'] },
           response: { 200: gdtBalanceResultSchema, 401: v.string() },
         },
       )

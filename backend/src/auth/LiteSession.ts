@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { createHash, randomBytes } from 'node:crypto'
+import { Duration } from 'shared'
 import { LITE_RIGHTS } from './LITE_RIGHTS'
 import { Role } from './Role'
 
@@ -12,8 +13,7 @@ import { Role } from './Role'
  */
 export const LITE_SESSION_DAYS = 30
 // A use is written down at most once an hour, not with every request of the device.
-const TOUCH_INTERVAL_MS = 60 * 60 * 1000
-const DAY_MS = 24 * 60 * 60 * 1000
+const TOUCH_INTERVAL_MS = Duration.hours(1).toMsNumber()
 // A JWT begins with `eyJ`; this prefix tells the two apart before anything is decoded.
 const LITE_TOKEN_PREFIX = 'lite_'
 
@@ -31,7 +31,7 @@ export const liteTokenHash = (token: string): Buffer => createHash('sha256').upd
 
 /** The earliest last use of a sign-in that still runs at `now`. */
 export const liteSessionUsedSince = (now: Date): Date =>
-  new Date(now.getTime() - LITE_SESSION_DAYS * DAY_MS)
+  new Date(now.getTime() - Duration.days(LITE_SESSION_DAYS).toMsNumber())
 
 /** Whether a use at `now` is to be written down: the last one written is an hour old or more. */
 export const liteSessionNeedsTouch = (lastUsedAt: Date, now: Date): boolean =>
