@@ -43,6 +43,7 @@ The admin interface (`admin/`) is written in Mithril and built with Vite; nginx 
 
 - **Unit tests:** `bun test` files next to the code (`src/**/*.test.ts`), run with `bunx turbo test --filter=admin`.
 - **Browser tests:** the Playwright specs in `admin/tests` run against the built admin, with the backend answered by the specs: `cd admin && bun run test:e2e`.
+- **No sign-in of its own:** the admin has no login form. The wallet hands its session over (`/authenticate`): on the same origin through the shared `auth-token` key, from another origin as `?token=`. So the admin writes `auth-token` only with the token of the member the wallet signed in, or that token's renewal, and removes it when it signs out. It never signs another member in. Code and reviews do not handle "the admin signed somebody else in": it does not happen.
 
 ## The wallet is being rewritten
 

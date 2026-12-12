@@ -186,6 +186,13 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
         location.reload()
       }
     })
+    // a sign-out in the admin interface: it shares `auth-token`, not this state, and removes the
+    // token when it signs out (an expired one is kept, see AuthToken)
+    this.#authToken.subscribe(() => {
+      if (this.#memberId && !this.#authToken.state) {
+        location.reload()
+      }
+    })
   }
 
   /*

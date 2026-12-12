@@ -52,10 +52,14 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
   } else {
     const tokenResult = verifyOrRenew(context.token, context.renewSession)
     if (!tokenResult.success) {
-      if (tokenResult.error.type === AuthErrorType.TimedOut) {
+      // expired or not to be trusted, both end the session: the clients end it on 403.13 only
+      // and take 401 for a missing right
+      // TODO: distinct HTTP status codes for each case (#4370)
+      if (
+        tokenResult.error.type === AuthErrorType.TimedOut ||
+        tokenResult.error.type === AuthErrorType.Unauthorized
+      ) {
         throw new Error('403.13 - Client certificate revoked')
-      } else if (tokenResult.error.type === AuthErrorType.Unauthorized) {
-        throw new Error('401 Unauthorized')
       } else {
         throw new LogError(`Unknown Auth Error`, tokenResult.error)
       }

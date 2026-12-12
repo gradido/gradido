@@ -111,12 +111,15 @@ describe('isAuthorized on a session of the usual kind', () => {
     expect(mockFindUser).not.toHaveBeenCalled()
   })
 
-  it('refuses a token that does not verify as unauthorized', async () => {
+  // a forged token, or one signed with another secret: the session ends as well
+  it('refuses a token that does not verify as a session that ran out', async () => {
     mockVerifyOrRenew.mockReturnValue({
       success: false,
       error: new AuthError(AuthErrorType.Unauthorized),
     })
-    await expect(check(requestWith(JWT), [RIGHTS.SEND_COINS])).rejects.toThrow('401 Unauthorized')
+    await expect(check(requestWith(JWT), [RIGHTS.SEND_COINS])).rejects.toThrow(
+      '403.13 - Client certificate revoked',
+    )
     expect(mockFindUser).not.toHaveBeenCalled()
   })
 })

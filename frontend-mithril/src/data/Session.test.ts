@@ -220,8 +220,22 @@ describe('where another tab changes the session', () => {
     expect(location.reload).toHaveBeenCalledTimes(1)
 
     await signedInAs(BIBI)
+    location.reload.mockClear()
     otherTabStores(null, null)
-    expect(location.reload).toHaveBeenCalledTimes(2)
+    expect(location.reload).toHaveBeenCalled()
+  })
+
+  // the admin interface shares the token, not the session's state, and signs out by removing it
+  it('reloads where the token is removed', async () => {
+    await signedInAs(BIBI)
+    otherTabStores(AUTH_TOKEN_KEY, null)
+    expect(location.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not reload where the token is renewed for the same member', async () => {
+    await signedInAs(BIBI)
+    otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BIBI, { iat: 2 })))
+    expect(location.reload).not.toHaveBeenCalled()
   })
 
   it('does not reload for another change of the same member', async () => {
