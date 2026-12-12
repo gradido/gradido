@@ -15,10 +15,30 @@ import {
   usersTable,
 } from '../schemas/drizzle.schema'
 
-// Drizzle only. The `user_contacts` queries still on TypeORM live in
-// `./userContacts.typeorm` - the ones that take or return the entity, and the ones that join
-// a caller's TypeORM transaction. The life of a row is described there.
-//
+/*
+ * A member's addresses. `users.email_id` marks the one that counts; every row that ever
+ * held an address of theirs STAYS: the oldest living row is the key the GDT server knows
+ * them by, and a row that vanished would let the Elopage webhook open a second account on
+ * the next subscription event.
+ *
+ * A pending change is the row of opt-in type EMAIL_OPT_IN_CHANGE. Confirming it moves the
+ * marker; cancelling, vetoing or expiry releases it again.
+ *
+ * There are two kinds of pending row, and they end differently:
+ *  - A FRESH one, inserted for an address the member never had: `emailChecked = false`.
+ *    Released by a HARD delete - a soft-deleted row would still block the address for
+ *    everybody, because the registration check looks at deleted rows too.
+ *  - A TAKE-BACK: the member's OWN earlier row, borrowed for the change. `email` is
+ *    unique, so a second row with that address cannot exist; going back to an address one
+ *    already held means re-pointing `users.email_id` at the row that is already there.
+ *    It carries `emailChecked = true` and is released by RESTORING it, never by deleting -
+ *    it is history, and history stays (see above).
+ *
+ * ⛔ Which is why a settled row must not keep the CHANGE type: after a confirmation the row
+ * is simply a confirmed address again (type REGISTER). Otherwise every address the member
+ * ever changed to would look like a change in flight.
+ */
+
 // Wherever TypeORM read `user_contacts` as its main table it added `deleted_at IS NULL` on
 // its own (the entity has a `@DeleteDateColumn`); Drizzle adds nothing, so the reads below
 // spell that condition out. TypeORM's delete query builder never added it, so the deletes
@@ -220,8 +240,8 @@ export async function dbFindUserContactByUserAndOptInType(
  * Remove the pending changes that ran past their window, so the addresses they hold are
  * free again - for one address, or for everybody when none is given. The window is
  * counted from the last time a code went out, which is `updated_at` once the row was
- * touched and `created_at` before. Hard delete, see the file comment in
- * `./userContacts.typeorm`. Returns how many rows went.
+ * touched and `created_at` before. Hard delete, see the file comment. Returns how many rows
+ * went.
  *
  * `olderThan` goes to the driver as it is, not through the column's mapping: Drizzle
  * would write a `datetime` column's value as UTC, mysql2 writes a bare Date in the
@@ -330,8 +350,8 @@ export async function dbFindOldestUserContact(
 /**
  * Is this address spoken for? Deleted rows count too - that is how the registration has
  * always checked (`checkEmailExists`), and it is what keeps a recycled address from
- * inheriting anything. Same visibility as `dbFindUserContactByEmail` in
- * `./userContacts.typeorm`, so that "taken" and "whose" never disagree.
+ * inheriting anything. Same visibility as `dbFindUserContactByEmail`, so that "taken" and
+ * "whose" never disagree.
  */
 export async function dbEmailTaken(email: string): Promise<boolean> {
   return (await dbIsUserContactFieldExist('email', email)) !== 0

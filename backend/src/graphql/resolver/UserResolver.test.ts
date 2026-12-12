@@ -47,12 +47,13 @@ import {
   User,
   UserContact,
   userAliasesTable,
+  userContactsTable,
   userRolesTable,
 } from 'database'
 import { asc, eq } from 'drizzle-orm'
 import { GraphQLError } from 'graphql'
 import { gql } from 'graphql-tag'
-import { AVATAR_FULL_MAX_BYTES, AVATAR_SMALL_MAX_BYTES, OptInType } from 'shared'
+import { AVATAR_FULL_MAX_BYTES, AVATAR_SMALL_MAX_BYTES, OptInType, UserContactType } from 'shared'
 import { reencodeImage } from 'shared-native'
 import { QueryRunner } from 'typeorm'
 import { v4 as uuidv4 } from 'uuid'
@@ -2191,6 +2192,73 @@ describe('UserResolver', () => {
             },
           }),
         )
+      })
+    })
+
+    /**
+     * Codes on rows that are not the member's address in force: the code of a running e-mail
+     * change, and a reset code left on an address the account has moved away from (asked for,
+     * then a change confirmed). Both must read like a code we never issued - in queryOptIn,
+     * which the reset page asks before it shows the form, and in setPassword.
+     */
+    describe('a code on a row that is not the address in force', () => {
+      const changeCode = '223344556677889900'
+      const strandedCode = '112233445566778899'
+      const neverIssued = '998877665544332211'
+
+      beforeAll(async () => {
+        const row = {
+          userId: emailContact.userId,
+          type: UserContactType.USER_CONTACT_EMAIL,
+        }
+        await drizzleDb()
+          .insert(userContactsTable)
+          .values([
+            {
+              ...row,
+              email: 'bob-next@baumeister.de',
+              emailChecked: false,
+              emailOptInTypeId: OptInType.EMAIL_OPT_IN_CHANGE,
+              emailVerificationCode: BigInt(changeCode),
+              changeVetoCode: 1n,
+            },
+            {
+              ...row,
+              email: 'bob-before@baumeister.de',
+              emailChecked: true,
+              emailOptInTypeId: OptInType.EMAIL_OPT_IN_RESET_PASSWORD,
+              emailVerificationCode: BigInt(strandedCode),
+            },
+          ])
+      })
+
+      // "The same answer" is the point: `EntityNotFoundError` prints what it was built from,
+      // so anything but the plain code would tell whoever asks which refusal they hit.
+      it.each([
+        ['the code of an e-mail change', changeCode],
+        ['a reset code on an address left behind', strandedCode],
+      ])('answers queryOptIn for %s as for a code never issued', async (_, code) => {
+        const answer = await query({ query: queryOptIn, variables: { optIn: code } })
+        const unknown = await query({ query: queryOptIn, variables: { optIn: neverIssued } })
+        expect(answer.data).toBeNull()
+        expect(unknown.errors?.[0].message).toContain(
+          'Could not find any entity of type "UserContact"',
+        )
+        expect(answer.errors?.[0].message).toBe(
+          unknown.errors?.[0].message.replace(neverIssued, code),
+        )
+      })
+
+      it.each([
+        ['the code of an e-mail change', changeCode],
+        ['a reset code on an address left behind', strandedCode],
+      ])('refuses setPassword with %s', async (_, code) => {
+        await expect(
+          mutate({ mutation: setPassword, variables: { code, password: 'Bb12345_' } }),
+        ).resolves.toMatchObject({
+          data: null,
+          errors: [new GraphQLError('Could not login with emailVerificationCode')],
+        })
       })
     })
   })

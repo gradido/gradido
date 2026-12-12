@@ -848,7 +848,7 @@ export const userSelectSchema = createSelectSchema(usersTable, {
 })
 
 // A member's addresses - every one they ever held stays; `users.email_id` marks the one in
-// force (see queries/userContacts.typeorm.ts for the life of a row).
+// force (see queries/userContacts.ts for the life of a row).
 //
 // ⚠️ The verification and veto codes are unsigned 64 bit words: mode 'bigint' and
 // unsigned, for the reason users.password gives - as a JS number almost every code would
