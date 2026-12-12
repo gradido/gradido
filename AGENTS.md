@@ -145,13 +145,23 @@ Three levels, each testing what only it can see. None replaces another.
 | --- | --- | --- | --- |
 | Unit | the logic of one function, everything it calls is mocked | next to the function | no |
 | Query | the SQL semantics of a query | `database/src/queries/[tableName].test.ts` | yes, real |
-| Integration | one use case end to end, only the foreign system (`fetch`, clock) faked | next to the use case's entry point | yes, real |
+| Integration | a resolver or route assembled: request through Apollo (or Elysia), the real queries, only the foreign system (`fetch`, clock, mail) faked | `[Name].database.test.ts` next to the resolver or route | yes, real |
 
-**Unit tests are the default.** Every function with its own logic gets them. A test checks the function's own decisions — which branch, which arguments go out, what comes back, which failure is returned or thrown — and nothing below it. What a called function does is that function's test.
+A real database belongs in two places only: the query tests in `database`, and the few integration tests. Everything else runs without one.
+
+**Unit tests are the default.** Every function with its own logic gets them. A resolver is tested as a unit as well: its methods are called directly, with `database`, `core` and the other modules it calls mocked (reference: `backend/src/graphql/resolver/EmailChangeResolver.test.ts`). Every branch and edge case of the resolver is decided there. A test checks the function's own decisions — which branch, which arguments go out, what comes back, which failure is returned or thrown — and nothing below it. What a called function does is that function's test.
 
 **Query tests** cover what a mock cannot: joins, conditions, upsert behaviour, paging, constraints.
 
-**Integration tests stay few** — one or two per use case, for the happy path and the most important failure. They catch what unit tests structurally cannot: a mock that no longer matches the real signature, a URL built differently than the server routes it, a cache returning a stale object, a transaction that does not cover what it should. Do not write them per branch; branches belong in unit tests.
+**Integration tests stay few** — a handful per resolver or route, not one per branch, and they do not repeat the edge cases of the unit tests. They cover what only the assembled stack shows:
+
+- **The interplay:** the request through Apollo (`testEnvironment()`'s `mutate`/`query`), or for the new non-Apollo routes through the Elysia app over HTTP (`backend/src/server/routes/redeemPreview.database.test.ts`); the rights of `@Authorized` (a link from a mail is opened by nobody who is signed in); the queries against the real schema; what the client gets back.
+- **What the database decides:** locks and transactions — a request that has to wait for a lock and see what was written meanwhile, a refusal that must not roll back what it released —, columns the database fills itself (`ON UPDATE`), constraints.
+- **Drift:** a mock that no longer matches the real signature, a URL built differently than the server routes it, a cache returning a stale object.
+
+Reference: `backend/src/graphql/resolver/EmailChangeResolver.database.test.ts`. A lock is tested by holding it, not by firing two requests at once and hoping they overlap: the test takes the lock in its own transaction, starts the request, checks that it has not answered, writes what the request must see, commits, and only then awaits the request — awaiting it inside the transaction deadlocks until the lock wait timeout.
+
+Existing resolver tests that run every branch through Apollo against the database are the old style. When one is touched, its branches move into unit tests and a few runs stay behind as the integration test.
 
 ## Unit tests that run under Jest and Bun
 
@@ -161,7 +171,7 @@ Three levels, each testing what only it can see. None replaces another.
 - A `jest.mock` factory therefore returns its own fakes, never a spread of the real module. With Jest the factory replaces the **whole** module, so it must supply everything the module under test imports from it — including enum values it reads (only the values used, not the whole enum). A real module that pulls in `database` (e.g. `core`) is mocked as well, or the test needs a database after all.
 - Declare the fakes **before** the `jest.mock` calls and name them `mock…` (Jest only lets a hoisted factory reach variables with that prefix).
 - Import the module under test with `await import(...)` in `beforeAll`, not with a static `import`. Jest hoists `jest.mock`, Bun does not; the dynamic import makes sure every mock is registered first in both. Static imports are fine for modules that are not mocked (e.g. `shared`).
-- `jest.resetAllMocks()` in `beforeEach`, not `clearAllMocks`: `clear` leaves unused `…Once` values queued, and they answer in the next test.
+- `jest.resetAllMocks()` in `beforeEach`, not `clearAllMocks`: `clear` leaves unused `…Once` values queued, and they answer in the next test. In `backend`, where the module under test calls `getLogger` while it runs (not only at load), reset the test's own fakes one by one with `mockReset()` instead: `resetAllMocks` also empties the log4js fake of the shared test setup, and `getLogger` then returns `undefined`.
 - Bun keeps a module mock for the rest of the process. A workspace whose Bun tests mock modules runs `bun test --isolate` so each file gets a fresh module registry. Without it, a mock leaks into every later file.
 - No `testEnvironment()`/`cleanDB()`: a unit test in `backend` runs in the parallel run, where the database is unreachable — which proves it does not need one.
 - Fake timers: plain `jest.useFakeTimers()`. No query runs, so the mysql2 problem above does not arise. Do not import `test/helpers.ts` into a unit test: it pulls in `database`, the server and Apollo.
