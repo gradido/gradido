@@ -35,3 +35,6 @@ export const NAV_AVATAR_SIZE = 32
  * viewport.drift.test.ts measures the two against each other. Read by viewport.ts.
  */
 export const PHONE_BREAKPOINT_PX = 992
+
+/** How long the sign-out waits for the server: after it the moderator is signed out here anyway. */
+export const SIGN_OUT_WAIT_MS = 5000

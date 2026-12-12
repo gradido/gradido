@@ -232,17 +232,115 @@ test('goes over to the wallet with the token, signed out here', async ({ page })
   expect(storage['gradido-admin']).toBeUndefined()
 })
 
+/** The sign-out the server is told of: with the token it is asked with. */
+const signOutAsked = (page: Page) =>
+  page
+    .waitForRequest((request) => request.postData()?.includes('logout(') ?? false)
+    .then((request) => ({
+      token: (request.headers().authorization ?? '').replace(/^Bearer /, ''),
+      variables: request.postDataJSON().variables,
+    }))
+
 test('signs out, and goes to the login of the wallet', async ({ page, graphql }) => {
   graphql.answer({ logout: true })
   await serveWallet(page)
   await signIn(page, '/contribution-links')
   await page.getByTestId('navbar-account').getByRole('button').click()
+  const asked = signOutAsked(page)
   await page.getByTestId('navbar-logout').click()
 
+  // with the session's token: without one the server knows nobody to sign out
+  expect(await asked).toEqual({
+    token: tokenFor(moderator.gradidoID),
+    variables: { liteToken: null },
+  })
   await expect(page).toHaveURL(/^http:\/\/0\.0\.0\.0:\d+\/login$/)
   const storage = await adminStorage(page)
   expect(storage['auth-token']).toBeUndefined()
   expect(storage['gradido-admin']).toBeUndefined()
+})
+
+// a server that does not answer keeps nobody signed in here
+test('signs out after a while where the server does not answer', async ({ page }) => {
+  await serveWallet(page)
+  await keepSignedIn(page)
+  await signIn(page, '/contribution-links')
+  await page.clock.install()
+  await page.route('**/graphql', async (route) => {
+    if (!route.request().postData()?.includes('logout(')) {
+      await route.fallback()
+    }
+    // no answer
+  })
+  await page.getByTestId('navbar-account').getByRole('button').click()
+  await page.getByTestId('navbar-logout').click()
+  await page.clock.runFor(4900)
+  await expect(page).not.toHaveURL(/\/login$/)
+  await page.clock.runFor(200)
+
+  await expect(page).toHaveURL(/^http:\/\/0\.0\.0\.0:\d+\/login$/)
+  const storage = await adminStorage(page)
+  expect(storage['gradido-lite-token']).toBeUndefined()
+  expect(storage['auth-token']).toBeUndefined()
+})
+
+// somebody else signed in, in another window, while the server was asked: their sign-in stays
+test('leaves the sign-in of somebody else alone that came while the server was asked', async ({
+  page,
+}) => {
+  const other = tokenFor('f3a1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a5b')
+  await serveWallet(page)
+  await keepSignedIn(page)
+  await signIn(page, '/contribution-links')
+  await page.route('**/graphql', async (route) => {
+    if (!route.request().postData()?.includes('logout(')) {
+      await route.fallback()
+      return
+    }
+    // written as the other window writes it: this window hears no storage event of its own
+    await page.evaluate(
+      ([token, lite]) => {
+        localStorage.setItem('auth-token', JSON.stringify({ token, at: Date.now() }))
+        localStorage.setItem('gradido-lite-token', lite)
+      },
+      [
+        other,
+        JSON.stringify({
+          token: 'lite-of-the-other',
+          member: 'f3a1c2d4-5b6e-4f70-8a9b-0c1d2e3f4a5b',
+        }),
+      ],
+    )
+    await route.fulfill({ json: { data: { logout: true } } })
+  })
+  await page.getByTestId('navbar-account').getByRole('button').click()
+  await page.getByTestId('navbar-logout').click()
+
+  await expect(page).toHaveURL(/^http:\/\/0\.0\.0\.0:\d+\/login$/)
+  const storage = await adminStorage(page)
+  expect(JSON.parse(storage['auth-token']).token).toBe(other)
+  expect(JSON.parse(storage['gradido-lite-token']).token).toBe('lite-of-the-other')
+})
+
+// The long-lived sign-in lasts beyond the session: it ends with the sign-out, at the server and
+// on the device, or a wallet window would go on with it.
+test('ends the long-lived sign-in the device keeps for the moderator with the sign-out', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({ logout: true })
+  await serveWallet(page)
+  await keepSignedIn(page)
+  await signIn(page, '/contribution-links')
+  await page.getByTestId('navbar-account').getByRole('button').click()
+  const asked = signOutAsked(page)
+  await page.getByTestId('navbar-logout').click()
+
+  expect(await asked).toEqual({ token: LITE, variables: { liteToken: LITE } })
+  await expect(page).toHaveURL(/^http:\/\/0\.0\.0\.0:\d+\/login$/)
+  const storage = await adminStorage(page)
+  expect(storage['gradido-lite-token']).toBeUndefined()
+  expect(storage['auth-token']).toBeUndefined()
 })
 
 // In the window's upper right corner the face lay under what comes down there: the admin's own
