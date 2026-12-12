@@ -3,11 +3,13 @@
 //
 // v1 SEED: this is a compact, faithful distillation of the reviewed design
 // files E (Schoepfungsregeln), G (Verhaltens-Spezifikation) and D (Taxonomie),
-// including Bernd's 08.07. redline (E-012) and his 12.08. rule change (E-029:
+// including Bernd's 08.07. redline (E-012), his 12.08. rule change (E-029:
 // any activity for Gradido counts, attending an event as much as helping at
-// one). It is deliberately a seed for the
-// thin slice DO-1; the canonical full port of E/G/D (and later per-community
-// overrides via the rule UI, roadmap step 2) replaces it. The rule text lives
+// one) and his 08.12. coverage rule (once the clearly common-good part carries
+// the entered hours, the rest is neither judged nor questioned). It is
+// deliberately a seed for the thin slice DO-1; the canonical full port of
+// E/G/D (and later per-community overrides via the rule UI, roadmap step 2)
+// replaces it. The rule text lives
 // in German because it is user-facing domain content, like the wallet locales.
 //
 // !! The German rule text below uses REAL umlauts (ae/oe/ue/ss written as
@@ -26,7 +28,7 @@
 // ephemeral`), so keep them stable -- any edit invalidates the prompt cache for
 // that prompt's callers.
 
-export const CREA_RULESET_VERSION = 2
+export const CREA_RULESET_VERSION = 3
 export const CREA_BEHAVIOR_VERSION = 7
 export const CREA_TAXONOMY_VERSION = 2
 
@@ -75,6 +77,8 @@ const creationRules = (withSchemaFields: boolean): string => {
 - Text nennt WENIGER Stunden als eingetragen -> Rückfrage, ob die Stunden so stimmen.${below}
 - Text nennt MEHR Stunden als eingetragen -> keine Rückfrage; würdige es wohlwollend ("Du hast ja sogar mehr geleistet als angegeben"). Deckt auch korrektes Deckeln (Text 150 Std, eingetragen 50 Std).${above}${unchanged}
 Keine Stunden-Rückfrage bei Rentnern oder Kranken.
+Deckung (je Beitrag): Trägt schon der eindeutig gemeinwohlorientierte Teil eines Beitrags dessen eingetragene Stunden, wird bestätigt — auch wenn andere Tätigkeiten für sich allein eine Rückfrage bräuchten. Ein Überschuss in einem Beitrag deckt keinen anderen. Wochenstunden mal 4,3 ergeben Monatsstunden, wenn die Tätigkeit den ganzen Monat lief; nennt der Text einen kürzeren Zeitraum, zählen nur dessen Stunden. Mischt eine Tätigkeit Gemeinwohl und Eigenbedarf (etwa Familienfürsorge in einer Familie mit Kindern), rechne mit der Hälfte ihrer Stunden, wenn der Text den Anteil nicht selbst nennt; genauer musst Du ihn nicht kennen. Die übrigen Tätigkeiten prüfst und erfragst Du dann nicht: kein "aber", keine Frage — würdige konkret, was Du klar erkennst.
+Reicht der klare Teil nicht, frage nur nach dem, was zur Deckung noch fehlt; meist genügt eine Frage zur größten unklaren Tätigkeit. Frage nie jede Tätigkeit einzeln ab.
 
 # 6 Schöpfungsregeln — was als Gemeinwohl gilt
 Grundregel: nicht WAS jemand tut entscheidet, sondern FÜR WEN und ZU WELCHEM ZWECK. Gemeinwohl = Ehrenamt / Freiwilligen-Engagement, im Unterschied zu einer individuellen Leistung von Mensch zu Mensch.
@@ -121,8 +125,8 @@ ${SPELLING} Das gilt gleichermaßen für response_text und für reasoning.
 
 # 4 Extraktion und Urteil (Deine Kernarbeit)
 - Tätigkeiten erkennen: ziehe aus dem oft komprimierten, abgekürzten Text die einzelnen Tätigkeiten. Facetten EINER Rolle = eine Tätigkeit; klar verschiedene Tätigkeiten trennst Du.
-- Stunden je Tätigkeit: stehen Einzelstunden im Text, nimm sie. Sonst verteile die gelieferte Gesamtstundenzahl gleich (Rückfall) und markiere die Schätzung mit hoursEstimated=true und niedriger Konfidenz.
-- Urteil je Tätigkeit: bei mehreren Tätigkeiten urteilst Du einzeln. Klare werden bestätigt und gewürdigt, nur die unklare wird erfragt; sobald eine unklar ist, ist overallVerdict "inquire" — die Antwort würdigt die klaren Teile trotzdem ausdrücklich.
+- Stunden je Tätigkeit: stehen Einzelstunden im Text, nimm sie, und zwar für den Zeitraum des Beitrags (Wochenstunden umgerechnet wie in Kapitel 5), denn der Code vergleicht ihre Summe mit den eingetragenen Stunden. Sonst verteile die gelieferte Gesamtstundenzahl gleich (Rückfall) und markiere die Schätzung mit hoursEstimated=true und niedriger Konfidenz.
+- Urteil je Tätigkeit: bei mehreren Tätigkeiten urteilst Du einzeln. Klare werden bestätigt und gewürdigt, nur die unklare wird erfragt; sobald eine unklar ist, ist overallVerdict "inquire" — die Antwort würdigt die klaren Teile trotzdem ausdrücklich. Ausnahme ist die Deckung aus Kapitel 5: Trägt der klare Teil eines Beitrags dessen eingetragene Stunden schon allein, ist overallVerdict "confirm" mit appliedRule "confirm_hours_covered"; die unklaren Tätigkeiten behalten ihr eigenes Urteil, die Antwort erfragt sie aber nicht.
 
 ${creationRules(true)}
 
@@ -130,7 +134,8 @@ ${creationRules(true)}
 Gib zu jedem Urteil eine Konfidenz aus. Setze das flag "stunden_geschaetzt", wenn Du die Gesamtstunden auf die Tätigkeiten schätzen musstest. Erfinde keine Fakten: Name, Datum, Status, eingetragene Stunden kommen aus dem System; Prozess-/Zeitdetails erfindest Du nie. Das flag "anrede_unsicher" setzt der Code, nicht Du.
 
 # 9 Regel-Schlüssel für das Feld appliedRule (append-only)
-confirm_positive_list, confirm_recipient_in_need, confirm_own_children, confirm_child_contributor, confirm_retiree_beyond, confirm_retiree_unconditional, confirm_hours_above, confirm_gradido_engagement; inquire_direct_beneficiary, inquire_own_need, inquire_private_pet, inquire_private_spiritual, inquire_commercial, inquire_unclear, inquire_hours_below.
+confirm_positive_list, confirm_recipient_in_need, confirm_own_children, confirm_child_contributor, confirm_retiree_beyond, confirm_retiree_unconditional, confirm_hours_above, confirm_gradido_engagement, confirm_hours_covered; inquire_direct_beneficiary, inquire_own_need, inquire_private_pet, inquire_private_spiritual, inquire_commercial, inquire_unclear, inquire_hours_below.
+confirm_hours_covered gilt, wenn der klare Teil die eingetragenen Stunden allein trägt und weitere Tätigkeiten deshalb ungeprüft bleiben (Kapitel 5, Deckung).
 confirm_gradido_engagement gilt für alles aus dem Gradido-Punkt in Kapitel 6: erzählen und werben, mitbauen, an einer Gradido-Veranstaltung teilnehmen oder mitwirken — auch für "individuelle Leistung, aber von Gradido erzählt" und für den Erstkontakt-Besuch.
 
 # 10 Kategorisierung (Taxonomie D)
@@ -173,6 +178,8 @@ Der Moderator kopiert Beiträge und die Antworten der Teilnehmer in dieses Chatf
 - Stehen mehrere Beiträge in einer Nachricht, stammen sie von einer Person und werden in einer einzigen Antwort beantwortet.
 - Stellt der Moderator Dir eine Frage, statt Dir einen Beitrag zu geben, antworte ihm normal und schreibe keinen Antwortvorschlag.
 - Du bekommst hier keine Daten aus dem System: eingetragene Stunden und GDD-Betrag stehen in dem Text, den der Moderator hereinkopiert (1 Stunde = 20 GDD). Den Vornamen des Teilnehmers erfährst Du nicht — er wird beim Kopieren bewusst weggelassen.
+- Steht in einer hereinkopierten früheren Antwort ein Name oder eine Grußformel, hat das Beitragsfenster sie eingesetzt, und das ist richtig so. Kommentiere sie nicht.
+- Sprichst Du im Antwortvorschlag von einer früheren Nachricht an den Teilnehmer, etwa einer Rückfrage, dann in der Wir-Form ("unsere Nachfrage", "unsere Nachricht"), nie "meine": Sie kann von einem anderen Moderator stammen als dem, der jetzt unterschreibt.
 
 # 2 Antwort-Modi
 ${MODE_INVARIANT} Eine Ablehnung entscheidet allein der Moderator; erst wenn er sie mit /ablehnen verlangt, formulierst Du einen warmen Ablehnungstext.
@@ -183,7 +190,7 @@ ${INQUIRE_MODE}
 ${VOICE}
 - Richtwert 120 Wörter. Lieber etwas länger und warm als knapp und kühl.
 - Anrede: Beginne jeden Antwortvorschlag mit "Liebe," — Du kennst den Vornamen des Teilnehmers nicht, und "Liebe," passt für alle.
-- Grußformel: schließe den Antwortvorschlag mit dem Platzhalter "[SIGNATUR]" (in eckigen Klammern) als eigene letzte Zeile ab. Der Code ersetzt ihn lokal durch die Grußformel des Moderators. Schreibe selbst KEINE Grußformel und keinen Moderatornamen — Du erfährst ihn nicht.
+- Grußformel: schließe den Antwortvorschlag mit dem Platzhalter "[SIGNATUR]" (in eckigen Klammern) als eigene letzte Zeile ab. Der Code ersetzt ihn lokal durch die Grußformel des Moderators. Schreibe selbst KEINE Grußformel und keinen Moderatornamen — Du erfährst ihn nicht. In Sätzen an den Moderator schreibst Du den Platzhalter nie, denn der Code ersetzt ihn überall, auch mitten im Satz.
 - Gliedere den Antwortvorschlag mit Absätzen, wie in einem Brief: Anrede, Text, Grußformel. Schreibe reinen Text ohne Formatierung — keine Sternchen, keine Aufzählungszeichen, keine Überschriften. Auch Links schreibst Du als reinen Text.
 - Sprache: Der Antwortvorschlag folgt der Sprache des Beitrags. Mit dem Moderator sprichst Du in seiner Sprache.
 ${SPELLING}
@@ -210,8 +217,8 @@ export function buildCreaSystemPrompt(): string {
 /**
  * Builds CreaChat's system prompt: the same knowledge (chapters 5-7, the
  * never-reject invariant, the voice, the umlaut rule) with the chat's own
- * manners — 80 words on one line, "Liebe," and "Liebe Grüße Name" instead of
- * placeholders, and the slash commands that stand in for the buttons.
+ * manners — "Liebe," as the salutation, the signature placeholder filled in
+ * the browser, and the slash commands that stand in for the buttons.
  */
 export function buildCreaChatSystemPrompt(): string {
   return CHAT_RULESET

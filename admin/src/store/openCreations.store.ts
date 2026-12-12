@@ -14,6 +14,13 @@ let lastAsked = 0
 /** A question whose answer is to set the badges goes out: the mark to set them with. */
 export const askingOpenCreations = () => ++lastAsked
 
+/**
+ * A question that only follows the pages' goes out (the bar's beat, walletNews.store): the mark to
+ * set the badges with, taking none. Its answer sets them where no question went out after it, and
+ * it sets aside none whose answer a page waits for -- its own may hold no count at all.
+ */
+export const followingOpenCreations = () => lastAsked
+
 /** Sets the badges to the count answered, where no later question went out after it was asked. */
 export const answerOpenCreations = (asked: number, count: number) => {
   if (asked === lastAsked) {

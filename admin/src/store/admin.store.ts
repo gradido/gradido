@@ -9,6 +9,7 @@ import {
   keptHandledCreationGroupsField,
 } from '@/data/CreationGroup.schema'
 import { type Moderator, moderatorSchema } from '@/data/Moderator.schema'
+import { showAppBadge } from '@/utils/appBadge'
 import { followAuthToken, keepAuthToken, readAuthToken, tokenBelongsTo } from '@/utils/authToken'
 import { forgetMemberAvatars } from './memberAvatars.store'
 import { closeMemberAvatarZoom } from './memberAvatarZoom.store'
@@ -176,6 +177,8 @@ export const logout = () => {
   forgetModeratorContacts()
   forgetMemberAvatars()
   closeMemberAvatarZoom()
+  // nothing of the moderator's numbers stays on the app's icon, as when the wallet signs out
+  showAppBadge(0)
 }
 
 // A renewal in the wallet or another window renews this one too, a logout there signs this one
