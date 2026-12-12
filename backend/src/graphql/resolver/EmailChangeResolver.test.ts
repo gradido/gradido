@@ -718,6 +718,7 @@ describe('EmailChangeResolver', () => {
         mutation: requestEmailChange,
         variables: { email: 'bob@baumeister.de', password: PASSWORD },
       })
+      const mailedCode = (await pendingRow(bob.id))!.emailVerificationCode.toString()
       await mutate({ mutation: cancelEmailChange })
 
       const rows = await rowsOf(bob.id)
@@ -729,6 +730,16 @@ describe('EmailChangeResolver', () => {
       // Still a confirmed address of theirs - the history is untouched.
       const earlier = rows.find((row) => row.email === 'bob@baumeister.de')
       expect(earlier?.emailChecked).toBe(true)
+      expect(earlier?.emailOptInTypeId).toBe(OptInType.EMAIL_OPT_IN_REGISTER)
+      expect(earlier?.changeVetoCode).toBeNull()
+      // ⛔ A REGISTER row's code sets a password, so the mailed one must not survive the release.
+      expect(earlier?.emailVerificationCode.toString()).not.toBe(mailedCode)
+      await expect(
+        mutate({ mutation: setPassword, variables: { code: mailedCode, password: 'Bb12345_' } }),
+      ).resolves.toMatchObject({
+        data: null,
+        errors: [new GraphQLError('Could not login with emailVerificationCode')],
+      })
     })
 
     it('moves the marker back to the old row on confirmation, adding nothing', async () => {
