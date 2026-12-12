@@ -152,6 +152,7 @@ module.exports = {
           'pagination.page',
           'pagination.previous',
           'wait.failed',
+          'wait.loading',
           'wait.retry',
         ],
         enableFix: false,
