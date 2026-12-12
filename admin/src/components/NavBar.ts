@@ -6,7 +6,7 @@ import { Dropdown } from '@/components/bootstrap/Dropdown'
 import { icon } from '@/components/icon'
 import { MemberAvatar } from '@/components/MemberAvatar'
 import { CONFIG } from '@/config'
-import { NAV_AVATAR_SIZE } from '@/constants'
+import { NAV_AVATAR_SIZE, SIGN_OUT_WAIT_MS } from '@/constants'
 import { mayChooseGroups, supportIsTheirs } from '@/data/Moderator.logic'
 import { markFigure } from '@/data/WalletNews.logic'
 import { graphqlRequest } from '@/graphql/client'
@@ -21,7 +21,7 @@ import {
 } from '@/store/walletNews.store'
 import { type ThemeMode, themeMode, writeThemeMode } from '@/theme'
 import { showAppBadge } from '@/utils/appBadge'
-import { handOverAddress, sharesOrigin } from '@/utils/authToken'
+import { handOverAddress, readAuthToken, sharesOrigin, tokenBelongsTo } from '@/utils/authToken'
 import { avatarLettering } from '@/utils/avatarLettering'
 import { forgetLiteToken, readLiteToken } from '@/utils/liteToken'
 import { redirectTo } from '@/utils/redirect'
@@ -95,20 +95,30 @@ export class NavBar implements ClassComponent {
    * Tells the server first, while a token says whose session it is: the device's long-lived
    * sign-in ("Angemeldet bleiben") ends with it, and asks for it, as it lasts beyond the session
    * (LOGOUT is one of its rights). In the background: an answer that a session is over leads
-   * nowhere else. Then the long-lived sign-in goes before `auth-token`: a wallet window reloads
-   * where the token goes, and would sign in again with it.
+   * nowhere else. A server that does not answer keeps nobody signed in here: after
+   * `SIGN_OUT_WAIT_MS` the sign-out goes on. Then the long-lived sign-in goes before `auth-token`:
+   * a wallet window reloads where the token goes, and would sign in again with it.
    */
   private async signOut() {
-    const liteToken = readLiteToken(adminStore.moderator?.gradidoID)
-    await graphqlRequest(
-      logoutMutation,
-      { liteToken },
-      { background: true, token: liteToken ?? adminStore.token },
-    )
-    if (liteToken) {
-      forgetLiteToken()
+    const moderatorId = adminStore.moderator?.gradidoID
+    const liteToken = readLiteToken(moderatorId)
+    await Promise.race([
+      graphqlRequest(
+        logoutMutation,
+        { liteToken },
+        { background: true, token: liteToken ?? adminStore.token },
+      ),
+      new Promise((resolve) => setTimeout(resolve, SIGN_OUT_WAIT_MS)),
+    ])
+    // somebody else signed in meanwhile, in another window: their sign-in stays, and this window
+    // reloads for it (followAuthToken)
+    const kept = readAuthToken()?.token
+    if (!kept || tokenBelongsTo(kept, moderatorId)) {
+      if (liteToken) {
+        forgetLiteToken()
+      }
+      logout()
     }
-    logout()
     redirectTo(CONFIG.WALLET_LOGIN_URL)
   }
 
