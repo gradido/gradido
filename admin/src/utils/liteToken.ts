@@ -11,8 +11,8 @@ import { readAuthToken, tokenSubject } from './authToken'
  * The admin reads it once its own session is over, for two things and nothing else (Bernd,
  * 08.12.2026): the bar's question for its numbers, which also stand on the app's icon
  * (walletNews.store), and where the moderator's next click leads -- into the wallet that goes on
- * with it, not to the sign-in (graphql/client.ts). It never writes it, and it signs nobody in or
- * out with it.
+ * with it, not to the sign-in (graphql/client.ts). It never writes it, and signs nobody in with
+ * it. It ends it where the moderator signs out (NavBar), as the wallet's sign-out does.
  *
  * ⛔ As in the wallet, it counts only for the member it belongs to, and only while the token kept
  * for both apps (`auth-token`) names that member too, run out or not: that token says who is
@@ -38,5 +38,14 @@ export const readLiteToken = (member: string | null | undefined, win: Window = w
   } catch {
     // Private mode, or something that is no JSON.
     return null
+  }
+}
+
+/** Removes the long-lived sign-in kept on this device: the moderator signed out (NavBar). */
+export const forgetLiteToken = (win: Window = window) => {
+  try {
+    win.localStorage.removeItem(LITE_TOKEN_KEY)
+  } catch {
+    // Private mode: nothing was kept.
   }
 }

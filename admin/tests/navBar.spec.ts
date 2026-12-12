@@ -232,17 +232,53 @@ test('goes over to the wallet with the token, signed out here', async ({ page })
   expect(storage['gradido-admin']).toBeUndefined()
 })
 
+/** The sign-out the server is told of: with the token it is asked with. */
+const signOutAsked = (page: Page) =>
+  page
+    .waitForRequest((request) => request.postData()?.includes('logout(') ?? false)
+    .then((request) => ({
+      token: (request.headers().authorization ?? '').replace(/^Bearer /, ''),
+      variables: request.postDataJSON().variables,
+    }))
+
 test('signs out, and goes to the login of the wallet', async ({ page, graphql }) => {
   graphql.answer({ logout: true })
   await serveWallet(page)
   await signIn(page, '/contribution-links')
   await page.getByTestId('navbar-account').getByRole('button').click()
+  const asked = signOutAsked(page)
   await page.getByTestId('navbar-logout').click()
 
+  // with the session's token: without one the server knows nobody to sign out
+  expect(await asked).toEqual({
+    token: tokenFor(moderator.gradidoID),
+    variables: { liteToken: null },
+  })
   await expect(page).toHaveURL(/^http:\/\/0\.0\.0\.0:\d+\/login$/)
   const storage = await adminStorage(page)
   expect(storage['auth-token']).toBeUndefined()
   expect(storage['gradido-admin']).toBeUndefined()
+})
+
+// The long-lived sign-in lasts beyond the session: it ends with the sign-out, at the server and
+// on the device, or a wallet window would go on with it.
+test('ends the long-lived sign-in the device keeps for the moderator with the sign-out', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({ logout: true })
+  await serveWallet(page)
+  await keepSignedIn(page)
+  await signIn(page, '/contribution-links')
+  await page.getByTestId('navbar-account').getByRole('button').click()
+  const asked = signOutAsked(page)
+  await page.getByTestId('navbar-logout').click()
+
+  expect(await asked).toEqual({ token: LITE, variables: { liteToken: LITE } })
+  await expect(page).toHaveURL(/^http:\/\/0\.0\.0\.0:\d+\/login$/)
+  const storage = await adminStorage(page)
+  expect(storage['gradido-lite-token']).toBeUndefined()
+  expect(storage['auth-token']).toBeUndefined()
 })
 
 // In the window's upper right corner the face lay under what comes down there: the admin's own

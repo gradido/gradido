@@ -23,6 +23,7 @@ import { type ThemeMode, themeMode, writeThemeMode } from '@/theme'
 import { showAppBadge } from '@/utils/appBadge'
 import { handOverAddress, sharesOrigin } from '@/utils/authToken'
 import { avatarLettering } from '@/utils/avatarLettering'
+import { forgetLiteToken, readLiteToken } from '@/utils/liteToken'
 import { redirectTo } from '@/utils/redirect'
 import externalIcon from '~icons/bi/box-arrow-up-right'
 
@@ -90,10 +91,25 @@ export class NavBar implements ClassComponent {
     stopWalletNews()
   }
 
+  /**
+   * Tells the server first, while a token says whose session it is: the device's long-lived
+   * sign-in ("Angemeldet bleiben") ends with it, and asks for it, as it lasts beyond the session
+   * (LOGOUT is one of its rights). In the background: an answer that a session is over leads
+   * nowhere else. Then the long-lived sign-in goes before `auth-token`: a wallet window reloads
+   * where the token goes, and would sign in again with it.
+   */
   private async signOut() {
-    redirectTo(CONFIG.WALLET_LOGIN_URL)
+    const liteToken = readLiteToken(adminStore.moderator?.gradidoID)
+    await graphqlRequest(
+      logoutMutation,
+      { liteToken },
+      { background: true, token: liteToken ?? adminStore.token },
+    )
+    if (liteToken) {
+      forgetLiteToken()
+    }
     logout()
-    await graphqlRequest(logoutMutation)
+    redirectTo(CONFIG.WALLET_LOGIN_URL)
   }
 
   private toWallet() {
