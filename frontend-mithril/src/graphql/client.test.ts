@@ -264,6 +264,17 @@ describe('request', () => {
       expect(location.reload).not.toHaveBeenCalled()
     })
 
+    // the token's last seconds: no more question goes out with it, but an answer still comes
+    it('is taken where the answer comes in the last seconds of the token it was asked with', async () => {
+      signIn(BIBI)
+      setSystemTime(new Date(NOW + 590_000))
+      const answered = request(balance, {}, balanceSchema)
+      setSystemTime(new Date(NOW + 596_000))
+      asked[0].answer({ data: { balance: 1 } }, renewed)
+      expect((await answered).success).toBe(true)
+      expect(keptToken()).toBe(renewed)
+    })
+
     // a sign-in: nobody asked
     it('is taken where nobody was signed in when the question was asked', async () => {
       const answered = request(balance, {}, balanceSchema)

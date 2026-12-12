@@ -75,6 +75,17 @@ describe('restRequest', () => {
     })
   })
 
+  // the token's last seconds: no more question goes out with it, but an answer still comes
+  it('keeps an answer that comes in the last seconds of the token it was asked with', async () => {
+    signIn(BIBI)
+    setSystemTime(new Date(NOW + 590_000))
+    const answer = await restRequest(() => {
+      setSystemTime(new Date(NOW + 596_000))
+      return answered({ balance: '5' })
+    }, schema)
+    expect(answer).toEqual({ success: true, value: { balance: 5 } })
+  })
+
   it('takes no answer asked as nobody where somebody signed in meanwhile', async () => {
     const answer = await restRequest(() => {
       signIn(BOB)

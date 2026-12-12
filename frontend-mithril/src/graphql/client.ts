@@ -32,20 +32,25 @@ const REVOKED = '403.13 - Client certificate revoked'
  * does not fit -- is returned. A mistake of the caller throws: a variable `document` does not
  * declare.
  *
- * `renewSession: false`: a question the member did not ask (the chat's beat, a panel). The renewed
- * token is not taken, or a tab left open would never be signed out. `background`: no redraw.
+ * `background`: no redraw.
  * `anonymous`: asked as nobody, whatever token lies on the device (the sign-in, a new account, a
  * forgotten password): with another member's token the server would judge the answer by their role.
  * `signingOut`: the sign-out's own question. A revoked certificate does not end the session here:
  * the sign-out ends it, and goes where it was told to (Session.logout).
- * `hourOver`: the server has ended the hour already while this device still counted it; the
- * question goes again, with the device's long-lived sign-in (below). Only the client sets it.
+ * `token`: the token to ask with in place of `session.validToken()`, which names only a token of
+ * the member signed in here: the kept token whose member the server is to name
+ * (Session.signInWithKeptToken).
  */
 export async function request<const TSchema extends v.GenericSchema>(
   document: DocumentNode,
   variables: Record<string, unknown>,
   schema: TSchema,
-  { background = false, anonymous = false, signingOut = false } = {},
+  {
+    background = false,
+    anonymous = false,
+    signingOut = false,
+    token: askWith,
+  }: { background?: boolean; anonymous?: boolean; signingOut?: boolean; token?: string } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
   const declared = document.definitions.flatMap((definition) =>
     definition.kind === 'OperationDefinition'
@@ -57,8 +62,8 @@ export async function request<const TSchema extends v.GenericSchema>(
     throw new Error(`the document declares no variable ${unknown.join(', ')}`)
   }
   // who asks: the session the answer belongs to
-  const askingMemberId = session.member?.gradidoID
-  const bearer = anonymous ? undefined : session.validToken()
+  const askingMemberId = session.getMember({ untilExpiry: true })?.gradidoID
+  const bearer = anonymous ? undefined : (askWith ?? session.validToken())
   let answer: v.InferOutput<typeof answerSchema>
   let token: string | null
   try {
@@ -92,7 +97,7 @@ export async function request<const TSchema extends v.GenericSchema>(
     m.redraw()
     return { success: false, error: new Error(`graphql validation failed, new version?`) }
   }
-  const currentMemberId = session.member?.gradidoID
+  const currentMemberId = session.getMember({ untilExpiry: true })?.gradidoID
   if (askingMemberId !== currentMemberId) {
     // the member changed in between: this answer is not for them
     return { success: false, error: new Error('logged in user changed or logged out') }

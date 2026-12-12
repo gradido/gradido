@@ -156,6 +156,8 @@ describe('signInWithKeptToken', () => {
       value: { verifyLogin: member(BOB) },
     }))
     expect(await session.signInWithKeptToken()).toBe(true)
+    // asked with the kept token: no member here it belongs to
+    expect((request.mock.calls[0] as unknown[])[3]).toEqual({ token: tokenOf(BOB) })
     expect(session.state.member?.gradidoID).toBe(BOB)
     expect(session.authToken?.token).toBe(tokenOf(BOB))
   })
@@ -271,7 +273,7 @@ describe('AuthToken', () => {
       const ended = tabWith(tokenOf(BIBI), NOW - 600_000)
       expect(ended.state?.token).toBe(tokenOf(BIBI))
       expect(keptToken()?.token).toBe(tokenOf(BIBI))
-      expect(ended.validToken).toBeNull()
+      expect(ended.validToken()).toBeNull()
     })
 
     // what lies in localStorage must not keep the wallet from starting

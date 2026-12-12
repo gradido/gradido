@@ -36,7 +36,7 @@ export async function restRequest<const TSchema extends v.GenericSchema>(
   schema: TSchema,
   { background = false } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
-  const askingMemberId = session.member?.gradidoID
+  const askingMemberId = session.getMember({ untilExpiry: true })?.gradidoID
   let answer: RestAnswer
   try {
     answer = await call()
@@ -47,7 +47,7 @@ export async function restRequest<const TSchema extends v.GenericSchema>(
       m.redraw()
     }
   }
-  const currentMemberId = session.member?.gradidoID
+  const currentMemberId = session.getMember({ untilExpiry: true })?.gradidoID
   if (askingMemberId !== currentMemberId) {
     return { success: false, error: new Error('logged in user changed or logged out') }
   }

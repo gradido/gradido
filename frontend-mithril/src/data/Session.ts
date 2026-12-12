@@ -147,9 +147,12 @@ export class AuthToken extends DeviceStore<typeof authTokenSchema> {
     this.#lastSeenMemberId = value?.tokenMemberId
     super.set(value)
   }
-  get validToken() {
+  /** `untilExpiry`: valid up to its end, without the time a question needs to arrive. */
+  validToken({ untilExpiry = false } = {}) {
     const t = this.state
-    return AuthToken.getValidMsLeft(t) > FULL_AUTH_TOKEN_VALID_BUFFER_MS ? t : null
+    return AuthToken.getValidMsLeft(t) > (untilExpiry ? 0 : FULL_AUTH_TOKEN_VALID_BUFFER_MS)
+      ? t
+      : null
   }
   get validMsLeft() {
     return AuthToken.getValidMsLeft(this.state)
@@ -200,7 +203,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * @return auth token if it is still valid and enough time left for a backend call, else return null
    */
   get authToken(): AuthTokenState | null {
-    const token = this.#authToken.validToken
+    const token = this.#authToken.validToken()
     return this.#isTokenMember(token) ? token : null
   }
   getAuthTokenValidSeconds() {
@@ -213,8 +216,16 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   }
 
   get member(): Member | null {
+    return this.getMember()
+  }
+
+  /**
+   * `untilExpiry`: also in the token's last seconds, where no question goes out with it any more,
+   * but an answer to one asked before them still belongs to this member.
+   */
+  getMember({ untilExpiry = false } = {}): Member | null {
     const member = this.state.member
-    const validToken = this.#authToken.validToken || this.#liteToken.state
+    const validToken = this.#authToken.validToken({ untilExpiry }) || this.#liteToken.state
     return this.#isTokenMember(validToken, member) ? member : null
   }
 
@@ -223,7 +234,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * long-lived one, where it keeps the member signed in.
    */
   validToken(): string | null | undefined {
-    const validToken = this.#authToken.validToken || this.#liteToken.state
+    const validToken = this.#authToken.validToken() || this.#liteToken.state
     return this.#isTokenMember(validToken) ? validToken?.token : null
   }
 
@@ -232,14 +243,14 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   }
 
   updateToken(token: string, askingMemberId?: Uuidv4 | null): boolean {
-    if (askingMemberId && askingMemberId !== this.member?.gradidoID) {
+    if (askingMemberId && askingMemberId !== this.getMember({ untilExpiry: true })?.gradidoID) {
       return false
     }
     if (isLiteToken(token)) {
       this.#liteToken.set(
         v.parse(liteTokenSchema, {
           token,
-          member: this.member?.gradidoID,
+          member: this.getMember({ untilExpiry: true })?.gradidoID,
         }),
       )
     } else {
@@ -383,8 +394,10 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * whether somebody is signed in after it.
    */
   async signInWithKeptToken() {
-    if (this.#authToken.validToken) {
-      const answer = await request(verifyLogin, {}, verifyLoginSchema)
+    const kept = this.#authToken.validToken()
+    if (kept) {
+      // with the kept token itself: `validToken()` names none without its member here
+      const answer = await request(verifyLogin, {}, verifyLoginSchema, { token: kept.token })
       // Only with a token of that member still kept: another tab (the admin's as well) may have
       // put another one meanwhile, which `request` then did not replace. The answer's own
       // renewal is of the same member.
@@ -446,7 +459,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     liteAuthToken?: LiteToken | null,
   ): SessionStateType {
     if (member != null) {
-      if (token?.validToken && member.gradidoID === token.state?.tokenMemberId) {
+      if (token?.validToken() && member.gradidoID === token.state?.tokenMemberId) {
         return SessionStateType.Full
       } else if (liteAuthToken != null && member.gradidoID === liteAuthToken.member) {
         return SessionStateType.Lite
