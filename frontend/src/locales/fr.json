@@ -1905,6 +1905,7 @@
   "via_link": "par lien",
   "wait": {
     "failed": "Le chargement n’a pas abouti.",
+    "loading": "Chargement …",
     "retry": "Réessayer"
   },
   "welcome": "Bienvenue dans la communauté"

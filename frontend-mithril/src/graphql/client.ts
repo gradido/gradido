@@ -93,11 +93,11 @@ export async function request<const TSchema extends v.GenericSchema>(
     return { success: false, error: new Error(`graphql validation failed, new version?`) }
   }
   const currentMemberId = session.member?.gradidoID
-  if (askingMemberId && askingMemberId !== currentMemberId) {
-    // user has changed in between, so this answear isn't for him
+  if (askingMemberId !== currentMemberId) {
+    // the member changed in between: this answer is not for them
     return { success: false, error: new Error('logged in user changed or logged out') }
   }
-  
+
   if (answer.errors?.[0]?.message === REVOKED) {
     // logout loads the page anew, at the sign-in: said there
     toastErrorAfterReload(t('error.session-expired'))

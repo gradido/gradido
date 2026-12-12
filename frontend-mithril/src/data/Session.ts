@@ -32,7 +32,17 @@ const AUTH_TOKEN_KEY = 'auth-token'
  * only (backend LITE_RIGHTS). Not in `auth-token`: the admin interface never sees it.
  */
 const liteTokenSchema = v.fallback(
-  v.nullable(v.object({ token: nonEmptyStringSchema, tokenMemberId: uuidv4Schema })),
+  v.nullable(
+    v.union([
+      v.object({ token: nonEmptyStringSchema, tokenMemberId: uuidv4Schema }),
+      // Only for the migration of the frontend: the Vue wallet keeps the member as `member`.
+      // Goes once the Vue wallet is deleted.
+      v.pipe(
+        v.object({ token: nonEmptyStringSchema, member: uuidv4Schema }),
+        v.transform(({ token, member }) => ({ token, tokenMemberId: member })),
+      ),
+    ]),
+  ),
   null,
 )
 export type LiteToken = v.InferOutput<typeof liteTokenSchema>
@@ -120,17 +130,16 @@ export class AuthToken extends DeviceStore<typeof authTokenSchema> {
 
   constructor() {
     super(AUTH_TOKEN_KEY, authTokenSchema, DeviceStoreBasicType.Object)
-    this.#lastSeenMemberId = this.state?.tokenMemberId
-    this.subscribe(() => {
-      const tokenMemberId = this.state?.tokenMemberId
-      // Another tab signed somebody else in, signed out, or localStorage was cleared: loaded
-      // anew, a page for members asks for the sign-in (routes.ts, `authGuard`) and goes on there
-      // after it.
-      if (this.#lastSeenMemberId !== undefined && tokenMemberId !== this.#lastSeenMemberId) {
-        location.reload()
+    const currentState = this.state
+    if (currentState) {
+      // an expired token still in local storage is removed
+      if (currentState.endsAt <= Date.now()) {
+        super.set(undefined)
+      } else {
+        // a token that is still valid: its member id is copied
+        this.#lastSeenMemberId = currentState.tokenMemberId
       }
-      this.#lastSeenMemberId = tokenMemberId
-    })
+    }
   }
 
   set(value: AuthTokenState) {
@@ -162,9 +171,10 @@ export class AuthToken extends DeviceStore<typeof authTokenSchema> {
 }
 
 export class Session extends DeviceStore<typeof sessionStateSchema> {
-  #authTokenTimeoutTimer: Timer | undefined // call m.redraw after auth token was going invalid
+  #authTokenTimeoutTimer: Timer | undefined // calls m.redraw once the auth token has become invalid
   #authToken: AuthToken
   #liteToken = new DeviceStore(LITE_TOKEN_KEY, liteTokenSchema, DeviceStoreBasicType.Object)
+  #memberId: Uuidv4 | undefined
 
   constructor() {
     super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
@@ -175,9 +185,16 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     // opened stays as well: a page for members asks the server whose the token is, or for the
     // sign-in (routes.ts, `authGuard`), and the address of a mail or a profile is not lost.
     const kept = this.state
-    if (kept.member && kept.member.gradidoID !== this.#authToken.state?.tokenMemberId) {
+    if (kept.member && !this.member) {
       this.set({ ...kept, member: null })
     }
+    this.#memberId = this.state.member?.gradidoID
+    this.subscribe(() => {
+      // login, logout or user change in another tab
+      if (this.#memberId !== this.state.member?.gradidoID) {
+        location.reload()
+      }
+    })
   }
 
   /*
@@ -232,7 +249,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
         toastErrorAfterReload(t('error.session-renewal-failed'))
         // not `logout`: its question to the server would come back with a token as unreadable,
         // and end the session once more
-        // revoke will call location.assign so the page is loaded new and this function never returns
+        // revoke calls location.assign: the page is loaded anew (the lines below still run until then)
         this.revoke()
       }
 
@@ -280,13 +297,15 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       await request(updateUserInfos, { locale: preLoginLanguage }, updateUserInfosSchema)
     }
     /**
-     * store new lite token in localStorage, don't overwrite existing if this route doesn't give a new one (for example, from admin)
+     * stores a new lite token in localStorage; an existing one is not overwritten where this route
+     * gives none (for example from the admin)
      */
     if (member.liteToken) {
       this.#liteToken.set(
         v.parse(liteTokenSchema, { token: member.liteToken, tokenMemberId: member.gradidoID }),
       )
     }
+    this.#memberId = member.gradidoID
   }
 
   #updateTimer() {
@@ -299,11 +318,17 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       const the = this
       this.#authTokenTimeoutTimer = setTimeout(() => {
         the.#authTokenTimeoutTimer = undefined
+        // the auth token is still valid: another tab may have renewed it
+        if (the.authToken) {
+          the.#updateTimer()
+          return
+        }
         if (!the.authTokenLite) {
           // no lite session, so logout on timeout of auth token
           the.logout()
         } else {
-          // lite session exist, so we simply redraw and let handle all components there necessary changes for session state type change
+          // a lite session exists: only redraw, and let every component handle the change of the
+          // session state type itself
           m.redraw()
         }
         session.#updateTimer()
@@ -335,9 +360,8 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       new URLSearchParams(location.search).get('redirect'),
     )
     const redirect = redirectParseResult.success ? redirectParseResult.output : '/overview'
-    // A token handed over that cannot be read: the one kept on this device is nobody the admin
-    // meant, so it is put away rather than asked about. The page asked for still opens, and
-    // one for members asks for the sign-in and goes on there after it.
+    // A token handed over that cannot be read ends the session with `updateToken`, the
+    // sign-in page is loaded.
     if (!isAdminShareOrigin && token) {
       this.updateToken(token)
     } else {
@@ -394,12 +418,14 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     if (currentMemberId === askingMemberId) {
       this.#authToken.set(null)
       this.#liteToken.set(null)
+      this.#memberId = undefined
       location.assign('/login')
     }
   }
 
   revoke(token = session.validToken(), leaveTo = '/login') {
     this.set(v.parse(sessionStateSchema, { ...this.state, member: null }))
+    this.#memberId = undefined
     if (token === this.#authToken.state?.token) {
       this.#authToken.set(null)
     } else if (token === this.#liteToken.state?.token) {

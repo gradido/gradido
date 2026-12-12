@@ -47,11 +47,13 @@ export class CommunityMember implements m.ClassComponent {
             { title: t('community.members'), 'data-test': 'community-member-count' },
             [
               icon(people),
+              ' ',
               m(
                 Placeholder,
                 { type: PlaceholderType.Line, resource: this.#memberCountResource },
                 memberCount,
               ),
+              ' ',
             ],
             m('span.visually-hidden', t('community.members')),
           ),

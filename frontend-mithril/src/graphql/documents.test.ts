@@ -10,37 +10,38 @@ import {
   validate,
 } from 'graphql'
 import * as v from 'valibot'
-import { creationGroupSchema } from '@/data/CreationGroup.schema'
-import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
-import { memberSchema, verifyLoginSchema } from '@/data/Member.schema'
-import { openCreationsSchema } from '@/data/OpenCreation.schema'
-import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
-import { communityStatisticsSchema } from '@/data/Transaction.schema'
 import {
+  backendMemberSchema,
+  communityStatisticsSchema,
   confirmEmailChangeSchema,
   confirmEmailSchema,
   createUserSchema,
+  creationGroupSchema,
+  firstCreationStatusSchema,
   forgotPasswordSchema,
   logoutSchema,
+  openCreationsSchema,
   queryOptInSchema,
   resendConfirmationEmailSchema,
   revokeEmailChangeSchema,
   setPasswordSchema,
   startLiteSessionSchema,
+  thankYouCardSettingsSchema,
+  thankYouCardsSchema,
   updateUserInfosSchema,
-} from '@/schema/Account'
+  verifyLoginSchema,
+} from '@/schema'
 import {
   authenticateHumhubAutoLogin,
   confirmEmail,
   confirmEmailChange,
   createUser,
   forgotPassword,
-  hideAmount,
   queryOptIn,
   resendConfirmationEmail,
   revokeEmailChange,
   setPassword,
-  updateLanguage,
+  updateUserInfos,
 } from './account'
 import {
   communityCreationGroups,
@@ -64,7 +65,7 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   thankYouCards: [thankYouCards, thankYouCardsSchema],
   firstCreationStatus: [firstCreationStatus, firstCreationStatusSchema],
   verifyLogin: [verifyLogin, verifyLoginSchema],
-  login: [login, v.object({ login: memberSchema })],
+  login: [login, v.object({ login: backendMemberSchema })],
   logout: [logout, logoutSchema],
   startLiteSession: [startLiteSession, startLiteSessionSchema],
   resendConfirmationEmail: [resendConfirmationEmail, resendConfirmationEmailSchema],
@@ -89,8 +90,7 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   confirmEmail: [confirmEmail, confirmEmailSchema],
   confirmEmailChange: [confirmEmailChange, confirmEmailChangeSchema],
   revokeEmailChange: [revokeEmailChange, revokeEmailChangeSchema],
-  updateLanguage: [updateLanguage, updateUserInfosSchema],
-  hideAmount: [hideAmount, updateUserInfosSchema],
+  updateUserInfos: [updateUserInfos, updateUserInfosSchema],
   communityStatistics: [communityStatistics, communityStatisticsSchema],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,

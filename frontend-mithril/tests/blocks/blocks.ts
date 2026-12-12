@@ -1,16 +1,16 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import * as v from 'valibot'
-import { Field } from '../../src/components/form/Field'
-import { Form } from '../../src/components/form/Form'
 import { BusyButton } from '../../src/components/ui/BusyButton'
 import { ConfirmModal } from '../../src/components/ui/ConfirmModal'
+import { Field } from '../../src/components/ui/form/Field'
+import { Form } from '../../src/components/ui/form/Form'
 import { Modal } from '../../src/components/ui/Modal'
 import { Pagination } from '../../src/components/ui/Pagination'
 import { Tabs } from '../../src/components/ui/Tabs'
 import { ThemedSelect } from '../../src/components/ui/ThemedSelect'
-import { amountSchema } from '../../src/data/Form.schema'
 import { setLocale } from '../../src/i18n'
+import { amountSchema } from '../../src/schema'
 
 const sendSchema = v.object({
   memo: v.pipe(v.string(), v.minLength(5, 'at least 5 characters')),

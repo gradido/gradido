@@ -1905,6 +1905,7 @@
   "via_link": "link yoluyla",
   "wait": {
     "failed": "Şu anda yüklenemedi.",
+    "loading": "Yükleniyor …",
     "retry": "Tekrar dene"
   },
   "welcome": "Topluluğa hoş geldin"

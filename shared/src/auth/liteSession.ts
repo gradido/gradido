@@ -1,4 +1,3 @@
-
 /**
  * "Angemeldet bleiben" (Bernd 04.12.2026): beside the session of an hour, a device may keep a
  * sign-in of its own that reaches the harmless part of the wallet (LITE_RIGHTS) and lasts until

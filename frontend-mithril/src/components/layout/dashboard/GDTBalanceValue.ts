@@ -14,7 +14,7 @@ export class GDTBalanceValue implements m.ClassComponent<GDTBalanceValueAttrs> {
   view({ attrs: { balance } }: m.CVnode<GDTBalanceValueAttrs>) {
     const hidden = session.state.member?.hideAmountGDT === true
 
-    // GDT is none of the long-lived sign-in's business (backend LITE_RIGHTS): hidden as by the eye,
+    // GDT is none of the long-lived sign-in's business (backend LITE_RIGHTS): hidden as by the eye
     if (hidden || session.getSessionStateType() !== SessionStateType.Full) {
       return m('span.fw-bold.gradido-global-color-accent', t('asterisks'))
     }

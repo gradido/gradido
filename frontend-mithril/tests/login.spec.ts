@@ -46,22 +46,35 @@ test('signs in with address and password, and goes on to the overview', async ({
 })
 
 // "Angemeldet bleiben": empty until ticked; the box empty, the sign-in above asks for nothing more
+// The old wallet asks for the token after the sign-in, the new one with it (`login`'s keepSignedIn).
 test('keeps the member signed in beyond the hour where the box is ticked', async ({
   page,
   graphql,
-}) => {
+}, info) => {
+  const old = info.project.name.startsWith('old')
   graphql.answer({ startLiteSession: 'lite_bibi' })
   await page.goto('login')
   await expect(page.locator('#keepSignedIn')).not.toBeChecked()
   await page.locator('label[for="keepSignedIn"]').click()
   await expect(page.locator('#keepSignedIn')).toBeChecked()
-  await signInAndLandAt(page, graphql, /\/overview$/)
-  expect(graphql.sentFor('startLiteSession')).toHaveLength(1)
+  await signInAndLandAt(
+    page,
+    graphql,
+    /\/overview$/,
+    old ? bibi() : bibi({ liteToken: 'lite_bibi' }),
+  )
+  if (old) {
+    expect(graphql.sentFor('startLiteSession')).toHaveLength(1)
+  } else {
+    expect(graphql.sentFor('login')[0].variables).toMatchObject({ keepSignedIn: true })
+  }
   // in the key both wallets read, beside the session of the hour and not in it
   const kept = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('gradido-lite-token') ?? 'null'),
   )
-  expect(kept).toEqual({ token: 'lite_bibi', member: BIBI })
+  expect(kept).toEqual(
+    old ? { token: 'lite_bibi', member: BIBI } : { token: 'lite_bibi', tokenMemberId: BIBI },
+  )
 })
 
 // The line under the fields starts and ends where the text in a field does, a little below the

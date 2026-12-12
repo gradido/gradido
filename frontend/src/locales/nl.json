@@ -1905,6 +1905,7 @@
   "via_link": "via een link",
   "wait": {
     "failed": "Dit kon nu niet worden geladen.",
+    "loading": "Bezig met laden …",
     "retry": "Opnieuw proberen"
   },
   "welcome": "Welkom in de gemeenschap"

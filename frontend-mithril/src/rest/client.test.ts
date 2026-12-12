@@ -75,11 +75,11 @@ describe('restRequest', () => {
     })
   })
 
-  it('keeps an answer asked as nobody, whoever signs in meanwhile', async () => {
+  it('takes no answer asked as nobody where somebody signed in meanwhile', async () => {
     const answer = await restRequest(() => {
       signIn(BOB)
       return answered({ balance: '5' })
     }, schema)
-    expect(answer).toEqual({ success: true, value: { balance: 5 } })
+    expect(answer.success).toBe(false)
   })
 })

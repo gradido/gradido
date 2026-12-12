@@ -1905,6 +1905,7 @@
   "via_link": "tramite un link",
   "wait": {
     "failed": "Non è stato possibile caricarlo.",
+    "loading": "Caricamento …",
     "retry": "Riprova"
   },
   "welcome": "Ti diamo il benvenuto nella comunità"

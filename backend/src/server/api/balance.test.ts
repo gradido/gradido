@@ -4,7 +4,9 @@ import { ApolloServerTestClient, cleanDB, resetToken, testEnvironmentWithApp } f
 import { listenOnFreePort } from '@test/listenOnFreePort'
 import { AppDatabase, creationFactory, DbUser } from 'database'
 import { gql } from 'graphql-tag'
-import { decode, encode } from '@/auth/JWT'
+import { AuthErrorType } from 'shared'
+import { encode, verifyOrRenew } from '@/auth/JWT'
+import { newLiteToken } from '@/auth/LiteSession'
 import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
@@ -87,33 +89,75 @@ describe(`GET /api/balance`, () => {
 })
 
 describe('authGuard', () => {
-  const checkAdmin = authGuard([RIGHTS.SET_USER_ROLE], true)
+  const checkAdmin = authGuard([RIGHTS.SET_USER_ROLE])
+  const subjectOf = (token: string): string | null => {
+    const verified = verifyOrRenew(token, false)
+    return verified.success ? verified.value.subject : null
+  }
+  const errorTypeOf = async (
+    passed: ReturnType<ReturnType<typeof authGuard>>,
+  ): Promise<AuthErrorType | undefined> => {
+    const result = await passed
+    return result.success ? undefined : result.error.type
+  }
 
   it('lets a role through that holds the right, hands the member on and renews the token', async () => {
-    const passed = await checkAdmin(encode(peter.gradidoId))
-    expect(passed?.member.gradidoId).toBe(peter.gradidoId)
-    expect(decode(passed?.token ?? '')).toBe(peter.gradidoId)
+    const passed = await checkAdmin(encode(peter.gradidoId), true)
+    expect(passed.success).toBe(true)
+    if (!passed.success) {
+      return
+    }
+    expect(passed.value.member.gradidoId).toBe(peter.gradidoId)
+    expect(subjectOf(passed.value.renewedToken ?? '')).toBe(peter.gradidoId)
   })
 
-  it('refuses a role without the right', async () => {
-    expect(await checkAdmin(encode(bibi.gradidoId))).toBeNull()
+  it('refuses a role without the right as Forbidden', async () => {
+    expect(await errorTypeOf(checkAdmin(encode(bibi.gradidoId), true))).toBe(
+      AuthErrorType.Forbidden,
+    )
   })
 
-  it('renews no token where the route says so', async () => {
-    const passed = await authGuard([RIGHTS.BALANCE], false)(encode(bibi.gradidoId))
-    expect(passed?.member.gradidoId).toBe(bibi.gradidoId)
-    expect(passed?.token).toBeUndefined()
+  it('refuses a missing token as Unauthorized', async () => {
+    expect(await errorTypeOf(checkAdmin(undefined, true))).toBe(AuthErrorType.Unauthorized)
+  })
+
+  it('refuses a token that does not verify as Unauthorized', async () => {
+    expect(await errorTypeOf(checkAdmin('not-a-token', true))).toBe(AuthErrorType.Unauthorized)
+  })
+
+  it('refuses a token of no member as Unauthorized', async () => {
+    expect(await errorTypeOf(authGuard([RIGHTS.BALANCE])(encode('dlt-connector'), false))).toBe(
+      AuthErrorType.Unauthorized,
+    )
+  })
+
+  it('refuses a lite token for a right outside the lite rights as Forbidden', async () => {
+    expect(await errorTypeOf(checkAdmin(newLiteToken(), true))).toBe(AuthErrorType.Forbidden)
+  })
+
+  it('refuses a lite token without a session as Unauthorized', async () => {
+    expect(await errorTypeOf(authGuard([RIGHTS.BALANCE])(newLiteToken(), false))).toBe(
+      AuthErrorType.Unauthorized,
+    )
+  })
+
+  it('renews no token where the caller says so', async () => {
+    const passed = await authGuard([RIGHTS.BALANCE])(encode(bibi.gradidoId), false)
+    expect(passed.success).toBe(true)
+    if (!passed.success) {
+      return
+    }
+    expect(passed.value.member.gradidoId).toBe(bibi.gradidoId)
+    expect(passed.value.renewedToken).toBeUndefined()
   })
 
   it('refuses at definition a right it cannot check the restrictions of', () => {
-    expect(() => authGuard([RESTRICTED_WHILE_UNCONFIRMED[0]], true)).toThrow(
+    expect(() => authGuard([RESTRICTED_WHILE_UNCONFIRMED[0]])).toThrow(
       'authGuard does not check the restrictions of',
     )
   })
 
   it('refuses at definition a right that does not exist', () => {
-    expect(() => authGuard(['NO_SUCH_RIGHT'], true)).toThrow(
-      'authGuard knows no right NO_SUCH_RIGHT',
-    )
+    expect(() => authGuard(['NO_SUCH_RIGHT'])).toThrow('authGuard knows no right NO_SUCH_RIGHT')
   })
 })

@@ -1905,6 +1905,7 @@
   "via_link": "über einen Link",
   "wait": {
     "failed": "Das konnte gerade nicht geladen werden.",
+    "loading": "Wird geladen …",
     "retry": "Nochmal versuchen"
   },
   "welcome": "Willkommen in der Gemeinschaft"

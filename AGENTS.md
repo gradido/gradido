@@ -299,6 +299,7 @@ Compact and readable beats visibly thorough. Volume is expensive three times ove
   - *Any number of call sites, also none yet:* it stays if it is one part of a group that callers use together and that has to stay in step -- the read beside the write of the same storage, the encode beside the decode -- and at least one other part of the group is longer than one line. A one-line `readText` stays beside a longer `readObject` and `write` of the same storage: together they are the one place that says how a value lies there.
 
   Where none of the three fits, or it is not clear which does, inline.
+- **A comment describes the code as it is, not how it came to be.** It says what the code does and why it does it this way now. What it used to do, what was removed, which bug led to a line, who changed it -- that is history, and history is in git (`git log`, `git blame`). Not `// not m.Attributes any more: its index signature hid that busy was gone`. Where a comparison with an alternative explains the decision, name the alternative as it stands today, not as a former state. And no comment for what a TypeScript or Mithril developer knows anyway (that a type without an index signature rejects an unknown attribute): such a comment explains the language, not this code.
 - **Read it back as the other person.** The question is not whether the code is thorough but whether a TypeScript developer sees in one pass what it does. Three dense lines that carry the whole decision beat ten that carry it in pieces.
 
 # Judgement calls

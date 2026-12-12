@@ -1,5 +1,6 @@
 import m from 'mithril'
 import * as v from 'valibot'
+import type { BusyButtonAttrs } from '@/components/ui/BusyButton'
 
 /**
  * What a form asks of a field it draws. A component that is one extends this: by that the
@@ -10,7 +11,7 @@ export abstract class FormField {
   abstract setTouched(): void
 }
 
-type Attrs<TSchema extends v.GenericSchema> = m.Attributes & {
+export type FromAttrs<TSchema extends v.GenericSchema> = m.Attributes & {
   /** The rule of the whole form: what is sent goes through it. */
   schema: TSchema
   /** Called with the values as `schema` gives them out. The form is locked while it runs. */
@@ -19,7 +20,7 @@ type Attrs<TSchema extends v.GenericSchema> = m.Attributes & {
    * The button that sends: `m(BusyButton, { class: 'btn-primary' }, t('form.send_now'))`. The form
    * draws it after the fields, and makes it the one that submits, locks and waits.
    */
-  submitBusyButton: m.Vnode<m.Attributes, unknown>
+  submitBusyButton: m.Vnode<BusyButtonAttrs, unknown>
   /**
    * Classes of the place the button stands in, where that is more than the button's own
    * width: `col-12 col-lg-6` in a form that is a `row`.
@@ -42,7 +43,7 @@ type Drawn = { state?: unknown; children?: unknown; instance?: unknown }
  * Drawn as `m(Form<typeof sendSchema>, …)`: only so does `onsubmit` know its values.
  */
 export class Form<const TSchema extends v.GenericSchema>
-  implements m.ClassComponent<Attrs<TSchema>>
+  implements m.ClassComponent<FromAttrs<TSchema>>
 {
   #fields: FormField[] = []
   #valid = false
@@ -81,7 +82,7 @@ export class Form<const TSchema extends v.GenericSchema>
     }
   }
 
-  oncreate(vnode: m.VnodeDOM<Attrs<TSchema>>) {
+  oncreate(vnode: m.VnodeDOM<FromAttrs<TSchema>>) {
     this.#check(vnode)
     document.addEventListener('pointermove', this.#moved)
   }
@@ -90,7 +91,7 @@ export class Form<const TSchema extends v.GenericSchema>
     document.removeEventListener('pointermove', this.#moved)
   }
 
-  onupdate(vnode: m.VnodeDOM<Attrs<TSchema>>) {
+  onupdate(vnode: m.VnodeDOM<FromAttrs<TSchema>>) {
     this.#check(vnode)
   }
 
@@ -103,7 +104,7 @@ export class Form<const TSchema extends v.GenericSchema>
   view({
     attrs: { schema, onsubmit, submitBusyButton, submitPlaceClass, ...form },
     children,
-  }: m.Vnode<Attrs<TSchema>>) {
+  }: m.Vnode<FromAttrs<TSchema>>) {
     return m(
       'form',
       {

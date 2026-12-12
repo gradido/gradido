@@ -41,11 +41,11 @@ export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
   view({ attrs, children }: m.Vnode<PlaceholderAttrs>) {
     const { resource } = attrs
     if (resource.isLoading()) {
-      // early exist if a value already exist
+      // early exit if a value already exists
       if (resource.value) {
         return children
       }
-      // TODO: is Line working correct?
+      // TODO: does Line work correctly?
       if (attrs.type === PlaceholderType.Line || attrs.type === PlaceholderType.Block) {
         return this.#shape(attrs)
       }

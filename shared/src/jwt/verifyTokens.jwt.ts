@@ -89,7 +89,7 @@ function refused(reason: JwtVerifyError): {
   const error = new AuthenticationFailed(reason.message, reason.name)
   if (error.type === 'EXPIRED_JWT_TOKEN') {
     logger.debug(`expired login token: ${error.message}`)
-    return { success: false, error: new AuthError(AuthErrorType.Timeouted) }
+    return { success: false, error: new AuthError(AuthErrorType.TimedOut) }
   } else {
     logger.warn(`error verify login token: ${error.type}: ${error.message}`)
   }

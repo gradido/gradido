@@ -1,5 +1,15 @@
 // AI-GENERATED — not an architecture reference
-import { beforeEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  jest,
+  mock,
+  setSystemTime,
+  spyOn,
+} from 'bun:test'
 import * as v from 'valibot'
 import { location, otherTabStores } from '../../test/browserStub'
 import { BIBI, BOB, member, tokenOf } from '../../test/member'
@@ -18,7 +28,7 @@ localStorage.setItem(STATE_KEY, JSON.stringify({ member: member(BIBI), language:
 // the sign-out of a session that runs tells the server first
 const request = mock(async (): Promise<unknown> => ({ success: true, value: { logout: true } }))
 mock.module('@/graphql/client', () => ({ request }))
-const { AuthToken, authTokenSchema, session } = await import('./Session')
+const { AuthToken, authTokenSchema, SessionStateType, session } = await import('./Session')
 // after the stub: Mithril takes the browser's frame timer as it loads
 const { default: m } = await import('mithril')
 /** What the store holds for `token`: with the gradidoID read out of it. */
@@ -26,16 +36,16 @@ const parsed = (token: string, at = NOW) => v.parse(authTokenSchema, { token, at
 const memberAtStart = session.state.member
 const keptAtStart = localStorage.getItem(STATE_KEY)
 const openedAtStart = [...location.assign.mock.calls]
-/** Bibi signed in, with a token received now. */
-const signIn = () => {
-  session.updateToken(tokenOf(BIBI))
-  session.set({ ...session.state, member: member(BIBI) })
+/** `gradidoID` (Bibi where none is given) signed in, with a token received now. */
+const signIn = (gradidoID = BIBI) => {
+  session.updateToken(tokenOf(gradidoID))
+  session.set({ ...session.state, member: member(gradidoID) })
 }
 
 /** The store of a tab that starts with `token` kept, or with none. */
-const tabWith = (token: string | null) => {
+const tabWith = (token: string | null, at = NOW) => {
   if (token) {
-    localStorage.setItem(AUTH_TOKEN_KEY, kept(token))
+    localStorage.setItem(AUTH_TOKEN_KEY, kept(token, at))
   }
   return new AuthToken()
 }
@@ -65,13 +75,11 @@ describe('the session', () => {
     session.set({ ...session.state, language: 'de' })
     await session.logout()
     expect(request).toHaveBeenCalledTimes(1)
-    expect(session.authToken).toBeUndefined()
+    expect(session.authToken).toBeNull()
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
-    expect(JSON.parse(localStorage.getItem(STATE_KEY) ?? '')).toEqual({
-      member: null,
-      language: 'de',
-      preLoginLanguage: null,
-    })
+    // the member kept goes with the token: the wallet loaded anew drops it at its start
+    expect(session.member).toBeNull()
+    expect(session.state.language).toBe('de')
     expect(location.assign).toHaveBeenCalledWith('/login')
   })
 
@@ -92,7 +100,7 @@ describe('the session', () => {
       return { success: true, value: { logout: true } }
     })
     await session.logout()
-    expect(session.authToken).toBe(tokenOf(BOB))
+    expect(session.authToken?.token).toBe(tokenOf(BOB))
     expect(session.state.member?.gradidoID).toBe(BOB)
     expect(location.assign).not.toHaveBeenCalled()
   })
@@ -149,7 +157,7 @@ describe('signInWithKeptToken', () => {
     }))
     expect(await session.signInWithKeptToken()).toBe(true)
     expect(session.state.member?.gradidoID).toBe(BOB)
-    expect(session.authToken).toBe(tokenOf(BOB))
+    expect(session.authToken?.token).toBe(tokenOf(BOB))
   })
 
   it('signs in nobody, and asks nothing, without a token', async () => {
@@ -174,15 +182,13 @@ describe('loginFromAdmin', () => {
     expect(session.state.member?.gradidoID).toBe(BIBI)
   })
 
-  // from another origin: the token kept here is of an earlier session, nobody the admin meant
-  it('puts the kept token away, unasked, where the one handed over cannot be read', async () => {
+  it('ends the session at the sign-in where the token handed over cannot be read', async () => {
     session.updateToken(tokenOf(BOB))
     await session.loginFromAdmin({ token: 'no-dots' })
     expect(request).not.toHaveBeenCalled()
-    expect(session.authToken).toBeUndefined()
+    expect(keptToken()).toBeNull()
     expect(session.state.member).toBeNull()
-    // loaded anew at the page asked for: one for members asks for the sign-in there
-    expect(location.assign).toHaveBeenCalledWith('/overview')
+    expect(location.assign).toHaveBeenCalledWith('/login')
   })
 
   it("signs in nobody where another tab put another member's token meanwhile", async () => {
@@ -190,11 +196,42 @@ describe('loginFromAdmin', () => {
     answering(BIBI, () => otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BOB))))
     await session.loginFromAdmin({})
     expect(session.state.member).toBeNull()
-    expect(session.authToken).toBe(tokenOf(BOB))
+    expect(keptToken()?.token).toBe(tokenOf(BOB))
   })
 })
 
-describe('AuthTokenStore', () => {
+describe('where another tab changes the session', () => {
+  const otherTabSignsIn = (gradidoID: string | null, language = 'de') =>
+    otherTabStores(STATE_KEY, JSON.stringify({ member: gradidoID && member(gradidoID), language }))
+  const signedInAs = async (gradidoID: string) => {
+    session.updateToken(tokenOf(gradidoID))
+    await session.login({ ...member(gradidoID), language: 'de' })
+  }
+
+  it('reloads where somebody else signs in', async () => {
+    await signedInAs(BIBI)
+    otherTabSignsIn(BOB)
+    expect(location.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('reloads where the member signs out, or all of localStorage is cleared', async () => {
+    await signedInAs(BIBI)
+    otherTabSignsIn(null)
+    expect(location.reload).toHaveBeenCalledTimes(1)
+
+    await signedInAs(BIBI)
+    otherTabStores(null, null)
+    expect(location.reload).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not reload for another change of the same member', async () => {
+    await signedInAs(BIBI)
+    otherTabSignsIn(BIBI, 'fr')
+    expect(location.reload).not.toHaveBeenCalled()
+  })
+})
+
+describe('AuthToken', () => {
   describe('at its start', () => {
     it('has the token kept, with the time it was received', () => {
       expect(tabWith(tokenOf(BIBI)).state).toEqual({
@@ -208,11 +245,17 @@ describe('AuthTokenStore', () => {
     it('has none where none is kept, or what is kept is no token with its time', () => {
       expect(tabWith(null).state).toBeNull()
       localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify({ token: '', at: NOW }))
-      expect(new AuthTokenStore().state).toBeNull()
+      expect(new AuthToken().state).toBeNull()
       localStorage.setItem(AUTH_TOKEN_KEY, JSON.stringify({ token: tokenOf(BIBI) }))
-      expect(new AuthTokenStore().state).toBeNull()
+      expect(new AuthToken().state).toBeNull()
       localStorage.setItem(AUTH_TOKEN_KEY, 'not json')
-      expect(new AuthTokenStore().state).toBeNull()
+      expect(new AuthToken().state).toBeNull()
+    })
+
+    it('removes a token that has ended', () => {
+      expect(tabWith(tokenOf(BIBI), NOW - 600_000).state).toBeNull()
+      expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
+      expect(tabWith(tokenOf(BIBI), NOW - 599_999).state?.token).toBe(tokenOf(BIBI))
     })
 
     // what lies in localStorage must not keep the wallet from starting
@@ -279,30 +322,11 @@ describe('AuthTokenStore', () => {
       written.mockRestore()
     })
 
-    it('reloads where somebody else signs in', () => {
-      tabWith(tokenOf(BIBI))
-      otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BOB)))
-      expect(location.reload).toHaveBeenCalledTimes(1)
-    })
-
     it('takes the token where nobody is signed in here, without a reload', () => {
       const store = tabWith(null)
       otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BOB)))
       expect(store.state?.token).toBe(tokenOf(BOB))
       expect(location.reload).not.toHaveBeenCalled()
-    })
-
-    it('has none where the token is gone, or all of localStorage cleared, and reloads', () => {
-      const store = tabWith(tokenOf(BIBI))
-      otherTabStores(AUTH_TOKEN_KEY, null)
-      expect(store.state).toBeNull()
-      expect(location.reload).toHaveBeenCalledTimes(1)
-
-      const other = tabWith(tokenOf(BIBI))
-      otherTabStores(null, null)
-      expect(other.state).toBeNull()
-      expect(location.reload).toHaveBeenCalledTimes(2)
-      expect(location.assign).not.toHaveBeenCalled()
     })
 
     it('does not reload where no token was kept here either', () => {
@@ -321,108 +345,195 @@ describe('AuthTokenStore', () => {
   })
 })
 
-describe('isLoggedIn', () => {
-  it('is no where no token is kept', () => {
+describe('getSessionStateType', () => {
+  it('is none where no token is kept', () => {
     session.set({ ...session.state, member: member(BIBI) })
-    expect(session.isLoggedIn()).toBe(false)
+    expect(session.getSessionStateType()).toBe(SessionStateType.None)
+    expect(session.member).toBeNull()
   })
 
   // the admin interface signed Bob in: it shares the token, not the member kept here
-  it("is no, and no moderator, where the kept token is another member's", () => {
+  it("is none, and no moderator, where the kept token is another member's", () => {
     session.updateToken(tokenOf(BOB))
     session.set({ ...session.state, member: { ...member(BIBI), role: 'ADMIN' } })
-    expect(session.isLoggedIn()).toBe(false)
+    expect(session.getSessionStateType()).toBe(SessionStateType.None)
     expect(session.isModerator()).toBe(false)
+    expect(session.authToken).toBeNull()
+    expect(session.validToken()).toBeNull()
   })
 
   // a token nobody signed in with yet: /authenticate, before the server said whose it is
-  it('is no where nobody signed in with the token kept', () => {
+  it('is none where nobody signed in with the token kept', () => {
     session.updateToken(tokenOf(BIBI))
-    expect(session.isLoggedIn()).toBe(false)
+    expect(session.getSessionStateType()).toBe(SessionStateType.None)
   })
 
   // counted from when this device received the token, with the token's own lifetime
-  it("is yes until five seconds before the token ends, by this device's clock", () => {
+  it("is full until five seconds before the token ends, by this device's clock", () => {
     session.updateToken(tokenOf(BIBI, { iat: 1_000_000, exp: 1_000_600 }))
     session.set({ ...session.state, member: member(BIBI) })
     setSystemTime(new Date(NOW + 594_999))
-    expect(session.isLoggedIn()).toBe(true)
+    expect(session.getSessionStateType()).toBe(SessionStateType.Full)
+    expect(session.authToken?.token).toBe(tokenOf(BIBI, { iat: 1_000_000, exp: 1_000_600 }))
+    expect(session.getAuthTokenValidSeconds()).toBe(6)
     setSystemTime(new Date(NOW + 595_000))
-    expect(session.isLoggedIn()).toBe(false)
+    expect(session.getSessionStateType()).toBe(SessionStateType.None)
+    expect(session.authToken).toBeNull()
   })
 
   it('takes the end the token names where it does not say when it was issued', () => {
     session.updateToken(tokenOf(BIBI, { iat: undefined, exp: NOW / 1000 + 60 }))
     session.set({ ...session.state, member: member(BIBI) })
     setSystemTime(new Date(NOW + 54_999))
-    expect(session.isLoggedIn()).toBe(true)
+    expect(session.getSessionStateType()).toBe(SessionStateType.Full)
     setSystemTime(new Date(NOW + 55_000))
-    expect(session.isLoggedIn()).toBe(false)
+    expect(session.getSessionStateType()).toBe(SessionStateType.None)
+  })
+})
+
+describe('updateToken', () => {
+  // the answer to a question of the member before: not theirs to renew
+  it('takes no token for a member who is no longer the one signed in', () => {
+    signIn()
+    expect(session.updateToken(tokenOf(BOB), BOB)).toBe(false)
+    expect(session.authToken?.token).toBe(tokenOf(BIBI))
+    expect(session.updateToken(tokenOf(BIBI, { iat: 1 }), BIBI)).toBe(true)
+    expect(session.authToken?.token).toBe(tokenOf(BIBI, { iat: 1 }))
+  })
+})
+
+describe('revoke', () => {
+  it('signs out the member, removes the token it is given, and opens where it is told', () => {
+    signIn()
+    session.updateToken('lite_bibi')
+    session.revoke('lite_bibi', '/elsewhere')
+    expect(session.state.member).toBeNull()
+    expect(localStorage.getItem('gradido-lite-token')).toBeNull()
+    expect(keptToken()?.token).toBe(tokenOf(BIBI))
+    expect(location.assign).toHaveBeenCalledWith('/elsewhere')
+  })
+})
+
+describe('the end of the token', () => {
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW })
+  })
+  afterEach(() => {
+    jest.clearAllTimers()
+    jest.useRealTimers()
+  })
+  // the clock goes with the timers
+  const end = () => jest.advanceTimersByTime(600_000)
+
+  it('signs out, unasked, without the long-lived sign-in', () => {
+    signIn()
+    end()
+    expect(request).not.toHaveBeenCalled()
+    expect(keptToken()).toBeNull()
+    expect(location.assign).toHaveBeenCalledWith('/login')
+  })
+
+  it('only redraws with the long-lived sign-in', () => {
+    const redraw = spyOn(m, 'redraw').mockImplementation(
+      Object.assign(() => undefined, { sync: () => undefined }),
+    )
+    signIn()
+    session.updateToken('lite_bibi')
+    end()
+    expect(location.assign).not.toHaveBeenCalled()
+    expect(session.getSessionStateType()).toBe(SessionStateType.Lite)
+    expect(redraw).toHaveBeenCalled()
+    redraw.mockRestore()
+  })
+
+  // another tab renewed it: this one does not hear of it, and looks again at the old end
+  it('waits for the new end where the token was renewed meanwhile', () => {
+    signIn()
+    localStorage.setItem(AUTH_TOKEN_KEY, kept(tokenOf(BIBI), NOW + 300_000))
+    end()
+    expect(location.assign).not.toHaveBeenCalled()
+    expect(session.getSessionStateType()).toBe(SessionStateType.Full)
+    jest.advanceTimersByTime(300_000)
+    expect(location.assign).toHaveBeenCalledWith('/login')
   })
 })
 
 // "Angemeldet bleiben": the device's long-lived sign-in, in the old wallet's key and form
 describe('the long-lived sign-in', () => {
   const LITE_TOKEN_KEY = 'gradido-lite-token'
-  const keepLite = (gradidoID: string, token = 'lite_bibi') =>
-    localStorage.setItem(LITE_TOKEN_KEY, JSON.stringify({ token, member: gradidoID }))
-  /** Bibi signed in, with the hour run out. */
-  const hourOver = () => {
+  /** Bibi signed in, keeping the device signed in with `token`, the hour run out. */
+  const hourOver = (token?: string) => {
     signIn()
+    if (token) {
+      session.updateToken(token)
+    }
     setSystemTime(new Date(NOW + 600_000))
   }
 
-  it('keeps the member signed in after the hour, and asks with its token', () => {
+  it('signs nobody in after the hour without it', () => {
     hourOver()
-    expect(session.isLoggedIn()).toBe(false)
-    expect(session.validToken()).toBeUndefined()
-    keepLite(BIBI)
-    expect(session.isLoggedIn()).toBe(true)
-    expect(session.keepsSignedIn()).toBe(true)
+    expect(session.getSessionStateType()).toBe(SessionStateType.None)
+    expect(session.validToken()).toBeNull()
+  })
+
+  it('keeps the member signed in after the hour, and asks with its token', () => {
+    hourOver('lite_bibi')
+    expect(session.getSessionStateType()).toBe(SessionStateType.Lite)
+    expect(session.member?.gradidoID).toBe(BIBI)
+    expect(session.authToken).toBeNull()
+    expect(session.authTokenLite?.token).toBe('lite_bibi')
     expect(session.validToken()).toBe('lite_bibi')
+  })
+
+  it('is kept with the member it belongs to', () => {
+    signIn()
+    session.updateToken('lite_bibi')
+    expect(JSON.parse(localStorage.getItem(LITE_TOKEN_KEY) ?? 'null')).toEqual({
+      token: 'lite_bibi',
+      tokenMemberId: BIBI,
+    })
+  })
+
+  // the Vue wallet keeps it as `{ token, member }` (@frontend/utils/liteToken.js)
+  it("is read in the Vue wallet's form", () => {
+    hourOver()
+    localStorage.setItem(LITE_TOKEN_KEY, JSON.stringify({ token: 'lite_bibi', member: BIBI }))
+    expect(session.getSessionStateType()).toBe(SessionStateType.Lite)
+    expect(session.authTokenLite?.token).toBe('lite_bibi')
   })
 
   it('asks with the token of the hour while it runs', () => {
     signIn()
-    keepLite(BIBI)
+    session.updateToken('lite_bibi')
     expect(session.validToken()).toBe(tokenOf(BIBI))
   })
 
-  // Bob signed in on this device since: Bibi's long-lived sign-in is not his
-  it("is no for another member's long-lived token", () => {
+  // Bob signed in on this device before: his long-lived sign-in is not Bibi's
+  it("is none for another member's long-lived token", () => {
+    signIn(BOB)
+    session.updateToken('lite_bob')
     hourOver()
-    keepLite(BOB)
-    expect(session.isLoggedIn()).toBe(false)
-    expect(session.keepsSignedIn()).toBe(false)
-    expect(session.validToken()).toBeUndefined()
+    expect(session.getSessionStateType()).toBe(SessionStateType.None)
+    expect(session.authTokenLite).toBeNull()
+    expect(session.validToken()).toBeNull()
   })
 
   it('is kept for the member as ticked at the sign-in', async () => {
     signIn()
-    request.mockResolvedValueOnce({ success: true, value: { startLiteSession: 'lite_new' } })
-    await session.updateLiteToken(true)
-    expect(JSON.parse(localStorage.getItem(LITE_TOKEN_KEY) ?? '')).toEqual({
-      token: 'lite_new',
-      member: BIBI,
-    })
+    await session.login({ ...member(BIBI), liteToken: 'lite_new' })
+    expect(session.authTokenLite?.token).toBe('lite_new')
   })
 
-  // the member is signed in for the hour all the same
-  it('is let go where the box stays empty, or the server gives none', async () => {
+  // the admin interface hands over no long-lived sign-in
+  it('stays where the sign-in brings none', async () => {
     signIn()
-    keepLite(BIBI)
-    await session.updateLiteToken(false)
-    expect(request).not.toHaveBeenCalled()
-    expect(localStorage.getItem(LITE_TOKEN_KEY)).toBeNull()
-    keepLite(BIBI)
-    request.mockResolvedValueOnce({ success: false, error: new Error('no') })
-    await session.updateLiteToken(true)
-    expect(localStorage.getItem(LITE_TOKEN_KEY)).toBeNull()
+    session.updateToken('lite_bibi')
+    await session.login(member(BIBI))
+    expect(session.authTokenLite?.token).toBe('lite_bibi')
   })
 
   it('ends with the sign-out, at the server as well', async () => {
-    hourOver()
-    keepLite(BIBI)
+    hourOver('lite_bibi')
     await session.logout()
     expect(request).toHaveBeenCalledWith(
       expect.anything(),

@@ -1,9 +1,9 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import * as v from 'valibot'
-import { emailField } from '@/components/form/emailField'
-import { Form } from '@/components/form/Form'
 import { BusyButton } from '@/components/ui/BusyButton'
+import { emailField } from '@/components/ui/form/emailField'
+import { Form } from '@/components/ui/form/Form'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { forgotPassword } from '@/graphql/account'

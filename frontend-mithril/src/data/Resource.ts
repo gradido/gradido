@@ -27,8 +27,9 @@ export class Resource<T> {
   // the variables of the last question
   #variables: Record<string, unknown> = {}
   #variablesJson?: string
-  // when the last question was asked; null where none was, or it failed
-  #askedAt: number | null = null
+  // when the last question was answered, also with an error: a struggling server is not to be
+  // asked again too soon
+  #answeredAt: number | null = null
 
   readonly #maxAge: number
   readonly #updatableInLiteMode: boolean
@@ -37,7 +38,7 @@ export class Resource<T> {
     private readonly ask: (variables: Record<string, unknown>) => Promise<Result<T>>,
     { maxAge = 10 * 60_000, updatableInLiteMode = true } = {},
   ) {
-    this.#maxAge = maxAge
+    this.#maxAge = Math.max(maxAge, RESOURCE_RELOAD_MIN_AGE_MS)
     this.#updatableInLiteMode = updatableInLiteMode
   }
 
@@ -55,8 +56,11 @@ export class Resource<T> {
     return this.error !== undefined
   }
 
-  getMinAgeMs() { // calculate wait time according to errors in a row 2^6+1 = 128, 2^6+2 = 256 usw.
-    return !this.hasErrors() ? RESOURCE_RELOAD_MIN_AGE_MS : Math.pow(2, 6 + this.#errorRequestsInARow)  
+  getMinAgeMs() {
+    // the wait after errors in a row: 2^(6+1) = 128 ms, 2^(6+2) = 256 ms and so on, at most maxAge
+    return !this.hasErrors()
+      ? RESOURCE_RELOAD_MIN_AGE_MS
+      : Math.min(this.#maxAge, Math.pow(2, 6 + this.#errorRequestsInARow))
   }
 
   /** Asks the last question again, with its variables. */
@@ -65,9 +69,9 @@ export class Resource<T> {
   }
 
   /**
-   * Asks unless the last question is younger than `maxAge` milliseconds: `ensureLoaded()` where an
-   * answer of some minutes ago will do, `ensureLoaded(0)` where it must be the current one. Under
-   * 100 ms, the time an answer takes, a question counts as current. `value` stays until the answer
+   * Asks unless the last answer is not older than `maxAge` milliseconds: `ensureLoaded()` where an
+   * answer of some minutes ago will do, `ensureLoaded(0)` where it must be the current one. Up to
+   * 100 ms, the time an answer takes, an answer counts as current. `value` stays until the answer
    * replaces it. With other `variables` than the last question it asks at once, and `value` is
    * none until the answer: it was the answer to another question.
    */
@@ -82,16 +86,16 @@ export class Resource<T> {
       this.#pendingRequest = undefined
       this.#variables = variables
       this.#variablesJson = variablesJson
-      this.#askedAt = null
+      this.#answeredAt = null
     }
 
     if (
+      this.#pendingRequest ||
       (!this.#updatableInLiteMode && session.getSessionStateType() !== SessionStateType.Full) ||
-      (this.#askedAt && Date.now() - this.#askedAt <= Math.max(maxAgeMs, this.getMinAgeMs()))
+      (this.#answeredAt && Date.now() - this.#answeredAt <= Math.max(maxAgeMs, this.getMinAgeMs()))
     ) {
       return this.#pendingRequest ?? Promise.resolve()
     }
-    this.#askedAt = Date.now()
     this.error = undefined
     const pendingRequest: Promise<T | undefined> = this.ask(variables).then(
       (answer) => {
@@ -108,6 +112,7 @@ export class Resource<T> {
           this.error = answer.error
           this.#errorRequestsInARow++
         }
+        this.#answeredAt = Date.now()
         return this.#value
       },
       (thrown) => {
@@ -115,6 +120,7 @@ export class Resource<T> {
         if (this.#pendingRequest === pendingRequest) {
           this.#pendingRequest = undefined
           this.#errorRequestsInARow++
+          this.#answeredAt = Date.now()
         }
         throw thrown
       },
@@ -124,7 +130,7 @@ export class Resource<T> {
   }
 }
 
-// Global resources, every resource which need to be accessed from more than one Component
+// Global resources: every resource that is read by more than one component
 
 /** The member's balance in GDD (todo.md, step 4). */
 export const balance = new Resource(() =>

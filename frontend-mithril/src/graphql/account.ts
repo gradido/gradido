@@ -73,7 +73,7 @@ export const authenticateHumhubAutoLogin = gql`
   }
 `
 
-// mutation will update only given attrs
+// the mutation updates only the attributes given
 export const updateUserInfos = gql`
   mutation ($hideAmountGDD: Boolean, $hideAmountGDT: Boolean, $locale: String) {
     updateUserInfos(hideAmountGDD: $hideAmountGDD, hideAmountGDT: $hideAmountGDT, language: $locale)

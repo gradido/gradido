@@ -1905,6 +1905,7 @@
   "via_link": "via Link",
   "wait": {
     "failed": "This could not be loaded just now.",
+    "loading": "Loading …",
     "retry": "Try again"
   },
   "welcome": "Welcome to the community"

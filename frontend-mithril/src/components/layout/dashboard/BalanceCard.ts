@@ -2,6 +2,7 @@ import m from 'mithril'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { icon } from '@/components/ui/icon'
 import { toastError } from '@/components/ui/Toasts'
+import { RESOURCE_VOLATILE_AGE_MS } from '@/data/const'
 import { Resource } from '@/data/Resource'
 import { session } from '@/data/Session'
 import { updateUserInfos } from '@/graphql/account'
@@ -44,7 +45,7 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
     resource.ensureLoaded(0)
   }
   onupdate({ attrs: { resource } }: m.CVnode<BalanceCardAttrs<T>>) {
-    resource.ensureLoaded(0)
+    resource.ensureLoaded(RESOURCE_VOLATILE_AGE_MS)
   }
 
   async #updateHideFieldState(hideField: 'hideAmountGDD' | 'hideAmountGDT', hidden: boolean) {

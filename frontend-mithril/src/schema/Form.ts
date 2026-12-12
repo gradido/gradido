@@ -23,7 +23,7 @@ import {
 import * as v from 'valibot'
 import { locale, t } from '@/i18n'
 
-// The rules of the wallet's form fields, for the schema of a form (`components/form/Form.ts`). A
+// The rules of the wallet's form fields, for the schema of a form (`components/ui/form/Form.ts`). A
 // rule's sentence is a function: it is said in the language shown when the value is checked. The
 // schemas built on the rules of shared (`…SchemaWithMessages`) take their sentences as text: they
 // are built anew where they are used, with every draw, never kept.

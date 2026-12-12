@@ -20,7 +20,7 @@ import { LogError } from '@/server/LogError'
 export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) => {
   context.role = ROLE_UNAUTHORIZED // unauthorized user
 
-  // are all rights an inalienable rights?
+  // are all rights inalienable?
   let allInalienable = true
   for (const right of rights) {
     if (!ROLE_UNAUTHORIZED.hasRight(right as RIGHTS)) {
@@ -52,7 +52,7 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
   } else {
     const tokenResult = verifyOrRenew(context.token, context.renewSession)
     if (!tokenResult.success) {
-      if (tokenResult.error.type === AuthErrorType.Timeouted) {
+      if (tokenResult.error.type === AuthErrorType.TimedOut) {
         throw new Error('403.13 - Client certificate revoked')
       } else if (tokenResult.error.type === AuthErrorType.Unauthorized) {
         throw new Error('401 Unauthorized')

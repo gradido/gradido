@@ -210,13 +210,16 @@ the merged GraphQL documents, why a session ended (the hand-over to the sign-in 
   milliseconds, which the inspector keeps (it asks twice a second). New: the clock pauses
   while the tab is hidden, and asks at once when the tab is seen again. The chat keeps its own
   beat of 15 s. Step 23 ends the wallet's reading of the older variable.
-- With the layout (step 4): the balance as a `Resource`, refreshed by whatever changes it. It
-  is the answer to the booking list, as today, not a question of its own: whatever changes the
-  balance changes the list, the server reads the balance off the last booking either way, and
-  every further request is parsed, checked for its token and answered with a new one. The
-  number of members is not asked with it. (Asking the GDT amount apart: later.) The counter of
-  answers in `DashboardLayout`, by which the first-creation window tells a new balance from an
-  old one, goes: the window refreshes and waits for that answer.
+- With the layout (step 4): the balance as the global `Resource` `balance` (`data/Resource.ts`),
+  asked at `GET /api/balance`, which reads it in the native part and is cheap. While the member
+  is active (the page draws anew) and the tab is seen, the card asks again at most once per
+  `RESOURCE_VOLATILE_AGE_MS` (a minute). Global, unlike the GDT amount (a resource of
+  `AboveContentRow`): **every action that changes the balance calls `balance.ensureLoaded(0)`
+  once it succeeded** -- sending, creating and redeeming a link, deleting a link, a creation
+  confirmed while the page is open (the first-creation window) -- so the member sees their own
+  booking at once, not a minute later. The number of members is not asked with it. The counter
+  of answers in `DashboardLayout`, by which the first-creation window tells a new balance from
+  an old one, goes: the window refreshes and waits for that answer.
 - Done: GraphQL documents that ask nearly the same are one each, with one schema: the member
   of `login` and `verifyLogin` (one fragment, `graphql/member.ts`), the four lists of creation
   groups (`graphql/creationGroups.ts`), `openCreations` for `openCreations` and
