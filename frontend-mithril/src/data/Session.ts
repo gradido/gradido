@@ -290,11 +290,9 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     this.set(
       v.parse(sessionStateSchema, { ...storedMember, member, language, preLoginLanguage: null }),
     )
-    const shown = await setLocale(language)
-    if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
-      // not said where it fails: the language shown is the chosen one all the same
-      await request(updateUserInfos, { locale: preLoginLanguage }, updateUserInfosSchema)
-    }
+    // before the waits below: a sign-out or another sign-in in another tab meanwhile reloads this
+    // one (the subscription in the constructor), and comes after this lite token, not before it
+    this.#memberId = member.gradidoID
     /**
      * stores a new lite token in localStorage; an existing one is not overwritten where this route
      * gives none (for example from the admin)
@@ -304,7 +302,11 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
         v.parse(liteTokenSchema, { token: member.liteToken, member: member.gradidoID }),
       )
     }
-    this.#memberId = member.gradidoID
+    const shown = await setLocale(language)
+    if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
+      // not said where it fails: the language shown is the chosen one all the same
+      await request(updateUserInfos, { locale: preLoginLanguage }, updateUserInfosSchema)
+    }
   }
 
   #updateTimer() {
