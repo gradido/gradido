@@ -53,8 +53,7 @@ export function verifyUserToken(
   if (result.success) {
     return { success: true, value: result.value as JwtPayloadSubject }
   } else {
-    refused(result.error)
-    return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
+    return refused(result.error)
   }
 }
 
@@ -71,8 +70,7 @@ export function renewUserToken(
 ): Result<{ subject: JwtPayloadSubject; token: string }, AuthError> {
   const result = authContext.renewUserToken(jwtToken)
   if (!result.success) {
-    refused(result.error)
-    return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
+    return refused(result.error)
   }
   const { subject, token } = result.value
   return {
@@ -86,13 +84,14 @@ export function renewUserToken(
 // as debug
 function refused(reason: JwtVerifyError): {
   success: false
-  error: AuthenticationFailed
+  error: AuthError
 } {
   const error = new AuthenticationFailed(reason.message, reason.name)
   if (error.type === 'EXPIRED_JWT_TOKEN') {
     logger.debug(`expired login token: ${error.message}`)
+    return { success: false, error: new AuthError(AuthErrorType.Timeouted) }
   } else {
     logger.warn(`error verify login token: ${error.type}: ${error.message}`)
   }
-  return { success: false, error }
+  return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
 }

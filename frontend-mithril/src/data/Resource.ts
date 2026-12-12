@@ -4,7 +4,7 @@ import { SessionStateType, session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { firstCreationStatus } from '@/graphql/firstCreation'
 import { thankYouCardSettings, thankYouCards } from '@/graphql/thankYouCard'
-import { rest, restRequest } from '@/rest/client'
+import { restClient, restRequest } from '@/rest/client'
 import { firstCreationStatusSchema } from '@/schema/FirstCreation'
 import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/schema/ThankYouCard'
 
@@ -21,6 +21,7 @@ import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/schema/ThankY
 export class Resource<T> {
   /** Why the last question failed, until one succeeds. */
   error?: Error
+  #errorRequestsInARow: number = 0
   #value?: T
   #pendingRequest?: Promise<T | undefined>
   // the variables of the last question
@@ -54,6 +55,10 @@ export class Resource<T> {
     return this.error !== undefined
   }
 
+  getMinAgeMs() { // calculate wait time according to errors in a row 2^6+1 = 128, 2^6+2 = 256 usw.
+    return !this.hasErrors() ? RESOURCE_RELOAD_MIN_AGE_MS : Math.pow(2, 6 + this.#errorRequestsInARow)  
+  }
+
   /** Asks the last question again, with its variables. */
   retry() {
     return this.ensureLoaded(0, this.#variables)
@@ -72,16 +77,17 @@ export class Resource<T> {
     // TODO: Check if it is better to use a map and variablesJson as key instead of overwriting dataset with other input variables,
     // for example for pagination
     if (variablesJson !== this.#variablesJson) {
+      this.error = undefined
+      this.#value = undefined
+      this.#pendingRequest = undefined
       this.#variables = variables
       this.#variablesJson = variablesJson
-      this.#value = undefined
-      this.error = undefined
-      this.#pendingRequest = undefined
+      this.#askedAt = null
     }
 
     if (
       (!this.#updatableInLiteMode && session.getSessionStateType() !== SessionStateType.Full) ||
-      (this.#askedAt && Date.now() - this.#askedAt < Math.max(maxAgeMs, RESOURCE_RELOAD_MIN_AGE_MS))
+      (this.#askedAt && Date.now() - this.#askedAt <= Math.max(maxAgeMs, this.getMinAgeMs()))
     ) {
       return this.#pendingRequest ?? Promise.resolve()
     }
@@ -97,10 +103,10 @@ export class Resource<T> {
         if (answer.success) {
           this.#value = answer.value
           this.error = undefined
+          this.#errorRequestsInARow = 0
         } else {
           this.error = answer.error
-          // a failed question is no answer: the next reader asks again
-          this.#askedAt = 0
+          this.#errorRequestsInARow++
         }
         return this.#value
       },
@@ -108,7 +114,7 @@ export class Resource<T> {
         // `ask` threw: no answer either, and the reader is to see it
         if (this.#pendingRequest === pendingRequest) {
           this.#pendingRequest = undefined
-          this.#askedAt = 0
+          this.#errorRequestsInARow++
         }
         throw thrown
       },
@@ -122,7 +128,7 @@ export class Resource<T> {
 
 /** The member's balance in GDD (todo.md, step 4). */
 export const balance = new Resource(() =>
-  restRequest(() => rest.api.balance.get(), balanceResultSchema),
+  restRequest(() => restClient.api.balance.get(), balanceResultSchema),
 )
 
 /** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
@@ -149,7 +155,7 @@ export const firstCreation = new Resource((variables) =>
  */
 export const projectBranding = new Resource(({ project }) =>
   restRequest(async () => {
-    const answer = await rest.api['project-branding-banner']({ alias: String(project) }).get()
+    const answer = await restClient.api['project-branding-banner']({ alias: String(project) }).get()
     return answer.status === 404 ? { data: { logoUrl: null }, error: null, status: 200 } : answer
   }, projectBrandingBannerResultSchema),
 )

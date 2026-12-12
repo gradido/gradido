@@ -57,8 +57,8 @@ export async function request<const TSchema extends v.GenericSchema>(
     throw new Error(`the document declares no variable ${unknown.join(', ')}`)
   }
   // who asks: the session the answer belongs to
-  const askingValidToken = session.validToken()
-  const bearer = anonymous ? undefined : askingValidToken
+  const askingMemberId = session.member?.gradidoID
+  const bearer = anonymous ? undefined : session.validToken()
   let answer: v.InferOutput<typeof answerSchema>
   let token: string | null
   try {
@@ -90,27 +90,20 @@ export async function request<const TSchema extends v.GenericSchema>(
     appOutdated.value = true
     // a question asked in the background draws nothing by itself
     m.redraw()
-    return { success: true, value: null }
+    return { success: false, error: new Error(`graphql validation failed, new version?`) }
   }
-  const currentValidToken = session.validToken()
-  if (askingValidToken && askingValidToken !== currentValidToken) {
+  const currentMemberId = session.member?.gradidoID
+  if (askingMemberId && askingMemberId !== currentMemberId) {
     // user has changed in between, so this answear isn't for him
     return { success: false, error: new Error('logged in user changed or logged out') }
   }
-  if (askingValidToken === currentValidToken) {
-    if (answer.errors?.[0]?.message === REVOKED) {
-      // logout loads the page anew, at the sign-in: said there
-      toastErrorAfterReload(t('error.session-expired'))
-      session.revoke(askingValidToken)
-    } else if (token) {
-      const resultTokenUpdate = session.updateToken(token, askingValidToken)
-      if (!resultTokenUpdate) {
-        return {
-          success: false,
-          error: new Error('the server sent a token the wallet cannot read'),
-        }
-      }
-    }
+  
+  if (answer.errors?.[0]?.message === REVOKED) {
+    // logout loads the page anew, at the sign-in: said there
+    toastErrorAfterReload(t('error.session-expired'))
+    session.revoke(bearer)
+  } else if (token) {
+    session.updateToken(token, askingMemberId)
   }
 
   if (answer.errors) {

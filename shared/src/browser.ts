@@ -4,6 +4,7 @@
 // only the type: the routes themselves are built with elysia, which a browser does not load
 export type { ApiRoutes } from './api'
 export * from './auth/const'
+export * from './auth/liteSession'
 export * from './const/constants'
 export * from './data/AvatarColor.logic'
 export * from './data/location.logic'

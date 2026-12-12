@@ -11,7 +11,7 @@ import { session } from '@/data/Session'
  * behind nginx the wallet's own origin, in development the backend's port. Sent as the member
  * signed in, if one is.
  */
-export const rest = treaty<ApiRoutes>(
+export const restClient = treaty<ApiRoutes>(
   new URL(CONFIG.GRAPHQL_URI, globalThis.location?.href).origin,
   {
     headers: () => {
@@ -36,7 +36,7 @@ export async function restRequest<const TSchema extends v.GenericSchema>(
   schema: TSchema,
   { background = false } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
-  const askingValidToken = session.validToken()
+  const askingMemberId = session.member?.gradidoID
   let answer: RestAnswer
   try {
     answer = await call()
@@ -47,8 +47,8 @@ export async function restRequest<const TSchema extends v.GenericSchema>(
       m.redraw()
     }
   }
-  const currentValidToken = session.validToken()
-  if (askingValidToken !== currentValidToken) {
+  const currentMemberId = session.member?.gradidoID
+  if (askingMemberId !== currentMemberId) {
     return { success: false, error: new Error('logged in user changed or logged out') }
   }
   if (answer.error) {

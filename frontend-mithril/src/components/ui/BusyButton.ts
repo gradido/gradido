@@ -18,7 +18,6 @@ export class BusyButton implements m.ClassComponent<Attrs> {
   #showingSpinner = false
 
   view({ attrs: { onclick, baseClass = 'btn', ...button }, children }: m.Vnode<Attrs>) {
-    const showingSpinner = this.#busy && this.#showingSpinner
     return m(
       'button',
       {
@@ -55,7 +54,7 @@ export class BusyButton implements m.ClassComponent<Attrs> {
           }
         },
       },
-      showingSpinner
+      this.#busy && this.#showingSpinner
         ? m('span.spinner-border.spinner-border-sm.me-2', { 'aria-hidden': 'true' })
         : children,
     )

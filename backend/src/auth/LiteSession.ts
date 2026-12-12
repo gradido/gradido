@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { createHash, randomBytes } from 'node:crypto'
-import { Duration } from 'shared'
+import { Duration, LITE_TOKEN_PREFIX } from 'shared'
 import { LITE_RIGHTS } from './LITE_RIGHTS'
 import { Role } from './Role'
 
@@ -14,8 +14,6 @@ import { Role } from './Role'
 export const LITE_SESSION_DAYS = 30
 // A use is written down at most once an hour, not with every request of the device.
 const TOUCH_INTERVAL_MS = Duration.hours(1).toMsNumber()
-// A JWT begins with `eyJ`; this prefix tells the two apart before anything is decoded.
-const LITE_TOKEN_PREFIX = 'lite_'
 
 /**
  * What isAuthorized answers where the member holds a right that this sign-in leaves to the
@@ -24,8 +22,6 @@ const LITE_TOKEN_PREFIX = 'lite_'
 export const PASSWORD_CONFIRMATION_REQUIRED = '403.14 - Password confirmation required'
 
 export const newLiteToken = (): string => LITE_TOKEN_PREFIX + randomBytes(32).toString('base64url')
-
-export const isLiteToken = (token: string): boolean => token.startsWith(LITE_TOKEN_PREFIX)
 
 export const liteTokenHash = (token: string): Buffer => createHash('sha256').update(token).digest()
 

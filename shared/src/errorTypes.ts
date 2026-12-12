@@ -82,7 +82,8 @@ export class MissingHomeCommunityError extends DomainError {
 }
 
 export enum AuthErrorType {
-  Unauthorized, // if auth token is missing, invalid, or timeouted
+  Unauthorized, // if auth token is missing, invalid
+  Timeouted,
   Forbidden, // if valid auth token is present, but the call isn't possible with the token, either because of wrong role or because lite token was used but full auth token was needed
 }
 
@@ -95,6 +96,8 @@ export class AuthError extends DomainError {
     switch (type) {
       case AuthErrorType.Unauthorized:
         return { code: 401, response: 'Unauthorized' }
+      case AuthErrorType.Timeouted:
+        return { code: 440, response: 'Authorization Timeout'}
       case AuthErrorType.Forbidden:
         return { code: 403, response: 'Forbidden' }
     }

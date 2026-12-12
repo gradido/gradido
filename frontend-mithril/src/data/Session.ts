@@ -1,7 +1,7 @@
 import { LITE_TOKEN_KEY } from '@frontend/utils/liteToken'
 import { nonEmptyStringSchema } from 'config-schema/schema'
 import m from 'mithril'
-import { Uuidv4, uuidv4Schema } from 'shared/browser'
+import { isLiteToken, Uuidv4, uuidv4Schema } from 'shared/browser'
 import * as v from 'valibot'
 import { isAdminShareOrigin } from '@/browser/admin'
 import { toastError, toastErrorAfterReload, toastSuccess } from '@/components/ui/Toasts'
@@ -215,20 +215,31 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     return this.member?.role != null
   }
 
-  updateToken(token: string, askingValidToken?: string | null): boolean {
-    if (!askingValidToken || askingValidToken === this.validToken()) {
+  updateToken(token: string, askingMemberId?: Uuidv4 | null): boolean {
+    if (askingMemberId && askingMemberId !== this.member?.gradidoID) {
+      return false
+    }
+    if (isLiteToken(token)) {
+      this.#liteToken.set(
+        v.parse(liteTokenSchema, {
+          token,
+          tokenMemberId: this.member?.gradidoID,
+        }),
+      )
+    } else {
       const parsedAuthToken = v.parse(authTokenSchema, { token, at: Date.now() })
       if (!parsedAuthToken) {
         toastErrorAfterReload(t('error.session-renewal-failed'))
         // not `logout`: its question to the server would come back with a token as unreadable,
         // and end the session once more
-        this.revoke(askingValidToken)
+        // revoke will call location.assign so the page is loaded new and this function never returns
+        this.revoke()
       }
 
       this.#authToken.set(parsedAuthToken)
-      return true
+      this.#updateTimer()
     }
-    return false
+    return true
   }
 
   async updateLanguage(language: Language) {
@@ -269,13 +280,13 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       await request(updateUserInfos, { locale: preLoginLanguage }, updateUserInfosSchema)
     }
     /**
-     * "Angemeldet bleiben" as ticked at the sign-in: the server's long-lived sign-in of this device
-     * kept for the member just signed in, else the one kept before let go. Where the server gives
-     * none, the member is signed in for the hour all the same.
+     * store new lite token in localStorage, don't overwrite existing if this route doesn't give a new one (for example, from admin)
      */
-    this.#liteToken.set(
-      v.parse(liteTokenSchema, { token: member.liteToken, tokenMemberId: member.gradidoID }),
-    )
+    if (member.liteToken) {
+      this.#liteToken.set(
+        v.parse(liteTokenSchema, { token: member.liteToken, tokenMemberId: member.gradidoID }),
+      )
+    }
   }
 
   #updateTimer() {
@@ -327,13 +338,13 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     // A token handed over that cannot be read: the one kept on this device is nobody the admin
     // meant, so it is put away rather than asked about. The page asked for still opens, and
     // one for members asks for the sign-in and goes on there after it.
-    if (!isAdminShareOrigin && token && !this.updateToken(token)) {
-      this.revoke(redirect)
-      return
+    if (!isAdminShareOrigin && token) {
+      this.updateToken(token)
+    } else {
+      // Else the page asked for decides: one for members asks for the sign-in (routes.ts,
+      // `authGuard`) and goes on there after it.
+      await this.signInWithKeptToken()
     }
-    // Else the page asked for decides: one for members asks for the sign-in (routes.ts,
-    // `authGuard`) and goes on there after it.
-    await this.signInWithKeptToken()
 
     m.route.set(redirect, null, {
       replace: true,
@@ -346,7 +357,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * whether somebody is signed in after it.
    */
   async signInWithKeptToken() {
-    if (this.validToken()) {
+    if (this.#authToken.validToken) {
       const answer = await request(verifyLogin, {}, verifyLoginSchema)
       // Only with a token of that member still kept: another tab (the admin's as well) may have
       // put another one meanwhile, which `request` then did not replace. The answer's own
@@ -368,7 +379,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * Send logout request to backend, for logout event
    */
   async logout() {
-    const askingValidToken = this.validToken()
+    const askingMemberId = this.member?.gradidoID
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
     if (this.validToken()) {
       // a revoked certificate is the sign-out's to end, at `leaveTo`, not the client's
@@ -379,9 +390,11 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     }
     // somebody else signed in meanwhile, in another tab: their session stays (and this tab
     // reloads for it, AuthTokenStore)
-    const currentValidToken = this.validToken()
-    if (currentValidToken === askingValidToken) {
-      this.revoke(currentValidToken)
+    const currentMemberId = this.member?.gradidoID
+    if (currentMemberId === askingMemberId) {
+      this.#authToken.set(null)
+      this.#liteToken.set(null)
+      location.assign('/login')
     }
   }
 

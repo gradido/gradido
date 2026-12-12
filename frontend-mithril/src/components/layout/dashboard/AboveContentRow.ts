@@ -2,7 +2,7 @@ import m from 'mithril'
 import { BalanceResult, GdtBalanceResult, gdtBalanceResultSchema } from 'shared/browser'
 import { maybePrependLink } from '@/components/ui/viewHelper'
 import { balance, Resource } from '@/data/Resource'
-import { rest, restRequest } from '@/rest/client'
+import { restClient, restRequest } from '@/rest/client'
 import { BalanceCard } from './BalanceCard'
 import { CommunityMember } from './CommunityMember'
 import { GDDBalanceValue } from './GDDBalanceValue'
@@ -18,7 +18,7 @@ export class AboveContentRow implements m.ClassComponent<{ section: string }> {
   constructor() {
     /** The member's GDT sum: only over the pages that show the GDT account. */
     this.#gdtResource = new Resource(
-      () => restRequest(() => rest.api['gdt-balance'].get(), gdtBalanceResultSchema),
+      () => restRequest(() => restClient.api['gdt-balance'].get(), gdtBalanceResultSchema),
       { updatableInLiteMode: false },
     )
   }

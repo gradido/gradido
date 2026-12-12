@@ -25,13 +25,13 @@ const balanceCardVariants = {
   GDD: {
     hideField: 'hideAmountGDD',
     iconClass: iconBaseClass,
-    title: t('gddKonto'),
+    title: () => t('gddKonto'),
     toggleTestClass: 'toggle-hide-amount-gdd',
     wrapperClass: '.gdd-amount.translucent-color-opacity',
   },
   GDT: {
     hideField: 'hideAmountGDT',
-    title: t('gdt.gdtKonto'),
+    title: () => t('gdt.gdtKonto'),
     iconClass: `${iconBaseClass} pointer hover-icon`,
     toggleTestClass: 'toggle-hide-amount-gdt',
     wrapperClass: '.gdt-amount.mt-3.mt-lg-0',
@@ -41,10 +41,10 @@ const balanceCardVariants = {
 /** One account, GDD or GDT, with the eye that hides its amount (on this device and the next). */
 export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
   oninit({ attrs: { resource } }: m.CVnode<BalanceCardAttrs<T>>) {
-    resource.ensureLoaded()
+    resource.ensureLoaded(0)
   }
   onupdate({ attrs: { resource } }: m.CVnode<BalanceCardAttrs<T>>) {
-    resource.ensureLoaded()
+    resource.ensureLoaded(0)
   }
 
   async #updateHideFieldState(hideField: 'hideAmountGDD' | 'hideAmountGDT', hidden: boolean) {
@@ -87,7 +87,7 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
           class: active ? 'gradido-global-border-color-accent' : 'border-light opacity-05',
           'aria-busy': String(!resource.value && !resource.error),
         },
-        m('.row', m('.col.h4', variant.title)),
+        m('.row', m('.col.h4', variant.title())),
         m(
           '.row',
           m(

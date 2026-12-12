@@ -1,9 +1,8 @@
 import { dbFindLiteSession, dbTouchLiteSession, LiteSession, usersRepro } from 'database'
-import { AuthError, AuthErrorType, Result, Uuidv4 } from 'shared'
+import { AuthError, AuthErrorType, isLiteToken, Result, Uuidv4 } from 'shared'
 import { verifyOrRenew } from '@/auth/JWT'
 import { LITE_RIGHTS } from '@/auth/LITE_RIGHTS'
 import {
-  isLiteToken,
   liteRole,
   liteSessionNeedsTouch,
   liteSessionUsedSince,

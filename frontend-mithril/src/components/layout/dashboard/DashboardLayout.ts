@@ -113,16 +113,17 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
                 ),
             m(
               '.col',
-              m(
-                '.row.px-lg-3',
-                m(
-                  '.col-12',
-                  m(
-                    '.row.row-cols-12.d-lg-flex',
-                    { class: chrome },
-                    m('.col', m(AboveContentRow, { section })),
-                  ),
-                ),
+              m('.row.px-lg-3', [
+                carded
+                  ? m(
+                      '.col-12',
+                      m(
+                        '.row.row-cols-12.d-lg-flex',
+                        { class: chrome },
+                        m('.col', m(AboveContentRow, { section })),
+                      ),
+                    )
+                  : undefined,
                 // on a phone above the page, for creating and matching only: the support's words
                 // there would stand over the form they explain. Each column is drawn only on the
                 // side of the boundary where it is seen.
@@ -144,7 +145,7 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
                     children,
                   ),
                 ),
-              ),
+              ]),
             ),
             // beside the page only where its row hands one: an empty column took a quarter of
             // the widest screens from the page

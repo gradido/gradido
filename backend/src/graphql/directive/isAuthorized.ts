@@ -1,9 +1,8 @@
 import { dbFindLiteSession, dbTouchLiteSession, LiteSession, User } from 'database'
-import { AuthErrorType } from 'shared'
+import { AuthErrorType, isLiteToken } from 'shared'
 import { AuthChecker } from 'type-graphql'
 import { verifyOrRenew } from '@/auth/JWT'
 import {
-  isLiteToken,
   liteRole,
   liteSessionNeedsTouch,
   liteSessionUsedSince,
@@ -53,7 +52,7 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
   } else {
     const tokenResult = verifyOrRenew(context.token, context.renewSession)
     if (!tokenResult.success) {
-      if (tokenResult.error.type === AuthErrorType.Forbidden) {
+      if (tokenResult.error.type === AuthErrorType.Timeouted) {
         throw new Error('403.13 - Client certificate revoked')
       } else if (tokenResult.error.type === AuthErrorType.Unauthorized) {
         throw new Error('401 Unauthorized')
@@ -139,10 +138,11 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
     return true
   }
   // set new header token
-  // TODO: check if it is needed to set the header if successor is empty/null
-  context.setHeaders.push({
-    key: 'token',
-    value: successor as string,
-  })
+  if (successor) {
+    context.setHeaders.push({
+      key: 'token',
+      value: successor,
+    })
+  }
   return true
 }
