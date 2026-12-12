@@ -19,6 +19,7 @@ import {
   dbEmailTaken,
   dbFindEmailChangeState,
   dbFindEmailContactByUserId,
+  dbFindOldestUserContact,
   dbFindPendingEmailChangeByCode,
   dbFindPendingEmailChangeByVetoCode,
   dbFindUserContact,
@@ -39,7 +40,7 @@ import {
  * What the Drizzle translation had to write out by hand: TypeORM added `deleted_at IS NULL`
  * to every read on its own, and left it off its deletes. The scenarios these queries take
  * part in - a change, its expiry, a registration taking an address back - are tested in
- * `userContacts.typeorm.test.ts`.
+ * 'the user_contacts queries the e-mail change uses' below.
  */
 
 const appDB = AppDatabase.getInstance()
@@ -122,6 +123,28 @@ describe('userContacts.queries', () => {
       emailChecked: true,
       optInType: OptInType.EMAIL_OPT_IN_REGISTER,
       deletedAt: new Date(),
+    })
+  })
+
+  describe('dbFindOldestUserContact', () => {
+    it('orders by created_at, not by id', async () => {
+      expect((await dbFindOldestUserContact(bibi.id))?.email).toBe('bibi-first@bloxberg.de')
+    })
+
+    it('skips a deleted row, however old', async () => {
+      await insertContact({
+        userId: peter.id,
+        email: 'peter-deleted-first@lustig.de',
+        emailChecked: true,
+        optInType: OptInType.EMAIL_OPT_IN_REGISTER,
+        createdAt: new Date(1990, 0, 1),
+        deletedAt: new Date(),
+      })
+      expect((await dbFindOldestUserContact(peter.id))?.email).toBe('peter@lustig.de')
+    })
+
+    it('finds nothing for a member nobody has', async () => {
+      expect(await dbFindOldestUserContact(0)).toBeUndefined()
     })
   })
 
