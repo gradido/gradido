@@ -13,7 +13,7 @@ import {
 } from 'database'
 import { and, eq } from 'drizzle-orm'
 import { GraphQLError } from 'graphql'
-import { OptInType } from 'shared'
+import { OptInType, UserContactType } from 'shared'
 import { CONFIG } from '@/config'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import {
@@ -66,6 +66,22 @@ const ALREADY_SENT = new GraphQLError('Email already sent less than 10 minutes a
 const loginAs = (email: string) =>
   mutate({ mutation: login, variables: { email, password: PASSWORD } })
 
+/** Signs in and proves it: a refusal must not come from a session that never started. */
+const signInAs = async (email: string) => {
+  await expect(loginAs(email)).resolves.toMatchObject({ errors: undefined })
+}
+
+/** A confirmed member of their own for each test, so no test lives on what another left. */
+const memberCalled = (name: string) =>
+  userFactoryDrizzle({
+    alias: `${name}O`,
+    email: `${name.toLowerCase()}@example.org`,
+    firstName: name,
+    lastName: 'Of Tests',
+    emailChecked: true,
+    language: 'de',
+  })
+
 const request = (email: string) =>
   mutate({ mutation: requestEmailChange, variables: { email, password: PASSWORD } })
 
@@ -104,6 +120,37 @@ const ageRequestEvents = async (userId: number, minutesAgo: number) => {
     ])
 }
 
+/**
+ * Whether another connection of this test database is stuck in the member lock's
+ * `SELECT … FROM users … FOR UPDATE`. Read from the process list: MariaDB does not show such a
+ * waiting statement as LOCK WAIT in INNODB_TRX, and the process list shows the connections of
+ * the same user without the PROCESS privilege. By database, so a test in another database on
+ * the same server does not count.
+ */
+const theMemberLockIsAwaited = async (): Promise<boolean> => {
+  const [row] = await db.getDataSource().query(
+    `SELECT COUNT(*) AS waiting
+       FROM information_schema.PROCESSLIST
+      WHERE DB = DATABASE()
+        AND ID <> CONNECTION_ID()
+        AND COMMAND = 'Query'
+        AND INFO LIKE '%FROM \`users\`%'
+        AND INFO LIKE '%FOR UPDATE%'`,
+  )
+  return Number(row.waiting) > 0
+}
+
+/** Polls until `reached` holds, and fails once `boundMs` have passed without it. */
+const until = async (reached: () => Promise<boolean>, what: string, boundMs = 5000) => {
+  const deadline = Date.now() + boundMs
+  while (!(await reached())) {
+    if (Date.now() > deadline) {
+      throw new Error(`not reached within ${boundMs} ms: ${what}`)
+    }
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  }
+}
+
 /** Only `updated_at`: it alone drives expiry, and `created_at` orders the history. */
 const ageContactRow = async (id: number, hoursAgo: number) => {
   const then = new Date(Date.now() - hoursAgo * 60 * 60 * 1000)
@@ -132,7 +179,7 @@ describe('EmailChangeResolver against the database', () => {
   })
 
   it('runs a change from the request to the confirmation, and keeps the old row', async () => {
-    await loginAs('bibi@bloxberg.de')
+    await signInAs('bibi@bloxberg.de')
     await expect(request(' Bibi-New@Bloxberg.de ')).resolves.toMatchObject({
       data: { requestEmailChange: { email: 'bibi-new@bloxberg.de' } },
       errors: undefined,
@@ -167,25 +214,26 @@ describe('EmailChangeResolver against the database', () => {
       'bibi@bloxberg.de',
       'bibi-new@bloxberg.de',
     ])
-    await expect(loginAs('bibi-new@bloxberg.de')).resolves.toMatchObject({ errors: undefined })
+    await signInAs('bibi-new@bloxberg.de')
   })
 
   // Everything that moves a change decides under the member's row lock. Here the test holds it,
   // writes a request meanwhile, and lets go: the request must have waited, and must see it.
   it('decides under the member lock: a request waits for it and sees what was written meanwhile', async () => {
-    await loginAs('bibi-new@bloxberg.de')
-    await ageRequestEvents(bibi.id, 11)
+    const lena = await memberCalled('Lena')
+    await signInAs('lena@example.org')
     let answered = false
 
     const { waiting } = await drizzleDb().transaction(async (tx) => {
-      await dbLockUserRowDrizzle(bibi.id, tx)
-      const waiting = request('bibi-waits@bloxberg.de').finally(() => {
+      await dbLockUserRowDrizzle(lena.id, tx)
+      const waiting = request('lena-waits@example.org').finally(() => {
         answered = true
       })
-      await new Promise((resolve) => setTimeout(resolve, 300))
+      // Without the lock the request runs straight through and never waits.
+      await until(theMemberLockIsAwaited, 'the request waits for the member lock')
       expect(answered).toBe(false)
       await dbInsertEvent(
-        { type: EventType.EMAIL_CHANGE_REQUEST, affectedUserId: bibi.id, actingUserId: bibi.id },
+        { type: EventType.EMAIL_CHANGE_REQUEST, affectedUserId: lena.id, actingUserId: lena.id },
         tx,
       )
       // Wrapped: a returned promise would be awaited inside the transaction, which then never
@@ -194,16 +242,16 @@ describe('EmailChangeResolver against the database', () => {
     })
 
     expect(await waiting).toMatchObject({ data: null, errors: [ALREADY_SENT] })
-    expect(await pendingRow(bibi.id)).toBeNull()
+    expect(await pendingRow(lena.id)).toBeNull()
   })
 
   // The refusal is returned out of the transaction, not thrown in it - a throw would roll the
   // release back and leave the address held.
   it('keeps the release of a run-out change although the late veto is refused', async () => {
-    await loginAs('bibi-new@bloxberg.de')
-    await ageRequestEvents(bibi.id, 11)
-    await request('bibi-late@bloxberg.de')
-    const ranOut = await pendingRow(bibi.id)
+    const vera = await memberCalled('Vera')
+    await signInAs('vera@example.org')
+    await expect(request('vera-late@example.org')).resolves.toMatchObject({ errors: undefined })
+    const ranOut = await pendingRow(vera.id)
     await ageContactRow(ranOut!.id, 25)
 
     resetToken()
@@ -213,22 +261,36 @@ describe('EmailChangeResolver against the database', () => {
         variables: { vetoCode: String(ranOut?.changeVetoCode) },
       }),
     ).resolves.toMatchObject({ data: null, errors: [CODE_INVALID] })
-    expect(
-      (await contactsOf(bibi.id)).filter((row) => row.email === 'bibi-late@bloxberg.de'),
-    ).toEqual([])
+    expect((await contactsOf(vera.id)).map((row) => row.email)).toEqual(['vera@example.org'])
   })
 
   it('borrows the earlier row for a change back, and calling it off leaves the mailed code dead', async () => {
-    await loginAs('bibi-new@bloxberg.de')
-    await ageRequestEvents(bibi.id, 11)
-    const [earlier] = await contactsOf(bibi.id)
-    await expect(request('bibi@bloxberg.de')).resolves.toMatchObject({ errors: undefined })
-    const borrowed = await pendingRow(bibi.id)
+    const bruno = await memberCalled('Bruno')
+    // What an earlier change leaves behind: a confirmed address that is no longer in force.
+    await drizzleDb()
+      .insert(userContactsTable)
+      .values({
+        userId: bruno.id,
+        email: 'bruno-earlier@example.org',
+        type: UserContactType.USER_CONTACT_EMAIL,
+        emailChecked: true,
+        emailOptInTypeId: OptInType.EMAIL_OPT_IN_REGISTER,
+        emailVerificationCode: 4242424242n,
+        createdAt: new Date(2000, 0, 1),
+      })
+    const [earlier] = await contactsOf(bruno.id)
+    expect(earlier.email).toBe('bruno-earlier@example.org')
+    await signInAs('bruno@example.org')
+
+    await expect(request('bruno-earlier@example.org')).resolves.toMatchObject({
+      errors: undefined,
+    })
+    const borrowed = await pendingRow(bruno.id)
     expect(borrowed?.id).toBe(earlier.id)
-    expect(await contactsOf(bibi.id)).toHaveLength(2)
+    expect(await contactsOf(bruno.id)).toHaveLength(2)
 
     await mutate({ mutation: cancelEmailChange })
-    const [restored] = await contactsOf(bibi.id)
+    const [restored] = await contactsOf(bruno.id)
     expect(restored).toMatchObject({
       id: earlier.id,
       emailOptInTypeId: OptInType.EMAIL_OPT_IN_REGISTER,
@@ -257,7 +319,8 @@ describe('EmailChangeResolver against the database', () => {
   })
 
   it('lets an admin correct a never-confirmed address, and no member', async () => {
-    await loginAs('bibi-new@bloxberg.de')
+    await memberCalled('Mia')
+    await signInAs('mia@example.org')
     const correct = () =>
       mutate({
         mutation: adminReplaceUnconfirmedEmail,
@@ -266,7 +329,7 @@ describe('EmailChangeResolver against the database', () => {
     await expect(correct()).resolves.toMatchObject({ data: null, errors: [UNAUTHORIZED] })
 
     resetToken()
-    await loginAs('peter@lustig.de')
+    await signInAs('peter@lustig.de')
     await expect(correct()).resolves.toMatchObject({
       data: { adminReplaceUnconfirmedEmail: 'garrick@ollivander.org' },
       errors: undefined,

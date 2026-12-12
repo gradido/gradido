@@ -159,7 +159,7 @@ A real database belongs in two places only: the query tests in `database`, and t
 - **What the database decides:** locks and transactions — a request that has to wait for a lock and see what was written meanwhile, a refusal that must not roll back what it released —, columns the database fills itself (`ON UPDATE`), constraints.
 - **Drift:** a mock that no longer matches the real signature, a URL built differently than the server routes it, a cache returning a stale object.
 
-Reference: `backend/src/graphql/resolver/EmailChangeResolver.database.test.ts`. A lock is tested by holding it, not by firing two requests at once and hoping they overlap: the test takes the lock in its own transaction, starts the request, checks that it has not answered, writes what the request must see, commits, and only then awaits the request — awaiting it inside the transaction deadlocks until the lock wait timeout.
+Reference: `backend/src/graphql/resolver/EmailChangeResolver.database.test.ts`. A lock is tested by holding it, not by firing two requests at once and hoping they overlap: the test takes the lock in its own transaction, starts the request, waits with a bound until the process list shows the request's locking statement waiting (not a fixed delay: that proves nothing and slides on a slow machine; MariaDB does not show such a wait as `LOCK WAIT` in `INNODB_TRX`), writes what the request must see, commits, and only then awaits the request — awaiting it inside the transaction deadlocks until the lock wait timeout.
 
 Existing resolver tests that run every branch through Apollo against the database are the old style. When one is touched, its branches move into unit tests and a few runs stay behind as the integration test.
 
