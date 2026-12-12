@@ -32,18 +32,9 @@ const AUTH_TOKEN_KEY = 'auth-token'
  * only (backend LITE_RIGHTS). Not in `auth-token`, which the admin interface takes its session
  * from: it reads this key only once its own session is over (admin/src/utils/liteToken.ts).
  */
+// TODO: one name for the member of both tokens: `member` here, `tokenMemberId` in AuthToken
 const liteTokenSchema = v.fallback(
-  v.nullable(
-    v.union([
-      v.object({ token: nonEmptyStringSchema, tokenMemberId: uuidv4Schema }),
-      // Only for the migration of the frontend: the Vue wallet keeps the member as `member`.
-      // Goes once the Vue wallet is deleted.
-      v.pipe(
-        v.object({ token: nonEmptyStringSchema, member: uuidv4Schema }),
-        v.transform(({ token, member }) => ({ token, tokenMemberId: member })),
-      ),
-    ]),
-  ),
+  v.nullable(v.object({ token: nonEmptyStringSchema, member: uuidv4Schema })),
   null,
 )
 export type LiteToken = v.InferOutput<typeof liteTokenSchema>
@@ -131,15 +122,14 @@ export class AuthToken extends DeviceStore<typeof authTokenSchema> {
 
   constructor() {
     super(AUTH_TOKEN_KEY, authTokenSchema, DeviceStoreBasicType.Object)
+    // ⛔ TODO: remove an expired token from localStorage again, once the Vue wallet is deleted
+    // and the admin no longer reads it. Until then it stays: both count the lite token only
+    // while `auth-token` names the same member, expired or not, and take a missing one for a
+    // sign-out (frontend/src/utils/liteToken.js, admin/src/utils/liteToken.ts). `validToken`
+    // keeps it from being used.
     const currentState = this.state
-    if (currentState) {
-      // an expired token still in local storage is removed
-      if (currentState.endsAt <= Date.now()) {
-        super.set(undefined)
-      } else {
-        // a token that is still valid: its member id is copied
-        this.#lastSeenMemberId = currentState.tokenMemberId
-      }
+    if (currentState && currentState.endsAt > Date.now()) {
+      this.#lastSeenMemberId = currentState.tokenMemberId
     }
   }
 
@@ -241,7 +231,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       this.#liteToken.set(
         v.parse(liteTokenSchema, {
           token,
-          tokenMemberId: this.member?.gradidoID,
+          member: this.member?.gradidoID,
         }),
       )
     } else {
@@ -303,7 +293,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
      */
     if (member.liteToken) {
       this.#liteToken.set(
-        v.parse(liteTokenSchema, { token: member.liteToken, tokenMemberId: member.gradidoID }),
+        v.parse(liteTokenSchema, { token: member.liteToken, member: member.gradidoID }),
       )
     }
     this.#memberId = member.gradidoID
@@ -340,7 +330,8 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   // the member signed in here is the one the kept token is of: another one is somebody the
   // admin interface (it shares the token) does not speak for
   #isTokenMember(token: AuthTokenState | LiteToken, member: Member | null = this.state.member) {
-    return member !== null && member.gradidoID === token?.tokenMemberId
+    const tokenMemberId = token && 'member' in token ? token.member : token?.tokenMemberId
+    return member !== null && member.gradidoID === tokenMemberId
   }
 
   /**
@@ -447,7 +438,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     if (member != null) {
       if (token?.validToken && member.gradidoID === token.state?.tokenMemberId) {
         return SessionStateType.Full
-      } else if (liteAuthToken != null && member.gradidoID === liteAuthToken.tokenMemberId) {
+      } else if (liteAuthToken != null && member.gradidoID === liteAuthToken.member) {
         return SessionStateType.Lite
       }
     }

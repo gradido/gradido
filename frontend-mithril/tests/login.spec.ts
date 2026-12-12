@@ -72,9 +72,7 @@ test('keeps the member signed in beyond the hour where the box is ticked', async
   const kept = await page.evaluate(() =>
     JSON.parse(localStorage.getItem('gradido-lite-token') ?? 'null'),
   )
-  expect(kept).toEqual(
-    old ? { token: 'lite_bibi', member: BIBI } : { token: 'lite_bibi', tokenMemberId: BIBI },
-  )
+  expect(kept).toEqual({ token: 'lite_bibi', member: BIBI })
 })
 
 // The line under the fields starts and ends where the text in a field does, a little below the

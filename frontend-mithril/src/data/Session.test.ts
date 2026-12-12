@@ -252,10 +252,12 @@ describe('AuthToken', () => {
       expect(new AuthToken().state).toBeNull()
     })
 
-    it('removes a token that has ended', () => {
-      expect(tabWith(tokenOf(BIBI), NOW - 600_000).state).toBeNull()
-      expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
-      expect(tabWith(tokenOf(BIBI), NOW - 599_999).state?.token).toBe(tokenOf(BIBI))
+    // the admin and the Vue wallet count the lite token only while this one names the member
+    it('keeps a token that has ended, and does not use it', () => {
+      const ended = tabWith(tokenOf(BIBI), NOW - 600_000)
+      expect(ended.state?.token).toBe(tokenOf(BIBI))
+      expect(keptToken()?.token).toBe(tokenOf(BIBI))
+      expect(ended.validToken).toBeNull()
     })
 
     // what lies in localStorage must not keep the wallet from starting
@@ -490,12 +492,12 @@ describe('the long-lived sign-in', () => {
     session.updateToken('lite_bibi')
     expect(JSON.parse(localStorage.getItem(LITE_TOKEN_KEY) ?? 'null')).toEqual({
       token: 'lite_bibi',
-      tokenMemberId: BIBI,
+      member: BIBI,
     })
   })
 
-  // the Vue wallet keeps it as `{ token, member }` (@frontend/utils/liteToken.js)
-  it("is read in the Vue wallet's form", () => {
+  // the admin and the Vue wallet read and write it in the same form
+  it('is read where another app kept it', () => {
     hourOver()
     localStorage.setItem(LITE_TOKEN_KEY, JSON.stringify({ token: 'lite_bibi', member: BIBI }))
     expect(session.getSessionStateType()).toBe(SessionStateType.Lite)
