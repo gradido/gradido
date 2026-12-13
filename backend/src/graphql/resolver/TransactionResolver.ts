@@ -418,7 +418,7 @@ export class TransactionResolver {
     logger.info(`transactionList`)
 
     let balanceGDTPromise: Promise<number | null> = Promise.resolve(null)
-    if (CONFIG.GDT_ACTIVE) {
+    if (CONFIG.GDT_ACTIVE && context.role?.hasRight(RIGHTS.GDT_BALANCE)) {
       const gdtResolver = new GdtResolver()
       balanceGDTPromise = gdtResolver.gdtBalance(context)
     }
@@ -823,7 +823,7 @@ export class TransactionResolver {
       }
     })
 
-    if (CONFIG.GDT_ACTIVE) {
+    if (CONFIG.GDT_ACTIVE && context.role?.hasRight(RIGHTS.GDT_BALANCE)) {
       const balanceGDT = await balanceGDTPromise
       context.balanceGDT = balanceGDT
     }

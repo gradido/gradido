@@ -20,8 +20,13 @@ test('takes the session the admin interface left, and goes on to the overview', 
   graphql.answer({ verifyLogin: bibi({ alias: 'bibi', emailContact: null }) })
   graphql.renewToken(BIBI_TOKEN)
   await page.addInitScript(handedOver, BIBI_TOKEN)
+  const asked = page.waitForRequest(
+    (request) => request.postData()?.includes('verifyLogin') ?? false,
+  )
   await landAt(page, graphql, /\/overview$/, () => page.goto('authenticate'))
   expect(graphql.sentFor('verifyLogin')).toHaveLength(1)
+  // with the token left: the wallet has no member of its own for it
+  expect((await asked).headers().authorization).toBe(`Bearer ${BIBI_TOKEN}`)
 
   // the member is the one the server named
   await page.goto('u/somebody')

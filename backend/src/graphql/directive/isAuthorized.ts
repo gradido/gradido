@@ -5,12 +5,10 @@ import {
   LiteSession,
   usersRepro,
 } from 'database'
+import { AuthErrorType, isLiteToken } from 'shared'
 import { AuthChecker } from 'type-graphql'
-
-import { INALIENABLE_RIGHTS } from '@/auth/INALIENABLE_RIGHTS'
-import { renew } from '@/auth/JWT'
+import { verifyOrRenew } from '@/auth/JWT'
 import {
-  isLiteToken,
   liteRole,
   liteSessionNeedsTouch,
   liteSessionUsedSince,
@@ -28,10 +26,15 @@ import { LogError } from '@/server/LogError'
 export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) => {
   context.role = ROLE_UNAUTHORIZED // unauthorized user
 
-  // is rights an inalienable right?
-  if (
-    (rights as RIGHTS[]).reduce((acc, right) => acc && INALIENABLE_RIGHTS.includes(right), true)
-  ) {
+  // are all rights inalienable?
+  let allInalienable = true
+  for (const right of rights) {
+    if (!ROLE_UNAUTHORIZED.hasRight(right as RIGHTS)) {
+      allInalienable = false
+      break
+    }
+  }
+  if (allInalienable) {
     return true
   }
 
@@ -53,13 +56,22 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
     lite = found.value
     context.gradidoID = lite.gradidoId
   } else {
-    // Decode the token, and issue its successor right away; it is sent only if the rights hold
-    const renewed = renew(context.token)
-    if (!renewed.success) {
-      throw new LogError('403.13 - Client certificate revoked')
+    const tokenResult = verifyOrRenew(context.token, context.renewSession)
+    if (!tokenResult.success) {
+      // expired or not to be trusted, both end the session: the clients end it on 403.13 only
+      // and take 401 for a missing right
+      // TODO: distinct HTTP status codes for each case (#4370)
+      if (
+        tokenResult.error.type === AuthErrorType.TimedOut ||
+        tokenResult.error.type === AuthErrorType.Unauthorized
+      ) {
+        throw new Error('403.13 - Client certificate revoked')
+      } else {
+        throw new LogError(`Unknown Auth Error`, tokenResult.error)
+      }
     }
-    context.gradidoID = renewed.value.subject
-    successor = renewed.value.token
+    successor = tokenResult.value.token
+    context.gradidoID = tokenResult.value.subject
   }
 
   // the member's own role, before the long-lived sign-in narrows it
@@ -71,7 +83,7 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
       .findFullUserByGradidoId(context.gradidoID)
       .catch(() => null)
     if (!fullUser) {
-      throw new LogError('401 Unauthorized')
+      throw new Error('401 Unauthorized')
     }
     // the entity as long as the resolvers read context.user as one
     const user = fullUserToTypeOrmUser(fullUser)
@@ -85,7 +97,7 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
   // asks for the password: the wallet confirms it and asks again with a session of the usual kind.
   const missingRights = (rights as RIGHTS[]).filter((right) => !context.role?.hasRight(right))
   if (missingRights.length !== 0) {
-    throw new LogError(
+    throw new Error(
       lite && missingRights.every((right) => holderRole.hasRight(right))
         ? PASSWORD_CONFIRMATION_REQUIRED
         : '401 Unauthorized',
@@ -108,7 +120,7 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
       RESTRICTED_WHILE_UNCONFIRMED.includes(right),
     )
     if (refused.length !== 0) {
-      throw new LogError('401 Unauthorized')
+      throw new Error('401 Unauthorized')
     }
   }
 
@@ -122,7 +134,7 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
       RESTRICTED_FOR_PROJECT_ACCOUNT.includes(right),
     )
     if (refused.length !== 0) {
-      throw new LogError('401 Unauthorized')
+      throw new Error('401 Unauthorized')
     }
   }
 
@@ -136,9 +148,11 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
     return true
   }
   // set new header token
-  context.setHeaders.push({
-    key: 'token',
-    value: successor as string,
-  })
+  if (successor) {
+    context.setHeaders.push({
+      key: 'token',
+      value: successor,
+    })
+  }
   return true
 }

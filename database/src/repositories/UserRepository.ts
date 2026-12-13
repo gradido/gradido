@@ -5,7 +5,11 @@ import { DbFullUser } from '../data'
 import { dbSelectLastBalanceAndOpenLinkHolds } from '../queries'
 import { dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
 
-export type MemberRole = { id: number; role: string | null; supportDuty: boolean }
+export type MemberRole = {
+  id: number
+  role: string | null
+  supportDuty: boolean
+}
 
 /**
  * What the services read about a member, at `AppDatabase.getInstance().users`. With
@@ -53,9 +57,8 @@ export class UserRepository {
    * The member of this community with the gradido id and their role row (role null without one):
    * what an auth check needs. Null where no member of this community has the id.
    */
-  async roleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
-    const user = await dbFindUserRoleByGradidoId(gradidoId)
-    return user && { ...user, supportDuty: user.supportDuty ?? false }
+  async userRoleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
+    return dbFindUserRoleByGradidoId(gradidoId)
   }
 
   /**
@@ -86,7 +89,7 @@ export class NativeUserRepository extends UserRepository {
     return { balance: new GradidoUnit(balance), linkCount }
   }
 
-  override roleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
+  override userRoleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
     return this.native.roleByGradidoId(gradidoId)
   }
 

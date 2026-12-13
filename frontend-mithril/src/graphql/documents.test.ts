@@ -11,38 +11,37 @@ import {
 } from 'graphql'
 import * as v from 'valibot'
 import {
+  backendMemberSchema,
+  communityStatisticsSchema,
   confirmEmailChangeSchema,
   confirmEmailSchema,
   createUserSchema,
+  creationGroupSchema,
+  firstCreationStatusSchema,
   forgotPasswordSchema,
   logoutSchema,
+  openCreationsSchema,
   queryOptInSchema,
   resendConfirmationEmailSchema,
   revokeEmailChangeSchema,
   setPasswordSchema,
   startLiteSessionSchema,
+  thankYouCardSettingsSchema,
+  thankYouCardsSchema,
   updateUserInfosSchema,
-} from '@/data/Account.schema'
-import { creationGroupSchema } from '@/data/CreationGroup.schema'
-import { firstCreationStatusSchema } from '@/data/FirstCreation.schema'
-import { memberSchema, verifyLoginSchema } from '@/data/Member.schema'
-import { openCreationsSchema } from '@/data/OpenCreation.schema'
-import { projectBrandingBannerSchema } from '@/data/ProjectBranding.schema'
-import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/data/ThankYouCard.schema'
-import { balanceSchema, communityStatisticsSchema } from '@/data/Transaction.schema'
+  verifyLoginSchema,
+} from '@/schema'
 import {
   authenticateHumhubAutoLogin,
   confirmEmail,
   confirmEmailChange,
   createUser,
   forgotPassword,
-  hideAmount,
-  projectBrandingBanner,
   queryOptIn,
   resendConfirmationEmail,
   revokeEmailChange,
   setPassword,
-  updateLanguage,
+  updateUserInfos,
 } from './account'
 import {
   communityCreationGroups,
@@ -54,7 +53,7 @@ import { firstCreationStatus } from './firstCreation'
 import { login, logout, startLiteSession, verifyLogin } from './member'
 import { openCreations } from './openCreations'
 import { thankYouCardSettings, thankYouCards } from './thankYouCard'
-import { balance, communityStatistics } from './transactions'
+import { communityStatistics } from './transactions'
 
 const server = buildSchema(
   readFileSync(new URL('../../../backend/schema.graphql', import.meta.url), 'utf8'),
@@ -66,7 +65,7 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   thankYouCards: [thankYouCards, thankYouCardsSchema],
   firstCreationStatus: [firstCreationStatus, firstCreationStatusSchema],
   verifyLogin: [verifyLogin, verifyLoginSchema],
-  login: [login, v.object({ login: memberSchema })],
+  login: [login, v.object({ login: backendMemberSchema })],
   logout: [logout, logoutSchema],
   startLiteSession: [startLiteSession, startLiteSessionSchema],
   resendConfirmationEmail: [resendConfirmationEmail, resendConfirmationEmailSchema],
@@ -91,11 +90,8 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   confirmEmail: [confirmEmail, confirmEmailSchema],
   confirmEmailChange: [confirmEmailChange, confirmEmailChangeSchema],
   revokeEmailChange: [revokeEmailChange, revokeEmailChangeSchema],
-  updateLanguage: [updateLanguage, updateUserInfosSchema],
-  hideAmount: [hideAmount, updateUserInfosSchema],
-  balance: [balance, balanceSchema],
+  updateUserInfos: [updateUserInfos, updateUserInfosSchema],
   communityStatistics: [communityStatistics, communityStatisticsSchema],
-  projectBrandingBanner: [projectBrandingBanner, projectBrandingBannerSchema],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,
     v.object({ authenticateHumhubAutoLogin: v.string() }),

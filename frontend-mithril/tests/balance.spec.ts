@@ -93,29 +93,39 @@ test('hides an amount, for the next visit too, and shows it again', async ({
   expect(graphql.sentFor('updateUserInfos')[2].variables).toMatchObject({ hideAmountGDT: true })
 })
 
-test('says so where the amount could not be hidden', async ({ page, graphql }) => {
+// the new wallet keeps the amount hidden where the server could not save it: privacy first
+test('says so where the amount could not be hidden', async ({ page, graphql }, info) => {
   graphql.answer({ updateUserInfos: new Failure('no database') })
   await enterWallet(page, graphql, 'transactions')
   await page.getByTestId('toggle-hide-amount-gdd').click()
   await expect(page.locator('.gdd-toaster-body')).toContainText('no database')
-  await expect(page.getByTestId('toggle-hide-amount-gdd')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByTestId('toggle-hide-amount-gdd')).toHaveAttribute(
+    'aria-pressed',
+    info.project.name.startsWith('old') ? 'false' : 'true',
+  )
 })
 
 // The old wallet's pages ask for their own lists, the balance with them: counted in the new one.
-test('asks for the balance anew where a member opens a page to check it', async ({
+// It asks on the card's first draw, and on a redraw only where the last answer is older than a
+// minute (RESOURCE_VOLATILE_AGE_MS).
+test('asks for the balance anew where a member opens a page a minute later', async ({
   page,
   graphql,
 }, info) => {
   test.skip(info.project.name.startsWith('old'), 'the old pages ask the list themselves')
+  await page.clock.install()
   await enterWallet(page, graphql, 'overview')
   const asked = () => graphql.sentFor('balance').length
   const before = asked()
   // a link inside the wallet: no page loaded anew
   await cards(page).locator('a[href="/transactions"]').click()
   await expect(page).toHaveURL(/\/transactions$/)
-  await expect.poll(asked).toBe(before + 1)
+  await page.waitForLoadState('networkidle')
+  expect(asked()).toBe(before)
+  await page.clock.fastForward(61_000)
   await cards(page).locator('a[href="/gdt"]').click()
   await expect(page).toHaveURL(/\/gdt$/)
+  await expect.poll(asked).toBe(before + 1)
   await page.waitForLoadState('networkidle')
   expect(asked()).toBe(before + 1)
 })

@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq, gte, lt } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { Result } from 'shared'
+import { Result, Uuidv4 } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import { liteSessionsTable, usersTable } from '../schemas/drizzle.schema'
@@ -10,7 +10,7 @@ import { liteSessionsTable, usersTable } from '../schemas/drizzle.schema'
 export interface LiteSession {
   id: number
   userId: number
-  gradidoId: string
+  gradidoId: Uuidv4
   lastUsedAt: Date
 }
 
@@ -34,6 +34,7 @@ export async function dbStartLiteSession(
  * The sign-in a token stands for, with the gradido id of its member, if it was used since
  * `usedSince`. One lookup on the unique key of the hash and one on the primary key of `users`: it
  * runs with every request of a device that signs in this way.
+ * TODO: flip timeout, store last valid date instead of last touch
  */
 export async function dbFindLiteSession(
   tokenHash: Buffer,

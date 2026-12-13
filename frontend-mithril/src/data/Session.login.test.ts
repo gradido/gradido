@@ -9,7 +9,10 @@ const request = mock((..._asked: unknown[]) =>
 mock.module('@/graphql/client', () => ({ request }))
 // whether the language is shown, or another choice came while its texts did
 let applied = true
-mock.module('@/i18n', () => ({ setLocale: mock(() => Promise.resolve(applied)) }))
+mock.module('@/i18n', () => ({
+  setLocale: mock(() => Promise.resolve(applied)),
+  t: (key: string) => key,
+}))
 
 const { session } = await import('./Session')
 

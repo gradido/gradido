@@ -29,7 +29,7 @@ import { RIGHTS } from './RIGHTS'
  * The moderation's numbers at "Admin" are no right of their own: MODERATION_WAITING counts by the
  * role of the member, not by this list (ModerationWaitingResolver).
  */
-export const LITE_RIGHTS = [
+export const LITE_RIGHTS = new Set<RIGHTS>([
   RIGHTS.VERIFY_LOGIN,
   RIGHTS.LOGOUT,
   RIGHTS.USER,
@@ -80,4 +80,4 @@ export const LITE_RIGHTS = [
   RIGHTS.GMS_USER_PLAYGROUND,
   RIGHTS.HUMHUB_AUTO_LOGIN,
   RIGHTS.LIST_HUMHUB_SPACES,
-]
+])

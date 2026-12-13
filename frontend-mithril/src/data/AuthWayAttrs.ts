@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { authWayAttrsSchema } from './AuthWayAttrs.schema'
+import { authWayAttrsSchema } from '../schema/AuthWayAttrs'
 
 /**
  * The link to `page` with the way's context, for `m.route.Link` or `m.route.set`: Mithril puts

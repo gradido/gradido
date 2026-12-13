@@ -67,29 +67,16 @@ export const revokeEmailChange = gql`
   }
 `
 
-export const projectBrandingBanner = gql`
-  query ($project: String!) {
-    projectBrandingBanner(alias: $project)
-  }
-`
-
 export const authenticateHumhubAutoLogin = gql`
   mutation ($project: String!) {
     authenticateHumhubAutoLogin(project: $project)
   }
 `
 
-// The language of the account alone; the settings change more of it (step 9 of todo.md).
-export const updateLanguage = gql`
-  mutation ($locale: String!) {
-    updateUserInfos(language: $locale)
-  }
-`
-
-// one of the two, the other left as it is
-export const hideAmount = gql`
-  mutation ($hideAmountGDD: Boolean, $hideAmountGDT: Boolean) {
-    updateUserInfos(hideAmountGDD: $hideAmountGDD, hideAmountGDT: $hideAmountGDT)
+// the mutation updates only the attributes given
+export const updateUserInfos = gql`
+  mutation ($hideAmountGDD: Boolean, $hideAmountGDT: Boolean, $locale: String) {
+    updateUserInfos(hideAmountGDD: $hideAmountGDD, hideAmountGDT: $hideAmountGDT, language: $locale)
   }
 `
 

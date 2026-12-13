@@ -59,6 +59,7 @@ namespace gradido::db {
         (void)arnm_graded_arena_pool_free(&mPool, arena);
     }
 
+#ifdef HAVE_TRILOGY
     arnm* ArenaLease::take(uint32_t bytes)
     {
         giveBack();
@@ -90,5 +91,6 @@ namespace gradido::db {
         mArena = nullptr;
         mFromPool = false;
     }
+#endif // HAVE_TRILOGY
 
 } // namespace gradido::db

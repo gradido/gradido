@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'bun:test'
 import { JWT_LEEWAY_SECONDS } from 'shared-native'
 import { AuthSigningType } from '../enum'
+import { AuthErrorType } from '../errorTypes'
 import {
   base64UrlJson,
   decodeSegment,
@@ -18,9 +19,13 @@ import {
 import { AuthenticationFailed, renewUserToken, verifyUserToken } from './verifyTokens.jwt'
 
 const verified = (value: string) => ({ success: true, value })
-const refused = (type: AuthenticationFailed['type']) => ({
+// the reason stays named for the reader and goes to the log only; the caller learns whether the
+// token expired (TimedOut) or failed for any other reason (Unauthorized)
+const refused = (reason: AuthenticationFailed['type']) => ({
   success: false,
-  error: expect.objectContaining({ type }),
+  error: expect.objectContaining({
+    type: reason === 'EXPIRED_JWT_TOKEN' ? AuthErrorType.TimedOut : AuthErrorType.Unauthorized,
+  }),
 })
 
 // the native AuthContext reads Date.now() itself: margins of a few seconds keep these tests from

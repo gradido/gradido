@@ -2,24 +2,27 @@
 import CONFIG from '@frontend/config'
 import m from 'mithril'
 import * as v from 'valibot'
-import { emailField } from '@/components/form/emailField'
-import { Form } from '@/components/form/Form'
-import { PasswordField } from '@/components/form/PasswordField'
 import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { HomeScreenHint } from '@/components/layout/auth/HomeScreenHint'
 import { BusyButton } from '@/components/ui/BusyButton'
+import { emailField } from '@/components/ui/form/emailField'
+import { Form } from '@/components/ui/form/Form'
+import { PasswordField } from '@/components/ui/form/PasswordField'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { authWay } from '@/data/AuthWayAttrs'
-import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
-import { emailFieldSchema, requiredFieldSchema } from '@/data/Form.schema'
-import { memberSchema } from '@/data/Member.schema'
+import { projectBranding } from '@/data/Resource'
 import { session } from '@/data/Session'
 import { authenticateHumhubAutoLogin } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { login as loginDocument } from '@/graphql/member'
 import { t } from '@/i18n'
-import { projectBranding } from '@/store/Resource'
+import {
+  type AuthWayAttrs,
+  backendMemberSchema,
+  emailFieldSchema,
+  requiredFieldSchema,
+} from '@/schema'
 import { redirectPath } from '@/store/TabStore'
 
 // ⛔ One half of a contract with the backend, which cannot be imported here: what `login`
@@ -47,8 +50,10 @@ export class Login implements m.ClassComponent<LoginAttrs> {
     const project = projectBranding.value ? attrs.project : undefined
     const answer = await request(
       loginDocument,
-      { email, password, project },
-      v.object({ login: memberSchema }),
+      { email, password, project, keepSignedIn: this.#keepSignedIn },
+      v.object({
+        login: backendMemberSchema,
+      }),
       { anonymous: true },
     )
     if (!answer.success) {
@@ -65,7 +70,6 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       return
     }
     await session.login(answer.value.login)
-    await session.keepSignedIn(this.#keepSignedIn)
     // Released before the page changes under it: the home-screen app of an iPhone kept
     // offering the saved password after every later tap.
     if (document.activeElement instanceof HTMLElement) {
@@ -120,7 +124,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
     }
     // built anew with every draw: the sentences name the field in the language shown
     const schema = v.object({
-      email: emailFieldSchema(t('form.email')),
+      email: emailFieldSchema(),
       password: requiredFieldSchema(t('form.password')),
     })
     return m(

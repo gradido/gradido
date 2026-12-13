@@ -36,6 +36,6 @@ describe('the admin interface on this origin', () => {
     toAdmin()
     expect(location.assign).toHaveBeenCalledWith('https://gradido.example/admin/authenticate')
     expect(request).not.toHaveBeenCalled()
-    expect(session.token).toBe(tokenOf(BIBI))
+    expect(session.authToken?.token).toBe(tokenOf(BIBI))
   })
 })

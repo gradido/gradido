@@ -44,10 +44,11 @@ import {
   DltTransaction as DbDltTransaction,
   Transaction as DbTransaction,
   TransactionLink as DbTransactionLink,
-  User as DbUser,
   dbDeleteThankYouGreetingByLinkCode,
   dbFindAuthenticatedForeignCommunityByIdentifier,
   dbFindMemberAvatarsSmall,
+  dbFindUserByIdLegacy,
+  dbGetUserById,
   dbInsertEvent,
   dbInsertThankYouGreeting,
   dbInsertThankYouGreetingPicture,
@@ -412,12 +413,10 @@ export class TransactionLinkResolver {
       )
     }
     const dbTransactionLink = await findTransactionLinkByCode(code)
-    const user = await DbUser.findOneOrFail({ where: { id: dbTransactionLink.userId } })
+    const user = await dbGetUserById(dbTransactionLink.userId)
     let redeemedBy
     if (dbTransactionLink.redeemedBy) {
-      redeemedBy = new User(
-        await DbUser.findOneOrFail({ where: { id: dbTransactionLink.redeemedBy } }),
-      )
+      redeemedBy = new User(await dbGetUserById(dbTransactionLink.redeemedBy))
     }
     const communities = await getAuthenticatedCommunities()
     // Readable by whoever holds the code, as the memo is. ⛔ Never for a deleted link:
@@ -665,11 +664,8 @@ export class TransactionLinkResolver {
           throw new LogError('Transaction link not found', code)
         }
 
-        const linkedUser = await DbUser.findOne({
-          where: {
-            id: transactionLink.userId,
-          },
-          relations: ['emailContact'],
+        const linkedUser = await dbFindUserByIdLegacy(transactionLink.userId, {
+          withEmailContact: true,
         })
 
         if (!linkedUser) {
@@ -912,7 +908,7 @@ export class TransactionLinkResolver {
     @Arg('userId', () => Int)
     userId: number,
   ): Promise<TransactionLinkResult> {
-    const user = await DbUser.findOne({ where: { id: userId } })
+    const user = await dbFindUserByIdLegacy(userId)
     if (!user) {
       throw new LogError('Could not find requested User', userId)
     }

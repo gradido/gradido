@@ -19,12 +19,14 @@ export class BalanceResolver {
     const user = getUser(context)
     const now = new Date()
 
-    let balanceGDT
-    if (!context.balanceGDT) {
-      const gdtResolver = new GdtResolver()
-      balanceGDT = await gdtResolver.gdtBalance(context)
-    } else {
-      balanceGDT = context.balanceGDT
+    let balanceGDT: number | null = null
+    if (context.role?.hasRight(RIGHTS.GDT_BALANCE)) {
+      if (!context.balanceGDT) {
+        const gdtResolver = new GdtResolver()
+        balanceGDT = await gdtResolver.gdtBalance(context)
+      } else {
+        balanceGDT = context.balanceGDT
+      }
     }
 
     const lastTransaction = context.lastTransaction

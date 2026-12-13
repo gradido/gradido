@@ -78,6 +78,40 @@ export async function dbGetUserWithRoleById(id: number): Promise<Result<DbUser, 
     : { success: false, error: new DBNotFoundError('users', `id = ${id}`) }
 }
 
+/**
+ * One member by id, or null. `withDeleted` finds a soft-deleted account too; the two
+ * relations are loaded only when asked for.
+ * Moved from the resolvers (UserResolver, TransactionLinkResolver, ContributionResolver).
+ * `Legacy`: `dbFindUserById` in `./user` is its Drizzle counterpart.
+ */
+export async function dbFindUserByIdLegacy(
+  id: number,
+  options: { withDeleted?: boolean; withEmailContact?: boolean; withUserRole?: boolean } = {},
+): Promise<DbUser | null> {
+  return DbUser.findOne({
+    where: { id },
+    withDeleted: options.withDeleted ?? false,
+    relations: { emailContact: options.withEmailContact, userRole: options.withUserRole },
+  })
+}
+
+/**
+ * Number of members; `withDeleted` counts soft-deleted accounts too.
+ * Moved from `backend/src/graphql/resolver/StatisticsResolver.ts`.
+ * `Legacy`: `dbCountUsers` in `./user` is a Drizzle count.
+ */
+export async function dbCountUsersLegacy(options: { withDeleted?: boolean } = {}): Promise<number> {
+  return DbUser.count({ withDeleted: options.withDeleted ?? false })
+}
+
+/**
+ * Every member that is not deleted, with their address.
+ * Moved from `backend/src/util/klicktipp.ts`.
+ */
+export async function dbFindUsersWithEmailContact(): Promise<DbUser[]> {
+  return DbUser.find({ relations: ['emailContact'] })
+}
+
 function findWithCommunityIdentifier(communityIdentifier: string): FindOptionsWhere<DbCommunity> {
   const where: FindOptionsWhere<DbCommunity> = {}
   // pre filter identifier type to reduce db query complexity

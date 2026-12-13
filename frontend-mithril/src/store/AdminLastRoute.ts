@@ -6,7 +6,7 @@
 
 import { uuidv4Schema } from 'shared/browser'
 import * as v from 'valibot'
-import { OwnPathInput, ownPathSchema } from '@/data/Path.schema'
+import { OwnPathInput, ownPathSchema } from '@/schema/Path'
 import { TabStore, TabStoreResult } from '@/store/TabStore'
 import { session } from '../data/Session'
 

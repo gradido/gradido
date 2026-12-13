@@ -45,6 +45,8 @@ namespace gradido::db {
         bool mThreadSafe;
     };
 
+#ifdef HAVE_TRILOGY
+    // throws db::Error, which only exists with the database driver
     /**
      * One arena held for as long as the owner needs it: from the shared pool, or, past its largest
      * grade, from the host at exactly the size asked. Given back on take() and on destruction.
@@ -66,5 +68,6 @@ namespace gradido::db {
         // the host's arena, where the pool had no grade for the size
         arnm mOwn = {};
     };
+#endif // HAVE_TRILOGY
 
 } // namespace gradido::db
