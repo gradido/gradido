@@ -183,9 +183,11 @@ const mockGraphql = async (page: Page) => {
     if (errors.some(({ extensions }) => extensions?.code === VALIDATION_FAILED)) {
       await route.fulfill({ status: 400, json: { errors } })
     } else {
+      // as the server: a token only for a sign-in or a question asked with one
+      const renews = token && (route.request().headers().authorization || fields.includes('login'))
       await route.fulfill({
         json: errors.length > 0 ? { data, errors } : { data },
-        headers: token ? { token, 'access-control-expose-headers': 'token' } : undefined,
+        headers: renews ? { token, 'access-control-expose-headers': 'token' } : undefined,
       })
     }
   })
@@ -220,7 +222,10 @@ const mockGraphql = async (page: Page) => {
   return {
     /** Sets the answers for the root fields named, on top of those set before. */
     answer: (more: Record<string, Answer>) => Object.assign(answers, more),
-    /** From here on every answer carries `renewed` in its `token` header, as the server's do. */
+    /**
+     * From here on every answer to a sign-in or to a question asked with a token carries `renewed`
+     * in its `token` header, as the server's do.
+     */
     renewToken: (renewed: string) => {
       token = renewed
     },
