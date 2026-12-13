@@ -55,6 +55,8 @@ function runGrass(compressed = false) {
     console.log('SCSS compiled successfully')
   } catch (error) {
     console.error('Error compiling SCSS:', error.message)
+    // a compile that failed must not pass, or turbo caches it as a success without the css
+    process.exitCode = 1
   }
 }
 
@@ -92,6 +94,7 @@ function compileScss(mode, compiler) {
         console.log('SCSS compiled successfully')
       } catch (error) {
         console.error('Error compiling SCSS:', error.message)
+        process.exitCode = 1
       }
     }
   }
