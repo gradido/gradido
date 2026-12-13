@@ -24,10 +24,11 @@ import {
 import {
   AppDatabase,
   Contribution as DbContribution,
-  User as DbUser,
   dbCountContributionsInProgressByUserId,
   dbFindMemberAvatarTimestamps,
+  dbFindUserByIdLegacy,
   dbFindUserContactWithUserByEmail,
+  dbGetUserById,
   dbInsertEvent,
   EventType,
   findUserNamesByIds,
@@ -407,10 +408,7 @@ export class ContributionResolver {
       amountGdd4: contribution.amount,
     })
     if (createdByUserChangedByModerator && adminUpdateContributionArgs.memo) {
-      const user = await DbUser.findOneOrFail({
-        where: { id: contribution.userId },
-        relations: ['emailContact'],
-      })
+      const user = await dbGetUserById(contribution.userId, false, true)
 
       await sendContributionChangedByModeratorEmail({
         firstName: user.firstName,
@@ -567,10 +565,7 @@ export class ContributionResolver {
     ) {
       throw new LogError('Own contribution can not be deleted as admin')
     }
-    const user = await DbUser.findOneOrFail({
-      where: { id: contribution.userId },
-      relations: ['emailContact'],
-    })
+    const user = await dbGetUserById(contribution.userId, false, true)
     contribution.contributionStatus = ContributionStatus.DELETED
     contribution.deletedBy = moderator.id
     await contribution.save()
@@ -654,9 +649,8 @@ export class ContributionResolver {
       )
     }
     const moderator = getUser(context)
-    const user = await DbUser.findOne({
-      where: { id: contributionToUpdate.userId },
-      relations: ['emailContact'],
+    const user = await dbFindUserByIdLegacy(contributionToUpdate.userId, {
+      withEmailContact: true,
     })
     if (!user) {
       throw new LogError('Could not find User of the Contribution', contributionToUpdate.userId)
