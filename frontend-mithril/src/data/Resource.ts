@@ -134,7 +134,7 @@ export class Resource<T> {
 
 /** The member's balance in GDD (todo.md, step 4). */
 export const balance = new Resource(() =>
-  restRequest(() => restClient.api.balance.get(), balanceResultSchema),
+  restRequest((headers) => restClient.api.balance.get({ headers }), balanceResultSchema),
 )
 
 /** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
@@ -160,8 +160,10 @@ export const firstCreation = new Resource((variables) =>
  * GraphQL answered null for both: no banner, the project's name goes along all the same.
  */
 export const projectBranding = new Resource(({ project }) =>
-  restRequest(async () => {
-    const answer = await restClient.api['project-branding-banner']({ alias: String(project) }).get()
+  restRequest(async (headers) => {
+    const answer = await restClient.api['project-branding-banner']({ alias: String(project) }).get({
+      headers,
+    })
     return answer.status === 404 ? { data: { logoUrl: null }, error: null, status: 200 } : answer
   }, projectBrandingBannerResultSchema),
 )

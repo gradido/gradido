@@ -377,11 +377,9 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     // sign-in page is loaded.
     if (!isAdminShareOrigin && token) {
       this.updateToken(token)
-    } else {
-      // Else the page asked for decides: one for members asks for the sign-in (routes.ts,
-      // `authGuard`) and goes on there after it.
-      await this.signInWithKeptToken()
     }
+
+    await this.signInWithKeptToken()
 
     m.route.set(redirect, null, {
       replace: true,
@@ -418,7 +416,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * Send logout request to backend, for logout event
    */
   async logout() {
-    const askingMemberId = this.member?.gradidoID
+    const askingMemberId = this.getMember({ untilExpiry: true })?.gradidoID
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
     if (this.validToken()) {
       // a revoked certificate is the sign-out's to end, at `leaveTo`, not the client's
@@ -429,7 +427,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     }
     // somebody else signed in meanwhile, in another tab: their session stays (and this tab
     // reloads for it, AuthTokenStore)
-    const currentMemberId = this.member?.gradidoID
+    const currentMemberId = this.getMember({ untilExpiry: true })?.gradidoID
     if (currentMemberId === askingMemberId) {
       this.#authToken.set(null)
       this.#liteToken.set(null)

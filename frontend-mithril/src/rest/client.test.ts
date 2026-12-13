@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, mock, setSystemTime } from 'bun:test'
 import * as v from 'valibot'
-import { otherTabStores } from '../../test/browserStub'
+import { location, otherTabStores } from '../../test/browserStub'
 import { BIBI, BOB, member, tokenOf } from '../../test/member'
 
 const redraw = mock()
@@ -30,6 +30,7 @@ beforeEach(() => {
   otherTabStores(null, null)
   sessionStorage.clear()
   redraw.mockClear()
+  location.assign.mockClear()
   setSystemTime(new Date(NOW))
 })
 
@@ -50,6 +51,31 @@ describe('restRequest', () => {
   it('returns a status other than 2xx as a failure', async () => {
     const answer = await restRequest(() => answered(null, 401, { value: 'Unauthorized' }), schema)
     expect(answer).toEqual({ success: false, error: new Error('the server answered 401') })
+  })
+
+  it('ends the session where the server takes its token for none', async () => {
+    signIn(BIBI)
+    await restRequest(() => answered(null, 401, { value: 'Unauthorized' }), schema)
+    expect(session.member).toBeNull()
+    expect(localStorage.getItem('auth-token')).toBeNull()
+    expect(location.assign).toHaveBeenCalledWith('/login')
+  })
+
+  it('sends the token of the member signed in, and none where nobody is', async () => {
+    const call = mock((_headers: unknown) => answered({ balance: '1' }))
+    await restRequest(call, schema)
+    signIn(BIBI)
+    await restRequest(call, schema)
+    expect(call.mock.calls).toEqual([[{}], [{ authorization: `Bearer ${tokenOf(BIBI)}` }]])
+  })
+
+  it('keeps the session where the server denies a right, or fails', async () => {
+    signIn(BIBI)
+    await restRequest(() => answered(null, 403, { value: 'Forbidden' }), schema)
+    await restRequest(() => answered(null, 500, { value: 'Internal Server Error' }), schema)
+    await restRequest(() => Promise.reject(new TypeError('fetch failed')), schema)
+    expect(session.member?.gradidoID).toBe(BIBI)
+    expect(location.assign).not.toHaveBeenCalled()
   })
 
   it('returns an answer that does not fit as a failure', async () => {

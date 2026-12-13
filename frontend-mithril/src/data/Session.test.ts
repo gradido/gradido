@@ -140,6 +140,18 @@ describe('the session', () => {
     expect(location.assign).toHaveBeenCalledWith('/login')
   })
 
+  it('logout ends the session where the token came into its last seconds while the server answered', async () => {
+    signIn()
+    setSystemTime(new Date(NOW + 590_000))
+    request.mockImplementationOnce(async () => {
+      setSystemTime(new Date(NOW + 596_000))
+      return { success: true, value: { logout: true } }
+    })
+    await session.logout()
+    expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
+    expect(location.assign).toHaveBeenCalledWith('/login')
+  })
+
   // a page for members opened without a token (routes.ts, `authGuard`)
   it('logout opens the sign-in, unasked, where no token is kept', async () => {
     await session.logout()

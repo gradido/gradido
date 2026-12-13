@@ -18,7 +18,11 @@ export class AboveContentRow implements m.ClassComponent<{ section: string }> {
   constructor() {
     /** The member's GDT sum: only over the pages that show the GDT account. */
     this.#gdtResource = new Resource(
-      () => restRequest(() => restClient.api['gdt-balance'].get(), gdtBalanceResultSchema),
+      () =>
+        restRequest(
+          (headers) => restClient.api['gdt-balance'].get({ headers }),
+          gdtBalanceResultSchema,
+        ),
       { updatableInLiteMode: false },
     )
   }
