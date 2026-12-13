@@ -55,16 +55,19 @@ import {
   dbFindProjectSpaceId,
   dbFindUserAvatarFull,
   dbFindUserAvatarSmall,
+  dbFindUserByIdLegacy,
   dbFindUserContactByCodeAndTypes,
   dbFindUserLoginByEmail,
   dbFindUsers,
   dbFindUserWithContactByEmail,
+  dbGetUserById,
   dbInsertEvent,
   dbInsertUserAlias,
   dbLockUserRowDrizzle,
   dbMarkAliasAdopted,
   dbRecoverUser,
   dbReleaseUnconfirmedEmailChangeFor,
+  dbSaveUser,
   dbSelectUserRole,
   dbSoftRemoveUser,
   dbUpsertUserAvatar,
@@ -345,7 +348,7 @@ export class UserResolver {
 
     // One entity, read once, for the two things that still insist on one: the context
     // below and the login event. Needed only as long as those are on TypeORM.
-    const legacyUser = await DbUserLegacy.findOneOrFail({ where: { id: dbUser.id } })
+    const legacyUser = await dbGetUserById(dbUser.id)
     // Login runs on an inalienable right, so no authenticated caller exists while this
     // answer is serialised -- but the member HAS just proven who they are, and from here
     // on everything below is entitled to know it. Without this line the
@@ -927,7 +930,7 @@ export class UserResolver {
         })
       }
       if (updated) {
-        user = await DbUserLegacy.save(user)
+        user = await dbSaveUser(user)
       }
     } catch (err) {
       const errorMessage = 'Error saving user'
@@ -1526,10 +1529,7 @@ export class UserResolver {
     @Ctx()
     context: Context,
   ): Promise<string | null> {
-    const user = await DbUserLegacy.findOne({
-      where: { id: userId },
-      relations: ['userRole'],
-    })
+    const user = await dbFindUserByIdLegacy(userId, { withUserRole: true })
     // user exists ?
     if (!user) {
       throw new LogError('Could not find user with given ID', userId)
@@ -1565,7 +1565,7 @@ export class UserResolver {
     @Arg('userId', () => Int) userId: number,
     @Ctx() context: Context,
   ): Promise<Date | null> {
-    const user = await DbUserLegacy.findOne({ where: { id: userId } })
+    const user = await dbFindUserByIdLegacy(userId)
     // user exists ?
     if (!user) {
       throw new LogError('Could not find user with given ID', userId)
@@ -1586,7 +1586,7 @@ export class UserResolver {
       affectedUserId: user.id,
       actingUserId: moderator.id,
     })
-    const newUser = await DbUserLegacy.findOne({ where: { id: userId }, withDeleted: true })
+    const newUser = await dbFindUserByIdLegacy(userId, { withDeleted: true })
     return newUser ? newUser.deletedAt : null
   }
 
@@ -1596,11 +1596,7 @@ export class UserResolver {
     @Arg('userId', () => Int) userId: number,
     @Ctx() context: Context,
   ): Promise<Date | null> {
-    const user = await DbUserLegacy.findOne({
-      where: { id: userId },
-      withDeleted: true,
-      relations: ['emailContact'],
-    })
+    const user = await dbFindUserByIdLegacy(userId, { withDeleted: true, withEmailContact: true })
     if (!user) {
       throw new LogError('Could not find user with given ID', userId)
     }
