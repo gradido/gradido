@@ -11,7 +11,9 @@
     "lint:fix": {
       "dependsOn": ["stylelint:fix", "locales:fix"]
     },
-    "compile-scss": {},
+    "compile-scss": {
+      "outputs": ["src/assets/css/**"]
+    },
     "watch-scss": {
       "cache": false,
       "persistent": true
