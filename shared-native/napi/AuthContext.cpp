@@ -20,7 +20,7 @@ namespace gradido {
                 return Napi::String::New(env, jwt::DLT_CONNECTOR_SUBJECT, jwt::DLT_CONNECTOR_SUBJECT_LENGTH);
             }
             char text[ARNM_UUID_STRING_LENGTH + 1];
-            arnm_uuid_to_string(text, payload.sub);
+            payload.sub.toString(text);
             return Napi::String::New(env, text, ARNM_UUID_STRING_LENGTH);
         }
 
@@ -155,7 +155,7 @@ namespace gradido {
         jwt::Payload payload{};
         if (subject.size == jwt::DLT_CONNECTOR_SUBJECT_LENGTH && memcmp(subject.data, jwt::DLT_CONNECTOR_SUBJECT, subject.size) == 0) {
             payload.subIsDltConnector = true;
-        } else if (!jwt::parseUuidV4(payload.sub, reinterpret_cast<const char*>(subject.data), subject.size)) {
+        } else if (!Uuid::fromString(reinterpret_cast<const char*>(subject.data), subject.size, payload.sub) || !payload.sub.isV4()) {
             throwTypeError(env, where, "Expected the subject to be a uuid v4 or 'dlt-connector'");
             return env.Null();
         }

@@ -41,7 +41,7 @@ namespace gradido {
             }
             if (sub.size == jwt::DLT_CONNECTOR_SUBJECT_LENGTH && memcmp(sub.data, jwt::DLT_CONNECTOR_SUBJECT, sub.size) == 0) {
                 out.subIsDltConnector = true;
-            } else if (!jwt::parseUuidV4(out.sub, reinterpret_cast<const char*>(sub.data), sub.size)) {
+            } else if (!Uuid::fromString(reinterpret_cast<const char*>(sub.data), sub.size, out.sub) || !out.sub.isV4()) {
                 throwTypeError(env, where, "Expected payload.sub to be a uuid v4 or 'dlt-connector'");
                 return false;
             }
@@ -65,7 +65,8 @@ namespace gradido {
                 if (!out.jtiIsNull) {
                     arnm_memory_block jtiString{};
                     if (!readUtf8(env, jti, where, "payload.jti", arena, ARNM_UUID_STRING_LENGTH, jtiString)
-                        || !jwt::parseUuidV4(out.jti, reinterpret_cast<const char*>(jtiString.data), jtiString.size)) {
+                        || !Uuid::fromString(reinterpret_cast<const char*>(jtiString.data), jtiString.size, out.jti)
+                        || !out.jti.isV4()) {
                         if (!env.IsExceptionPending()) {
                             throwTypeError(env, where, "Expected payload.jti to be a uuid v4, null or undefined");
                         }

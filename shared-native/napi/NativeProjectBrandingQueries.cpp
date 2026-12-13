@@ -7,9 +7,33 @@
 #include "napiUtils.h"
 #include "projectBranding/ProjectBrandingQueries.h"
 
-#include <memory>
+#include <string>
 
 namespace gradido {
+
+    namespace {
+        class LogoUrlRead : public DatabaseRead {
+        public:
+            LogoUrlRead(Napi::Env env, NativeDatabase& database, const char* where, std::string alias)
+                : DatabaseRead(env, database, where), mAlias(std::move(alias))
+            {
+            }
+
+        private:
+            void read(db::Connection& connection) override { mLogo = projectBranding::logoUrl(connection, mAlias); }
+
+            Napi::Value answer(Napi::Env env) override
+            {
+                if (!mLogo.found) {
+                    return env.Undefined();
+                }
+                return mLogo.isNull ? env.Null() : Napi::String::New(env, mLogo.url);
+            }
+
+            std::string mAlias;
+            projectBranding::LogoUrl mLogo;
+        };
+    }
 
     Napi::Object NativeProjectBrandingQueries::Init(Napi::Env env, Napi::Object exports)
     {
@@ -35,16 +59,7 @@ namespace gradido {
             throwTypeError(env, where, "Expected alias to be a string");
             return env.Undefined();
         }
-        const std::string alias = info[0].As<Napi::String>().Utf8Value();
-        auto logo = std::make_shared<projectBranding::LogoUrl>();
-        return NativeDatabase::Unwrap(mDatabase.Value())->read(env, where,
-            [=](db::Connection& connection) { *logo = projectBranding::logoUrl(connection, alias); },
-            [=](Napi::Env env) -> Napi::Value {
-                if (!logo->found) {
-                    return env.Undefined();
-                }
-                return logo->isNull ? env.Null() : Napi::String::New(env, logo->url);
-            });
+        return (new LogoUrlRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, info[0].As<Napi::String>().Utf8Value()))->start();
     }
 
 } // namespace gradido

@@ -4,6 +4,7 @@
 #include "arnm/memory.h"
 #include "arnm/memory_block.h"
 #include "arnm/result.h"
+#include "uuid/Uuid.h"
 
 #include <sodium.h>
 
@@ -46,20 +47,15 @@ namespace gradido::jwt {
         arnm_memory_block aud;
         // sub: the dlt-connector, or a user by uuid v4
         bool subIsDltConnector;
-        uint8_t sub[16];
+        Uuid sub;
         uint64_t exp;
         bool hasIat;
         uint64_t iat;
         // jti: absent, null or a uuid v4
         bool hasJti;
         bool jtiIsNull;
-        uint8_t jti[16];
+        Uuid jti;
     };
-
-    // version 4 and the RFC 4122 variant, as the npm uuid package's validate() and version() check
-    bool isUuidV4(const uint8_t uuid[16]);
-    // a uuid v4 string of 36 characters, any case; out is written on success only
-    bool parseUuidV4(uint8_t out[16], const char* text, size_t length);
 
     /**
      * HMAC signed JWTs, free of Node-API: one secret, one algorithm. The secret is kept only as

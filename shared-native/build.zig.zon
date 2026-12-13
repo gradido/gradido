@@ -7,16 +7,16 @@
         // The build template, kept in sync by `c-cpp-zig-build`.
         // Add your own dependencies here with `zig fetch --save <url>`.
         .c_cpp_zig_build = .{ .path = ".zig-native" },
-        // master of gradido-blockchain-core, pinned by commit
+        // gradido-blockchain-core v0.22.0, pinned by commit
         .blockchain_core = .{
-            .url = "git+https://github.com/gradido/gradido-blockchain-core.git#aca10e30a978abb51ba0574d2a24d2333c17be2d",
-            .hash = "blockchain_core-0.21.0-r94uppITLQD4kme7NhqBcl1CLQ2oFCY5VP5lMA7RP8TK",
+            .url = "git+https://github.com/gradido/gradido-blockchain-core.git#8d5829861b9b7ad11decd55e556f68d6f3dc7ef0",
+            .hash = "blockchain_core-0.22.0-r94upt8eLQAo98k2tABngvx77Q8k3XSE22Ln3luWXc_y",
         },
         // Must stay the version blockchain_core builds against (the .arnm entry of its own
         // build.zig.zon), or the two would compile against different layouts of the same structs.
         .arnm = .{
-            .url = "https://github.com/gradido/arnm/archive/refs/tags/v0.8.3.tar.gz",
-            .hash = "arnm-0.8.3-ZdhGsPZrJgAWcLD-KoYpN6RqeIjxCpEZWw1KoIdFRrU4",
+            .url = "https://github.com/gradido/arnm/archive/refs/tags/v0.8.4.tar.gz",
+            .hash = "arnm-0.8.4-ZdhGsPaCJgDgNs_VwF6QfeJxczDH-_NRNm_vqlrZgv5b",
         },
         // rust-image-ffi ships prebuilt objects, one archive per target. build.zig picks the
         // one for the target it builds; to move to another release, change the version in every
