@@ -184,10 +184,10 @@ const mockGraphql = async (page: Page) => {
       await route.fulfill({ status: 400, json: { errors } })
     } else {
       // as the server: a token only for a sign-in or a question asked with one
-      const renews = token && (route.request().headers().authorization || fields.includes('login'))
+      const renews = Boolean(route.request().headers().authorization) || fields.includes('login')
       await route.fulfill({
         json: errors.length > 0 ? { data, errors } : { data },
-        headers: renews ? { token, 'access-control-expose-headers': 'token' } : undefined,
+        headers: token && renews ? { token, 'access-control-expose-headers': 'token' } : undefined,
       })
     }
   })
