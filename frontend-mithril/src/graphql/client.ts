@@ -103,7 +103,8 @@ export async function request<const TSchema extends v.GenericSchema>(
     return { success: false, error: new Error('logged in user changed or logged out') }
   }
 
-  if (answer.errors?.[0]?.message === REVOKED) {
+  // a token renewed meanwhile, in another tab, is not the one revoked
+  if (answer.errors?.[0]?.message === REVOKED && bearer && session.isKeptToken(bearer)) {
     // logout loads the page anew, at the sign-in: said there
     toastErrorAfterReload(t('error.session-expired'))
     session.revoke(bearer)

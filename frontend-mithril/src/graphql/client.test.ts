@@ -236,6 +236,17 @@ describe('request', () => {
       said.mockRestore()
     })
 
+    it('keeps the session where the token was renewed in another tab before the answer came', async () => {
+      signIn(BIBI)
+      const answered = request(balance, {}, balanceSchema)
+      otherTabStores('auth-token', JSON.stringify({ token: tokenOf(BIBI, { iat: 2 }), at: NOW }))
+      asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] }, null)
+      expect((await answered).success).toBe(false)
+      expect(session.member?.gradidoID).toBe(BIBI)
+      expect(keptToken()).toBe(tokenOf(BIBI, { iat: 2 }))
+      expect(location.assign).not.toHaveBeenCalled()
+    })
+
     it('leaves the session of the next member alone where the certificate of the one before was revoked', async () => {
       signIn(BIBI)
       const answered = request(balance, {}, balanceSchema)

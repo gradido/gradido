@@ -238,6 +238,11 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     return this.#isTokenMember(validToken) ? validToken?.token : null
   }
 
+  /** Whether `token` is still the one kept, however fresh it is. */
+  isKeptToken(token: string) {
+    return token === this.#authToken.state?.token || token === this.#liteToken.state?.token
+  }
+
   isModerator(): boolean {
     return this.member?.role != null
   }

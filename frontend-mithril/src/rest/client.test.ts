@@ -69,6 +69,16 @@ describe('restRequest', () => {
     expect(call.mock.calls).toEqual([[{}], [{ authorization: `Bearer ${tokenOf(BIBI)}` }]])
   })
 
+  it('keeps the session where the token was renewed in another tab before the answer came', async () => {
+    signIn(BIBI)
+    await restRequest(() => {
+      otherTabStores('auth-token', JSON.stringify({ token: tokenOf(BIBI, { iat: 2 }), at: NOW }))
+      return answered(null, 440, { value: 'Authorization Timeout' })
+    }, schema)
+    expect(session.member?.gradidoID).toBe(BIBI)
+    expect(location.assign).not.toHaveBeenCalled()
+  })
+
   it('keeps the session where the server denies a right, or fails', async () => {
     signIn(BIBI)
     await restRequest(() => answered(null, 403, { value: 'Forbidden' }), schema)
