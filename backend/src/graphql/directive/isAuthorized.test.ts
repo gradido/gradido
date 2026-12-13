@@ -18,7 +18,9 @@ const mockVerifyOrRenew = jest.fn()
 
 // the role names as well: ROLES reads them (through @enum/RoleNames) to hand out the rights
 jest.mock('database', () => ({
-  User: { findOneOrFail: mockFindUser },
+  usersRepro: () => ({ findFullUserByGradidoId: mockFindUser }),
+  // the member the fake hands out is already in the entity's shape
+  fullUserToTypeOrmUser: (user: unknown) => user,
   dbFindLiteSession: mockFindLiteSession,
   dbTouchLiteSession: mockTouchLiteSession,
   RoleNames: {
@@ -128,9 +130,7 @@ describe("isAuthorized on the device's long-lived sign-in", () => {
   it('lets a right of LITE_RIGHTS through, for the member of the sign-in, without a successor', async () => {
     const context = requestWith(LITE_TOKEN)
     expect(await check(context, [RIGHTS.SEND_CHAT_MESSAGE])).toBe(true)
-    expect(mockFindUser).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { gradidoID: GRADIDO_ID } }),
-    )
+    expect(mockFindUser).toHaveBeenCalledWith(GRADIDO_ID)
     expect(context.setHeaders).toEqual([])
     expect(context.liteSession?.id).toBe(9)
     expect(mockVerifyOrRenew).not.toHaveBeenCalled()

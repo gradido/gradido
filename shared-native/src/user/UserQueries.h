@@ -4,9 +4,14 @@
 #ifdef HAVE_TRILOGY
 
 #include "db/Connection.h"
+#include "db/ArenaPool.h"
 
 #include "gradido_blockchain_core/data/unit.h"
+#include "user/User.h"
+#include "user/UserContact.h"
+#include "user/UserRole.h"
 
+#include <optional>
 #include <string>
 
 /** The reads of database's NativeUserRepository; the same figures as UserRepository's. */
@@ -35,6 +40,31 @@ namespace gradido::user {
 
     /** UserRepository.roleByGradidoId: the member of this community with the gradido id and their role row. */
     MemberRole roleByGradidoId(db::Connection& connection, const std::string& gradidoId);
+
+    // ---------- the full profile ----------
+
+    /**
+     * The member with their address and role row. Their text lives in an arena leased from the
+     * shared pool, sized to the row, and goes back with the FullUser.
+     */
+    class FullUser {
+    public:
+        bool found = false;
+        User user;
+        UserContact emailContact;
+        // without a role row: none
+        std::optional<UserRole> role;
+
+    private:
+        friend void fullUserByGradidoId(db::Connection&, const char*, size_t, FullUser&);
+        db::ArenaLease mText;
+    };
+
+    /**
+     * UserRepository.findFullUserByGradidoId: the home member with the gradido id, not deleted,
+     * with the address in force and the role row. `found` false where there is none.
+     */
+    void fullUserByGradidoId(db::Connection& connection, const char* gradidoId, size_t gradidoIdLength, FullUser& out);
 
 } // namespace gradido::user
 

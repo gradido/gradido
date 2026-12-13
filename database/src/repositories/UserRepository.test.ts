@@ -5,6 +5,7 @@ import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { CONFIG } from '../config'
 import { dbDeleteAllRowsExceptMigrations } from '../queries/informationSchemaTables'
 import { dbFindLastTransactionBalance } from '../queries/transactions'
+import { dbUserUpdateField } from '../queries/user'
 import { createCommunity } from '../seeds/community'
 import { creationFactory, nMonthsBefore } from '../seeds/factory/creation'
 import { transactionLinkFactory } from '../seeds/factory/transactionLink'
@@ -141,5 +142,96 @@ describe.each([
 
   it('answers null for a gradido id no member has', async () => {
     expect(await make().userRoleByGradidoId('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11')).toBeNull()
+  })
+
+  describe('findFullUserByGradidoId', () => {
+    it('answers the member without a role row, with their address and position', async () => {
+      await dbUserUpdateField(bibi.id, 'location', {
+        type: 'Point',
+        coordinates: [8.5417, 47.3769],
+      })
+      try {
+        const full = await make().findFullUserByGradidoId(bibi.gradidoID)
+        // every column, keyed and typed as drizzle reads them: the native side builds its own
+        expect(full).toEqual(await reference.findFullUserByGradidoId(bibi.gradidoID))
+        expect(full).toMatchObject({
+          id: bibi.id,
+          location: { type: 'Point', coordinates: [8.5417, 47.3769] },
+          emailContact: { email: bibi.emailContact.email },
+          role: null,
+        })
+      } finally {
+        await dbUserUpdateField(bibi.id, 'location', null)
+      }
+    })
+
+    it('answers a member whose text needs a larger arena than a usual row', async () => {
+      // about_me is TEXT: up to 64 KB, where a usual row has a few hundred bytes of text
+      await dbUserUpdateField(bibi.id, 'aboutMe', 'ä'.repeat(3000))
+      try {
+        const full = await make().findFullUserByGradidoId(bibi.gradidoID)
+        expect(full).toEqual(await reference.findFullUserByGradidoId(bibi.gradidoID))
+        expect(full?.aboutMe).toHaveLength(3000)
+      } finally {
+        await dbUserUpdateField(bibi.id, 'aboutMe', null)
+      }
+    })
+
+    it('answers a member whose about_me fills its TEXT column', async () => {
+      // 65535 bytes, the most a TEXT holds: past the pool's largest grade, an arena from the host
+      await dbUserUpdateField(bibi.id, 'aboutMe', 'a'.repeat(65535))
+      try {
+        const full = await make().findFullUserByGradidoId(bibi.gradidoID)
+        expect(full).toEqual(await reference.findFullUserByGradidoId(bibi.gradidoID))
+        expect(full?.aboutMe).toHaveLength(65535)
+      } finally {
+        await dbUserUpdateField(bibi.id, 'aboutMe', null)
+      }
+    })
+
+    it('answers every one of many reads at once with its own member', async () => {
+      // the native reads take and give back their arenas on several threads at the same time
+      const members = [bibi, peter, bob]
+      const expected = await Promise.all(
+        members.map((member) => reference.findFullUserByGradidoId(member.gradidoID)),
+      )
+      const repository = make()
+      const answers = await Promise.all(
+        // the drizzle pool queues at most 100 beside its 20 connections (AppDatabase.ts)
+        Array.from({ length: 100 }, (_, i) =>
+          repository.findFullUserByGradidoId(members[i % members.length].gradidoID),
+        ),
+      )
+      answers.forEach((answer, i) => expect(answer).toEqual(expected[i % members.length]))
+    })
+
+    it('answers the member with their role row', async () => {
+      const full = await make().findFullUserByGradidoId(peter.gradidoID)
+      expect(full).toEqual(await reference.findFullUserByGradidoId(peter.gradidoID))
+      expect(full).toMatchObject({ id: peter.id, location: null, role: { role: 'ADMIN' } })
+    })
+
+    it('answers null for a gradido id no member has', async () => {
+      expect(
+        await make().findFullUserByGradidoId('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11'),
+      ).toBeNull()
+    })
+
+    it('answers null for a gradido id of the wrong length', async () => {
+      expect(await make().findFullUserByGradidoId('6f1c4ad5')).toBeNull()
+      expect(await make().findFullUserByGradidoId(`${bibi.gradidoID}0`)).toBeNull()
+    })
+
+    it.each([
+      ['deleted', { deletedAt: new Date() }, { deletedAt: null }],
+      ['foreign', { foreign: true }, { foreign: false }],
+    ])('answers null for a member who is %s', async (_, change, back) => {
+      await DbUser.update({ id: bob.id }, change)
+      try {
+        expect(await make().findFullUserByGradidoId(bob.gradidoID)).toBeNull()
+      } finally {
+        await DbUser.update({ id: bob.id }, back)
+      }
+    })
   })
 })

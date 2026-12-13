@@ -11,6 +11,8 @@
 
 #include <poll.h>
 
+#include "arnm/hash.h"
+
 namespace gradido::db {
 
     namespace {
@@ -188,6 +190,9 @@ namespace gradido::db {
 
     bool Connection::next(Row& row)
     {
+        // Trilogy sets is_unsigned for an unsigned column and never clears it: a signed column
+        // would keep what the row held before, or the stack's garbage
+        std::memset(row, 0, sizeof(trilogy_binary_value_t) * mStatements[mCurrent].column_count);
         const int rc = trilogy_stmt_read_full_row(&mConn, &mStatements[mCurrent], mColumns, row);
         if (rc == TRILOGY_EOF) {
             return false;
@@ -305,6 +310,138 @@ namespace gradido::db {
         bind.as.date.datetime.minute = static_cast<uint8_t>(rest / 60000 % 60);
         bind.as.date.datetime.second = static_cast<uint8_t>(rest / 1000 % 60);
         bind.as.date.datetime.micro_seconds = static_cast<uint32_t>(rest % 1000) * 1000;
+    }
+
+    // ---------- reading a column into a field ----------
+
+    namespace {
+        void notNull(const trilogy_binary_value_t& value)
+        {
+            if (value.is_null) {
+                throw Error("unexpected NULL in a column that has none");
+            }
+        }
+    }
+
+    void read(const trilogy_binary_value_t& value, uint32_t& out)
+    {
+        notNull(value);
+        int64_t integer = 0;
+        if (!integerOf(value, integer) || integer < 0 || integer > UINT32_MAX) {
+            throw Error("unexpected value in an unsigned int column");
+        }
+        out = static_cast<uint32_t>(integer);
+    }
+
+    void read(const trilogy_binary_value_t& value, uint64_t& out)
+    {
+        notNull(value);
+        int64_t integer = 0;
+        // a word from 2^63 up is what integerOf refuses
+        if (value.type == TRILOGY_TYPE_LONGLONG && value.is_unsigned) {
+            out = value.as.uint64;
+        } else if (integerOf(value, integer) && integer >= 0) {
+            out = static_cast<uint64_t>(integer);
+        } else {
+            throw Error("unexpected value in an unsigned bigint column");
+        }
+    }
+
+    void read(const trilogy_binary_value_t& value, bool& out)
+    {
+        notNull(value);
+        int64_t integer = 0;
+        if (!integerOf(value, integer)) {
+            throw Error("unexpected value in a boolean column");
+        }
+        out = integer != 0;
+    }
+
+    void read(const trilogy_binary_value_t& value, arnm_memory_block& out, arnm* arena)
+    {
+        notNull(value);
+        out = {};
+        if (value.as.str.len == 0) {
+            return;
+        }
+        if (arnm_clone(&out.data, static_cast<const uint8_t*>(value.as.str.data), static_cast<uint32_t>(value.as.str.len), arena)
+            != ARNM_SUCCESS) {
+            throw Error("text column larger than its arena");
+        }
+        out.size = static_cast<uint32_t>(value.as.str.len);
+    }
+
+    void read(const trilogy_binary_value_t& value, std::optional<arnm_memory_block>& out, arnm* arena)
+    {
+        if (value.is_null) {
+            out.reset();
+        } else {
+            read(value, out.emplace(), arena);
+        }
+    }
+
+    uint32_t textBytes(const trilogy_binary_value_t* values, size_t count)
+    {
+        uint64_t bytes = 0;
+        for (size_t i = 0; i < count; ++i) {
+            const trilogy_binary_value_t& value = values[i];
+            switch (value.type) {
+            // the types Trilogy hands over as bytes (trilogy_parse_stmt_row_packet)
+            case TRILOGY_TYPE_DECIMAL: case TRILOGY_TYPE_NEWDECIMAL: case TRILOGY_TYPE_VARCHAR:
+            case TRILOGY_TYPE_BIT: case TRILOGY_TYPE_ENUM: case TRILOGY_TYPE_SET: case TRILOGY_TYPE_TINY_BLOB:
+            case TRILOGY_TYPE_MEDIUM_BLOB: case TRILOGY_TYPE_LONG_BLOB: case TRILOGY_TYPE_BLOB:
+            case TRILOGY_TYPE_VAR_STRING: case TRILOGY_TYPE_STRING: case TRILOGY_TYPE_GEOMETRY: case TRILOGY_TYPE_JSON:
+                if (!value.is_null) {
+                    // what an arena reserves for a block
+                    bytes += ARNM_ALIGN8(value.as.str.len);
+                }
+                break;
+            default: break;
+            }
+        }
+        if (bytes > ARNM_MAX_ALLOC_SIZE) {
+            throw Error("row too large for an arena");
+        }
+        return static_cast<uint32_t>(bytes);
+    }
+
+    void read(const trilogy_binary_value_t& value, Point& out)
+    {
+        notNull(value);
+        // ST_AsBinary's WKB of a POINT: byte order, type, x, y. MariaDB writes it little endian
+        // (byte order 1), read as such on any host
+        const uint8_t* wkb = static_cast<const uint8_t*>(value.as.str.data);
+        if (value.as.str.len != 21 || wkb[0] != 1 || wkb[1] != 1 || wkb[2] != 0 || wkb[3] != 0 || wkb[4] != 0) {
+            throw Error("geometry: the database answered with something other than a point");
+        }
+        const uint64_t x = arnm_hash_load_le64(wkb + 5);
+        const uint64_t y = arnm_hash_load_le64(wkb + 13);
+        std::memcpy(&out.x, &x, 8);
+        std::memcpy(&out.y, &y, 8);
+    }
+
+    void read(const trilogy_binary_value_t& value, Uuid& out)
+    {
+        notNull(value);
+        // a column fits in a MySQL packet, at most 1 GiB, so its length fits in uint32_t
+        if (!Uuid::fromString(static_cast<const char*>(value.as.str.data), static_cast<uint32_t>(value.as.str.len), out)) {
+            throw Error("unexpected value in a uuid column");
+        }
+    }
+
+    void readMillis(const trilogy_binary_value_t& value, int64_t& out)
+    {
+        notNull(value);
+        out = toMillis(value);
+    }
+
+    void readMillis(const trilogy_binary_value_t& value, std::optional<int64_t>& out)
+    {
+        if (value.is_null) {
+            out.reset();
+        } else {
+            out = toMillis(value);
+        }
     }
 
 } // namespace gradido::db

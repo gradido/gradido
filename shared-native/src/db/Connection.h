@@ -5,8 +5,14 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
+
+#include "arnm/arena.h"
+#include "arnm/converter.h"
+#include "arnm/memory_block.h"
+#include "uuid/Uuid.h"
 
 extern "C" {
 #include <trilogy/blocking.h>
@@ -37,7 +43,8 @@ namespace gradido::db {
     };
 
     constexpr uint32_t MAX_STATEMENTS = 32;
-    constexpr size_t MAX_COLUMNS = 8;
+    // the widest statement: user::fullUserByGradidoId's 59 columns (User, UserContact, UserRole)
+    constexpr size_t MAX_COLUMNS = 64;
     using Row = trilogy_binary_value_t[MAX_COLUMNS];
 
     // A statement of a domain, in static storage: its id says where a connection keeps it prepared
@@ -106,6 +113,43 @@ namespace gradido::db {
     int64_t toMillis(const trilogy_binary_value_t& value);
     // the inverse, for binding a time the way Drizzle writes it
     void bindMillis(trilogy_binary_value_t& bind, int64_t ms);
+
+    // ---------- reading a column into a field ----------
+    // Each throws Error for NULL and for a value of a type that does not fit; the std::optional
+    // forms take NULL as std::nullopt.
+
+    // a POINT, from the column as ST_AsBinary hands it over
+    struct Point {
+        double x = 0;
+        double y = 0;
+    };
+
+    void read(const trilogy_binary_value_t& value, uint32_t& out);
+    void read(const trilogy_binary_value_t& value, uint64_t& out);
+    void read(const trilogy_binary_value_t& value, bool& out);
+    void read(const trilogy_binary_value_t& value, Point& out);
+    // a DATETIME, in milliseconds as toMillis counts them
+    void readMillis(const trilogy_binary_value_t& value, int64_t& out);
+    // a uuid in its 36 character form
+    void read(const trilogy_binary_value_t& value, Uuid& out);
+
+    template <class T>
+    void read(const trilogy_binary_value_t& value, std::optional<T>& out)
+    {
+        if (value.is_null) {
+            out.reset();
+        } else {
+            read(value, out.emplace());
+        }
+    }
+    void readMillis(const trilogy_binary_value_t& value, std::optional<int64_t>& out);
+
+    // text, copied into @p arena: the row's own bytes are overwritten by the next call. An empty
+    // text is a block without data
+    void read(const trilogy_binary_value_t& value, arnm_memory_block& out, arnm* arena);
+    void read(const trilogy_binary_value_t& value, std::optional<arnm_memory_block>& out, arnm* arena);
+    // what the text of @p count values takes in an arena, at most: every column sent as bytes
+    uint32_t textBytes(const trilogy_binary_value_t* values, size_t count);
 
 } // namespace gradido::db
 

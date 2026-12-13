@@ -36,7 +36,7 @@ import {
 
 import * as v from 'valibot'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
-import { DbLoginUser, DbUser } from '../data'
+import { DbFullUser, DbLoginUser, DbUser } from '../data'
 import { AccountState, EventType } from '../enum'
 import { FirstCreationStatus } from '../enum/FirstCreationStatus'
 import {
@@ -362,6 +362,43 @@ export async function dbFindUserRoleByGradidoId(
     return { id: row.id, role: row.role, supportDuty: row.supportDuty ?? false }
   }
   return null
+}
+
+/**
+ * The signed-in member's full profile: the row with the address in force and the role row (null
+ * without one), in one statement. A home member not deleted; null for anybody else, a foreign
+ * member included -- nobody signs in as a cached copy of another community's member. Read through
+ * `UserRepository.findFullUserByGradidoId`, whose native twin answers the same.
+ */
+export async function dbFindFullUserByGradidoId(
+  gradidoId: string,
+  tx?: DrizzleTransaction,
+): Promise<DbFullUser | null> {
+  const [row] = await prepared((tx) => {
+    const gradidoId = sql.placeholder('gradidoId')
+    return (
+      tx
+        .select({
+          ...getColumns(usersTable),
+          emailContact: userContactsTable,
+          role: userRolesTable,
+        })
+        .from(usersTable)
+        .innerJoin(userContactsTable, eq(usersTable.emailId, userContactsTable.id))
+        // 0..1 by shape: user_roles.user_id is UNIQUE (migration 0135).
+        .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+        .where(
+          and(
+            eq(usersTable.gradidoId, gradidoId),
+            eq(usersTable.foreign, false),
+            isNull(usersTable.deletedAt),
+            isNull(userContactsTable.deletedAt),
+          ),
+        )
+        .limit(1)
+    )
+  }, tx).execute({ gradidoId })
+  return row ?? null
 }
 
 // if searched by alias, there is a high probability for collision with other communities, so we need also the community uuid here

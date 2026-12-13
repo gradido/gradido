@@ -17,11 +17,15 @@ export type DbUserContact = UserContactSelect & {
   user: UserSelect | null
 }
 
-/** What {@link dbFindUserLoginByEmail} hands back: a {@link DbUser} plus the two things
- * the login answer needs and the row cannot carry -- the member's role and the small
- * rendition of their picture. Both null where there is none. */
-export type DbLoginUser = DbUser & {
+/** A member's full profile: a {@link DbUser} with their role row, null where they have none. */
+export type DbFullUser = DbUser & {
   role: UserRoleSelect | null
+}
+
+/** What {@link dbFindUserLoginByEmail} hands back: a {@link DbFullUser} plus the small
+ * rendition of the member's picture, which the login answer needs and the row cannot carry.
+ * Null where there is none. */
+export type DbLoginUser = DbFullUser & {
   avatar: Buffer | null
 }
 

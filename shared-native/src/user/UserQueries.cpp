@@ -3,7 +3,9 @@
 
 #ifdef HAVE_TRILOGY
 
+
 namespace gradido::user {
+
 
     namespace {
         using db::Error;
@@ -23,6 +25,19 @@ namespace gradido::user {
             " WHERE userId = ? AND (redeemedAt IS NULL OR redeemedAt > ?) AND (deletedAt IS NULL OR deletedAt > ?)"
             " AND validUntil > ? AND createdAt <= ?)"
             " ORDER BY kind");
+
+        // dbFindFullUserByGradidoId. The model classes are in other files: their COLUMNS are constant
+        // initialized, so they are there before this is built
+        const std::string FULL_USER_SQL = std::string("SELECT ") + User::COLUMNS + ", " + UserContact::COLUMNS
+            + ", " + UserRole::COLUMNS
+            + " FROM users u"
+              " JOIN user_contacts c ON c.id = u.email_id"
+              " LEFT JOIN user_roles r ON r.user_id = u.id"
+              " WHERE u.gradido_id = ? AND u.`foreign` = 0 AND u.deleted_at IS NULL AND c.deleted_at IS NULL"
+              " LIMIT 1";
+        const db::Statement FULL_USER(FULL_USER_SQL.c_str());
+        static_assert(User::COLUMN_COUNT + UserContact::COLUMN_COUNT + UserRole::COLUMN_COUNT <= db::MAX_COLUMNS,
+            "raise db::MAX_COLUMNS");
 
         /**
          * GradidoUnit.effectiveDecayDuration: whole seconds from @p fromMs to @p toMs, counted in
@@ -110,6 +125,32 @@ namespace gradido::user {
         member.supportDuty = !row[2].is_null && db::integerOf(row[2], supportDuty) && supportDuty != 0;
         connection.finish();
         return member;
+    }
+
+    void fullUserByGradidoId(db::Connection& connection, const char* gradidoId, size_t gradidoIdLength, FullUser& out)
+    {
+        trilogy_binary_value_t bind;
+        db::bindString(bind, gradidoId, gradidoIdLength);
+        connection.execute(FULL_USER, &bind);
+        db::Row row;
+        out.found = connection.next(row);
+        if (!out.found) {
+            return;
+        }
+        constexpr size_t COUNT = User::COLUMN_COUNT + UserContact::COLUMN_COUNT + UserRole::COLUMN_COUNT;
+        arnm* arena = out.mText.take(db::textBytes(row, COUNT));
+        const trilogy_binary_value_t* values = row;
+        out.user.read(values, arena);
+        values += User::COLUMN_COUNT;
+        out.emailContact.read(values, arena);
+        values += UserContact::COLUMN_COUNT;
+        // user_roles.id is NOT NULL: NULL only where the left join found no row
+        if (values[0].is_null) {
+            out.role.reset();
+        } else {
+            out.role.emplace().read(values, arena);
+        }
+        connection.finish();
     }
 
 } // namespace gradido::user
