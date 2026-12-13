@@ -66,7 +66,9 @@ describe('roleOfHolder', () => {
     (role, without) => {
       const ticked = ROLES.roleOfHolder({ role, supportDuty: true })
       expect(ROLES.roleOfHolder({ role, supportDuty: false })).toBe(ROLES[without])
-      expect(ticked.rights).toEqual([...ROLES[without].rights, RIGHTS.MANAGE_SUPPORT_TICKETS])
+      expect(ticked.rightsSet).toEqual(
+        new Set([...ROLES[without].rightsSet, RIGHTS.MANAGE_SUPPORT_TICKETS]),
+      )
       expect(ticked.id).toBe(role)
     },
   )

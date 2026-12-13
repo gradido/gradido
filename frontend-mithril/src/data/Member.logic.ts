@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import type { Member } from './Member.schema'
+import type { Member } from '../schema/Member'
 
 // how long a new account is fully open before its address is confirmed (EM-013)
 const CONFIRMATION_GRACE_MS = 24 * 60 * 60 * 1000

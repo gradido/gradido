@@ -1,11 +1,11 @@
 import m from 'mithril'
 import { toastError } from '@/components/ui/Toasts'
-import { resendConfirmationEmailSchema } from '@/data/Account.schema'
 import { confirmationDeadline } from '@/data/Member.logic'
 import { session } from '@/data/Session'
 import { resendConfirmationEmail } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { d, t } from '@/i18n'
+import { resendConfirmationEmailSchema } from '@/schema/Account'
 import classes from './EmailConfirmationStrip.module.css'
 
 /**

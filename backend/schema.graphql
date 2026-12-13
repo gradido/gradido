@@ -201,6 +201,7 @@ type User {
   emailContact: UserContact
   userLocation: Location
   findableOnMap: Boolean
+  liteToken: String
 }
 
 """
@@ -1215,7 +1216,7 @@ type Mutation {
   setHandledGroups(support: HandledGroupsInput!, creation: HandledGroupsInput!): HandledGroups!
   setUserNote(about: UserNoteSubjectInput!, note: String!): Boolean!
   setUserRemark(userId: Int!, remark: String!): UserRemark
-  login(email: String!, password: String!, project: String): User!
+  login(email: String!, password: String!, project: String, keepSignedIn: Boolean): User!
   logout(liteToken: String): Boolean!
   createUser(alias: String, email: String!, firstName: String!, lastName: String!, language: String, redeemCode: String, redeemCodeCommunityUuid: String, project: String, referrerAlias: String, guarantorCode: String, password: String, eventMatchingEntry: EventMatchingEntryInput): Boolean!
   forgotPassword(email: String!): Boolean!

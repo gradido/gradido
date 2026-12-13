@@ -1,0 +1,82 @@
+// AI-GENERATED — not an architecture reference
+import { thankYouGreetingPictureForCode } from 'core'
+import { Elysia } from 'elysia'
+import { getLogger } from 'log4js'
+import { THANK_YOU_GREETING_PICTURE_PATH } from 'shared'
+import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
+
+/**
+ * The picture of a thank-you greeting, served as a plain picture at GET
+ * /api/thank-you-greeting-picture/<code> -- to whoever holds the code of an OPEN link, signed in
+ * or not: the page such a link opens as is open to them already, and shows the picture with an
+ * <img>. The large rendition, or the small one where no large one is filed.
+ *
+ * ⛔ Of an open link only (pictureRenditionsForCodeHolder): once the thank-you is accepted, run
+ * out or deleted, its code shows no picture any more -- the two it is between get the small
+ * rendition signed in, by TransactionLinkResolver.thankYouGreetingPicture.
+ *
+ * ⛔ One empty answer for everything else -- a text that is no code, an unknown code, a link
+ * without a picture, a link that is not open, a link whose maker's account is deleted, a
+ * database that does not answer --, with nothing that tells these apart.
+ *
+ * The route is GET and HEAD of `/<code>` and nothing else: any other method, and a path with a
+ * further part, is no route of this server and gets its 404 -- whatever the code.
+ *
+ * An address and not base64 in a query, because an <img> and the preview of a link in a
+ * messenger need one. Outside GraphQL like /api/version, so the request log of the GraphQL
+ * plugins never sees it; what is written here is the driver's code of a failed query, never its
+ * message, and never the code of the link.
+ */
+
+const createLogger = () => getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.server.thankYouGreetingPicture`)
+
+/**
+ * The policy the picture is served with, in the place of the one helmet gives every answer of
+ * this server. This is a member's picture, served from the wallet's own address to whoever holds
+ * the code -- and the wallet keeps a member's session in that address's storage. What is filed
+ * now was decoded and encoded again by this server (acceptLargeThankYouGreetingPicture in core);
+ * a row from before that is the bytes a member sent, and the policy holds for both. Type and `nosniff` make a browser read them as a picture or not at all; should one
+ * ever show them as a document all the same, that document may load nothing, run nothing, and
+ * belongs to no origin (`sandbox`). The inline style is what a browser's own picture view uses.
+ */
+export const PICTURE_CONTENT_POLICY = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+
+export const thankYouGreetingPictureRoutes = new Elysia({
+  prefix: THANK_YOU_GREETING_PICTURE_PATH,
+}).get('/:code', async ({ params: { code } }) => {
+  let image: Buffer | null = null
+  try {
+    image = await thankYouGreetingPictureForCode(code, new Date())
+  } catch (error) {
+    const failed = error as { cause?: { code?: unknown }; code?: unknown } | null
+    createLogger().error(
+      `thank-you greeting picture not served (${String(failed?.cause?.code ?? failed?.code ?? 'unknown')})`,
+    )
+  }
+  // ⛔ `no-store`, on the picture and on the empty answer alike: the browser keeps nothing, so
+  // a picture cannot outlive the moment its thank-you is accepted or deleted in somebody's
+  // cache, and an empty answer is not remembered for a link that is made a moment later.
+  //
+  // The headers are written out here and nothing of the request goes into them. The type is
+  // fixed: what is stored is a JPEG this server encoded -- or, in a row from before it did, one
+  // checked to begin and end as a JPEG --, and helmet's `X-Content-Type-Options: nosniff` keeps
+  // a browser from reading it as anything else. Its
+  // `Cross-Origin-Resource-Policy: same-origin` keeps other sites from showing it as theirs.
+  if (!image) {
+    return new Response(null, {
+      status: 404,
+      headers: { 'Cache-Control': 'no-store', 'Content-Length': '0' },
+    })
+  }
+  // A HEAD is answered with the headers of the picture and without it: Elysia answers it from
+  // the GET route and leaves the picture out.
+  return new Response(image as Uint8Array<ArrayBuffer>, {
+    status: 200,
+    headers: {
+      'Cache-Control': 'no-store',
+      'Content-Type': 'image/jpeg',
+      'Content-Length': String(image.length),
+      'Content-Security-Policy': PICTURE_CONTENT_POLICY,
+    },
+  })
+})

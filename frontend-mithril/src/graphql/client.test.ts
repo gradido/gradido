@@ -64,6 +64,8 @@ const signIn = (gradidoID: string) => {
 }
 // nothing kept: the token store is the session's own, so it is emptied as another tab would
 const signedOut = () => otherTabStores(null, null)
+// the token kept on the device, whoever is signed in with it
+const keptToken = () => JSON.parse(localStorage.getItem('auth-token') ?? 'null')?.token
 
 beforeEach(() => {
   asked = []
@@ -93,15 +95,6 @@ describe('request', () => {
     expect(options.background).toBe(true)
   })
 
-  // the long-lived sign-in is used only by what the member does (backend isAuthorized)
-  it('says so for a question the member did not ask', () => {
-    signIn(BIBI)
-    request(balance, {}, balanceSchema, { renewSession: false })
-    request(balance, {}, balanceSchema)
-    expect(asked[0].options.headers['renew-session']).toBe('false')
-    expect(asked[1].options.headers['renew-session']).toBeUndefined()
-  })
-
   it('sends no token where nobody is signed in', () => {
     request(balance, {}, balanceSchema)
     expect(asked[0].options.headers.Authorization).toBe('')
@@ -115,7 +108,33 @@ describe('request', () => {
     expect(asked[0].options.headers.Authorization).toBe('')
     asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI))
     await signedIn
-    expect(session.token).toBe(tokenOf(BIBI))
+    expect(keptToken()).toBe(tokenOf(BIBI))
+    // somebody else signs in: the wallet is loaded anew
+    expect(location.reload).toHaveBeenCalled()
+  })
+
+  describe('where the member changes while the question is open', () => {
+    it('drops the answer for a member who is no longer the one signed in', async () => {
+      signIn(BIBI)
+      const answered = request(balance, {}, balanceSchema)
+      signIn(BOB)
+      asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI, { iat: 2 }))
+      expect(await answered).toEqual({
+        success: false,
+        error: new Error('logged in user changed or logged out'),
+      })
+      expect(session.authToken?.token).toBe(tokenOf(BOB))
+    })
+
+    // told apart by the member, not by the token: a renewal by another question is the same member
+    it('keeps the answer where only the token of the member was renewed meanwhile', async () => {
+      signIn(BIBI)
+      const answered = request(balance, {}, balanceSchema)
+      session.updateToken(tokenOf(BIBI, { iat: 1 }))
+      asked[0].answer({ data: { balance: 1 } })
+      expect(await answered).toEqual({ success: true, value: { balance: 1 } })
+      expect(session.authToken?.token).toBe(tokenOf(BIBI, { iat: 1 }))
+    })
   })
 
   describe('the answer', () => {
@@ -181,7 +200,7 @@ describe('request', () => {
       expect((await answered).success).toBe(false)
       // the server is not asked again: it would answer with the same
       expect(asked).toHaveLength(1)
-      expect(session.token).toBeUndefined()
+      expect(session.authToken).toBeNull()
       expect(session.state.member).toBeNull()
       expect(location.assign).toHaveBeenCalledWith('/login')
       // said by the sign-in page, loaded anew
@@ -195,8 +214,8 @@ describe('request', () => {
       const signingOut = session.logout()
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] })
       await signingOut
-      expect(session.token).toBeUndefined()
-      expect(session.state.member).toBeNull()
+      expect(keptToken()).toBeUndefined()
+      expect(session.member).toBeNull()
       expect(location.assign.mock.calls).toEqual([['/login']])
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()
     })
@@ -211,10 +230,21 @@ describe('request', () => {
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] })
       expect((await answered).success).toBe(false)
       kept.mockRestore()
-      expect(session.token).toBeUndefined()
+      expect(session.authToken).toBeNull()
       expect(location.assign).toHaveBeenCalledWith('/login')
       expect(said).toHaveBeenCalledTimes(1)
       said.mockRestore()
+    })
+
+    it('keeps the session where the token was renewed in another tab before the answer came', async () => {
+      signIn(BIBI)
+      const answered = request(balance, {}, balanceSchema)
+      otherTabStores('auth-token', JSON.stringify({ token: tokenOf(BIBI, { iat: 2 }), at: NOW }))
+      asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] }, null)
+      expect((await answered).success).toBe(false)
+      expect(session.member?.gradidoID).toBe(BIBI)
+      expect(keptToken()).toBe(tokenOf(BIBI, { iat: 2 }))
+      expect(location.assign).not.toHaveBeenCalled()
     })
 
     it('leaves the session of the next member alone where the certificate of the one before was revoked', async () => {
@@ -224,51 +254,7 @@ describe('request', () => {
       asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] }, null)
       expect((await answered).success).toBe(false)
       expect(session.state.member?.gradidoID).toBe(BOB)
-      expect(session.token).toBe(tokenOf(BOB))
-    })
-  })
-
-  // "Angemeldet bleiben": a question sent in the last seconds of the hour may arrive after them --
-  // the server has ended the hour while this device still counts it
-  describe('where the server has ended the hour already', () => {
-    const REVOKED = { errors: [{ message: '403.13 - Client certificate revoked' }] }
-    const keepLite = () =>
-      localStorage.setItem(
-        'gradido-lite-token',
-        JSON.stringify({ token: 'lite_bibi', member: BIBI }),
-      )
-    // the question asked again, after the answer to the first one
-    const askedAgain = async () => {
-      for (let turn = 0; turn < 20 && asked.length < 2; turn++) {
-        await Promise.resolve()
-      }
-      return asked[1]
-    }
-
-    it('signs nobody out, and asks again with the long-lived sign-in', async () => {
-      signIn(BIBI)
-      keepLite()
-      const answered = request(balance, {}, balanceSchema)
-      expect(asked[0].options.headers.Authorization).toBe(`Bearer ${tokenOf(BIBI)}`)
-      asked[0].answer(REVOKED)
-      const again = await askedAgain()
-      expect(again.options.headers.Authorization).toBe('Bearer lite_bibi')
-      again.answer({ data: { balance: 7 } })
-      expect(await answered).toEqual({ success: true, value: { balance: 7 } })
-      expect(session.state.member?.gradidoID).toBe(BIBI)
-      expect(location.assign).not.toHaveBeenCalled()
-    })
-
-    it('signs out where the long-lived sign-in is refused as well', async () => {
-      signIn(BIBI)
-      keepLite()
-      const answered = request(balance, {}, balanceSchema)
-      asked[0].answer(REVOKED)
-      ;(await askedAgain()).answer(REVOKED)
-      expect((await answered).success).toBe(false)
-      expect(asked).toHaveLength(2)
-      expect(session.state.member).toBeNull()
-      expect(location.assign).toHaveBeenCalledWith('/login')
+      expect(session.authToken?.token).toBe(tokenOf(BOB))
     })
   })
 
@@ -277,45 +263,38 @@ describe('request', () => {
 
     it('is taken with the time it came, for the member who asked and is still signed in', async () => {
       signIn(BIBI)
+      // the renewal, not the sign-in, is looked at
+      location.reload.mockClear()
       const answered = request(balance, {}, balanceSchema)
       setSystemTime(new Date(NOW + 1000))
       asked[0].answer({ data: { balance: 1 } }, renewed)
       await answered
-      expect(session.token).toBe(renewed)
+      expect(session.authToken?.token).toBe(renewed)
       // its ten minutes less the second it was issued after the first, from when it came
-      expect(session.secondsLeft()).toBe(598)
+      expect(session.getAuthTokenValidSeconds()).toBe(598)
       expect(location.reload).not.toHaveBeenCalled()
     })
 
-    // the chat's beat, a panel: a tab left open would never be signed out
-    it('is not taken for a question the member did not ask', async () => {
+    // the token's last seconds: no more question goes out with it, but an answer still comes
+    it('is taken where the answer comes in the last seconds of the token it was asked with', async () => {
       signIn(BIBI)
-      const answered = request(balance, {}, balanceSchema, { renewSession: false })
+      setSystemTime(new Date(NOW + 590_000))
+      const answered = request(balance, {}, balanceSchema)
+      setSystemTime(new Date(NOW + 596_000))
       asked[0].answer({ data: { balance: 1 } }, renewed)
-      await answered
-      expect(session.token).toBe(tokenOf(BIBI))
+      expect((await answered).success).toBe(true)
+      expect(keptToken()).toBe(renewed)
     })
 
-    // a sign-in: nobody asked, and whether the session may be renewed is no question
+    // a sign-in: nobody asked
     it('is taken where nobody was signed in when the question was asked', async () => {
-      const answered = request(balance, {}, balanceSchema, { renewSession: false })
+      const answered = request(balance, {}, balanceSchema)
       asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI))
       await answered
-      expect(session.token).toBe(tokenOf(BIBI))
-      expect(session.secondsLeft()).toBe(600)
+      expect(keptToken()).toBe(tokenOf(BIBI))
+      expect(session.getAuthTokenValidSeconds()).toBe(600)
       expect(location.reload).not.toHaveBeenCalled()
       expect(location.assign).not.toHaveBeenCalled()
-    })
-
-    // /authenticate: a token lies there, nobody is signed in with it yet, and the server is
-    // asked whose it is. Another tab signs Bob in meanwhile.
-    it('is not taken where nobody was signed in, and another token came meanwhile', async () => {
-      session.updateToken(tokenOf(BIBI))
-      const verified = request(balance, {}, balanceSchema)
-      otherTabStores('auth-token', JSON.stringify({ token: tokenOf(BOB), at: NOW }))
-      asked[0].answer({ data: { balance: 1 } }, renewed)
-      await verified
-      expect(session.token).toBe(tokenOf(BOB))
     })
 
     // A question of the sign-in page, answered after the sign-in: it carries no token, and
@@ -325,7 +304,7 @@ describe('request', () => {
       signIn(BIBI)
       asked[0].answer({ data: { balance: 1 } })
       await ofTheSignInPage
-      expect(session.token).toBe(tokenOf(BIBI))
+      expect(session.authToken?.token).toBe(tokenOf(BIBI))
       expect(location.assign).not.toHaveBeenCalled()
     })
 
@@ -335,7 +314,7 @@ describe('request', () => {
       signedOut()
       asked[0].answer({ data: { balance: 1 } }, renewed)
       await afterSignOut
-      expect(session.token).toBeUndefined()
+      expect(keptToken()).toBeUndefined()
 
       signIn(BIBI)
       const afterBobSignedIn = request(balance, {}, balanceSchema)
@@ -343,29 +322,29 @@ describe('request', () => {
       signIn(BOB)
       asked[1].answer({ data: { balance: 1 } }, renewed)
       await afterBobSignedIn
-      expect(session.token).toBe(tokenOf(BOB))
+      expect(session.authToken?.token).toBe(tokenOf(BOB))
     })
 
     // the server and the wallet no longer fit
-    it('fails a sign-in where it cannot be read or names no gradido ID', async () => {
+    it('ends a sign-in where it cannot be read or names no gradido ID, and says so', async () => {
       const signingIn = request(balance, {}, balanceSchema)
       asked[0].answer({ data: { balance: 1 } }, 'header.%%%.signature')
-      expect(await signingIn).toEqual({
-        success: false,
-        error: new Error('the server sent a token the wallet cannot read'),
-      })
-      expect(session.token).toBeUndefined()
-      expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()
+      await signingIn
+      expect(keptToken()).toBeUndefined()
+      expect(location.assign).toHaveBeenCalledWith('/login')
+      expect(sessionStorage.getItem('gradido-toast-after-reload')).toBe(
+        JSON.stringify('Your session could not be renewed. Please log in again.'),
+      )
     })
 
     it('ends a session that runs where it cannot be read, and says so at the sign-in', async () => {
       signIn(BIBI)
       const renewing = request(balance, {}, balanceSchema)
       asked[0].answer({ data: { balance: 1 } }, tokenOf('dlt-connector'))
-      expect((await renewing).success).toBe(false)
+      await renewing
       // ended here only: asking the server would bring back a token as unreadable
       expect(asked).toHaveLength(1)
-      expect(session.token).toBeUndefined()
+      expect(keptToken()).toBeUndefined()
       expect(session.state.member).toBeNull()
       expect(location.assign).toHaveBeenCalledWith('/login')
       expect(sessionStorage.getItem('gradido-toast-after-reload')).toBe(
@@ -381,33 +360,6 @@ describe('request', () => {
       asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI, { iat: 2 }))
       expect((await renewing).success).toBe(false)
       expect(JSON.parse(localStorage.getItem('auth-token') ?? 'null').token).toBe(tokenOf(BOB))
-    })
-
-    it('takes no answer of /authenticate over a token another tab wrote meanwhile', async () => {
-      session.updateToken(tokenOf(BIBI))
-      const verifying = request(balance, {}, balanceSchema)
-      localStorage.setItem('auth-token', JSON.stringify({ token: tokenOf(BOB), at: NOW }))
-      asked[0].answer({ data: { balance: 1 } }, tokenOf(BIBI, { iat: 2 }))
-      await verifying
-      expect(JSON.parse(localStorage.getItem('auth-token') ?? 'null').token).toBe(tokenOf(BOB))
-    })
-
-    it('keeps a session renewed meanwhile where the answer to an older question cannot be read', async () => {
-      signIn(BIBI)
-      const first = request(balance, {}, balanceSchema)
-      const second = request(balance, {}, balanceSchema)
-      // the second is answered first, with a token the wallet reads
-      asked[1].answer({ data: { balance: 1 } }, renewed)
-      await second
-      asked[0].answer({ data: { balance: 1 } }, tokenOf('dlt-connector'))
-      expect(await first).toEqual({
-        success: false,
-        error: new Error('the server sent a token the wallet cannot read'),
-      })
-      expect(session.token).toBe(renewed)
-      expect(session.state.member?.gradidoID).toBe(BIBI)
-      expect(location.assign).not.toHaveBeenCalled()
-      expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()
     })
   })
 })

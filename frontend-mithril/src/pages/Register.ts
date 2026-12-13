@@ -2,24 +2,29 @@
 import CONFIG from '@frontend/config'
 import m from 'mithril'
 import * as v from 'valibot'
-import { emailField } from '@/components/form/emailField'
-import { Field } from '@/components/form/Field'
-import { Form } from '@/components/form/Form'
-import { NewPasswordFields } from '@/components/form/NewPasswordFields'
-import { RequiredCheckbox } from '@/components/form/RequiredCheckbox'
 import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { BusyButton } from '@/components/ui/BusyButton'
+import { emailField } from '@/components/ui/form/emailField'
+import { Field } from '@/components/ui/form/Field'
+import { Form } from '@/components/ui/form/Form'
+import { NewPasswordFields } from '@/components/ui/form/NewPasswordFields'
+import { RequiredCheckbox } from '@/components/ui/form/RequiredCheckbox'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { createUserSchema } from '@/data/Account.schema'
 import { authWay } from '@/data/AuthWayAttrs'
-import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
-import { emailFieldSchema, nameFieldSchema, newPasswordSchema } from '@/data/Form.schema'
 import { guarantorCodeState } from '@/data/Guarantor.logic'
+import { projectBranding } from '@/data/Resource'
 import { createUser } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { locale, t } from '@/i18n'
-import { projectBranding } from '@/store/Resource'
+import {
+  type AuthWayAttrs,
+  createUserSchema,
+  emailFieldSchema,
+  firstNameFieldSchema,
+  lastNameFieldSchema,
+  newPasswordSchema,
+} from '@/schema'
 
 export type RegisterAttrs = AuthWayAttrs
 
@@ -64,12 +69,13 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
     const notice = (text: string, test: string, role?: string) =>
       m('p.alert.gradido-border-radius', { role, 'data-test': test }, text)
     // built anew with every draw: the sentences name the field in the language shown
+    const newPassword = newPasswordSchema()
     const schema = v.object({
-      firstname: nameFieldSchema(t('form.firstname'), 3),
-      lastname: nameFieldSchema(t('form.lastname'), 2),
-      email: emailFieldSchema(t('form.email')),
+      firstname: firstNameFieldSchema(),
+      lastname: lastNameFieldSchema(),
+      email: emailFieldSchema(),
       // asked for only where a member vouches
-      newPassword: v.optional(newPasswordSchema),
+      newPassword: v.optional(newPassword),
     })
     return m(
       '#registerform',
@@ -148,7 +154,7 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
           m('.row', m('.col', emailField(schema.entries.email))),
           vouched
             ? [
-                m(NewPasswordFields),
+                m(NewPasswordFields, { schema: newPassword }),
                 m(
                   'p.text-muted.account-fields-hint',
                   { 'data-test': 'register-guarantor-hint' },

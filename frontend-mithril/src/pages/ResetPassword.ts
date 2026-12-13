@@ -1,20 +1,20 @@
 import m from 'mithril'
 import * as v from 'valibot'
-import { Form } from '@/components/form/Form'
-import { NewPasswordFields } from '@/components/form/NewPasswordFields'
 import { BusyButton } from '@/components/ui/BusyButton'
+import { Form } from '@/components/ui/form/Form'
+import { NewPasswordFields } from '@/components/ui/form/NewPasswordFields'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { setPasswordSchema } from '@/data/Account.schema'
 import { authWay } from '@/data/AuthWayAttrs'
-import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
 import { FORGOT_PASSWORD_LINK } from '@/data/const'
-import { newPasswordSchema } from '@/data/Form.schema'
 import { setPassword } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
+import { setPasswordSchema } from '@/schema/Account'
+import type { AuthWayAttrs } from '@/schema/AuthWayAttrs'
+import { newPasswordSchema } from '@/schema/Form'
 
-const schema = v.object({ newPassword: newPasswordSchema })
+const passwordFormSchema = () => v.object({ newPassword: newPasswordSchema() })
 // where a link that is of no use any more leads: to a new mail, which says why
 export interface ResetPasswordAttrs extends AuthWayAttrs {
   optin: string
@@ -37,6 +37,8 @@ export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
     if (this.#message) {
       return m('div', this.#message)
     }
+    // built anew with every draw: the sentences are said in the language shown
+    const schema = passwordFormSchema()
     return m(
       '.resetpwd-form',
       m('.pb-5', t('site.resetPassword.heading')),
@@ -77,7 +79,7 @@ export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
             checkEmailRoute ? t('settings.password.set') : t('settings.password.change-password'),
           ),
         },
-        m(NewPasswordFields),
+        m(NewPasswordFields, { schema: schema.entries.newPassword }),
       ),
     )
   }

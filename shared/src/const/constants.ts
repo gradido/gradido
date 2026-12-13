@@ -17,6 +17,11 @@ export const CONTRIBUTIONLINK_NAME_MIN_CHARS = 5
 // re-validated by the dlt-connector, so these bounds must not be widened here.
 export const MEMO_MAX_CHARS = 512
 export const MEMO_MIN_CHARS = 5
+// the subject of a transaction's mail
+export const SUBJECT_MIN_CHARS = 5
+export const SUBJECT_MAX_CHARS = 100
+// the least amount a member can type: one hundredth, the finest an amount is written in
+export const AMOUNT_MIN = 0.01
 // a person-to-person message carries no amount and is stored in no varchar column,
 // so it can be roomier than a memo. A short reply like "Yes" has to pass as well.
 //

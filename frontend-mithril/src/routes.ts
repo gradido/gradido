@@ -5,8 +5,8 @@ import * as v from 'valibot'
 import { AuthLayout } from '@/components/layout/auth/AuthLayout'
 import { DashboardLayout } from '@/components/layout/dashboard/DashboardLayout'
 import { authWay } from '@/data/AuthWayAttrs'
-import { authWayAttrsSchema } from '@/data/AuthWayAttrs.schema'
-import { session } from '@/data/Session'
+import { projectBranding } from '@/data/Resource'
+import { SessionStateType, session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
 import { ConfirmEmail } from '@/pages/ConfirmEmail'
@@ -16,10 +16,9 @@ import { MatchingInfo } from '@/pages/MatchingInfo'
 import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
 import { SupportInfo } from '@/pages/SupportInfo'
-import { projectBranding } from '@/store/Resource'
+import { authWayAttrsSchema, queryOptInSchema } from '@/schema'
 import { redirectPath } from '@/store/TabStore'
 import { toastError } from './components/ui/Toasts'
-import { queryOptInSchema } from './data/Account.schema'
 import { FORGOT_PASSWORD_LINK } from './data/const'
 import { queryOptIn } from './graphql/account'
 import { ForgotPassword } from './pages/ForgotPassword'
@@ -35,7 +34,7 @@ const notPortedYet = {
 const loginResolver: m.RouteResolver<LoginAttrs> = {
   render: (vnode) => m(AuthLayout, m(Login, vnode.attrs)),
   onmatch: async ({ code, codeCommunityUuid, project }) => {
-    if (session.isLoggedIn()) {
+    if (session.getSessionStateType() !== SessionStateType.None) {
       // a code no link has is none (authWay)
       const toRedeem = authWay('/redeem', { code, codeCommunityUuid })
       if (toRedeem.params.code && !project) {
@@ -56,8 +55,9 @@ const loginResolver: m.RouteResolver<LoginAttrs> = {
  */
 async function projectBanner({ project }: { project?: unknown }) {
   // a project's name, not what else Mithril reads a query as (`?project[]=` an array)
-  if (v.is(projectAliasSchema, project) && project) {
-    await projectBranding.ensureLoaded(undefined, { project })
+  const alias = v.safeParse(projectAliasSchema, project)
+  if (alias.success) {
+    await projectBranding.ensureLoaded(undefined, { project: alias.output })
   }
 }
 
@@ -99,7 +99,10 @@ async function authGuard() {
   // (a link of the page before, the way back) is not to be led away from
   const asked = location.href
   // a token without its member here (the admin interface shares it): the server names them
-  if (!session.isLoggedIn() && !(await session.signInWithKeptToken())) {
+  if (
+    session.getSessionStateType() === SessionStateType.None &&
+    !(await session.signInWithKeptToken())
+  ) {
     if (location.href !== asked) {
       return
     }

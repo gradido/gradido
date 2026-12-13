@@ -3,7 +3,7 @@ import { createHmac } from 'node:crypto'
 import axios from 'axios'
 import { getLogger } from 'config-schema/test/testSetup'
 import { MatchingEntrySelect } from 'database'
-import { decode, encode } from '@/auth/JWT'
+import { encode, verifyOrRenew } from '@/auth/JWT'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { LogError } from '@/server/LogError'
@@ -649,7 +649,7 @@ describe('GmsClient', () => {
     // Both are signed with JWT_SECRET for the same member: a handshake token travels to the
     // GMS and must not open a session, and a session token must not pass the webhook.
     it('is no session token, and a session token is no handshake token', () => {
-      expect(decode(createGmsHandshakeJWTToken(USER_UUID))).toBeNull()
+      expect(verifyOrRenew(createGmsHandshakeJWTToken(USER_UUID), false).success).toBe(false)
       expect(verifyGmsHandshakeJWTToken(encode(USER_UUID))).toBeNull()
     })
   })

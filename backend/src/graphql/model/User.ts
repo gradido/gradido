@@ -15,7 +15,7 @@ import { UserContact } from './UserContact'
 
 @ObjectType()
 export class User {
-  constructor(dbUser: DbLoginUser | LegacyUser | null) {
+  constructor(dbUser: DbLoginUser | LegacyUser | null, liteToken?: string) {
     if (dbUser) {
       this.id = dbUser.id
       this.foreign = dbUser.foreign
@@ -105,6 +105,7 @@ export class User {
     // signed-in member alone.
     // ⛔ Never read off the role row here: this type leaves with every member a query hands out.
     this.handlesSupportTickets = false
+    this.liteToken = liteToken
   }
 
   @Field(() => Int)
@@ -344,4 +345,7 @@ export class User {
   // know", and it is what a member object that was not built from a row reads as well.
   @Field(() => Boolean, { nullable: true })
   findableOnMap: boolean | null
+
+  @Field(() => String, { nullable: true })
+  liteToken?: string | null
 }

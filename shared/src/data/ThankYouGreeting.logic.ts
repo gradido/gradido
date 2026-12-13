@@ -88,3 +88,19 @@ export const memoBeginsWithLine = (memo: string, line: string): boolean => {
   const words = memo.slice(line.length + 1)
   return memo.startsWith(`${line}\n`) && words.length > 0 && !words.startsWith('\n')
 }
+
+/**
+ * The address the picture of an open link is served under, followed by `/<code>`
+ * (backend/src/server/thankYouGreetingPicture.ts); the wallet builds its address from it.
+ */
+export const THANK_YOU_GREETING_PICTURE_PATH = '/api/thank-you-greeting-picture'
+
+/**
+ * Whether a text has the form of a transaction link's code, as createTransactionLink makes it:
+ * 24 hex characters (transactionLinkCode). In either case of letters -- the column compares
+ * without regard to it, and the page of a link finds its link either way. The address a picture
+ * is served under asks this before it asks the database anything; the wallet builds no address
+ * for a text without it.
+ */
+export const hasFormOfLinkCode = (text: unknown): text is string =>
+  typeof text === 'string' && /^[0-9a-f]{24}$/i.test(text)

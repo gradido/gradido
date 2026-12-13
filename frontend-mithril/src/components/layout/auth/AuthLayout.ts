@@ -8,10 +8,10 @@ import { isPhone } from '@/browser/viewport'
 import { MemberAvatar } from '@/components/member/MemberAvatar'
 import { icon } from '@/components/ui/icon'
 import { authWay } from '@/data/AuthWayAttrs'
-import type { AuthWayAttrs } from '@/data/AuthWayAttrs.schema'
-import { session } from '@/data/Session'
+import { projectBranding } from '@/data/Resource'
+import { SessionStateType, session } from '@/data/Session'
 import { locale, t } from '@/i18n'
-import { projectBranding } from '@/store/Resource'
+import type { AuthWayAttrs } from '@/schema/AuthWayAttrs'
 import { theme } from '@/store/Theme'
 import facebook from '~icons/bi/facebook'
 import telegram from '~icons/bi/telegram'
@@ -90,7 +90,7 @@ export class AuthLayout implements m.ClassComponent {
     const { member } = session.state
     // The member alone is not enough: the device keeps them after a session ran out, and
     // the sign-in form would stand under their face.
-    const signedIn = session.isLoggedIn()
+    const signedIn = session.getSessionStateType() !== SessionStateType.None
     // dark mode has a light logo of its own
     const logo = theme.dark ? '/img/brand/gradido-logo-white.png' : '/img/brand/gradido-logo.png'
     // A guarantor code in a Gradido address (`/u/<name>?guarantor=`) names nobody by itself:
@@ -381,7 +381,7 @@ export class AuthLayout implements m.ClassComponent {
   }
 
   view({ children }: m.Vnode) {
-    const projectBanner = projectBranding.value?.projectBrandingBanner
+    const projectBanner = projectBranding.value?.logoUrl
     return m(
       App,
       { requiresAuth: false },
