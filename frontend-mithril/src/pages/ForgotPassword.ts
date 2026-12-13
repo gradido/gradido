@@ -1,16 +1,16 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import * as v from 'valibot'
-import { emailField } from '@/components/form/emailField'
-import { Form } from '@/components/form/Form'
 import { BusyButton } from '@/components/ui/BusyButton'
+import { emailField } from '@/components/ui/form/emailField'
+import { Form } from '@/components/ui/form/Form'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
-import { forgotPasswordSchema } from '@/data/Account.schema'
-import { emailFieldSchema } from '@/data/Form.schema'
 import { forgotPassword } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
+import { forgotPasswordSchema } from '@/schema/Account'
+import { emailFieldSchema } from '@/schema/Form'
 
 export type ForgotPasswordAttrs = {
   comingFrom?: string
@@ -40,7 +40,7 @@ export class ForgotPassword implements m.ClassComponent<ForgotPasswordAttrs> {
       )
     }
     // built anew with every draw: the sentences name the field in the language shown
-    const schema = v.object({ email: emailFieldSchema(t('form.email')) })
+    const schema = v.object({ email: emailFieldSchema() })
     return m(
       '.forgot-password',
       m(

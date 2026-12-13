@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { createHash, randomBytes } from 'node:crypto'
+import { Duration, LITE_TOKEN_PREFIX } from 'shared'
 import { LITE_RIGHTS } from './LITE_RIGHTS'
 import { Role } from './Role'
 
@@ -12,10 +13,7 @@ import { Role } from './Role'
  */
 export const LITE_SESSION_DAYS = 30
 // A use is written down at most once an hour, not with every request of the device.
-const TOUCH_INTERVAL_MS = 60 * 60 * 1000
-const DAY_MS = 24 * 60 * 60 * 1000
-// A JWT begins with `eyJ`; this prefix tells the two apart before anything is decoded.
-const LITE_TOKEN_PREFIX = 'lite_'
+const TOUCH_INTERVAL_MS = Duration.hours(1).toMsNumber()
 
 /**
  * What isAuthorized answers where the member holds a right that this sign-in leaves to the
@@ -25,13 +23,11 @@ export const PASSWORD_CONFIRMATION_REQUIRED = '403.14 - Password confirmation re
 
 export const newLiteToken = (): string => LITE_TOKEN_PREFIX + randomBytes(32).toString('base64url')
 
-export const isLiteToken = (token: string): boolean => token.startsWith(LITE_TOKEN_PREFIX)
-
 export const liteTokenHash = (token: string): Buffer => createHash('sha256').update(token).digest()
 
 /** The earliest last use of a sign-in that still runs at `now`. */
 export const liteSessionUsedSince = (now: Date): Date =>
-  new Date(now.getTime() - LITE_SESSION_DAYS * DAY_MS)
+  new Date(now.getTime() - Duration.days(LITE_SESSION_DAYS).toMsNumber())
 
 /** Whether a use at `now` is to be written down: the last one written is an hour old or more. */
 export const liteSessionNeedsTouch = (lastUsedAt: Date, now: Date): boolean =>
@@ -41,5 +37,5 @@ export const liteSessionNeedsTouch = (lastUsedAt: Date, now: Date): boolean =>
 export const liteRole = (role: Role): Role =>
   new Role(
     role.id,
-    role.rights.filter((right) => LITE_RIGHTS.includes(right)),
+    [...role.rightsSet].filter((right) => LITE_RIGHTS.has(right)),
   )

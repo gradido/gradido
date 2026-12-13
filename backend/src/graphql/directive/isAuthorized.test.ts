@@ -7,13 +7,14 @@
 // dht-node/src/dht_node/validateCommunity.test.ts shows: the fakes are declared before
 // `jest.mock`, each factory hands out its own fakes, and the module under test is imported in
 // `beforeAll`.
+import { AuthError, AuthErrorType } from 'shared'
 import type { AuthCheckerFn } from 'type-graphql'
 import type { Context } from '@/server/context'
 
 const mockFindUser = jest.fn()
 const mockFindLiteSession = jest.fn()
 const mockTouchLiteSession = jest.fn()
-const mockRenew = jest.fn()
+const mockVerifyOrRenew = jest.fn()
 
 // the role names as well: ROLES reads them (through @enum/RoleNames) to hand out the rights
 jest.mock('database', () => ({
@@ -29,7 +30,7 @@ jest.mock('database', () => ({
     DLT_CONNECTOR: 'DLT_CONNECTOR_ROLE',
   },
 }))
-jest.mock('@/auth/JWT', () => ({ renew: mockRenew }))
+jest.mock('@/auth/JWT', () => ({ verifyOrRenew: mockVerifyOrRenew }))
 jest.mock('@/data/EmailConfirmation.logic', () => ({ isConfirmationOverdue: () => false }))
 jest.mock('log4js', () => ({ getLogger: () => ({ error: jest.fn() }) }))
 
@@ -75,7 +76,10 @@ beforeEach(() => {
   jest.resetAllMocks()
   mockFindUser.mockResolvedValue(memberWith(null))
   mockFindLiteSession.mockResolvedValue(liteSessionUsed(5 * 60 * 1000))
-  mockRenew.mockReturnValue({ success: true, value: { subject: GRADIDO_ID, token: 'successor' } })
+  mockVerifyOrRenew.mockReturnValue({
+    success: true,
+    value: { subject: GRADIDO_ID, token: 'successor' },
+  })
 })
 
 describe('isAuthorized on a session of the usual kind', () => {
@@ -85,6 +89,38 @@ describe('isAuthorized on a session of the usual kind', () => {
     expect(context.setHeaders).toEqual([{ key: 'token', value: 'successor' }])
     expect(context.liteSession).toBeUndefined()
     expect(mockFindLiteSession).not.toHaveBeenCalled()
+    expect(mockVerifyOrRenew).toHaveBeenCalledWith(JWT, true)
+  })
+
+  it('sends no token header where no successor is issued (renew-session: false)', async () => {
+    mockVerifyOrRenew.mockReturnValue({ success: true, value: { subject: GRADIDO_ID } })
+    const context = requestWith(JWT, false)
+    expect(await check(context, [RIGHTS.SEND_COINS])).toBe(true)
+    expect(mockVerifyOrRenew).toHaveBeenCalledWith(JWT, false)
+    expect(context.setHeaders).toEqual([])
+  })
+
+  it('refuses an expired token as a session that ran out', async () => {
+    mockVerifyOrRenew.mockReturnValue({
+      success: false,
+      error: new AuthError(AuthErrorType.TimedOut),
+    })
+    await expect(check(requestWith(JWT), [RIGHTS.SEND_COINS])).rejects.toThrow(
+      '403.13 - Client certificate revoked',
+    )
+    expect(mockFindUser).not.toHaveBeenCalled()
+  })
+
+  // a forged token, or one signed with another secret: the session ends as well
+  it('refuses a token that does not verify as a session that ran out', async () => {
+    mockVerifyOrRenew.mockReturnValue({
+      success: false,
+      error: new AuthError(AuthErrorType.Unauthorized),
+    })
+    await expect(check(requestWith(JWT), [RIGHTS.SEND_COINS])).rejects.toThrow(
+      '403.13 - Client certificate revoked',
+    )
+    expect(mockFindUser).not.toHaveBeenCalled()
   })
 })
 
@@ -97,7 +133,7 @@ describe("isAuthorized on the device's long-lived sign-in", () => {
     )
     expect(context.setHeaders).toEqual([])
     expect(context.liteSession?.id).toBe(9)
-    expect(mockRenew).not.toHaveBeenCalled()
+    expect(mockVerifyOrRenew).not.toHaveBeenCalled()
   })
 
   it.each([

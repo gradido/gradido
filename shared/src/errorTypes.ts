@@ -81,6 +81,32 @@ export class MissingHomeCommunityError extends DomainError {
   }
 }
 
+export enum AuthErrorType {
+  Unauthorized, // the auth token is missing or invalid
+  TimedOut, // the auth token has expired
+  Forbidden, // a valid auth token is present, but the call is not possible with it: the role lacks the right, or a lite token was used where the full auth token is needed
+}
+
+export class AuthError extends DomainError {
+  constructor(public readonly type: AuthErrorType) {
+    const status = AuthError.toStatus(type)
+    super(`${status.code} ${status.response}`)
+  }
+  static toStatus(type: AuthErrorType): { code: number; response: string } {
+    switch (type) {
+      case AuthErrorType.Unauthorized:
+        return { code: 401, response: 'Unauthorized' }
+      case AuthErrorType.TimedOut:
+        return { code: 440, response: 'Authorization Timeout' }
+      case AuthErrorType.Forbidden:
+        return { code: 403, response: 'Forbidden' }
+    }
+  }
+  get status() {
+    return AuthError.toStatus(this.type)
+  }
+}
+
 // general Result Type Template
 export type Result<T, E = Error> = { success: true; value: T } | { success: false; error: E }
 export type ResultNoError<T> = { success: true; value: T } | { success: false }

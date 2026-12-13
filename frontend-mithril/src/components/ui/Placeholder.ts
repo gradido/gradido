@@ -1,7 +1,6 @@
 import m from 'mithril'
-import type * as v from 'valibot'
+import type { Resource } from '@/data/Resource'
 import { t } from '@/i18n'
-import type { Resource } from '@/store/Resource'
 import classes from './Placeholder.module.css'
 
 export enum PlaceholderType {
@@ -15,12 +14,12 @@ export enum PlaceholderType {
   PictureRow,
 }
 
-type Attrs = {
+export type PlaceholderAttrs = {
   type: PlaceholderType
   width?: string
   height?: string
   /** What is waited for: where its question failed, the placeholder says so and offers to ask again. */
-  resource: Resource<v.GenericSchema>
+  resource: Resource<unknown>
 }
 
 /**
@@ -29,7 +28,7 @@ type Attrs = {
  * for it failed, a line saying so and "try again" stand instead: a failure is not a wait. For
  * content only: what the member started locks its button (`BusyButton`).
  */
-export class Placeholder implements m.ClassComponent<Attrs> {
+export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
   #shape({ width, height }: { width?: string; height?: string } = {}, more = '') {
     // nothing to read: the region that waits says `aria-busy`
     return m('div', {
@@ -39,9 +38,22 @@ export class Placeholder implements m.ClassComponent<Attrs> {
     })
   }
 
-  view({ attrs }: m.Vnode<Attrs>) {
+  view({ attrs, children }: m.Vnode<PlaceholderAttrs>) {
     const { resource } = attrs
-    if (resource.failed) {
+    if (resource.isLoading()) {
+      // early exit if a value already exists
+      if (resource.value) {
+        return children
+      }
+      // TODO: does Line work correctly?
+      if (attrs.type === PlaceholderType.Line || attrs.type === PlaceholderType.Block) {
+        return this.#shape(attrs)
+      }
+      const lines = m('div', { class: classes.lines }, [this.#shape(), this.#shape()])
+      return attrs.type === PlaceholderType.PictureRow
+        ? m('div', { class: classes.row }, [this.#shape({}, classes.picture), lines])
+        : lines
+    } else if (resource.hasErrors()) {
       return m(
         'span.small.text-muted',
         { role: 'status' },
@@ -60,13 +72,8 @@ export class Placeholder implements m.ClassComponent<Attrs> {
           t('wait.retry'),
         ),
       )
+    } else {
+      return children
     }
-    if (attrs.type === PlaceholderType.Line || attrs.type === PlaceholderType.Block) {
-      return this.#shape(attrs)
-    }
-    const lines = m('div', { class: classes.lines }, [this.#shape(), this.#shape()])
-    return attrs.type === PlaceholderType.PictureRow
-      ? m('div', { class: classes.row }, [this.#shape({}, classes.picture), lines])
-      : lines
   }
 }

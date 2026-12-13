@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'bun:test'
 import m from 'mithril'
 import * as v from 'valibot'
+import { authWayAttrsSchema } from '../schema/AuthWayAttrs'
 import { authWay } from './AuthWayAttrs'
-import { authWayAttrsSchema } from './AuthWayAttrs.schema'
 
 const address = (way: ReturnType<typeof authWay>) => m.buildPathname(way.href, way.params)
 

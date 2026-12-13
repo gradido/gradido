@@ -1,10 +1,10 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import { MailLinkAction } from '@/components/layout/auth/MailLinkAction'
-import { confirmEmailSchema } from '@/data/Account.schema'
 import { confirmEmail } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
+import { confirmEmailSchema } from '@/schema/Account'
 
 // what `confirmEmail` (UserResolver) says of a link that is of no use any more
 const LINK_REFUSALS = ['Could not confirm with this code', 'Email was sent more than']

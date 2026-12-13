@@ -1,0 +1,132 @@
+import { beforeEach, describe, expect, it, mock, setSystemTime } from 'bun:test'
+import * as v from 'valibot'
+import { location, otherTabStores } from '../../test/browserStub'
+import { BIBI, BOB, member, tokenOf } from '../../test/member'
+
+const redraw = mock()
+mock.module('mithril', () => ({ default: { redraw } }))
+mock.module('@frontend/config', () => ({
+  default: {
+    GRAPHQL_URI: 'http://backend/graphql',
+    ADMIN_AUTH_URL: 'http://admin/admin/authenticate?token=',
+  },
+}))
+
+const { restRequest } = await import('./client')
+const { session } = await import('@/data/Session')
+
+const NOW = 1760000000000
+const schema = v.object({ balance: v.pipe(v.string(), v.transform(Number)) })
+const answered = (data: unknown, status = 200, error: unknown = null) =>
+  Promise.resolve({ data, error, status })
+
+/** A tab in which `gradidoID` is signed in. */
+const signIn = (gradidoID: string) => {
+  session.updateToken(tokenOf(gradidoID))
+  session.set({ ...session.state, member: member(gradidoID) })
+}
+
+beforeEach(() => {
+  otherTabStores(null, null)
+  sessionStorage.clear()
+  redraw.mockClear()
+  location.assign.mockClear()
+  setSystemTime(new Date(NOW))
+})
+
+describe('restRequest', () => {
+  it('reads the answer through the schema, and redraws', async () => {
+    expect(await restRequest(() => answered({ balance: '12.5' }), schema)).toEqual({
+      success: true,
+      value: { balance: 12.5 },
+    })
+    expect(redraw).toHaveBeenCalledTimes(1)
+  })
+
+  it('draws nothing for a question asked in the background', async () => {
+    await restRequest(() => answered({ balance: '1' }), schema, { background: true })
+    expect(redraw).not.toHaveBeenCalled()
+  })
+
+  it('returns a status other than 2xx as a failure', async () => {
+    const answer = await restRequest(() => answered(null, 401, { value: 'Unauthorized' }), schema)
+    expect(answer).toEqual({ success: false, error: new Error('the server answered 401') })
+  })
+
+  it('ends the session where the server takes its token for none', async () => {
+    signIn(BIBI)
+    await restRequest(() => answered(null, 401, { value: 'Unauthorized' }), schema)
+    expect(session.member).toBeNull()
+    expect(localStorage.getItem('auth-token')).toBeNull()
+    expect(location.assign).toHaveBeenCalledWith('/login')
+  })
+
+  it('sends the token of the member signed in, and none where nobody is', async () => {
+    const call = mock((_headers: unknown) => answered({ balance: '1' }))
+    await restRequest(call, schema)
+    signIn(BIBI)
+    await restRequest(call, schema)
+    expect(call.mock.calls).toEqual([[{}], [{ authorization: `Bearer ${tokenOf(BIBI)}` }]])
+  })
+
+  it('keeps the session where the token was renewed in another tab before the answer came', async () => {
+    signIn(BIBI)
+    await restRequest(() => {
+      otherTabStores('auth-token', JSON.stringify({ token: tokenOf(BIBI, { iat: 2 }), at: NOW }))
+      return answered(null, 440, { value: 'Authorization Timeout' })
+    }, schema)
+    expect(session.member?.gradidoID).toBe(BIBI)
+    expect(location.assign).not.toHaveBeenCalled()
+  })
+
+  it('keeps the session where the server denies a right, or fails', async () => {
+    signIn(BIBI)
+    await restRequest(() => answered(null, 403, { value: 'Forbidden' }), schema)
+    await restRequest(() => answered(null, 500, { value: 'Internal Server Error' }), schema)
+    await restRequest(() => Promise.reject(new TypeError('fetch failed')), schema)
+    expect(session.member?.gradidoID).toBe(BIBI)
+    expect(location.assign).not.toHaveBeenCalled()
+  })
+
+  it('returns an answer that does not fit as a failure', async () => {
+    const answer = await restRequest(() => answered({ balance: 12 }), schema)
+    expect(answer.success).toBe(false)
+  })
+
+  it('returns no network as a failure, and redraws all the same', async () => {
+    const answer = await restRequest(() => Promise.reject(new TypeError('fetch failed')), schema)
+    expect(answer).toEqual({ success: false, error: new Error('TypeError: fetch failed') })
+    expect(redraw).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops an answer for a member who is no longer the one signed in', async () => {
+    signIn(BIBI)
+    const answer = await restRequest(() => {
+      signIn(BOB)
+      return answered({ balance: '5' })
+    }, schema)
+    expect(answer).toEqual({
+      success: false,
+      error: new Error('logged in user changed or logged out'),
+    })
+  })
+
+  // the token's last seconds: no more question goes out with it, but an answer still comes
+  it('keeps an answer that comes in the last seconds of the token it was asked with', async () => {
+    signIn(BIBI)
+    setSystemTime(new Date(NOW + 590_000))
+    const answer = await restRequest(() => {
+      setSystemTime(new Date(NOW + 596_000))
+      return answered({ balance: '5' })
+    }, schema)
+    expect(answer).toEqual({ success: true, value: { balance: 5 } })
+  })
+
+  it('takes no answer asked as nobody where somebody signed in meanwhile', async () => {
+    const answer = await restRequest(() => {
+      signIn(BOB)
+      return answered({ balance: '5' })
+    }, schema)
+    expect(answer.success).toBe(false)
+  })
+})
