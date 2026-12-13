@@ -910,6 +910,12 @@ export class NativeUserQueries {
   roleByGradidoId(
     gradidoId: string,
   ): Promise<{ id: number; role: string | null; supportDuty: boolean } | null>
+  /**
+   * The home member with the gradido id, not deleted: every column of the users row, with
+   * `emailContact` (the address in force) and `role` (null without one), keyed and typed as
+   * database's drizzle schema reads them. Null for anybody else.
+   */
+  fullUserByGradidoId(gradidoId: string): Promise<Record<string, unknown> | null>
 }
 
 /** The reads of database's NativeProjectBrandingRepository. */

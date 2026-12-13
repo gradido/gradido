@@ -1,4 +1,10 @@
-import { dbFindLiteSession, dbTouchLiteSession, LiteSession, User } from 'database'
+import {
+  dbFindLiteSession,
+  dbTouchLiteSession,
+  fullUserToTypeOrmUser,
+  LiteSession,
+  usersRepro,
+} from 'database'
 import { AuthChecker } from 'type-graphql'
 
 import { INALIENABLE_RIGHTS } from '@/auth/INALIENABLE_RIGHTS'
@@ -60,18 +66,18 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
   let holderRole = ROLE_DLT_CONNECTOR
   if (context.gradidoID !== 'dlt-connector') {
     // TODO - load from database dynamically & admin - maybe encode this in the token to prevent many database requests
-    try {
-      const user = await User.findOneOrFail({
-        where: { gradidoID: context.gradidoID },
-        relations: ['emailContact', 'userRole'],
-      })
-      context.user = user
-      // the role row loaded above: its name, and for a moderator their tick (K6)
-      holderRole = roleOfHolder(user.userRole)
-    } catch {
-      // in case the database query fails (user deleted)
+    // null for an unknown, deleted or foreign member; a failing database is refused the same
+    const fullUser = await usersRepro()
+      .findFullUserByGradidoId(context.gradidoID)
+      .catch(() => null)
+    if (!fullUser) {
       throw new LogError('401 Unauthorized')
     }
+    // the entity as long as the resolvers read context.user as one
+    const user = fullUserToTypeOrmUser(fullUser)
+    context.user = user
+    // the role row loaded above: its name, and for a moderator their tick (K6)
+    holderRole = roleOfHolder(user.userRole)
   }
   context.role = lite ? liteRole(holderRole) : holderRole
 

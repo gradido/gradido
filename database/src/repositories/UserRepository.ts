@@ -1,8 +1,9 @@
 import { GradidoUnit } from 'shared'
 import { NativeUserQueries } from 'shared-native'
 import { DrizzleTransaction } from '../AppDatabase'
+import { DbFullUser } from '../data'
 import { dbSelectLastBalanceAndOpenLinkHolds } from '../queries'
-import { dbFindUserRoleByGradidoId } from '../queries/user'
+import { dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
 
 export type MemberRole = { id: number; role: string | null; supportDuty: boolean }
 
@@ -56,6 +57,14 @@ export class UserRepository {
     const user = await dbFindUserRoleByGradidoId(gradidoId)
     return user && { ...user, supportDuty: user.supportDuty ?? false }
   }
+
+  /**
+   * The signed-in member's full profile: the row with the address in force and the role row
+   * (null without one). Null where no home member who is not deleted has the gradido id.
+   */
+  findFullUserByGradidoId(gradidoId: string): Promise<DbFullUser | null> {
+    return dbFindFullUserByGradidoId(gradidoId)
+  }
 }
 
 /** UserRepository with its reads in C++, on libuv's thread pool. */
@@ -79,5 +88,10 @@ export class NativeUserRepository extends UserRepository {
 
   override roleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
     return this.native.roleByGradidoId(gradidoId)
+  }
+
+  override async findFullUserByGradidoId(gradidoId: string): Promise<DbFullUser | null> {
+    // the native side builds the row as drizzle does; UserRepository.test.ts holds the two together
+    return (await this.native.fullUserByGradidoId(gradidoId)) as DbFullUser | null
   }
 }

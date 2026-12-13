@@ -23,6 +23,13 @@ namespace gradido::db {
         ArenaPool(const uint32_t* grades, uint16_t gradeCount, uint32_t sparePerGrade, bool threadSafe);
         ~ArenaPool();
 
+        /**
+         * The arenas the native queries copy a row's text into, 256 B to 16 KiB: taken on a libuv
+         * worker, given back on the JavaScript thread once the answer is built, so thread safe;
+         * two uncontended locks per query, against a round trip to the server.
+         */
+        static ArenaPool& instance();
+
         ArenaPool(const ArenaPool&) = delete;
         ArenaPool& operator=(const ArenaPool&) = delete;
 
@@ -36,6 +43,28 @@ namespace gradido::db {
         arnm_graded_arena_pool mPool = {};
         bool mReady = false;
         bool mThreadSafe;
+    };
+
+    /**
+     * One arena held for as long as the owner needs it: from the shared pool, or, past its largest
+     * grade, from the host at exactly the size asked. Given back on take() and on destruction.
+     */
+    class ArenaLease {
+    public:
+        ArenaLease() = default;
+        ~ArenaLease() { giveBack(); }
+        ArenaLease(const ArenaLease&) = delete;
+        ArenaLease& operator=(const ArenaLease&) = delete;
+
+        // gives back what is held, then an empty arena for @p bytes; nullptr for 0. Throws Error.
+        arnm* take(uint32_t bytes);
+        void giveBack();
+
+    private:
+        arnm* mArena = nullptr;
+        bool mFromPool = false;
+        // the host's arena, where the pool had no grade for the size
+        arnm mOwn = {};
     };
 
 } // namespace gradido::db
