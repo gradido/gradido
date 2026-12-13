@@ -56,24 +56,6 @@ namespace gradido::jwt {
         }
     } // namespace
 
-    bool isUuidV4(const uint8_t uuid[16])
-    {
-        return (uuid[6] >> 4) == 4 && (uuid[8] & 0xC0) == 0x80;
-    }
-
-    bool parseUuidV4(uint8_t out[16], const char* text, size_t length)
-    {
-        if (length != ARNM_UUID_STRING_LENGTH) {
-            return false;
-        }
-        uint8_t uuid[ARNM_UUID_BINARY_SIZE];
-        if (arnm_uuid_from_string(uuid, text) != ARNM_SUCCESS || !isUuidV4(uuid)) {
-            return false;
-        }
-        memcpy(out, uuid, ARNM_UUID_BINARY_SIZE);
-        return true;
-    }
-
     JwtHmac::JwtHmac()
         : mAlgorithm(Algorithm::HS256), mKeyedState{}, mHeaderBase64(HS256_HEADER), mHeaderBase64Length(sizeof(HS256_HEADER) - 1)
     {
@@ -140,7 +122,7 @@ namespace gradido::jwt {
         if (payload.subIsDltConnector) {
             arnm_json_writer_add_string(&writer, ARNM_JSON_WRITER_KEY("sub"), DLT_CONNECTOR_SUBJECT, DLT_CONNECTOR_SUBJECT_LENGTH);
         } else {
-            arnm_json_writer_add_uuid(&writer, ARNM_JSON_WRITER_KEY("sub"), payload.sub);
+            arnm_json_writer_add_uuid(&writer, ARNM_JSON_WRITER_KEY("sub"), payload.sub.data());
         }
         arnm_json_writer_add_string_flags(
             &writer, ARNM_JSON_WRITER_KEY("aud"),
@@ -154,7 +136,7 @@ namespace gradido::jwt {
             if (payload.jtiIsNull) {
                 arnm_json_writer_add_null(&writer, ARNM_JSON_WRITER_KEY("jti"));
             } else {
-                arnm_json_writer_add_uuid(&writer, ARNM_JSON_WRITER_KEY("jti"), payload.jti);
+                arnm_json_writer_add_uuid(&writer, ARNM_JSON_WRITER_KEY("jti"), payload.jti.data());
             }
         }
         arnm_memory_block json{};
@@ -309,16 +291,16 @@ namespace gradido::jwt {
         }
         if (sub.size == DLT_CONNECTOR_SUBJECT_LENGTH && memcmp(sub.data, DLT_CONNECTOR_SUBJECT, DLT_CONNECTOR_SUBJECT_LENGTH) == 0) {
             out.subIsDltConnector = true;
-        } else if (!parseUuidV4(out.sub, reinterpret_cast<const char*>(sub.data), sub.size)) {
+        } else if (!Uuid::fromString(reinterpret_cast<const char*>(sub.data), sub.size, out.sub) || !out.sub.isV4()) {
             return fail(VerifyError::INVALID_JWT_TOKEN, message, messageSize, "Cannot parse jwt payload: sub is neither a uuid v4 nor 'dlt-connector'");
         }
         out.hasJti = (found & (1u << JTI)) != 0;
         if (out.hasJti) {
             out.jtiIsNull = arnm_json_read_is_null(jti);
             if (!out.jtiIsNull) {
-                arnm_memory_block jtiBlock{out.jti, ARNM_UUID_BINARY_SIZE};
+                arnm_memory_block jtiBlock{out.jti.data(), ARNM_UUID_BINARY_SIZE};
                 arnm_json_field jtiField[1] = {ARNM_JSON_FIELD_UUID("jti", &jtiBlock)};
-                if (arnm_json_read_object(root, jtiField, 1, nullptr) != ARNM_SUCCESS || !isUuidV4(out.jti)) {
+                if (arnm_json_read_object(root, jtiField, 1, nullptr) != ARNM_SUCCESS || !out.jti.isV4()) {
                     return fail(VerifyError::INVALID_JWT_TOKEN, message, messageSize, "Cannot parse jwt payload: jti is no uuid v4");
                 }
             }

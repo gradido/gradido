@@ -7,7 +7,7 @@
 #include "napiUtils.h"
 #include "user/UserQueries.h"
 
-#include <memory>
+#include <string>
 
 namespace gradido {
 
@@ -22,6 +22,55 @@ namespace gradido {
             out = value.As<Napi::Number>().Int64Value();
             return true;
         }
+
+        class BalanceAtRead : public DatabaseRead {
+        public:
+            BalanceAtRead(Napi::Env env, NativeDatabase& database, const char* where, uint32_t userId, int64_t timeMs)
+                : DatabaseRead(env, database, where), mUserId(userId), mTimeMs(timeMs)
+            {
+            }
+
+        private:
+            void read(db::Connection& connection) override { mBalance = user::balanceAt(connection, mUserId, mTimeMs); }
+
+            Napi::Value answer(Napi::Env env) override
+            {
+                Napi::Object answer = Napi::Object::New(env);
+                answer.Set("balance", Napi::BigInt::New(env, mBalance.balance));
+                answer.Set("linkCount", Napi::Number::New(env, mBalance.linkCount));
+                return answer;
+            }
+
+            uint32_t mUserId;
+            int64_t mTimeMs;
+            user::Balance mBalance;
+        };
+
+        class RoleByGradidoIdRead : public DatabaseRead {
+        public:
+            RoleByGradidoIdRead(Napi::Env env, NativeDatabase& database, const char* where, std::string gradidoId)
+                : DatabaseRead(env, database, where), mGradidoId(std::move(gradidoId))
+            {
+            }
+
+        private:
+            void read(db::Connection& connection) override { mMember = user::roleByGradidoId(connection, mGradidoId); }
+
+            Napi::Value answer(Napi::Env env) override
+            {
+                if (!mMember.found) {
+                    return env.Null();
+                }
+                Napi::Object answer = Napi::Object::New(env);
+                answer.Set("id", Napi::Number::New(env, mMember.id));
+                answer.Set("role", mMember.hasRole ? Napi::String::New(env, mMember.role) : env.Null());
+                answer.Set("supportDuty", Napi::Boolean::New(env, mMember.supportDuty));
+                return answer;
+            }
+
+            std::string mGradidoId;
+            user::MemberRole mMember;
+        };
     }
 
     Napi::Object NativeUserQueries::Init(Napi::Env env, Napi::Object exports)
@@ -54,15 +103,7 @@ namespace gradido {
         if (!readMillis(env, info[1], where, timeMs)) {
             return env.Undefined();
         }
-        auto balance = std::make_shared<user::Balance>();
-        return NativeDatabase::Unwrap(mDatabase.Value())->read(env, where,
-            [=](db::Connection& connection) { *balance = user::balanceAt(connection, static_cast<uint32_t>(userId), timeMs); },
-            [=](Napi::Env env) -> Napi::Value {
-                Napi::Object answer = Napi::Object::New(env);
-                answer.Set("balance", Napi::BigInt::New(env, balance->balance));
-                answer.Set("linkCount", Napi::Number::New(env, balance->linkCount));
-                return answer;
-            });
+        return (new BalanceAtRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, static_cast<uint32_t>(userId), timeMs))->start();
     }
 
     Napi::Value NativeUserQueries::RoleByGradidoId(const Napi::CallbackInfo& info)
@@ -73,20 +114,7 @@ namespace gradido {
             throwTypeError(env, where, "Expected gradidoId to be a string");
             return env.Undefined();
         }
-        const std::string gradidoId = info[0].As<Napi::String>().Utf8Value();
-        auto member = std::make_shared<user::MemberRole>();
-        return NativeDatabase::Unwrap(mDatabase.Value())->read(env, where,
-            [=](db::Connection& connection) { *member = user::roleByGradidoId(connection, gradidoId); },
-            [=](Napi::Env env) -> Napi::Value {
-                if (!member->found) {
-                    return env.Null();
-                }
-                Napi::Object answer = Napi::Object::New(env);
-                answer.Set("id", Napi::Number::New(env, member->id));
-                answer.Set("role", member->hasRole ? Napi::String::New(env, member->role) : env.Null());
-                answer.Set("supportDuty", Napi::Boolean::New(env, member->supportDuty));
-                return answer;
-            });
+        return (new RoleByGradidoIdRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, info[0].As<Napi::String>().Utf8Value()))->start();
     }
 
 } // namespace gradido

@@ -4,7 +4,6 @@
 #ifdef HAVE_TRILOGY
 
 #include <cstdint>
-#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string>
@@ -49,6 +48,16 @@ namespace gradido::db {
         uint32_t id;
     };
 
+    class Connection;
+
+    // what withConnection() runs on a connection
+    struct Work {
+        virtual void run(Connection& connection) = 0;
+
+    protected:
+        ~Work() = default;
+    };
+
     class Connection {
     public:
         ~Connection();
@@ -64,7 +73,7 @@ namespace gradido::db {
         void finish();
 
     private:
-        friend void withConnection(const std::shared_ptr<const Config>&, const std::function<void(Connection&)>&);
+        friend void withConnection(const std::shared_ptr<const Config>&, Work&);
         void open(const std::shared_ptr<const Config>& config);
         void close();
         std::string describe(const char* what, int rc) const;
@@ -85,7 +94,7 @@ namespace gradido::db {
      * closed by the server (wait_timeout), so then @p work runs once more on a new one: it has to
      * be safe to repeat, which a read is. Throws Error.
      */
-    void withConnection(const std::shared_ptr<const Config>& config, const std::function<void(Connection&)>& work);
+    void withConnection(const std::shared_ptr<const Config>& config, Work& work);
 
     // ---------- values ----------
 

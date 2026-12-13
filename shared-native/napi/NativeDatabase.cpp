@@ -6,45 +6,60 @@
 #include "AddonData.h"
 #include "napiUtils.h"
 
+#include "db/ArenaPool.h"
+
+#include <cstddef>
+#include <cstring>
+#include <new>
 #include <string>
 
 namespace gradido {
 
     namespace {
-        class ReadWorker : public Napi::AsyncWorker {
-        public:
-            ReadWorker(Napi::Env env, std::shared_ptr<const db::Config> config, const char* where,
-                std::function<void(db::Connection&)> work, std::function<Napi::Value(Napi::Env)> answer)
-                : Napi::AsyncWorker(env), mDeferred(Napi::Promise::Deferred::New(env)), mConfig(std::move(config)),
-                  mWhere(where), mWork(std::move(work)), mAnswer(std::move(answer))
-            {
-            }
-
-            Napi::Promise promise() const { return mDeferred.Promise(); }
-
-            void Execute() override
-            {
-                try {
-                    db::withConnection(mConfig, mWork);
-                } catch (const std::exception& e) {
-                    SetError(std::string("[") + mWhere + "] " + e.what());
-                }
-            }
-
-            void OnOK() override { mDeferred.Resolve(mAnswer(Env())); }
-            void OnError(const Napi::Error& error) override { mDeferred.Reject(error.Value()); }
-
-        private:
-            Napi::Promise::Deferred mDeferred;
-            std::shared_ptr<const db::Config> mConfig;
-            const char* mWhere;
-            std::function<void(db::Connection&)> mWork;
-            std::function<Napi::Value(Napi::Env)> mAnswer;
-        };
-
         constexpr const char* WHERE = "NativeDatabase";
         // host, user, password, database: MariaDB's own limits are lower
         constexpr size_t MAX_TEXT_LENGTH = 255;
+
+        // The arenas reads live in: 256 B for the small ones, 1 KiB for a full user, up to 4 KiB.
+        // One pool per JavaScript thread (worker_threads have their own), without a lock.
+        constexpr uint32_t READ_GRADES[] = {256, 1024, 2048, 4096};
+        // reads waiting for libuv's 4 threads and for their answer; a rush takes more and gives back
+        constexpr uint32_t READ_SPARE_PER_GRADE = 6;
+        thread_local db::ArenaPool tReadArenas(READ_GRADES, sizeof(READ_GRADES) / sizeof(READ_GRADES[0]), READ_SPARE_PER_GRADE, false);
+
+        // in front of a read: the arena it lives in, nullptr where it came from the host
+        constexpr size_t READ_HEADER = DatabaseRead::ARENA_HEADER;
+        static_assert(READ_HEADER == sizeof(arnm*), "the header holds the arena's address");
+        static_assert(alignof(std::max_align_t) >= READ_HEADER, "the read behind the header stays aligned");
+    }
+
+    void* DatabaseRead::operator new(size_t size)
+    {
+        arnm* arena = tReadArenas.alloc(static_cast<uint32_t>(READ_HEADER + size));
+        uint8_t* block = nullptr;
+        if (arena) {
+            if (arnm_alloc(&block, static_cast<uint32_t>(READ_HEADER + size), arena) != ARNM_SUCCESS) {
+                tReadArenas.free(arena);
+                throw std::bad_alloc();
+            }
+        } else {
+            // past the largest grade
+            block = static_cast<uint8_t*>(::operator new(READ_HEADER + size));
+        }
+        std::memcpy(block, &arena, READ_HEADER);
+        return block + READ_HEADER;
+    }
+
+    void DatabaseRead::operator delete(void* memory)
+    {
+        uint8_t* block = static_cast<uint8_t*>(memory) - READ_HEADER;
+        arnm* arena = nullptr;
+        std::memcpy(&arena, block, READ_HEADER);
+        if (arena) {
+            tReadArenas.free(arena);
+        } else {
+            ::operator delete(block);
+        }
     }
 
     Napi::Object NativeDatabase::Init(Napi::Env env, Napi::Object exports)
@@ -111,34 +126,66 @@ namespace gradido {
         return Unwrap(value.As<Napi::Object>());
     }
 
-    Napi::Value NativeDatabase::read(Napi::Env env, const char* where, std::function<void(db::Connection&)> work, std::function<Napi::Value(Napi::Env)> answer)
+    DatabaseRead::DatabaseRead(Napi::Env env, NativeDatabase& database, const char* where)
+        : Napi::AsyncWorker(env), mDeferred(Napi::Promise::Deferred::New(env)), mConfig(database.mConfig), mWhere(where)
     {
+    }
+
+    Napi::Promise DatabaseRead::start()
+    {
+        Napi::Promise promise = mDeferred.Promise();
         if (!mConfig) {
-            auto deferred = Napi::Promise::Deferred::New(env);
-            deferred.Reject(Napi::Error::New(env, std::string("[") + where + "] the NativeDatabase is closed").Value());
-            return deferred.Promise();
+            mDeferred.Reject(Napi::Error::New(Env(), std::string("[") + mWhere + "] the NativeDatabase is closed").Value());
+            // never queued, so nothing else deletes it
+            delete this;
+            return promise;
         }
-        auto* worker = new ReadWorker(env, mConfig, where, std::move(work), std::move(answer));
-        Napi::Promise promise = worker->promise();
-        worker->Queue();
+        Queue();
         return promise;
     }
 
-    Napi::Value NativeDatabase::ServerVersion(const Napi::CallbackInfo& info)
+    void DatabaseRead::Execute()
     {
-        static const db::Statement VERSION("SELECT VERSION()");
-        auto version = std::make_shared<std::string>();
-        return read(info.Env(), "NativeDatabase.serverVersion",
-            [version](db::Connection& connection) {
+        try {
+            db::withConnection(mConfig, *this);
+        } catch (const std::exception& e) {
+            SetError(std::string("[") + mWhere + "] " + e.what());
+        }
+    }
+
+    void DatabaseRead::OnOK() { mDeferred.Resolve(answer(Env())); }
+    void DatabaseRead::OnError(const Napi::Error& error) { mDeferred.Reject(error.Value()); }
+
+    namespace {
+        class ServerVersionRead : public DatabaseRead {
+        public:
+            ServerVersionRead(Napi::Env env, NativeDatabase& database)
+                : DatabaseRead(env, database, "NativeDatabase.serverVersion")
+            {
+            }
+
+        private:
+            void read(db::Connection& connection) override
+            {
+                static const db::Statement VERSION("SELECT VERSION()");
                 connection.execute(VERSION, nullptr);
                 db::Row row;
                 if (!connection.next(row)) {
                     throw db::Error("SELECT VERSION() answered no row");
                 }
-                version->assign(static_cast<const char*>(row[0].as.str.data), row[0].as.str.len);
+                mVersion.assign(static_cast<const char*>(row[0].as.str.data), row[0].as.str.len);
                 connection.finish();
-            },
-            [version](Napi::Env env) { return Napi::String::New(env, *version); });
+            }
+
+            Napi::Value answer(Napi::Env env) override { return Napi::String::New(env, mVersion); }
+
+            std::string mVersion;
+        };
+    }
+
+    Napi::Value NativeDatabase::ServerVersion(const Napi::CallbackInfo& info)
+    {
+        return (new ServerVersionRead(info.Env(), *this))->start();
     }
 
     // The worker threads' connections are dropped at their next call for another database, or by

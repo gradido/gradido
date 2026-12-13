@@ -205,7 +205,7 @@ namespace gradido::db {
         }
     }
 
-    void withConnection(const std::shared_ptr<const Config>& config, const std::function<void(Connection&)>& work)
+    void withConnection(const std::shared_ptr<const Config>& config, Work& work)
     {
         // closed when the thread ends; libuv's threads live as long as the process
         thread_local Connection connection;
@@ -218,7 +218,7 @@ namespace gradido::db {
             connection.open(config);
         }
         try {
-            work(connection);
+            work.run(connection);
             return;
         } catch (...) {
             connection.close();
@@ -228,7 +228,7 @@ namespace gradido::db {
         }
         connection.open(config);
         try {
-            work(connection);
+            work.run(connection);
         } catch (...) {
             connection.close();
             throw;
