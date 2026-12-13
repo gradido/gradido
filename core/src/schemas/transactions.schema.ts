@@ -3,8 +3,8 @@ import {
   decaySchema,
   GradidoUnit,
   integerSchema,
-  memoSchema,
   nonNegativeIntegerSchema,
+  storedMemoSchema,
   uuidv4Schema,
 } from 'shared'
 import * as v from 'valibot'
@@ -24,7 +24,7 @@ export const dbTransactionsSchema = v.object({
   balanceDate: dateSchema,
   decayStart: v.nullable(dateSchema),
   decayCalculationType: v.optional(nonNegativeIntegerSchema, 0),
-  memo: memoSchema,
+  memo: storedMemoSchema,
   creationDate: v.nullable(dateSchema),
   userId: nonNegativeIntegerSchema,
   userCommunityUuid: v.nullable(uuidv4Schema),

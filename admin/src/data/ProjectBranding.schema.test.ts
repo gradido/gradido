@@ -23,9 +23,15 @@ describe('fieldCheck', () => {
   })
 
   it('tells first what the alias may contain', () => {
-    expect(fieldCheck('alias', 'A').message).toBe(
+    expect(fieldCheck('alias', 'a!').message).toBe(
       'Alias can only contain lowercase letters, numbers, hyphens, and underscores.',
     )
+  })
+
+  // shared's projectAliasSchema gives the name out in lower case
+  it('takes an alias in upper case, and saves it in lower case', () => {
+    expect(fieldCheck('alias', 'Garden').valid).toBe(true)
+    expect(v.parse(projectBrandingFormSchema, { ...form, alias: 'Garden' }).alias).toBe('garden')
   })
 
   // the wallet's router reads `?project=true` as a boolean

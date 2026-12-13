@@ -38,5 +38,7 @@ export function member(gradidoID: string) {
     userLocation: null,
     hideAmountGDD: false,
     hideAmountGDT: false,
+    // given by `login` only, where the device keeps the member signed in
+    liteToken: null,
   }
 }

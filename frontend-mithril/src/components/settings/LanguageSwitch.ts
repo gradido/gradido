@@ -3,12 +3,8 @@
 import m from 'mithril'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { icon } from '@/components/ui/icon'
-import { toastError, toastSuccess } from '@/components/ui/Toasts'
-import { updateUserInfosSchema } from '@/data/Account.schema'
 import { session } from '@/data/Session'
-import { updateLanguage } from '@/graphql/account'
-import { request } from '@/graphql/client'
-import { LANGUAGES, type Language, locale, setLocale, t } from '@/i18n'
+import { LANGUAGES, type Language, locale, setLocale } from '@/i18n'
 import caretDown from '~icons/bi/caret-down-fill'
 import check from '~icons/bi/check'
 import globe from '~icons/bi/globe2'
@@ -32,21 +28,7 @@ export class LanguageSwitch implements m.ClassComponent<{ class?: string }> {
     if (language === shown) {
       return
     }
-    const signedIn = session.isLoggedIn()
-    const kept = session.state
-    session.set({
-      ...kept,
-      language,
-      preLoginLanguage: signedIn ? kept.preLoginLanguage : language,
-    })
-    if (signedIn) {
-      const saved = await request(updateLanguage, { locale: language }, updateUserInfosSchema)
-      if (saved.success) {
-        toastSuccess(t('settings.language.success'))
-      } else {
-        toastError(t('settings.language.error'))
-      }
-    }
+    await session.updateLanguage(language)
   }
 
   view({ attrs }: m.Vnode<{ class?: string }>) {

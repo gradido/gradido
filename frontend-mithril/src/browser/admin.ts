@@ -1,5 +1,5 @@
 import CONFIG from '@frontend/config'
-import { session } from '@/data/Session'
+import { SessionStateType, session } from '@/data/Session'
 import { adminLastRoute } from '@/store/AdminLastRoute'
 
 /** Whether the admin interface is on this origin: the two apps then share the token in localStorage. */
@@ -59,8 +59,8 @@ export function isMapWindowOfAdmin() {
  */
 export function toAdmin() {
   const back = adminLastRoute.get()
-  const token = session.token
-  if (!session.isLoggedIn() || !token) {
+  const token = session.validToken()
+  if (session.getSessionStateType() !== SessionStateType.Full || !token) {
     throw new Error(`called to admin without correct session`)
   }
 
@@ -73,6 +73,6 @@ export function toAdmin() {
   if (isAdminShareOrigin) {
     location.assign(address)
   } else {
-    session.revoke(address)
+    session.revoke(token, address)
   }
 }

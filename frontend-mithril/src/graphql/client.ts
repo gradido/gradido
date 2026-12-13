@@ -32,26 +32,25 @@ const REVOKED = '403.13 - Client certificate revoked'
  * does not fit -- is returned. A mistake of the caller throws: a variable `document` does not
  * declare.
  *
- * `renewSession: false`: a question the member did not ask (the chat's beat, a panel). The renewed
- * token is not taken, or a tab left open would never be signed out. `background`: no redraw.
+ * `background`: no redraw.
  * `anonymous`: asked as nobody, whatever token lies on the device (the sign-in, a new account, a
  * forgotten password): with another member's token the server would judge the answer by their role.
  * `signingOut`: the sign-out's own question. A revoked certificate does not end the session here:
  * the sign-out ends it, and goes where it was told to (Session.logout).
- * `hourOver`: the server has ended the hour already while this device still counted it; the
- * question goes again, with the device's long-lived sign-in (below). Only the client sets it.
+ * `token`: the token to ask with in place of `session.validToken()`, which names only a token of
+ * the member signed in here: the kept token whose member the server is to name
+ * (Session.signInWithKeptToken).
  */
 export async function request<const TSchema extends v.GenericSchema>(
   document: DocumentNode,
   variables: Record<string, unknown>,
   schema: TSchema,
   {
-    renewSession = true,
     background = false,
     anonymous = false,
     signingOut = false,
-    hourOver = false,
-  } = {},
+    token: askWith,
+  }: { background?: boolean; anonymous?: boolean; signingOut?: boolean; token?: string } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
   const declared = document.definitions.flatMap((definition) =>
     definition.kind === 'OperationDefinition'
@@ -63,8 +62,8 @@ export async function request<const TSchema extends v.GenericSchema>(
     throw new Error(`the document declares no variable ${unknown.join(', ')}`)
   }
   // who asks: the session the answer belongs to
-  const asking = session.holder()
-  const bearer = anonymous ? undefined : hourOver ? session.liteToken() : session.validToken()
+  const askingMemberId = session.getMember({ untilExpiry: true })?.gradidoID
+  const bearer = anonymous ? undefined : (askWith ?? session.validToken())
   let answer: v.InferOutput<typeof answerSchema>
   let token: string | null
   try {
@@ -76,8 +75,6 @@ export async function request<const TSchema extends v.GenericSchema>(
       headers: {
         Authorization: bearer ? `Bearer ${bearer}` : '',
         clientTimezoneOffset: String(new Date().getTimezoneOffset()),
-        // a question the member did not cause is no use of the long-lived sign-in either
-        ...(renewSession ? {} : { 'renew-session': 'false' }),
       },
       // with `extract` m.request leaves the status to us: GraphQL errors come with any of them
       extract: (xhr) => ({
@@ -89,57 +86,32 @@ export async function request<const TSchema extends v.GenericSchema>(
     // no answer, none that is JSON, or JSON that is no GraphQL answer
     return { success: false, error: new Error(String(error)) }
   }
+  if (signingOut) {
+    return { success: true, value: null }
+  }
   // The documents no longer fit the server's schema, in a tab open across a deploy:
   // AppOutdatedBar offers the reload.
   if (answer.errors?.some(({ extensions }) => extensions?.code === 'GRAPHQL_VALIDATION_FAILED')) {
     appOutdated.value = true
     // a question asked in the background draws nothing by itself
     m.redraw()
+    return { success: false, error: new Error(`graphql validation failed, new version?`) }
   }
-  // The hour ran out at the server while this device still counted it: a question sent in its last
-  // seconds that arrived after them. Where the device keeps the member signed in, nobody is signed
-  // out: the question goes again with the long-lived sign-in -- once, that one is not the hour.
-  const lite = hourOver || anonymous ? undefined : session.liteToken()
-  if (answer.errors?.[0]?.message === REVOKED && asking.sameToken() && lite && bearer !== lite) {
-    return request(document, variables, schema, {
-      renewSession,
-      background,
-      anonymous,
-      signingOut,
-      hourOver: true,
-    })
+  const currentMemberId = session.getMember({ untilExpiry: true })?.gradidoID
+  if (askingMemberId !== currentMemberId) {
+    // the member changed in between: this answer is not for them
+    return { success: false, error: new Error('logged in user changed or logged out') }
   }
-  if (answer.errors?.[0]?.message === REVOKED && !signingOut && asking.sameToken()) {
+
+  // a token renewed meanwhile, in another tab, is not the one revoked
+  if (answer.errors?.[0]?.message === REVOKED && bearer && session.isKeptToken(bearer)) {
     // logout loads the page anew, at the sign-in: said there
     toastErrorAfterReload(t('error.session-expired'))
-    session.revoke()
+    session.revoke(bearer)
   } else if (token) {
-    if (asking.memberId ? renewSession && asking.sameMember() : asking.sameToken()) {
-      // Only while the member who asked is still the one signed in: an answer that arrives after
-      // the session ended would otherwise keep its token for the next one. Asked by nobody (a
-      // sign-in, /authenticate): only while the token it was asked with is still the one kept,
-      // else it would take the place of somebody another tab signed in meanwhile.
-      const resultTokenUpdate = session.updateToken(token)
-      if (!resultTokenUpdate) {
-        // The server sends a token the wallet cannot read: the two no longer fit. A session that
-        // runs ends at the sign-in, which says so; a sign-in fails, and its page says so. Not a
-        // session renewed since this was asked: a token the wallet reads has come meanwhile.
-        if (asking.memberId && asking.sameToken()) {
-          toastErrorAfterReload(t('error.session-renewal-failed'))
-          // not `logout`: its question to the server would come back with a token as unreadable,
-          // and end the session once more
-          session.revoke()
-        }
-        return {
-          success: false,
-          error: new Error('the server sent a token the wallet cannot read'),
-        }
-      }
-    } else if (!asking.sameMember()) {
-      // user has changed in between, so this answear isn't for him
-      return { success: false, error: new Error('logged in user changed or logged out') }
-    }
+    session.updateToken(token, askingMemberId)
   }
+
   if (answer.errors) {
     return {
       success: false,
@@ -153,5 +125,6 @@ export async function request<const TSchema extends v.GenericSchema>(
       error: new Error(`the answer does not fit:\n${v.summarize(parsed.issues)}`),
     }
   }
+  // await new Promise(r => setTimeout(r, 2000))
   return { success: true, value: parsed.output }
 }

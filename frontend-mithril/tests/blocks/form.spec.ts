@@ -64,9 +64,11 @@ test('sends by Enter what its schema gives out, once, and is locked until the an
 
   // the amount as a number: read through the form's schema
   await expect(page.getByTestId('sent')).toHaveText('[{"memo":"Danke!","amount":1.5}]')
-  await expect(send).toBeDisabled()
+  // while it sends, a screen reader hears the wait (the page runs in German, playwright.config.ts)
+  const sending = page.getByRole('button', { name: 'Wird geladen …' })
+  await expect(sending).toBeDisabled()
   // counted, not seen: the page of the blocks loads no styles, and without them it has no size
-  await expect(send.locator('.spinner-border')).toHaveCount(1)
+  await expect(sending.locator('.spinner-border')).toHaveCount(1)
 
   await page.getByLabel('Amount').press('Enter')
   await expect(page.getByTestId('sent')).toHaveText('[{"memo":"Danke!","amount":1.5}]')

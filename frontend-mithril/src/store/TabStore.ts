@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { ownPathSchema } from '@/data/Path.schema'
+import { ownPathSchema } from '@/schema/Path'
 
 /** What `TabStore.set` did. */
 export enum TabStoreResult {

@@ -1,10 +1,10 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import { MailLinkAction } from '@/components/layout/auth/MailLinkAction'
-import { confirmEmailChangeSchema, revokeEmailChangeSchema } from '@/data/Account.schema'
 import { confirmEmailChange, revokeEmailChange } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
+import { confirmEmailChangeSchema, revokeEmailChangeSchema } from '@/schema/Account'
 
 export type EmailChangeAttrs = {
   changeCode: string

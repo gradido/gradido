@@ -142,6 +142,7 @@ import { encryptPassword, fakeVerifyPassword, verifyPassword } from '@/password/
 import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { durationInMinutesFromDates, getTimeDurationObject, printTimeDuration } from '@/util/time'
+import { startLiteSession } from './LiteSessionResolver'
 import { acceptAvatarRenditions } from './util/acceptAvatarRenditions'
 import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlayground'
 import { resolveCommunityUuid } from './util/communities'
@@ -248,7 +249,7 @@ export class UserResolver {
   @Authorized([RIGHTS.LOGIN])
   @Mutation(() => User)
   async login(
-    @Args() { email, password, project }: UnsecureLoginArgs,
+    @Args() { email, password, project, keepSignedIn }: UnsecureLoginArgs,
     @Ctx() context: Context,
   ): Promise<User> {
     const logger = createLogger('login')
@@ -280,7 +281,7 @@ export class UserResolver {
     if (dbUser.deletedAt) {
       await fakeVerifyPassword()
       logger.warn('login failed, user was deleted')
-      // answear the same for preventing CWE-203
+      // the same answer as for an unknown address, against CWE-203
       throw new Error('No user with this credentials')
     }
 
@@ -358,7 +359,7 @@ export class UserResolver {
     // this line is what lets their guards recognise the owner.
     context.user = legacyUser
 
-    const user = new User(dbUser)
+    const user = new User(dbUser, keepSignedIn ? await startLiteSession(context) : undefined)
 
     context.setHeaders.push({
       key: 'token',

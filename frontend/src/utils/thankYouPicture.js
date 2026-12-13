@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { hasFormOfLinkCode, THANK_YOU_GREETING_PICTURE_PATH } from 'shared/browser'
 import CONFIG from '@/config'
 import {
   CHAT_IMAGE_AREA,
@@ -166,9 +167,9 @@ export const openThankYouRenditions = async ({ small, large }, { open = openChat
  * @returns {string | null}
  */
 export const thankYouPictureAddress = (code) => {
-  if (typeof code !== 'string' || !/^[0-9a-f]{24}$/i.test(code)) return null
+  if (!hasFormOfLinkCode(code)) return null
   const server = new URL(CONFIG.GRAPHQL_URI, window.location.href)
-  return new URL(`/api/thank-you-greeting-picture/${code}`, server).href
+  return new URL(`${THANK_YOU_GREETING_PICTURE_PATH}/${code}`, server).href
 }
 
 /**

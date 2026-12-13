@@ -1,7 +1,7 @@
 import { getLogger } from 'log4js'
 import type { AuthContext, JwtVerifyError } from 'shared-native'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../const'
-import { DomainError, Result } from '../errorTypes'
+import { AuthError, AuthErrorType, DomainError, Result } from '../errorTypes'
 import { JwtPayloadSubject } from './jwt.schema'
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.jwt.verifyTokens`)
@@ -47,12 +47,14 @@ export class AuthenticationFailed extends DomainError {
 export function verifyUserToken(
   jwtToken: string,
   authContext: AuthContext,
-): Result<JwtPayloadSubject, AuthenticationFailed> {
+): Result<JwtPayloadSubject, AuthError> {
   const result = authContext.verifyUserToken(jwtToken)
   // the native side checked the subject: a lowercase uuid v4 or 'dlt-connector'
-  return result.success
-    ? { success: true, value: result.value as JwtPayloadSubject }
-    : refused(result.error)
+  if (result.success) {
+    return { success: true, value: result.value as JwtPayloadSubject }
+  } else {
+    return refused(result.error)
+  }
 }
 
 /**
@@ -65,7 +67,7 @@ export function verifyUserToken(
 export function renewUserToken(
   jwtToken: string,
   authContext: AuthContext,
-): Result<{ subject: JwtPayloadSubject; token: string }, AuthenticationFailed> {
+): Result<{ subject: JwtPayloadSubject; token: string }, AuthError> {
   const result = authContext.renewUserToken(jwtToken)
   if (!result.success) {
     return refused(result.error)
@@ -82,13 +84,14 @@ export function renewUserToken(
 // as debug
 function refused(reason: JwtVerifyError): {
   success: false
-  error: AuthenticationFailed
+  error: AuthError
 } {
   const error = new AuthenticationFailed(reason.message, reason.name)
   if (error.type === 'EXPIRED_JWT_TOKEN') {
     logger.debug(`expired login token: ${error.message}`)
+    return { success: false, error: new AuthError(AuthErrorType.TimedOut) }
   } else {
     logger.warn(`error verify login token: ${error.type}: ${error.message}`)
   }
-  return { success: false, error }
+  return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
 }
