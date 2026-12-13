@@ -11,6 +11,8 @@
 
 #include <poll.h>
 
+#include "arnm/hash.h"
+
 namespace gradido::db {
 
     namespace {
@@ -188,6 +190,9 @@ namespace gradido::db {
 
     bool Connection::next(Row& row)
     {
+        // Trilogy sets is_unsigned for an unsigned column and never clears it: a signed column
+        // would keep what the row held before, or the stack's garbage
+        std::memset(row, 0, sizeof(trilogy_binary_value_t) * mStatements[mCurrent].column_count);
         const int rc = trilogy_stmt_read_full_row(&mConn, &mStatements[mCurrent], mColumns, row);
         if (rc == TRILOGY_EOF) {
             return false;
@@ -403,18 +408,16 @@ namespace gradido::db {
     void read(const trilogy_binary_value_t& value, Point& out)
     {
         notNull(value);
-        // ST_AsBinary's WKB of a POINT: byte order, type, x, y. Little endian, as MariaDB writes it
-        // and as the hosts we build for read it
-        const char* wkb = static_cast<const char*>(value.as.str.data);
-        uint32_t type = 0;
-        if (value.as.str.len == 21) {
-            std::memcpy(&type, wkb + 1, 4);
-        }
-        if (value.as.str.len != 21 || wkb[0] != 1 || type != 1) {
+        // ST_AsBinary's WKB of a POINT: byte order, type, x, y. MariaDB writes it little endian
+        // (byte order 1), read as such on any host
+        const uint8_t* wkb = static_cast<const uint8_t*>(value.as.str.data);
+        if (value.as.str.len != 21 || wkb[0] != 1 || wkb[1] != 1 || wkb[2] != 0 || wkb[3] != 0 || wkb[4] != 0) {
             throw Error("geometry: the database answered with something other than a point");
         }
-        std::memcpy(&out.x, wkb + 5, 8);
-        std::memcpy(&out.y, wkb + 13, 8);
+        const uint64_t x = arnm_hash_load_le64(wkb + 5);
+        const uint64_t y = arnm_hash_load_le64(wkb + 13);
+        std::memcpy(&out.x, &x, 8);
+        std::memcpy(&out.y, &y, 8);
     }
 
     void read(const trilogy_binary_value_t& value, Uuid& out)
