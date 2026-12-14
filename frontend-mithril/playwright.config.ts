@@ -62,6 +62,10 @@ const BLOCKS = 'blocks/*.spec.ts'
 // each runs on every engine and in every language the wallet has.
 const BROWSERS = 'browsers/*.spec.ts'
 const ENGINES = { chromium: 'Desktop Chrome', firefox: 'Desktop Firefox', webkit: 'Desktop Safari' }
+// Text in grey shades only, for the wallets' pictures: Chromium smooths it in colour where it
+// lies on an opaque layer, and the two wallets' windows lie on different layers, so the same text
+// came out different in a CI runner's pictures. Chromium's flag: the four wallet projects only.
+const GREY_TEXT = { launchOptions: { args: ['--disable-lcd-text'] } }
 
 export default defineConfig({
   testDir: './tests',
@@ -93,10 +97,22 @@ export default defineConfig({
       testMatch: BROWSERS,
     })),
     ...[
-    { name: 'old', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${OLD_PORT}/` } },
-    { name: 'old-phone', use: { ...devices['Pixel 7'], baseURL: `http://localhost:${OLD_PORT}/` } },
-    { name: 'new', use: { ...devices['Desktop Chrome'], baseURL: `http://localhost:${NEW_PORT}/` } },
-    { name: 'new-phone', use: { ...devices['Pixel 7'], baseURL: `http://localhost:${NEW_PORT}/` } },
+    {
+      name: 'old',
+      use: { ...devices['Desktop Chrome'], ...GREY_TEXT, baseURL: `http://localhost:${OLD_PORT}/` },
+    },
+    {
+      name: 'old-phone',
+      use: { ...devices['Pixel 7'], ...GREY_TEXT, baseURL: `http://localhost:${OLD_PORT}/` },
+    },
+    {
+      name: 'new',
+      use: { ...devices['Desktop Chrome'], ...GREY_TEXT, baseURL: `http://localhost:${NEW_PORT}/` },
+    },
+    {
+      name: 'new-phone',
+      use: { ...devices['Pixel 7'], ...GREY_TEXT, baseURL: `http://localhost:${NEW_PORT}/` },
+    },
   ].map((project) =>
     project.name.startsWith('new')
       ? {

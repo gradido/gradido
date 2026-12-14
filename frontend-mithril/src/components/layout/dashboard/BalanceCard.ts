@@ -19,6 +19,11 @@ export type BalanceCardAttrs<T> = {
   active: boolean
   badgeShow: boolean
   resource: Resource<T>
+  /**
+   * The page of the account, where the card leads there. Inside the card: the same card on a
+   * page where it leads nowhere stays the same, and does not ask for its balance anew.
+   */
+  href?: string
 }
 
 const iconBaseClass = 'me-3 gradido-global-border-color-accent eye-icon'
@@ -72,12 +77,11 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
   }
 
   view({ attrs, children }: m.CVnode<BalanceCardAttrs<T>>) {
-    const { currency, active, resource } = attrs
+    const { currency, active, resource, href } = attrs
     const variant = balanceCardVariants[currency]
     const hidden = session.state.member?.[variant.hideField] === true
 
-    return m(
-      variant.wrapperClass,
+    const card = [
       m('.text-center', this.#viewBadge(attrs)),
       m(
         '.wallet-amount.bg-white.app-box-shadow.gradido-border-radius.gradido-global-border-current.p-4',
@@ -119,6 +123,7 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
           ),
         ),
       ),
-    )
+    ]
+    return m(variant.wrapperClass, href ? m(m.route.Link, { href }, card) : card)
   }
 }
