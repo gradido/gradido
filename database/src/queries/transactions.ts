@@ -17,7 +17,7 @@ import {
 import { unionAll } from 'drizzle-orm/mysql-core'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { ContactOrigin, GradidoUnit, isAliasEraName, Order, Result, VoidResult } from 'shared'
-import { FindOptionsWhere, In, IsNull } from 'typeorm'
+import { In } from 'typeorm'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
 import { TransactionTypeId } from '../enum'
@@ -203,10 +203,10 @@ export async function dbRemoveTransaction(
 const COUNTERPARTY_TYPES = [TransactionTypeId.SEND, TransactionTypeId.RECEIVE]
 
 /**
- * Who a booking list is narrowed to: ONE other member, in the two forms a booking can carry
- * them. They are the same two forms `dbSelectContactsByUserId` groups the contact list by,
- * with the same type restriction, so the number in the contact window and the list its link
- * opens are counted by one rule.
+ * Who a booking list is narrowed to: ONE other member, by their pair. Every booking with a
+ * counterparty carries the pair, whether it also points at a `users` row or not (migrations
+ * 0066 and 0080 filled it on the old rows; checked on production: no row with
+ * `linked_user_id` lacks it), so the pair alone finds all of them.
  *
  * ⚠️ One rule, spelled twice for now: the contact list is Drizzle, the paged list below is
  * still TypeORM (AGENTS.md step 1, moved and not yet translated). They share the type
@@ -214,105 +214,49 @@ const COUNTERPARTY_TYPES = [TransactionTypeId.SEND, TransactionTypeId.RECEIVE]
  * `dbSelectTransactionsByUserId` -- is where the two spellings become one predicate.
  */
 export interface BookingCounterparty {
-  /**
-   * The `users` row carrying the pair, or null when there is none. A member of this
-   * community always has one; a member of another community only where the federation
-   * stored one. Resolved by the caller through `dbFindUserIdByUuids` -- a users query,
-   * which belongs in queries/user.ts, not here.
-   */
-  localUserId: number | null
   gradidoId: string
   communityUuid: string
 }
 
 /**
- * The `where` of one member's booking list, narrowed to one counterparty where one is given.
+ * Whether one grouped contact IS the counterparty asked about -- by the pair, the same rule
+ * `dbSelectTransactionsByUserId` selects bookings by, in the grouped domain.
  *
- * ⛔ `userId` stands in EVERY branch. An array is OR to TypeORM, so a branch without it
- * selects other members' bookings with that counterparty -- a leak that looks perfectly
- * right to whoever tries the filter on their own account. Every branch is therefore built
- * from one `own` object, and transactions.test.ts measures the property from the other
- * side: bob, narrowed to somebody only bibi booked with, sees nothing.
+ * ⛔ The two rules must stay one rule. The contact window states a number ("51 bookings") and the
+ * link under that number opens the booking list narrowed by `dbSelectTransactionsByUserId`. A
+ * contact matched here by a rule the booking filter does not share would put a count over a list of
+ * a different length, and nothing on either screen would say which was wrong.
  *
- * No branch for a counterparty without a `users` row that would match by id: it is simply
- * left out, which is the closed answer. (`In([])` would also close, `{ linkedUserId:
- * undefined }` would silently open -- TypeORM reads an undefined property as no condition.)
- */
-export const bookingsWhere = (
-  userId: number,
-  counterparty?: BookingCounterparty,
-): FindOptionsWhere<DbTransaction> | FindOptionsWhere<DbTransaction>[] => {
-  if (!counterparty) {
-    return { userId }
-  }
-  // Every branch starts from this, and this is the one place the ⛔ above is enforced.
-  const own = { userId, typeId: In(COUNTERPARTY_TYPES) }
-  const where: FindOptionsWhere<DbTransaction>[] = [
-    // Booked with a member of another community who has no row here: the pair sits on the
-    // booking itself.
-    {
-      ...own,
-      linkedUserId: IsNull(),
-      linkedUserGradidoID: counterparty.gradidoId,
-      linkedUserCommunityUuid: counterparty.communityUuid,
-    },
-  ]
-  if (counterparty.localUserId !== null) {
-    // Booked with a member who has a `users` row: the booking points at it by id. The id
-    // decides rather than the pair, because an old booking may carry no pair at all -- the
-    // reason the contact list groups these by `linked_user_id` too.
-    where.push({ ...own, linkedUserId: counterparty.localUserId })
-  }
-  return where
-}
-
-/**
- * Whether one grouped contact IS the counterparty asked about -- the same two branches
- * `bookingsWhere` selects bookings by, in the grouped domain, and deliberately next to it.
+ * ⚠️ A contact off the referral trace alone matches here too, and answers with a count of 0
+ * over an empty booking list -- which is the two rules agreeing, not drifting. What must not
+ * happen is a LINK to that empty list, and the window does not draw one where the count is 0
+ * (ContactWindow.vue).
  *
- * ⛔ The two rules must stay one rule. The contact window states a number ("51 bookings")
- * and the link under that number opens the booking list narrowed by `bookingsWhere`. A
- * contact matched here by a rule the booking filter does not share would put a count over
- * a list of a different length, and nothing on either screen would say which was wrong.
- *
- * A local contact is matched by the `users` row, never by the pair: the grouping keys
- * those rows by `linked_user_id` for the reason `bookingsWhere` gives -- an old booking may
- * carry no pair at all. Where the asked-about pair resolved to no row (`localUserId` null),
- * no local contact can match, which is the closed answer and the same one the where clause
- * gives by leaving its id branch out.
- *
- * ⚠️ A contact off the referral trace alone matches here too, through its `users` row, and
- * answers with a count of 0 over an empty booking list -- which is the two rules agreeing,
- * not drifting. What must not happen is a LINK to that empty list, and the window does not
- * draw one where the count is 0 (ContactWindow.vue).
- *
- * The pair branch compares without regard to case: a uuid in capitals is the same uuid. A
- * chat row keeps the spelling of its conversation member where this server has no `users`
- * row for the person, and a gradido id typed in capitals passes the uuid check the chat
- * files by -- so the same person can arrive here spelled two ways (coderabbit on #3965).
+ * Compared without regard to case: a uuid in capitals is the same uuid. A chat row keeps the
+ * spelling of its conversation member where this server has no `users` row for the person,
+ * and a gradido id typed in capitals passes the uuid check the chat files by -- so the same
+ * person can arrive here spelled two ways (coderabbit on #3965).
  */
 const isContactCounterparty = (row: ContactRow, counterparty: BookingCounterparty): boolean =>
-  row.linkedUserId !== null
-    ? row.linkedUserId === counterparty.localUserId
-    : row.gradidoId.toLowerCase() === counterparty.gradidoId.toLowerCase() &&
-      row.communityUuid?.toLowerCase() === counterparty.communityUuid.toLowerCase()
+  row.gradidoId.toLowerCase() === counterparty.gradidoId.toLowerCase() &&
+  row.communityUuid?.toLowerCase() === counterparty.communityUuid.toLowerCase()
 
 /**
  * The four bundles can describe the SAME person more than once -- joined back into one
  * contact, which carries whatever each of them knew.
  *
- * A member of another community whose `users` row the federation stored at some point has
- * bookings of BOTH shapes: the older ones carry no `linked_user_id` and are grouped by the
- * pair, the newer ones carry it (settlePendingReceiveTransaction writes it) and are grouped
- * by the row. `bookingsWhere` unites both branches, so their booking list has always been
- * one list -- but the grouping handed back two contacts, each holding a part of the figures.
+ * A member of another community whose `users` row the federation stored at some point has bookings
+ * of BOTH shapes: the older ones carry no `linked_user_id` and are grouped by the pair, the newer
+ * ones carry it (settlePendingReceiveTransaction writes it) and are grouped by the row.
+ * `dbSelectTransactionsByUserId` finds both shapes by the pair, so their booking list has always
+ * been one list -- but the grouping handed back two contacts, each holding a part of the figures.
  *
- * ⛔ Merged for the WHOLE list, not only where it is narrowed. "Everyone this member has
- * exchanged Gradido with, each once" is what this function promises, and the contact window
- * states these figures directly over a link into the list `bookingsWhere` selects: a merge
- * on one screen and not the other would have the two disagree about one person, which is
- * worse than either answer alone. The duplication predates the narrowing; the narrowing is
- * what made it state a wrong NUMBER instead of an extra row. (coderabbit, PR #3842.)
+ * ⛔ Merged for the WHOLE list, not only where it is narrowed. "Everyone this member has exchanged
+ * Gradido with, each once" is what this function promises, and the contact window states these
+ * figures directly over a link into the list `dbSelectTransactionsByUserId` selects: a merge on one
+ * screen and not the other would have the two disagree about one person, which is worse than either
+ * answer alone. The duplication predates the narrowing; the narrowing is what made it state a wrong
+ * NUMBER instead of an extra row. (coderabbit, PR #3842.)
  *
  * ⚠️ Rows without a community uuid are left alone -- there is nothing to match them against,
  * a pair is the only key both shapes carry. None should exist: a local row takes the uuid
@@ -372,7 +316,7 @@ const mergeSamePerson = (rows: ContactRow[]): ContactRow[] => {
     // carries an origin has to decide it properly (the chat bundle carries none); today the
     // case needs a write that no code path makes.
     seen.origin = seen.origin ?? row.origin
-    // Exactly what `bookingsWhere` would count over both branches together.
+    // Exactly what `dbSelectTransactionsByUserId` counts for this person.
     if (row.firstAt < seen.firstAt) {
       seen.firstAt = row.firstAt
     }
@@ -419,7 +363,14 @@ export const dbSelectTransactionsByUserId = async (
   counterparty?: BookingCounterparty,
 ): Promise<[DbTransaction[], number]> => {
   return DbTransaction.findAndCount({
-    where: bookingsWhere(userId, counterparty),
+    where: counterparty
+      ? {
+          userId,
+          typeId: In(COUNTERPARTY_TYPES),
+          linkedUserGradidoID: counterparty.gradidoId,
+          linkedUserCommunityUuid: counterparty.communityUuid,
+        }
+      : { userId },
     order: { balanceDate: order, id: order },
     relations: ['previousTransaction'],
     skip: offset,
@@ -703,12 +654,11 @@ const aliasOrNull = (stored: unknown): string | null => {
  * caller who could leave it out would get a list without the people they only wrote to,
  * shorter than the window over it and with nothing on either screen to say so.
  *
- * ★ Two groupings, one list. A member of this community is grouped by `linked_user_id`
- * (old rows may lack the uuid pair; grouping by the pair would split one person into
- * two contacts), a member of another community by the pair. The two are joined in
- * memory, which is also where search and paging happen: the whole grouped set is a few
- * hundred small rows for the busiest account (713 counterparties measured), and doing it
- * here keeps the two branches out of a UNION with GROUP BY on each side.
+ * ★ Two groupings, one list. A member of this community is grouped by `linked_user_id` (joined to
+ * `users` for the CURRENT alias, picture and deletion mark), a member of another community by the
+ * pair. The two are joined in memory, which is also where search and paging happen: the whole
+ * grouped set is a few hundred small rows for the busiest account (713 counterparties measured),
+ * and doing it here keeps the two branches out of a UNION with GROUP BY on each side.
  *
  * `search` matches the alias, case-insensitively, anywhere in it -- the guarded alias, so a
  * foreign contact whose stored name is not alias-shaped matches nothing (see ContactRow).
@@ -808,16 +758,13 @@ export async function dbSelectContactsByUserId(
    * it, with nothing on either screen to say which was right.
    *
    * Narrowed where the caller asked about one member, which is what the window does on
-   * every tap on a name: a referral row always carries a `users` id and
-   * `isContactCounterparty` matches it by that id alone, so the database returns exactly
-   * what the filter below would have left. A pair that resolved to no row can match no
-   * referral row at all, so there is nothing to ask for.
+   * every tap on a name: by the pair, the rule `isContactCounterparty` holds, so the
+   * database returns exactly what the filter below would have left.
    */
-  const referralsPromise: Promise<ReferralContact[]> = counterparty
-    ? counterparty.localUserId === null
-      ? Promise.resolve([])
-      : dbSelectReferralContactsByUserId(userId, counterparty.localUserId)
-    : dbSelectReferralContactsByUserId(userId)
+  const referralsPromise: Promise<ReferralContact[]> = dbSelectReferralContactsByUserId(
+    userId,
+    counterparty,
+  )
 
   // ⛔ One wave, not four. The four bundles share nothing -- they are only concatenated
   // below -- and this function sits on the path the wallet takes for every contact list,
