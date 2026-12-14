@@ -86,6 +86,35 @@ test.describe('the name the system built', () => {
     await expect(nameWindow(page)).toBeVisible()
   })
 
+  test('is saved with Enter once it is free, and only then', async ({ page, graphql }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet saves by the button only')
+    await enterWallet(
+      page,
+      graphql,
+      'overview',
+      {
+        ...ASKS_FOR_THE_NAME,
+        checkUsername: ({ username }: { username: string }) => username !== 'taken',
+        updateUserInfos: true,
+      },
+      named,
+    )
+    await nameWindow(page).getByTestId('alias-first-other').click()
+    const field = nameWindow(page).getByTestId('alias-first-input')
+    await field.fill('taken')
+    await expect(nameWindow(page).getByTestId('alias-first-taken')).toBeVisible()
+    await field.press('Enter')
+    await field.fill('bibiblocksberg')
+    await expect(nameWindow(page).getByTestId('alias-first-free')).toBeVisible()
+    await field.press('Enter')
+    await field.press('Enter').catch(() => undefined)
+    await expect(nameWindow(page)).toBeHidden()
+    // the taken name went nowhere, and the free one once
+    expect(graphql.sentFor('updateUserInfos').map((sent) => sent.variables)).toEqual([
+      expect.objectContaining({ alias: 'bibiblocksberg' }),
+    ])
+  })
+
   test('is replaced by one that is free, and the window goes', async ({ page, graphql }, info) => {
     await enterWallet(
       page,

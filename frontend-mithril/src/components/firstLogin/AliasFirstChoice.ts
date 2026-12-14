@@ -23,6 +23,8 @@ const STATUS = {
 
 // how long typing rests before the server is asked whether the name is free
 const CHECK_AFTER_MS = 300
+// the field's form: the save button in the window's footer belongs to it, so Enter clicks it
+const FORM_ID = 'alias-first-form'
 
 // the rules of a name, the reserved words among them: what breaks one is not asked after
 const fitsAlias = (typed: string) => v.is(aliasSchema, typed)
@@ -146,6 +148,8 @@ export class AliasFirstChoice implements m.ClassComponent {
                 BusyButton,
                 {
                   class: 'btn-gradido',
+                  type: 'submit',
+                  form: FORM_ID,
                   disabled: !canSave,
                   'data-test': 'alias-first-save',
                   onclick: () => this.#save(typed),
@@ -178,21 +182,30 @@ export class AliasFirstChoice implements m.ClassComponent {
             ],
       },
       this.#choosing
-        ? m('.px-2.pt-3', { class: classes.aliasFirstChoice }, [
-            m('p.h5.mb-3.text-center', t('settings.username.first-choose-title')),
-            m('label.form-label', { for: 'alias-first-input' }, t('form.username')),
-            m('input.form-control', {
-              id: 'alias-first-input',
-              class: fieldState,
-              value: typed,
-              oninput: (event: InputEvent & { target: HTMLInputElement }) =>
-                this.#type(event.target.value),
-              'data-test': 'alias-first-input',
-            }),
-            m('.alias-first-status.small.mt-2', this.#status(typed, current)),
-            m('.alias-address.mt-3', this.#address(typed)),
-            m('.small.text-muted.mt-1', t('settings.username.first-rules')),
-          ])
+        ? m(
+            'form.px-2.pt-3',
+            {
+              id: FORM_ID,
+              class: classes.aliasFirstChoice,
+              // Enter clicks the save button, which saves, and only while it is not locked
+              onsubmit: (event: SubmitEvent) => event.preventDefault(),
+            },
+            [
+              m('p.h5.mb-3.text-center', t('settings.username.first-choose-title')),
+              m('label.form-label', { for: 'alias-first-input' }, t('form.username')),
+              m('input.form-control', {
+                id: 'alias-first-input',
+                class: fieldState,
+                value: typed,
+                oninput: (event: InputEvent & { target: HTMLInputElement }) =>
+                  this.#type(event.target.value),
+                'data-test': 'alias-first-input',
+              }),
+              m('.alias-first-status.small.mt-2', this.#status(typed, current)),
+              m('.alias-address.mt-3', this.#address(typed)),
+              m('.small.text-muted.mt-1', t('settings.username.first-rules')),
+            ],
+          )
         : m('.text-center.px-2.pt-3', { class: classes.aliasFirstChoice }, [
             m('p.h5.mb-3', t('settings.username.first-title')),
             m('p.mb-0', t('settings.username.first-intro')),

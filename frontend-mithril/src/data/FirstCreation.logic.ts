@@ -1,9 +1,11 @@
 // AI-GENERATED — not an architecture reference
 
 /**
- * The beginnings of a sentence the window offers, by category. The keys are the server's as
- * well: it puts the beginning in front of the member's words itself (backend
- * FirstCreation.logic.ts), so no client can invent one.
+ * The beginnings of a sentence the window offers, by category. The keys are the server's catalog
+ * as well (backend `FIRST_CREATION_CATALOG_KEYS`), which refuses one it does not know. The window
+ * puts the beginning into the box and sends the whole sentence, beginning included; the floor of
+ * the member's own words (`FIRST_CREATION_MIN_WORDS`) is the window's alone, the server only
+ * checks the memo's length.
  */
 export const FIRST_CREATION_CATEGORIES = [
   {

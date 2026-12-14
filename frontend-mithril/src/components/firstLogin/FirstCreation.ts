@@ -253,25 +253,29 @@ export class FirstCreation implements m.ClassComponent {
   async #submit() {
     this.#failed = false
     this.#sending = true
-    const answer = await request(
-      submitFirstCreation,
-      { entries: this.#draft.payload },
-      submitFirstCreationSchema,
-    )
-    if (answer.success) {
-      this.#answer = answer.value.submitFirstCreation
-      this.#remember(this.#answer)
-    } else {
-      // the answer may be lost and the creation filed all the same
-      await firstCreation.ensureLoaded(0)
-      this.#takeResource()
-      const state = firstCreation.error ? undefined : this.#status?.state
-      this.#failed = !isSettled(state) && state !== FirstCreationStatus.SUBMITTED
+    // whatever throws on the way: the window is not left locked in its waiting screen
+    try {
+      const answer = await request(
+        submitFirstCreation,
+        { entries: this.#draft.payload },
+        submitFirstCreationSchema,
+      )
+      if (answer.success) {
+        this.#answer = answer.value.submitFirstCreation
+        this.#remember(this.#answer)
+      } else {
+        // the answer may be lost and the creation filed all the same
+        await firstCreation.ensureLoaded(0)
+        this.#takeResource()
+        const state = firstCreation.error ? undefined : this.#status?.state
+        this.#failed = !isSettled(state) && state !== FirstCreationStatus.SUBMITTED
+      }
+      if (!this.#failed) {
+        keptDraft.set(null)
+      }
+    } finally {
+      this.#sending = false
     }
-    if (!this.#failed) {
-      keptDraft.set(null)
-    }
-    this.#sending = false
     if (this.#status?.state === FirstCreationStatus.DONE) {
       // the hundred in the box: the balance as it is now, shown once it came
       await balance.ensureLoaded(0)
