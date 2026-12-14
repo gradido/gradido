@@ -59,6 +59,20 @@ export const sameElementPicture = async (
   // measured once fonts and images are there: a late one moves what stands under it
   await loaded(page)
   await element.scrollIntoViewIfNeeded()
+  // a window still sliding in: the old wallet's picture would take the end of the slide in the
+  // place measured at its start
+  let measured: string | undefined
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await element.boundingBox())
+        const still = now === measured
+        measured = now
+        return still
+      },
+      { intervals: [100] },
+    )
+    .toBe(true)
   // The window's part where the element stands, not the element's own picture: on a phone a
   // row reaches past the edge of the window (its gutter), and Chromium then takes the
   // element's picture from the top of the page.

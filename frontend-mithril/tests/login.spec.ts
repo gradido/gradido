@@ -131,10 +131,11 @@ test('signs in as nobody, whatever token of a session before lies on the device'
   page,
   graphql,
 }) => {
-  // Bob's session, run out: with it the server would judge the answer by Bob's role
+  // Bob's session, run out: with it the server would judge the answer by Bob's role. Received
+  // long ago: the wallet counts its second of life from `at`, which ran out before the test
   const left = tokenOf(BOB, { iat: 1, exp: 2 })
   await page.addInitScript((token) => {
-    localStorage.setItem('auth-token', JSON.stringify({ token, at: Date.now() }))
+    localStorage.setItem('auth-token', JSON.stringify({ token, at: 0 }))
   }, left)
   await page.goto('login')
   const sent = page.waitForRequest((request) => request.postData()?.includes('login(') ?? false)
