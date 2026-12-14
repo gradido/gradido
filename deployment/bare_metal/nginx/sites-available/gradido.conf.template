@@ -240,6 +240,41 @@ server {
         access_log $GRADIDO_LOG_PATH/nginx-access.admin.log gradido_log;
         error_log $GRADIDO_LOG_PATH/nginx-error.admin.log warn;
     }
+
+    # Mithril wallet, for testing next to the old one until the switch (built with base /mithril/)
+    location = /mithril {
+        return 301 /mithril/$is_args$args;
+    }
+    location /mithril/ {
+        limit_req zone=frontend burst=150 nodelay;
+        limit_conn addr 60;
+        alias $PROJECT_ROOT/frontend-mithril/build/;
+        index index.html;
+
+        # caching rules for assets
+        # static assets
+        location ~* \.(?:woff2?|ttf|otf|eot|jpg|jpeg|png|gif|svg|webp|ico)$ {
+            # keep assets for a week
+            add_header Cache-Control "public, max-age=604800";
+            try_files $uri =404;
+        }
+        # hashed assets
+        location ~* \.(?:js|css|json)$ {
+            add_header Cache-Control "public, max-age=31536000, immutable";
+            try_files $uri =404;
+        }
+
+        # the wallet's own index.html: a plain /index.html would be the old wallet's
+        try_files $uri $uri/ /mithril/index.html;
+
+        # don't cache index.html
+        add_header Cache-Control "no-cache, no-store, must-revalidate";
+        add_header Pragma "no-cache";
+        add_header Expires 0;
+
+        access_log $GRADIDO_LOG_PATH/nginx-access.frontend-mithril.log gradido_log;
+        error_log $GRADIDO_LOG_PATH/nginx-error.frontend-mithril.log warn;
+    }
     
 
     # TODO this could be a performance optimization

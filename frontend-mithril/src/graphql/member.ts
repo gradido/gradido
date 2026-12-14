@@ -24,6 +24,9 @@ const member = gql`
     avatarVisibleToMembers
     creationAllowed
     firstCreationStatus
+    aliasSettled
+    eventMatchingArrival
+    firstCreationEligible
     transfersInChat
     gmsAllowed
     gmsPublishLocation

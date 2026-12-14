@@ -1,10 +1,11 @@
 // AI-GENERATED — not an architecture reference
+
 import m from 'mithril'
 import { MailLinkAction } from '@/components/layout/auth/MailLinkAction'
 import { confirmEmail } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
-import { confirmEmailSchema } from '@/schema/Account'
+import { booleanAnswer } from '@/schema/Answer'
 
 // what `confirmEmail` (UserResolver) says of a link that is of no use any more
 const LINK_REFUSALS = ['Could not confirm with this code', 'Email was sent more than']
@@ -21,7 +22,7 @@ export class ConfirmEmail implements m.ClassComponent<ConfirmEmailAttrs> {
       title: t('assistedRegistration.confirm.title'),
       text: t('assistedRegistration.confirm.text'),
       button: t('assistedRegistration.confirm.button'),
-      act: () => request(confirmEmail, { code: confirmationCode }, confirmEmailSchema),
+      act: () => request(confirmEmail, { code: confirmationCode }, booleanAnswer('confirmEmail')),
       done: t('assistedRegistration.confirm.done'),
       refused: (message) =>
         LINK_REFUSALS.some((refusal) => message.includes(refusal))

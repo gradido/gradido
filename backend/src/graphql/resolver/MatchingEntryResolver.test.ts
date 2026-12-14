@@ -29,6 +29,7 @@ import {
   eventMatchingArrival,
   listMatchingEntries,
   listMatchingEntriesKeyed,
+  verifyLoginFirstLoginWindows,
 } from '@/seeds/graphql/queries'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { bobBaumeister } from '@/seeds/users/bob-baumeister'
@@ -639,6 +640,19 @@ describe('MatchingEntryResolver', () => {
       const res = await asked()
       expect(res.errors).toBeUndefined()
       expect(res.data.eventMatchingArrival).toBe(SENTENCE)
+    })
+
+    it('names it with the sign-in as well', async () => {
+      const uuid = await seedEntry({ matchingType: 'interest', summary: SENTENCE })
+      expect(
+        ((await query({ query: verifyLoginFirstLoginWindows })) as any).data.verifyLogin
+          .eventMatchingArrival,
+      ).toBeNull()
+      await dbMarkEventMatchingArrival(bibi.id, uuid)
+
+      const res: any = await query({ query: verifyLoginFirstLoginWindows })
+      expect(res.errors).toBeUndefined()
+      expect(res.data.verifyLogin.eventMatchingArrival).toBe(SENTENCE)
     })
 
     // Read off the entry, never kept beside it.

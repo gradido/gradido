@@ -68,7 +68,9 @@ throws away answers arriving after a sign-out, and its own `forget…`. None use
 **The first-login windows are one rule.** `useFirstLoginWindow.js` is an order of six names and
 three sets of flags (`wanted`, `undecided`, `held`); the first name that is not held and wanted
 wins, and an undecided one blocks those after it. Twelve lines of logic under 190 lines of
-reasons. It ports as it is, as `FirstLoginWindow.logic.ts` and a store of the three sets.
+reasons. In the Mithril wallet it is less: whether a window is due comes with the sign-in, so
+nothing is undecided, and `FirstLoginWindows` draws the first due one, an if/else chain. What
+the member closed without an answer is kept in the session (`closedFirstLoginWindows`).
 
 **Signing out is a list.** `useWalletStore.logout` calls twenty `forget…` and `clear…`
 functions, one per module that keeps state. Every new module has to be added to it.

@@ -38,10 +38,42 @@ describe('session.login', () => {
   })
 
   it('keeps the member, and takes the language of the account', async () => {
-    session.set({ member: null, language: 'en', preLoginLanguage: null })
+    session.set({
+      member: null,
+      language: 'en',
+      preLoginLanguage: null,
+      firstLoginClosed: null,
+      mapInvitationShown: false,
+    })
     await session.login(member(BIBI))
     expect(session.state.member?.gradidoID).toBe(BIBI)
     expect(session.state.language).toBe('de')
+  })
+
+  it('opens the windows of the first logins again that were closed before it', async () => {
+    session.closeFirstLoginWindow('alias')
+    expect(session.state.firstLoginClosed?.windows).toEqual(['alias'])
+    await session.login(member(BIBI))
+    expect(session.state.firstLoginClosed).toBeNull()
+  })
+
+  it('keeps the closed windows closed for the day, and opens them the next', () => {
+    session.closeFirstLoginWindow('alias')
+    session.closeFirstLoginWindow('alias')
+    expect(session.closedFirstLoginWindows).toEqual(['alias'])
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toDateString()
+    session.set({ ...session.state, firstLoginClosed: { on: yesterday, windows: ['alias'] } })
+    expect(session.closedFirstLoginWindows).toEqual([])
+    // a window closed today starts the day anew, without yesterday's
+    session.closeFirstLoginWindow('firstCreation')
+    expect(session.closedFirstLoginWindows).toEqual(['firstCreation'])
+  })
+
+  it('lets the first creation come again after an invitation onto the map before it', async () => {
+    session.setMapInvitationShown()
+    expect(session.state.mapInvitationShown).toBe(true)
+    await session.login(member(BIBI))
+    expect(session.state.mapInvitationShown).toBe(false)
   })
 
   it('keeps a language chosen before it, once', async () => {

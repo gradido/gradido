@@ -21,10 +21,10 @@ import {
   varchar,
 } from 'drizzle-orm/mysql-core'
 import { createSelectSchema } from 'drizzle-orm/valibot'
+import { FirstCreationStatus } from 'shared'
 import * as v from 'valibot'
 import { AccountState } from '../enum/AccountState'
 import { AliasOrigin } from '../enum/AliasOrigin'
-import { FirstCreationStatus } from '../enum/FirstCreationStatus'
 import { customBinary, customGeometry, customGradidoUnit, customMediumBlob } from './customTypes'
 
 // The tables an empty database is built with (migration/createFromSchema.ts), so this file

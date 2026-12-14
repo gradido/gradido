@@ -24,6 +24,7 @@ import {
   ContactOrigin,
   Email,
   emailSchema,
+  FirstCreationStatus,
   GradidoUnit,
   PasswordEncryptionType,
   Result,
@@ -38,7 +39,6 @@ import * as v from 'valibot'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { DbFullUser, DbLoginUser, DbUser } from '../data'
 import { AccountState, EventType } from '../enum'
-import { FirstCreationStatus } from '../enum/FirstCreationStatus'
 import {
   DBDuplicateEntryError,
   DBInsertFailed,

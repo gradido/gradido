@@ -1,10 +1,12 @@
 // AI-GENERATED — not an architecture reference
+
 import m from 'mithril'
 import { MailLinkAction } from '@/components/layout/auth/MailLinkAction'
 import { confirmEmailChange, revokeEmailChange } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
-import { confirmEmailChangeSchema, revokeEmailChangeSchema } from '@/schema/Account'
+import { confirmEmailChangeSchema } from '@/schema/Account'
+import { booleanAnswer } from '@/schema/Answer'
 
 export type EmailChangeAttrs = {
   changeCode: string
@@ -34,7 +36,7 @@ export class EmailChange implements m.ClassComponent<EmailChangeAttrs> {
           }),
       act: () =>
         revoking
-          ? request(revokeEmailChange, { vetoCode: changeCode }, revokeEmailChangeSchema)
+          ? request(revokeEmailChange, { vetoCode: changeCode }, booleanAnswer('revokeEmailChange'))
           : request(confirmEmailChange, { code: changeCode }, confirmEmailChangeSchema),
       refused: (message) =>
         message.includes('Invalid or expired code')

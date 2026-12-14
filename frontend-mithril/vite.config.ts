@@ -65,6 +65,9 @@ export default defineConfig(({ command }) => {
   ])
 
   return {
+    // Built for /mithril, next to the old wallet on the same host until the switch
+    // (deployment/bare_metal/nginx); the specs build for the root with --base /.
+    base: command === 'build' ? '/mithril/' : '/',
     // favicon, fonts, manifest and pictures: the old wallet's, served from where they lie
     publicDir: path.join(frontend, 'public'),
     server: {

@@ -45,6 +45,9 @@ test('signs out from the menu of the settings too', async ({ page, graphql }, in
 
 test('explains beside the page what its tab is for', async ({ page, graphql }, info) => {
   test.skip(info.project.name.endsWith('-phone'), 'the column stands beside the page on the desk')
+  // five pages loaded and pictured: on the old wallet's dev server, under a full runner, longer
+  // than one test's time
+  test.slow()
   await enterWallet(page, graphql, 'overview', LISTS)
   for (const tab of [
     'contributions/contribute',

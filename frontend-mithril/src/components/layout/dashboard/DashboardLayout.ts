@@ -1,7 +1,8 @@
 import './DashboardLayout.css'
 import m from 'mithril'
 import { isPhone } from '@/browser/viewport'
-import { session } from '@/data/Session'
+import { FirstLoginWindows } from '@/components/firstLogin/FirstLoginWindows'
+import { SessionStateType, session } from '@/data/Session'
 import { App } from '../App'
 import { AboveContentRow } from './AboveContentRow'
 import { Breadcrumb } from './Breadcrumb'
@@ -156,7 +157,16 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
             { class: bare === 'phone' ? 'd-none d-lg-block' : '' },
             m('.col', m(ContentFooter)),
           ),
+          // with a lite token the full one's end falls back to the lite session: nothing to count down
           !session.authTokenLite ? m(SessionLogoutTimeout) : undefined,
+          // The questions behind them are a full session's to ask, also one that keeps a lite
+          // token ("stay signed in"). None stands over the settings and the support, the ways out
+          // of the address's window, which cannot be closed.
+          session.getSessionStateType() === SessionStateType.Full &&
+            section !== 'settings' &&
+            section !== 'support'
+            ? m(FirstLoginWindows)
+            : undefined,
         ),
       ),
     )

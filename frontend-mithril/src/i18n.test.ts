@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { afterEach, describe, expect, it } from 'bun:test'
-import { d, LANGUAGES, locale, n, setLocale, t } from './i18n'
+import { d, LANGUAGES, locale, n, setLocale, t, tSlots } from './i18n'
 
 afterEach(async () => {
   await setLocale('en')
@@ -95,6 +95,18 @@ describe('t', () => {
     expect(t('chatGroup.memberCount', {}, 21)).toBe('21 участник')
     expect(t('chatGroup.memberCount', {}, 3)).toBe('3 участника')
     expect(t('chatGroup.memberCount', {}, 11)).toBe('11 участников')
+  })
+})
+
+describe('tSlots', () => {
+  it('fills a slot with markup, between the words around it', async () => {
+    await setLocale('de')
+    const link = { tag: 'a' }
+    expect(tSlots('firstCreation.whyMore', { link })).toEqual([
+      'Genauere Informationen findest Du ',
+      link,
+      '.',
+    ])
   })
 })
 

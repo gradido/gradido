@@ -10,7 +10,7 @@ import { FORGOT_PASSWORD_LINK } from '@/data/const'
 import { setPassword } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
-import { setPasswordSchema } from '@/schema/Account'
+import { booleanAnswer } from '@/schema/Answer'
 import type { AuthWayAttrs } from '@/schema/AuthWayAttrs'
 import { newPasswordSchema } from '@/schema/Form'
 
@@ -51,7 +51,7 @@ export class ResetPassword implements m.ClassComponent<ResetPasswordAttrs> {
             const answer = await request(
               setPassword,
               { code: attrs.optin, password: newPassword },
-              setPasswordSchema,
+              booleanAnswer('setPassword'),
             )
             if (answer.success) {
               const toLogin = authWay('/login', attrs)

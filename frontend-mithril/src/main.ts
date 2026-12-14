@@ -1,4 +1,5 @@
 // ⛔ First: nothing that reads localStorage may load before it.
+import { BASE_PATH } from '@/browser/basePath'
 import './browser/requireStorage'
 // The global styles, in the old wallet's order (../frontend/src/main.js): copies of its own, held
 // to its picture by the specs (tests/fixtures/picture.ts).
@@ -32,6 +33,6 @@ setLocale(session.state.language ?? navigator.language).then(() => {
   m.mount(document.body.appendChild(document.createElement('div')), Toasts)
   // above the pages, which own #app
   m.mount(document.body.insertBefore(document.createElement('div'), root), AppOutdatedBar)
-  m.route.prefix = ''
+  m.route.prefix = BASE_PATH
   m.route(root, '/', routes)
 })

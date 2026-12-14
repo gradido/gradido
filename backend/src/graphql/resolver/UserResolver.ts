@@ -77,7 +77,6 @@ import {
   dbUserUpdatePassword,
   drizzleDb,
   EventType,
-  FirstCreationStatus,
   findUserByIdentifier,
   getHomeCommunityDrizzle,
   UserLoggingView,
@@ -87,6 +86,7 @@ import random from 'random-bigint'
 import {
   ALIAS_QUOTA_PER_WINDOW,
   ALIAS_QUOTA_WINDOW_MS,
+  FirstCreationStatus,
   isUsableLocation,
   languageSchema,
   MEMBER_AVATARS_MAX_REFS,
@@ -136,6 +136,7 @@ import {
   USER_AVATARS_ACCEPTED_MAX_PER_REQUEST,
 } from '@/data/MemberAvatars.logic'
 import { PublishNameLogic } from '@/data/PublishName.logic'
+import { isEligible } from '@/interactions/firstCreation/FirstCreation.context'
 import { createUserSchema } from '@/interactions/registerUser'
 import { registerUser } from '@/interactions/registerUser/registerUser.context'
 import { encryptPassword, fakeVerifyPassword, verifyPassword } from '@/password/PasswordEncryptor'
@@ -155,6 +156,7 @@ import { makeEventMatchingEntry } from './util/makeEventMatchingEntry'
 import { maySeeRealName } from './util/maySeeRealName'
 import { describeModeratorCreationGroups } from './util/moderatorCreationGroupScope'
 import { deleteUserRole, setUserRole } from './util/modifyUserRole'
+import { readEventMatchingArrival } from './util/readEventMatchingArrival'
 import { sendUsersToGms } from './util/sendUserToGms'
 import { syncHumhub } from './util/syncHumhub'
 import {
@@ -202,6 +204,24 @@ const relayMemberAvatars = async <T>(
     return null
   }
   return answer.value
+}
+
+/**
+ * Whether the member's current name is one of their own, not one the system built. Compared
+ * without regard to case, because the column is utf8mb4_unicode_ci and so is every lookup that
+ * writes it. A member who only changes the capitalisation of their own name keeps the very same
+ * row - a `===` here would stop finding it and put them back in front of the first-login window
+ * with no way out: keeping the name reports "already settled" without changing anything, so the
+ * window would return on every sign-in until they spent one of their four picks.
+ */
+const holdsSettledAlias = (
+  owned: { alias: string; origin: Parameters<typeof aliasOriginIsSettled>[0] }[],
+  alias: string | null | undefined,
+) => {
+  const current = alias?.toLowerCase()
+  return owned.some(
+    (row) => row.alias.toLowerCase() === current && aliasOriginIsSettled(row.origin),
+  )
 }
 
 @Resolver(() => User)
@@ -1241,16 +1261,7 @@ export class UserResolver {
     const status = new AliasStatus()
     status.changesLeft = Math.max(0, ALIAS_QUOTA_PER_WINDOW - picked)
     status.ownAliases = owned.map((row) => row.alias)
-    // Compared without regard to case, because the column is utf8mb4_unicode_ci and so
-    // is every lookup that writes it. A member who only changes the capitalisation of
-    // their own name keeps the very same row - a `===` here would stop finding it and
-    // put them back in front of the first-login window with no way out: keeping the
-    // name reports "already settled" without changing anything, so the window would
-    // return on every page mount until they spent one of their four picks.
-    const current = user.alias?.toLowerCase()
-    status.aliasSettled = owned.some(
-      (row) => row.alias.toLowerCase() === current && aliasOriginIsSettled(row.origin),
-    )
+    status.aliasSettled = holdsSettledAlias(owned, user.alias)
     status.nextChangeAt = null
     if (status.changesLeft === 0) {
       // The window rolls, so it is the oldest pick still inside it that frees the next
@@ -1860,6 +1871,47 @@ export class UserResolver {
       return null
     }
     return user.firstCreationStatus ?? null
+  }
+
+  /**
+   * Whether the member holds a name of their own, not one the system built: the first-login
+   * window that offers it is due where not (`aliasStatus` for the whole). Guarded like the ones
+   * above: null for everybody but the member, and somebody has to be asking.
+   */
+  @FieldResolver(() => Boolean, { nullable: true })
+  async aliasSettled(@Root() user: User, @Ctx() context: Context): Promise<boolean | null> {
+    if (!context.user || context.user.id !== user.id) {
+      return null
+    }
+    return holdsSettledAlias(await dbFindAliasesByUser(user.id), user.alias)
+  }
+
+  /**
+   * The words of the event link the member came by, while the invitation onto the map is due
+   * (`readEventMatchingArrival`). Guarded like the ones above.
+   */
+  @FieldResolver(() => String, { nullable: true })
+  async eventMatchingArrival(@Root() user: User, @Ctx() context: Context): Promise<string | null> {
+    if (!context.user || context.user.id !== user.id) {
+      return null
+    }
+    return readEventMatchingArrival(user.id)
+  }
+
+  /**
+   * Whether the window of the first creation opens (`firstCreationStatus { eligible }` for the
+   * whole). Guarded like the ones above; read off the asking member's own row, which the guard
+   * makes the same.
+   */
+  @FieldResolver(() => Boolean, { nullable: true })
+  async firstCreationEligible(
+    @Root() user: User,
+    @Ctx() context: Context,
+  ): Promise<boolean | null> {
+    if (!context.user || context.user.id !== user.id) {
+      return null
+    }
+    return isEligible(context.user)
   }
 
   /**

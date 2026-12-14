@@ -8,7 +8,7 @@ import { session } from '@/data/Session'
 import { updateUserInfos } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
-import { updateUserInfosSchema } from '@/schema/Account'
+import { booleanAnswer } from '@/schema/Answer'
 import eye from '~icons/bi/eye'
 import eyeSlash from '~icons/bi/eye-slash'
 import layers from '~icons/bi/layers'
@@ -19,6 +19,11 @@ export type BalanceCardAttrs<T> = {
   active: boolean
   badgeShow: boolean
   resource: Resource<T>
+  /**
+   * The page of the account, where the card leads there. Inside the card: the same card on a
+   * page where it leads nowhere stays the same, and does not ask for its balance anew.
+   */
+  href?: string
 }
 
 const iconBaseClass = 'me-3 gradido-global-border-color-accent eye-icon'
@@ -50,13 +55,14 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
 
   async #updateHideFieldState(hideField: 'hideAmountGDD' | 'hideAmountGDT', hidden: boolean) {
     // write into local storage, update view that the value is hidden at once and then send request to server
-    const kept = session.state
-    if (kept.member) {
-      session.set({ ...kept, member: { ...kept.member, [hideField]: hidden } })
-    }
+    session.updateMember({ [hideField]: hidden })
     m.redraw()
 
-    const answer = await request(updateUserInfos, { [hideField]: hidden }, updateUserInfosSchema)
+    const answer = await request(
+      updateUserInfos,
+      { [hideField]: hidden },
+      booleanAnswer('updateUserInfos'),
+    )
     if (!answer.success) {
       toastError(answer.error.message)
       return
@@ -75,12 +81,11 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
   }
 
   view({ attrs, children }: m.CVnode<BalanceCardAttrs<T>>) {
-    const { currency, active, resource } = attrs
+    const { currency, active, resource, href } = attrs
     const variant = balanceCardVariants[currency]
     const hidden = session.state.member?.[variant.hideField] === true
 
-    return m(
-      variant.wrapperClass,
+    const card = [
       m('.text-center', this.#viewBadge(attrs)),
       m(
         '.wallet-amount.bg-white.app-box-shadow.gradido-border-radius.gradido-global-border-current.p-4',
@@ -122,6 +127,7 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
           ),
         ),
       ),
-    )
+    ]
+    return m(variant.wrapperClass, href ? m(m.route.Link, { href }, card) : card)
   }
 }

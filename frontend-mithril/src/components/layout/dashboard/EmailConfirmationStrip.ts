@@ -5,7 +5,7 @@ import { session } from '@/data/Session'
 import { resendConfirmationEmail } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { d, t } from '@/i18n'
-import { resendConfirmationEmailSchema } from '@/schema/Account'
+import { booleanAnswer } from '@/schema/Answer'
 import classes from './EmailConfirmationStrip.module.css'
 
 /**
@@ -34,7 +34,11 @@ export class EmailConfirmationStrip implements m.ClassComponent<{ class?: string
 
   async #resend() {
     this.#sending = true
-    const answer = await request(resendConfirmationEmail, {}, resendConfirmationEmailSchema)
+    const answer = await request(
+      resendConfirmationEmail,
+      {},
+      booleanAnswer('resendConfirmationEmail'),
+    )
     this.#sending = false
     if (answer.success) {
       this.#resent = true

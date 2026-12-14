@@ -4,12 +4,13 @@ import m from 'mithril'
 import { isLiteToken, Uuidv4, uuidv4Schema } from 'shared/browser'
 import * as v from 'valibot'
 import { isAdminShareOrigin } from '@/browser/admin'
+import { BASE_PATH } from '@/browser/basePath'
 import { toastError, toastErrorAfterReload, toastSuccess } from '@/components/ui/Toasts'
 import { updateUserInfos } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { logout as logoutDocument, verifyLogin } from '@/graphql/member'
 import { Language, setLocale, t } from '@/i18n'
-import { logoutSchema, updateUserInfosSchema } from '@/schema/Account'
+import { booleanAnswer } from '@/schema/Answer'
 import { BackendMember, Member, memberSchema, verifyLoginSchema } from '@/schema/Member'
 import { ownPathSchema } from '../schema/Path'
 import { DeviceStore, DeviceStoreBasicType } from '../store/DeviceStore'
@@ -40,6 +41,11 @@ const liteTokenSchema = v.fallback(
 )
 export type LiteToken = v.InferOutput<typeof liteTokenSchema>
 
+/** The windows a member can close without an answer: they wait for the next start. */
+export const CLOSABLE_FIRST_LOGIN_WINDOWS = ['alias', 'firstCreation'] as const
+
+export type ClosableFirstLoginWindow = (typeof CLOSABLE_FIRST_LOGIN_WINDOWS)[number]
+
 const sessionStateSchema = v.fallback(
   v.object({
     member: v.fallback(v.nullable(memberSchema), null),
@@ -47,8 +53,26 @@ const sessionStateSchema = v.fallback(
     // A language chosen while nobody was signed in: the next sign-in keeps it, and saves it
     // to the account, instead of taking the account's.
     preLoginLanguage: v.fallback(v.nullable(v.string()), null),
+    // The windows of the first logins the member closed without an answer, and the day: closed
+    // until the next sign-in, at most until the next day. `on` is the day (`Date.toDateString`). Here, not in
+    // the tab: a tab opened next to it is the same sign-in.
+    firstLoginClosed: v.fallback(
+      v.nullable(
+        v.object({ on: v.string(), windows: v.array(v.picklist(CLOSABLE_FIRST_LOGIN_WINDOWS)) }),
+      ),
+      null,
+    ),
+    // The invitation onto the map had the screen since the sign-in: the first creation waits
+    // for the next one.
+    mapInvitationShown: v.fallback(v.boolean(), false),
   }),
-  { member: null, language: null, preLoginLanguage: null },
+  {
+    member: null,
+    language: null,
+    preLoginLanguage: null,
+    firstLoginClosed: null,
+    mapInvitationShown: false,
+  },
 )
 
 export type SessionState = v.InferOutput<typeof sessionStateSchema>
@@ -229,6 +253,39 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     return this.#isTokenMember(validToken, member) ? member : null
   }
 
+  /** Takes what the server now holds of the member signed in, as the answer to a change says it. */
+  updateMember(changes: Partial<Member>) {
+    const kept = this.state
+    if (kept.member) {
+      this.set({ ...kept, member: { ...kept.member, ...changes } })
+    }
+  }
+
+  /**
+   * The windows of the first logins closed until the next start: the next sign-in, or the next
+   * day for a member who stays signed in for weeks.
+   */
+  get closedFirstLoginWindows(): ClosableFirstLoginWindow[] {
+    const closed = this.state.firstLoginClosed
+    return closed?.on === new Date().toDateString() ? closed.windows : []
+  }
+
+  /** A window of the first logins the member closed without an answer: until the next start. */
+  closeFirstLoginWindow(name: ClosableFirstLoginWindow) {
+    const windows = this.closedFirstLoginWindows
+    this.set({
+      ...this.state,
+      firstLoginClosed: {
+        on: new Date().toDateString(),
+        windows: [...new Set([...windows, name])],
+      },
+    })
+  }
+
+  setMapInvitationShown() {
+    this.set({ ...this.state, mapInvitationShown: true })
+  }
+
   /**
    * The token to send a question with: the one kept, while it is valid; after it the device's
    * long-lived one, where it keeps the member signed in.
@@ -284,7 +341,11 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       preLoginLanguage: signedIn ? kept.preLoginLanguage : language,
     })
     if (signedIn) {
-      const saved = await request(updateUserInfos, { locale: language }, updateUserInfosSchema)
+      const saved = await request(
+        updateUserInfos,
+        { locale: language },
+        booleanAnswer('updateUserInfos'),
+      )
       if (saved.success) {
         toastSuccess(t('settings.language.success'))
       } else {
@@ -304,7 +365,14 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     const { preLoginLanguage } = storedMember
     const language = preLoginLanguage ?? member.language
     this.set(
-      v.parse(sessionStateSchema, { ...storedMember, member, language, preLoginLanguage: null }),
+      v.parse(sessionStateSchema, {
+        ...storedMember,
+        member,
+        language,
+        preLoginLanguage: null,
+        firstLoginClosed: null,
+        mapInvitationShown: false,
+      }),
     )
     // before the waits below: a sign-out or another sign-in in another tab meanwhile reloads this
     // one (the subscription in the constructor), and comes after this lite token, not before it
@@ -321,7 +389,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     const shown = await setLocale(language)
     if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
       // not said where it fails: the language shown is the chosen one all the same
-      await request(updateUserInfos, { locale: preLoginLanguage }, updateUserInfosSchema)
+      await request(updateUserInfos, { locale: preLoginLanguage }, booleanAnswer('updateUserInfos'))
     }
   }
 
@@ -426,9 +494,14 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     if (this.validToken()) {
       // a revoked certificate is the sign-out's to end, at `leaveTo`, not the client's
       // the device's long-lived sign-in ends with it, at the server as well
-      await request(logoutDocument, { liteToken: this.authTokenLite?.token }, logoutSchema, {
-        signingOut: true,
-      })
+      await request(
+        logoutDocument,
+        { liteToken: this.authTokenLite?.token },
+        booleanAnswer('logout'),
+        {
+          signingOut: true,
+        },
+      )
     }
     // somebody else signed in meanwhile, in another tab: their session stays (and this tab
     // reloads for it, AuthTokenStore)
@@ -437,11 +510,11 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       this.#authToken.set(null)
       this.#liteToken.set(null)
       this.#memberId = undefined
-      location.assign('/login')
+      location.assign(`${BASE_PATH}/login`)
     }
   }
 
-  revoke(token = session.validToken(), leaveTo = '/login') {
+  revoke(token = session.validToken(), leaveTo = `${BASE_PATH}/login`) {
     this.set(v.parse(sessionStateSchema, { ...this.state, member: null }))
     this.#memberId = undefined
     if (token === this.#authToken.state?.token) {

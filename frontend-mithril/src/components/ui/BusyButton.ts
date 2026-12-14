@@ -11,6 +11,8 @@ export type BusyButtonAttrs = {
   busy?: boolean
   class?: string
   type?: 'button' | 'submit'
+  /** the form it sends where it stands outside it (a window's footer): Enter in the form clicks it */
+  form?: string
   disabled?: boolean
   'aria-label'?: string
   'aria-pressed'?: string

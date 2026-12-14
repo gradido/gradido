@@ -1,6 +1,5 @@
 import m from 'mithril'
 import { BalanceResult, GdtBalanceResult, gdtBalanceResultSchema } from 'shared/browser'
-import { maybePrependLink } from '@/components/ui/viewHelper'
 import { balance, Resource } from '@/data/Resource'
 import { restClient, restRequest } from '@/rest/client'
 import { BalanceCard } from './BalanceCard'
@@ -30,31 +29,20 @@ export class AboveContentRow implements m.ClassComponent<{ section: string }> {
   #viewGdd(active: boolean, badgeShow: boolean, href?: string, cssClasses = '.col-lg-6.col-12') {
     return m(
       cssClasses,
-      maybePrependLink(
-        href,
-        m(
-          BalanceCard<BalanceResult>,
-          { currency: 'GDD', active, badgeShow, resource: balance },
-          m(GDDBalanceValue, { balance }),
-        ),
+      m(
+        BalanceCard<BalanceResult>,
+        { currency: 'GDD', active, badgeShow, resource: balance, href },
+        m(GDDBalanceValue, { balance }),
       ),
     )
   }
   #viewGdt(active: boolean, badgeShow: boolean, href?: string, cssClasses = '.col-lg-6.col-12') {
     return m(
       cssClasses,
-      maybePrependLink(
-        href,
-        m(
-          BalanceCard<GdtBalanceResult>,
-          {
-            currency: 'GDT',
-            active,
-            badgeShow,
-            resource: this.#gdtResource,
-          },
-          m(GDTBalanceValue, { balance: this.#gdtResource }),
-        ),
+      m(
+        BalanceCard<GdtBalanceResult>,
+        { currency: 'GDT', active, badgeShow, resource: this.#gdtResource, href },
+        m(GDTBalanceValue, { balance: this.#gdtResource }),
       ),
     )
   }

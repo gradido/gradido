@@ -1,6 +1,7 @@
 export * from './AuthSigningType'
 export * from './ContactOrigin'
 export * from './DecayCalculationType'
+export * from './FirstCreationStatus'
 export * from './OptInType'
 export * from './Order'
 export * from './PasswordEncryptionType'

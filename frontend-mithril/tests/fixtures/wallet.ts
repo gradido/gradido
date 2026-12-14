@@ -88,6 +88,23 @@ export const WALLET = {
 }
 
 /** Signs `who` in and opens `address` (`overview` where the sign-in leads to). */
+// a field of an answer that is an object, not a function or a Failure
+const fieldOf = (answer: unknown, field: string) =>
+  answer && typeof answer === 'object' && field in answer
+    ? (answer as Record<string, unknown>)[field]
+    : undefined
+
+/**
+ * What the old wallet asks for apart after the sign-in, the Mithril wallet reads off the
+ * sign-in itself: taken from the same answers, so that a spec names each case once.
+ */
+const firstLoginWindowsOf = (answers: Record<string, unknown>) => ({
+  aliasSettled: fieldOf(answers.aliasStatus, 'aliasSettled') !== false,
+  eventMatchingArrival:
+    typeof answers.eventMatchingArrival === 'string' ? answers.eventMatchingArrival : null,
+  firstCreationEligible: fieldOf(answers.firstCreationStatus, 'eligible') === true,
+})
+
 export async function enterWallet(
   page: Page,
   graphql: Graphql,
@@ -95,9 +112,10 @@ export async function enterWallet(
   more: Record<string, unknown> = {},
   who = bibi(),
 ) {
-  graphql.answer({ ...WALLET, ...more })
+  const answers: Record<string, unknown> = { ...WALLET, ...more }
+  graphql.answer(answers)
   await page.goto('login')
-  await signIn(page, graphql, who)
+  await signIn(page, graphql, { ...who, ...firstLoginWindowsOf(answers) })
   await page.waitForURL(/\/overview$/)
   if (address !== 'overview') {
     await page.goto(address)

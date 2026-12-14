@@ -114,6 +114,7 @@ import {
   userAvatar,
   userEmailContact,
   userFindableOnMap,
+  userFirstLoginWindows,
   userLocationQuery,
   userOwnSettings,
   user as userQuery,
@@ -124,6 +125,7 @@ import {
   verifyLoginAvatar,
   verifyLoginEmailContact,
   verifyLoginFindableOnMap,
+  verifyLoginFirstLoginWindows,
   verifyLoginOwnSettings,
   verifyLoginTransfersInChat,
   verifyLoginUserLocation,
@@ -4157,6 +4159,19 @@ describe('UserResolver', () => {
       expect(res.data.user.transfersInChat).toBeNull()
     })
 
+    it('withholds whether the windows of the first logins are due from another member', async () => {
+      const res: any = await query({
+        query: userFirstLoginWindows,
+        variables: { identifier: owner.gradidoID, communityIdentifier: homeCom.communityUuid },
+      })
+      expect(res.data.user).toEqual({
+        gradidoID: owner.gradidoID,
+        aliasSettled: null,
+        eventMatchingArrival: null,
+        firstCreationEligible: null,
+      })
+    })
+
     it('stores the member turning it back on', async () => {
       await mutate({
         mutation: login,
@@ -6414,6 +6429,21 @@ describe('UserResolver', () => {
 
       await expect(query({ query: aliasStatus })).resolves.toMatchObject({
         data: { aliasStatus: { aliasSettled: true, changesLeft: 4 } },
+      })
+    })
+
+    it('says with the sign-in whether the name is settled', async () => {
+      await drizzleDb()
+        .insert(userAliasesTable)
+        .values({ userId: member.id, alias: 'BBB', origin: 'assigned' })
+      await expect(query({ query: verifyLoginFirstLoginWindows })).resolves.toMatchObject({
+        data: { verifyLogin: { aliasSettled: false } },
+      })
+
+      await mutate({ mutation: adoptAlias })
+
+      await expect(query({ query: verifyLoginFirstLoginWindows })).resolves.toMatchObject({
+        data: { verifyLogin: { aliasSettled: true } },
       })
     })
 

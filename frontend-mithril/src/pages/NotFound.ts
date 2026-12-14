@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 // the swing of the drawing's parts, by their ids
+import { BASE_PATH } from '@/browser/basePath'
 import './NotFound.css'
 import m from 'mithril'
 import { t } from '@/i18n'
@@ -40,7 +41,7 @@ export class NotFound implements m.ClassComponent {
             m(
               'a',
               {
-                href: '/overview',
+                href: `${BASE_PATH}/overview`,
                 'aria-label': t('back'),
                 onclick: (event: MouseEvent) => {
                   event.preventDefault()

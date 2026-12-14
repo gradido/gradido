@@ -88,6 +88,16 @@ export function t(key: string, values: Record<string, string | number> = {}, cou
     )
 }
 
+/**
+ * A text with markup in a slot (`{link}`): its parts in their order, each slot filled with what
+ * `slots` names for it, to be drawn with `m()`.
+ */
+export function tSlots<T>(key: string, slots: Record<string, T>): (string | T)[] {
+  return t(key)
+    .split(/\{\s*(\w+)\s*\}/)
+    .map((part, index) => (index % 2 === 1 ? slots[part] : part))
+}
+
 // The same fields in every language; their order Intl takes from the language.
 const DATE_FORMATS = {
   short: { year: 'numeric', month: 'numeric', day: 'numeric' },

@@ -17,12 +17,11 @@ import {
   dbUpdateUserRoleVisibleCreationGroups,
   EventInsert,
   EventType,
-  FirstCreationStatus,
 } from 'database'
 import { GraphQLError } from 'graphql'
 import { getLogger as originalGetLogger } from 'log4js'
 import { Mutex } from 'redis-semaphore'
-import { GradidoUnit } from 'shared'
+import { FirstCreationStatus, GradidoUnit } from 'shared'
 import { AnthropicClient } from '@/apis/anthropic/AnthropicClient'
 import { CONFIG } from '@/config'
 import { composeFirstCreationGreeting } from '@/data/FirstCreation.logic'
@@ -35,7 +34,11 @@ import {
   startFirstCreationTest,
   submitFirstCreation,
 } from '@/seeds/graphql/mutations'
-import { creaSettings, firstCreationStatus } from '@/seeds/graphql/queries'
+import {
+  creaSettings,
+  firstCreationStatus,
+  verifyLoginFirstLoginWindows,
+} from '@/seeds/graphql/queries'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { bobBaumeister } from '@/seeds/users/bob-baumeister'
 import { garrickOllivander } from '@/seeds/users/garrick-ollivander'
@@ -228,6 +231,12 @@ describe('FirstCreationResolver', () => {
       expect(await contributionsOf(bibi)).toHaveLength(0)
     })
 
+    it('says so with the sign-in as well', async () => {
+      await loginAs('bibi@bloxberg.de')
+      const { data } = await query({ query: verifyLoginFirstLoginWindows })
+      expect(data.verifyLogin.firstCreationEligible).toBe(false)
+    })
+
     it('shows the admin no signer', async () => {
       await loginAs('peter@lustig.de')
       const { data } = await query({ query: creaSettings })
@@ -311,6 +320,12 @@ describe('FirstCreationResolver', () => {
       expect(await statusOf(bibi)).toBeNull()
       const again = await query({ query: firstCreationStatus })
       expect(again.data.firstCreationStatus).toMatchObject({ eligible: true, skippedBefore: true })
+    })
+
+    it('says with the sign-in that the window opens', async () => {
+      await loginAs('bibi@bloxberg.de')
+      const { data } = await query({ query: verifyLoginFirstLoginWindows })
+      expect(data.verifyLogin.firstCreationEligible).toBe(true)
     })
 
     it('writes no skip event for a member whose window is not open', async () => {
