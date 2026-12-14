@@ -4,7 +4,6 @@ import {
   BookingCounterparty,
   User as DbUser,
   dbFindForeignUsersByGradidoIds,
-  dbFindUserIdByUuids,
   dbSelectForeignMemberAvatarDates,
   findForeignUserByUuids,
   foreignMemberAvatarDateKey,
@@ -188,21 +187,19 @@ export const fillForeignMemberAvatarDates = async (users: User[]): Promise<void>
 
 /**
  * The member a booking list is narrowed to, from the reference the contact window sends:
- * the pair, and the `users` row carrying it where there is one.
+ * the pair, with the home community filled in where the reference names none.
  *
  * A pair nobody is stored under is not an error -- it is a counterparty with no row and,
  * almost certainly, no bookings: the list comes back empty under its own heading, and that
- * is the true answer. What it can NOT do is widen the list: `bookingsWhere` keeps the
- * caller's own id in every branch, whatever arrives here.
+ * is the true answer. What it can NOT do is widen the list: `dbSelectTransactionsByUserId`
+ * keeps the caller's own id in the condition, whatever arrives here.
  */
 export const bookingCounterparty = async (ref: {
   gradidoID: string
   communityUuid?: string | null
 }): Promise<BookingCounterparty> => {
-  const communityUuid = await resolveCommunityUuid(ref.communityUuid)
   return {
-    localUserId: await dbFindUserIdByUuids(communityUuid, ref.gradidoID),
     gradidoId: ref.gradidoID,
-    communityUuid,
+    communityUuid: await resolveCommunityUuid(ref.communityUuid),
   }
 }
