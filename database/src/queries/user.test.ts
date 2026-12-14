@@ -47,7 +47,6 @@ import {
   dbFindUserByEmail,
   dbFindUserById,
   dbFindUserByIdentifier,
-  dbFindUserIdByUuids,
   dbFindUserIdsWithEveryWord,
   dbFindUserLoginByEmail,
   dbFindUserWithContactByEmail,
@@ -524,30 +523,6 @@ describe('user.queries', () => {
         FirstCreationStatus.SUBMITTED,
       )
       expect(result.success).toBe(false)
-    })
-  })
-
-  describe('dbFindUserIdByUuids', () => {
-    let bibi: DbUser
-    let bob: DbUser
-    let home: string
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-      const community = await createCommunity(false)
-      home = community.communityUuid as string
-      bibi = await userFactory(bibiBloxberg)
-      bob = await userFactory(bobBaumeister)
-      await DbUser.update({ id: bob.id }, { deletedAt: new Date() })
-    })
-
-    it('finds the row by the pair, deleted members included, and nobody by a wrong pair', async () => {
-      expect(await dbFindUserIdByUuids(home, bibi.gradidoID)).toBe(bibi.id)
-      expect(await dbFindUserIdByUuids(home, bob.gradidoID)).toBe(bob.id)
-      expect(
-        await dbFindUserIdByUuids('99999999-9999-9999-9999-999999999999', bibi.gradidoID),
-      ).toBeNull()
-      expect(await dbFindUserIdByUuids(home, '00000000-0000-0000-0000-000000000000')).toBeNull()
     })
   })
 

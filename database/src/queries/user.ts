@@ -250,32 +250,6 @@ export async function dbInsertUser(
   }
 }
 
-/**
- * The id of the `users` row carrying this pair, or null when there is none.
- *
- * For narrowing a booking list to one counterparty (queries/transactions.ts): the pair is
- * what the contact window carries, and `uuid_key` makes it unique in `users` (migration
- * 0073), so this is one row or none -- never a list to unite. No `foreign` condition: the
- * federation stores members of other communities as rows too, and the contact list joins
- * `linked_user_id` without asking. No `deletedAt` condition either: a booking keeps naming
- * a member whose account is gone, so their bookings stay filterable.
- *
- * The exact pair and nothing else. This used to take the home community's uuid as well and
- * let a local row WITHOUT a uuid count for it -- the state migration 0129 could leave
- * behind. Migration 0134 made `users.community_uuid` NOT NULL, so that row cannot exist.
- */
-export async function dbFindUserIdByUuids(
-  communityUuid: string,
-  gradidoID: string,
-): Promise<number | null> {
-  const rows = await drizzleDb()
-    .select({ id: usersTable.id })
-    .from(usersTable)
-    .where(and(eq(usersTable.communityUuid, communityUuid), eq(usersTable.gradidoId, gradidoID)))
-    .limit(1)
-  return rows[0]?.id ?? null
-}
-
 /*
  * Find user by gradido id, assuming that there should be normally no collision between gradido ids from different communities
  * but this function handle this nearly impossible case nevertheless.
@@ -534,8 +508,8 @@ export async function dbHasGuestRegisteredByLink(
 /**
  * The `users` rows carrying these pairs -- id, the pair as the row spells it, alias and
  * deletion mark -- for a list of people known by their pair alone (the chat's conversation
- * members). Deleted members included, and members of other communities the federation
- * stored, for the reasons `dbFindUserIdByUuids` gives; a pair without a row is simply not in
+ * members). Deleted members included (a booking keeps naming a member whose account is
+ * gone), and members of other communities the federation stored; a pair without a row is simply not in
  * the answer. At most one row per pair: `uuid_key` (migration 0073).
  *
  * ⛔ The pairs go in as PARAMETERS, and that is the reason this is a query of its own rather
@@ -1295,17 +1269,16 @@ export type ReferralContact = {
  * ⚠️ A row naming itself as its own referrer is refused by `reachableOnTrace`, which means
  * the overview tile refuses it too -- see there.
  *
- * `onlyMemberId` narrows both looks to ONE member, for the caller that asks about one
- * person rather than a page (the contact window over a booking row). It is not an
- * optimisation bolted on: every row here carries a `users` id, and `isContactCounterparty`
- * matches such a row by that id alone, so asking the database for that member returns
- * exactly what the in-memory filter would have left -- while turning a scan of the trace
- * into a primary-key lookup. Without it an account that has brought thousands of people
+ * `onlyMember` narrows both looks to ONE member, by their pair, for the caller that asks
+ * about one person rather than a page (the contact window over a booking row). It is not an
+ * optimisation bolted on: `isContactCounterparty` matches by the same pair, so asking the
+ * database for that member returns exactly what the in-memory filter would have left --
+ * while turning a scan of the trace into a lookup on `uuid_key`. Without it an account that has brought thousands of people
  * here pulled all of them over the wire to answer about one.
  */
 export async function dbSelectReferralContactsByUserId(
   userId: number,
-  onlyMemberId?: number,
+  onlyMember?: { gradidoId: string; communityUuid: string },
 ): Promise<ReferralContact[]> {
   const db = drizzleDb()
   const referrer = aliasedTable(usersTable, 'referrer')
@@ -1326,7 +1299,11 @@ export async function dbSelectReferralContactsByUserId(
         eq(usersTable.id, userId),
         isNull(usersTable.deletedAt),
         reachableOnTrace(referrer, userId),
-        onlyMemberId === undefined ? undefined : eq(referrer.id, onlyMemberId),
+        onlyMember &&
+          and(
+            eq(referrer.gradidoId, onlyMember.gradidoId),
+            eq(referrer.communityUuid, onlyMember.communityUuid),
+          ),
       ),
     )
     .limit(1)
@@ -1345,7 +1322,11 @@ export async function dbSelectReferralContactsByUserId(
       and(
         eq(usersTable.referrerId, userId),
         confirmedArrival(usersTable, userContactsTable, userId),
-        onlyMemberId === undefined ? undefined : eq(usersTable.id, onlyMemberId),
+        onlyMember &&
+          and(
+            eq(usersTable.gradidoId, onlyMember.gradidoId),
+            eq(usersTable.communityUuid, onlyMember.communityUuid),
+          ),
       ),
     )
 
