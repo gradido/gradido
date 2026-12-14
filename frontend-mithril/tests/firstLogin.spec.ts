@@ -88,6 +88,7 @@ test.describe('the name the system built', () => {
 
   test('is saved with Enter once it is free, and only then', async ({ page, graphql }, info) => {
     test.skip(info.project.name.startsWith('old'), 'the old wallet saves by the button only')
+    let answer: ((value: unknown) => void) | undefined
     await enterWallet(
       page,
       graphql,
@@ -95,7 +96,7 @@ test.describe('the name the system built', () => {
       {
         ...ASKS_FOR_THE_NAME,
         checkUsername: ({ username }: { username: string }) => username !== 'taken',
-        updateUserInfos: true,
+        updateUserInfos: () => new Promise((resolve) => (answer = resolve)),
       },
       named,
     )
@@ -107,7 +108,10 @@ test.describe('the name the system built', () => {
     await field.fill('bibiblocksberg')
     await expect(nameWindow(page).getByTestId('alias-first-free')).toBeVisible()
     await field.press('Enter')
-    await field.press('Enter').catch(() => undefined)
+    // the answer is held back: a second Enter meets the locked button
+    await expect(nameWindow(page).getByTestId('alias-first-save')).toBeDisabled()
+    await field.press('Enter')
+    answer?.(true)
     await expect(nameWindow(page)).toBeHidden()
     // the taken name went nowhere, and the free one once
     expect(graphql.sentFor('updateUserInfos').map((sent) => sent.variables)).toEqual([
