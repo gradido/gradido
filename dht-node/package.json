@@ -1,6 +1,6 @@
 {
   "name": "dht-node",
-  "version": "3.2.3",
+  "version": "3.2.4",
   "description": "Gradido dht-node module",
   "main": "src/index.ts",
   "repository": "https://github.com/gradido/gradido/",
