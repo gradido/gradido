@@ -13,6 +13,8 @@ const PORTED_TO_MITHRIL: string[] = [
   'balance.spec.ts',
   'columns.spec.ts',
   'emailConfirmation.spec.ts',
+  'firstCreation.spec.ts',
+  'firstLogin.spec.ts',
   'login.spec.ts',
   'mailLinks.spec.ts',
   'password.spec.ts',
@@ -117,7 +119,7 @@ export default defineConfig({
     },
     {
       command: [
-        `bunx vite build --outDir ${BUILT} --emptyOutDir`,
+        `bunx vite build --base / --outDir ${BUILT} --emptyOutDir`,
         `bunx vite build tests/blocks --config vite.config.ts --base /blocks/ --outDir ../../${BUILT}/blocks`,
         `bunx vite preview --outDir ${BUILT} --port ${NEW_PORT} --strictPort`,
       ].join(' && '),

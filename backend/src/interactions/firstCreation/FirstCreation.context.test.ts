@@ -19,23 +19,12 @@ class mockMutex {
   tryAcquire = mockTryAcquire
   release = mockRelease
 }
-// The values of the enum the context reads, as the enum spells them.
-const mockFirstCreationStatus = {
-  HAS_CREATED: 'HAS_CREATED',
-  FORCED: 'FORCED',
-  FORCED_UNBOOKED: 'FORCED_UNBOOKED',
-  SUBMITTED: 'SUBMITTED',
-  IN_REVIEW: 'IN_REVIEW',
-  DONE: 'DONE',
-  DONE_UNBOOKED: 'DONE_UNBOOKED',
-}
 const mockDatabase = {
   AppDatabase: { getInstance: () => ({ getRedisClient: () => ({}) }) },
   EventType: {
     FIRST_CREATION_DONE: 'FIRST_CREATION_DONE',
     FIRST_CREATION_SKIP: 'FIRST_CREATION_SKIP',
   },
-  FirstCreationStatus: mockFirstCreationStatus,
   dbFindLatestEventForAffectedUserLegacy: jest.fn(),
   dbFindReferrerAlias: jest.fn(),
   dbGetFirstCreationSignerUserId: jest.fn(),

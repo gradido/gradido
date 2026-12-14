@@ -2,6 +2,7 @@ import CONFIG from '@frontend/config'
 import m from 'mithril'
 import { projectAliasSchema } from 'shared/browser'
 import * as v from 'valibot'
+import { BASE_PATH } from '@/browser/basePath'
 import { AuthLayout } from '@/components/layout/auth/AuthLayout'
 import { DashboardLayout } from '@/components/layout/dashboard/DashboardLayout'
 import { authWay } from '@/data/AuthWayAttrs'
@@ -108,7 +109,7 @@ async function authGuard() {
     }
     // The sign-in goes on to the page asked for, with query and hash. From the address, not
     // Mithril's `requestedPath`: that is decoded, and a space is no part of a path.
-    redirectPath.set(location.pathname + location.search + location.hash)
+    redirectPath.set(location.pathname.slice(BASE_PATH.length) + location.search + location.hash)
     // cleanup and redirect to login
     await session.logout()
     await new Promise(() => {

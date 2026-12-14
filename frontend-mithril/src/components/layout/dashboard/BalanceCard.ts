@@ -50,10 +50,7 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
 
   async #updateHideFieldState(hideField: 'hideAmountGDD' | 'hideAmountGDT', hidden: boolean) {
     // write into local storage, update view that the value is hidden at once and then send request to server
-    const kept = session.state
-    if (kept.member) {
-      session.set({ ...kept, member: { ...kept.member, [hideField]: hidden } })
-    }
+    session.updateMember({ [hideField]: hidden })
     m.redraw()
 
     const answer = await request(updateUserInfos, { [hideField]: hidden }, updateUserInfosSchema)

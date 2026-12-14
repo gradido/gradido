@@ -1,3 +1,4 @@
+import { FirstCreationStatus } from 'shared'
 import {
   BaseEntity,
   Column,
@@ -11,7 +12,6 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm'
 import { AccountState } from '../enum/AccountState'
-import { FirstCreationStatus } from '../enum/FirstCreationStatus'
 import { type Community as CommunityType } from './Community'
 import { type Contribution as ContributionType } from './Contribution'
 import { type ContributionMessage as ContributionMessageType } from './ContributionMessage'

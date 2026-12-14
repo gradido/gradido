@@ -1,6 +1,7 @@
 import './DashboardLayout.css'
 import m from 'mithril'
 import { isPhone } from '@/browser/viewport'
+import { FirstLoginWindows } from '@/components/firstLogin/FirstLoginWindows'
 import { session } from '@/data/Session'
 import { App } from '../App'
 import { AboveContentRow } from './AboveContentRow'
@@ -156,7 +157,10 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
             { class: bare === 'phone' ? 'd-none d-lg-block' : '' },
             m('.col', m(ContentFooter)),
           ),
-          !session.authTokenLite ? m(SessionLogoutTimeout) : undefined,
+          // the questions behind them are not a lite session's to ask
+          !session.authTokenLite
+            ? [m(SessionLogoutTimeout), section !== 'settings' ? m(FirstLoginWindows) : undefined]
+            : undefined,
         ),
       ),
     )

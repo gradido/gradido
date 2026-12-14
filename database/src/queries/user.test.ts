@@ -1,5 +1,6 @@
 import {
   ContactOrigin,
+  FirstCreationStatus,
   GradidoUnit,
   OptInType,
   Order,
@@ -15,7 +16,7 @@ import {
   UserContact as DbUserContact,
 } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
-import { AccountState, EventType, FirstCreationStatus } from '../enum'
+import { AccountState, EventType } from '../enum'
 import { DBDuplicateEntryError, DBNotFoundError } from '../errorTypes'
 import { userContactsTable } from '../schemas'
 import { createCommunity } from '../seeds/community'

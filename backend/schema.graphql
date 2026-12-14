@@ -202,6 +202,9 @@ type User {
   userLocation: Location
   findableOnMap: Boolean
   liteToken: String
+  aliasSettled: Boolean
+  eventMatchingArrival: String
+  firstCreationEligible: Boolean
 }
 
 """

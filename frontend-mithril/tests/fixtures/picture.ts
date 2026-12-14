@@ -54,6 +54,8 @@ export const sameElementPicture = async (
 ) => {
   const file = fileOf(info, name)
   const page = element.page()
+  // a window's round corners show what lies behind it: the backdrop alone, not the page
+  await page.addStyleTag({ content: '.modal-backdrop { opacity: 1 !important }' })
   // measured once fonts and images are there: a late one moves what stands under it
   await loaded(page)
   await element.scrollIntoViewIfNeeded()

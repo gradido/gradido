@@ -14,11 +14,10 @@ import {
   dbUpdateUserFirstCreationStatus,
   EventType,
   FirstCreationEntryRow,
-  FirstCreationStatus,
 } from 'database'
 import { getLogger } from 'log4js'
 import { Mutex } from 'redis-semaphore'
-import { Result, VoidResult } from 'shared'
+import { FirstCreationStatus, Result, VoidResult } from 'shared'
 import { AnthropicClient } from '@/apis/anthropic/AnthropicClient'
 import type { FirstCreationAnswer } from '@/apis/anthropic/crea/firstCreation'
 import { buildStubFirstCreationLines } from '@/apis/anthropic/crea/stub'
@@ -117,7 +116,7 @@ export interface FirstCreationEntryView {
  * refuses the status query outright, and this is the same answer one layer in, for the
  * paths that reach the interaction without the resolver.
  */
-async function isEligible(user: DbUser): Promise<boolean> {
+export async function isEligible(user: DbUser): Promise<boolean> {
   if (!user.creationAllowed) {
     return false
   }

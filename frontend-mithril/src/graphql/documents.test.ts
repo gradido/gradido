@@ -11,12 +11,15 @@ import {
 } from 'graphql'
 import * as v from 'valibot'
 import {
+  adoptAliasSchema,
   backendMemberSchema,
+  checkUsernameSchema,
   communityStatisticsSchema,
   confirmEmailChangeSchema,
   confirmEmailSchema,
   createUserSchema,
   creationGroupSchema,
+  declareProjectAccountSchema,
   firstCreationStatusSchema,
   forgotPasswordSchema,
   logoutSchema,
@@ -25,7 +28,10 @@ import {
   resendConfirmationEmailSchema,
   revokeEmailChangeSchema,
   setPasswordSchema,
+  settleEventMatchingArrivalSchema,
+  skipFirstCreationSchema,
   startLiteSessionSchema,
+  submitFirstCreationSchema,
   thankYouCardSettingsSchema,
   thankYouCardsSchema,
   updateUserInfosSchema,
@@ -43,13 +49,20 @@ import {
   setPassword,
   updateUserInfos,
 } from './account'
+import { adoptAlias, checkUsername, updateAlias } from './alias'
 import {
   communityCreationGroups,
   creationGroups,
   myContributionCreationGroups,
   suggestedCreationGroup,
 } from './creationGroups'
-import { firstCreationStatus } from './firstCreation'
+import {
+  declareProjectAccount,
+  firstCreationStatus,
+  skipFirstCreation,
+  submitFirstCreation,
+} from './firstCreation'
+import { settleEventMatchingArrival } from './matching'
 import { login, logout, startLiteSession, verifyLogin } from './member'
 import { openCreations } from './openCreations'
 import { thankYouCardSettings, thankYouCards } from './thankYouCard'
@@ -64,6 +77,13 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   thankYouCardSettings: [thankYouCardSettings, thankYouCardSettingsSchema],
   thankYouCards: [thankYouCards, thankYouCardsSchema],
   firstCreationStatus: [firstCreationStatus, firstCreationStatusSchema],
+  submitFirstCreation: [submitFirstCreation, submitFirstCreationSchema],
+  skipFirstCreation: [skipFirstCreation, skipFirstCreationSchema],
+  declareProjectAccount: [declareProjectAccount, declareProjectAccountSchema],
+  adoptAlias: [adoptAlias, adoptAliasSchema],
+  checkUsername: [checkUsername, checkUsernameSchema],
+  updateAlias: [updateAlias, updateUserInfosSchema],
+  settleEventMatchingArrival: [settleEventMatchingArrival, settleEventMatchingArrivalSchema],
   verifyLogin: [verifyLogin, verifyLoginSchema],
   login: [login, v.object({ login: backendMemberSchema })],
   logout: [logout, logoutSchema],

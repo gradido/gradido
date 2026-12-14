@@ -66,6 +66,8 @@ describe('the session', () => {
       member: null,
       language: 'de',
       preLoginLanguage: null,
+      firstLoginClosed: null,
+      mapInvitationShown: false,
     })
     expect(openedAtStart).toEqual([])
   })

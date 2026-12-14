@@ -716,6 +716,30 @@ export const verifyLoginTransfersInChat = gql`
   }
 `
 
+// Whether the windows of the first logins are due, as the sign-in carries it: the member's own
+// view, and the `user` query that finds anybody, where all three are withheld.
+export const verifyLoginFirstLoginWindows = gql`
+  query {
+    verifyLogin {
+      gradidoID
+      aliasSettled
+      eventMatchingArrival
+      firstCreationEligible
+    }
+  }
+`
+
+export const userFirstLoginWindows = gql`
+  query ($identifier: String!, $communityIdentifier: String!) {
+    user(identifier: $identifier, communityIdentifier: $communityIdentifier) {
+      gradidoID
+      aliasSettled
+      eventMatchingArrival
+      firstCreationEligible
+    }
+  }
+`
+
 export const userTransfersInChat = gql`
   query ($identifier: String!, $communityIdentifier: String!) {
     user(identifier: $identifier, communityIdentifier: $communityIdentifier) {

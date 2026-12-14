@@ -1,4 +1,5 @@
 /* AI-GENERATED — not an architecture reference */
+import { BASE_PATH } from '@/browser/basePath'
 import './AdminWayBackBar.css'
 import m from 'mithril'
 import { toAdmin } from '@/browser/admin'
@@ -20,9 +21,13 @@ export class AdminWayBackBar implements m.ClassComponent {
     const query = new URLSearchParams(location.search)
     if (adminLastRoute.remember(query.get('admin'))) {
       query.delete('admin')
-      m.route.set(`${location.pathname}${query.size ? `?${query}` : ''}${location.hash}`, null, {
-        replace: true,
-      })
+      m.route.set(
+        `${location.pathname.slice(BASE_PATH.length)}${query.size ? `?${query}` : ''}${location.hash}`,
+        null,
+        {
+          replace: true,
+        },
+      )
     }
     document.documentElement.classList.toggle('has-admin-way-back', this.#isEnabled())
   }
