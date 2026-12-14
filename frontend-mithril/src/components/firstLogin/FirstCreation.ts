@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import CONFIG from '@frontend/config'
 import m from 'mithril'
 import { FirstCreationStatus, MEMO_MAX_CHARS } from 'shared/browser'
@@ -20,10 +21,10 @@ import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { skipFirstCreation, submitFirstCreation } from '@/graphql/firstCreation'
 import { n, t, tSlots } from '@/i18n'
+import { booleanAnswer } from '@/schema/Answer'
 import {
   type FirstCreation as FirstCreationState,
   firstCreationDraftSchema,
-  skipFirstCreationSchema,
   submitFirstCreationSchema,
 } from '@/schema/FirstCreation'
 import { TabStore } from '@/store/TabStore'
@@ -280,7 +281,7 @@ export class FirstCreation implements m.ClassComponent {
 
   async #later() {
     // a lost measurement is not worth holding the member in a window they want to leave
-    await request(skipFirstCreation, {}, skipFirstCreationSchema)
+    await request(skipFirstCreation, {}, booleanAnswer('skipFirstCreation'))
     this.#close()
   }
 

@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import CONFIG from '@frontend/config'
 import m from 'mithril'
 import * as v from 'valibot'
@@ -19,12 +20,12 @@ import { request } from '@/graphql/client'
 import { locale, t } from '@/i18n'
 import {
   type AuthWayAttrs,
-  createUserSchema,
   emailFieldSchema,
   firstNameFieldSchema,
   lastNameFieldSchema,
   newPasswordSchema,
 } from '@/schema'
+import { booleanAnswer } from '@/schema/Answer'
 
 export type RegisterAttrs = AuthWayAttrs
 
@@ -110,7 +111,7 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
                   guarantorCode: vouched ? guarantor : null,
                   password: newPassword ?? null,
                 },
-                createUserSchema,
+                booleanAnswer('createUser'),
                 { anonymous: true },
               )
               if (answer.success) {

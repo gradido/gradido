@@ -55,7 +55,17 @@ export const FIRST_CREATION_MAX_ENTRIES = 10
 /** The member's own words an entry needs. */
 export const FIRST_CREATION_MIN_WORDS = 3
 
-export type FirstCreationEntry = { id: number; stem: FirstCreationStem; text: string }
+/**
+ * `opening`: the beginning its box was opened with, in the language of then. Kept with the entry:
+ * the language may change, in the tab or before a draft is taken up, and an opening in another
+ * language is still none of the member's words.
+ */
+export type FirstCreationEntry = {
+  id: number
+  stem: FirstCreationStem
+  text: string
+  opening: string
+}
 
 const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
 
@@ -91,10 +101,10 @@ export class FirstCreationDraft {
   }
 
   /** The member's words: behind the opening while the text starts with it, else the whole. */
-  ownWords({ stem, text }: FirstCreationEntry) {
+  ownWords({ text, opening }: FirstCreationEntry) {
     // without its last space: one backspace at the end of an untouched box keeps it nothing
-    const opening = this.opening(stem).trimEnd()
-    return wordCount(text.startsWith(opening) ? text.slice(opening.length) : text)
+    const kept = opening.trimEnd()
+    return wordCount(text.startsWith(kept) ? text.slice(kept.length) : text)
   }
 
   isTooShort(entry: FirstCreationEntry) {
@@ -146,7 +156,8 @@ export class FirstCreationDraft {
     if (blank || this.full) {
       return blank
     }
-    const entry = { id: this.#nextId++, stem, text: this.opening(stem) }
+    const opening = this.opening(stem)
+    const entry = { id: this.#nextId++, stem, text: opening, opening }
     this.entries.push(entry)
     return entry
   }

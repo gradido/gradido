@@ -4,7 +4,7 @@ import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { settleEventMatchingArrival } from '@/graphql/matching'
 import { t } from '@/i18n'
-import { settleEventMatchingArrivalSchema } from '@/schema/Matching'
+import { booleanAnswer } from '@/schema/Answer'
 import classes from './EventMatchingHomeInvitation.module.css'
 
 /** Where a member who said yes is led: the home tab of the map, with "findable" switched on. */
@@ -17,7 +17,7 @@ export const SHOW_ME_ON_THE_MAP = '/matching/position?findable=yes'
 export class EventMatchingHomeInvitation implements m.ClassComponent {
   oncreate() {
     // it had the screen: the account forgets it; a lost answer only invites again at the next sign-in
-    request(settleEventMatchingArrival, {}, settleEventMatchingArrivalSchema)
+    request(settleEventMatchingArrival, {}, booleanAnswer('settleEventMatchingArrival'))
     // the first creation waits for the next sign-in: one ask at a time
     session.setMapInvitationShown()
   }

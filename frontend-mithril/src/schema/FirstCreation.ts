@@ -34,6 +34,7 @@ export const firstCreationDraftSchema = v.object({
         id: v.pipe(v.number(), v.integer(), v.minValue(0)),
         stem: v.picklist(FIRST_CREATION_CATEGORIES.flatMap((category) => category.stems)),
         text: v.string(),
+        opening: v.string(),
       }),
     ),
     v.maxLength(FIRST_CREATION_MAX_ENTRIES),
@@ -42,5 +43,3 @@ export const firstCreationDraftSchema = v.object({
 
 export const firstCreationStatusSchema = v.object({ firstCreationStatus: firstCreationSchema })
 export const submitFirstCreationSchema = v.object({ submitFirstCreation: firstCreationSchema })
-export const skipFirstCreationSchema = v.object({ skipFirstCreation: v.boolean() })
-export const declareProjectAccountSchema = v.object({ declareProjectAccount: v.boolean() })

@@ -8,7 +8,7 @@ import { session } from '@/data/Session'
 import { updateUserInfos } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
-import { updateUserInfosSchema } from '@/schema/Account'
+import { booleanAnswer } from '@/schema/Answer'
 import eye from '~icons/bi/eye'
 import eyeSlash from '~icons/bi/eye-slash'
 import layers from '~icons/bi/layers'
@@ -58,7 +58,11 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
     session.updateMember({ [hideField]: hidden })
     m.redraw()
 
-    const answer = await request(updateUserInfos, { [hideField]: hidden }, updateUserInfosSchema)
+    const answer = await request(
+      updateUserInfos,
+      { [hideField]: hidden },
+      booleanAnswer('updateUserInfos'),
+    )
     if (!answer.success) {
       toastError(answer.error.message)
       return

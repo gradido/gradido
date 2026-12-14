@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import { describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import {
@@ -11,32 +12,19 @@ import {
 } from 'graphql'
 import * as v from 'valibot'
 import {
-  adoptAliasSchema,
   backendMemberSchema,
-  checkUsernameSchema,
   communityStatisticsSchema,
   confirmEmailChangeSchema,
-  confirmEmailSchema,
-  createUserSchema,
   creationGroupSchema,
-  declareProjectAccountSchema,
   firstCreationStatusSchema,
-  forgotPasswordSchema,
-  logoutSchema,
   openCreationsSchema,
-  queryOptInSchema,
-  resendConfirmationEmailSchema,
-  revokeEmailChangeSchema,
-  setPasswordSchema,
-  settleEventMatchingArrivalSchema,
-  skipFirstCreationSchema,
   startLiteSessionSchema,
   submitFirstCreationSchema,
   thankYouCardSettingsSchema,
   thankYouCardsSchema,
-  updateUserInfosSchema,
   verifyLoginSchema,
 } from '@/schema'
+import { booleanAnswer } from '@/schema/Answer'
 import {
   authenticateHumhubAutoLogin,
   confirmEmail,
@@ -78,17 +66,20 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   thankYouCards: [thankYouCards, thankYouCardsSchema],
   firstCreationStatus: [firstCreationStatus, firstCreationStatusSchema],
   submitFirstCreation: [submitFirstCreation, submitFirstCreationSchema],
-  skipFirstCreation: [skipFirstCreation, skipFirstCreationSchema],
-  declareProjectAccount: [declareProjectAccount, declareProjectAccountSchema],
-  adoptAlias: [adoptAlias, adoptAliasSchema],
-  checkUsername: [checkUsername, checkUsernameSchema],
-  updateAlias: [updateAlias, updateUserInfosSchema],
-  settleEventMatchingArrival: [settleEventMatchingArrival, settleEventMatchingArrivalSchema],
+  skipFirstCreation: [skipFirstCreation, booleanAnswer('skipFirstCreation')],
+  declareProjectAccount: [declareProjectAccount, booleanAnswer('declareProjectAccount')],
+  adoptAlias: [adoptAlias, booleanAnswer('adoptAlias')],
+  checkUsername: [checkUsername, booleanAnswer('checkUsername')],
+  updateAlias: [updateAlias, booleanAnswer('updateUserInfos')],
+  settleEventMatchingArrival: [
+    settleEventMatchingArrival,
+    booleanAnswer('settleEventMatchingArrival'),
+  ],
   verifyLogin: [verifyLogin, verifyLoginSchema],
   login: [login, v.object({ login: backendMemberSchema })],
-  logout: [logout, logoutSchema],
+  logout: [logout, booleanAnswer('logout')],
   startLiteSession: [startLiteSession, startLiteSessionSchema],
-  resendConfirmationEmail: [resendConfirmationEmail, resendConfirmationEmailSchema],
+  resendConfirmationEmail: [resendConfirmationEmail, booleanAnswer('resendConfirmationEmail')],
   creationGroups: [creationGroups, v.object({ creationGroups: v.array(creationGroupSchema) })],
   communityCreationGroups: [
     communityCreationGroups,
@@ -103,14 +94,14 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
     v.object({ suggestedCreationGroup: v.nullable(creationGroupSchema) }),
   ],
   openCreations: [openCreations, openCreationsSchema],
-  createUser: [createUser, createUserSchema],
-  forgotPassword: [forgotPassword, forgotPasswordSchema],
-  queryOptIn: [queryOptIn, queryOptInSchema],
-  setPassword: [setPassword, setPasswordSchema],
-  confirmEmail: [confirmEmail, confirmEmailSchema],
+  createUser: [createUser, booleanAnswer('createUser')],
+  forgotPassword: [forgotPassword, booleanAnswer('forgotPassword')],
+  queryOptIn: [queryOptIn, booleanAnswer('queryOptIn')],
+  setPassword: [setPassword, booleanAnswer('setPassword')],
+  confirmEmail: [confirmEmail, booleanAnswer('confirmEmail')],
   confirmEmailChange: [confirmEmailChange, confirmEmailChangeSchema],
-  revokeEmailChange: [revokeEmailChange, revokeEmailChangeSchema],
-  updateUserInfos: [updateUserInfos, updateUserInfosSchema],
+  revokeEmailChange: [revokeEmailChange, booleanAnswer('revokeEmailChange')],
+  updateUserInfos: [updateUserInfos, booleanAnswer('updateUserInfos')],
   communityStatistics: [communityStatistics, communityStatisticsSchema],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,

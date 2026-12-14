@@ -17,7 +17,8 @@ import { MatchingInfo } from '@/pages/MatchingInfo'
 import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
 import { SupportInfo } from '@/pages/SupportInfo'
-import { authWayAttrsSchema, queryOptInSchema } from '@/schema'
+import { authWayAttrsSchema } from '@/schema'
+import { booleanAnswer } from '@/schema/Answer'
 import { redirectPath } from '@/store/TabStore'
 import { toastError } from './components/ui/Toasts'
 import { FORGOT_PASSWORD_LINK } from './data/const'
@@ -78,7 +79,11 @@ async function validateOptInCode(attrs: ResetPasswordAttrs) {
   // would lead away from a page opened meanwhile (the way back, a link of the page before)
   const asked = location.href
   const banner = projectBanner(attrs)
-  const validOptInCode = await request(queryOptIn, { optIn: attrs.optin }, queryOptInSchema)
+  const validOptInCode = await request(
+    queryOptIn,
+    { optIn: attrs.optin },
+    booleanAnswer('queryOptIn'),
+  )
   if (!validOptInCode.success) {
     if (location.href === asked) {
       toastError(validOptInCode.error.message)

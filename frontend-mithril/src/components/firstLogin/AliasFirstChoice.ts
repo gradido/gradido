@@ -1,6 +1,7 @@
 import CONFIG from '@frontend/config'
 import m from 'mithril'
-import { VALID_ALIAS_REGEX } from 'shared/browser'
+import { aliasSchema } from 'shared/browser'
+import * as v from 'valibot'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Modal } from '@/components/ui/Modal'
 import { toastError } from '@/components/ui/Toasts'
@@ -8,8 +9,7 @@ import { session } from '@/data/Session'
 import { adoptAlias, checkUsername, updateAlias } from '@/graphql/alias'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
-import { updateUserInfosSchema } from '@/schema/Account'
-import { adoptAliasSchema, checkUsernameSchema } from '@/schema/Alias'
+import { booleanAnswer } from '@/schema/Answer'
 import classes from './AliasFirstChoice.module.css'
 
 // the line under the field, by what is known of the name typed
@@ -23,6 +23,9 @@ const STATUS = {
 
 // how long typing rests before the server is asked whether the name is free
 const CHECK_AFTER_MS = 300
+
+// the rules of a name, the reserved words among them: what breaks one is not asked after
+const fitsAlias = (typed: string) => v.is(aliasSchema, typed)
 
 /**
  * Shown on the first logins to a member still holding the name the system built: keeping it is
@@ -44,11 +47,15 @@ export class AliasFirstChoice implements m.ClassComponent {
     clearTimeout(this.#checkTimer)
     this.#typed = typed
     this.#free = undefined
-    if (!VALID_ALIAS_REGEX.test(typed) || typed === session.state.member?.alias) {
+    if (!fitsAlias(typed) || typed === session.state.member?.alias) {
       return
     }
     this.#checkTimer = setTimeout(async () => {
-      const answer = await request(checkUsername, { username: typed }, checkUsernameSchema)
+      const answer = await request(
+        checkUsername,
+        { username: typed },
+        booleanAnswer('checkUsername'),
+      )
       // the answer to the word that stands there now
       if (this.#typed === typed) {
         this.#free = answer.success ? answer.value.checkUsername : null
@@ -57,7 +64,7 @@ export class AliasFirstChoice implements m.ClassComponent {
   }
 
   async #keep() {
-    const answer = await request(adoptAlias, {}, adoptAliasSchema)
+    const answer = await request(adoptAlias, {}, booleanAnswer('adoptAlias'))
     if (!answer.success) {
       return toastError(answer.error.message)
     }
@@ -65,7 +72,7 @@ export class AliasFirstChoice implements m.ClassComponent {
   }
 
   async #save(alias: string) {
-    const answer = await request(updateAlias, { alias }, updateUserInfosSchema)
+    const answer = await request(updateAlias, { alias }, booleanAnswer('updateUserInfos'))
     if (!answer.success) {
       // the one refusal a member can bring about on purpose: a taken name while the check failed
       const { message } = answer.error
@@ -87,7 +94,7 @@ export class AliasFirstChoice implements m.ClassComponent {
       return null
     }
     let key: keyof typeof STATUS = 'checking'
-    if (!VALID_ALIAS_REGEX.test(typed)) {
+    if (!fitsAlias(typed)) {
       key = 'invalid'
     } else if (this.#free === null) {
       key = 'check-failed'
@@ -101,7 +108,7 @@ export class AliasFirstChoice implements m.ClassComponent {
   view() {
     const current = session.state.member?.alias ?? ''
     const typed = this.#typed
-    const fits = VALID_ALIAS_REGEX.test(typed) && typed !== current
+    const fits = fitsAlias(typed) && typed !== current
     // a check that could not run hands the decision to the server, which says why it refuses
     const canSave = fits && (this.#free === true || this.#free === null)
     let fieldState = ''

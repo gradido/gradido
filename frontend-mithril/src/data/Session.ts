@@ -10,7 +10,7 @@ import { updateUserInfos } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { logout as logoutDocument, verifyLogin } from '@/graphql/member'
 import { Language, setLocale, t } from '@/i18n'
-import { logoutSchema, updateUserInfosSchema } from '@/schema/Account'
+import { booleanAnswer } from '@/schema/Answer'
 import { BackendMember, Member, memberSchema, verifyLoginSchema } from '@/schema/Member'
 import { ownPathSchema } from '../schema/Path'
 import { DeviceStore, DeviceStoreBasicType } from '../store/DeviceStore'
@@ -341,7 +341,11 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       preLoginLanguage: signedIn ? kept.preLoginLanguage : language,
     })
     if (signedIn) {
-      const saved = await request(updateUserInfos, { locale: language }, updateUserInfosSchema)
+      const saved = await request(
+        updateUserInfos,
+        { locale: language },
+        booleanAnswer('updateUserInfos'),
+      )
       if (saved.success) {
         toastSuccess(t('settings.language.success'))
       } else {
@@ -385,7 +389,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     const shown = await setLocale(language)
     if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
       // not said where it fails: the language shown is the chosen one all the same
-      await request(updateUserInfos, { locale: preLoginLanguage }, updateUserInfosSchema)
+      await request(updateUserInfos, { locale: preLoginLanguage }, booleanAnswer('updateUserInfos'))
     }
   }
 
@@ -490,9 +494,14 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     if (this.validToken()) {
       // a revoked certificate is the sign-out's to end, at `leaveTo`, not the client's
       // the device's long-lived sign-in ends with it, at the server as well
-      await request(logoutDocument, { liteToken: this.authTokenLite?.token }, logoutSchema, {
-        signingOut: true,
-      })
+      await request(
+        logoutDocument,
+        { liteToken: this.authTokenLite?.token },
+        booleanAnswer('logout'),
+        {
+          signingOut: true,
+        },
+      )
     }
     // somebody else signed in meanwhile, in another tab: their session stays (and this tab
     // reloads for it, AuthTokenStore)

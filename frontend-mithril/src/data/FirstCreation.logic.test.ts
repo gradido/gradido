@@ -85,6 +85,16 @@ describe('FirstCreationDraft', () => {
     expect(written.checks).toEqual(['child'])
   })
 
+  it('counts an opening in the language of then as none of the words, after a change', () => {
+    const before = draft()
+    before.open('helpedSickPerson')
+    const english = new FirstCreationDraft(() => 'I helped a sick person by ', before.kept)
+    expect(english.count).toBe(0)
+    expect(english.canSave).toBe(false)
+    // the blank box is the one to go back to, not a second one
+    expect(english.open('helpedSickPerson')?.id).toBe(0)
+  })
+
   it('takes up what was written before, and numbers new boxes after its own', () => {
     const before = draft()
     before.toggleCheck('retiree')

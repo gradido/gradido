@@ -53,6 +53,39 @@ test.describe('the name the system built', () => {
     expect(graphql.sentFor('adoptAlias')).toHaveLength(1)
   })
 
+  test('takes a reserved word for no name, without asking the server', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet asks, and is told it is taken')
+    await enterWallet(
+      page,
+      graphql,
+      'overview',
+      { ...ASKS_FOR_THE_NAME, checkUsername: true },
+      named,
+    )
+    await nameWindow(page).getByTestId('alias-first-other').click()
+    await nameWindow(page).getByTestId('alias-first-input').fill('admin')
+    await expect(nameWindow(page).getByTestId('alias-first-invalid')).toHaveText(
+      text('settings.username.first-invalid'),
+    )
+    await expect(nameWindow(page).getByTestId('alias-first-save')).toBeDisabled()
+    expect(graphql.sentFor('checkUsername')).toHaveLength(0)
+  })
+
+  test('is offered as well to a member who stays signed in', async ({ page, graphql }) => {
+    // the sign-in keeps a lite token beside the full one: the session is still a full one
+    await enterWallet(
+      page,
+      graphql,
+      'overview',
+      ASKS_FOR_THE_NAME,
+      bibi({ alias: 'bibi', liteToken: 'lite_bibi' }),
+    )
+    await expect(nameWindow(page)).toBeVisible()
+  })
+
   test('is replaced by one that is free, and the window goes', async ({ page, graphql }, info) => {
     await enterWallet(
       page,
@@ -188,6 +221,13 @@ test.describe('the address past its 24 hours', () => {
     await enterWallet(page, graphql, 'overview', { checkUsername: true }, overdue)
     await reminder(page).getByTestId('email-confirmation-change-address').click()
     await expect(page).toHaveURL(/\/settings\/account$/)
+    await expect(reminder(page)).toBeHidden()
+  })
+
+  test('leads to the support, where it does not stand', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, 'overview', {}, overdue)
+    await reminder(page).getByTestId('email-confirmation-support').click()
+    await expect(page).toHaveURL(/\/support\/write$/)
     await expect(reminder(page)).toBeHidden()
   })
 })

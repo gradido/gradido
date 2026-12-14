@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import m from 'mithril'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Modal } from '@/components/ui/Modal'
@@ -6,7 +7,7 @@ import { toastError } from '@/components/ui/Toasts'
 import { resendConfirmationEmail } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
-import { resendConfirmationEmailSchema } from '@/schema/Account'
+import { booleanAnswer } from '@/schema/Answer'
 
 /**
  * Past the 24 hours of an address not yet confirmed: the server has narrowed the account down,
@@ -17,7 +18,11 @@ export class EmailConfirmationReminder implements m.ClassComponent {
   #resent = false
 
   async #resend() {
-    const answer = await request(resendConfirmationEmail, {}, resendConfirmationEmailSchema)
+    const answer = await request(
+      resendConfirmationEmail,
+      {},
+      booleanAnswer('resendConfirmationEmail'),
+    )
     if (answer.success) {
       this.#resent = true
       return

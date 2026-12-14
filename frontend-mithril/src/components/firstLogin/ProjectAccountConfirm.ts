@@ -4,7 +4,7 @@ import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { declareProjectAccount } from '@/graphql/firstCreation'
 import { t } from '@/i18n'
-import { declareProjectAccountSchema } from '@/schema/FirstCreation'
+import { booleanAnswer } from '@/schema/Answer'
 
 export type ProjectAccountConfirmAttrs = {
   oncancel: () => void
@@ -28,7 +28,7 @@ export class ProjectAccountConfirm implements m.ClassComponent<ProjectAccountCon
 
   async #declare(ondeclared?: () => void) {
     this.#failed = ''
-    const answer = await request(declareProjectAccount, {}, declareProjectAccountSchema)
+    const answer = await request(declareProjectAccount, {}, booleanAnswer('declareProjectAccount'))
     if (!answer.success) {
       this.#failed = answer.error.message.includes('OPEN_CONTRIBUTIONS')
         ? t('settings.creationAccount.openContributions')

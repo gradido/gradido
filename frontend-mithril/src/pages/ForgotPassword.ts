@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import m from 'mithril'
 import * as v from 'valibot'
 import { BusyButton } from '@/components/ui/BusyButton'
@@ -9,7 +10,7 @@ import { toastError } from '@/components/ui/Toasts'
 import { forgotPassword } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
-import { forgotPasswordSchema } from '@/schema/Account'
+import { booleanAnswer } from '@/schema/Answer'
 import { emailFieldSchema } from '@/schema/Form'
 
 export type ForgotPasswordAttrs = {
@@ -57,9 +58,14 @@ export class ForgotPassword implements m.ClassComponent<ForgotPasswordAttrs> {
             role: 'form',
             schema,
             onsubmit: async ({ email }) => {
-              const answer = await request(forgotPassword, { email }, forgotPasswordSchema, {
-                anonymous: true,
-              })
+              const answer = await request(
+                forgotPassword,
+                { email },
+                booleanAnswer('forgotPassword'),
+                {
+                  anonymous: true,
+                },
+              )
               if (answer.success) {
                 this.#sent = true
               } else if (/email already sent/i.test(answer.error.message)) {

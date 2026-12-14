@@ -243,7 +243,7 @@ server {
 
     # Mithril wallet, for testing next to the old one until the switch (built with base /mithril/)
     location = /mithril {
-        return 301 /mithril/;
+        return 301 /mithril/$is_args$args;
     }
     location /mithril/ {
         limit_req zone=frontend burst=150 nodelay;
