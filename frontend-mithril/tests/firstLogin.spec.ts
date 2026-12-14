@@ -111,6 +111,8 @@ test.describe('the name the system built', () => {
     // the answer is held back: a second Enter meets the locked button
     await expect(nameWindow(page).getByTestId('alias-first-save')).toBeDisabled()
     await field.press('Enter')
+    // the mock has the request, and with it the answer's resolver
+    await expect.poll(() => graphql.sentFor('updateUserInfos').length).toBe(1)
     answer?.(true)
     await expect(nameWindow(page)).toBeHidden()
     // the taken name went nowhere, and the free one once
