@@ -377,12 +377,10 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
                 m('span.small.text-truncate', { style: 'min-width: 0' }, c.user?.alias ?? ''),
                 m('span.small.text-nowrap', formatDate(c.contributionDate)),
               ]),
-              isOpen(c)
-                ? null
-                : m(
-                    '.small.text-body-secondary',
-                    `${t('createdAt')} ${formatDate(c.createdAt)} · ${t('contributions.closed')} ${formatDate(c.closedAt)}`,
-                  ),
+              m('.small.text-body-secondary', [
+                `${t('createdAt')} ${formatDate(c.createdAt)}`,
+                isOpen(c) ? null : ` · ${t('contributions.closed')} ${formatDate(c.closedAt)}`,
+              ]),
             ]),
             m('.phone-search', searchButton(c, 'btn-md btn-link phone-icon-btn text-primary')),
             m('.phone-group', groupControl(c)),
