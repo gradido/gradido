@@ -312,17 +312,17 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
         class: 'text-break',
         cell: (c) => [m('.mb-1', groupControl(c)), ` ${c.memo} `, comment(c)],
       },
+      // when it was created, and small below it when it was entered; the space keeps the two
+      // apart for a screen reader
       contributionDate: {
         key: 'contributionDate',
-        label: t('created'),
+        label: [t('created'), ' ', m('.small.fw-normal.text-body-secondary', t('createdAt'))],
         class: 'no-select',
-        cell: (c) => formatDate(c.contributionDate),
-      },
-      createdAt: {
-        key: 'createdAt',
-        label: t('createdAt'),
-        class: 'no-select',
-        cell: (c) => formatDate(c.createdAt),
+        cell: (c) => [
+          formatDate(c.contributionDate),
+          ' ',
+          m('.small.text-body-secondary', formatDate(c.createdAt)),
+        ],
       },
       closedAt: {
         key: 'closedAt',
@@ -432,7 +432,6 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
         'amount',
         'memo',
         'contributionDate',
-        'createdAt',
         'crea',
         'details',
         'confirm',
@@ -443,7 +442,6 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
         'amount',
         'memo',
         'contributionDate',
-        'createdAt',
         'closedAt',
         'crea',
         'details',
@@ -455,7 +453,6 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
         'amount',
         'memo',
         'contributionDate',
-        'createdAt',
         'closedAt',
         'crea',
         'details',

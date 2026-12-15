@@ -111,8 +111,7 @@ test('lists the open contributions, asking once', async ({ page, graphql }) => {
     de.name,
     de.creation,
     de.text,
-    de.created,
-    de.createdAt,
+    `${de.created} ${de.createdAt}`,
     de.crea.column,
     de.details,
     de.save,
@@ -126,7 +125,11 @@ test('lists the open contributions, asking once', async ({ page, graphql }) => {
   await expect(row(page, 0).locator('td').nth(3)).toHaveText(/First1 Last1\s+member1/)
   await expect(row(page, 0).locator('td').nth(4)).toContainText('100 GDD')
   await expect(row(page, 0).getByTestId('member-avatar')).toHaveText('ME')
-  await expect(row(page, 0).locator('td').nth(6)).toHaveText(/^\S*2026$/)
+  // when it was created, and small below it when it was entered -- also for a screen reader
+  await expect(row(page, 0).locator('td').nth(6)).toHaveText(/^\S*2026 \S*2026$/)
+  await expect(
+    page.getByRole('columnheader', { name: `${de.created} ${de.createdAt}`, exact: true }),
+  ).toBeVisible()
   await expect(page.locator('.pagination .page-item:not(.disabled)')).toHaveText([
     '1',
     '2',
@@ -142,9 +145,8 @@ test.describe('in a browser of another language', () => {
   test('writes the dates in the language of the admin', async ({ page }) => {
     await open(page)
 
-    await expect(row(page, 0).locator('td').nth(6)).toHaveText('1.10.2026')
-    // when it was entered, beside when it was created
-    await expect(row(page, 0).locator('td').nth(7)).toHaveText('5.10.2026')
+    await expect(row(page, 0).locator('td').nth(6)).toHaveText('1.10.2026 5.10.2026')
+    await expect(row(page, 0).locator('td').nth(6).locator('.small')).toHaveText('5.10.2026')
   })
 })
 
@@ -152,7 +154,7 @@ test('marks each row by its state and tells what waits in it', async ({ page }) 
   await open(page)
 
   await expect(rows(page)).toHaveClass(new Array(4).fill('table-primary'))
-  const details = page.locator('.open-creations-table td:nth-child(10)')
+  const details = page.locator('.open-creations-table td:nth-child(9)')
   await expect(details.locator('button[aria-expanded="false"]')).toHaveCount(3)
   await expect(details.nth(0).locator('button')).toHaveAttribute('title', de.details)
   await expect(details.nth(1).locator('button')).toHaveAttribute(
@@ -219,12 +221,13 @@ test('shows the other states on their tabs, each from its first page', async ({
     de.name,
     de.creation,
     de.text,
-    de.created,
-    de.createdAt,
+    `${de.created} ${de.createdAt}`,
     de.contributions.closed,
     de.crea.column,
     de.details,
   ])
+  await expect(row(page, 0).locator('td').nth(4)).toHaveText('1.10.2026 5.10.2026')
+  await expect(row(page, 0).locator('td').nth(5)).toHaveText('20.10.2026')
   // a closed contribution names its group, and who closed it
   await expect(row(page, 0).locator('.group-select')).toHaveCount(0)
   await expect(row(page, 0).locator('td').nth(3)).toContainText('#kueche')
