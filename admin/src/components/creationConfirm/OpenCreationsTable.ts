@@ -434,6 +434,7 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
         'amount',
         'memo',
         'contributionDate',
+        'createdAt',
         'crea',
         'details',
         'confirm',
