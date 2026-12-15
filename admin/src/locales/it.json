@@ -117,9 +117,15 @@
     "changeGroupQuestion": "Spostare questo contributo da {from} a {to}?",
     "confirm": "Conferma",
     "confirmedBy": "Confermato da {name}.",
+    "confirmedByOn": "Confermato da {name} il {date}.",
+    "confirmedOn": "Confermato il {date}.",
     "createdBy": "Creato da {name}.",
     "deletedBy": "Eliminato da {name}.",
+    "deletedByOn": "Eliminato da {name} il {date}.",
+    "deletedOn": "Eliminato il {date}.",
     "deniedBy": "Rifiutato da {name}.",
+    "deniedByOn": "Rifiutato da {name} il {date}.",
+    "deniedOn": "Rifiutato il {date}.",
     "detailsState": {
       "answer": "risposta del membro",
       "changed": "modificato dal membro",
@@ -161,7 +167,6 @@
   },
   "contributions": {
     "all": "Tutti",
-    "closed": "Chiusi",
     "confirms": "Confermati",
     "deleted": "Eliminati",
     "denied": "Rifiutati",

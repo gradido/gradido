@@ -324,12 +324,6 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
           m('.small.text-body-secondary', formatDate(c.createdAt)),
         ],
       },
-      closedAt: {
-        key: 'closedAt',
-        label: t('contributions.closed'),
-        class: 'no-select',
-        cell: (c) => formatDate(c.closedAt),
-      },
       crea: {
         key: 'crea',
         label: t('crea.column'),
@@ -377,10 +371,7 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
                 m('span.small.text-truncate', { style: 'min-width: 0' }, c.user?.alias ?? ''),
                 m('span.small.text-nowrap', formatDate(c.contributionDate)),
               ]),
-              m('.small.text-body-secondary', [
-                `${t('createdAt')} ${formatDate(c.createdAt)}`,
-                isOpen(c) ? null : ` · ${t('contributions.closed')} ${formatDate(c.closedAt)}`,
-              ]),
+              m('.small.text-body-secondary', `${t('createdAt')} ${formatDate(c.createdAt)}`),
             ]),
             m('.phone-search', searchButton(c, 'btn-md btn-link phone-icon-btn text-primary')),
             m('.phone-group', groupControl(c)),
@@ -436,27 +427,8 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
         'details',
         'confirm',
       ],
-      closed: [
-        'search',
-        'name',
-        'amount',
-        'memo',
-        'contributionDate',
-        'closedAt',
-        'crea',
-        'details',
-      ],
-      all: [
-        'status',
-        'search',
-        'name',
-        'amount',
-        'memo',
-        'contributionDate',
-        'closedAt',
-        'crea',
-        'details',
-      ],
+      closed: ['search', 'name', 'amount', 'memo', 'contributionDate', 'crea', 'details'],
+      all: ['status', 'search', 'name', 'amount', 'memo', 'contributionDate', 'crea', 'details'],
     }[kind]
       .filter((key) => showCrea || key !== 'crea')
       .map((key) => desk[key])
