@@ -112,6 +112,7 @@ test('lists the open contributions, asking once', async ({ page, graphql }) => {
     de.creation,
     de.text,
     de.created,
+    de.createdAt,
     de.crea.column,
     de.details,
     de.save,
@@ -142,6 +143,8 @@ test.describe('in a browser of another language', () => {
     await open(page)
 
     await expect(row(page, 0).locator('td').nth(6)).toHaveText('1.10.2026')
+    // when it was entered, beside when it was created
+    await expect(row(page, 0).locator('td').nth(7)).toHaveText('5.10.2026')
   })
 })
 
@@ -149,7 +152,7 @@ test('marks each row by its state and tells what waits in it', async ({ page }) 
   await open(page)
 
   await expect(rows(page)).toHaveClass(new Array(4).fill('table-primary'))
-  const details = page.locator('.open-creations-table td:nth-child(9)')
+  const details = page.locator('.open-creations-table td:nth-child(10)')
   await expect(details.locator('button[aria-expanded="false"]')).toHaveCount(3)
   await expect(details.nth(0).locator('button')).toHaveAttribute('title', de.details)
   await expect(details.nth(1).locator('button')).toHaveAttribute(
@@ -1002,6 +1005,10 @@ test.describe('on a phone', () => {
     await expect(card.locator('.phone-head')).toContainText('First1 Last1')
     await expect(card.locator('.phone-head')).toContainText('100 GDD')
     await expect(card.locator('td').nth(1)).toHaveText('Memo of contribution 1')
+    // when it was entered, below when it was created
+    await expect(card.locator('.phone-head div.text-body-secondary')).toHaveText(
+      `${de.createdAt} 5.10.2026`,
+    )
     await expect(card.locator('.phone-actions button')).toHaveCount(5)
     expect(
       await card
@@ -1010,6 +1017,28 @@ test.describe('on a phone', () => {
     ).toEqual([de.delete, de.deny, de.crea.column, de.details, de.contribution.confirm])
     // the moderator's own: no decision, and no details while it is open
     await expect(row(page, 3).locator('.phone-actions button')).toHaveCount(0)
+  })
+
+  test('names on a closed card when it was entered and when it was closed', async ({
+    page,
+    graphql,
+  }) => {
+    graphql.answer({
+      adminListContributions: contributionList([
+        listedContribution(5, 5, {
+          contributionStatus: 'CONFIRMED',
+          closedAt: '2026-10-20T09:00:00.000Z',
+          closedBy: 9,
+          closedByUserName: 'Mod Erator',
+        }),
+      ]),
+    })
+    await signIn(page, '/creation-confirm')
+    await tab(page, de.contributions.confirms).click()
+
+    await expect(row(page, 0).locator('.phone-head div.text-body-secondary')).toHaveText(
+      `${de.createdAt} 5.10.2026 · ${de.contributions.closed} 20.10.2026`,
+    )
   })
 
   test('offers no Crea on a card to a moderator without the right', async ({ page, graphql }) => {
