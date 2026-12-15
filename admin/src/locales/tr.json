@@ -117,9 +117,15 @@
     "changeGroupQuestion": "Bu katkı {from} grubundan {to} grubuna taşınsın mı?",
     "confirm": "Onayla",
     "confirmedBy": "{name} tarafından onaylandı.",
+    "confirmedByOn": "{name} tarafından {date} tarihinde onaylandı.",
+    "confirmedOn": "{date} tarihinde onaylandı.",
     "createdBy": "{name} tarafından oluşturuldu.",
     "deletedBy": "{name} tarafından silindi.",
+    "deletedByOn": "{name} tarafından {date} tarihinde silindi.",
+    "deletedOn": "{date} tarihinde silindi.",
     "deniedBy": "{name} tarafından reddedildi.",
+    "deniedByOn": "{name} tarafından {date} tarihinde reddedildi.",
+    "deniedOn": "{date} tarihinde reddedildi.",
     "detailsState": {
       "answer": "üyenin yanıtı",
       "changed": "üye tarafından değiştirildi",
@@ -161,7 +167,6 @@
   },
   "contributions": {
     "all": "Tümü",
-    "closed": "Kapalı",
     "confirms": "Onaylandı",
     "deleted": "Silindi",
     "denied": "Reddedildi",

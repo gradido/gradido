@@ -117,9 +117,15 @@
     "changeGroupQuestion": "Deze bijdrage verplaatsen van {from} naar {to}?",
     "confirm": "Bevestigen",
     "confirmedBy": "Bevestigd door {name}.",
+    "confirmedByOn": "Bevestigd door {name} op {date}.",
+    "confirmedOn": "Bevestigd op {date}.",
     "createdBy": "Aangemaakt door {name}.",
     "deletedBy": "Verwijderd door {name}.",
+    "deletedByOn": "Verwijderd door {name} op {date}.",
+    "deletedOn": "Verwijderd op {date}.",
     "deniedBy": "Afgewezen door {name}.",
+    "deniedByOn": "Afgewezen door {name} op {date}.",
+    "deniedOn": "Afgewezen op {date}.",
     "detailsState": {
       "answer": "antwoord van het lid",
       "changed": "gewijzigd door het lid",
@@ -161,7 +167,6 @@
   },
   "contributions": {
     "all": "Alle",
-    "closed": "Gesloten",
     "confirms": "Bevestigd",
     "deleted": "Verwijderd",
     "denied": "Afgewezen",
