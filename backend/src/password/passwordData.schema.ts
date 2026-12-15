@@ -1,4 +1,4 @@
-import { uuidv4Schema } from 'shared'
+import { uuidv4BinarySchema } from 'shared'
 import * as v from 'valibot'
 import { PasswordEncryptionType } from '@/graphql/enum/PasswordEncryptionType'
 
@@ -12,8 +12,8 @@ export const passwordDataSchema = v.pipe(
     // address with a trailing blank - which MariaDB's PAD SPACE collation lets the login find,
     // so that account could sign in until this parse refused it.
     emailContact: v.nullish(v.object({ email: v.string() })),
-    gradidoId: v.nullish(uuidv4Schema),
-    gradidoID: v.nullish(uuidv4Schema),
+    gradidoId: v.nullish(uuidv4BinarySchema),
+    gradidoID: v.nullish(uuidv4BinarySchema),
   }),
   v.transform((obj) => {
     if (obj.gradidoID) {

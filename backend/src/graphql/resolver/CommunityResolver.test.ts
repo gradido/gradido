@@ -8,8 +8,7 @@ import {
   getHomeCommunityDrizzle,
 } from 'database'
 import { GraphQLError } from 'graphql/error/GraphQLError'
-import { FEDERATION_AUTHENTICATION_TIMEOUT_MS } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { FEDERATION_AUTHENTICATION_TIMEOUT_MS, Uuid } from 'shared'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import {
   login,
@@ -394,7 +393,7 @@ describe('CommunityResolver', () => {
       expect(
         await mutate({
           mutation: updateHomeCommunityQuery,
-          variables: { uuid: uuidv4(), gmsApiKey: 'gmsApiKey' },
+          variables: { uuid: Uuid.v4().toString(), gmsApiKey: 'gmsApiKey' },
         }),
       ).toEqual(
         expect.objectContaining({

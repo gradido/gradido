@@ -21,6 +21,7 @@ import {
   dbUpdateChatConversationMemberRole,
   dbUpdateChatGroupTitle,
 } from 'database'
+import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { Context, newRequestBudget } from '@/server/context'
 import { ChatGroupResolver } from './ChatGroupResolver'
@@ -75,13 +76,13 @@ jest.mock('database', () => {
   }
 })
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const LENA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const MAX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-const NORA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-const OLE = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
-const PIA = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
-const GROUP = '30000000-0000-4000-8000-000000000009'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const MAX = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+const NORA = Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+const OLE = Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd')
+const PIA = Uuid.parse('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')
+const GROUP = Uuid.parse('30000000-0000-4000-8000-000000000009')
 
 const lena = {
   id: 1,
@@ -115,7 +116,7 @@ const group = {
 
 const at = (minute: number) => new Date(`2026-09-29T08:${String(minute).padStart(2, '0')}:00.000Z`)
 const row = (
-  gradidoId: string,
+  gradidoId: Uuid,
   role: ChatConversationMemberRole,
   joinedAt = at(0),
 ): ChatConversationMemberSelect => ({
@@ -127,10 +128,14 @@ const row = (
   lastReadMessageId: null,
   mutedAt: null,
 })
-const ref = (gradidoID: string) => ({ communityUuid: HOME, gradidoID })
-const pair = (gradidoId: string) => ({ communityUuid: HOME, gradidoId })
+// a ref as the wallet sends it: text
+const ref = (gradidoID: Uuid) => ({
+  communityUuid: HOME.toString(),
+  gradidoID: gradidoID.toString(),
+})
+const pair = (gradidoId: Uuid) => ({ communityUuid: HOME, gradidoId })
 
-const contact = (gradidoId: string): ContactRow => ({
+const contact = (gradidoId: Uuid): ContactRow => ({
   linkedUserId: null,
   communityUuid: HOME,
   gradidoId,
@@ -184,7 +189,7 @@ beforeEach(() => {
     contacts: [contact(MAX), contact(NORA), contact(OLE), contact(PIA)],
     count: 4,
   })
-  byUuids.mockImplementation(async (pairs: { communityUuid: string; gradidoId: string }[]) =>
+  byUuids.mockImplementation(async (pairs: { communityUuid: Uuid; gradidoId: Uuid }[]) =>
     pairs.map((one, index) => ({
       id: 10 + index,
       communityUuid: one.communityUuid,
@@ -216,9 +221,9 @@ beforeEach(() => {
 })
 
 describe('addChatGroupMembers', () => {
-  const add = (...gradidoIds: string[]) =>
+  const add = (...gradidoIds: Uuid[]) =>
     resolver().addChatGroupMembers(
-      { groupUuid: GROUP, members: gradidoIds.map(ref) },
+      { groupUuid: GROUP.toString(), members: gradidoIds.map(ref) },
       lenasRequest(),
     )
 
@@ -270,7 +275,7 @@ describe('addChatGroupMembers', () => {
   })
 
   describe('refuses, and writes nothing', () => {
-    const refused = async (reason: string, ...gradidoIds: string[]) => {
+    const refused = async (reason: string, ...gradidoIds: Uuid[]) => {
       await expect(add(...gradidoIds)).rejects.toThrow(`CHAT_GROUP_NOT_CHANGED: ${reason}`)
       expect(insertMembers).not.toHaveBeenCalled()
       expect(readUpTo).not.toHaveBeenCalled()
@@ -291,7 +296,7 @@ describe('addChatGroupMembers', () => {
     // E-008: a hundred with the owner, a constant of the software.
     it('more members than a group holds', async () => {
       const full = Array.from({ length: 99 }, (_, n) =>
-        row(`ffffffff-ffff-4fff-8fff-${String(n).padStart(12, '0')}`, 'member', at(2)),
+        row(Uuid.parse(`ffffffff-ffff-4fff-8fff-${String(n).padStart(12, '0')}`), 'member', at(2)),
       )
       lenaIs('owner', full)
       await refused('FULL', OLE)
@@ -306,15 +311,18 @@ describe('addChatGroupMembers', () => {
 })
 
 describe('removeChatGroupMember', () => {
-  const take = (gradidoId: string) =>
-    resolver().removeChatGroupMember({ groupUuid: GROUP, member: ref(gradidoId) }, lenasRequest())
+  const take = (gradidoId: Uuid) =>
+    resolver().removeChatGroupMember(
+      { groupUuid: GROUP.toString(), member: ref(gradidoId) },
+      lenasRequest(),
+    )
 
   it('lets the owner take out a member and a moderator', async () => {
     lenaIs('owner', [row(MAX, 'moderator', at(2)), row(NORA, 'member', at(3))])
-    myRow.mockImplementation(async (_id: number, member: { gradidoId: string }) =>
-      member.gradidoId === LENA
+    myRow.mockImplementation(async (_id: number, member: { gradidoId: Uuid }) =>
+      member.gradidoId.equals(LENA)
         ? row(LENA, 'owner', at(1))
-        : member.gradidoId === MAX
+        : member.gradidoId.equals(MAX)
           ? row(MAX, 'moderator', at(2))
           : row(NORA, 'member', at(3)),
     )
@@ -327,12 +335,12 @@ describe('removeChatGroupMember', () => {
   })
 
   it('lets a moderator take out a plain member, and neither a moderator nor the owner', async () => {
-    myRow.mockImplementation(async (_id: number, member: { gradidoId: string }) =>
-      member.gradidoId === LENA
+    myRow.mockImplementation(async (_id: number, member: { gradidoId: Uuid }) =>
+      member.gradidoId.equals(LENA)
         ? row(LENA, 'moderator', at(1))
-        : member.gradidoId === MAX
+        : member.gradidoId.equals(MAX)
           ? row(MAX, 'owner', at(0))
-          : member.gradidoId === NORA
+          : member.gradidoId.equals(NORA)
             ? row(NORA, 'moderator', at(3))
             : row(OLE, 'member', at(4)),
     )
@@ -343,8 +351,8 @@ describe('removeChatGroupMember', () => {
   })
 
   it('lets no plain member take anybody out', async () => {
-    myRow.mockImplementation(async (_id: number, member: { gradidoId: string }) =>
-      member.gradidoId === LENA ? row(LENA, 'member', at(1)) : row(NORA, 'member', at(3)),
+    myRow.mockImplementation(async (_id: number, member: { gradidoId: Uuid }) =>
+      member.gradidoId.equals(LENA) ? row(LENA, 'member', at(1)) : row(NORA, 'member', at(3)),
     )
     await expect(take(NORA)).rejects.toThrow('CHAT_GROUP_NOT_CHANGED: NOT_ALLOWED')
     expect(remove).not.toHaveBeenCalled()
@@ -357,8 +365,8 @@ describe('removeChatGroupMember', () => {
   })
 
   it('says so where the member named is not in the group', async () => {
-    myRow.mockImplementation(async (_id: number, member: { gradidoId: string }) =>
-      member.gradidoId === LENA ? row(LENA, 'owner', at(1)) : null,
+    myRow.mockImplementation(async (_id: number, member: { gradidoId: Uuid }) =>
+      member.gradidoId.equals(LENA) ? row(LENA, 'owner', at(1)) : null,
     )
     await expect(take(OLE)).rejects.toThrow('CHAT_GROUP_NOT_CHANGED: NOT_A_MEMBER')
     expect(remove).not.toHaveBeenCalled()
@@ -366,7 +374,7 @@ describe('removeChatGroupMember', () => {
 })
 
 describe('leaveChatGroup', () => {
-  const leave = () => resolver().leaveChatGroup({ groupUuid: GROUP }, lenasRequest())
+  const leave = () => resolver().leaveChatGroup({ groupUuid: GROUP.toString() }, lenasRequest())
 
   it('takes a member out of the group, and nobody else', async () => {
     lenaIs('member', [row(MAX, 'owner', at(0))])
@@ -455,9 +463,9 @@ describe('leaveChatGroup', () => {
 })
 
 describe('setChatGroupModerator', () => {
-  const appoint = (gradidoId: string, moderator = true) =>
+  const appoint = (gradidoId: Uuid, moderator = true) =>
     resolver().setChatGroupModerator(
-      { groupUuid: GROUP, member: ref(gradidoId), moderator },
+      { groupUuid: GROUP.toString(), member: ref(gradidoId), moderator },
       lenasRequest(),
     )
 
@@ -480,7 +488,7 @@ describe('setChatGroupModerator', () => {
   // E-008, E-050 F4: five moderators beside the owner (two until 03.10.2026).
   const moderators = (count: number) =>
     Array.from({ length: count }, (_, index) =>
-      row(`f${index}ffffff-ffff-4fff-8fff-ffffffffffff`, 'moderator', at(10 + index)),
+      row(Uuid.parse(`f${index}ffffff-ffff-4fff-8fff-ffffffffffff`), 'moderator', at(10 + index)),
     )
 
   it('takes a fifth moderator', async () => {
@@ -515,12 +523,12 @@ describe('setChatGroupModerator', () => {
 
 describe('renameChatGroup', () => {
   const call = (title: string) =>
-    resolver().renameChatGroup({ groupUuid: GROUP, title }, lenasRequest())
+    resolver().renameChatGroup({ groupUuid: GROUP.toString(), title }, lenasRequest())
 
   it('gives the group the name as it is kept', async () => {
     const renamed = await call('  Chor \n am Montag ')
     expect(rename).toHaveBeenCalledWith(group.id, 'Chor am Montag')
-    expect(renamed.groupUuid).toBe(GROUP)
+    expect(renamed.groupUuid).toEqual(GROUP.toString())
   })
 
   it('lets a moderator rename it, and no plain member', async () => {

@@ -6,7 +6,8 @@ import {
   AVATAR_SMALL_MAX_BYTES,
   AVATAR_SMALL_MAX_SIDE,
   Result,
-  uuidv4Schema,
+  Uuid,
+  uuidv4BinarySchema,
   XComRequestError,
 } from 'shared'
 import { probeImage } from 'shared-native'
@@ -84,13 +85,16 @@ const avatarDateSchema = v.pipe(
 )
 
 /** Only members that were asked about, each at most once: that also bounds the answer. */
-const onlyAsked = <TMember extends { gradidoId: string }>(gradidoIds: string[]) =>
+const onlyAsked = <TMember extends { gradidoId: Uuid }>(gradidoIds: Uuid[]) =>
   v.check((members: TMember[]) => {
-    const open = new Set(gradidoIds)
-    return members.every((member) => open.delete(member.gradidoId))
+    const open = new Set(gradidoIds.map((gradidoId) => gradidoId.key))
+    return members.every((member) => open.delete(member.gradidoId.key))
   }, 'a member nobody asked about, or one twice')
 
-const memberDateSchema = v.object({ gradidoId: uuidv4Schema, avatarUpdatedAt: avatarDateSchema })
+const memberDateSchema = v.object({
+  gradidoId: uuidv4BinarySchema,
+  avatarUpdatedAt: avatarDateSchema,
+})
 const memberSmallSchema = v.object({ ...memberDateSchema.entries, avatar: pictureSchema('small') })
 
 export type ForeignMemberAvatar = v.InferOutput<typeof memberSmallSchema>
@@ -105,7 +109,7 @@ async function ask<TSchema extends v.GenericSchema>(
 ): Promise<Result<v.InferOutput<TSchema>, XComRequestError>> {
   const failure = (reason: string) => ({
     success: false as const,
-    error: new XComRequestError(community.communityUuid, reason),
+    error: new XComRequestError(community.communityUuid.toString(), reason),
   })
   const { data, error } = await call(ApiClientCache.getInstance().get(community))
   if (error) {
@@ -119,7 +123,7 @@ async function ask<TSchema extends v.GenericSchema>(
 }
 
 /** The small renditions, for a list. */
-export const xcomMemberAvatarsSmall = (community: CommunitiesSelect, gradidoIds: string[]) =>
+export const xcomMemberAvatarsSmall = (community: CommunitiesSelect, gradidoIds: Uuid[]) =>
   ask(
     community,
     (client) => client.memberAvatarsSmall({ gradidoIds }),
@@ -127,7 +131,7 @@ export const xcomMemberAvatarsSmall = (community: CommunitiesSelect, gradidoIds:
   )
 
 /** Only the dates (AS-019). */
-export const xcomMemberAvatarDates = (community: CommunitiesSelect, gradidoIds: string[]) =>
+export const xcomMemberAvatarDates = (community: CommunitiesSelect, gradidoIds: Uuid[]) =>
   ask(
     community,
     (client) => client.memberAvatarDates({ gradidoIds }),
@@ -135,7 +139,7 @@ export const xcomMemberAvatarDates = (community: CommunitiesSelect, gradidoIds: 
   )
 
 /** The full rendition of one member, for the zoom (AS-020), or null. */
-export const xcomMemberAvatarFull = (community: CommunitiesSelect, gradidoId: string) =>
+export const xcomMemberAvatarFull = (community: CommunitiesSelect, gradidoId: Uuid) =>
   ask(
     community,
     (client) => client.memberAvatarFull({ gradidoId }),

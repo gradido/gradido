@@ -14,7 +14,7 @@ import {
   dbUpdateChatMessageBody,
 } from 'database'
 import { getLogger } from 'log4js'
-import { MESSAGE_MIN_CHARS } from 'shared'
+import { MESSAGE_MIN_CHARS, Uuid } from 'shared'
 import { Args, Authorized, Ctx, Mutation, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -37,7 +37,7 @@ const createLogger = () =>
  * to the request log and sent back in the answer. The log gets the database's error code.
  */
 const changedText = async (
-  messageUuid: string,
+  messageUuid: Uuid,
   writer: ChatMemberRef,
   body: string,
 ): Promise<ChatMessageSelect> => {
@@ -163,7 +163,7 @@ export class ChatEditResolver {
     @Ctx() context: Context,
   ): Promise<ChatMessage> {
     const caller = callerOf(context)
-    const found = await dbSelectChatMessageForMember(messageUuid, caller)
+    const found = await dbSelectChatMessageForMember(Uuid.parse(messageUuid), caller)
     if (!found.success) {
       throw new LogError('CHAT_MESSAGE_NOT_EDITED: UNKNOWN_MESSAGE', messageUuid)
     }
@@ -190,9 +190,7 @@ export class ChatEditResolver {
     }
     // The caller is a member of this community: whoever is of another one has a copy elsewhere.
     const members = await dbSelectChatConversationMembers(message.conversationId)
-    const elsewhere = members.filter(
-      (member) => member.communityUuid.toLowerCase() !== caller.communityUuid.toLowerCase(),
-    )
+    const elsewhere = members.filter((member) => !member.communityUuid.equals(caller.communityUuid))
     if (elsewhere.length > 0) {
       await carriedToTheOtherServer(message, members, elsewhere, caller, body)
     }

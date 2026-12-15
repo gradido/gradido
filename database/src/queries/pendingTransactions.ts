@@ -1,6 +1,6 @@
 import { and, count, eq, inArray, or } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { Memo, PendingTransactionState, Result, UserPublicInfo } from 'shared'
+import { Memo, PendingTransactionState, Result, UserPublicInfo, Uuid } from 'shared'
 import {
   DBInsertFailed,
   DrizzleTransaction,
@@ -21,7 +21,7 @@ const pendingTransactionInsertFailed = (row: PendingTransactionInsert) =>
  * @returns The number of open pending transactions
  */
 export async function countOpenPendingTransactions(
-  users: string[],
+  users: Uuid[],
   state: PendingTransactionState,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
 ): Promise<number> {

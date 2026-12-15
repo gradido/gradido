@@ -13,7 +13,7 @@ import {
 } from 'database'
 import { eq } from 'drizzle-orm'
 import { gql } from 'graphql-tag'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { creations } from '@/seeds/creation/index'
@@ -85,9 +85,9 @@ const FLOWERS = 'Für die Blumen'
 const TEA = 'Für den Tee'
 const WINE = 'Für den Wein'
 const GREETING = 'Einfach so — weil es Dich gibt.\nLieber Peter, danke!'
-const ELSEWHERE = '99999999-9999-4999-8999-999999999999'
-const SARAH = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
-const LOTTE = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+const ELSEWHERE = Uuid.parse('99999999-9999-4999-8999-999999999999')
+const SARAH = Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd')
+const LOTTE = Uuid.parse('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')
 
 type Booking = {
   id: number
@@ -322,12 +322,12 @@ describe('the recipient reacts', () => {
   // The conversation of the two asks the same list, narrowed to the other one.
   it('is read in the list narrowed to the other member as well', async () => {
     const withBibi = await listOf('peter@lustig.de', {
-      communityUuid: bibi.communityUuid as string,
-      gradidoID: bibi.gradidoID,
+      communityUuid: bibi.communityUuid.toString(),
+      gradidoID: bibi.gradidoID.toString(),
     })
     const withPeter = await listOf('bibi@bloxberg.de', {
-      communityUuid: peter.communityUuid as string,
-      gradidoID: peter.gradidoID,
+      communityUuid: peter.communityUuid.toString(),
+      gradidoID: peter.gradidoID.toString(),
     })
 
     expect(rowOf(withBibi, 'RECEIVE', BREAD).reaction).toBe(HEART)

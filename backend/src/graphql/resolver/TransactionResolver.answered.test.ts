@@ -13,8 +13,7 @@ import {
 } from 'database'
 import { eq } from 'drizzle-orm'
 import { gql } from 'graphql-tag'
-import { GradidoUnit } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { GradidoUnit, Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { userFactory } from '@/seeds/factory/user'
 import { login, sendChatMessage, sendCoins } from '@/seeds/graphql/mutations'
@@ -93,7 +92,7 @@ const pairOf = (member: User) => ({
 /** A message straight into the chat's tables, at the fixture's time. */
 const write = async (conversationId: number, from: User, at: Date) => {
   const filed = await dbInsertChatMessage({
-    messageUuid: uuidv4(),
+    messageUuid: Uuid.v4(),
     conversationId,
     senderCommunityUuid: from.communityUuid,
     senderGradidoId: from.gradidoID,
@@ -170,7 +169,7 @@ describe('transactionList, whether a thank-you was answered', () => {
     await writeTo(bibi, bob, day(6))
     // A group with the two of them in it, Bibi wrote there.
     const drizzle = db.getDrizzleDataSource()
-    const groupUuid = uuidv4()
+    const groupUuid = Uuid.v4()
     await drizzle.insert(chatConversationsTable).values({
       conversationUuid: groupUuid,
       kind: 'group',

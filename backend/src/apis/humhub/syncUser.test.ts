@@ -1,4 +1,5 @@
 import { User, UserContact } from 'database'
+import { Uuid } from 'shared'
 
 import { GetUser } from './model/GetUser'
 import { ExecutedHumhubAction, syncUser } from './syncUser'
@@ -8,6 +9,7 @@ jest.mock('@/apis/humhub/HumHubClient')
 const defaultUser = new User()
 // Every row carries an alias (migration 0164); the profile is built from it.
 defaultUser.alias = 'john'
+defaultUser.gradidoID = Uuid.v4()
 defaultUser.emailContact = new UserContact()
 defaultUser.emailContact.email = 'email@gmail.com'
 

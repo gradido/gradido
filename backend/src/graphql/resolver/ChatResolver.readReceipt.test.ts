@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
 import { getLogger } from 'config-schema/test/testSetup'
 import { CONFIG as CORE_CONFIG } from 'core'
@@ -9,7 +10,7 @@ import {
   User,
 } from 'database'
 import { and, eq } from 'drizzle-orm'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactory } from '@/seeds/factory/user'
 import {
@@ -56,7 +57,7 @@ let bibi: User
 let bob: User
 let peter: User
 
-type ChatRef = { communityUuid: string | null; gradidoID: string }
+type ChatRef = { communityUuid: Uuid | null; gradidoID: Uuid }
 const ref = (member: User): ChatRef => ({
   communityUuid: member.communityUuid,
   gradidoID: member.gradidoID,
@@ -181,7 +182,7 @@ describe('the two ticks in a conversation of two', () => {
  * says. The row is set by hand, as nothing here would ever set it.
  */
 describe('the two ticks with a member of another community', () => {
-  const stranger = { communityUuid: uuidv4(), gradidoID: uuidv4() }
+  const stranger = { communityUuid: Uuid.v4(), gradidoID: Uuid.v4() }
 
   beforeAll(async () => {
     const bibisPair = { communityUuid: bibi.communityUuid, gradidoId: bibi.gradidoID }
@@ -207,7 +208,7 @@ describe('the two ticks with a member of another community', () => {
   })
 
   it('says null on an empty page with somebody of another community, 0 with somebody of this one', async () => {
-    const nobodyYet = { communityUuid: uuidv4(), gradidoID: uuidv4() }
+    const nobodyYet = { communityUuid: Uuid.v4(), gradidoID: Uuid.v4() }
     expect(await pageWith(nobodyYet)).toEqual({
       messages: [],
       hasMore: false,

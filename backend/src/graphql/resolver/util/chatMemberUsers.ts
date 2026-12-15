@@ -8,9 +8,9 @@ import {
   getHomeCommunityDrizzle,
 } from 'database'
 
-/** A member's pair as one key, the way the chat tables compare it: without regard to case. */
+/** A member's pair as one key. */
 export const chatMemberKey = (member: ChatMemberRef): string =>
-  `${member.communityUuid.toLowerCase()}/${member.gradidoId.toLowerCase()}`
+  member.communityUuid.key + member.gradidoId.key
 
 /**
  * The members named by these pairs, as the `User` model the contact list carries -- alias,

@@ -17,7 +17,7 @@ import {
   dbUpdateChatMessageReactedAt,
   dbUpsertChatMessageReaction,
 } from 'database'
-import { CHAT_REACTION_EMOJI_ROWS } from 'shared'
+import { CHAT_REACTION_EMOJI_ROWS, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { CHAT_REACTIONS_MAX_PER_REQUEST } from '@/data/ChatReaction.logic'
 import { Context, newRequestBudget } from '@/server/context'
@@ -54,13 +54,13 @@ jest.mock('database', () => {
 })
 
 // With letters in it: a test below spells it in capitals, and digits alone have no capitals.
-const HOME = '1a1a1a1a-1111-4111-8111-11111111aaaa'
-const ELSEWHERE = '22222222-2222-4222-8222-222222222222'
-const LENA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const MAX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-const NORA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-const GROUP = '30000000-0000-4000-8000-000000000009'
-const MESSAGE = '40000000-0000-4000-8000-000000000001'
+const HOME = Uuid.parse('1a1a1a1a-1111-4111-8111-11111111aaaa')
+const ELSEWHERE = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const MAX = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+const NORA = Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+const GROUP = Uuid.parse('30000000-0000-4000-8000-000000000009')
+const MESSAGE = Uuid.parse('40000000-0000-4000-8000-000000000001')
 const WITH_MAX = 21
 const IN_GROUP = 9
 const REACTED_AT = new Date('2026-10-11T06:30:00.000Z')
@@ -115,7 +115,7 @@ const row = (rest: Partial<ChatMessageSelect> = {}): ChatMessageSelect => ({
 
 const member = (
   conversationId: number,
-  gradidoId: string,
+  gradidoId: Uuid,
   communityUuid = HOME,
 ): ChatConversationMemberSelect => ({
   conversationId,
@@ -129,7 +129,7 @@ const member = (
 
 const reactionOf = (
   id: number,
-  gradidoId: string,
+  gradidoId: Uuid,
   emoji: string,
   messageId = 5,
 ): ChatMessageReactionSelect => ({
@@ -158,7 +158,7 @@ const usersByIds = dbFindUsersByIds as jest.Mock
  */
 const react = (...given: [emoji?: string | null, request?: Context]) =>
   new ChatReactionResolver().setChatMessageReaction(
-    { messageUuid: MESSAGE, emoji: given.length === 0 ? THUMB : given[0] },
+    { messageUuid: MESSAGE.toString(), emoji: given.length === 0 ? THUMB : given[0] },
     given[1] ?? lenasRequest(),
   )
 
@@ -198,7 +198,7 @@ beforeEach(() => {
     async (ids: number[]) =>
       new Map(ids.filter((id) => id === IN_GROUP).map((id) => [id, GROUP] as const)),
   )
-  byUuids.mockImplementation(async (pairs: { communityUuid: string; gradidoId: string }[]) =>
+  byUuids.mockImplementation(async (pairs: { communityUuid: Uuid; gradidoId: Uuid }[]) =>
     pairs.map((pair) => ({ id: 1, ...pair, alias: 'max', deletedAt: null })),
   )
   usersByIds.mockResolvedValue([lenaUser])
@@ -219,7 +219,11 @@ describe('setChatMessageReaction, what the resolver decides itself', () => {
     expect(takeBack).not.toHaveBeenCalled()
     // Read after the write: the answer carries the stamp and the reactions as they stand.
     expect(reactionRows.mock.calls).toEqual([[[5]]])
-    expect(copy).toMatchObject({ messageUuid: MESSAGE, mine: false, reactedAt: REACTED_AT })
+    expect(copy).toMatchObject({
+      messageUuid: MESSAGE.toString(),
+      mine: false,
+      reactedAt: REACTED_AT,
+    })
     expect(copy.reactions).toEqual([
       { emoji: HEART, count: 1, mine: false },
       { emoji: THUMB, count: 1, mine: true },
@@ -303,7 +307,7 @@ describe('setChatMessageReaction, what the resolver decides itself', () => {
 
     expect(membersOf).toHaveBeenCalledWith(IN_GROUP)
     expect(upsert).toHaveBeenCalledTimes(1)
-    expect(copy.groupUuid).toBe(GROUP)
+    expect(copy.groupUuid).toEqual(GROUP.toString())
   })
 
   it('takes every one of the forty-eight, each as it stands in the list', async () => {
@@ -362,7 +366,10 @@ describe('setChatMessageReaction, what it refuses before anything is written', (
   })
 
   it('takes this community for the same whatever the case it is written in', async () => {
-    membersOf.mockResolvedValue([member(WITH_MAX, LENA), member(WITH_MAX, MAX, HOME.toUpperCase())])
+    membersOf.mockResolvedValue([
+      member(WITH_MAX, LENA),
+      member(WITH_MAX, MAX, Uuid.parse(HOME.toString().toUpperCase())),
+    ])
 
     await react()
 
@@ -437,7 +444,7 @@ describe('setChatMessageReaction, where the write does not go through', () => {
       // The whole write again, the stamp first: nothing of the first try was kept.
       expect(stamp).toHaveBeenCalledTimes(2)
       expect(upsert).toHaveBeenCalledTimes(1)
-      expect(answer.messageUuid).toBe(MESSAGE)
+      expect(answer.messageUuid).toEqual(MESSAGE.toString())
     })
 
     it('is tried once more where it met the reaction instead of the stamp', async () => {
@@ -519,7 +526,7 @@ describe('setChatMessageReaction, what it writes to the log', () => {
     await expect(react('🦄')).rejects.toThrow('UNKNOWN_EMOJI')
 
     expect((errors.error as jest.Mock).mock.calls).toEqual([
-      ['CHAT_REACTION_NOT_SET: UNKNOWN_EMOJI', MESSAGE],
+      ['CHAT_REACTION_NOT_SET: UNKNOWN_EMOJI', MESSAGE.toString()],
     ])
   })
 })

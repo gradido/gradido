@@ -14,8 +14,8 @@ import {
   getChangedFields,
   HomeCommunityUpdateInput,
   publicHttpUrlSchema,
+  Uuid,
 } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
 import * as v from 'valibot'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -197,7 +197,7 @@ async function writeHomeCommunityEntry(keyPair: KeyPair): Promise<void> {
         ...updatableFields,
         publicKey: keyPair.publicKey,
         privateKey: keyPair.secretKey,
-        communityUuid: uuidv4(),
+        communityUuid: Uuid.v4(),
         creationDate: new Date(),
         publicJwtKey: jwtKeyPair.publicKey,
         privateJwtKey: jwtKeyPair.privateKey,

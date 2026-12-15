@@ -1,9 +1,10 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 import { isEmptyNote, userNoteEntryOf, userNoteSubjectOf } from './UserNote.logic'
 
-const COMMUNITY = '11111111-1111-4111-8111-111111111111'
-const ANNA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const CAFE = 'cafecafe-cafe-4afe-8afe-cafecafecafe'
+const COMMUNITY = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const ANNA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const CAFE = Uuid.parse('cafecafe-cafe-4afe-8afe-cafecafecafe')
 
 describe('userNoteSubjectOf', () => {
   it('names a person by their community and gradido id', () => {
@@ -17,25 +18,14 @@ describe('userNoteSubjectOf', () => {
   it('names a group by its uuid alone, whatever community it is handed', () => {
     expect(userNoteSubjectOf({ groupUuid: CAFE }, COMMUNITY)).toEqual({
       kind: 'group',
-      communityUuid: '',
-      uuid: CAFE,
-    })
-  })
-
-  it('keeps every uuid in lower case, so that one subject is one row', () => {
-    expect(
-      userNoteSubjectOf({ member: { gradidoID: ANNA.toUpperCase() } }, COMMUNITY.toUpperCase()),
-    ).toEqual({ kind: 'member', communityUuid: COMMUNITY, uuid: ANNA })
-    expect(userNoteSubjectOf({ groupUuid: CAFE.toUpperCase() }, COMMUNITY)).toEqual({
-      kind: 'group',
-      communityUuid: '',
+      communityUuid: Uuid.NIL,
       uuid: CAFE,
     })
   })
 
   it('refuses an input that names neither a person nor a group', () => {
     expect(userNoteSubjectOf({}, COMMUNITY)).toBeNull()
-    expect(userNoteSubjectOf({ member: null, groupUuid: '' }, COMMUNITY)).toBeNull()
+    expect(userNoteSubjectOf({ member: null, groupUuid: null }, COMMUNITY)).toBeNull()
   })
 
   it('refuses an input that names both', () => {
@@ -71,8 +61,8 @@ describe('userNoteEntryOf', () => {
         updatedAt: at,
       }),
     ).toEqual({
-      communityUuid: COMMUNITY,
-      gradidoID: ANNA,
+      communityUuid: COMMUNITY.toString(),
+      gradidoID: ANNA.toString(),
       groupUuid: null,
       note: 'Anna Sonnenberg',
     })
@@ -83,12 +73,17 @@ describe('userNoteEntryOf', () => {
       userNoteEntryOf({
         userId: 1,
         subjectKind: 'group',
-        subjectCommunityUuid: '',
+        subjectCommunityUuid: Uuid.NIL,
         subjectUuid: CAFE,
         note: 'Samstags',
         createdAt: at,
         updatedAt: at,
       }),
-    ).toEqual({ communityUuid: null, gradidoID: null, groupUuid: CAFE, note: 'Samstags' })
+    ).toEqual({
+      communityUuid: null,
+      gradidoID: null,
+      groupUuid: CAFE.toString(),
+      note: 'Samstags',
+    })
   })
 })

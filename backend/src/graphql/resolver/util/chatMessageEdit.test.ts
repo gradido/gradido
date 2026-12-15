@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 
 // The other community is a client whose answer each test says, and the community lookup is a
 // fake: the subject is whom this function asks, what it sends and what it takes for a change.
@@ -13,10 +14,10 @@ jest.mock('database', () => ({
   dbFindAuthenticatedForeignCommunityByIdentifier: mockFindCommunity,
 }))
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const PEER = '22222222-2222-4222-8222-222222222222'
-const ANNA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const MESSAGE = '40000000-0000-4000-8000-000000000001'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const PEER = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const ANNA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const MESSAGE = Uuid.parse('40000000-0000-4000-8000-000000000001')
 const NEW_TEXT = 'Der Hofflohmarkt ist am Samstag ab 10 Uhr.'
 const PEER_ROW = { communityUuid: PEER }
 const writer = { communityUuid: HOME, gradidoId: ANNA }
@@ -70,7 +71,7 @@ describe('carryChatMessageEditAcrossBorder (E-060)', () => {
     mockFindCommunity.mockResolvedValue(null)
     expect(await carry()).toEqual({
       success: false,
-      error: { reason: 'NO_WAY_TO_DELIVER', detail: PEER },
+      error: { reason: 'NO_WAY_TO_DELIVER', detail: PEER.toString() },
     })
     expect(mockEditChatMessage).not.toHaveBeenCalled()
   })

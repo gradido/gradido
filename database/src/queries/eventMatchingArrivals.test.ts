@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { eq } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { AppDatabase, DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { eventMatchingArrivalsTable } from '../schemas'
 import {
@@ -16,8 +18,8 @@ let db: MySql2Database
 // here is the row itself.
 const MAREN = 4711
 const JONAS = 4712
-const MARENS_ENTRY = '4a7f3c2e-9b1d-4e8a-a6f0-1c2d3e4f5a6b'
-const JONAS_ENTRY = '8c9d0e1f-2a3b-4c5d-8e6f-7a8b9c0d1e2f'
+const MARENS_ENTRY = Uuid.parse('4a7f3c2e-9b1d-4e8a-a6f0-1c2d3e4f5a6b')
+const JONAS_ENTRY = Uuid.parse('8c9d0e1f-2a3b-4c5d-8e6f-7a8b9c0d1e2f')
 
 const arrivalOf = async (userId: number) => {
   const rows = await db
@@ -73,15 +75,15 @@ describe('eventMatchingArrivals query test', () => {
 
       const rows = await arrivalOf(MAREN)
       expect(rows).toHaveLength(1)
-      expect(rows[0].matchingEntryUuid).toBe(MARENS_ENTRY)
+      expect(rows[0].matchingEntryUuid).toEqual(MARENS_ENTRY)
     })
 
     it('notes one for each of two accounts', async () => {
       await dbMarkEventMatchingArrival(MAREN, MARENS_ENTRY)
       await dbMarkEventMatchingArrival(JONAS, JONAS_ENTRY)
 
-      expect((await arrivalOf(MAREN))[0].matchingEntryUuid).toBe(MARENS_ENTRY)
-      expect((await arrivalOf(JONAS))[0].matchingEntryUuid).toBe(JONAS_ENTRY)
+      expect((await arrivalOf(MAREN))[0].matchingEntryUuid).toEqual(MARENS_ENTRY)
+      expect((await arrivalOf(JONAS))[0].matchingEntryUuid).toEqual(JONAS_ENTRY)
     })
 
     // Written with the entry it names: both, or neither.
@@ -96,7 +98,7 @@ describe('eventMatchingArrivals query test', () => {
         dbMarkEventMatchingArrival(MAREN, MARENS_ENTRY, tx),
       )
 
-      expect((await arrivalOf(MAREN))[0].matchingEntryUuid).toBe(MARENS_ENTRY)
+      expect((await arrivalOf(MAREN))[0].matchingEntryUuid).toEqual(MARENS_ENTRY)
     })
   })
 
@@ -125,7 +127,7 @@ describe('eventMatchingArrivals query test', () => {
       await dbDeleteEventMatchingArrival(MAREN)
 
       expect(await dbSelectEventMatchingArrival(MAREN)).toBeUndefined()
-      expect((await dbSelectEventMatchingArrival(JONAS))?.matchingEntryUuid).toBe(JONAS_ENTRY)
+      expect((await dbSelectEventMatchingArrival(JONAS))?.matchingEntryUuid).toEqual(JONAS_ENTRY)
     })
 
     // Two tabs may both say it.

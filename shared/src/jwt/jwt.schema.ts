@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { positiveIntegerSchema, urlSchema, uuidv4Schema } from '../schema/base.schema'
+import { uuidv4BinarySchema } from '../schema/uuid.schema'
 import { getPrivateKeyObjekt, getPublicKeyObject } from './JWT'
 
 export const privateJwtKeySchema = v.pipe(
@@ -39,7 +40,7 @@ export const publicJwtKeySchema = v.pipe(
 )
 
 // whom a token names: a user by gradido id, or the dlt-connector as the one service with a login
-export const jwtPayloadSubjectSchema = v.union([uuidv4Schema, v.literal('dlt-connector')])
+export const jwtPayloadSubjectSchema = v.union([uuidv4BinarySchema, v.literal('dlt-connector')])
 export type JwtPayloadSubjectInput = v.InferInput<typeof jwtPayloadSubjectSchema>
 export type JwtPayloadSubject = v.InferOutput<typeof jwtPayloadSubjectSchema>
 

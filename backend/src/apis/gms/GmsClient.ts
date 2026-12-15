@@ -8,7 +8,7 @@ import {
   Duration,
   JwtSigner,
   Result,
-  Uuidv4,
+  Uuid,
   verifyUserToken,
 } from 'shared'
 import * as v from 'valibot'
@@ -160,7 +160,7 @@ export async function putGmsMatchingEntry(
  * Remove one matching entry - because the member deleted it, or paused it: a
  * paused entry must not show up in anyone's search.
  */
-export async function deleteGmsMatchingEntry(apiKey: string, uuid: string): Promise<boolean> {
+export async function deleteGmsMatchingEntry(apiKey: string, uuid: Uuid): Promise<boolean> {
   if (!CONFIG.GMS_ACTIVE) {
     logger.info('GMS-Communication disabled per ConfigKey GMS_ACTIVE=false!')
     return false
@@ -192,7 +192,7 @@ export async function deleteGmsMatchingEntry(apiKey: string, uuid: string): Prom
  * over again, entries included (`returnRestoredUserToGms`), so that nobody comes back
  * who takes part and is not findable.
  */
-export async function deleteGmsUser(apiKey: string, userUuid: string): Promise<boolean> {
+export async function deleteGmsUser(apiKey: string, userUuid: Uuid): Promise<boolean> {
   if (!CONFIG.GMS_ACTIVE) {
     logger.info('GMS-Communication disabled per ConfigKey GMS_ACTIVE=false!')
     return false
@@ -431,11 +431,11 @@ const authContext = new AuthContext({
   signer: new JwtSigner(CONFIG.JWT_SECRET, AuthSigningType.HMAC512),
 })
 
-export function createGmsHandshakeJWTToken(gradidoID: Uuidv4): string {
-  return authContext.createUserToken(gradidoID)
+export function createGmsHandshakeJWTToken(gradidoID: Uuid): string {
+  return authContext.createUserToken(gradidoID.toString())
 }
 
-export function verifyGmsHandshakeJWTToken(token: string): string | null {
+export function verifyGmsHandshakeJWTToken(token: string): Uuid | null {
   const verified = verifyUserToken(token, authContext)
-  return verified.success ? verified.value : null
+  return verified.success && verified.value !== 'dlt-connector' ? verified.value : null
 }

@@ -1,7 +1,9 @@
 // AI-GENERATED — not an architecture reference
+
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { inspect } from 'node:util'
 import * as database from 'database'
+import { Uuid } from 'shared'
 import { getLogger } from '../../../config-schema/test/testSetup.bun'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
 import {
@@ -21,10 +23,10 @@ import {
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.logic.ChatMessage`)
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const ANNA = { communityUuid: HOME, gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }
-const BEN = { communityUuid: HOME, gradidoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }
-const MESSAGE_UUID = '10000000-0000-4000-8000-000000000001'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const ANNA = { communityUuid: HOME, gradidoId: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') }
+const BEN = { communityUuid: HOME, gradidoId: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') }
+const MESSAGE_UUID = Uuid.parse('10000000-0000-4000-8000-000000000001')
 const SUBJECT = 'A private subject'
 const BODY = 'A private text that belongs to Anna and Ben alone'
 
@@ -40,7 +42,7 @@ const message: ChatMessageToStore = {
 
 const conversation = {
   id: 7,
-  conversationUuid: '20000000-0000-4000-8000-000000000007',
+  conversationUuid: Uuid.parse('20000000-0000-4000-8000-000000000007'),
   kind: 'direct',
   homeCommunityUuid: null,
   directPairKey: 'unused here',

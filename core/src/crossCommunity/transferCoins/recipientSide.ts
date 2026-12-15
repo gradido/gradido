@@ -42,13 +42,13 @@ export async function auth(context: {
   const tx = context.body
   // first, check if we are in fact the correct recipient community
   const homeCom = await getHomeCommunityDrizzle()
-  if (homeCom.communityUuid !== tx.recipient.communityUuid) {
+  if (!homeCom.communityUuid.equals(tx.recipient.communityUuid)) {
     const m = `We got a cross transaction for another community: ${tx.recipient.communityUuid}`
     createLogger('auth').debug(m)
     return status('Unauthorized')
   }
   // and the sender is the correct sender community
-  if (context.senderClient.communityUuid !== tx.sender.communityUuid) {
+  if (!context.senderClient.communityUuid.equals(tx.sender.communityUuid)) {
     const m = `We got a cross transaction from a wrong community: expected: ${tx.sender.communityUuid}, actual: ${context.senderClient.communityUuid}`
     createLogger('auth').debug(m)
     return status('Unauthorized')

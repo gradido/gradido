@@ -9,13 +9,14 @@ import {
 import { Duration } from './Duration'
 import { GradidoUnit } from './GradidoUnit'
 import { TemporalGradidoUnit } from './TemporalGradidoUnit'
+import { Uuid } from './Uuid'
 
 /**
  * Wrapper for the native CompleteTransaction class.
  *
  * All methods are passed through to the native instance, except:
  * - `getAmount()`: returns `GradidoUnit` instead of `bigint`
- * - `getAccountBalanceForPublicKey()`: returns `{ balance: GradidoUnit; coinCommunityUuid: string }`
+ * - `getAccountBalanceForPublicKey()`: returns `{ balance: GradidoUnit; coinCommunityUuid: Uuid }`
  */
 export class CompleteTransaction {
   private _native: NativeCompleteTransaction
@@ -29,10 +30,9 @@ export class CompleteTransaction {
   /**
    * Initializes the transaction from a serialized protobuf buffer.
    * @param serialized - Protobuf-serialized transaction in base64 encoded string
-   * @param communityUuid - Community UUID as string(36)
    */
-  public initFromProtobuf(serialized: string, communityUuid: string): VoidResult {
-    return this._native.initFromProtobuf(Buffer.from(serialized, 'base64'), communityUuid)
+  public initFromProtobuf(serialized: string, communityUuid: Uuid): VoidResult {
+    return this._native.initFromProtobuf(Buffer.from(serialized, 'base64'), communityUuid.buffer)
   }
 
   /**
@@ -87,17 +87,19 @@ export class CompleteTransaction {
   }
 
   /**
-   * Returns the sender's community UUID as string, or null if not applicable.
+   * Returns the sender's community UUID, or null if not applicable.
    */
-  public getSenderCommunityUuid(): string | null {
-    return this._native.getSenderCommunityUuid()
+  public getSenderCommunityUuid(): Uuid | null {
+    const uuid = this._native.getSenderCommunityUuid()
+    return uuid ? Uuid.fromBuffer(uuid) : null
   }
 
   /**
-   * Returns the recipient's community UUID as string, or null if not applicable.
+   * Returns the recipient's community UUID, or null if not applicable.
    */
-  public getRecipientCommunityUuid(): string | null {
-    return this._native.getRecipientCommunityUuid()
+  public getRecipientCommunityUuid(): Uuid | null {
+    const uuid = this._native.getRecipientCommunityUuid()
+    return uuid ? Uuid.fromBuffer(uuid) : null
   }
 
   /**
@@ -127,7 +129,7 @@ export class CompleteTransaction {
    */
   public getAccountBalanceForPublicKey(
     publicKey: string,
-  ): { balance: TemporalGradidoUnit; coinCommunityUuid: string } | null {
+  ): { balance: TemporalGradidoUnit; coinCommunityUuid: Uuid } | null {
     const result = this._native.getAccountBalanceForPublicKey(publicKey)
     if (!result) {
       return null
@@ -137,7 +139,7 @@ export class CompleteTransaction {
         GradidoUnit.fromGradidoCent(result.balance),
         this.getConfirmedAt(),
       ),
-      coinCommunityUuid: result.coinCommunityUuid,
+      coinCommunityUuid: Uuid.fromBuffer(result.coinCommunityUuid),
     }
   }
 

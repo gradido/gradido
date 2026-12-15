@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import { PasswordEncryptionType } from '@enum/PasswordEncryptionType'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
 import {
@@ -15,6 +16,7 @@ import {
   User,
 } from 'database'
 import { GraphQLError } from 'graphql'
+import { Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { mintGuarantorCode } from '@/data/GuarantorCode.logic'
 import { writeHomeCommunityEntry } from '@/seeds/community'
@@ -63,7 +65,7 @@ const PASSWORD = 'Aa12345_'
 let mutate: ApolloServerTestClient['mutate']
 let query: ApolloServerTestClient['query']
 let db: AppDatabase
-let communityUuid: string
+let communityUuid: Uuid
 let bob: DbUser
 
 const loginAs = (email: string, password = PASSWORD) =>
@@ -121,7 +123,7 @@ beforeAll(async () => {
   query = testEnv.query
   db = testEnv.db
   await cleanDB()
-  communityUuid = (await writeHomeCommunityEntry()).communityUuid as string
+  communityUuid = (await writeHomeCommunityEntry()).communityUuid
   bob = await userFactoryDrizzle(bobBaumeister)
 })
 

@@ -129,7 +129,7 @@ async function getInfoCheckPublicKey(
     )
     return null
   }
-  if (pubComInfo.communityUuid === (await getHomeCommunityDrizzle()).communityUuid) {
+  if ((await getHomeCommunityDrizzle()).communityUuid.equals(pubComInfo.communityUuid)) {
     logger.error(`another community uses our own community uuid: ${pubComInfo.name}`, url)
     return null
   }

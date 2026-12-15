@@ -14,6 +14,7 @@ import {
   drizzleDb,
 } from 'database'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { Args, Authorized, Ctx, Mutation, Resolver } from 'type-graphql'
 import * as v from 'valibot'
 import { RIGHTS } from '@/auth/RIGHTS'
@@ -141,17 +142,13 @@ export class ChatReactionResolver {
     if (reaction !== null && !v.safeParse(chatReactionEmojiSchema, reaction).success) {
       throw new LogError('CHAT_REACTION_NOT_SET: UNKNOWN_EMOJI', messageUuid)
     }
-    const found = await dbSelectChatMessageForMember(messageUuid, caller)
+    const found = await dbSelectChatMessageForMember(Uuid.parse(messageUuid), caller)
     if (!found.success) {
       throw new LogError('CHAT_REACTION_NOT_SET: UNKNOWN_MESSAGE', messageUuid)
     }
     // The caller is a member of this community: whoever is of another one reads a copy elsewhere.
     const members = await dbSelectChatConversationMembers(found.value.conversationId)
-    if (
-      members.some(
-        (member) => member.communityUuid.toLowerCase() !== caller.communityUuid.toLowerCase(),
-      )
-    ) {
+    if (members.some((member) => !member.communityUuid.equals(caller.communityUuid))) {
       throw new LogError('CHAT_REACTION_NOT_SET: OTHER_COMMUNITY', messageUuid)
     }
     await reactionWritten(found.value, caller, reaction)
@@ -159,7 +156,7 @@ export class ChatReactionResolver {
       `chat reaction ${reaction === null ? 'taken back' : 'set'}: message_uuid=${found.value.messageUuid}`,
     )
     // Read again: the stamp is the database's clock, and the answer carries it (`reactedAt`).
-    const stamped = await dbSelectChatMessageForMember(messageUuid, caller)
+    const stamped = await dbSelectChatMessageForMember(Uuid.parse(messageUuid), caller)
     if (!stamped.success) {
       throw new LogError('CHAT_REACTION_NOT_SET: UNKNOWN_MESSAGE', messageUuid)
     }

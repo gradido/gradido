@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import { ApolloServerTestClient, cleanDB, testEnvironment } from '@test/helpers'
 import {
   AppDatabase,
@@ -8,7 +9,7 @@ import {
   foreignReceive,
   User,
 } from 'database'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { creations } from '@/seeds/creation/index'
 import { userFactory } from '@/seeds/factory/user'
@@ -81,7 +82,7 @@ type Booking = {
   typeId: string
   memo: string
   linkId: number | null
-  linkedUser: { gradidoID: string } | null
+  linkedUser: { gradidoID: Uuid } | null
   greeting: { motif: string | null; line: string | null; recipientName: string | null } | null
 }
 
@@ -183,7 +184,7 @@ describe('the booking of an accepted thank-you greeting', () => {
 
     expect(row.greeting).toEqual(GREETING)
     expect(row.linkId).toBe(greetingLink.id)
-    expect(row.linkedUser?.gradidoID).toBe(peter.gradidoID)
+    expect(row.linkedUser?.gradidoID).toEqual(peter.gradidoID)
   })
 
   it('carries the same greeting on the recipient’s list', async () => {
@@ -191,7 +192,7 @@ describe('the booking of an accepted thank-you greeting', () => {
 
     expect(row.greeting).toEqual(GREETING)
     expect(row.linkId).toBe(greetingLink.id)
-    expect(row.linkedUser?.gradidoID).toBe(bibi.gradidoID)
+    expect(row.linkedUser?.gradidoID).toEqual(bibi.gradidoID)
   })
 
   it('carries a greeting of a motif alone as that', async () => {
@@ -266,12 +267,12 @@ describe('a booking without a greeting', () => {
    * no member of this server is linked to it -- a column no other server can fill.
    */
   it.each([
-    ['another community', () => uuidv4()],
-    ['a server that calls itself this community', () => bob.communityUuid as string],
+    ['another community', () => Uuid.v4()],
+    ['a server that calls itself this community', () => bob.communityUuid],
   ])('received from %s has none, and its number is not even asked for', async (_, sayingItIs) => {
     const fromAfar = await foreignReceive(
       bob,
-      { communityUuid: sayingItIs(), gradidoID: uuidv4(), name: 'fremde-freundin' },
+      { communityUuid: sayingItIs(), gradidoID: Uuid.v4(), name: 'fremde-freundin' },
       new Date(),
     )
     try {

@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import { inspect } from 'node:util'
 import * as database from 'database'
-import { CHAT_IMAGE_MAX_BYTES } from 'shared'
+import { CHAT_IMAGE_MAX_BYTES, Uuid } from 'shared'
 import { getLogger } from '../../../config-schema/test/testSetup.bun'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
 import {
@@ -22,9 +22,9 @@ import {
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.logic.ChatMessageImage`)
 
-const MESSAGE_UUID = '10000000-0000-4000-8000-000000000001'
-const FIRST = '40000000-0000-4000-8000-000000000001'
-const SECOND = '40000000-0000-4000-8000-000000000002'
+const MESSAGE_UUID = Uuid.parse('10000000-0000-4000-8000-000000000001')
+const FIRST = Uuid.parse('40000000-0000-4000-8000-000000000001')
+const SECOND = Uuid.parse('40000000-0000-4000-8000-000000000002')
 
 // A JPEG with something recognisable inside: the log must never show it.
 const SECRET = Buffer.from('a private picture of Anna and Ben')
@@ -273,7 +273,11 @@ describe('storeChatMessageImages', () => {
       .mockResolvedValueOnce({ success: true })
       .mockResolvedValueOnce({
         success: false,
-        error: new database.DBDuplicateEntryError('chat_message_images', 'image_uuid', SECOND),
+        error: new database.DBDuplicateEntryError(
+          'chat_message_images',
+          'image_uuid',
+          SECOND.toString(),
+        ),
       })
     const remove = spyOn(database, 'dbDeleteChatMessageImagesByMessageUuid').mockResolvedValue(1)
     spies = [insert, remove]
@@ -444,7 +448,7 @@ describe('storeIncomingChatMessageImage', () => {
       `${FIRST}, ${MESSAGE_UUID} 0`,
     ),
   })
-  const infoAt = (imageUuid: string, position = 0) => ({
+  const infoAt = (imageUuid: Uuid, position = 0) => ({
     imageUuid,
     messageUuid: MESSAGE_UUID,
     position,
@@ -486,22 +490,18 @@ describe('storeIncomingChatMessageImage', () => {
     const infos = spyOn(database, 'dbSelectChatMessageImageInfos')
     const remove = spyOn(database, 'dbDeleteChatMessageImagesByMessageUuid')
     spies = [insert, infos, remove]
-    // The column compares without regard to case, and so does this -- in both directions, with a
-    // name that has letters to change.
-    const NAME = 'abcdef12-3456-4789-8abc-def012345678'
+    // The wire may spell the name in capitals; parsed, it is the same binary uuid.
+    const NAME = Uuid.parse('abcdef12-3456-4789-8abc-def012345678')
+    infos.mockResolvedValue([infoAt(NAME)])
 
-    for (const [filedAs, sentAs] of [
-      [NAME.toUpperCase(), NAME],
-      [NAME, NAME.toUpperCase()],
-    ]) {
-      infos.mockResolvedValue([infoAt(filedAs)])
+    expect(
+      await storeIncomingChatMessageImage(MESSAGE_UUID, {
+        ...picture,
+        imageUuid: Uuid.parse(NAME.toString().toUpperCase()),
+      }),
+    ).toEqual({ success: true, value: 'FILED_BEFORE' })
 
-      expect(
-        await storeIncomingChatMessageImage(MESSAGE_UUID, { ...picture, imageUuid: sentAs }),
-      ).toEqual({ success: true, value: 'FILED_BEFORE' })
-    }
-
-    expect(infos.mock.calls).toEqual([[[MESSAGE_UUID]], [[MESSAGE_UUID]]])
+    expect(infos.mock.calls).toEqual([[[MESSAGE_UUID]]])
     expect(remove).not.toHaveBeenCalled()
   })
 

@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq, gte, lt } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { Result, Uuidv4 } from 'shared'
+import { Result, Uuid } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import { liteSessionsTable, usersTable } from '../schemas/drizzle.schema'
@@ -10,7 +10,7 @@ import { liteSessionsTable, usersTable } from '../schemas/drizzle.schema'
 export interface LiteSession {
   id: number
   userId: number
-  gradidoId: Uuidv4
+  gradidoId: Uuid
   lastUsedAt: Date
 }
 

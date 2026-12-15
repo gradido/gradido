@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { ForwardChatMessageArgs } from '@arg/ForwardChatMessageArgs'
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { ChatMessage } from '@model/ChatMessage'
 import { ChatMessageImageAccepted, chatMessageNotify, databaseErrorCode } from 'core'
 import {
@@ -17,6 +17,7 @@ import {
   findUserByUuids,
 } from 'database'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { Args, Authorized, Ctx, Mutation, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -38,9 +39,10 @@ const createLogger = () =>
 const membersOf = async (refs: MemberAvatarRefInput[]): Promise<ChatMemberRef[]> => {
   const unique = new Map<string, ChatMemberRef>()
   for (const ref of refs) {
+    const { communityUuid, gradidoID } = memberRefOf(ref)
     const member = {
-      communityUuid: await resolveCommunityUuid(ref.communityUuid),
-      gradidoId: ref.gradidoID,
+      communityUuid: await resolveCommunityUuid(communityUuid),
+      gradidoId: gradidoID,
     }
     unique.set(chatMemberKey(member), member)
   }
@@ -134,7 +136,7 @@ export class ChatForwardResolver {
     if (count === 0 || count > CHAT_FORWARD_MAX_TARGETS) {
       throw new LogError('CHAT_MESSAGE_NOT_FORWARDED: TARGETS', count)
     }
-    const source = await dbSelectChatMessageForMember(messageUuid, caller)
+    const source = await dbSelectChatMessageForMember(Uuid.parse(messageUuid), caller)
     if (!source.success) {
       throw new LogError('CHAT_MESSAGE_NOT_FORWARDED: UNKNOWN_MESSAGE', messageUuid)
     }
@@ -143,7 +145,7 @@ export class ChatForwardResolver {
     // Every conversation is checked before a copy is filed in any of them.
     const groups: ChatConversationSelect[] = []
     for (const groupUuid of groupKeys) {
-      const found = await groupOfCaller(groupUuid, caller)
+      const found = await groupOfCaller(Uuid.parse(groupUuid), caller)
       if (!found) {
         throw new LogError('CHAT_MESSAGE_NOT_FORWARDED: UNKNOWN_GROUP', groupUuid)
       }

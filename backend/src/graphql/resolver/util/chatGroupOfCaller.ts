@@ -6,6 +6,7 @@ import {
   dbFindChatGroupByUuid,
   dbSelectChatConversationMember,
 } from 'database'
+import { Uuid } from 'shared'
 import { LogError } from '@/server/LogError'
 
 /**
@@ -15,7 +16,7 @@ import { LogError } from '@/server/LogError'
  * a group (E-059).
  */
 export const groupOfCaller = async (
-  groupUuid: string,
+  groupUuid: Uuid,
   caller: ChatMemberRef,
 ): Promise<{ group: ChatConversationSelect; me: ChatConversationMemberSelect } | null> => {
   const group = await dbFindChatGroupByUuid(groupUuid)
@@ -25,7 +26,7 @@ export const groupOfCaller = async (
 
 /** groupOfCaller, or CHAT_GROUP_NOT_FOUND -- the same answer for both reasons. */
 export const groupOfCallerOrFail = async (
-  groupUuid: string,
+  groupUuid: Uuid,
   caller: ChatMemberRef,
 ): Promise<{ group: ChatConversationSelect; me: ChatConversationMemberSelect }> => {
   const found = await groupOfCaller(groupUuid, caller)

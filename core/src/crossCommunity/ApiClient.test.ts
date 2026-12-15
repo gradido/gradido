@@ -9,6 +9,7 @@ import {
   InvalidResponseSignatureError,
   signatureNonceSchema,
   signHttpMessage,
+  Uuid,
   verifyHttpMessage,
 } from 'shared'
 import { Ed25519KeyPair, hashGenericBase64, X25519KeyPair } from 'shared-native'
@@ -27,7 +28,7 @@ const homeCommunityKeys = {
   privateKey: Buffer.concat([signKeys.privateKey as Buffer, signKeys.publicKey]),
   publicEncryptionKey: encryptionKeys.publicKey,
   privateEncryptionKey: encryptionKeys.privateKey,
-  communityUuid: '7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47',
+  communityUuid: Uuid.parse('7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47'),
 }
 const communityPublicKey = signKeys.publicKey
 // the community as a peer knows it: its announced public key only
@@ -207,11 +208,11 @@ describe('ApiClient.emailTransactionReceived', () => {
   const tx: CrossGroupTransaction = {
     sender: {
       alias: 'bibi',
-      gradidoId: '4f9c1b2e-6d3a-4e8f-9b1c-2a7d5e0f3c61',
-      communityUuid: '7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47',
+      gradidoId: Uuid.parse('4f9c1b2e-6d3a-4e8f-9b1c-2a7d5e0f3c61'),
+      communityUuid: Uuid.parse('7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47'),
     },
     recipient: {
-      communityUuid: '1c8d7e6f-5a4b-4c3d-9e2f-1a0b9c8d7e6f',
+      communityUuid: Uuid.parse('1c8d7e6f-5a4b-4c3d-9e2f-1a0b9c8d7e6f'),
       identifier: 'peter',
     },
     balanceDate: new Date('2026-10-30T10:00:00.000Z'),
@@ -266,9 +267,10 @@ describe('ApiClient.emailTransactionReceived', () => {
     const plaintext = recipientKeyPair.decrypt(body, homePublicOnly)
     expect(plaintext.success).toBe(true)
     if (plaintext.success) {
+      // the uuids as the wire spells them
       expect(JSON.parse(plaintext.value)).toEqual({
-        sender: tx.sender,
-        recipient: tx.recipient,
+        sender: JSON.parse(JSON.stringify(tx.sender)),
+        recipient: JSON.parse(JSON.stringify(tx.recipient)),
         balanceDate: '2026-10-30T10:00:00.000Z',
         amount: '12.5',
         memo: tx.memo,

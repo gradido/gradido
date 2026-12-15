@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { KeptPicture } from '@model/KeptPicture'
 import { KeptPicturePair } from '@model/KeptPicturePair'
 import { databaseErrorCode } from 'core'
@@ -175,5 +175,7 @@ const fromDatabase = async <T>(query: () => Promise<T>): Promise<T> => {
   }
 }
 
-const subjectOf = async (ref: MemberAvatarRefInput): Promise<UserKeptPictureSubject> =>
-  keptPictureSubjectOf(ref.gradidoID, await resolveCommunityUuid(ref.communityUuid))
+const subjectOf = async (ref: MemberAvatarRefInput): Promise<UserKeptPictureSubject> => {
+  const { gradidoID, communityUuid } = memberRefOf(ref)
+  return keptPictureSubjectOf(gradidoID, await resolveCommunityUuid(communityUuid))
+}

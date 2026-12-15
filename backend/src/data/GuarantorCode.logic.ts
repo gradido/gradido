@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 import { createCipheriv, createDecipheriv, createHmac } from 'node:crypto'
-import { GUARANTOR_CODE_SHAPE } from 'shared'
+import { GUARANTOR_CODE_SHAPE, Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { CodeType } from './CodeType.enum'
 
@@ -62,17 +62,17 @@ const LOWER_56_BITS = (1n << 56n) - 1n
  * so the session secret itself never seals one; the community uuid gives every community its
  * own key.
  */
-const guarantorKey = (communityUuid: string): Buffer =>
+const guarantorKey = (communityUuid: Uuid): Buffer =>
   createHmac('sha256', CONFIG.JWT_SECRET).update(`guarantor-code|${communityUuid}`).digest()
 
 // Exactly one block, so ECB without padding is a single application of the block cipher.
-const sealBlock = (block: Buffer, communityUuid: string): Buffer => {
+const sealBlock = (block: Buffer, communityUuid: Uuid): Buffer => {
   const cipher = createCipheriv('aes-256-ecb', guarantorKey(communityUuid), null)
   cipher.setAutoPadding(false)
   return Buffer.concat([cipher.update(block), cipher.final()])
 }
 
-const openBlock = (block: Buffer, communityUuid: string): Buffer => {
+const openBlock = (block: Buffer, communityUuid: Uuid): Buffer => {
   const decipher = createDecipheriv('aes-256-ecb', guarantorKey(communityUuid), null)
   decipher.setAutoPadding(false)
   return Buffer.concat([decipher.update(block), decipher.final()])
@@ -88,7 +88,7 @@ const openBlock = (block: Buffer, communityUuid: string): Buffer => {
  */
 export const mintGuarantorCode = (
   userId: number,
-  communityUuid: string,
+  communityUuid: Uuid,
   now: Date = new Date(),
 ): { code: string; expiresAt: Date; remainingMs: number } => {
   if (!Number.isSafeInteger(userId) || userId <= 0 || !communityUuid) {
@@ -117,7 +117,7 @@ export const mintGuarantorCode = (
  */
 export const verifyGuarantorCode = (
   code: string,
-  communityUuid: string,
+  communityUuid: Uuid,
   now: Date = new Date(),
 ): number | null => {
   const match = GUARANTOR_CODE_SHAPE.exec(code)

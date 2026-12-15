@@ -12,7 +12,7 @@ import {
   drizzleDb,
 } from 'database'
 import { getLogger } from 'log4js'
-import { sameWords } from 'shared'
+import { sameWords, Uuid } from 'shared'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { newMatchingEntryRow, readBackMatchingEntry } from './createMatchingEntryFor'
@@ -45,7 +45,7 @@ const kindOf = (error: unknown): string =>
  * waited, the note was too old, or the member has that very entry already --, or where it
  * could not be made, and the note waits on.
  */
-async function entryOfTheNote(userId: number): Promise<string | null> {
+async function entryOfTheNote(userId: number): Promise<Uuid | null> {
   try {
     if (!(await dbHasEventMatchingEntry(userId))) {
       return null
@@ -122,7 +122,7 @@ async function entryOfTheNote(userId: number): Promise<string | null> {
  * call would only be a delete of what is not there, tried again and again where the GMS is
  * away. The entry reaches the GMS once the member takes part, with all their other entries.
  */
-async function handOver(userId: number, uuid: string): Promise<void> {
+async function handOver(userId: number, uuid: Uuid): Promise<void> {
   try {
     // The member as every hand-over to the GMS reads them, with the address in force. Read
     // here, where there is an entry to hand over, and not for every confirmation.

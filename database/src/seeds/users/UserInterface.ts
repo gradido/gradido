@@ -1,3 +1,4 @@
+import { Uuid } from 'shared'
 import { AccountState } from '../../enum'
 
 export interface UserInterface {
@@ -8,7 +9,7 @@ export interface UserInterface {
   // Drawn by the seeding loop where the alias is built from it - the last rung of the ladder
   // is the gradido id, as in RegisterUserRole.getFreeAlias; the factory draws one itself
   // otherwise.
-  gradidoId?: string
+  gradidoId?: Uuid
   email?: string
   firstName?: string
   lastName?: string

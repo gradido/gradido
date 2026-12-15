@@ -8,6 +8,7 @@ import {
   JwtSigner,
   Result,
   renewUserToken,
+  Uuid,
   verifyUserToken,
 } from 'shared'
 import { CONFIG } from '@/config/'
@@ -24,10 +25,10 @@ const authContext = new AuthContext({
 
 /**
  * Creates the session token for a user, valid for `CONFIG.JWT_EXPIRES_IN`.
- * @throws if gradidoID is neither a uuid v4 nor 'dlt-connector'
+ * @throws if subject is neither a uuid v4 nor 'dlt-connector'
  */
-export function encode(gradidoID: string): string {
-  return authContext.createUserToken(gradidoID)
+export function encode(subject: Uuid | 'dlt-connector'): string {
+  return authContext.createUserToken(subject.toString())
 }
 
 /**

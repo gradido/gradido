@@ -1,4 +1,4 @@
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { NativeUserQueries } from 'shared-native'
 import { DrizzleTransaction } from '../AppDatabase'
 import { DbFullUser } from '../data'
@@ -57,7 +57,7 @@ export class UserRepository {
    * The member of this community with the gradido id and their role row (role null without one):
    * what an auth check needs. Null where no member of this community has the id.
    */
-  async userRoleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
+  async userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {
     return dbFindUserRoleByGradidoId(gradidoId)
   }
 
@@ -65,7 +65,7 @@ export class UserRepository {
    * The signed-in member's full profile: the row with the address in force and the role row
    * (null without one). Null where no home member who is not deleted has the gradido id.
    */
-  findFullUserByGradidoId(gradidoId: string): Promise<DbFullUser | null> {
+  findFullUserByGradidoId(gradidoId: Uuid): Promise<DbFullUser | null> {
     return dbFindFullUserByGradidoId(gradidoId)
   }
 }
@@ -89,12 +89,19 @@ export class NativeUserRepository extends UserRepository {
     return { balance: new GradidoUnit(balance), linkCount }
   }
 
-  override userRoleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
-    return this.native.roleByGradidoId(gradidoId)
+  override userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {
+    return this.native.roleByGradidoId(gradidoId.buffer)
   }
 
-  override async findFullUserByGradidoId(gradidoId: string): Promise<DbFullUser | null> {
+  override async findFullUserByGradidoId(gradidoId: Uuid): Promise<DbFullUser | null> {
     // the native side builds the row as drizzle does; UserRepository.test.ts holds the two together
-    return (await this.native.fullUserByGradidoId(gradidoId)) as DbFullUser | null
+    const user = await this.native.fullUserByGradidoId(gradidoId.buffer)
+    if (!user) {
+      return null
+    }
+    // the uuid columns come as their 16 bytes, which Uuid wraps without a copy
+    user.gradidoId = Uuid.fromBuffer(user.gradidoId as Buffer)
+    user.communityUuid = Uuid.fromBuffer(user.communityUuid as Buffer)
+    return user as DbFullUser
   }
 }

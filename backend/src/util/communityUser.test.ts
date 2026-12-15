@@ -43,7 +43,7 @@ describe('communityUser', () => {
    * literal never had the problem.
    */
   it('carries its identifier through the model, not only in the literal', () => {
-    expect(communityUser.gradidoID).toBe(communityDbUser.gradidoID)
+    expect(communityUser.gradidoID).toEqual(communityDbUser.gradidoID)
     expect(communityUser.gradidoID).toBeTruthy()
   })
 

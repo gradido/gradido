@@ -1,18 +1,16 @@
 // AI-GENERATED — not an architecture reference
 import { and, asc, count, eq, ne, or } from 'drizzle-orm'
-import { Result } from 'shared'
+import { Result, Uuid } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import { UserKeptPictureInsert, userKeptPicturesTable } from '../schemas/drizzle.schema'
 
 /**
- * The person a member's own picture is of (migration 0171): their community and gradido id, in
- * lower case as the rows keep them. The columns compare without regard to case
- * (utf8mb4_unicode_ci): another spelling would still find the row.
+ * The person a member's own picture is of (migration 0171): their community and gradido id.
  */
 export interface UserKeptPictureSubject {
-  communityUuid: string
-  gradidoId: string
+  communityUuid: Uuid
+  gradidoId: Uuid
 }
 
 const UserKeptPictureNotFound = (userId: number) =>
@@ -33,7 +31,7 @@ const isPictureOf = (subject: UserKeptPictureSubject) =>
  */
 export async function dbSelectUserKeptPicturePairs(
   userId: number,
-): Promise<{ subjectCommunityUuid: string; subjectGradidoId: string }[]> {
+): Promise<{ subjectCommunityUuid: Uuid; subjectGradidoId: Uuid }[]> {
   return drizzleDb()
     .select({
       subjectCommunityUuid: userKeptPicturesTable.subjectCommunityUuid,
@@ -56,7 +54,7 @@ export async function dbSelectUserKeptPicturePairs(
  */
 export async function dbSelectUserKeptPicturesSmall(
   userId: number,
-): Promise<{ subjectCommunityUuid: string; subjectGradidoId: string; pictureSmall: Buffer }[]> {
+): Promise<{ subjectCommunityUuid: Uuid; subjectGradidoId: Uuid; pictureSmall: Buffer }[]> {
   return drizzleDb()
     .select({
       subjectCommunityUuid: userKeptPicturesTable.subjectCommunityUuid,

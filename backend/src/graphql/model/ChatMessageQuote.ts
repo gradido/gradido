@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { ChatMemberRef, ChatMessageSelect } from 'database'
+import { Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { chatQuoteExcerpt, isSameChatMember } from '@/data/ChatConversation.logic'
 import { MemberRef } from './MemberRef'
@@ -38,7 +39,7 @@ export class ChatMessageQuote {
   id: number
 
   @Field(() => String)
-  messageUuid: string
+  messageUuid: Uuid
 
   @Field(() => MemberRef)
   sender: MemberRef

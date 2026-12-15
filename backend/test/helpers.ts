@@ -1,3 +1,4 @@
+import { Uuid } from 'shared'
 import { deflateSync } from 'node:zlib'
 import { ApolloServer, HTTPGraphQLHead } from '@apollo/server'
 import { DocumentNode, GraphQLError } from 'graphql'
@@ -84,6 +85,20 @@ export interface ApolloServerTestClient {
  * top, and each error a GraphQLError again -- the server answers with plain objects, which
  * no `new GraphQLError(...)` of an expectation equals.
  */
+/** The variables as the wallet sends them: a Uuid goes as its string. */
+const asOnTheWire = (value: unknown): any => {
+  if (value instanceof Uuid) {
+    return value.toString()
+  }
+  if (Array.isArray(value)) {
+    return value.map(asOnTheWire)
+  }
+  if (value && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, asOnTheWire(entry)]))
+  }
+  return value
+}
+
 export const createTestClient = (server: ApolloServer<any>): ApolloServerTestClient => {
   const test = async ({ query, mutation, ...args }: any): Promise<any> => {
     const operation = query || mutation
@@ -91,7 +106,10 @@ export const createTestClient = (server: ApolloServer<any>): ApolloServerTestCli
       throw new Error('Either `query` or `mutation` must be passed, but not both.')
     }
     const contextValue = operationContext()
-    const response = await server.executeOperation({ query: operation, ...args }, { contextValue })
+    const response = await server.executeOperation(
+      { query: operation, ...args, variables: asOnTheWire(args.variables) },
+      { contextValue },
+    )
     if (response.body.kind !== 'single') {
       throw new Error('The test client reads no answer that is delivered in parts.')
     }

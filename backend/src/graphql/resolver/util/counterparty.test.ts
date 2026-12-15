@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { User as DbUser } from 'database'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { CounterpartyLookups, remoteUserFromBooking } from './counterparty'
 
 const logger = getLogger('counterparty.test')
@@ -13,8 +15,8 @@ const nothingStored: CounterpartyLookups = {
 }
 
 const booking = (linkedUserName: string | null) => ({
-  linkedUserCommunityUuid: '99999999-9999-9999-9999-999999999999',
-  linkedUserGradidoID: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+  linkedUserCommunityUuid: Uuid.parse('99999999-9999-9999-9999-999999999999'),
+  linkedUserGradidoID: Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd'),
   linkedUserName,
 })
 
@@ -22,8 +24,8 @@ describe('remoteUserFromBooking', () => {
   it('names the member by the stored name when it can be an alias', async () => {
     const user = await remoteUserFromBooking(booking('SarahP'), logger, 'test', nothingStored)
     expect(user.alias).toBe('SarahP')
-    expect(user.gradidoID).toBe('dddddddd-dddd-dddd-dddd-dddddddddddd')
-    expect(user.communityUuid).toBe('99999999-9999-9999-9999-999999999999')
+    expect(user.gradidoID).toEqual('dddddddd-dddd-dddd-dddd-dddddddddddd')
+    expect(user.communityUuid).toEqual('99999999-9999-9999-9999-999999999999')
     expect(user.communityName).toBe('Gradido Provence')
   })
 
@@ -44,8 +46,8 @@ describe('remoteUserFromBooking', () => {
   it('prefers the row the federation stored', async () => {
     const stored = {
       id: 42,
-      gradidoID: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
-      communityUuid: '99999999-9999-9999-9999-999999999999',
+      gradidoID: Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd'),
+      communityUuid: Uuid.parse('99999999-9999-9999-9999-999999999999'),
       alias: 'sarah-stored',
       firstName: 'Sarah',
       lastName: 'Provence',

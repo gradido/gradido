@@ -67,6 +67,7 @@ import { getLogger } from 'log4js'
 import { Mutex } from 'redis-semaphore'
 import {
   CODE_VALID_DAYS_DURATION,
+  communityIdentifierSchema,
   Decay,
   DecayCalculationType,
   Duration,
@@ -389,7 +390,9 @@ export class TransactionLinkResolver {
     }
     // the home community is no foreign one: its links are read below
     const linkCom = codeCommunityUuid
-      ? await dbFindAuthenticatedForeignCommunityByIdentifier(codeCommunityUuid)
+      ? await dbFindAuthenticatedForeignCommunityByIdentifier(
+          parseOrThrowFirstIssue(communityIdentifierSchema, codeCommunityUuid),
+        )
       : null
     if (linkCom) {
       // ⛔ Counted before the other community is asked: aliases repeat this field.
@@ -444,7 +447,7 @@ export class TransactionLinkResolver {
           return []
         })
         senderAvatar =
-          rows.find((row) => row.communityUuid === user.communityUuid)?.avatarSmall ?? null
+          rows.find((row) => row.communityUuid?.equals(user.communityUuid))?.avatarSmall ?? null
       }
     }
     return new TransactionLink(
@@ -728,7 +731,9 @@ export class TransactionLinkResolver {
     @Arg('code') code: string,
   ): Promise<boolean> {
     const user = getUser(context)
-    const senderCom = await dbFindAuthenticatedForeignCommunityByIdentifier(senderCommunityUuid)
+    const senderCom = await dbFindAuthenticatedForeignCommunityByIdentifier(
+      parseOrThrowFirstIssue(communityIdentifierSchema, senderCommunityUuid),
+    )
     if (!senderCom) {
       throw new LogError('Sender community not found', senderCommunityUuid)
     }
@@ -736,7 +741,7 @@ export class TransactionLinkResolver {
       .get(senderCom)
       .disburseTransactionLink({
         link: { code, communityUuid: senderCom.communityUuid },
-        recipient: { communityUuid: user.communityUuid, identifier: user.gradidoID },
+        recipient: { communityUuid: user.communityUuid, identifier: user.gradidoID.toString() },
       })
     if (error) {
       throw new LogError(`Disbursement of the link failed: ${error.value}`, error.status)

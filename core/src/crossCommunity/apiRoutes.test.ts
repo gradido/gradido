@@ -8,6 +8,7 @@ import {
   createKeyPair,
   GradidoUnit,
   RECIPIENT_NOT_FOUND,
+  Uuid,
   verifyHttpMessage,
 } from 'shared'
 import { Ed25519KeyPair, hashGenericBase64, X25519KeyPair } from 'shared-native'
@@ -27,7 +28,7 @@ import * as senderSide from './transferCoins/senderSide'
 // The routes as they are, only the database and the mail server faked.
 // ⛔ spyOn, not mock.module: Bun cannot restore a module mock and core runs without --isolate.
 
-const communityKeys = (communityUuid: string) => {
+const communityKeys = (communityUuid: Uuid) => {
   const sign = Ed25519KeyPair.generate().toBuffer()
   const encryption = X25519KeyPair.generate().toBuffer()
   return {
@@ -38,14 +39,14 @@ const communityKeys = (communityUuid: string) => {
     communityUuid,
   }
 }
-const home = communityKeys('1c8d7e6f-5a4b-4c3d-9e2f-1a0b9c8d7e6f')
-const sender = communityKeys('7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47')
+const home = communityKeys(Uuid.parse('1c8d7e6f-5a4b-4c3d-9e2f-1a0b9c8d7e6f'))
+const sender = communityKeys(Uuid.parse('7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47'))
 // a community we know as well, with keys of its own
-const otherKnown = communityKeys('3e1f0a9b-8c7d-4e6f-a5b4-c3d2e1f0a9b8')
+const otherKnown = communityKeys(Uuid.parse('3e1f0a9b-8c7d-4e6f-a5b4-c3d2e1f0a9b8'))
 // known, but it never went through the authentication
-const notAuthenticated = communityKeys('2d0e9f8a-7b6c-4d5e-b4a3-f2e1d0c9b8a7')
+const notAuthenticated = communityKeys(Uuid.parse('2d0e9f8a-7b6c-4d5e-b4a3-f2e1d0c9b8a7'))
 // generated on the spot, by someone we have never heard of
-const stranger = communityKeys('9b8a7f6e-5d4c-4b3a-8291-0f1e2d3c4b5a')
+const stranger = communityKeys(Uuid.parse('9b8a7f6e-5d4c-4b3a-8291-0f1e2d3c4b5a'))
 
 const homeRow = {
   ...home,
@@ -65,7 +66,7 @@ const foreignRow = (keys: typeof sender) => ({
 const tx: CrossGroupTransaction = {
   sender: {
     alias: 'bibi',
-    gradidoId: '4f9c1b2e-6d3a-4e8f-9b1c-2a7d5e0f3c61',
+    gradidoId: Uuid.parse('4f9c1b2e-6d3a-4e8f-9b1c-2a7d5e0f3c61'),
     communityUuid: sender.communityUuid,
   },
   recipient: { communityUuid: home.communityUuid, identifier: 'peter' },
@@ -441,7 +442,7 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
   const recipient = {
     id: 1,
     alias: 'peter',
-    gradidoId: '8e2b5c1d-3f4a-4b6c-9d7e-0a1b2c3d4e5f',
+    gradidoId: Uuid.parse('8e2b5c1d-3f4a-4b6c-9d7e-0a1b2c3d4e5f'),
     communityUuid: home.communityUuid,
   }
   const avatarUpdatedAt = '2026-09-15T06:00:00.000Z'
@@ -476,8 +477,8 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
     if (opened.success) {
       expect(JSON.parse(opened.value.payload)).toEqual({
         alias: recipient.alias,
-        gradidoId: recipient.gradidoId,
-        communityUuid: recipient.communityUuid,
+        gradidoId: recipient.gradidoId.toString(),
+        communityUuid: recipient.communityUuid.toString(),
         avatarUpdatedAt,
       })
     }
@@ -501,8 +502,8 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
     expect(error).toBeNull()
     expect(data).toMatchObject({
       alias: recipient.alias,
-      gradidoId: recipient.gradidoId,
-      communityUuid: recipient.communityUuid,
+      gradidoId: recipient.gradidoId.toString(),
+      communityUuid: recipient.communityUuid.toString(),
     })
     // Eden reads an ISO date string as Date
     expect(new Date(data?.avatarUpdatedAt ?? 0).toISOString()).toBe(avatarUpdatedAt)
@@ -597,7 +598,7 @@ describe('POST peer-api/v1/disburseTransactionLink', () => {
 })
 
 describe('the member picture routes', () => {
-  const ANNA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  const ANNA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
   const updatedAt = new Date('2026-09-14T10:00:00.000Z')
   const client = () =>
     new ApiClient(
@@ -635,7 +636,7 @@ describe('the member picture routes', () => {
     expect(data).toEqual([
       // Eden reads an ISO date string as Date
       {
-        gradidoId: ANNA,
+        gradidoId: ANNA.toString(),
         avatarUpdatedAt: updatedAt,
         avatar: Buffer.from('face').toString('base64'),
       } as never,
@@ -659,12 +660,12 @@ describe('the member picture routes', () => {
 
   it('answers only the dates', async () => {
     spies.push(
-      spyOn(database, 'dbFindMemberAvatarTimestampsByGradidoIds').mockResolvedValue(
-        new Map([[ANNA, updatedAt]]),
-      ),
+      spyOn(database, 'dbFindMemberAvatarTimestampsByGradidoIds').mockResolvedValue([
+        { gradidoId: ANNA, updatedAt },
+      ]),
     )
     const { data } = await client().memberAvatarDates({ gradidoIds: [ANNA] })
-    expect(data).toEqual([{ gradidoId: ANNA, avatarUpdatedAt: updatedAt } as never])
+    expect(data).toEqual([{ gradidoId: ANNA.toString(), avatarUpdatedAt: updatedAt } as never])
   })
 
   it('refuses a question about more members than one list shows', async () => {
@@ -682,7 +683,7 @@ describe('the member picture routes', () => {
 
 describe('POST peer-api/v1/transactionLink', () => {
   const CODE = 'a1f9c2d41b7e19981fa0d001'
-  const MAKER = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  const MAKER = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
   const client = () =>
     new ApiClient(
       `${baseUrl}/`,
@@ -726,7 +727,7 @@ describe('POST peer-api/v1/transactionLink', () => {
     expect(data).toMatchObject({
       amount: '20',
       memo: 'Danke',
-      sender: { gradidoId: MAKER, alias: 'bibi' },
+      sender: { gradidoId: MAKER.toString(), alias: 'bibi' },
       greeting: null,
       senderAvatar: null,
     })
@@ -739,9 +740,9 @@ describe('POST peer-api/v1/transactionLink', () => {
 })
 
 describe('the chat message routes', () => {
-  const ANNA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-  const BEN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-  const MESSAGE_UUID = '10000000-0000-4000-8000-000000000001'
+  const ANNA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+  const BEN = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+  const MESSAGE_UUID = Uuid.parse('10000000-0000-4000-8000-000000000001')
   const writer = { communityUuid: sender.communityUuid, gradidoId: ANNA }
   const client = () =>
     new ApiClient(
@@ -767,10 +768,7 @@ describe('the chat message routes', () => {
     } as never)
     spies.push(
       store,
-      spyOn(database, 'findUserByUuids').mockImplementation((async (
-        _c: string,
-        gradidoId: string,
-      ) =>
+      spyOn(database, 'findUserByUuids').mockImplementation((async (_c: string, gradidoId: Uuid) =>
         gradidoId === ANNA
           ? { gradidoID: ANNA, communityUuid: sender.communityUuid, alias: 'anna' }
           : { gradidoID: BEN, communityUuid: home.communityUuid, emailContact: {} }) as never),

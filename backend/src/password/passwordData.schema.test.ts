@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 import { PasswordEncryptionType } from '@enum/PasswordEncryptionType'
+import { Uuid } from 'shared'
 import * as v from 'valibot'
 import { passwordDataSchema } from './passwordData.schema'
 
@@ -35,7 +36,11 @@ describe('passwordDataSchema', () => {
 
   // The TypeORM entity spells it `gradidoID`, the Drizzle row `gradidoId`.
   it('reads the gradido id in either spelling', () => {
-    expect(v.parse(passwordDataSchema, { gradidoID: GRADIDO_ID }).gradidoId).toBe(GRADIDO_ID)
-    expect(v.parse(passwordDataSchema, { gradidoId: GRADIDO_ID }).gradidoId).toBe(GRADIDO_ID)
+    expect(v.parse(passwordDataSchema, { gradidoID: GRADIDO_ID }).gradidoId).toEqual(
+      Uuid.parse(GRADIDO_ID),
+    )
+    expect(v.parse(passwordDataSchema, { gradidoId: GRADIDO_ID }).gradidoId).toEqual(
+      Uuid.parse(GRADIDO_ID),
+    )
   })
 })

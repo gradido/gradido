@@ -3,6 +3,7 @@ import { ChatMessageDeliveryState } from '@enum/ChatMessageDeliveryState'
 import { ChatMessageMailState } from '@enum/ChatMessageMailState'
 import { ChatMessageNotify } from '@enum/ChatMessageNotify'
 import { ChatMemberRef, ChatMessageImageInfo, ChatMessageSelect } from 'database'
+import { Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { isSameChatMember } from '@/data/ChatConversation.logic'
 import { ChatReactionCount } from '@/data/ChatReaction.logic'
@@ -44,7 +45,7 @@ export class ChatMessage {
     row: ChatMessageSelect,
     reader: ChatMemberRef,
     images: ChatMessageImageInfo[] = [],
-    group: { groupUuid: string; senderUser: User | null } | null = null,
+    group: { groupUuid: Uuid; senderUser: User | null } | null = null,
     forwardedFrom: User | null = null,
     replyTo: ChatMessageQuote | null = null,
     reactions: ChatReactionCount[] = [],
@@ -82,7 +83,7 @@ export class ChatMessage {
 
   /** The same on both servers of a message that crossed the border (E-007). */
   @Field(() => String)
-  messageUuid: string
+  messageUuid: Uuid
 
   /**
    * The conversation it belongs to -- one per pair, or one per group (P5): what the wallet sorts
@@ -98,7 +99,7 @@ export class ChatMessage {
    * without this a message they wrote in a group would be taken for one.
    */
   @Field(() => String, { nullable: true })
-  groupUuid: string | null
+  groupUuid: Uuid | null
 
   @Field(() => MemberRef)
   sender: MemberRef

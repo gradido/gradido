@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import type { UserKeptPictureSubject } from 'database'
+import { Uuid } from 'shared'
 
 /**
  * How much of a member's own pictures one HTTP request may be served -- a full one counts one, a
@@ -15,14 +16,13 @@ export const KEPT_PICTURES_MAX_PER_REQUEST = 10
 export const KEPT_PICTURE_LIST_COUNTS = KEPT_PICTURES_MAX_PER_REQUEST
 
 /**
- * The person a picture is of, as the table keeps it: lower case, so that one person is one row
- * however a client spells the uuids. `communityUuid` is already resolved (resolveCommunityUuid:
+ * The person a picture is of, as the table keeps it. `communityUuid` is already resolved (resolveCommunityUuid:
  * a missing one is this community's).
  */
 export const keptPictureSubjectOf = (
-  gradidoID: string,
-  communityUuid: string,
+  gradidoID: Uuid,
+  communityUuid: Uuid,
 ): UserKeptPictureSubject => ({
-  communityUuid: communityUuid.toLowerCase(),
-  gradidoId: gradidoID.toLowerCase(),
+  communityUuid: communityUuid,
+  gradidoId: gradidoID,
 })

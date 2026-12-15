@@ -27,6 +27,17 @@ namespace gradido {
             return true;
         }
 
+        // a uuid as the Uuid of shared hands it in: its 16 bytes
+        bool readUuid(Napi::Env env, Napi::Value value, const char* where, Uuid& out)
+        {
+            Napi::Buffer<uint8_t> bytes;
+            if (!readBytes(env, value, where, "gradidoId", ARNM_UUID_BINARY_SIZE, bytes)) {
+                return false;
+            }
+            std::memcpy(out.data(), bytes.Data(), ARNM_UUID_BINARY_SIZE);
+            return true;
+        }
+
         class BalanceAtRead : public DatabaseRead {
         public:
             BalanceAtRead(Napi::Env env, NativeDatabase& database, const char* where, uint32_t userId, int64_t timeMs)
@@ -52,8 +63,8 @@ namespace gradido {
 
         class RoleByGradidoIdRead : public DatabaseRead {
         public:
-            RoleByGradidoIdRead(Napi::Env env, NativeDatabase& database, const char* where, std::string gradidoId)
-                : DatabaseRead(env, database, where), mGradidoId(std::move(gradidoId))
+            RoleByGradidoIdRead(Napi::Env env, NativeDatabase& database, const char* where, const Uuid& gradidoId)
+                : DatabaseRead(env, database, where), mGradidoId(gradidoId)
             {
             }
 
@@ -72,23 +83,21 @@ namespace gradido {
                 return answer;
             }
 
-            std::string mGradidoId;
+            Uuid mGradidoId;
             user::MemberRole mMember;
         };
 
         class FullUserByGradidoIdRead : public DatabaseRead {
         public:
-            // @p gradidoId: ARNM_UUID_STRING_LENGTH characters
-            FullUserByGradidoIdRead(Napi::Env env, NativeDatabase& database, const char* where, const char* gradidoId)
-                : DatabaseRead(env, database, where)
+            FullUserByGradidoIdRead(Napi::Env env, NativeDatabase& database, const char* where, const Uuid& gradidoId)
+                : DatabaseRead(env, database, where), mGradidoId(gradidoId)
             {
-                std::memcpy(mGradidoId, gradidoId, ARNM_UUID_STRING_LENGTH);
             }
 
         private:
             void read(db::Connection& connection) override
             {
-                user::fullUserByGradidoId(connection, mGradidoId, ARNM_UUID_STRING_LENGTH, mUser);
+                user::fullUserByGradidoId(connection, mGradidoId, mUser);
             }
 
             Napi::Value answer(Napi::Env env) override
@@ -102,7 +111,7 @@ namespace gradido {
                 return answer;
             }
 
-            char mGradidoId[ARNM_UUID_STRING_LENGTH];
+            Uuid mGradidoId;
             user::FullUser mUser;
         };
         // the 1 KiB grade of the read arenas (NativeDatabase.cpp); one byte more takes the 2 KiB one
@@ -148,31 +157,21 @@ namespace gradido {
     {
         constexpr const char* where = "NativeUserQueries.roleByGradidoId";
         Napi::Env env = info.Env();
-        if (!info[0].IsString()) {
-            throwTypeError(env, where, "Expected gradidoId to be a string");
+        Uuid gradidoId;
+        if (!readUuid(env, info[0], where, gradidoId)) {
             return env.Undefined();
         }
-        return (new RoleByGradidoIdRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, info[0].As<Napi::String>().Utf8Value()))->start();
+        return (new RoleByGradidoIdRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, gradidoId))->start();
     }
 
     Napi::Value NativeUserQueries::FullUserByGradidoId(const Napi::CallbackInfo& info)
     {
         constexpr const char* where = "NativeUserQueries.fullUserByGradidoId";
         Napi::Env env = info.Env();
-        if (!info[0].IsString()) {
-            throwTypeError(env, where, "Expected gradidoId to be a string");
+        Uuid gradidoId;
+        if (!readUuid(env, info[0], where, gradidoId)) {
             return env.Undefined();
         }
-        // a gradido id is 36 characters: nothing else can match one, so that is answered without asking
-        size_t length = 0;
-        napi_get_value_string_utf8(env, info[0], nullptr, 0, &length);
-        if (length != ARNM_UUID_STRING_LENGTH) {
-            Napi::Promise::Deferred none = Napi::Promise::Deferred::New(env);
-            none.Resolve(env.Null());
-            return none.Promise();
-        }
-        char gradidoId[ARNM_UUID_STRING_LENGTH + 1];
-        napi_get_value_string_utf8(env, info[0], gradidoId, sizeof(gradidoId), &length);
         return (new FullUserByGradidoIdRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, gradidoId))->start();
     }
 

@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator'
+import { IsOptional, IsUUID } from 'class-validator'
+import { Uuid } from 'shared'
 import { Field, InputType } from 'type-graphql'
 
 // TODO: replace the class-validator decorators with a valibot MemberAvatarRef.schema.ts
@@ -23,14 +24,19 @@ import { Field, InputType } from 'type-graphql'
 @InputType()
 export class MemberAvatarRefInput {
   @Field(() => String)
-  @IsString()
-  @IsNotEmpty()
-  @MaxLength(36)
+  @IsUUID()
   gradidoID: string
 
   @Field(() => String, { nullable: true })
   @IsOptional()
-  @IsString()
-  @MaxLength(36)
+  @IsUUID()
   communityUuid?: string | null
 }
+
+/** The pair as the server holds it. @IsUUID has checked both, so parse does not throw. */
+export const memberRefOf = (
+  ref: MemberAvatarRefInput,
+): { gradidoID: Uuid; communityUuid: Uuid | null } => ({
+  gradidoID: Uuid.parse(ref.gradidoID),
+  communityUuid: ref.communityUuid ? Uuid.parse(ref.communityUuid) : null,
+})

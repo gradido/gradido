@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { afterEach, beforeEach, describe, expect, it, setSystemTime, spyOn } from 'bun:test'
 import * as database from 'database'
+import { Uuid } from 'shared'
 import { Ed25519KeyPair, X25519KeyPair } from 'shared-native'
 import { ApiClientCache, UNUSED_CLIENT_TIMEOUT_MS } from './ApiClientCache'
 
@@ -10,7 +12,7 @@ import { ApiClientCache, UNUSED_CLIENT_TIMEOUT_MS } from './ApiClientCache'
 const row = (keyPair: Ed25519KeyPair, values: object = {}) => ({
   publicKey: keyPair.publicKeyToBuffer(),
   publicEncryptionKey: X25519KeyPair.generate().publicKeyToBuffer(),
-  communityUuid: '7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47',
+  communityUuid: Uuid.parse('7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47'),
   url: 'http://peer.example/api/',
   authenticatedAt: new Date(),
   ...values,
@@ -32,7 +34,7 @@ describe('ApiClientCache.getByPublicKeyHex', () => {
     const com = row(keyPair)
     find.mockResolvedValue(com as never)
     const client = await cache().getByPublicKeyHex(keyPair.publicKeyToHex())
-    expect(client?.communityUuid).toBe(com.communityUuid)
+    expect(client?.communityUuid).toEqual(com.communityUuid)
     expect(client?.publicEncryptionKey?.publicKeyToHex()).toBe(
       com.publicEncryptionKey.toString('hex'),
     )
@@ -103,6 +105,6 @@ describe('ApiClientCache, clients unused', () => {
     const client = await cache().getByPublicKeyHex(keyPair.publicKeyToHex())
     expect(find).toHaveBeenCalledTimes(2)
     // with all it needs, as the first time
-    expect(client?.communityUuid).toBe(row(keyPair).communityUuid)
+    expect(client?.communityUuid).toEqual(row(keyPair).communityUuid)
   })
 })

@@ -15,7 +15,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { Result, sameWords, VoidResult } from 'shared'
+import { Result, sameWords, Uuid, VoidResult } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
 import {
@@ -96,7 +96,7 @@ export async function dbInsertMatchingEntry(
  * into one condition here would make that impossible.
  */
 export async function dbSelectMatchingEntryByUuid(
-  uuid: string,
+  uuid: Uuid,
 ): Promise<Result<MatchingEntrySelect, DBNotFoundError>> {
   const result = await drizzleDb()
     .select()
@@ -316,7 +316,7 @@ const mayReachTheGms = () =>
 /** An entry waiting to be keyed, with the two things about its owner the run needs. */
 export interface MatchingEntryToKey {
   entry: MatchingEntrySelect
-  userGradidoId: string
+  userGradidoId: Uuid
   /** The member's language - the only evidence the GMS gets of where a word came from. */
   userLanguage: string
 }
@@ -364,7 +364,7 @@ export interface MatchingEntryToKey {
 export async function dbSelectMatchingEntriesNeedingKeying(
   instructionVersion: string,
   limit: number,
-  skipUuids: readonly string[] = [],
+  skipUuids: readonly Uuid[] = [],
 ): Promise<MatchingEntryToKey[]> {
   const rows = await drizzleDb()
     .select({
@@ -407,8 +407,8 @@ export async function dbSelectMatchingEntriesNeedingKeying(
  * moment is not the one to send it.
  */
 export async function dbSelectPublishableMatchingEntry(
-  uuid: string,
-): Promise<{ entry: MatchingEntrySelect; userGradidoId: string } | undefined> {
+  uuid: Uuid,
+): Promise<{ entry: MatchingEntrySelect; userGradidoId: Uuid } | undefined> {
   const rows = await drizzleDb()
     .select({ entry: matchingEntriesTable, userGradidoId: usersTable.gradidoId })
     .from(matchingEntriesTable)
@@ -455,7 +455,7 @@ export async function dbSetUndecidedExactSentence(
  * the list order honest when the value written is the one already there.
  */
 export async function dbSetMatchingEntryActive(
-  uuid: string,
+  uuid: Uuid,
   active: boolean,
 ): Promise<VoidResult<DBNotFoundError>> {
   const result = await drizzleDb()
@@ -485,7 +485,7 @@ export async function dbSetMatchingEntryActive(
  * tick is written, also where the value was already there.
  */
 export async function dbSetMatchingEntryExactSentence(
-  uuid: string,
+  uuid: Uuid,
   exactSentence: boolean,
 ): Promise<VoidResult<DBNotFoundError>> {
   const result = await drizzleDb()
@@ -502,7 +502,7 @@ export async function dbSetMatchingEntryExactSentence(
 
 /** Removes one entry for good. The GMS copy is the caller's business, not the table's. */
 export async function dbDeleteMatchingEntryByUuid(
-  uuid: string,
+  uuid: Uuid,
 ): Promise<VoidResult<DBNotFoundError>> {
   const result = await drizzleDb()
     .delete(matchingEntriesTable)

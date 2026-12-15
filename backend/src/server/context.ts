@@ -1,5 +1,5 @@
 import { Transaction as dbTransaction, User as dbUser, LiteSession } from 'database'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, JwtPayloadSubject } from 'shared'
 
 import { Role } from '@/auth/Role'
 
@@ -129,7 +129,7 @@ export interface Context {
   role?: Role
   user?: dbUser
   clientTimezoneOffset?: number
-  gradidoID?: string
+  gradidoID?: JwtPayloadSubject
   // false where the wallet asked on its own, without the member doing anything (the header
   // `renew-session: false`): such a request does not count as a use of the long-lived sign-in.
   renewSession?: boolean

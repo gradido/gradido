@@ -1,8 +1,9 @@
 /* eslint-disable no-use-before-define */
 
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { BaseEntity, Column, Entity, PrimaryGeneratedColumn } from 'typeorm'
 import { GradidoUnitTransformer } from './transformer/GradidoUnitTransformer'
+import { UuidTransformer } from './transformer/UuidTransformer'
 
 @Entity('pending_transactions')
 export class PendingTransaction extends BaseEntity {
@@ -89,12 +90,12 @@ export class PendingTransaction extends BaseEntity {
 
   @Column({
     name: 'user_gradido_id',
-    type: 'char',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
-    collation: 'utf8mb4_unicode_ci',
   })
-  userGradidoID: string
+  userGradidoID: Uuid
 
   @Column({
     name: 'user_name',
@@ -107,12 +108,12 @@ export class PendingTransaction extends BaseEntity {
 
   @Column({
     name: 'user_community_uuid',
-    type: 'char',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
-    collation: 'utf8mb4_unicode_ci',
   })
-  userCommunityUuid: string
+  userCommunityUuid: Uuid
 
   @Column({
     name: 'linked_user_id',
@@ -125,12 +126,12 @@ export class PendingTransaction extends BaseEntity {
 
   @Column({
     name: 'linked_user_gradido_id',
-    type: 'char',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
-    collation: 'utf8mb4_unicode_ci',
   })
-  linkedUserGradidoID: string
+  linkedUserGradidoID: Uuid
 
   @Column({
     name: 'linked_user_name',
@@ -143,12 +144,12 @@ export class PendingTransaction extends BaseEntity {
 
   @Column({
     name: 'linked_user_community_uuid',
-    type: 'char',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
-    collation: 'utf8mb4_unicode_ci',
   })
-  linkedUserCommunityUuid: string
+  linkedUserCommunityUuid: Uuid
 
   @Column({
     name: 'linked_transaction_id',

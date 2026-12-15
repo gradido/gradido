@@ -1,11 +1,13 @@
 // AI-GENERATED — not an architecture reference
+
+import { Uuid } from 'shared'
 import type { CreaEvaluation } from '@/graphql/model/CreaEvaluation'
 import { buildCreaRecordRows, type CreaRecordMeta } from './records'
 import { CREA_BEHAVIOR_VERSION, CREA_RULESET_VERSION, CREA_TAXONOMY_VERSION } from './ruleset'
 
 const meta: CreaRecordMeta = {
   contributionRef: 'contrib-1',
-  communityUuid: 'comm-1',
+  communityUuid: Uuid.parse('0c0c0c0c-0000-4000-8000-000000000001'),
   personPseudonym: 'person-abc',
   rawText: 'Ich habe im Tierheim geholfen und Nachhilfe gegeben.',
   model: 'claude-sonnet-5',
@@ -51,7 +53,7 @@ describe('crea records — buildCreaRecordRows', () => {
     expect(rows).toHaveLength(2)
     expect(rows[0]).toMatchObject({
       contributionRef: 'contrib-1',
-      communityUuid: 'comm-1',
+      communityUuid: Uuid.parse('0c0c0c0c-0000-4000-8000-000000000001'),
       personPseudonym: 'person-abc',
       activity: 'Tierheim-Hilfe',
       categoryKey: 'species_protection',

@@ -1,5 +1,6 @@
 #include "utils.h"
 
+#include "arnm/converter.h"
 #include "arnm/duration.h"
 
 #include "napi.h"
@@ -78,5 +79,37 @@ namespace gradido::utils {
             return env.Null();
         }
         return Napi::String::New(env, str, written);
+    }
+
+    Napi::Value UuidFromString(const Napi::CallbackInfo& info)
+    {
+        Napi::Env env = info.Env();
+        if (info.Length() < 1 || !info[0].IsString()) {
+            Napi::TypeError::New(env, "[uuidFromString] Expected one argument: uuid: string").ThrowAsJavaScriptException();
+            return env.Null();
+        }
+        // one more than a uuid needs: a longer string reads as 37 and is refused below
+        char text[ARNM_UUID_STRING_LENGTH + 2];
+        size_t length = 0;
+        napi_get_value_string_latin1(env, info[0], text, sizeof(text), &length);
+        uint8_t bytes[ARNM_UUID_BINARY_SIZE];
+        if (length != ARNM_UUID_STRING_LENGTH
+            || arnm_uuid_from_string_with_known_size(bytes, text, ARNM_UUID_STRING_LENGTH) != ARNM_SUCCESS) {
+            return env.Null();
+        }
+        return Napi::Buffer<uint8_t>::Copy(env, bytes, ARNM_UUID_BINARY_SIZE);
+    }
+
+    Napi::Value UuidToString(const Napi::CallbackInfo& info)
+    {
+        Napi::Env env = info.Env();
+        if (info.Length() < 1 || !info[0].IsTypedArray()
+            || info[0].As<Napi::Uint8Array>().ByteLength() != ARNM_UUID_BINARY_SIZE) {
+            Napi::TypeError::New(env, "[uuidToString] Expected one argument: uuid: Uint8Array(16)").ThrowAsJavaScriptException();
+            return env.Null();
+        }
+        char text[ARNM_UUID_STRING_LENGTH + 1];
+        arnm_uuid_to_string(text, info[0].As<Napi::Uint8Array>().Data());
+        return Napi::String::New(env, text, ARNM_UUID_STRING_LENGTH);
     }
 }

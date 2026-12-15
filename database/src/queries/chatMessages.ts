@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { and, asc, desc, eq, exists, gt, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { Result, VoidResult } from 'shared'
+import { Result, Uuid, VoidResult } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
 import {
@@ -23,7 +23,7 @@ const ChatMessageNotFound = (where: string) => new DBNotFoundError('chat_message
 const ChatMessageInsertFailed = ({ subject: _subject, body: _body, ...row }: ChatMessageInsert) =>
   new DBInsertFailed<ChatMessageInsertWithoutText>('chat_messages', row)
 
-async function dbSelectChatMessageByUuid(messageUuid: string): Promise<ChatMessageSelect | null> {
+async function dbSelectChatMessageByUuid(messageUuid: Uuid): Promise<ChatMessageSelect | null> {
   const rows = await drizzleDb()
     .select()
     .from(chatMessagesTable)
@@ -40,8 +40,7 @@ async function dbSelectChatMessageByUuid(messageUuid: string): Promise<ChatMessa
  * DBInsertFailed if no row with that uuid is there afterwards, or if the one there is not
  * this message. A delivery that came twice has the same conversation and the same sender; a
  * row with another one means the uuid was used again -- it comes from the sending server's
- * payload -- and this message is not filed under it. The sender is compared the way the
- * column compares it, without regard to case.
+ * payload -- and this message is not filed under it.
  */
 export async function dbInsertChatMessage(
   row: ChatMessageInsert,
@@ -54,8 +53,8 @@ export async function dbInsertChatMessage(
   if (
     message &&
     message.conversationId === row.conversationId &&
-    message.senderCommunityUuid.toLowerCase() === row.senderCommunityUuid.toLowerCase() &&
-    message.senderGradidoId.toLowerCase() === row.senderGradidoId.toLowerCase()
+    message.senderCommunityUuid.equals(row.senderCommunityUuid) &&
+    message.senderGradidoId.equals(row.senderGradidoId)
   ) {
     return { success: true, value: message }
   }
@@ -211,7 +210,7 @@ export async function dbSelectChatMessagesSince(
  * The uuid is compared the way the column compares it, without regard to case.
  */
 export async function dbSelectChatMessageForMember(
-  messageUuid: string,
+  messageUuid: Uuid,
   member: ChatMemberRef,
 ): Promise<Result<ChatMessageSelect, DBNotFoundError>> {
   const rows = await drizzleDb()
@@ -245,7 +244,7 @@ export async function dbSelectChatMessageForMember(
  * The uuids are compared the way the column compares them, without regard to case.
  */
 export async function dbSelectChatMessagesByUuids(
-  messageUuids: string[],
+  messageUuids: Uuid[],
 ): Promise<ChatMessageSelect[]> {
   if (messageUuids.length === 0) {
     return []
@@ -300,7 +299,7 @@ export async function dbSelectChatMessagesByIds(ids: number[]): Promise<ChatMess
  * The uuid and the pair are compared the way the columns compare them, without regard to case.
  */
 export async function dbUpdateChatMessageBody(
-  messageUuid: string,
+  messageUuid: Uuid,
   sender: ChatMemberRef,
   body: string,
 ): Promise<Result<ChatMessageSelect, DBNotFoundError>> {

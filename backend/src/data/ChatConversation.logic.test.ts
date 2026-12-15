@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 import {
   CHAT_EDITS_CURSOR_PATTERN,
   CHAT_QUOTE_MAX_CHARS,
@@ -10,10 +11,10 @@ import {
   partnerReadUpTo,
 } from './ChatConversation.logic'
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const OTHER = '22222222-2222-4222-8222-222222222222'
-const ANNA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const BEN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const OTHER = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const ANNA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const BEN = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
 
 describe('isSameChatMember', () => {
   it('knows a member by the whole pair', () => {
@@ -42,7 +43,10 @@ describe('isSameChatMember', () => {
     expect(
       isSameChatMember(
         { communityUuid: HOME, gradidoId: ANNA },
-        { communityUuid: HOME.toUpperCase(), gradidoId: ANNA.toUpperCase() },
+        {
+          communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+          gradidoId: Uuid.parse(ANNA.toString().toUpperCase()),
+        },
       ),
     ).toBe(true)
   })
@@ -51,7 +55,7 @@ describe('isSameChatMember', () => {
 /** How far the partner has read, as the two ticks show it (Chat E-093). */
 describe('partnerReadUpTo', () => {
   // Letters in the uuid, not digits only: the capitals below have to change something.
-  const HERE = 'cafecafe-cafe-4afe-8afe-cafecafecafe'
+  const HERE = Uuid.parse('cafecafe-cafe-4afe-8afe-cafecafecafe')
   const caller = { communityUuid: HERE, gradidoId: ANNA }
   const partnerHere = { communityUuid: HERE, gradidoId: BEN }
   const partnerElsewhere = { communityUuid: OTHER, gradidoId: BEN }
@@ -68,11 +72,15 @@ describe('partnerReadUpTo', () => {
   })
 
   it('reads the community in capitals as the same community, as the columns compare', () => {
-    const shouting = { communityUuid: HERE.toUpperCase(), gradidoId: BEN }
+    const shouting = { communityUuid: Uuid.parse(HERE.toString().toUpperCase()), gradidoId: BEN }
     expect(partnerReadUpTo(caller, shouting, 17)).toBe(17)
-    expect(partnerReadUpTo({ ...caller, communityUuid: HERE.toUpperCase() }, partnerHere, 17)).toBe(
-      17,
-    )
+    expect(
+      partnerReadUpTo(
+        { ...caller, communityUuid: Uuid.parse(HERE.toString().toUpperCase()) },
+        partnerHere,
+        17,
+      ),
+    ).toBe(17)
   })
 })
 

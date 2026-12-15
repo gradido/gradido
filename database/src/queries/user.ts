@@ -30,8 +30,8 @@ import {
   Result,
   UserIdentifier,
   UserPublicInfo,
-  Uuidv4,
-  uuidv4Schema,
+  Uuid,
+  uuidv4BinarySchema,
   VoidResult,
 } from 'shared'
 
@@ -243,7 +243,11 @@ export async function dbInsertUser(
     if (isDuplicateEntry(error)) {
       return {
         success: false,
-        error: new DBDuplicateEntryError('users', 'gradido_id,community_uuid', user.gradidoId),
+        error: new DBDuplicateEntryError(
+          'users',
+          'gradido_id,community_uuid',
+          user.gradidoId.toString(),
+        ),
       }
     }
     throw error
@@ -256,8 +260,8 @@ export async function dbInsertUser(
  * With communityIdentifier on collision, it will retry with community identifier, without it will return DBDuplicateEntryError
  */
 export async function dbFindUserByGradidoId(
-  gradidoId: Uuidv4,
-  communityUuid?: Uuidv4,
+  gradidoId: Uuid,
+  communityUuid?: Uuid,
   withDeleted = false,
 ): Promise<Result<UserSelect, DBNotFoundError | DBDuplicateEntryError>> {
   let rows = await drizzleDb()
@@ -270,7 +274,7 @@ export async function dbFindUserByGradidoId(
       ),
     )
   if (rows.length === 1) {
-    if (communityUuid && rows[0].communityUuid !== communityUuid) {
+    if (communityUuid && !rows[0].communityUuid.equals(communityUuid)) {
       return {
         success: false,
         error: new DBNotFoundError(
@@ -301,7 +305,10 @@ export async function dbFindUserByGradidoId(
       return { success: false, error: new DBNotFoundError('users', `gradido_id = ${gradidoId}`) }
     }
   }
-  return { success: false, error: new DBDuplicateEntryError('users', 'gradido_id', gradidoId) }
+  return {
+    success: false,
+    error: new DBDuplicateEntryError('users', 'gradido_id', gradidoId.toString()),
+  }
 }
 
 /**
@@ -310,7 +317,7 @@ export async function dbFindUserByGradidoId(
  * server/balance.ts). A home member not deleted, like isAuthorized loads; null for anybody else.
  */
 export async function dbFindUserRoleByGradidoId(
-  gradidoId: string,
+  gradidoId: Uuid,
   tx?: DrizzleTransaction,
 ): Promise<MemberRole | null> {
   const [row] = await prepared((tx) => {
@@ -345,7 +352,7 @@ export async function dbFindUserRoleByGradidoId(
  * `UserRepository.findFullUserByGradidoId`, whose native twin answers the same.
  */
 export async function dbFindFullUserByGradidoId(
-  gradidoId: string,
+  gradidoId: Uuid,
   tx?: DrizzleTransaction,
 ): Promise<DbFullUser | null> {
   const [row] = await prepared((tx) => {
@@ -378,7 +385,7 @@ export async function dbFindFullUserByGradidoId(
 // if searched by alias, there is a high probability for collision with other communities, so we need also the community uuid here
 export async function dbFindUserByAlias(
   alias: Alias,
-  communityUuid: Uuidv4,
+  communityUuid: Uuid,
   withDeleted = false,
 ): Promise<UserSelect | null> {
   const rows = await drizzleDb()
@@ -400,12 +407,13 @@ export async function dbFindUserByAlias(
 // answers such a member "Not Found", before anything is written.
 export async function dbFindUserByIdentifier(
   userIdentifier: UserIdentifier,
-  communityUuid: Uuidv4,
+  communityUuid: Uuid,
   withDeleted = false,
 ): Promise<UserSelect | null> {
   // fast path on gradido id, I assume that nearly no collision will occur, even with ignoring community identifier
-  if (v.safeParse(uuidv4Schema, userIdentifier).success) {
-    const findUserResult = await dbFindUserByGradidoId(userIdentifier, communityUuid, withDeleted)
+  const gradidoId = v.safeParse(uuidv4BinarySchema, userIdentifier)
+  if (gradidoId.success) {
+    const findUserResult = await dbFindUserByGradidoId(gradidoId.output, communityUuid, withDeleted)
     return findUserResult.success ? findUserResult.value : null
     // emails are unique and currently only stored for our own users, so we don't need to check the community identifier here either
   } else if (v.safeParse(emailSchema, userIdentifier).success) {
@@ -415,7 +423,7 @@ export async function dbFindUserByIdentifier(
   }
 }
 
-export async function dbIsHomeCommunityUserExistByUuid(gradidoId: Uuidv4): Promise<boolean> {
+export async function dbIsHomeCommunityUserExistByUuid(gradidoId: Uuid): Promise<boolean> {
   const rows = await drizzleDb()
     .select({ id: usersTable.id })
     .from(usersTable)
@@ -520,12 +528,12 @@ export async function dbHasGuestRegisteredByLink(
  * way `users` compares, case-insensitively either way, and `uuid_key` stays usable.
  */
 export async function dbSelectUsersByUuids(
-  pairs: { communityUuid: string; gradidoId: string }[],
+  pairs: { communityUuid: Uuid; gradidoId: Uuid }[],
 ): Promise<
   {
     id: number
-    communityUuid: string
-    gradidoId: string
+    communityUuid: Uuid
+    gradidoId: Uuid
     alias: string | null
     deletedAt: Date | null
   }[]
@@ -573,7 +581,7 @@ export async function dbUpsertForeignUser(
   member: UserPublicInfo,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
 ): Promise<Result<number, DBInsertFailed<Partial<UserSelect>> | DBDuplicateEntryError>> {
-  if (member.communityUuid === (await getHomeCommunityDrizzle()).communityUuid) {
+  if (member.communityUuid.equals((await getHomeCommunityDrizzle()).communityUuid)) {
     throw new Error('Try to feed a home community user to a foreign user function')
   }
   const row = {
@@ -733,7 +741,7 @@ export async function aliasExists(
 }
 
 export async function dbLocalUserGradidoIdExist(
-  gradidoId: string,
+  gradidoId: Uuid,
   tx?: DrizzleTransaction | MySql2Database,
 ): Promise<boolean> {
   if (!tx) {
@@ -863,7 +871,7 @@ export async function dbFindGmsAllowedLocalUserIds(): Promise<{ id: number }[]> 
  *
  * Ordered by id, so the blocks the caller cuts are the same from one run to the next.
  */
-export async function dbSelectForeignMemberGradidoIds(communityUuid: string): Promise<string[]> {
+export async function dbSelectForeignMemberGradidoIds(communityUuid: Uuid): Promise<Uuid[]> {
   const rows = await drizzleDb()
     .select({ gradidoId: usersTable.gradidoId })
     .from(usersTable)
@@ -1175,7 +1183,7 @@ export async function dbFindLatestArrival(referrerId: number): Promise<ReferralA
 export type ReferralArrival = {
   /** This community's own row id -- what the avatar's date is looked up by. */
   userId: number
-  gradidoId: string
+  gradidoId: Uuid
   alias: string
   /**
    * ⛔ The REAL names, and they exist here for exactly one purpose: the backend hashes
@@ -1205,8 +1213,8 @@ export type ReferralArrival = {
  */
 export type ReferralContact = {
   linkedUserId: number
-  communityUuid: string
-  gradidoId: string
+  communityUuid: Uuid
+  gradidoId: Uuid
   alias: string | null
   deletedAt: null
   firstAt: Date
@@ -1278,7 +1286,7 @@ export type ReferralContact = {
  */
 export async function dbSelectReferralContactsByUserId(
   userId: number,
-  onlyMember?: { gradidoId: string; communityUuid: string },
+  onlyMember?: { gradidoId: Uuid; communityUuid: Uuid },
 ): Promise<ReferralContact[]> {
   const db = drizzleDb()
   const referrer = aliasedTable(usersTable, 'referrer')
@@ -1336,8 +1344,8 @@ export async function dbSelectReferralContactsByUserId(
   const asContact = (
     row: {
       linkedUserId: number
-      communityUuid: string
-      gradidoId: string
+      communityUuid: Uuid
+      gradidoId: Uuid
       alias: string | null
       at: Date
     },

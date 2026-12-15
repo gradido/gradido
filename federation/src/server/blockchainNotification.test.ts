@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import * as core from 'core'
 import * as database from 'database'
 import { Elysia } from 'elysia'
-import { CompleteTransaction } from 'shared'
+import { CompleteTransaction, Uuid } from 'shared'
 import { blockchainNotificationRoutes } from './blockchainNotification'
 
 // The routes as the GradidoNode reaches them, mounted in an app. The transaction, the comparison
 // and the database are faked: what they decide is their own tests'.
 
-const HOME = '56a55482-909e-46a4-bfa2-cd025e894eba'
-const OTHER = '3e1f0a9b-8c7d-4e6f-a5b4-c3d2e1f0a9b8'
+const HOME = Uuid.parse('56a55482-909e-46a4-bfa2-cd025e894eba')
+const OTHER = Uuid.parse('3e1f0a9b-8c7d-4e6f-a5b4-c3d2e1f0a9b8')
 const CONFIRMED_AT = new Date('2026-11-09T10:00:00.000Z')
 const app = new Elysia().use(blockchainNotificationRoutes)
 
@@ -22,7 +22,7 @@ const post = (path: string, body: object) =>
       body: JSON.stringify(body),
     }),
   )
-const confirm = (communityUuid = HOME) =>
+const confirm = (communityUuid: Uuid | string = HOME) =>
   post(`confirmedTransaction/${communityUuid}`, { transactionBase64: 'AAAA' })
 
 const ok = { success: true } as never

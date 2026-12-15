@@ -102,11 +102,11 @@ namespace gradido::user {
         return answer;
     }
 
-    MemberRole roleByGradidoId(db::Connection& connection, const std::string& gradidoId)
+    MemberRole roleByGradidoId(db::Connection& connection, const Uuid& gradidoId)
     {
         MemberRole member;
         trilogy_binary_value_t bind;
-        db::bindString(bind, gradidoId.data(), gradidoId.size());
+        db::bindBytes(bind, gradidoId.data(), ARNM_UUID_BINARY_SIZE);
         connection.execute(USER_ROLE, &bind);
         db::Row row;
         if (!connection.next(row)) {
@@ -127,10 +127,10 @@ namespace gradido::user {
         return member;
     }
 
-    void fullUserByGradidoId(db::Connection& connection, const char* gradidoId, size_t gradidoIdLength, FullUser& out)
+    void fullUserByGradidoId(db::Connection& connection, const Uuid& gradidoId, FullUser& out)
     {
         trilogy_binary_value_t bind;
-        db::bindString(bind, gradidoId, gradidoIdLength);
+        db::bindBytes(bind, gradidoId.data(), ARNM_UUID_BINARY_SIZE);
         connection.execute(FULL_USER, &bind);
         db::Row row;
         out.found = connection.next(row);

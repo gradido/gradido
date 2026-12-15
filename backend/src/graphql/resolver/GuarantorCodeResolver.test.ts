@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
 import {
   AccountState,
@@ -14,6 +15,7 @@ import {
   getHomeCommunityDrizzle,
 } from 'database'
 import { GraphQLError } from 'graphql'
+import { Uuid } from 'shared'
 import {
   GUARANTOR_CODE_VALID_MINUTES,
   GUARANTOR_LIMIT,
@@ -41,7 +43,7 @@ const GUEST_EMAIL = 'carla@table.example'
 let mutate: ApolloServerTestClient['mutate']
 let query: ApolloServerTestClient['query']
 let db: AppDatabase
-let communityUuid: string
+let communityUuid: Uuid
 let bob: DbUser
 let bibi: DbUser
 
@@ -107,7 +109,7 @@ beforeAll(async () => {
   await userFactoryDrizzle(peterLustig)
   const homeCom = await getHomeCommunityDrizzle()
   communityUuid = homeCom?.communityUuid ?? ''
-  expect(communityUuid).not.toBe('')
+  expect(communityUuid).not.toEqual('')
 })
 
 afterAll(async () => {

@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { dbFindCommunityByUuid } from '../queries/communities'
 import { CommunitiesInsert, CommunitiesSelect, communitiesTable } from '../schemas'
@@ -18,7 +18,7 @@ export async function createCommunity(
     foreign,
     publicKey: randomBytes(32),
     publicEncryptionKey: randomBytes(32),
-    communityUuid: uuidv4(),
+    communityUuid: Uuid.v4(),
     creationDate: new Date(),
     ...(foreign
       ? {

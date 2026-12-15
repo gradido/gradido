@@ -31,7 +31,6 @@
     "@swc/jest": "^0.2.38",
     "@types/jest": "30.0.0",
     "@types/node": "^24.9.1",
-    "@types/uuid": "^8.3.4",
     "config-schema": "*",
     "core": "*",
     "database": "*",
@@ -48,7 +47,6 @@
     "tsconfig-paths": "^4.1.1",
     "tsx": "^4.19.4",
     "typescript": "~5.9.3",
-    "uuid": "^8.3.2",
     "valibot": "1.1.0"
   },
   "engines": {

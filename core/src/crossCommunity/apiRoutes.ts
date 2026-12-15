@@ -7,7 +7,7 @@ import {
   communityInfoWireSchema,
   signatureNonceSchema,
   signHttpMessage,
-  uuidv4Schema,
+  uuidv4BinarySchema,
   verifyHttpMessage,
 } from 'shared'
 import { hashGenericBase64 } from 'shared-native'
@@ -116,7 +116,7 @@ export const apiRoutesV1 = new Elysia({ prefix: 'v1' })
   .guard(
     {
       body: crossGroupTransactionWireSchema,
-      senderCommunityUuid: uuidv4Schema,
+      senderCommunityUuid: uuidv4BinarySchema,
     },
     (app) =>
       app

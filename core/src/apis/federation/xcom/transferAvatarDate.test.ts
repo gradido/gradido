@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { Uuid } from 'shared'
 import { getLogger } from '../../../../../config-schema/test/testSetup.bun'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../../config/const'
 import {
@@ -17,7 +19,8 @@ const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.federation.xcom.transferA
 
 const NOW = new Date('2026-09-15T12:00:00.000Z')
 const PICTURE_DATE = '2026-09-15T06:00:00.000Z'
-const SIGNER = '56a55482-909e-46a4-bfa2-cd025e894ebb'
+const SIGNER = Uuid.parse('56a55482-909e-46a4-bfa2-cd025e894ebb')
+// as the payload carries it
 const MEMBER = '56a55482-909e-46a4-bfa2-cd025e894ebc'
 
 const failingWith = (message: string) => async () => {
@@ -102,7 +105,7 @@ describe('storeForeignMemberAvatarDate', () => {
     expect(upsert.mock.calls[0][0]).toEqual([
       {
         communityUuid: SIGNER,
-        gradidoId: MEMBER,
+        gradidoId: Uuid.parse(MEMBER),
         avatarUpdatedAt: new Date(PICTURE_DATE),
         checkedAt: expect.any(Date),
       },

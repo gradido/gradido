@@ -7,7 +7,7 @@ import {
   dbReplaceHomeCommunitySigningKeys,
   dbSelectCommunities,
 } from 'database'
-import { validate as validateUUID, version as versionUUID } from 'uuid'
+import { Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { startDHT } from './index'
@@ -161,7 +161,7 @@ describe('federation', () => {
           url: 'https://test.gradido.net/api/',
           publicKey: keyPairMock.publicKey,
           privateKey: keyPairMock.secretKey,
-          communityUuid: expect.any(String),
+          communityUuid: expect.any(Uuid),
           authenticatedAt: null,
           name: 'Gradido Test Community',
           description: 'Community to test the federation',
@@ -174,8 +174,7 @@ describe('federation', () => {
           updatedAt: null,
         }),
       ])
-      expect(validateUUID(result[0].communityUuid ? result[0].communityUuid : '')).toEqual(true)
-      expect(versionUUID(result[0].communityUuid ? result[0].communityUuid : '')).toEqual(4)
+      expect(result[0].communityUuid?.isV4()).toBe(true)
     })
 
     describe('DHT node', () => {

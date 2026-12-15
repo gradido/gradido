@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq, inArray, isNull } from 'drizzle-orm'
-import { Result, VoidResult } from 'shared'
+import { Result, Uuid, VoidResult } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import { UserAvatarInsert, userAvatarsTable, usersTable } from '../schemas/drizzle.schema'
@@ -89,8 +89,8 @@ const mayBeShownToMembers = () =>
   )
 
 export interface MemberAvatarRow {
-  gradidoId: string
-  communityUuid: string | null
+  gradidoId: Uuid
+  communityUuid: Uuid | null
   avatarSmall: Buffer
   updatedAt: Date
 }
@@ -119,7 +119,7 @@ export interface MemberAvatarFullRow {
  * answer. Never an error for "no such member": that would turn this into a directory that
  * tells an anonymous asker which accounts exist.
  */
-export async function dbFindMemberAvatarsSmall(gradidoIds: string[]): Promise<MemberAvatarRow[]> {
+export async function dbFindMemberAvatarsSmall(gradidoIds: Uuid[]): Promise<MemberAvatarRow[]> {
   if (gradidoIds.length === 0) {
     return []
   }
@@ -175,27 +175,25 @@ export async function dbFindMemberAvatarTimestamp(userId: number): Promise<Date 
 }
 
 /**
- * The same dates, keyed by gradidoId: the form in which ANOTHER community asks about this
+ * The same dates, by gradidoId: the form in which ANOTHER community asks about this
  * community's members (core memberAvatars answeringSide, route `memberAvatarDates`). The internal user id
  * means nothing on another server; the gradidoId is what it has.
  *
- * Same guard, same answer shape: a member with nothing to show is missing from the map, and
+ * Same guard: a member with nothing to show is missing from the list, and
  * an id this community does not know is missing the same way. No picture data is selected.
  */
 export async function dbFindMemberAvatarTimestampsByGradidoIds(
-  gradidoIds: string[],
-): Promise<Map<string, Date>> {
+  gradidoIds: Uuid[],
+): Promise<{ gradidoId: Uuid; updatedAt: Date }[]> {
   if (gradidoIds.length === 0) {
-    return new Map()
+    return []
   }
 
-  const rows = await drizzleDb()
+  return drizzleDb()
     .select({ gradidoId: usersTable.gradidoId, updatedAt: userAvatarsTable.updatedAt })
     .from(userAvatarsTable)
     .innerJoin(usersTable, eq(usersTable.id, userAvatarsTable.userId))
     .where(and(inArray(usersTable.gradidoId, gradidoIds), mayBeShownToMembers()))
-
-  return new Map(rows.map((row) => [row.gradidoId, row.updatedAt]))
 }
 
 /**
@@ -242,8 +240,8 @@ export async function dbFindMemberAvatarTimestampsByGradidoIds(
  * in between would travel with the old date.
  */
 export async function dbFindMemberAvatarFullWithDate(
-  gradidoId: string,
-  communityUuid: string,
+  gradidoId: Uuid,
+  communityUuid: Uuid,
 ): Promise<MemberAvatarFullRow | null> {
   const rows = await drizzleDb()
     .select({ avatarFull: userAvatarsTable.avatarFull, updatedAt: userAvatarsTable.updatedAt })
@@ -270,8 +268,8 @@ export async function dbFindMemberAvatarFullWithDate(
  * exists once.
  */
 export async function dbFindMemberAvatarFull(
-  gradidoId: string,
-  communityUuid: string,
+  gradidoId: Uuid,
+  communityUuid: Uuid,
 ): Promise<Buffer | null> {
   return (await dbFindMemberAvatarFullWithDate(gradidoId, communityUuid))?.avatarFull ?? null
 }

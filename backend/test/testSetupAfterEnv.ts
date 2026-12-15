@@ -1,5 +1,6 @@
+import { expect } from '@jest/globals'
 import cluster from 'node:cluster'
-import { AppContext } from 'shared'
+import { AppContext, Uuid } from 'shared'
 
 // The hashing thread test/testSetup.ts started for this file. Without this every file in the
 // run leaves its thread behind, and jest reports the thread-safe function as an open handle.
@@ -13,3 +14,18 @@ afterAll(() => {
 afterAll(() => {
   cluster.removeAllListeners('message')
 })
+
+// A GraphQL answer carries a uuid as its string, a row as a Uuid: an expectation may name the
+// one by the other. Two Uuids still compare by their bytes, and a resolver that hands GraphQL a
+// Uuid instead of its string still fails, on the String scalar.
+expect.addEqualityTesters([
+  (a: unknown, b: unknown) => {
+    if (a instanceof Uuid && typeof b === 'string') {
+      return a.equals(Uuid.fromString(b))
+    }
+    if (typeof a === 'string' && b instanceof Uuid) {
+      return b.equals(Uuid.fromString(a))
+    }
+    return undefined
+  },
+])

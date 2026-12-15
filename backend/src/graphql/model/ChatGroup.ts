@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { ChatGroupRole } from '@enum/ChatGroupRole'
 import { dbSelectChatGroupsByMember } from 'database'
+import { Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { ChatPreview } from './ChatPreview'
 import { User } from './User'
@@ -47,7 +48,7 @@ export class ChatGroup {
 
   /** What the group is known by -- to the wallet, and in the links of its mails (E-049). */
   @Field(() => String)
-  groupUuid: string
+  groupUuid: Uuid
 
   /**
    * The conversation its messages carry (ChatMessage.conversationId): what the wallet sorts a

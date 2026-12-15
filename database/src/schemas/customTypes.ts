@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { customType, MySqlVarbinaryOptions } from 'drizzle-orm/mysql-core'
 import { type Geometry } from 'geojson'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { Geometry as WkxGeometry } from 'wkx'
 
 export const customGradidoUnit = customType<{ data: GradidoUnit; driverData: bigint }>({
@@ -13,6 +13,19 @@ export const customGradidoUnit = customType<{ data: GradidoUnit; driverData: big
   },
   fromDriver(value: bigint): GradidoUnit {
     return GradidoUnit.fromGradidoCent(BigInt(value))
+  },
+})
+
+/** A uuid in a binary(16) column. */
+export const customUuid = customType<{ data: Uuid; driverData: Buffer }>({
+  dataType() {
+    return 'binary(16)'
+  },
+  toDriver(value: Uuid): Buffer {
+    return value.buffer
+  },
+  fromDriver(value: Buffer): Uuid {
+    return Uuid.fromBuffer(value)
   },
 })
 

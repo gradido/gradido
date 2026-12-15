@@ -1,6 +1,6 @@
 import { dbUpsertForeignMemberAvatarDates } from 'database'
 import { getLogger } from 'log4js'
-import { avatarDateSchema } from 'shared'
+import { avatarDateSchema, Uuid } from 'shared'
 import * as v from 'valibot'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
 
@@ -9,11 +9,13 @@ const logger = getLogger(
 )
 
 export async function storeForeignMemberAvatarDate(
-  communityUuid: string | null,
+  communityUuid: Uuid | null,
   gradidoId: unknown,
   value: unknown,
 ): Promise<void> {
-  if (!communityUuid || typeof gradidoId !== 'string') {
+  // as parsed JSON from the payload: text, if it is a uuid at all
+  const member = typeof gradidoId === 'string' ? Uuid.fromString(gradidoId) : null
+  if (!communityUuid || !member) {
     logger.debug('picture date of a member of another community without a pair to file it under')
     return
   }
@@ -29,7 +31,7 @@ export async function storeForeignMemberAvatarDate(
   }
   try {
     await dbUpsertForeignMemberAvatarDates([
-      { communityUuid, gradidoId, avatarUpdatedAt, checkedAt: new Date() },
+      { communityUuid, gradidoId: member, avatarUpdatedAt, checkedAt: new Date() },
     ])
   } catch (err) {
     logger.warn('picture date of a member of another community not stored', err)

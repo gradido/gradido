@@ -2,7 +2,7 @@ import { GmsPublishLocationType } from '@enum/GmsPublishLocationType'
 import { PublishNameType } from '@enum/PublishNameType'
 import { isLegacyUser } from 'core'
 import { DbLoginUser, User as LegacyUser } from 'database'
-import { avatarColorIndex, FirstCreationStatus } from 'shared'
+import { avatarColorIndex, FirstCreationStatus, Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { Point } from 'typeorm'
 import { PublishNameLogic } from '@/data/PublishName.logic'
@@ -115,13 +115,13 @@ export class User {
   foreign: boolean
 
   @Field(() => String)
-  communityUuid: string
+  communityUuid: Uuid
 
   @Field(() => String, { nullable: true })
   communityName: string | null
 
   @Field(() => String)
-  gradidoID: string
+  gradidoID: Uuid
 
   @Field(() => String, { nullable: true })
   alias: string | null

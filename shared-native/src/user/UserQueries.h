@@ -39,7 +39,7 @@ namespace gradido::user {
     };
 
     /** UserRepository.roleByGradidoId: the member of this community with the gradido id and their role row. */
-    MemberRole roleByGradidoId(db::Connection& connection, const std::string& gradidoId);
+    MemberRole roleByGradidoId(db::Connection& connection, const Uuid& gradidoId);
 
     // ---------- the full profile ----------
 
@@ -56,7 +56,7 @@ namespace gradido::user {
         std::optional<UserRole> role;
 
     private:
-        friend void fullUserByGradidoId(db::Connection&, const char*, size_t, FullUser&);
+        friend void fullUserByGradidoId(db::Connection&, const Uuid&, FullUser&);
         db::ArenaLease mText;
     };
 
@@ -64,7 +64,7 @@ namespace gradido::user {
      * UserRepository.findFullUserByGradidoId: the home member with the gradido id, not deleted,
      * with the address in force and the role row. `found` false where there is none.
      */
-    void fullUserByGradidoId(db::Connection& connection, const char* gradidoId, size_t gradidoIdLength, FullUser& out);
+    void fullUserByGradidoId(db::Connection& connection, const Uuid& gradidoId, FullUser& out);
 
 } // namespace gradido::user
 

@@ -272,6 +272,14 @@ namespace gradido::db {
         bind.as.str.len = length;
     }
 
+    void bindBytes(trilogy_binary_value_t& bind, const uint8_t* bytes, size_t length)
+    {
+        std::memset(&bind, 0, sizeof(bind));
+        bind.type = TRILOGY_TYPE_BLOB;
+        bind.as.str.data = bytes;
+        bind.as.str.len = length;
+    }
+
     int64_t toMillis(const trilogy_binary_value_t& v)
     {
         const auto& d = v.as.date;
@@ -423,10 +431,11 @@ namespace gradido::db {
     void read(const trilogy_binary_value_t& value, Uuid& out)
     {
         notNull(value);
-        // a column fits in a MySQL packet, at most 1 GiB, so its length fits in uint32_t
-        if (!Uuid::fromString(static_cast<const char*>(value.as.str.data), static_cast<uint32_t>(value.as.str.len), out)) {
+        // a uuid column is a binary(16)
+        if (value.as.str.len != ARNM_UUID_BINARY_SIZE) {
             throw Error("unexpected value in a uuid column");
         }
+        std::memcpy(out.data(), value.as.str.data, ARNM_UUID_BINARY_SIZE);
     }
 
     void readMillis(const trilogy_binary_value_t& value, int64_t& out)

@@ -8,7 +8,7 @@ import {
 } from 'database'
 import { Elysia, status } from 'elysia'
 import { getLogger } from 'log4js'
-import { CompleteTransaction, uuidv4Schema } from 'shared'
+import { CompleteTransaction, uuidv4BinarySchema } from 'shared'
 import { MonotonicTimer } from 'shared-native'
 import * as v from 'valibot'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -35,7 +35,7 @@ export const blockchainNotificationRoutes = new Elysia({ prefix: 'blockchain-not
     async ({ params: { communityUuid }, body: { transactionBase64 } }) => {
       const timer = new MonotonicTimer()
       const homeCommunity = await getHomeCommunityDrizzle()
-      if (homeCommunity.communityUuid !== communityUuid) {
+      if (!homeCommunity.communityUuid.equals(communityUuid)) {
         logger.warn('notification for another community than this one', communityUuid)
         return status('Not Found')
       }
@@ -81,7 +81,7 @@ export const blockchainNotificationRoutes = new Elysia({ prefix: 'blockchain-not
       return true
     },
     {
-      params: v.object({ communityUuid: uuidv4Schema }),
+      params: v.object({ communityUuid: uuidv4BinarySchema }),
       body: v.object({ transactionBase64: v.string() }),
     },
   )

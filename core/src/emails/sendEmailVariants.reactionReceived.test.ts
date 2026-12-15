@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, jest, mock } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { CONFIG } from '../config'
 import * as sendEmailTranslatedApi from './sendEmailTranslated'
 import { sendTransactionReactionReceivedEmail } from './sendEmailVariants'
@@ -62,8 +62,8 @@ describe('the mail about a first reaction', () => {
     transactionAmount: GradidoUnit.fromNumber(12.5),
   }
   // With letters, in both cases: an address built from the wrong one of the two would show.
-  const WITH = '3f9a1e2c-1111-4a2b-9c3d-0000000000ab'
-  const COMMUNITY = 'AAAA1111-2222-4333-8444-5555666677cd'
+  const WITH = Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-0000000000ab')
+  const COMMUNITY = Uuid.parse('AAAA1111-2222-4333-8444-5555666677cd')
   const PAIR = { recipientUuid: WITH, recipientCommunityUuid: COMMUNITY }
   // In the rendered attribute the `&` is `&amp;`, which the mail client reads as `&`.
   const CONVERSATION = `${CONFIG.COMMUNITY_URL}/contacts?with=${WITH}&amp;community=${COMMUNITY}`
@@ -284,8 +284,8 @@ describe('the mail about a first reaction, in every language', () => {
       recipientAlias: 'Sarah-B',
       recipientCommunity: 'KI Playground',
       emoji: HANDS,
-      recipientUuid: '3f9a1e2c-1111-4a2b-9c3d-0000000000ab',
-      recipientCommunityUuid: 'aaaa1111-2222-4333-8444-5555666677cd',
+      recipientUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-0000000000ab'),
+      recipientCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-5555666677cd'),
       transactionMemo: 'Danke fürs Reparieren der Gartenbank.',
       transactionAmount: GradidoUnit.fromNumber(12.5),
     })

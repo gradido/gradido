@@ -1,13 +1,7 @@
 import { communityDescriptionSchema, communityNameSchema } from 'config-schema'
 import * as v from 'valibot'
 import { privateJwtKeySchema, publicJwtKeySchema } from '../jwt/jwt.schema'
-import {
-  dateSchema,
-  dateStringSchema,
-  locationPointSchema,
-  urlSchema,
-  uuidv4Schema,
-} from './base.schema'
+import { dateSchema, dateStringSchema, locationPointSchema, urlSchema } from './base.schema'
 import { signatureNonceSchema } from './federation.schema'
 import {
   ed25519PrivateKeySchema,
@@ -17,12 +11,13 @@ import {
   x25519PublicKeySchema,
 } from './node.schema'
 import { hieroIdSchema } from './typeGuard.schema'
+import { uuidv4BinarySchema } from './uuid.schema'
 
 export const homeCommunityInsertSchema = v.object({
   foreign: v.optional(v.literal(false), false),
   publicKey: ed25519PublicKeySchema,
   privateKey: ed25519PrivateKeySchema,
-  communityUuid: uuidv4Schema,
+  communityUuid: uuidv4BinarySchema,
   url: urlSchema,
   name: communityNameSchema,
   description: v.pipe(v.string(), v.minLength(10), v.maxLength(255)),
@@ -65,7 +60,7 @@ export const homeCommunityUpdateSchema = v.partial(
 export type HomeCommunityUpdateInput = v.InferInput<typeof homeCommunityUpdateSchema>
 
 export const communityIdentifierSchema = v.union([
-  uuidv4Schema,
+  uuidv4BinarySchema,
   urlSchema,
   ed25519PublicKeySchema,
   communityNameSchema,
@@ -77,7 +72,7 @@ export const foreignCommunityInsertSchema = v.object({
   foreign: v.optional(v.literal(true), true),
   url: urlSchema,
   publicKey: ed25519PublicKeySchema,
-  communityUuid: uuidv4Schema,
+  communityUuid: uuidv4BinarySchema,
   authenticatedAt: dateSchema,
   verifiedAt: dateSchema,
   name: communityNameSchema,
@@ -95,7 +90,7 @@ export type ForeignCommunityInsert = v.InferOutput<typeof foreignCommunityInsert
 // TODO: check if we can make only one schema instead two: communityInfoWireSchema + foreignCommunityInfoSchema
 
 export const communityInfoWireSchema = v.object({
-  communityUuid: uuidv4Schema,
+  communityUuid: uuidv4BinarySchema,
   name: communityNameSchema,
   description: communityDescriptionSchema,
   creationDate: dateStringSchema,
@@ -107,7 +102,7 @@ export const communityInfoWireSchema = v.object({
 })
 
 export const foreignCommunityInfoSchema = v.object({
-  communityUuid: uuidv4Schema,
+  communityUuid: uuidv4BinarySchema,
   name: communityNameSchema,
   description: communityDescriptionSchema,
   creationDate: dateSchema,
