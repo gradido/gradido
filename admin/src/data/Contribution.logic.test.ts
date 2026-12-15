@@ -101,6 +101,35 @@ describe('memoComment', () => {
     )
     expect(memoComment(contribution())).toBe('')
   })
+
+  it('names when it was closed, with the name and without', () => {
+    const closed = { closedAt: '2026-10-20T09:00:00.000Z', closedBy: 2, closedByUserName: 'Ann' }
+    expect(memoComment(contribution({ contributionStatus: 'CONFIRMED', ...closed }))).toBe(
+      'Bestätigt von Ann am 20.10.2026.',
+    )
+    expect(memoComment(contribution({ contributionStatus: 'DENIED', ...closed }))).toBe(
+      'Abgelehnt von Ann am 20.10.2026.',
+    )
+    expect(memoComment(contribution({ contributionStatus: 'DELETED', ...closed }))).toBe(
+      'Gelöscht von Ann am 20.10.2026.',
+    )
+    // a link closes its contribution without a name
+    expect(
+      memoComment(
+        contribution({
+          contributionStatus: 'CONFIRMED',
+          closedAt: closed.closedAt,
+          moderatorId: 4,
+          moderatorUserName: 'Cy',
+        }),
+      ),
+    ).toBe('Bestätigt am 20.10.2026. | Erstellt von Cy.')
+    expect(
+      memoComment(contribution({ contributionStatus: 'DELETED', closedAt: closed.closedAt })),
+    ).toBe('Gelöscht am 20.10.2026.')
+    // an open one names no closing, even with a date
+    expect(memoComment(contribution({ closedAt: closed.closedAt }))).toBe('')
+  })
 })
 
 describe('offersBulkResubmission', () => {

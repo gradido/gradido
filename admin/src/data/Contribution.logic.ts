@@ -2,7 +2,7 @@
 
 import type { Option } from '@/components/ThemedSelect'
 import type { Moderator } from '@/data/Moderator.schema'
-import { t } from '@/i18n'
+import { d, t } from '@/i18n'
 import { creationGroupOption } from '@/utils/creationGroupLabel'
 import type { ListedContribution } from './Contribution.schema'
 import type { HandledCreationGroups, NumberedCreationGroup } from './CreationGroup.schema'
@@ -66,18 +66,43 @@ export const detailsState = (contribution: ListedContribution): DetailsState => 
   return contribution.lastMessageType !== null ? 'conversation' : null
 }
 
-const CLOSED_BY: Record<string, string> = {
-  CONFIRMED: 'contribution.confirmedBy',
-  DENIED: 'contribution.deniedBy',
-  DELETED: 'contribution.deletedBy',
+const CLOSED: Record<string, { by: string; byOn: string; on: string }> = {
+  CONFIRMED: {
+    by: 'contribution.confirmedBy',
+    byOn: 'contribution.confirmedByOn',
+    on: 'contribution.confirmedOn',
+  },
+  DENIED: {
+    by: 'contribution.deniedBy',
+    byOn: 'contribution.deniedByOn',
+    on: 'contribution.deniedOn',
+  },
+  DELETED: {
+    by: 'contribution.deletedBy',
+    byOn: 'contribution.deletedByOn',
+    on: 'contribution.deletedOn',
+  },
+}
+
+// who closed it and when -- the table has no column for the date; when alone where nobody is
+// named, as a link closes its contribution
+const closedLine = (contribution: ListedContribution) => {
+  const keys = CLOSED[contribution.contributionStatus]
+  if (!keys) {
+    return ''
+  }
+  const date = contribution.closedAt ? d(new Date(contribution.closedAt)) : null
+  if ((contribution.closedBy ?? 0) > 0) {
+    const name = contribution.closedByUserName ?? ''
+    return date ? t(keys.byOn, { name, date }) : t(keys.by, { name })
+  }
+  return date ? t(keys.on, { date }) : ''
 }
 
 /** Who closed, changed and entered a contribution, as a line below its text; '' where nobody. */
 export const memoComment = (contribution: ListedContribution) =>
   [
-    (contribution.closedBy ?? 0) > 0 && CLOSED_BY[contribution.contributionStatus]
-      ? t(CLOSED_BY[contribution.contributionStatus], { name: contribution.closedByUserName ?? '' })
-      : '',
+    closedLine(contribution),
     (contribution.updatedBy ?? 0) > 0
       ? t('moderator.memo-modified', { name: contribution.updatedByUserName ?? '' })
       : '',
