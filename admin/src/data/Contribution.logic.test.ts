@@ -103,7 +103,8 @@ describe('memoComment', () => {
   })
 
   it('names when it was closed, with the name and without', () => {
-    const closed = { closedAt: '2026-10-20T09:00:00.000Z', closedBy: 2, closedByUserName: 'Ann' }
+    // noon UTC: the same day in every time zone from UTC-11 to UTC+11, as `d` writes the host's
+    const closed = { closedAt: '2026-10-20T12:00:00.000Z', closedBy: 2, closedByUserName: 'Ann' }
     expect(memoComment(contribution({ contributionStatus: 'CONFIRMED', ...closed }))).toBe(
       'Bestätigt von Ann am 20.10.2026.',
     )
