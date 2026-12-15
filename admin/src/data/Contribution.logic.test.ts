@@ -127,6 +127,16 @@ describe('memoComment', () => {
     expect(
       memoComment(contribution({ contributionStatus: 'DELETED', closedAt: closed.closedAt })),
     ).toBe('Gelöscht am 20.10.2026.')
+    // a closer whose name is not known: the date alone, no gap where the name would be
+    expect(
+      memoComment(
+        contribution({ contributionStatus: 'DENIED', ...closed, closedByUserName: null }),
+      ),
+    ).toBe('Abgelehnt am 20.10.2026.')
+    // a name without a date, as before
+    expect(
+      memoComment(contribution({ contributionStatus: 'CONFIRMED', ...closed, closedAt: null })),
+    ).toBe('Bestätigt von Ann.')
     // an open one names no closing, even with a date
     expect(memoComment(contribution({ closedAt: closed.closedAt }))).toBe('')
   })

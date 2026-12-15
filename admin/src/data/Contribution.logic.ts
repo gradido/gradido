@@ -85,15 +85,15 @@ const CLOSED: Record<string, { by: string; byOn: string; on: string }> = {
 }
 
 // who closed it and when -- the table has no column for the date; when alone where nobody is
-// named, as a link closes its contribution
+// named, as a link closes its contribution or where the closer's name is not known
 const closedLine = (contribution: ListedContribution) => {
   const keys = CLOSED[contribution.contributionStatus]
   if (!keys) {
     return ''
   }
   const date = contribution.closedAt ? d(new Date(contribution.closedAt)) : null
-  if ((contribution.closedBy ?? 0) > 0) {
-    const name = contribution.closedByUserName ?? ''
+  const name = (contribution.closedBy ?? 0) > 0 ? contribution.closedByUserName : null
+  if (name) {
     return date ? t(keys.byOn, { name, date }) : t(keys.by, { name })
   }
   return date ? t(keys.on, { date }) : ''
