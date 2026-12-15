@@ -5,7 +5,7 @@ import './table.css'
 /** A column: its head, and how a row fills its cell (the row's value under `key` where not). */
 export type Field<Row> = {
   key: string
-  label: string
+  label: Children
   cell?: (row: Row) => Children
   /** classes of its head and its cells */
   class?: string
