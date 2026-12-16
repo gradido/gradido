@@ -7,7 +7,7 @@ import {
   AVATAR_SMALL_MAX_SIDE,
   Result,
   Uuid,
-  uuidv4BinarySchema,
+  uuidv4Schema,
   XComRequestError,
 } from 'shared'
 import { probeImage } from 'shared-native'
@@ -92,7 +92,7 @@ const onlyAsked = <TMember extends { gradidoId: Uuid }>(gradidoIds: Uuid[]) =>
   }, 'a member nobody asked about, or one twice')
 
 const memberDateSchema = v.object({
-  gradidoId: uuidv4BinarySchema,
+  gradidoId: uuidv4Schema,
   avatarUpdatedAt: avatarDateSchema,
 })
 const memberSmallSchema = v.object({ ...memberDateSchema.entries, avatar: pictureSchema('small') })

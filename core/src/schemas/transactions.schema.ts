@@ -5,7 +5,7 @@ import {
   integerSchema,
   nonNegativeIntegerSchema,
   storedMemoSchema,
-  uuidv4BinarySchema,
+  uuidv4Schema,
 } from 'shared'
 import * as v from 'valibot'
 
@@ -27,12 +27,12 @@ export const dbTransactionsSchema = v.object({
   memo: storedMemoSchema,
   creationDate: v.nullable(dateSchema),
   userId: nonNegativeIntegerSchema,
-  userCommunityUuid: v.nullable(uuidv4BinarySchema),
-  userGradidoID: uuidv4BinarySchema,
+  userCommunityUuid: v.nullable(uuidv4Schema),
+  userGradidoID: uuidv4Schema,
   userName: v.nullable(combinedFirstNameLastNameSchema),
   linkedUserId: v.nullish(nonNegativeIntegerSchema),
-  linkedUserCommunityUuid: v.nullable(uuidv4BinarySchema),
-  linkedUserGradidoID: v.nullable(uuidv4BinarySchema),
+  linkedUserCommunityUuid: v.nullable(uuidv4Schema),
+  linkedUserGradidoID: v.nullable(uuidv4Schema),
   linkedUserName: v.nullable(combinedFirstNameLastNameSchema),
   linkedTransactionId: v.nullish(nonNegativeIntegerSchema),
 })

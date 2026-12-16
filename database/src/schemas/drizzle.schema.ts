@@ -20,7 +20,8 @@ import {
   varchar,
 } from 'drizzle-orm/mysql-core'
 import { createSelectSchema } from 'drizzle-orm/valibot'
-import { FirstCreationStatus } from 'shared'
+import { type Geometry } from 'geojson'
+import { FirstCreationStatus, uuidSchema } from 'shared'
 import * as v from 'valibot'
 import { AccountState } from '../enum/AccountState'
 import { AliasOrigin } from '../enum/AliasOrigin'
@@ -845,7 +846,15 @@ export const usersTable = mysqlTable(
 
 export type UserSelect = typeof usersTable.$inferSelect
 export type UserInsert = typeof usersTable.$inferInsert
+const geoJsonPointSchema = v.object({
+  type: v.literal('Point'),
+  coordinates: v.tuple([v.number(), v.number()]),
+})
 export const userSelectSchema = createSelectSchema(usersTable, {
+  gradidoId: uuidSchema,
+  communityUuid: uuidSchema,
+  // typed as the column reads it: customGeometry hands over points only
+  location: v.nullable(v.custom<Geometry>((value) => v.is(geoJsonPointSchema, value))),
   accountState: v.enum(AccountState),
   firstCreationStatus: v.nullable(v.enum(FirstCreationStatus)),
 })

@@ -153,13 +153,16 @@ const NIL = "UNHEX('00000000000000000000000000000000')"
 
 // the columns of a table that are not binary yet
 async function columnsToConvert(queryFn: QueryFn, table: string, dataTypes: string[]) {
-  const rows: { name: string }[] = await queryFn(
-    `SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS
+  const rows: { name: string; dataType: string }[] = await queryFn(
+    `SELECT COLUMN_NAME AS name, DATA_TYPE AS dataType FROM information_schema.COLUMNS
       WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND DATA_TYPE IN (?)`,
     [table, dataTypes],
   )
-  const names = new Set(rows.map((row) => row.name))
-  return UUID_COLUMNS[table].columns.filter((column) => names.has(column.name))
+  const dataTypeOf = new Map(rows.map((row) => [row.name, row.dataType]))
+  return UUID_COLUMNS[table].columns.flatMap((column) => {
+    const dataType = dataTypeOf.get(column.name)
+    return dataType ? [{ ...column, dataType }] : []
+  })
 }
 
 export async function upgrade(queryFn: QueryFn) {
@@ -171,11 +174,12 @@ export async function upgrade(queryFn: QueryFn) {
       continue
     }
     pending.push([table, columns])
-    // a varbinary column is from a run that stopped halfway: its values may be bytes already
+    // a varbinary column is from a run that stopped halfway: its values may be bytes already;
+    // in a char or varchar column 16 bytes are text like any other and have to be a uuid
     const counts = columns
       .map(
         (c) =>
-          `SUM(\`${c.name}\` IS NOT NULL AND LENGTH(\`${c.name}\`) <> 16${c.emptyAsNil ? ` AND \`${c.name}\` <> ''` : ''} AND CAST(\`${c.name}\` AS CHAR) NOT RLIKE '${UUID_PATTERN}') AS \`${c.name}\``,
+          `SUM(\`${c.name}\` IS NOT NULL${c.dataType === 'varbinary' ? ` AND LENGTH(\`${c.name}\`) <> 16` : ''}${c.emptyAsNil ? ` AND \`${c.name}\` <> ''` : ''} AND CAST(\`${c.name}\` AS CHAR) NOT RLIKE '${UUID_PATTERN}') AS \`${c.name}\``,
       )
       .join(', ')
     const [row] = await queryFn(`SELECT ${counts} FROM \`${table}\``)

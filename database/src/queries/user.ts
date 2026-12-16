@@ -31,7 +31,7 @@ import {
   UserIdentifier,
   UserPublicInfo,
   Uuid,
-  uuidv4BinarySchema,
+  uuidv4Schema,
   VoidResult,
 } from 'shared'
 
@@ -411,13 +411,15 @@ export async function dbFindUserByIdentifier(
   withDeleted = false,
 ): Promise<UserSelect | null> {
   // fast path on gradido id, I assume that nearly no collision will occur, even with ignoring community identifier
-  const gradidoId = v.safeParse(uuidv4BinarySchema, userIdentifier)
+  const gradidoId = v.safeParse(uuidv4Schema, userIdentifier)
   if (gradidoId.success) {
     const findUserResult = await dbFindUserByGradidoId(gradidoId.output, communityUuid, withDeleted)
     return findUserResult.success ? findUserResult.value : null
-    // emails are unique and currently only stored for our own users, so we don't need to check the community identifier here either
-  } else if (v.safeParse(emailSchema, userIdentifier).success) {
-    return dbFindUserByEmail(userIdentifier, withDeleted)
+  }
+  // emails are unique and currently only stored for our own users, so we don't need to check the community identifier here either
+  const email = v.safeParse(emailSchema, userIdentifier)
+  if (email.success) {
+    return dbFindUserByEmail(email.output, withDeleted)
   } else {
     return dbFindUserByAlias(v.parse(aliasSchema, userIdentifier), communityUuid, withDeleted)
   }

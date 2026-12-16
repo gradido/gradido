@@ -8,8 +8,8 @@ import { Uuid } from '../src/data/Uuid'
 
 const ROUNDS = 1_000_000
 const texts = Array.from({ length: 1000 }, () => randomUUID())
-const buffers = texts.map((t) => Uuid.parse(t).buffer)
-const uuids = buffers.map((b) => Uuid.fromBuffer(b))
+const buffers = texts.map((t) => Buffer.from(Uuid.parse(t).bytes))
+const uuids = buffers.map((b) => Uuid.fromBytes(b))
 
 function run<T>(name: string, data: T[], f: (value: T) => unknown): void {
   for (let i = 0; i < 100_000; i++) {

@@ -11,7 +11,7 @@ import {
   storedMemoSchema,
   userIdentifierSchema,
   userPublicInfoSchema,
-  uuidv4BinarySchema,
+  uuidv4Schema,
 } from 'shared'
 
 import * as v from 'valibot'
@@ -19,7 +19,7 @@ import * as v from 'valibot'
 export const involvedParties = v.object({
   sender: userPublicInfoSchema,
   recipient: v.object({
-    communityUuid: uuidv4BinarySchema,
+    communityUuid: uuidv4Schema,
     identifier: userIdentifierSchema,
   }),
 })
@@ -38,8 +38,8 @@ export type CrossGroupTransaction = v.InferOutput<typeof crossGroupTransactionSc
 
 export const userPublicInfoWireSchema = v.object({
   alias: aliasSchema,
-  gradidoId: uuidv4BinarySchema,
-  communityUuid: uuidv4BinarySchema,
+  gradidoId: uuidv4Schema,
+  communityUuid: uuidv4Schema,
   avatarUpdatedAt: v.nullish(dateStringSchema),
 })
 
@@ -48,7 +48,7 @@ export type UserPublicInfoWire = v.InferOutput<typeof userPublicInfoWireSchema>
 export const crossGroupTransactionWireSchema = v.object({
   sender: userPublicInfoWireSchema,
   recipient: v.object({
-    communityUuid: uuidv4BinarySchema,
+    communityUuid: uuidv4Schema,
     identifier: userIdentifierSchema,
   }),
   balanceDate: dateStringSchema,
@@ -68,7 +68,7 @@ const transactionLinkCodeSchema = v.pipe(v.string(), v.regex(/^[0-9a-f]{24}$/i))
 export const disburseTransactionLinkWireSchema = v.object({
   link: v.object({
     code: transactionLinkCodeSchema,
-    communityUuid: uuidv4BinarySchema,
+    communityUuid: uuidv4Schema,
   }),
   recipient: involvedParties.entries.recipient,
 })
@@ -89,7 +89,7 @@ export const transactionLinkWireSchema = v.object({
   validUntil: dateSchema,
   redeemedAt: v.nullable(dateSchema),
   deletedAt: v.nullable(dateSchema),
-  sender: v.object({ gradidoId: uuidv4BinarySchema, alias: aliasSchema }),
+  sender: v.object({ gradidoId: uuidv4Schema, alias: aliasSchema }),
   greeting: v.nullable(
     v.object({
       motif: v.nullable(v.string()),
@@ -106,22 +106,18 @@ export type TransactionLinkWire = v.InferOutput<typeof transactionLinkWireSchema
 // What one community asks another about the pictures of that other's members: the ids of a
 // list, at most as many as the wallet shows at once, or the one member a zoom is for (AS-020).
 export const memberAvatarsQuestionSchema = v.object({
-  gradidoIds: v.pipe(
-    v.array(uuidv4BinarySchema),
-    v.minLength(1),
-    v.maxLength(MEMBER_AVATARS_MAX_REFS),
-  ),
+  gradidoIds: v.pipe(v.array(uuidv4Schema), v.minLength(1), v.maxLength(MEMBER_AVATARS_MAX_REFS)),
 })
 export type MemberAvatarsQuestion = v.InferOutput<typeof memberAvatarsQuestionSchema>
 
-export const memberAvatarFullQuestionSchema = v.object({ gradidoId: uuidv4BinarySchema })
+export const memberAvatarFullQuestionSchema = v.object({ gradidoId: uuidv4Schema })
 export type MemberAvatarFullQuestion = v.InferOutput<typeof memberAvatarFullQuestionSchema>
 
 // A member of the calling community writes to a member of this one (E-007). The sender comes with
 // the alias this community files them with where it does not know them yet (E-034).
 const chatMemberSchema = v.object({
-  communityUuid: uuidv4BinarySchema,
-  gradidoId: uuidv4BinarySchema,
+  communityUuid: uuidv4Schema,
+  gradidoId: uuidv4Schema,
 })
 
 // counted by code points, as the sending server counts: a pair of surrogates is one character
@@ -134,7 +130,7 @@ export const chatMessageWireSchema = v.object({
   sender: v.object({ ...chatMemberSchema.entries, alias: aliasSchema }),
   recipient: chatMemberSchema,
   // the uuid both copies are filed under, the sender's and this one
-  messageUuid: uuidv4BinarySchema,
+  messageUuid: uuidv4Schema,
   subject: v.nullable(v.string()),
   body: chatMessageBodySchema,
   // 'letter' from the form "send an e-mail": mailed whatever the recipient's quiet (E-034)
@@ -143,7 +139,7 @@ export const chatMessageWireSchema = v.object({
   images: v.optional(
     v.array(
       v.object({
-        imageUuid: uuidv4BinarySchema,
+        imageUuid: uuidv4Schema,
         width: v.number(),
         height: v.number(),
         data: v.string(),
@@ -164,7 +160,7 @@ export const chatMessageAnswerSchema = v.object({
 // A member of the calling community changed a message they wrote to a member of this one (E-060).
 export const editChatMessageWireSchema = v.object({
   writer: chatMemberSchema,
-  messageUuid: uuidv4BinarySchema,
+  messageUuid: uuidv4Schema,
   body: chatMessageBodySchema,
 })
 export type EditChatMessageWire = v.InferOutput<typeof editChatMessageWireSchema>

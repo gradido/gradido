@@ -18,6 +18,8 @@ describe('uuid', () => {
     assert.equal(uuidFromString(`${text}0`), null)
     assert.equal(uuidFromString(text.replace('-', 'x')), null)
     assert.equal(uuidFromString(text.replace('a', 'g')), null)
+    // š is U+0161: latin1 would keep only its low byte, an 'a'
+    assert.equal(uuidFromString(text.replace('a', String.fromCharCode(0x161))), null)
   })
   it('throws for bytes of another size', () => {
     assert.throws(() => uuidToString(Buffer.alloc(15)), TypeError)

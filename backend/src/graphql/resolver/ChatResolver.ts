@@ -40,7 +40,7 @@ import {
   findUserByUuids,
 } from 'database'
 import { getLogger } from 'log4js'
-import { uuidv4BinarySchema } from 'shared'
+import { uuidv4Schema } from 'shared'
 import { Arg, Args, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import * as v from 'valibot'
 import { chatVideoServerPool } from '@/apis/jitsi/chatVideoServerPool'
@@ -551,7 +551,7 @@ export class ChatResolver {
     if (served > CHAT_IMAGES_MAX_PER_REQUEST) {
       throw new LogError('Too many chat pictures requested at once', served)
     }
-    const parsed = v.safeParse(uuidv4BinarySchema, imageUuid)
+    const parsed = v.safeParse(uuidv4Schema, imageUuid)
     if (!parsed.success) {
       return null
     }

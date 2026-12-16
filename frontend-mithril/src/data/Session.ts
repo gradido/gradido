@@ -1,7 +1,7 @@
 import { LITE_TOKEN_KEY } from '@frontend/utils/liteToken'
 import { nonEmptyStringSchema } from 'config-schema/schema'
 import m from 'mithril'
-import { isLiteToken, Uuidv4, uuidv4Schema } from 'shared/browser'
+import { isLiteToken, Uuidv4String, uuidv4StringSchema } from 'shared/browser'
 import * as v from 'valibot'
 import { isAdminShareOrigin } from '@/browser/admin'
 import { BASE_PATH } from '@/browser/basePath'
@@ -36,7 +36,7 @@ const AUTH_TOKEN_KEY = 'auth-token'
  */
 // TODO: one name for the member of both tokens: `member` here, `tokenMemberId` in AuthToken
 const liteTokenSchema = v.fallback(
-  v.nullable(v.object({ token: nonEmptyStringSchema, member: uuidv4Schema })),
+  v.nullable(v.object({ token: nonEmptyStringSchema, member: uuidv4StringSchema })),
   null,
 )
 export type LiteToken = v.InferOutput<typeof liteTokenSchema>
@@ -85,7 +85,7 @@ export enum SessionStateType {
 
 // What the wallet reads out of the token's middle part; `exp` and `iat` in seconds.
 const tokenPayloadSchema = v.object({
-  sub: uuidv4Schema,
+  sub: uuidv4StringSchema,
   exp: v.number(),
   iat: v.optional(v.number()),
 })
@@ -143,7 +143,7 @@ export class AuthToken extends DeviceStore<typeof authTokenSchema> {
    * undefined where none lay there. Tells a renewal for the same member from somebody new signing
    * in: another tab's token is in localStorage already when this tab hears of it.
    */
-  #lastSeenMemberId?: Uuidv4
+  #lastSeenMemberId?: Uuidv4String
 
   constructor() {
     super(AUTH_TOKEN_KEY, authTokenSchema, DeviceStoreBasicType.Object)
@@ -193,7 +193,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   #authTokenTimeoutTimer: Timer | undefined // calls m.redraw once the auth token has become invalid
   #authToken: AuthToken
   #liteToken = new DeviceStore(LITE_TOKEN_KEY, liteTokenSchema, DeviceStoreBasicType.Object)
-  #memberId: Uuidv4 | undefined
+  #memberId: Uuidv4String | undefined
 
   constructor() {
     super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
@@ -304,7 +304,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     return this.member?.role != null
   }
 
-  updateToken(token: string, askingMemberId?: Uuidv4 | null): boolean {
+  updateToken(token: string, askingMemberId?: Uuidv4String | null): boolean {
     if (askingMemberId && askingMemberId !== this.getMember({ untilExpiry: true })?.gradidoID) {
       return false
     }

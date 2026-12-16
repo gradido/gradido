@@ -4,13 +4,13 @@
 // member signed in later in the same tab is offered no way into an admin interface that was
 // never theirs.
 
-import { uuidv4Schema } from 'shared/browser'
+import { uuidv4StringSchema } from 'shared/browser'
 import * as v from 'valibot'
 import { OwnPathInput, ownPathSchema } from '@/schema/Path'
 import { TabStore, TabStoreResult } from '@/store/TabStore'
 import { session } from '../data/Session'
 
-export const adminLastRouteSchema = v.object({ back: ownPathSchema, gradidoID: uuidv4Schema })
+export const adminLastRouteSchema = v.object({ back: ownPathSchema, gradidoID: uuidv4StringSchema })
 export type AdminLastRouteStateInput = v.InferInput<typeof adminLastRouteSchema>
 
 /** The admin's page this tab came with, for the member signed in when it came. */

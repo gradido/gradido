@@ -32,7 +32,7 @@ export class CompleteTransaction {
    * @param serialized - Protobuf-serialized transaction in base64 encoded string
    */
   public initFromProtobuf(serialized: string, communityUuid: Uuid): VoidResult {
-    return this._native.initFromProtobuf(Buffer.from(serialized, 'base64'), communityUuid.buffer)
+    return this._native.initFromProtobuf(Buffer.from(serialized, 'base64'), communityUuid.bytes)
   }
 
   /**
@@ -91,7 +91,7 @@ export class CompleteTransaction {
    */
   public getSenderCommunityUuid(): Uuid | null {
     const uuid = this._native.getSenderCommunityUuid()
-    return uuid ? Uuid.fromBuffer(uuid) : null
+    return uuid ? Uuid.fromBytes(uuid) : null
   }
 
   /**
@@ -99,7 +99,7 @@ export class CompleteTransaction {
    */
   public getRecipientCommunityUuid(): Uuid | null {
     const uuid = this._native.getRecipientCommunityUuid()
-    return uuid ? Uuid.fromBuffer(uuid) : null
+    return uuid ? Uuid.fromBytes(uuid) : null
   }
 
   /**
@@ -139,7 +139,7 @@ export class CompleteTransaction {
         GradidoUnit.fromGradidoCent(result.balance),
         this.getConfirmedAt(),
       ),
-      coinCommunityUuid: Uuid.fromBuffer(result.coinCommunityUuid),
+      coinCommunityUuid: Uuid.fromBytes(result.coinCommunityUuid),
     }
   }
 

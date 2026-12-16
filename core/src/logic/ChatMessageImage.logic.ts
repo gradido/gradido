@@ -14,7 +14,7 @@ import {
   DomainError,
   Result,
   Uuid,
-  uuidv4BinarySchema,
+  uuidv4Schema,
 } from 'shared'
 import * as v from 'valibot'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
@@ -271,7 +271,7 @@ export async function acceptIncomingChatMessageImages(
     ) {
       return { success: false, error: 'MALFORMED' }
     }
-    const imageUuid = v.safeParse(uuidv4BinarySchema, picture.imageUuid)
+    const imageUuid = v.safeParse(uuidv4Schema, picture.imageUuid)
     if (!imageUuid.success) {
       return { success: false, error: 'NO_UUID' }
     }

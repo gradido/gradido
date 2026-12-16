@@ -8,7 +8,7 @@ import {
 } from 'database'
 import { Elysia, status } from 'elysia'
 import { getLogger } from 'log4js'
-import { CompleteTransaction, uuidv4BinarySchema } from 'shared'
+import { CompleteTransaction, uuidv4Schema } from 'shared'
 import { MonotonicTimer } from 'shared-native'
 import * as v from 'valibot'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -81,7 +81,7 @@ export const blockchainNotificationRoutes = new Elysia({ prefix: 'blockchain-not
       return true
     },
     {
-      params: v.object({ communityUuid: uuidv4BinarySchema }),
+      params: v.object({ communityUuid: uuidv4Schema }),
       body: v.object({ transactionBase64: v.string() }),
     },
   )

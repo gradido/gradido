@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { FirstCreationStatus, uuidv4Schema } from 'shared/browser'
+import { FirstCreationStatus, uuidv4StringSchema } from 'shared/browser'
 import * as v from 'valibot'
 import {
   FIRST_CREATION_CATEGORIES,
@@ -26,7 +26,7 @@ export type FirstCreation = v.InferOutput<typeof firstCreationSchema>
  * member signed in after them in the same tab does not find it.
  */
 export const firstCreationDraftSchema = v.object({
-  gradidoID: uuidv4Schema,
+  gradidoID: uuidv4StringSchema,
   checks: v.array(v.picklist(FIRST_CREATION_CHECKS)),
   entries: v.pipe(
     v.array(

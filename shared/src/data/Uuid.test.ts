@@ -2,7 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import { inspect } from 'node:util'
 import { v4 as uuidv4, validate, version } from 'uuid'
 import * as v from 'valibot'
-import { uuidBinarySchema, uuidv4BinarySchema } from '../schema/uuid.schema'
+import { uuidSchema, uuidv4Schema } from '../schema/base.schema'
 import { Uuid } from './Uuid'
 
 const text = '019e347c-540a-73d2-9886-7fece00d5a2e'
@@ -10,15 +10,15 @@ const bytes = Buffer.from('019e347c540a73d298867fece00d5a2e', 'hex')
 
 describe('Uuid', () => {
   it('reads the string form, any case, into its bytes', () => {
-    expect(Uuid.fromString(text)?.buffer).toEqual(bytes)
-    expect(Uuid.fromString(text.toUpperCase())?.buffer).toEqual(bytes)
+    expect(Uuid.fromString(text)?.bytes).toEqual(new Uint8Array(bytes))
+    expect(Uuid.fromString(text.toUpperCase())?.bytes).toEqual(new Uint8Array(bytes))
   })
 
   it('writes the bytes as the lowercase string form', () => {
-    expect(Uuid.fromBuffer(bytes).toString()).toBe(text)
-    expect(`${Uuid.fromBuffer(bytes)}`).toBe(text)
-    expect(JSON.stringify({ id: Uuid.fromBuffer(bytes) })).toBe(`{"id":"${text}"}`)
-    expect(inspect(Uuid.fromBuffer(bytes))).toBe(`Uuid(${text})`)
+    expect(Uuid.fromBytes(bytes).toString()).toBe(text)
+    expect(`${Uuid.fromBytes(bytes)}`).toBe(text)
+    expect(JSON.stringify({ id: Uuid.fromBytes(bytes) })).toBe(`{"id":"${text}"}`)
+    expect(inspect(Uuid.fromBytes(bytes))).toBe(`Uuid(${text})`)
   })
 
   it('round-trips random uuids the npm uuid package makes', () => {
@@ -42,7 +42,7 @@ describe('Uuid', () => {
   })
 
   it('refuses a buffer of another size', () => {
-    expect(() => Uuid.fromBuffer(Buffer.alloc(15))).toThrow(TypeError)
+    expect(() => Uuid.fromBytes(Buffer.alloc(15))).toThrow(TypeError)
   })
 
   it('makes version 4 uuids', () => {
@@ -70,42 +70,57 @@ describe('Uuid', () => {
     expect(Uuid.NIL.equals(Uuid.parse('00000000-0000-0000-0000-000000000000'))).toBe(true)
   })
 
+  it('holds a Buffer as a plain Uint8Array, so toEqual sees only the bytes', () => {
+    expect(Uuid.fromBytes(bytes).bytes.constructor).toBe(Uint8Array)
+    expect(Uuid.fromBytes(bytes)).toEqual(Uuid.parse(text))
+  })
+
+  it('compares by the bytes', () => {
+    const low = Uuid.parse('00000000-0000-4000-8000-000000000001')
+    const high = Uuid.parse('00000000-0000-4000-8000-000000000002')
+    expect(low.equals(Uuid.parse(low.toString()))).toBe(true)
+    expect(low.equals(high)).toBe(false)
+    expect(low.equals(null)).toBe(false)
+    expect([high, low].sort((a, b) => a.compare(b))).toEqual([low, high])
+    expect(low.compare(Uuid.parse(low.toString()))).toBe(0)
+  })
+
   it('gives equal uuids the same key', () => {
-    const set = new Set([Uuid.parse(text).key, Uuid.fromBuffer(Buffer.from(bytes)).key])
+    const set = new Set([Uuid.parse(text).key, Uuid.fromBytes(Buffer.from(bytes)).key])
     expect(set.size).toBe(1)
     expect(Uuid.v4().key).not.toBe(Uuid.parse(text).key)
   })
 
   it('formats itself as a binary literal for sqlstring', () => {
-    expect(Uuid.fromBuffer(bytes).toSqlString()).toBe("X'019e347c540a73d298867fece00d5a2e'")
+    expect(Uuid.fromBytes(bytes).toSqlString()).toBe("X'019e347c540a73d298867fece00d5a2e'")
   })
 })
 
-describe('uuidBinarySchema', () => {
+describe('uuidSchema', () => {
   it('parses a uuid into a Uuid', () => {
-    expect(v.parse(uuidBinarySchema, text).equals(Uuid.parse(text))).toBe(true)
+    expect(v.parse(uuidSchema, text).equals(Uuid.parse(text))).toBe(true)
   })
   it('takes a Uuid as it is', () => {
     const uuid = Uuid.parse(text)
-    expect(v.parse(uuidBinarySchema, uuid)).toBe(uuid)
+    expect(v.parse(uuidSchema, uuid)).toBe(uuid)
   })
   it('refuses anything else', () => {
-    expect(v.safeParse(uuidBinarySchema, 'nope').success).toBe(false)
-    expect(v.safeParse(uuidBinarySchema, 5).success).toBe(false)
+    expect(v.safeParse(uuidSchema, 'nope').success).toBe(false)
+    expect(v.safeParse(uuidSchema, 5).success).toBe(false)
   })
 })
 
-describe('uuidv4BinarySchema', () => {
+describe('uuidv4Schema', () => {
   const v4 = uuidv4()
   it('parses a uuid v4, any case, into a Uuid', () => {
-    expect(v.parse(uuidv4BinarySchema, v4.toUpperCase()).toString()).toBe(v4)
+    expect(v.parse(uuidv4Schema, v4.toUpperCase()).toString()).toBe(v4)
   })
   it('takes a Uuid of version 4 as it is', () => {
     const uuid = Uuid.v4()
-    expect(v.parse(uuidv4BinarySchema, uuid)).toBe(uuid)
+    expect(v.parse(uuidv4Schema, uuid)).toBe(uuid)
   })
   it('refuses another version, as text and as Uuid', () => {
-    expect(v.safeParse(uuidv4BinarySchema, text).success).toBe(false)
-    expect(v.safeParse(uuidv4BinarySchema, Uuid.parse(text)).success).toBe(false)
+    expect(v.safeParse(uuidv4Schema, text).success).toBe(false)
+    expect(v.safeParse(uuidv4Schema, Uuid.parse(text)).success).toBe(false)
   })
 })

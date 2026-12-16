@@ -254,7 +254,7 @@ describe('dbSelectDirectChatContactsByMember', () => {
 
   const contactsOf = async (who: { communityUuid: Uuid; gradidoId: Uuid }) =>
     Object.fromEntries(
-      (await dbSelectDirectChatContactsByMember(who)).map((row) => [row.gradidoId, row]),
+      (await dbSelectDirectChatContactsByMember(who)).map((row) => [row.gradidoId.toString(), row]),
     )
 
   let noahRow: DbUser
@@ -332,7 +332,7 @@ describe('dbSelectDirectChatContactsByMember', () => {
   })
 
   it('takes a partner with a users row from that row, spelling included', async () => {
-    const { [NOAH.gradidoId]: noah } = await contactsOf(MIA)
+    const { [NOAH.gradidoId.toString()]: noah } = await contactsOf(MIA)
     expect(noah).toMatchObject({
       linkedUserId: noahRow.id,
       communityUuid: NOAH.communityUuid,
@@ -343,7 +343,7 @@ describe('dbSelectDirectChatContactsByMember', () => {
   })
 
   it('brings a partner from another community without a users row, with no name', async () => {
-    const { [OLGA.gradidoId]: olga } = await contactsOf(MIA)
+    const { [OLGA.gradidoId.toString()]: olga } = await contactsOf(MIA)
     expect(olga).toMatchObject({
       linkedUserId: null,
       communityUuid: OTHER,
@@ -358,13 +358,13 @@ describe('dbSelectDirectChatContactsByMember', () => {
   })
 
   it('keeps a partner whose account is deleted, with the deletion mark', async () => {
-    const { [PIA.gradidoId]: pia } = await contactsOf(MIA)
+    const { [PIA.gradidoId.toString()]: pia } = await contactsOf(MIA)
     expect(pia.linkedUserId).toBe(piaRow.id)
     expect(pia.deletedAt).toBeInstanceOf(Date)
   })
 
   it('dates the contact with the first and the latest message, a deleted one not counted', async () => {
-    const { [NOAH.gradidoId]: noah } = await contactsOf(MIA)
+    const { [NOAH.gradidoId.toString()]: noah } = await contactsOf(MIA)
     expect(noah.firstAt.getTime()).toBe(at(1).getTime())
     expect(noah.lastAt.getTime()).toBe(at(4).getTime())
   })
@@ -372,7 +372,8 @@ describe('dbSelectDirectChatContactsByMember', () => {
   // The message whose beginning the contact list shows under the name (E-083): the latest one,
   // whoever wrote it -- day 4 is Mia's own --, and never one marked deleted (day 5).
   it('points at the latest message of each conversation, a deleted one not counted', async () => {
-    const { [NOAH.gradidoId]: noah, [OLGA.gradidoId]: olga } = await contactsOf(MIA)
+    const { [NOAH.gradidoId.toString()]: noah, [OLGA.gradidoId.toString()]: olga } =
+      await contactsOf(MIA)
     expect(noah.lastMessageId).toBe(latestWithNoah)
     expect(olga.lastMessageId).toBe(latestWithOlga)
     // From the other side the same message.
@@ -380,10 +381,10 @@ describe('dbSelectDirectChatContactsByMember', () => {
   })
 
   it("counts as unread only the other side's messages, and no deleted one", async () => {
-    const { [NOAH.gradidoId]: noah } = await contactsOf(MIA)
+    const { [NOAH.gradidoId.toString()]: noah } = await contactsOf(MIA)
     // Days 2 and 3 are Noah's; day 5 is his too, but deleted; days 1 and 4 are Mia's own.
     expect(noah.unreadChatMessages).toBe(2)
-    const { [MIA.gradidoId]: mia } = await contactsOf(NOAH)
+    const { [MIA.gradidoId.toString()]: mia } = await contactsOf(NOAH)
     expect(mia.unreadChatMessages).toBe(2)
   })
 
@@ -393,10 +394,10 @@ describe('dbSelectDirectChatContactsByMember', () => {
       throw new Error('fixture: no conversation of Mia and Noah')
     }
     await dbUpdateChatConversationMemberLastRead(withNoah.id, MIA, noahsSecond)
-    const { [NOAH.gradidoId]: noah } = await contactsOf(MIA)
+    const { [NOAH.gradidoId.toString()]: noah } = await contactsOf(MIA)
     expect(noah.unreadChatMessages).toBe(1)
     // Noah's own count is his own pointer's business, and his pointer did not move.
-    const { [MIA.gradidoId]: mia } = await contactsOf(NOAH)
+    const { [MIA.gradidoId.toString()]: mia } = await contactsOf(NOAH)
     expect(mia.unreadChatMessages).toBe(2)
   })
 
@@ -483,7 +484,7 @@ describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
   const lastOwnOf = async (who: ChatMemberRef, partners: ChatMemberRef[]) =>
     Object.fromEntries(
       (await dbSelectLastOwnDirectMessageAtByPartner(who, partners)).map((entry) => [
-        entry.partner.gradidoId,
+        entry.partner.gradidoId.toString(),
         entry.lastOwnMessageAt.getTime(),
       ]),
     )
@@ -541,25 +542,27 @@ describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
   })
 
   it("dates a partner by the newest message the member wrote them, the partner's later one not counted", async () => {
-    expect(await lastOwnOf(TOM, [UTE])).toEqual({ [UTE.gradidoId]: at(4).getTime() })
+    expect(await lastOwnOf(TOM, [UTE])).toEqual({ [UTE.gradidoId.toString()]: at(4).getTime() })
     // From the other side, the other one's own.
-    expect(await lastOwnOf(UTE, [TOM])).toEqual({ [TOM.gradidoId]: at(5).getTime() })
+    expect(await lastOwnOf(UTE, [TOM])).toEqual({ [TOM.gradidoId.toString()]: at(5).getTime() })
   })
 
   it('answers for several partners at once, each from their own conversation', async () => {
     expect(await lastOwnOf(TOM, [UTE, WILL, VERA])).toEqual({
-      [UTE.gradidoId]: at(4).getTime(),
-      [WILL.gradidoId]: at(6).getTime(),
+      [UTE.gradidoId.toString()]: at(4).getTime(),
+      [WILL.gradidoId.toString()]: at(6).getTime(),
     })
   })
 
   it('leaves out a partner only the partner wrote to', async () => {
     expect(await lastOwnOf(TOM, [VERA])).toEqual({})
-    expect(await lastOwnOf(VERA, [TOM])).toEqual({ [TOM.gradidoId]: at(3).getTime() })
+    expect(await lastOwnOf(VERA, [TOM])).toEqual({ [TOM.gradidoId.toString()]: at(3).getTime() })
   })
 
   it('counts no message marked deleted: the one before counts, and none is none', async () => {
-    expect(await lastOwnOf(TOM, [WILL, XAVER])).toEqual({ [WILL.gradidoId]: at(6).getTime() })
+    expect(await lastOwnOf(TOM, [WILL, XAVER])).toEqual({
+      [WILL.gradidoId.toString()]: at(6).getTime(),
+    })
   })
 
   it('leaves out a partner without a conversation, and a group with both in it', async () => {

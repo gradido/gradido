@@ -65,7 +65,7 @@ let mail: ReturnType<typeof spyOn>
 beforeEach(() => {
   findUser = spyOn(database, 'findUserByUuids').mockImplementation(
     async (_communityUuid: Uuid, gradidoId: Uuid) =>
-      gradidoId === SENDER.gradidoID ? { ...SENDER } : RECIPIENT,
+      gradidoId.equals(SENDER.gradidoID) ? { ...SENDER } : RECIPIENT,
   )
   fileSender = spyOn(database, 'dbUpsertForeignUser').mockResolvedValue({
     success: true,
@@ -163,8 +163,8 @@ describe('receiveChatMessage', () => {
   })
 
   it('answers 404 for a recipient who is no member here', async () => {
-    findUser.mockImplementation(async (_c: string, gradidoId: Uuid) =>
-      gradidoId === SENDER.gradidoID ? SENDER : null,
+    findUser.mockImplementation(async (_c: Uuid, gradidoId: Uuid) =>
+      gradidoId.equals(SENDER.gradidoID) ? SENDER : null,
     )
     expect(statusOf(await receive())).toBe(404)
   })

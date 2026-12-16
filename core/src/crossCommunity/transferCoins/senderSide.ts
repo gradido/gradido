@@ -13,6 +13,7 @@ import {
   PendingTransactionState,
   RECIPIENT_NOT_FOUND,
   Result,
+  UserIdentifier,
   UserPublicInfo,
   Uuid,
   userPublicInfoSchema,
@@ -44,7 +45,7 @@ const genericTransactionFailedMessage = 'Transaction failed!'
 export async function processXComCompleteTransaction(
   sender: DbUser,
   recipientCommunityIdentifier: CommunityIdentifier,
-  recipientIdentifier: string,
+  recipientIdentifier: UserIdentifier,
   amount: GradidoUnit,
   memo: string,
   transactionLink?: TransactionLinksSelect,
@@ -158,7 +159,9 @@ async function processXComPendingSendCoins(
   if (
     (await countOpenPendingTransactions(
       // the identifier names a member by gradido id, alias or address: only an id can match
-      [sender.gradidoId, Uuid.fromString(recipient.identifier)].filter((id) => id !== null),
+      recipient.identifier instanceof Uuid
+        ? [sender.gradidoId, recipient.identifier]
+        : [sender.gradidoId],
       PendingTransactionState.NEW,
     )) > 0
   ) {

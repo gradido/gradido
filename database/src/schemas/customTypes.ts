@@ -21,11 +21,12 @@ export const customUuid = customType<{ data: Uuid; driverData: Buffer }>({
   dataType() {
     return 'binary(16)'
   },
-  toDriver(value: Uuid): Buffer {
-    return value.buffer
+  // mysql2 sends a Buffer as binary, a plain Uint8Array not: a view on the same bytes
+  toDriver(uuid: Uuid): Buffer {
+    return Buffer.from(uuid.bytes.buffer, uuid.bytes.byteOffset, Uuid.BINARY_SIZE)
   },
   fromDriver(value: Buffer): Uuid {
-    return Uuid.fromBuffer(value)
+    return Uuid.fromBytes(value)
   },
 })
 

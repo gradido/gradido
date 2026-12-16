@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import { emailSchema, uuidv4Schema } from './base.schema'
+import { avatarDateSchema } from './picture.schema'
 
 // Kept beside the regex that enforces them, so a change to one is a change to the
 // other in the same glance. Anything generating an alias has to respect both bounds.
@@ -129,3 +130,13 @@ export const lastNameSchema = lastNameSchemaWithMessages()
 export const userIdentifierSchema = v.union([uuidv4Schema, aliasSchema, emailSchema])
 
 export type UserIdentifier = v.InferOutput<typeof userIdentifierSchema>
+
+export const userPublicInfoSchema = v.object({
+  alias: aliasSchema,
+  gradidoId: uuidv4Schema,
+  communityUuid: uuidv4Schema,
+  avatarUpdatedAt: v.nullish(avatarDateSchema),
+})
+
+export type UserPublicInfoInput = v.InferInput<typeof userPublicInfoSchema>
+export type UserPublicInfo = v.InferOutput<typeof userPublicInfoSchema>

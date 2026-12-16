@@ -1,11 +1,11 @@
 // AI-GENERATED — not an architecture reference
 import { nonEmptyStringSchema } from 'config-schema/schema'
-import { FirstCreationStatus, locationSchema, uuidv4Schema } from 'shared/browser'
+import { FirstCreationStatus, locationSchema, uuidv4StringSchema } from 'shared/browser'
 import * as v from 'valibot'
 
 /** The member signed in, as `login` and `verifyLogin` answer. */
 export const memberSchema = v.object({
-  gradidoID: uuidv4Schema,
+  gradidoID: uuidv4StringSchema,
   communityUuid: v.string(),
   alias: v.nullable(v.string()),
   firstName: v.nullable(v.string()),

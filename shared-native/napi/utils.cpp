@@ -89,9 +89,17 @@ namespace gradido::utils {
             return env.Null();
         }
         // one more than a uuid needs: a longer string reads as 37 and is refused below
-        char text[ARNM_UUID_STRING_LENGTH + 2];
+        char16_t wide[ARNM_UUID_STRING_LENGTH + 2];
         size_t length = 0;
-        napi_get_value_string_latin1(env, info[0], text, sizeof(text), &length);
+        napi_get_value_string_utf16(env, info[0], wide, ARNM_UUID_STRING_LENGTH + 2, &length);
+        char text[ARNM_UUID_STRING_LENGTH + 1];
+        for (size_t i = 0; i < length && i < ARNM_UUID_STRING_LENGTH; i++) {
+            // latin1 would keep only the low byte: U+0161 would read as 'a'
+            if (wide[i] > 0x7F) {
+                return env.Null();
+            }
+            text[i] = static_cast<char>(wide[i]);
+        }
         uint8_t bytes[ARNM_UUID_BINARY_SIZE];
         if (length != ARNM_UUID_STRING_LENGTH
             || arnm_uuid_from_string_with_known_size(bytes, text, ARNM_UUID_STRING_LENGTH) != ARNM_SUCCESS) {

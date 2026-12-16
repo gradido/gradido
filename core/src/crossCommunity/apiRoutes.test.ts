@@ -768,8 +768,8 @@ describe('the chat message routes', () => {
     } as never)
     spies.push(
       store,
-      spyOn(database, 'findUserByUuids').mockImplementation((async (_c: string, gradidoId: Uuid) =>
-        gradidoId === ANNA
+      spyOn(database, 'findUserByUuids').mockImplementation((async (_c: Uuid, gradidoId: Uuid) =>
+        gradidoId.equals(ANNA)
           ? { gradidoID: ANNA, communityUuid: sender.communityUuid, alias: 'anna' }
           : { gradidoID: BEN, communityUuid: home.communityUuid, emailContact: {} }) as never),
       spyOn(chatMessageLogic, 'readChatMemberMutedAt').mockResolvedValue(null),
@@ -787,6 +787,11 @@ describe('the chat message routes', () => {
     expect(error).toBeNull()
     expect(data).toEqual({ mailState: database.ChatMessageMailState.MAILED })
     expect(store).toHaveBeenCalledTimes(1)
+    expect(store.mock.calls[0][0]).toMatchObject({
+      messageUuid: MESSAGE_UUID,
+      sender: writer,
+      recipient: { communityUuid: home.communityUuid, gradidoId: BEN },
+    })
   })
 
   it('files the new text of a message and answers true', async () => {

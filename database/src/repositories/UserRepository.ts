@@ -1,7 +1,8 @@
 import { GradidoUnit, Uuid } from 'shared'
 import { NativeUserQueries } from 'shared-native'
+import * as v from 'valibot'
 import { DrizzleTransaction } from '../AppDatabase'
-import { DbFullUser } from '../data'
+import { DbFullUser, fullUserSchema } from '../data'
 import { dbSelectLastBalanceAndOpenLinkHolds } from '../queries'
 import { dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
 
@@ -90,18 +91,12 @@ export class NativeUserRepository extends UserRepository {
   }
 
   override userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {
-    return this.native.roleByGradidoId(gradidoId.buffer)
+    return this.native.roleByGradidoId(gradidoId.bytes)
   }
 
   override async findFullUserByGradidoId(gradidoId: Uuid): Promise<DbFullUser | null> {
     // the native side builds the row as drizzle does; UserRepository.test.ts holds the two together
-    const user = await this.native.fullUserByGradidoId(gradidoId.buffer)
-    if (!user) {
-      return null
-    }
-    // the uuid columns come as their 16 bytes, which Uuid wraps without a copy
-    user.gradidoId = Uuid.fromBuffer(user.gradidoId as Buffer)
-    user.communityUuid = Uuid.fromBuffer(user.communityUuid as Buffer)
-    return user as DbFullUser
+    const user = await this.native.fullUserByGradidoId(gradidoId.bytes)
+    return user ? v.parse(fullUserSchema, user) : null
   }
 }

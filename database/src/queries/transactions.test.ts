@@ -218,7 +218,7 @@ describe('dbSelectContactsByUserId', () => {
       limit: 25,
       offset: 0,
     })
-    const byId = Object.fromEntries(page.contacts.map((c) => [c.gradidoId, c]))
+    const byId = Object.fromEntries(page.contacts.map((c) => [c.gradidoId.toString(), c]))
     const lines = await dbSelectBookingLinesOfUser(
       bibi.id,
       page.contacts.map((c) => c.lastBookingId).filter((id): id is number => id !== null),
@@ -299,7 +299,7 @@ describe('dbSelectContactsByUserId', () => {
     expect(first.count).toBe(5)
     expect(first.contacts).toHaveLength(3)
     expect(second.contacts).toHaveLength(2)
-    const all = [...first.contacts, ...second.contacts].map((c) => c.gradidoId)
+    const all = [...first.contacts, ...second.contacts].map((c) => c.gradidoId.key)
     expect(new Set(all).size).toBe(5)
     // The two tied contacts land on the same page, in the order the pair gives them.
     expect(first.contacts.map((c) => c.gradidoId).slice(0, 2)).toEqual([TINA, SARAH])
@@ -631,7 +631,7 @@ describe('dbSelectReceivedTransferOfUser', () => {
   // sender is no member here: what follows from that is not this query's to decide.
   it('finds a transfer from another community, whose sender is no member here', async () => {
     const received = (await bookingsOf(bibi)).find((booking) =>
-      booking.linkedUserGradidoID.equals(SARAH),
+      SARAH.equals(booking.linkedUserGradidoID),
     )
 
     expect(await dbSelectReceivedTransferOfUser(received?.id as number, bibi.id)).toEqual({
@@ -652,7 +652,7 @@ describe('dbSelectReceivedTransferOfUser', () => {
   // peter) -- an id is no proof of a member of this community.
   it('takes a sender the federation stored a row for as no member here, with or without the id on the booking', async () => {
     const fromLotte = (await bookingsOf(peter)).filter((booking) =>
-      booking.linkedUserGradidoID.equals(LOTTE),
+      LOTTE.equals(booking.linkedUserGradidoID),
     )
     expect(fromLotte.map((booking) => booking.linkedUserId).sort()).toEqual(
       [null, lotteRowId].sort(),
@@ -774,7 +774,7 @@ describe('dbSelectContactsByUserId with the referral trace', () => {
     // The five from the bookings plus carla; bob and peter were contacts already.
     expect(page.count).toBe(6)
     expect(page.contacts).toHaveLength(6)
-    expect(new Set(page.contacts.map((c) => c.gradidoId)).size).toBe(6)
+    expect(new Set(page.contacts.map((c) => c.gradidoId.key)).size).toBe(6)
   })
 
   it('pages over the joined list without a duplicate or a gap', async () => {
@@ -788,7 +788,7 @@ describe('dbSelectContactsByUserId with the referral trace', () => {
       limit: 3,
       offset: 3,
     })
-    const seen = [...first.contacts, ...second.contacts].map((c) => c.gradidoId)
+    const seen = [...first.contacts, ...second.contacts].map((c) => c.gradidoId.key)
     expect(seen).toHaveLength(6)
     expect(new Set(seen).size).toBe(6)
   })
@@ -1099,7 +1099,7 @@ describe('dbSelectContactsByUserId with one person spelled two ways', () => {
     expect(greta.lastChatMessageAt?.getTime()).toBe(day(15).getTime())
     expect(greta.lastAt.getTime()).toBe(day(15).getTime())
     // Counted once as well.
-    expect(new Set(page.contacts.map((c) => c.gradidoId)).size).toBe(page.count)
+    expect(new Set(page.contacts.map((c) => c.gradidoId.key)).size).toBe(page.count)
   })
 
   it('answers about her by the pair in either spelling', async () => {

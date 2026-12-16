@@ -410,7 +410,7 @@ describe('forwardChatMessage, what the resolver decides itself (E-059)', () => {
   it('files the picture again for every copy, read for the caller', async () => {
     const bytes = Buffer.from('jpeg bytes')
     pictureInfos.mockImplementation(async (uuids: Uuid[]) =>
-      uuids.includes(SOURCE)
+      uuids.some((uuid) => uuid.equals(SOURCE))
         ? [{ imageUuid: PICTURE, messageUuid: SOURCE, position: 0, width: 320, height: 240 }]
         : [],
     )

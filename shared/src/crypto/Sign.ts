@@ -119,7 +119,7 @@ export class AccountKeyPair extends SignKeyPair {
   ): AccountKeyPair {
     const communityRootSeedRaw = new Uint8Array(Buffer.from(communityRootSeed, 'hex'))
     return new AccountKeyPair(
-      signKeyPairDeriveAccountFromCommunity(communityRootSeedRaw, userUuid.buffer, accountNumber),
+      signKeyPairDeriveAccountFromCommunity(communityRootSeedRaw, userUuid.bytes, accountNumber),
     )
   }
 
