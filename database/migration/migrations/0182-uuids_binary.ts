@@ -179,7 +179,7 @@ export async function upgrade(queryFn: QueryFn) {
     const counts = columns
       .map(
         (c) =>
-          `SUM(\`${c.name}\` IS NOT NULL${c.dataType === 'varbinary' ? ` AND LENGTH(\`${c.name}\`) <> 16` : ''}${c.emptyAsNil ? ` AND \`${c.name}\` <> ''` : ''} AND CAST(\`${c.name}\` AS CHAR) NOT RLIKE '${UUID_PATTERN}') AS \`${c.name}\``,
+          `SUM(\`${c.name}\` IS NOT NULL${c.dataType === 'varbinary' ? ` AND LENGTH(\`${c.name}\`) <> 16` : ''}${c.emptyAsNil ? ` AND LENGTH(\`${c.name}\`) <> 0` : ''} AND CAST(\`${c.name}\` AS CHAR) NOT RLIKE '${UUID_PATTERN}') AS \`${c.name}\``,
       )
       .join(', ')
     const [row] = await queryFn(`SELECT ${counts} FROM \`${table}\``)

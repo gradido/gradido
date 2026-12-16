@@ -32,6 +32,7 @@ describe('0182-uuids_binary', () => {
   })
   afterEach(async () => {
     await queryFn('DELETE FROM creachat_threads')
+    await queryFn('DELETE FROM user_notes')
     await upgrade(queryFn)
   })
   afterAll(async () => {
@@ -46,6 +47,17 @@ describe('0182-uuids_binary', () => {
 
     await expect(upgrade(queryFn)).rejects.toThrow('creachat_threads.id: 1')
     expect(await dataTypeOfId()).toBe('char')
+  })
+
+  it('refuses blanks in a column whose empty text means nil', async () => {
+    await queryFn(
+      'ALTER TABLE user_notes MODIFY subject_community_uuid varchar(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL',
+    )
+    await queryFn(
+      "INSERT INTO user_notes (user_id, subject_kind, subject_community_uuid, subject_uuid, note) VALUES (1, 'group', ' ', UNHEX('6e7f1a2b3c4d4e5f8a9b0c1d2e3f4a5b'), '')",
+    )
+
+    await expect(upgrade(queryFn)).rejects.toThrow('user_notes.subject_community_uuid: 1')
   })
 
   it('takes the 16 bytes of a run that stopped halfway as converted', async () => {
