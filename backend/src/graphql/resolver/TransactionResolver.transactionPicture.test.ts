@@ -211,7 +211,7 @@ beforeEach(() => {
   jest.spyOn(db, 'getRedisClient').mockReturnValue({} as never)
   jest.spyOn(db, 'getDataSource').mockReturnValue({ createQueryRunner: () => queryRunner } as never)
 
-  atHome.mockImplementation(async (identifier) => identifier === HOME)
+  atHome.mockImplementation(async (identifier) => String(identifier) === HOME)
   findRecipient.mockImplementation(async () => {
     steps.push('recipient found')
     return dave

@@ -1,8 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { and, count, eq, gte, inArray, isNull, ne, or, sql } from 'drizzle-orm'
 import { alias as aliasedTable } from 'drizzle-orm/mysql-core'
-import { VoidResult } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid, VoidResult } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import {
@@ -20,16 +19,12 @@ const ChatGroupNotFound = (where: string) => new DBNotFoundError('chat_conversat
 
 /**
  * The key of the direct conversation between two members: each as `communityUuid/gradidoId`,
- * lower-cased, sorted, joined with `|`. The same two members give the same key in either
- * order.
- *
- * Lower-cased because the column compares without regard to case (utf8mb4_unicode_ci) and a
- * JavaScript sort does not: a uuid written in capitals would sort to the other side of the
- * `|` and open a second conversation for the same pair.
+ * in lowercase writes them, sorted, joined with `|`. The same two members give the
+ * same key in either order. Text, because chat_conversations.direct_pair_key is a varchar.
  */
 export const directChatPairKey = (a: ChatMemberRef, b: ChatMemberRef): string =>
   [a, b]
-    .map((member) => `${member.communityUuid}/${member.gradidoId}`.toLowerCase())
+    .map((member) => `${member.communityUuid.toString()}/${member.gradidoId.toString()}`)
     .sort()
     .join('|')
 
@@ -69,7 +64,7 @@ export async function dbEnsureDirectChatConversation(
   await drizzleDb()
     .insert(chatConversationsTable)
     .values({
-      conversationUuid: uuidv4(),
+      conversationUuid: Uuid.v4(),
       kind: 'direct',
       directPairKey,
       createdByCommunityUuid: sender.communityUuid,
@@ -155,8 +150,7 @@ export async function dbSelectDirectChatContactsByMember(member: ChatMemberRef) 
     .where(eq(chatConversationsTable.kind, 'direct'))
     .groupBy(chatConversationsTable.id, partner.communityUuid, partner.gradidoId)
 
-  // Matched without regard to case, the way both tables compare (see directChatPairKey).
-  const pairKey = (pair: ChatMemberRef) => `${pair.communityUuid}/${pair.gradidoId}`.toLowerCase()
+  const pairKey = (pair: ChatMemberRef) => pair.communityUuid.key + pair.gradidoId.key
   const usersByPair = new Map(
     (await dbSelectUsersByUuids(conversations)).map((user) => [pairKey(user), user]),
   )
@@ -297,7 +291,7 @@ export async function dbSelectDirectChatPartnersLastRead(
  * not make it a group.
  */
 export async function dbFindChatGroupByUuid(
-  groupUuid: string,
+  groupUuid: Uuid,
 ): Promise<ChatConversationSelect | null> {
   const rows = await drizzleDb()
     .select()
@@ -323,9 +317,9 @@ export async function dbFindChatGroupByUuid(
  * back the row.
  */
 export async function dbInsertChatGroup(group: {
-  groupUuid: string
+  groupUuid: Uuid
   title: string
-  homeCommunityUuid: string
+  homeCommunityUuid: Uuid
   createdBy: ChatMemberRef
 }): Promise<ChatConversationSelect> {
   await drizzleDb().insert(chatConversationsTable).values({
@@ -373,7 +367,7 @@ export async function dbUpdateChatGroupTitle(
  */
 export async function dbSelectChatGroupUuids(
   conversationIds: number[],
-): Promise<Map<number, string>> {
+): Promise<Map<number, Uuid>> {
   const ids = [...new Set(conversationIds)]
   if (ids.length === 0) {
     return new Map()

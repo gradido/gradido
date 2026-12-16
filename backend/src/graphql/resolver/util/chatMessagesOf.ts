@@ -44,11 +44,9 @@ export async function chatMessagesOf(
   }
   const answered = rows.flatMap((row) => row.replyToMessageUuid ?? [])
   const quotedRows = answered.length > 0 ? await dbSelectChatMessagesByUuids(answered) : []
-  const quotedByUuid = new Map(quotedRows.map((row) => [row.messageUuid.toLowerCase(), row]))
+  const quotedByUuid = new Map(quotedRows.map((row) => [row.messageUuid.key, row]))
   const quotedOf = (row: ChatMessageSelect): ChatMessageSelect | null => {
-    const quoted = row.replyToMessageUuid
-      ? quotedByUuid.get(row.replyToMessageUuid.toLowerCase())
-      : undefined
+    const quoted = row.replyToMessageUuid ? quotedByUuid.get(row.replyToMessageUuid.key) : undefined
     return quoted && quoted.conversationId === row.conversationId ? quoted : null
   }
   // A message nobody ever reacted to has no moment of reactions, and no row to look for. ⛔ Asked
@@ -69,11 +67,11 @@ export async function chatMessagesOf(
   }
   const byMessage = new Map<string, ChatMessageImageInfo[]>()
   for (const info of infos) {
-    const key = info.messageUuid.toLowerCase()
+    const key = info.messageUuid.key
     byMessage.set(key, [...(byMessage.get(key) ?? []), info])
   }
   const imagesOf = (row: ChatMessageSelect): ChatMessageImageInfo[] =>
-    byMessage.get(row.messageUuid.toLowerCase()) ?? []
+    byMessage.get(row.messageUuid.key) ?? []
   const senderOf = (row: ChatMessageSelect): ChatMemberRef => ({
     communityUuid: row.senderCommunityUuid,
     gradidoId: row.senderGradidoId,

@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { eq } from 'drizzle-orm'
-import { fullName, GradidoUnit } from 'shared'
+import { fullName, GradidoUnit, Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../../AppDatabase'
 import { User } from '../../entity'
 import { TransactionTypeId } from '../../enum'
@@ -149,8 +149,8 @@ describe('transferGradidos', () => {
 
 describe('foreignReceive', () => {
   const FROM_AFAR = {
-    communityUuid: '99999999-9999-9999-9999-999999999999',
-    gradidoID: 'dddddddd-dddd-dddd-dddd-dddddddddddd',
+    communityUuid: Uuid.parse('99999999-9999-9999-9999-999999999999'),
+    gradidoID: Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd'),
     name: 'Sarah',
   }
   let bibi: User

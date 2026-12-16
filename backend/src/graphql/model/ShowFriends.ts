@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 
 /**
@@ -24,8 +25,8 @@ export class ShowFriendsArrival {
    * home uuid on the row it creates), so the wallet pairs this with its own community and
    * the server reads a missing one as this community too (`resolveCommunityUuid`).
    */
-  @Field()
-  gradidoID: string
+  @Field(() => String)
+  gradidoID: Uuid
 
   @Field()
   alias: string

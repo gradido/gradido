@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { DecryptError, HomeCommunityNative, X25519KeyPair } from 'shared-native'
 import { Result } from '../errorTypes'
-import { Uuidv4 } from '../schema'
+import { Uuid } from './Uuid'
 
 // The row stores the Ed25519 private key as libsodium (and the dht-node) does: seed || publicKey.
 // HomeCommunityNative keeps the seed only.
@@ -13,7 +13,7 @@ export type HomeCommunityKeys = {
   privateKey: Buffer | null
   publicEncryptionKey: Buffer
   privateEncryptionKey: Buffer | null
-  communityUuid: Uuidv4
+  communityUuid: Uuid
 }
 
 /**
@@ -24,7 +24,7 @@ export type HomeCommunityKeys = {
 export class HomeCommunity {
   public readonly publicKey: Buffer
   public readonly publicEncryptionKey: Buffer
-  public readonly communityUuid: Uuidv4
+  public readonly communityUuid: Uuid
   private readonly native: HomeCommunityNative
 
   /**

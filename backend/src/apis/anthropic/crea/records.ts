@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { type CreaRecordInsert } from 'database'
+import { Uuid } from 'shared'
 import type { CreaEvaluation } from '@/graphql/model/CreaEvaluation'
 import { CREA_BEHAVIOR_VERSION, CREA_RULESET_VERSION, CREA_TAXONOMY_VERSION } from './ruleset'
 
@@ -8,7 +9,7 @@ import { CREA_BEHAVIOR_VERSION, CREA_RULESET_VERSION, CREA_TAXONOMY_VERSION } fr
 // admin UI in DO-4); the thin slice may omit it, in which case nothing persists.
 export interface CreaRecordMeta {
   contributionRef: string
-  communityUuid?: string | null
+  communityUuid?: Uuid | null
   personPseudonym?: string | null
   rawText?: string | null
   model?: string | null

@@ -115,7 +115,7 @@ describe('dlt transactions query test', () => {
         const dltTransaction = result.value.dltTransaction
         expect(dltTransaction.id).toBe(insertResult.value.id)
         const user = result.value.user
-        expect(user?.gradidoId).toBe(bibi.gradidoID)
+        expect(user?.gradidoId).toEqual(bibi.gradidoID)
       }
     })
 
@@ -172,9 +172,9 @@ describe('dlt transactions query test', () => {
         expect(transaction.id).toBe(transferTransactions[0].id)
         expect(transaction.typeId).toBe(TransactionTypeId.SEND)
         const user = result.value.user
-        expect(user?.gradidoId).toBe(bibi.gradidoID)
+        expect(user?.gradidoId).toEqual(bibi.gradidoID)
         const linkedUser = result.value.linkedUser
-        expect(linkedUser?.gradidoId).toBe(peter.gradidoID)
+        expect(linkedUser?.gradidoId).toEqual(peter.gradidoID)
       }
     })
 
@@ -202,7 +202,7 @@ describe('dlt transactions query test', () => {
         const transactionLink = result.value.transactionLink
         expect(transactionLink.id).toBe(transactionLink.id)
         const user = result.value.user
-        expect(user?.gradidoId).toBe(bibi.gradidoID)
+        expect(user?.gradidoId).toEqual(bibi.gradidoID)
       }
     })
   })

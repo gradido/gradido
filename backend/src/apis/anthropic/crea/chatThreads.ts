@@ -9,8 +9,7 @@ import {
   dbUpdateCreachatThreadMessages,
 } from 'database'
 import { getLogger } from 'log4js'
-import { Duration } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { Duration, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 
 // CreaChat's view of a stored thread. The database layer answers which rows exist; the
@@ -60,7 +59,7 @@ export interface CreaChatTurn {
 }
 
 export interface CreaChatThreadState {
-  id: string
+  id: Uuid
   turns: CreaChatTurn[]
 }
 
@@ -119,7 +118,7 @@ export async function findActiveThread(userId: number): Promise<CreaChatThreadSt
 
 /** Loads one thread, scoped to its owner. Undefined when this moderator has no such thread. */
 export async function findOwnThread(
-  threadId: string,
+  threadId: Uuid,
   userId: number,
 ): Promise<CreaChatThreadState | undefined> {
   const result = await dbSelectCreachatThreadByIdAndUserId(threadId, userId)
@@ -135,8 +134,8 @@ export async function findOwnThread(
  * outcome, and the resolver has an error code for it that reaches the moderator in his
  * own language.
  */
-export async function createThread(userId: number): Promise<string | undefined> {
-  const id = uuidv4()
+export async function createThread(userId: number): Promise<Uuid | undefined> {
+  const id = Uuid.v4()
   const result = await dbInsertCreachatThread({ id, userId, messages: '[]' })
   if (!result.success) {
     logger.error(`could not open a creachat thread for user ${userId}`, result.error)
@@ -165,7 +164,7 @@ export async function createThread(userId: number): Promise<string | undefined> 
  * would turn "we cannot read your conversation" into "your conversation is gone".
  */
 export async function appendTurns(
-  threadId: string,
+  threadId: Uuid,
   userId: number,
   turns: CreaChatTurn[],
 ): Promise<void> {
@@ -190,7 +189,7 @@ export async function appendTurns(
 }
 
 /** Deletes the moderator's own thread. False when there was nothing of his to delete. */
-export async function deleteOwnThread(threadId: string, userId: number): Promise<boolean> {
+export async function deleteOwnThread(threadId: Uuid, userId: number): Promise<boolean> {
   const result = await dbDeleteCreachatThreadByIdAndUserId(threadId, userId)
   if (result.success) {
     logger.info(`deleted creachat thread ${threadId}`)

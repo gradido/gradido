@@ -117,9 +117,15 @@
     "changeGroupQuestion": "¿Mover esta contribución de {from} a {to}?",
     "confirm": "Confirmar",
     "confirmedBy": "Confirmada por {name}.",
+    "confirmedByOn": "Confirmada por {name} el {date}.",
+    "confirmedOn": "Confirmada el {date}.",
     "createdBy": "Creada por {name}.",
     "deletedBy": "Eliminada por {name}.",
+    "deletedByOn": "Eliminada por {name} el {date}.",
+    "deletedOn": "Eliminada el {date}.",
     "deniedBy": "Rechazada por {name}.",
+    "deniedByOn": "Rechazada por {name} el {date}.",
+    "deniedOn": "Rechazada el {date}.",
     "detailsState": {
       "answer": "respuesta del miembro",
       "changed": "modificado por el miembro",
@@ -161,7 +167,6 @@
   },
   "contributions": {
     "all": "Todas",
-    "closed": "Cerradas",
     "confirms": "Confirmadas",
     "deleted": "Eliminadas",
     "denied": "Rechazadas",

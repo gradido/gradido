@@ -1,16 +1,15 @@
+import { Uuid } from 'shared'
 import {
   BaseEntity,
   Column,
   CreateDateColumn,
   Entity,
   type Geometry,
-  JoinColumn,
-  OneToMany,
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm'
 import { GeometryTransformer } from './transformer/GeometryTransformer'
-import { type User as UserType } from './User'
+import { UuidTransformer } from './transformer/UuidTransformer'
 
 @Entity('communities')
 export class Community extends BaseEntity {
@@ -31,11 +30,12 @@ export class Community extends BaseEntity {
 
   @Column({
     name: 'community_uuid',
-    type: 'char',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
   })
-  communityUuid: string
+  communityUuid: Uuid
 
   @Column({ name: 'authenticated_at', type: 'datetime', precision: 3, nullable: true })
   authenticatedAt: Date | null
@@ -96,11 +96,4 @@ export class Community extends BaseEntity {
     nullable: true,
   })
   updatedAt: Date | null
-
-  @OneToMany(
-    () => require('./User').User,
-    (user: UserType) => user.community,
-  )
-  @JoinColumn({ name: 'community_uuid', referencedColumnName: 'communityUuid' })
-  users: UserType[]
 }

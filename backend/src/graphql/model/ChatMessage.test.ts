@@ -1,17 +1,19 @@
 // AI-GENERATED — not an architecture reference
+
 import { ChatMessage } from '@model/ChatMessage'
 import { ChatMessageQuote } from '@model/ChatMessageQuote'
 import { User } from '@model/User'
 import { ChatMessageSelect } from 'database'
+import { Uuid } from 'shared'
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const ANNA = { communityUuid: HOME, gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }
-const BEN = { communityUuid: HOME, gradidoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const ANNA = { communityUuid: HOME, gradidoId: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') }
+const BEN = { communityUuid: HOME, gradidoId: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') }
 
 /** A message Anna wrote, as the row stands: her mail wish and a delivery that failed. */
 const annasMessage: ChatMessageSelect = {
   id: 7,
-  messageUuid: '10000000-0000-4000-8000-000000000007',
+  messageUuid: Uuid.parse('10000000-0000-4000-8000-000000000007'),
   conversationId: 3,
   senderCommunityUuid: ANNA.communityUuid,
   senderGradidoId: ANNA.gradidoId,
@@ -68,7 +70,10 @@ describe('ChatMessage', () => {
     })
     const message = new ChatMessage(annasMessage, BEN)
     expect(message).toMatchObject({ mine: false, deliveryState: null, notify: null })
-    expect(message.sender).toEqual({ communityUuid: HOME, gradidoID: ANNA.gradidoId })
+    expect(message.sender).toMatchObject({
+      communityUuid: HOME.toString(),
+      gradidoID: ANNA.gradidoId.toString(),
+    })
     expect(message.body).toBe('Shall we meet at **ten**?')
   })
 
@@ -109,8 +114,8 @@ describe('ChatMessage', () => {
 
   it('knows the writer named in capitals as the writer, as the columns compare', () => {
     const shouting = {
-      communityUuid: HOME.toUpperCase(),
-      gradidoId: ANNA.gradidoId.toUpperCase(),
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(ANNA.gradidoId.toString().toUpperCase()),
     }
     expect(new ChatMessage(annasMessage, shouting)).toMatchObject({
       mine: true,
@@ -124,9 +129,9 @@ describe('ChatMessage', () => {
     const anna = new User(null)
     anna.gradidoID = ANNA.gradidoId
     anna.alias = 'anna'
-    const groupUuid = '20000000-0000-4000-8000-000000000002'
+    const groupUuid = Uuid.parse('20000000-0000-4000-8000-000000000002')
     const message = new ChatMessage(annasMessage, BEN, [], { groupUuid, senderUser: anna })
-    expect(message.groupUuid).toBe(groupUuid)
+    expect(message.groupUuid).toEqual(groupUuid)
     expect(message.senderUser).toBe(anna)
     expect(message).toMatchObject({ mine: false, conversationId: 3 })
   })
@@ -140,7 +145,7 @@ describe('ChatMessage', () => {
   // P5b: an announcement is marked in the thread for every member -- they got the mail, or could
   // have -- while the wish behind a message of two stays the sender's (E-024).
   describe('an announcement', () => {
-    const groupUuid = '20000000-0000-4000-8000-000000000002'
+    const groupUuid = Uuid.parse('20000000-0000-4000-8000-000000000002')
     const inGroup = (row: ChatMessageSelect, reader: typeof ANNA) =>
       new ChatMessage(row, reader, [], { groupUuid, senderUser: null })
 
@@ -185,8 +190,8 @@ describe('ChatMessageQuote', () => {
   it('says where the quoted message is, who wrote it, and whether that is the reader', () => {
     expect(new ChatMessageQuote(annasMessage, BEN, false)).toMatchObject({
       id: 7,
-      messageUuid: annasMessage.messageUuid,
-      sender: { communityUuid: HOME, gradidoID: ANNA.gradidoId },
+      messageUuid: annasMessage.messageUuid.toString(),
+      sender: { communityUuid: HOME.toString(), gradidoID: ANNA.gradidoId.toString() },
       senderUser: null,
       mine: false,
       excerpt: 'Shall we meet at **ten**?',
@@ -197,7 +202,10 @@ describe('ChatMessageQuote', () => {
     expect(
       new ChatMessageQuote(
         annasMessage,
-        { communityUuid: HOME.toUpperCase(), gradidoId: ANNA.gradidoId.toUpperCase() },
+        {
+          communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+          gradidoId: Uuid.parse(ANNA.gradidoId.toString().toUpperCase()),
+        },
         false,
       ).mine,
     ).toBe(true)

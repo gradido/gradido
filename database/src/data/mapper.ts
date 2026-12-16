@@ -78,7 +78,7 @@ export function fullUserToTypeOrmUser(user: DbFullUser): User {
 
 export async function typeOrmUserToDbUserCommunity(user: User): Promise<DbUserCommunity> {
   let userCom: CommunitiesSelect | null = await getHomeCommunityDrizzle()
-  if (user.communityUuid !== userCom.communityUuid) {
+  if (!user.communityUuid.equals(userCom.communityUuid)) {
     userCom = await dbFindCommunityByUuid(user.communityUuid)
     if (!userCom) {
       throw new Error(`Missing community of foreign user: ${user.id}`)

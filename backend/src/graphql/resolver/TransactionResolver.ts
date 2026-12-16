@@ -1,7 +1,7 @@
 import { Paginated } from '@arg/Paginated'
 import { TransactionSendArgs } from '@arg/TransactionSendArgs'
 import { Order } from '@enum/Order'
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { ThankYouGreeting } from '@model/ThankYouGreeting'
 import { Transaction } from '@model/Transaction'
 import { TransactionList } from '@model/TransactionList'
@@ -51,11 +51,13 @@ import {
 import { getLogger, Logger } from 'log4js'
 import { Mutex } from 'redis-semaphore'
 import {
+  communityIdentifierSchema,
   DecayCalculationType,
   GradidoUnit,
   PendingTransactionState,
   parseOrThrowFirstIssue,
   RECIPIENT_NOT_FOUND,
+  Uuid,
 } from 'shared'
 import { Arg, Args, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import { In, IsNull } from 'typeorm'
@@ -427,7 +429,7 @@ export class TransactionResolver {
     // the two depend on nothing but the arguments, so neither waits for the other.
     const [lastTransaction, narrowedTo] = await Promise.all([
       getLastTransaction(user.id),
-      counterparty ? bookingCounterparty(counterparty) : Promise.resolve(undefined),
+      counterparty ? bookingCounterparty(memberRefOf(counterparty)) : Promise.resolve(undefined),
     ])
     logger.debug(`lastTransaction=${lastTransaction?.id}`)
 
@@ -462,17 +464,14 @@ export class TransactionResolver {
     // narrowed to one of them is a page where every row is theirs, and resolving each row
     // on its own cost two round trips per row. The contact list prefetches the same way.
     // Nothing is queried when the page carries no such row.
-    const remoteRows = userTransactions.filter(
-      (t: dbTransaction) =>
+    const remoteLookups = await prefetchedLookups(
+      userTransactions.flatMap((t: dbTransaction) =>
         (t.typeId as TransactionTypeId) !== TransactionTypeId.CREATION &&
         !t.linkedUserId &&
-        t.linkedUserGradidoID,
-    )
-    const remoteLookups = await prefetchedLookups(
-      remoteRows.map((t: dbTransaction) => ({
-        communityUuid: t.linkedUserCommunityUuid,
-        gradidoId: t.linkedUserGradidoID as string,
-      })),
+        t.linkedUserGradidoID
+          ? [{ communityUuid: t.linkedUserCommunityUuid, gradidoId: t.linkedUserGradidoID }]
+          : [],
+      ),
     )
     // userTransactions.forEach((transaction: dbTransaction) => {
     // use normal for loop because of timing problems with await in forEach-loop
@@ -725,8 +724,8 @@ export class TransactionResolver {
         // carries the booking's community uuid -- built from it, or found by it.
         linkedUser = involvedRemoteUsers.find(
           (u) =>
-            u.communityUuid === userTransaction.linkedUserCommunityUuid &&
-            u.gradidoID === userTransaction.linkedUserGradidoID,
+            u.communityUuid.equals(userTransaction.linkedUserCommunityUuid) &&
+            u.gradidoID.equals(userTransaction.linkedUserGradidoID),
         )
         logger.debug(`remote linkedUser=${linkedUser?.id}`)
       }
@@ -910,13 +909,13 @@ export class TransactionResolver {
     logger.debug(
       `sendCoins(recipientCommunityIdentifier=${recipientCommunityIdentifier}, recipientIdentifier=${recipientIdentifier}, amount=${amount}, memo=${memo}, picture=${pictureKind}, passOnOf=${passOnOf ?? 'none'})`,
     )
+    const communityIdentifier =
+      recipientCommunityIdentifier &&
+      parseOrThrowFirstIssue(communityIdentifierSchema, recipientCommunityIdentifier)
     const senderUser = getUser(context)
-    if (!recipientCommunityIdentifier || (await isHomeCommunity(recipientCommunityIdentifier))) {
+    if (!communityIdentifier || (await isHomeCommunity(communityIdentifier))) {
       // processing sendCoins within sender and recipient are both in home community
-      const recipientUser = await findUserByIdentifier(
-        recipientIdentifier,
-        recipientCommunityIdentifier,
-      )
+      const recipientUser = await findUserByIdentifier(recipientIdentifier, communityIdentifier)
       if (!recipientUser) {
         const errmsg = `${RECIPIENT_NOT_FOUND}: ${recipientIdentifier}`
         logger.error(errmsg)
@@ -1000,7 +999,7 @@ export class TransactionResolver {
       }
       await processXComCompleteTransaction(
         typeOrmUserToDbLoginUser(senderUser),
-        recipientCommunityIdentifier,
+        communityIdentifier,
         recipientIdentifier,
         amount,
         memo,
@@ -1021,13 +1020,13 @@ export class TransactionResolver {
     logger.debug(
       `sendEmail(recipientCommunityIdentifier=${recipientCommunityIdentifier}, recipientIdentifier=${recipientIdentifier}, subject=${subject}, memo=${memo})`,
     )
+    const communityIdentifier =
+      recipientCommunityIdentifier &&
+      parseOrThrowFirstIssue(communityIdentifierSchema, recipientCommunityIdentifier)
     const senderUser = getUser(context)
-    if (!recipientCommunityIdentifier || (await isHomeCommunity(recipientCommunityIdentifier))) {
+    if (!communityIdentifier || (await isHomeCommunity(communityIdentifier))) {
       // processing sendEmail within sender and recipient are both in home community
-      const recipientUser = await findUserByIdentifier(
-        recipientIdentifier,
-        recipientCommunityIdentifier,
-      )
+      const recipientUser = await findUserByIdentifier(recipientIdentifier, communityIdentifier)
       if (!recipientUser) {
         const errmsg = `${RECIPIENT_NOT_FOUND}: ${recipientIdentifier}`
         logger.error(errmsg)
@@ -1064,9 +1063,7 @@ export class TransactionResolver {
       })
     } else {
       // sendEmail for foreign communities
-      const receiverCom = await dbFindAuthenticatedForeignCommunityByIdentifier(
-        recipientCommunityIdentifier,
-      )
+      const receiverCom = await dbFindAuthenticatedForeignCommunityByIdentifier(communityIdentifier)
       if (!receiverCom) {
         const errmsg = 'The recipient community was not found' + recipientCommunityIdentifier
         logger.error(errmsg)
@@ -1075,10 +1072,13 @@ export class TransactionResolver {
       // The own copy is filed as not yet delivered right before the request goes out, and
       // marked with the answer; the recipient's server sends the mail, for a letter whatever
       // the quiet (E-034).
+      // a member of another community is named by their gradido id; anything else is NIL,
+      // which the delivery refuses as it refuses every id that is no version 4
+      const recipientGradidoId = Uuid.fromString(recipientIdentifier) ?? Uuid.NIL
       const { error } = await deliverChatMessageAcrossBorder({
         senderUser,
         receiverCom,
-        recipientGradidoId: recipientIdentifier,
+        recipientGradidoId,
         subject: subject || null,
         body: memo,
         notify: ChatMessageNotify.EMAIL,

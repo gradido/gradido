@@ -10,7 +10,7 @@ export class PublishNameLogic {
   constructor(private user: DbUser | User) {}
 
   private get gradidoId(): string {
-    return gradidoIdOf(this.user)
+    return gradidoIdOf(this.user).toString()
   }
 
   // remove character which are invalid for humhub username

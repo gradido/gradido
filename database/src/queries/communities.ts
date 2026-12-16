@@ -8,8 +8,7 @@ import {
   homeCommunityInsertSchema,
   homeCommunityUpdateSchema,
   MissingHomeCommunityError,
-  Uuidv4,
-  uuidv4Schema,
+  Uuid,
   VoidResult,
 } from 'shared'
 import * as v from 'valibot'
@@ -119,7 +118,7 @@ export async function dbReplaceHomeCommunitySigningKeys(
 }
 
 export async function dbFindCommunityByUuid(
-  communityUuid: string,
+  communityUuid: Uuid,
 ): Promise<CommunitiesSelect | null> {
   const resultRows = await drizzleDb()
     .select()
@@ -128,9 +127,9 @@ export async function dbFindCommunityByUuid(
   return resultRows[0] ?? null
 }
 
-export async function dbHomeCommunityGetUuid(): Promise<string> {
+export async function dbHomeCommunityGetUuid(): Promise<Uuid> {
   const homeCom = await getHomeCommunityDrizzle()
-  return v.parse(uuidv4Schema, homeCom?.communityUuid)
+  return homeCom.communityUuid
 }
 
 /**
@@ -159,7 +158,7 @@ export async function dbIsSupportTicketsActive(): Promise<boolean> {
 
 // the foreign community with this uuid, null where there is none
 export async function dbFindForeignCommunityByUuid(
-  communityUuid: Uuidv4,
+  communityUuid: Uuid,
 ): Promise<CommunitiesSelect | null> {
   const resultRows = await drizzleDb()
     .select()
@@ -274,7 +273,7 @@ export async function dbSelectAuthorizedCommunities(): Promise<CommunitiesSelect
 const uniqueValueOf = (uniqueKey: CommunityUniqueKey, community: CommunitiesInsert): string => {
   switch (uniqueKey) {
     case CommunityUniqueKey.COMMUNITY_UUID:
-      return community.communityUuid
+      return community.communityUuid.toString()
     case CommunityUniqueKey.PUBLIC_KEY:
       return community.publicKey.toString('hex')
     case CommunityUniqueKey.URL:

@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import {
   ChatMessageReactionSelect,
   ChatMessageSelect,
@@ -9,6 +10,7 @@ import {
   dbSelectChatMessagesByUuids,
   dbSelectUsersByUuids,
 } from 'database'
+import { Uuid } from 'shared'
 import { chatMessagesOf } from './chatMessagesOf'
 
 // What the database answers is mocked here: the subject is what a page of messages is put
@@ -33,16 +35,16 @@ jest.mock('database', () => {
   }
 })
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const LENA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const MAX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-const NORA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-const GROUP = '30000000-0000-4000-8000-000000000009'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const MAX = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+const NORA = Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+const GROUP = Uuid.parse('30000000-0000-4000-8000-000000000009')
 const DIRECT = 21
 const IN_GROUP = 9
 // With letters: the answer names its message in the other case than it is filed in.
-const QUOTED = 'abcdef00-0000-4000-8000-00000000aa01'
-const ANSWER = 'abcdef00-0000-4000-8000-00000000aa02'
+const QUOTED = Uuid.parse('abcdef00-0000-4000-8000-00000000aa01')
+const ANSWER = Uuid.parse('abcdef00-0000-4000-8000-00000000aa02')
 
 const reader = { communityUuid: HOME, gradidoId: LENA }
 
@@ -75,7 +77,7 @@ const answer = (rest: Partial<ChatMessageSelect> = {}) =>
     messageUuid: ANSWER,
     senderGradidoId: LENA,
     body: 'Um elf.',
-    replyToMessageUuid: QUOTED.toUpperCase(),
+    replyToMessageUuid: Uuid.parse(QUOTED.toString().toUpperCase()),
     ...rest,
   })
 
@@ -86,8 +88,16 @@ const groupUuids = dbSelectChatGroupUuids as jest.Mock
 const usersByUuids = dbSelectUsersByUuids as jest.Mock
 const usersByIds = dbFindUsersByIds as jest.Mock
 
-const IDS: Record<string, number> = { [LENA]: 1, [MAX]: 2, [NORA]: 3 }
-const ALIASES: Record<string, string> = { [LENA]: 'lena', [MAX]: 'max', [NORA]: 'nora' }
+const IDS: Record<string, number> = {
+  [LENA.toString()]: 1,
+  [MAX.toString()]: 2,
+  [NORA.toString()]: 3,
+}
+const ALIASES: Record<string, string> = {
+  [LENA.toString()]: 'lena',
+  [MAX.toString()]: 'max',
+  [NORA.toString()]: 'nora',
+}
 
 beforeEach(() => {
   jest.clearAllMocks()
@@ -95,8 +105,8 @@ beforeEach(() => {
   imageInfos.mockResolvedValue([])
   reactionRows.mockResolvedValue([])
   groupUuids.mockResolvedValue(new Map())
-  usersByUuids.mockImplementation(async (pairs: { gradidoId: string }[]) =>
-    pairs.map((pair) => ({ id: IDS[pair.gradidoId] })),
+  usersByUuids.mockImplementation(async (pairs: { gradidoId: Uuid }[]) =>
+    pairs.map((pair) => ({ id: IDS[pair.gradidoId.toString()] })),
   )
   usersByIds.mockImplementation(async (ids: number[]) =>
     Object.entries(IDS)
@@ -104,7 +114,7 @@ beforeEach(() => {
       .map(([gradidoID, id]) => ({
         id,
         communityUuid: HOME,
-        gradidoID,
+        gradidoID: Uuid.parse(gradidoID),
         alias: ALIASES[gradidoID],
         foreign: false,
       })),
@@ -125,10 +135,10 @@ describe('chatMessagesOf, the quotations over answers', () => {
 
     const [message] = await chatMessagesOf([answer()], reader)
 
-    expect(byUuids).toHaveBeenCalledWith([QUOTED.toUpperCase()])
+    expect(byUuids).toHaveBeenCalledWith([Uuid.parse(QUOTED.toString().toUpperCase())])
     expect(message.replyTo).toMatchObject({
       id: 5,
-      messageUuid: QUOTED,
+      messageUuid: QUOTED.toString(),
       mine: false,
       excerpt: 'Wann treffen wir uns?',
       hasImage: false,
@@ -171,19 +181,25 @@ describe('chatMessagesOf, the quotations over answers', () => {
 
   // ⛔ One question for the whole page, never one per answer (AGENTS.md, Performance).
   it('reads the quoted messages of a whole page in one question, and their pictures with the page’s', async () => {
-    const other = 'abcdef00-0000-4000-8000-00000000aa07'
+    const other = Uuid.parse('abcdef00-0000-4000-8000-00000000aa07')
     byUuids.mockResolvedValue([quoted(), quoted({ id: 4, messageUuid: other, body: '' })])
     imageInfos.mockResolvedValue([
-      { imageUuid: 'i', messageUuid: other.toUpperCase(), position: 0, width: 4, height: 3 },
+      {
+        imageUuid: 'i',
+        messageUuid: Uuid.parse(other.toString().toUpperCase()),
+        position: 0,
+        width: 4,
+        height: 3,
+      },
     ])
     const rows = [
       answer({ id: 6 }),
       answer({
         id: 7,
-        messageUuid: 'abcdef00-0000-4000-8000-00000000aa03',
+        messageUuid: Uuid.parse('abcdef00-0000-4000-8000-00000000aa03'),
         replyToMessageUuid: other,
       }),
-      answer({ id: 8, messageUuid: 'abcdef00-0000-4000-8000-00000000aa04' }),
+      answer({ id: 8, messageUuid: Uuid.parse('abcdef00-0000-4000-8000-00000000aa04') }),
     ]
 
     const messages = await chatMessagesOf(rows, reader)
@@ -204,13 +220,13 @@ describe('chatMessagesOf, the quotations over answers', () => {
 
     const [message] = await chatMessagesOf([answer({ conversationId: IN_GROUP })], reader)
 
-    expect(message.groupUuid).toBe(GROUP)
+    expect(message.groupUuid).toEqual(GROUP.toString())
     expect(message.senderUser?.alias).toBe('lena')
     expect(message.replyTo?.senderUser?.alias).toBe('nora')
     // The writers of the page and of what it quotes, in one go.
     expect(usersByUuids).toHaveBeenCalledTimes(1)
     expect(
-      usersByUuids.mock.calls[0][0].map((pair: { gradidoId: string }) => pair.gradidoId),
+      usersByUuids.mock.calls[0][0].map((pair: { gradidoId: Uuid }) => pair.gradidoId),
     ).toEqual(expect.arrayContaining([LENA, NORA]))
   })
 })
@@ -226,7 +242,7 @@ describe('chatMessagesOf, the reactions under messages', () => {
   const reaction = (
     id: number,
     messageId: number,
-    gradidoId: string,
+    gradidoId: Uuid,
     emoji: string,
     communityUuid = HOME,
   ): ChatMessageReactionSelect => ({
@@ -270,7 +286,11 @@ describe('chatMessagesOf, the reactions under messages', () => {
     const rows = [
       quoted({ reactedAt: REACTED_AT }),
       answer(),
-      row({ id: 7, messageUuid: 'abcdef00-0000-4000-8000-00000000aa07', reactedAt: REACTED_AT }),
+      row({
+        id: 7,
+        messageUuid: Uuid.parse('abcdef00-0000-4000-8000-00000000aa07'),
+        reactedAt: REACTED_AT,
+      }),
     ]
 
     const messages = await chatMessagesOf(rows, reader)
@@ -299,8 +319,14 @@ describe('chatMessagesOf, the reactions under messages', () => {
 
   it('takes the reader for the one who reacted whatever the case of the pair', async () => {
     reactionRows.mockResolvedValue([
-      reaction(1, 5, LENA.toUpperCase(), THUMB, HOME.toUpperCase()),
-      reaction(2, 5, LENA, HEART, '22222222-2222-4222-8222-222222222222'),
+      reaction(
+        1,
+        5,
+        Uuid.parse(LENA.toString().toUpperCase()),
+        THUMB,
+        Uuid.parse(HOME.toString().toUpperCase()),
+      ),
+      reaction(2, 5, LENA, HEART, Uuid.parse('22222222-2222-4222-8222-222222222222')),
     ])
 
     const [message] = await chatMessagesOf([quoted({ reactedAt: REACTED_AT })], reader)

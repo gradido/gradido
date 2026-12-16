@@ -5,7 +5,7 @@ import {
   LiteSession,
   usersRepro,
 } from 'database'
-import { AuthErrorType, isLiteToken } from 'shared'
+import { AuthErrorType, isLiteToken, JwtPayloadSubject } from 'shared'
 import { AuthChecker } from 'type-graphql'
 import { verifyOrRenew } from '@/auth/JWT'
 import {
@@ -48,13 +48,14 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
   const now = new Date()
   let lite: LiteSession | undefined
   let successor: string | undefined
+  let subject: JwtPayloadSubject
   if (isLiteToken(context.token)) {
     const found = await dbFindLiteSession(liteTokenHash(context.token), liteSessionUsedSince(now))
     if (!found.success) {
       throw new LogError('403.13 - Client certificate revoked')
     }
     lite = found.value
-    context.gradidoID = lite.gradidoId
+    subject = lite.gradidoId
   } else {
     const tokenResult = verifyOrRenew(context.token, context.renewSession)
     if (!tokenResult.success) {
@@ -71,16 +72,17 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
       }
     }
     successor = tokenResult.value.token
-    context.gradidoID = tokenResult.value.subject
+    subject = tokenResult.value.subject
   }
+  context.gradidoID = subject
 
   // the member's own role, before the long-lived sign-in narrows it
   let holderRole = ROLE_DLT_CONNECTOR
-  if (context.gradidoID !== 'dlt-connector') {
+  if (subject !== 'dlt-connector') {
     // TODO - load from database dynamically & admin - maybe encode this in the token to prevent many database requests
     // null for an unknown, deleted or foreign member; a failing database is refused the same
     const fullUser = await usersRepro()
-      .findFullUserByGradidoId(context.gradidoID)
+      .findFullUserByGradidoId(subject)
       .catch(() => null)
     if (!fullUser) {
       throw new Error('401 Unauthorized')

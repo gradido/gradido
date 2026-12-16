@@ -21,7 +21,7 @@ import {
   dbSelectUsersByUuids,
 } from 'database'
 import { getLogger } from 'log4js'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { isSameChatMember } from '@/data/ChatConversation.logic'
 
@@ -73,15 +73,15 @@ export async function storeChatGroupMessage({
   /** The first writer of a copy forwarded into the group (E-059). */
   forwardedFrom?: ChatMemberRef | null
   /** The message of this group the message answers, checked by the caller. */
-  replyToMessageUuid?: string | null
+  replyToMessageUuid?: Uuid | null
 }): Promise<ChatMessageSelect | null> {
   const logger = createLogger()
-  const messageUuid = uuidv4()
+  const messageUuid = Uuid.v4()
   if (
     images.length > 0 &&
     !(await storeChatMessageImages(
       messageUuid,
-      images.map((picture, position) => ({ ...picture, imageUuid: uuidv4(), position })),
+      images.map((picture, position) => ({ ...picture, imageUuid: Uuid.v4(), position })),
     ))
   ) {
     return null

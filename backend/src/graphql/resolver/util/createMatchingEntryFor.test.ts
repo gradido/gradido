@@ -6,6 +6,7 @@ import {
   MatchingEntryInsert,
   MatchingEntrySelect,
 } from 'database'
+import { Uuid } from 'shared'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
 import {
   createMatchingEntryFor,
@@ -34,8 +35,6 @@ const insertMock = dbInsertMatchingEntry as jest.Mock
 const selectMock = dbSelectMatchingEntryByUuid as jest.Mock
 const syncMock = syncMatchingEntryToGms as jest.Mock
 const nudgeMock = matchingKeyingRun.nudge as jest.Mock
-
-const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 const bibi = { id: 7, gradidoID: 'bibis-gradido-id', gmsAllowed: true } as unknown as DbUser
 const content = {
@@ -69,7 +68,7 @@ describe('newMatchingEntryRow', () => {
     const row = newMatchingEntryRow(7, content)
 
     expect(row).toEqual({
-      uuid: expect.stringMatching(UUID_V4),
+      uuid: expect.any(Uuid),
       userId: 7,
       ...content,
       active: true,
@@ -79,18 +78,20 @@ describe('newMatchingEntryRow', () => {
 })
 
 describe('readBackMatchingEntry', () => {
+  const ENTRY_UUID = Uuid.v4()
+
   it('answers with the stored row', async () => {
-    const row = stored({ uuid: 'entry-uuid', userId: 7, ...content, active: true })
+    const row = stored({ uuid: ENTRY_UUID, userId: 7, ...content, active: true })
     selectMock.mockResolvedValue({ success: true, value: row })
 
-    expect(await readBackMatchingEntry('entry-uuid')).toBe(row)
-    expect(selectMock).toHaveBeenCalledWith('entry-uuid')
+    expect(await readBackMatchingEntry(ENTRY_UUID)).toBe(row)
+    expect(selectMock).toHaveBeenCalledWith(ENTRY_UUID)
   })
 
   it('throws where the row is not there: it was written a moment ago', async () => {
     selectMock.mockResolvedValue({ success: false, error: new Error('not found') })
 
-    await expect(readBackMatchingEntry('entry-uuid')).rejects.toThrow(
+    await expect(readBackMatchingEntry(ENTRY_UUID)).rejects.toThrow(
       'MatchingEntry vanished right after it was written',
     )
   })
@@ -103,7 +104,7 @@ describe('createMatchingEntryFor', () => {
     expect(insertMock).toHaveBeenCalledTimes(1)
     // Over the pool, as the member's "save" always did: no transaction is handed in.
     expect(insertMock.mock.calls[0]).toEqual([
-      { uuid: expect.stringMatching(UUID_V4), userId: 7, ...content, active: true },
+      { uuid: expect.any(Uuid), userId: 7, ...content, active: true },
     ])
   })
 
@@ -199,8 +200,8 @@ describe('createMatchingEntryFor', () => {
     await createMatchingEntryFor(bibi, content)
 
     const [first, second] = insertMock.mock.calls.map(([row]) => row.uuid)
-    expect(first).toMatch(UUID_V4)
-    expect(second).toMatch(UUID_V4)
+    expect(first.isV4()).toBe(true)
+    expect(second.isV4()).toBe(true)
     expect(second).not.toBe(first)
   })
 })

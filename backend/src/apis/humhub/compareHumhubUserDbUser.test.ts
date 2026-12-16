@@ -1,3 +1,4 @@
+import { Uuid } from 'shared'
 import 'reflect-metadata'
 import { PublishNameType } from '@/graphql/enum/PublishNameType'
 import { communityDbUser } from '@/util/communityUser'
@@ -14,7 +15,7 @@ describe('isHumhubUserIdenticalToDbUser', () => {
     defaultUser.alias = 'alias'
     defaultUser.emailContact.email = 'email@gmail.com'
     defaultUser.language = 'en'
-    defaultUser.gradidoID = 'gradidoID'
+    defaultUser.gradidoID = Uuid.parse('6a0d1c2e-3f4a-4b5c-8d6e-7f8091a2b3c4')
   })
 
   it('Should return true because humhubUser was created from entity user', () => {

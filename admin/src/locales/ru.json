@@ -117,9 +117,15 @@
     "changeGroupQuestion": "Переместить этот вклад из {from} в {to}?",
     "confirm": "Подтвердить",
     "confirmedBy": "Подтверждено пользователем {name}.",
+    "confirmedByOn": "Подтверждено пользователем {name} {date}.",
+    "confirmedOn": "Подтверждено {date}.",
     "createdBy": "Создано пользователем {name}.",
     "deletedBy": "Удалено пользователем {name}.",
+    "deletedByOn": "Удалено пользователем {name} {date}.",
+    "deletedOn": "Удалено {date}.",
     "deniedBy": "Отклонено пользователем {name}.",
+    "deniedByOn": "Отклонено пользователем {name} {date}.",
+    "deniedOn": "Отклонено {date}.",
     "detailsState": {
       "answer": "ответ участника",
       "changed": "изменено участником",
@@ -161,7 +167,6 @@
   },
   "contributions": {
     "all": "Все",
-    "closed": "Закрытые",
     "confirms": "Подтверждённые",
     "deleted": "Удалённые",
     "denied": "Отклонённые",

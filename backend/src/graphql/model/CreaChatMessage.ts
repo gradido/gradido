@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 import { Field, ObjectType } from 'type-graphql'
 
 /**
@@ -20,12 +21,12 @@ export class CreaChatMessage {
   role: string
 
   @Field(() => String, { nullable: true })
-  threadId?: string | null
+  threadId?: Uuid | null
 
   @Field(() => String, { nullable: true })
   errorCode?: string | null
 
-  public constructor(content: string, role: string, threadId?: string | null) {
+  public constructor(content: string, role: string, threadId?: Uuid | null) {
     this.content = content
     this.role = role
     this.threadId = threadId ?? null

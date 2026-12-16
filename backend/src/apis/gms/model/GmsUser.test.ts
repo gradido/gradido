@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { User as dbUser } from 'database'
+import { Uuid } from 'shared'
 
 import { CONFIG } from '@/config'
 import { GmsPublishLocationType } from '@/graphql/enum/GmsPublishLocationType'
@@ -18,7 +20,7 @@ const ABOUT_ME = 'I grow tomatoes and lend out my cargo bike.'
 // has no say in what is sent over.
 function member(gmsAllowed: boolean): dbUser {
   return {
-    gradidoID: '3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01',
+    gradidoID: Uuid.parse('3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01'),
     language: 'de',
     aboutMe: ABOUT_ME,
     gmsAllowed,
@@ -118,7 +120,7 @@ describe('GmsUser', () => {
     it("is the point that this server's secret decides for this member at this home", () => {
       const expected = approximatePoint(
         { latitude: HOME[1], longitude: HOME[0] },
-        '3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01',
+        Uuid.parse('3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01').toString(),
         CONFIG.JWT_SECRET,
       )
 
@@ -156,7 +158,7 @@ describe('GmsUser', () => {
     it('is another one for another member at the same address', () => {
       const one = new GmsUser(approximately()).location
       const other = new GmsUser(
-        approximately({ gradidoID: '7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f' }),
+        approximately({ gradidoID: Uuid.parse('7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f') }),
       ).location
 
       expect(metersBetween(one, other)).toBeGreaterThan(10)

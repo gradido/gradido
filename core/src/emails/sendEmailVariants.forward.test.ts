@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { afterEach, describe, expect, it, jest, mock } from 'bun:test'
+import { Uuid } from 'shared'
 import { CONFIG } from '../config'
 import * as sendEmailTranslatedApi from './sendEmailTranslated'
 import { sendCustomEmail } from './sendEmailVariants'
@@ -50,8 +52,8 @@ describe('the mail about a forwarded message', () => {
     senderAlias: 'bibi',
     subject: '',
     memo: 'The flea market is on **Sunday** from eleven.',
-    senderUuid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
-    senderCommunityUuid: '11111111-1111-4111-8111-111111111111',
+    senderUuid: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    senderCommunityUuid: Uuid.parse('11111111-1111-4111-8111-111111111111'),
   }
 
   it('says who wrote the words first, over the text, and hands the values to the template', async () => {

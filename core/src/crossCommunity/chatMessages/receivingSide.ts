@@ -53,7 +53,7 @@ export async function receiveChatMessage({
   senderClient: ApiClientCompleted
 }) {
   const logger = createLogger('receiveChatMessage')
-  if (body.sender.communityUuid !== senderClient.communityUuid) {
+  if (!body.sender.communityUuid.equals(senderClient.communityUuid)) {
     logger.debug(`a message of a member of ${body.sender.communityUuid}, sent by another community`)
     return status('Unauthorized')
   }
@@ -213,7 +213,7 @@ export async function editChatMessage({
     logger.warn(`chat message not edited: message_uuid=${messageUuid} (${reason})`)
     return status(code, reason)
   }
-  if (writer.communityUuid !== senderClient.communityUuid) {
+  if (!writer.communityUuid.equals(senderClient.communityUuid)) {
     return refuse('Unauthorized', EDIT_CHAT_MESSAGE_REFUSED.NOT_THE_WRITERS_COMMUNITY)
   }
   try {

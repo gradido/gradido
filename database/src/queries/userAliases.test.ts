@@ -1,3 +1,4 @@
+import { Uuid } from 'shared'
 import { type AliasOrigin, User as DbUser, dbInsertUser } from '..'
 import { AppDatabase } from '../AppDatabase'
 import { DBDuplicateEntryError } from '../errorTypes'
@@ -162,8 +163,8 @@ describe('userAliases.queries', () => {
       const strangerInsertResult = await dbInsertUser({
         foreign: true,
         alias: 'far-away',
-        gradidoId: '11111111-2222-4333-8444-555555555555',
-        communityUuid: '99999999-2222-4333-8444-555555555555',
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-555555555555'),
+        communityUuid: Uuid.parse('99999999-2222-4333-8444-555555555555'),
         firstName: 'Far',
         lastName: 'Away',
       })

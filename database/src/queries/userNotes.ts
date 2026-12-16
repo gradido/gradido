@@ -1,19 +1,18 @@
 // AI-GENERATED — not an architecture reference
 import { and, asc, eq } from 'drizzle-orm'
+import { Uuid } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { UserNoteSelect, UserNoteSubjectKind, userNotesTable } from '../schemas/drizzle.schema'
 
 /**
  * What a member's own note is about, as the table names it (migration 0167): a person by their
- * community and gradido id, a group by its uuid with the community ''.
- *
- * The caller hands it over in lower case, as the rows keep it. The columns compare without
- * regard to case (utf8mb4_unicode_ci): another spelling would still find the row.
+ * community and gradido id, a group by its uuid with the nil uuid as community (Uuid.NIL; '' before
+ * migration 0182).
  */
 export interface UserNoteSubject {
   kind: UserNoteSubjectKind
-  communityUuid: string
-  uuid: string
+  communityUuid: Uuid
+  uuid: Uuid
 }
 
 const isNoteOf = (userId: number, subject: UserNoteSubject) =>

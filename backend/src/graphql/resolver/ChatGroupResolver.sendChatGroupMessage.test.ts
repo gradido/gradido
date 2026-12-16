@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import { sendChatGroupMessageEmail } from 'core'
 import {
   ChatConversationMemberRole,
@@ -16,6 +17,7 @@ import {
   dbSelectChatMessagesByUuids,
   dbSelectUsersByUuids,
 } from 'database'
+import { Uuid } from 'shared'
 import { Context, newRequestBudget } from '@/server/context'
 import { ChatGroupResolver } from './ChatGroupResolver'
 
@@ -55,11 +57,11 @@ jest.mock('database', () => {
   }
 })
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const LENA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const MAX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-const NORA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-const GROUP = '30000000-0000-4000-8000-000000000009'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const MAX = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+const NORA = Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+const GROUP = Uuid.parse('30000000-0000-4000-8000-000000000009')
 const TEXT = 'Treffen am Samstag um 14 Uhr'
 
 const lena = {
@@ -93,7 +95,7 @@ const group = {
 } as ChatConversationSelect
 
 const memberRow = (
-  gradidoId: string,
+  gradidoId: Uuid,
   role: ChatConversationMemberRole,
   mutedAt: Date | null = null,
 ): ChatConversationMemberSelect => ({
@@ -120,7 +122,7 @@ const quotedRows = dbSelectChatMessagesByUuids as jest.Mock
 
 const write = (announce: boolean, groupUuid = GROUP, replyTo: string | null = null) =>
   new ChatGroupResolver().sendChatGroupMessage(
-    { groupUuid, body: TEXT, announce, image: null, replyTo },
+    { groupUuid: groupUuid.toString(), body: TEXT, announce, image: null, replyTo },
     lenasRequest(),
   )
 
@@ -136,7 +138,7 @@ beforeEach(() => {
     memberRow(LENA, 'moderator'),
     memberRow(NORA, 'member'),
   ])
-  byUuids.mockImplementation(async (pairs: { communityUuid: string; gradidoId: string }[]) =>
+  byUuids.mockImplementation(async (pairs: { communityUuid: Uuid; gradidoId: Uuid }[]) =>
     pairs.map((pair, index) => ({
       id: 10 + index,
       communityUuid: pair.communityUuid,
@@ -182,12 +184,12 @@ describe('sendChatGroupMessage, what the resolver decides itself', () => {
     )
     expect(copy).toMatchObject({
       mine: true,
-      groupUuid: GROUP,
+      groupUuid: GROUP.toString(),
       notify: 'none',
       mailState: null,
       announcement: false,
     })
-    expect(copy.senderUser?.gradidoID).toBe(LENA)
+    expect(copy.senderUser?.gradidoID).toEqual(LENA.toString())
     await mailsSent()
     expect(allRows).not.toHaveBeenCalled()
     expect(mail).not.toHaveBeenCalled()
@@ -269,7 +271,7 @@ describe('sendChatGroupMessage, what the resolver decides itself', () => {
 
 /** An answer to a message of the group (Bernd, 09.10.2026): checked before anything is filed. */
 describe('sendChatGroupMessage, answering a message', () => {
-  const ANSWERED = 'abcdef00-0000-4000-8000-00000000aa01'
+  const ANSWERED = Uuid.parse('abcdef00-0000-4000-8000-00000000aa01')
   const answeredRow = (conversationId: number) =>
     ({
       id: 60,
@@ -292,10 +294,10 @@ describe('sendChatGroupMessage, answering a message', () => {
     forMember.mockResolvedValue({ success: true, value: answeredRow(group.id) })
     quotedRows.mockResolvedValue([answeredRow(group.id)])
 
-    const copy = await write(false, GROUP, ANSWERED.toUpperCase())
+    const copy = await write(false, GROUP, Uuid.parse(ANSWERED.toString().toUpperCase()).toString())
 
     expect(forMember).toHaveBeenCalledWith(
-      ANSWERED.toUpperCase(),
+      Uuid.parse(ANSWERED.toString().toUpperCase()),
       expect.objectContaining({ communityUuid: HOME, gradidoId: LENA }),
     )
     expect(insert).toHaveBeenCalledWith(
@@ -303,7 +305,7 @@ describe('sendChatGroupMessage, answering a message', () => {
     )
     expect(copy.replyTo).toMatchObject({
       id: 60,
-      messageUuid: ANSWERED,
+      messageUuid: ANSWERED.toString(),
       mine: false,
       excerpt: 'Wer bringt Kuchen mit?',
     })
@@ -321,7 +323,7 @@ describe('sendChatGroupMessage, answering a message', () => {
   it('refuses a message of another conversation, filing nothing', async () => {
     forMember.mockResolvedValue({ success: true, value: answeredRow(group.id + 1) })
 
-    await expect(write(false, GROUP, ANSWERED)).rejects.toThrow(
+    await expect(write(false, GROUP, ANSWERED.toString())).rejects.toThrow(
       'CHAT_MESSAGE_NOT_SENT: UNKNOWN_REPLY',
     )
     expect(insert).not.toHaveBeenCalled()
@@ -331,7 +333,7 @@ describe('sendChatGroupMessage, answering a message', () => {
     myRow.mockResolvedValue(memberRow(LENA, 'moderator'))
     forMember.mockResolvedValue({ success: false, error: new Error('DB_NOT_FOUND') })
 
-    await expect(write(true, GROUP, ANSWERED)).rejects.toThrow(
+    await expect(write(true, GROUP, ANSWERED.toString())).rejects.toThrow(
       'CHAT_MESSAGE_NOT_SENT: UNKNOWN_REPLY',
     )
     expect(insert).not.toHaveBeenCalled()
@@ -343,7 +345,7 @@ describe('sendChatGroupMessage, answering a message', () => {
   it('answers CHAT_GROUP_NOT_FOUND before it looks at the message', async () => {
     myRow.mockResolvedValue(null)
 
-    await expect(write(false, GROUP, ANSWERED)).rejects.toThrow('CHAT_GROUP_NOT_FOUND')
+    await expect(write(false, GROUP, ANSWERED.toString())).rejects.toThrow('CHAT_GROUP_NOT_FOUND')
     expect(forMember).not.toHaveBeenCalled()
   })
 })

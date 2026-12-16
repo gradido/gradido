@@ -187,7 +187,7 @@ export async function redeemDeferredTransferTransaction(
   try {
     if (!transactionLink.user) {
       logger.debug('load sender user')
-      transactionLink.user = await dbGetUserById(transactionLink.userId, true, false)
+      transactionLink.user = await dbGetUserById(transactionLink.userId)
     }
     let senderUserCom: CommunitiesSelect | null = await getHomeCommunityDrizzle()
     if (transactionLink.user.foreign) {

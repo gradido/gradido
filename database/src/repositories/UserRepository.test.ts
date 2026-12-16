@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 import { hasNativeMysql, NativeDatabase, NativeUserQueries } from 'shared-native'
 import { TransactionLink as DbTransactionLink, User as DbUser } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
@@ -141,7 +142,9 @@ describe.each([
   })
 
   it('answers null for a gradido id no member has', async () => {
-    expect(await make().userRoleByGradidoId('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11')).toBeNull()
+    expect(
+      await make().userRoleByGradidoId(Uuid.parse('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11')),
+    ).toBeNull()
   })
 
   describe('findFullUserByGradidoId', () => {
@@ -213,13 +216,8 @@ describe.each([
 
     it('answers null for a gradido id no member has', async () => {
       expect(
-        await make().findFullUserByGradidoId('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11'),
+        await make().findFullUserByGradidoId(Uuid.parse('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11')),
       ).toBeNull()
-    })
-
-    it('answers null for a gradido id of the wrong length', async () => {
-      expect(await make().findFullUserByGradidoId('6f1c4ad5')).toBeNull()
-      expect(await make().findFullUserByGradidoId(`${bibi.gradidoID}0`)).toBeNull()
     })
 
     it.each([

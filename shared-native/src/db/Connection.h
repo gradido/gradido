@@ -109,6 +109,8 @@ namespace gradido::db {
     bool integerOf(const trilogy_binary_value_t& value, int64_t& out);
     void bindInteger(trilogy_binary_value_t& bind, uint32_t value);
     void bindString(trilogy_binary_value_t& bind, const char* text, size_t length);
+    // raw bytes, for a BINARY column such as a uuid
+    void bindBytes(trilogy_binary_value_t& bind, const uint8_t* bytes, size_t length);
     // a DATETIME as Drizzle reads it: the wall clock taken for UTC, in milliseconds
     int64_t toMillis(const trilogy_binary_value_t& value);
     // the inverse, for binding a time the way Drizzle writes it

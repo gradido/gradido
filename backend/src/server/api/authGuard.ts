@@ -1,5 +1,5 @@
 import { dbFindLiteSession, dbTouchLiteSession, LiteSession, usersRepro } from 'database'
-import { AuthError, AuthErrorType, isLiteToken, Result, Uuidv4 } from 'shared'
+import { AuthError, AuthErrorType, isLiteToken, Result, Uuid } from 'shared'
 import { verifyOrRenew } from '@/auth/JWT'
 import { LITE_RIGHTS } from '@/auth/LITE_RIGHTS'
 import {
@@ -49,7 +49,7 @@ export function authGuard(rightNames: string[]) {
     renewToken: boolean,
   ): Promise<
     Result<
-      { member: { id: number; gradidoId: Uuidv4; role: Role }; renewedToken?: string },
+      { member: { id: number; gradidoId: Uuid; role: Role }; renewedToken?: string },
       AuthError
     >
   > => {
@@ -57,7 +57,7 @@ export function authGuard(rightNames: string[]) {
       return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
     }
     const now = new Date()
-    let gradidoId: string
+    let gradidoId: Uuid
     let successor: string | undefined
     let liteSession: LiteSession | undefined
     if (isLiteToken(token)) {
@@ -77,6 +77,9 @@ export function authGuard(rightNames: string[]) {
       const tokenResult = verifyOrRenew(token, renewToken)
       if (!tokenResult.success) {
         return tokenResult
+      }
+      if (tokenResult.value.subject === 'dlt-connector') {
+        return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
       }
       successor = tokenResult.value.token
       gradidoId = tokenResult.value.subject

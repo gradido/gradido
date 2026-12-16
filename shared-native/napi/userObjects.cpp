@@ -26,11 +26,10 @@ namespace gradido {
             return geometry;
         }
 
+        // the 16 bytes; the repository in database wraps them in its Uuid
         Napi::Value js(Napi::Env env, const Uuid& uuid)
         {
-            char text[ARNM_UUID_STRING_LENGTH + 1];
-            uuid.toString(text);
-            return Napi::String::New(env, text, ARNM_UUID_STRING_LENGTH);
+            return Napi::Buffer<uint8_t>::Copy(env, uuid.data(), ARNM_UUID_BINARY_SIZE);
         }
 
         Napi::Value date(Napi::Env env, int64_t ms) { return Napi::Date::New(env, static_cast<double>(ms)); }

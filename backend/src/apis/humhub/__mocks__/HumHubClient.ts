@@ -1,4 +1,5 @@
 import { User, UserContact } from 'database'
+import { Uuid } from 'shared'
 import { IRestResponse } from 'typed-rest-client'
 
 import { GetUser } from '@/apis/humhub/model/GetUser'
@@ -26,6 +27,7 @@ export class HumHubClient {
 
   public async userByEmail(email: string): Promise<GetUser | null> {
     const user = new User()
+    user.gradidoID = Uuid.v4()
     user.emailContact = new UserContact()
     user.emailContact.email = email
     return Promise.resolve(new GetUser(user, 1))
@@ -33,6 +35,7 @@ export class HumHubClient {
 
   public async userByEmailAsync(email: string): Promise<IRestResponse<GetUser>> {
     const user = new User()
+    user.gradidoID = Uuid.v4()
     user.emailContact = new UserContact()
     user.emailContact.email = email
     return Promise.resolve({
@@ -44,6 +47,7 @@ export class HumHubClient {
 
   public async userByUsername(username: string): Promise<GetUser | null> {
     const user = new User()
+    user.gradidoID = Uuid.v4()
     user.alias = username
     user.emailContact = new UserContact()
     user.emailContact.email = 'testemail@gmail.com'
@@ -56,6 +60,7 @@ export class HumHubClient {
 
   public async updateUser(inputUser: PostUser, humhubUserId: number): Promise<GetUser | null> {
     const user = new User()
+    user.gradidoID = Uuid.v4()
     user.emailContact = new UserContact()
     user.emailContact.email = inputUser.account.email
     return Promise.resolve(new GetUser(user, humhubUserId))

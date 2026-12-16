@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import * as database from 'database'
 import { PendingTransactionSelect, TransactionTypeId } from 'database'
-import { GradidoUnit, PendingTransactionState, UserPublicInfo } from 'shared'
+import { GradidoUnit, PendingTransactionState, UserPublicInfo, Uuid } from 'shared'
 import { getLogger } from '../../../../config-schema/test/testSetup.bun'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../config/const'
 import { UserBalance } from '../../logic'
@@ -20,11 +20,15 @@ mock.module('database', () => ({
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.crossCommunity.transferCoins.test`)
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const PEER = '22222222-2222-4222-8222-222222222222'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const PEER = Uuid.parse('22222222-2222-4222-8222-222222222222')
 
 const tx: CrossGroupTransaction = {
-  sender: { alias: 'bibi', gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', communityUuid: HOME },
+  sender: {
+    alias: 'bibi',
+    gradidoId: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    communityUuid: HOME,
+  },
   recipient: { communityUuid: PEER, identifier: 'peter' },
   balanceDate: new Date('2026-11-08T10:00:00.123Z'),
   amount: GradidoUnit.fromNumber(12.5),
@@ -33,7 +37,7 @@ const tx: CrossGroupTransaction = {
 }
 const recipientUser: UserPublicInfo = {
   alias: 'peter',
-  gradidoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  gradidoId: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
   communityUuid: PEER,
 }
 const balance: UserBalance = {

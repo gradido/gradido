@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { eq, sql } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { EventMatchingArrivalSelect, eventMatchingArrivalsTable } from '../schemas/drizzle.schema'
 
@@ -20,7 +21,7 @@ import { EventMatchingArrivalSelect, eventMatchingArrivalsTable } from '../schem
  */
 export async function dbMarkEventMatchingArrival(
   userId: number,
-  matchingEntryUuid: string,
+  matchingEntryUuid: Uuid,
   tx?: DrizzleTransaction | MySql2Database,
 ): Promise<void> {
   await (tx ?? drizzleDb())

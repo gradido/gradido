@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 
 /**
  * Whether two community uuids name the same community.
@@ -13,6 +14,6 @@
  * wrong yes is worse than a missing answer.
  */
 export const isSameCommunity = (
-  left: string | null | undefined,
-  right: string | null | undefined,
-): boolean => Boolean(left && right && left === right)
+  left: Uuid | null | undefined,
+  right: Uuid | null | undefined,
+): boolean => Boolean(left?.equals(right))

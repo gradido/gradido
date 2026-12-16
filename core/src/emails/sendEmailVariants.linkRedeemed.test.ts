@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, jest, mock } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { CONFIG } from '../config'
 import * as sendEmailTranslatedApi from './sendEmailTranslated'
 import { sendTransactionLinkRedeemedEmail } from './sendEmailVariants'
@@ -59,8 +59,8 @@ describe('the mail about an accepted link', () => {
     transactionAmount: GradidoUnit.fromNumber(20),
   }
   // With letters, in both cases: an address built from the wrong one of the two would show.
-  const WITH = '3f9a1e2c-1111-4a2b-9c3d-0000000000ab'
-  const COMMUNITY = 'AAAA1111-2222-4333-8444-5555666677cd'
+  const WITH = Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-0000000000ab')
+  const COMMUNITY = Uuid.parse('AAAA1111-2222-4333-8444-5555666677cd')
   const PAIR = { senderUuid: WITH, senderCommunityUuid: COMMUNITY }
   // In the rendered attribute the `&` is `&amp;`, which the mail client reads as `&`.
   const CONVERSATION = `${CONFIG.COMMUNITY_URL}/contacts?with=${WITH}&amp;community=${COMMUNITY}`
@@ -244,8 +244,8 @@ describe('the mail about an accepted link, in every language', () => {
       language,
       senderAlias: 'Sarah-B',
       senderCommunity: 'KI Playground',
-      senderUuid: '3f9a1e2c-1111-4a2b-9c3d-0000000000ab',
-      senderCommunityUuid: 'aaaa1111-2222-4333-8444-5555666677cd',
+      senderUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-0000000000ab'),
+      senderCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-5555666677cd'),
       transactionMemo: 'Einfach so — weil es Dich gibt.',
       transactionAmount: GradidoUnit.fromNumber(20),
       ...more,

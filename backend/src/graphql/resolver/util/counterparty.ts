@@ -9,14 +9,14 @@ import {
   foreignMemberAvatarDateKey,
 } from 'database'
 import { Logger } from 'log4js'
-import { isAliasEraName } from 'shared'
+import { isAliasEraName, Uuid } from 'shared'
 import { LogError } from '@/server/LogError'
 import { getCommunityName, resolveCommunityUuid } from './communities'
 
 /** What a booking carries about a counterparty from another community. */
 export interface RemoteCounterpartyRef {
-  linkedUserCommunityUuid: string | null
-  linkedUserGradidoID: string | null
+  linkedUserCommunityUuid: Uuid | null
+  linkedUserGradidoID: Uuid | null
   linkedUserName: string | null
 }
 
@@ -27,9 +27,9 @@ export interface RemoteCounterpartyRef {
  */
 export interface CounterpartyLookups {
   /** The `users` row the federation stored for the pair, or null. */
-  findForeignUser: (communityUuid: string | null, gradidoID: string) => Promise<DbUser | null>
+  findForeignUser: (communityUuid: Uuid | null, gradidoID: Uuid) => Promise<DbUser | null>
   /** The community's name by its uuid, '' when unknown. */
-  communityName: (communityUuid: string) => Promise<string>
+  communityName: (communityUuid: Uuid) => Promise<string>
 }
 
 const dbLookups: CounterpartyLookups = {
@@ -38,8 +38,8 @@ const dbLookups: CounterpartyLookups = {
 }
 
 /** How a member of another community is keyed while a page is being resolved. */
-const pairKey = (communityUuid: string | null, gradidoID: string): string =>
-  `${communityUuid ?? ''}/${gradidoID}`
+const pairKey = (communityUuid: Uuid | null, gradidoID: Uuid): string =>
+  (communityUuid?.key ?? '') + gradidoID.key
 
 /**
  * The same lookups for a WHOLE page, in one users query and one query per community.
@@ -52,10 +52,10 @@ const pairKey = (communityUuid: string | null, gradidoID: string): string =>
  * @param refs the foreign rows of the page: the uuid pair of each counterparty
  */
 export const prefetchedLookups = async (
-  refs: { communityUuid: string | null; gradidoId: string }[],
+  refs: { communityUuid: Uuid | null; gradidoId: Uuid }[],
 ): Promise<CounterpartyLookups> => {
   const foreignUsers = await dbFindForeignUsersByGradidoIds([
-    ...new Set(refs.map((ref) => ref.gradidoId)),
+    ...new Map(refs.map((ref) => [ref.gradidoId.key, ref.gradidoId])).values(),
   ])
   const byPair = new Map<string, DbUser>()
   const byId = new Map<string, DbUser>()
@@ -63,8 +63,8 @@ export const prefetchedLookups = async (
     byPair.set(pairKey(row.communityUuid, row.gradidoID), row)
     // A booking that carries no community uuid is matched by the id alone, the way
     // findForeignUserByUuids does it; the first row wins there, as findOne would.
-    if (!byId.has(row.gradidoID)) {
-      byId.set(row.gradidoID, row)
+    if (!byId.has(row.gradidoID.key)) {
+      byId.set(row.gradidoID.key, row)
     }
   }
   const communityNames = new Map<string, Promise<string>>()
@@ -72,16 +72,16 @@ export const prefetchedLookups = async (
     findForeignUser: (communityUuid, gradidoID) =>
       Promise.resolve(
         (communityUuid === null
-          ? byId.get(gradidoID)
+          ? byId.get(gradidoID.key)
           : byPair.get(pairKey(communityUuid, gradidoID))) ?? null,
       ),
     communityName: (communityUuid) => {
-      const known = communityNames.get(communityUuid)
+      const known = communityNames.get(communityUuid.key)
       if (known) {
         return known
       }
       const asked = getCommunityName(communityUuid)
-      communityNames.set(communityUuid, asked)
+      communityNames.set(communityUuid.key, asked)
       return asked
     },
   }
@@ -148,9 +148,8 @@ export const remoteUserFromBooking = async (
   }
   // Only with a uuid to ask about: an undefined one would be dropped from the where clause
   // and answer with an arbitrary community's name.
-  remoteUser.communityName = remoteUser.communityUuid
-    ? await lookups.communityName(remoteUser.communityUuid)
-    : null
+  const communityUuid = dbRemoteUser ? dbRemoteUser.communityUuid : ref.linkedUserCommunityUuid
+  remoteUser.communityName = communityUuid ? await lookups.communityName(communityUuid) : null
   return remoteUser
 }
 
@@ -195,8 +194,8 @@ export const fillForeignMemberAvatarDates = async (users: User[]): Promise<void>
  * keeps the caller's own id in the condition, whatever arrives here.
  */
 export const bookingCounterparty = async (ref: {
-  gradidoID: string
-  communityUuid?: string | null
+  gradidoID: Uuid
+  communityUuid?: Uuid | null
 }): Promise<BookingCounterparty> => {
   return {
     gradidoId: ref.gradidoID,

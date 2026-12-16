@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import { getLogger } from 'config-schema/test/testSetup'
 import {
   removeChatMessageImages,
@@ -16,6 +17,7 @@ import {
   dbSelectChatConversationMembers,
   dbSelectUsersByUuids,
 } from 'database'
+import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import {
   chatGroupAnnouncementRecipients,
@@ -53,16 +55,16 @@ jest.mock('database', () => {
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.util.chatGroupDelivery`)
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const ANNA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const BEN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-const CARLA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const ANNA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const BEN = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+const CARLA = Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
 const TITLE = 'Selbsthilfe Amstetten'
 const TEXT = 'Treffen am Samstag um 14 Uhr'
 
 const group = {
   id: 9,
-  conversationUuid: '30000000-0000-4000-8000-000000000009',
+  conversationUuid: Uuid.parse('30000000-0000-4000-8000-000000000009'),
   kind: 'group',
   homeCommunityUuid: HOME,
   directPairKey: null,
@@ -72,7 +74,7 @@ const group = {
   createdAt: new Date('2026-09-29T08:00:00.000Z'),
 } as ChatConversationSelect
 
-const user = (id: number, gradidoID: string, alias: string, extra: Partial<DbUser> = {}) =>
+const user = (id: number, gradidoID: Uuid, alias: string, extra: Partial<DbUser> = {}) =>
   ({
     id,
     communityUuid: HOME,
@@ -89,10 +91,7 @@ const anna = user(1, ANNA, 'anna')
 const ben = user(2, BEN, 'ben')
 const carla = user(3, CARLA, 'carla', { language: 'en' })
 
-const memberRow = (
-  gradidoId: string,
-  mutedAt: Date | null = null,
-): ChatConversationMemberSelect => ({
+const memberRow = (gradidoId: Uuid, mutedAt: Date | null = null): ChatConversationMemberSelect => ({
   conversationId: group.id,
   communityUuid: HOME,
   gradidoId,
@@ -104,7 +103,7 @@ const memberRow = (
 
 const stored = (): ChatMessageSelect => ({
   id: 70,
-  messageUuid: '10000000-0000-4000-8000-000000000070',
+  messageUuid: Uuid.parse('10000000-0000-4000-8000-000000000070'),
   conversationId: group.id,
   senderCommunityUuid: HOME,
   senderGradidoId: ANNA,
@@ -287,7 +286,7 @@ describe('mailableChatMembers', () => {
 
 describe('chatGroupAnnouncementRecipients', () => {
   beforeEach(() => {
-    byUuids.mockImplementation(async (pairs: { gradidoId: string }[]) =>
+    byUuids.mockImplementation(async (pairs: { gradidoId: Uuid }[]) =>
       pairs.map((pair, index) => ({
         id: 100 + index,
         communityUuid: HOME,
@@ -320,8 +319,8 @@ describe('chatGroupAnnouncementRecipients', () => {
   it('knows the sender named in capitals as the sender', async () => {
     members.mockResolvedValue([memberRow(ANNA), memberRow(BEN)])
     await chatGroupAnnouncementRecipients(group, {
-      communityUuid: HOME.toUpperCase(),
-      gradidoId: ANNA.toUpperCase(),
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(ANNA.toString().toUpperCase()),
     })
     expect(askedFor()).toEqual([BEN])
   })
@@ -375,7 +374,7 @@ describe('the mails of a group', () => {
       .mockResolvedValueOnce(new Error('550 mailbox unavailable'))
       .mockRejectedValueOnce(new Error('connection lost'))
       .mockResolvedValueOnce(SENT)
-    const dora = user(4, 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'dora')
+    const dora = user(4, Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd'), 'dora')
     await expect(
       mailChatGroupAnnouncement({
         group,

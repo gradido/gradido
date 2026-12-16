@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 import { eq } from 'drizzle-orm'
-import { Order, PasswordEncryptionType } from 'shared'
+import { Order, PasswordEncryptionType, Uuid } from 'shared'
 import { clearLogs, getLogger, printLogs } from '../../../config-schema/test/testSetup.bun'
 import { CommunitiesSelect, User as DbUser, UserContact as DbUserContact } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
@@ -44,7 +44,7 @@ afterAll(async () => {
 describe('user.typeorm.queries', () => {
   describe('findUserByIdentifier', () => {
     let homeCom: CommunitiesSelect
-    let communityUuid: string
+    let communityUuid: Uuid
     let communityName: string
     let userBibi: DbUser
 
@@ -52,7 +52,7 @@ describe('user.typeorm.queries', () => {
       await dbDeleteAllRowsExceptMigrations()
 
       homeCom = await createCommunity(false)
-      communityUuid = homeCom.communityUuid!
+      communityUuid = homeCom.communityUuid
       communityName = homeCom.name!
       userBibi = await userFactory(bibiBloxberg)
       await userFactory(peterLustig)
@@ -63,7 +63,7 @@ describe('user.typeorm.queries', () => {
     })
     describe('communityIdentifier is community uuid', () => {
       it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID, communityUuid)
+        const user = await findUserByIdentifier(userBibi.gradidoID.toString(), communityUuid)
         expect(user).toMatchObject(userBibi)
       })
 
@@ -82,9 +82,16 @@ describe('user.typeorm.queries', () => {
       })
     })
 
+    describe('communityIdentifier is community public key', () => {
+      it('userIdentifier is alias', async () => {
+        const user = await findUserByIdentifier(userBibi.alias, homeCom.publicKey)
+        expect(user).toMatchObject(userBibi)
+      })
+    })
+
     describe('communityIdentifier is community name', () => {
       it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID, communityName)
+        const user = await findUserByIdentifier(userBibi.gradidoID.toString(), communityName)
         expect(user).toMatchObject(userBibi)
       })
 
@@ -100,7 +107,7 @@ describe('user.typeorm.queries', () => {
     })
     describe('communityIdentifier is unknown', () => {
       it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID, 'unknown')
+        const user = await findUserByIdentifier(userBibi.gradidoID.toString(), 'unknown')
         expect(user).toBeNull()
       })
       it('userIdentifier is unknown', async () => {
@@ -110,7 +117,7 @@ describe('user.typeorm.queries', () => {
     })
     describe('communityIdentifier is empty', () => {
       it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID)
+        const user = await findUserByIdentifier(userBibi.gradidoID.toString())
         expect(user).toMatchObject(userBibi)
       })
 
@@ -139,7 +146,7 @@ describe('user.typeorm.queries', () => {
   // one still reaches them. This is the path `…/u/alias` takes.
   describe('finding somebody by a name they no longer use', () => {
     let homeCom: CommunitiesSelect
-    let communityUuid: string
+    let communityUuid: Uuid
     let communityName: string
     let bibi: DbUser
 
@@ -147,7 +154,7 @@ describe('user.typeorm.queries', () => {
       await dbDeleteAllRowsExceptMigrations()
 
       homeCom = await createCommunity(false)
-      communityUuid = homeCom.communityUuid!
+      communityUuid = homeCom.communityUuid
       communityName = homeCom.name!
       bibi = await userFactory({ ...bibiBloxberg, alias: 'newname' })
       await dbInsertUserAlias({ userId: bibi.id, alias: 'oldname', origin: 'chosen' })
@@ -206,7 +213,7 @@ describe('user.typeorm.queries', () => {
   })
 
   describe('findForeignUserByUuids', () => {
-    const FOREIGN_COMMUNITY = '99999999-9999-9999-9999-999999999999'
+    const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
     let sarah: DbUser
 
     beforeAll(async () => {
@@ -224,18 +231,21 @@ describe('user.typeorm.queries', () => {
       const found = await findForeignUserByUuids(FOREIGN_COMMUNITY, sarah.gradidoID)
       expect(found?.id).toBe(sarah.id)
       expect(
-        await findForeignUserByUuids('00000000-0000-0000-0000-000000000000', sarah.gradidoID),
+        await findForeignUserByUuids(
+          Uuid.parse('00000000-0000-0000-0000-000000000000'),
+          sarah.gradidoID,
+        ),
       ).toBeNull()
     })
 
     it('goes by the gradido id alone when the booking carries no community uuid', async () => {
       const found = await findForeignUserByUuids(null, sarah.gradidoID)
       expect(found?.id).toBe(sarah.id)
-      expect(await findForeignUserByUuids(null, 'nobody')).toBeNull()
+      expect(await findForeignUserByUuids(null, Uuid.v4())).toBeNull()
     })
 
     it('answers a whole set of ids at once, foreign rows only', async () => {
-      const rows = await dbFindForeignUsersByGradidoIds([sarah.gradidoID, 'nobody'])
+      const rows = await dbFindForeignUsersByGradidoIds([sarah.gradidoID, Uuid.v4()])
       expect(rows.map((row) => row.id)).toEqual([sarah.id])
       expect(await dbFindForeignUsersByGradidoIds([])).toEqual([])
     })

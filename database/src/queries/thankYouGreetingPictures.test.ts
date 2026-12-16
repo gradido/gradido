@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { inArray, or } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { DBDuplicateEntryError, DBNotFoundError } from '../errorTypes'
 import {
@@ -62,8 +64,8 @@ const ACCEPTED_BY = 881012
 const GONE_MAKER = 881013
 const NO_MAKER = 881019
 const MAKER_DELETED_AT = new Date('2026-10-06T08:00:00.000Z')
-const HOME_COMMUNITY = '11111111-1111-4111-8111-111111111111'
-const gid = (id: number) => `00000000-0000-4000-8000-000000${id}`
+const HOME_COMMUNITY = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const gid = (id: number) => Uuid.parse(`00000000-0000-4000-8000-000000${id}`)
 const makerOf = (link: { id: number }) =>
   link === GONE_MAKER_LINK ? GONE_MAKER : link === NO_MAKER_LINK ? NO_MAKER : MAKER
 const VALID_UNTIL = new Date('2026-10-17T14:00:00.000Z')

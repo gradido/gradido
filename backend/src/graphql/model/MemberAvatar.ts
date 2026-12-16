@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 import { Field, ObjectType } from 'type-graphql'
 
 /**
@@ -19,10 +20,10 @@ import { Field, ObjectType } from 'type-graphql'
 @ObjectType()
 export class MemberAvatar {
   @Field(() => String)
-  gradidoID: string
+  gradidoID: Uuid
 
   @Field(() => String, { nullable: true })
-  communityUuid: string | null
+  communityUuid: Uuid | null
 
   /** The small rendition, 128x128, base64 without a data URI prefix. */
   @Field(() => String)

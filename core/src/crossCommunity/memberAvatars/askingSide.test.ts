@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { afterEach, describe, expect, it, spyOn } from 'bun:test'
 import { CommunitiesSelect } from 'database'
-import { AVATAR_FULL_MAX_BYTES, AVATAR_SMALL_MAX_BYTES } from 'shared'
+import { AVATAR_FULL_MAX_BYTES, AVATAR_SMALL_MAX_BYTES, Uuid } from 'shared'
 import { Ed25519KeyPair, X25519KeyPair } from 'shared-native'
 import { ApiClient } from '../ApiClient'
 import { xcomMemberAvatarDates, xcomMemberAvatarFull, xcomMemberAvatarsSmall } from './askingSide'
@@ -10,9 +10,9 @@ import { xcomMemberAvatarDates, xcomMemberAvatarFull, xcomMemberAvatarsSmall } f
 // checks of the answer as between two servers. The envelope is apiRoutes' own test.
 // ⛔ spyOn, not mock.module: Bun cannot restore a module mock and core runs without --isolate.
 
-const PEER_UUID = '22222222-2222-4222-8222-222222222222'
-const ANNA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const BEN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const PEER_UUID = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const ANNA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const BEN = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
 const MONDAY = '2026-09-14T10:00:00.000Z'
 // A picture that decodes, 4 x 2 grey pixels: what another community answers with is held to
 // the bounds of this community's own avatars, header included.
@@ -69,7 +69,7 @@ describe('xcomMemberAvatarsSmall', () => {
     peerAnswers('memberAvatarsSmall', null, { status: 503 })
     const result = await xcomMemberAvatarsSmall(peer, [ANNA])
     expect(result.success).toBe(false)
-    expect(!result.success && result.error.message).toContain(PEER_UUID)
+    expect(!result.success && result.error.message).toContain(PEER_UUID.toString())
   })
 
   it('does not take a member nobody asked about, nor one twice', async () => {

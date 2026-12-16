@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { MatchingEntrySelect } from 'database'
+import { Uuid } from 'shared'
 import { Field, ObjectType } from 'type-graphql'
 
 @ObjectType()
@@ -18,7 +19,7 @@ export class MatchingEntry {
   }
 
   @Field(() => String)
-  uuid: string
+  uuid: Uuid
 
   @Field(() => String)
   matchingType: string

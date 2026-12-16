@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 import { Field, ObjectType } from 'type-graphql'
 
 /**
@@ -8,13 +9,13 @@ import { Field, ObjectType } from 'type-graphql'
 @ObjectType()
 export class UserNote {
   @Field(() => String, { nullable: true })
-  communityUuid: string | null
+  communityUuid: Uuid | null
 
   @Field(() => String, { nullable: true })
-  gradidoID: string | null
+  gradidoID: Uuid | null
 
   @Field(() => String, { nullable: true })
-  groupUuid: string | null
+  groupUuid: Uuid | null
 
   @Field(() => String)
   note: string

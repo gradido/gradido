@@ -2,7 +2,6 @@ import { sql } from 'drizzle-orm'
 import {
   bigint,
   boolean,
-  char,
   datetime,
   decimal,
   double,
@@ -21,11 +20,18 @@ import {
   varchar,
 } from 'drizzle-orm/mysql-core'
 import { createSelectSchema } from 'drizzle-orm/valibot'
-import { FirstCreationStatus } from 'shared'
+import { type Geometry } from 'geojson'
+import { FirstCreationStatus, uuidSchema } from 'shared'
 import * as v from 'valibot'
 import { AccountState } from '../enum/AccountState'
 import { AliasOrigin } from '../enum/AliasOrigin'
-import { customBinary, customGeometry, customGradidoUnit, customMediumBlob } from './customTypes'
+import {
+  customBinary,
+  customGeometry,
+  customGradidoUnit,
+  customMediumBlob,
+  customUuid,
+} from './customTypes'
 
 // The tables an empty database is built with (migration/createFromSchema.ts), so this file
 // has to describe them exactly as the migrations leave them - column order, types,
@@ -56,7 +62,7 @@ export const communitiesTable = mysqlTable(
     url: varchar({ length: 255 }).notNull(),
     publicKey: customBinary('public_key', { length: 32 }).notNull(),
     privateKey: customBinary('private_key', { length: 64 }).default(sql`NULL`),
-    communityUuid: char('community_uuid', { length: 36 }).notNull(),
+    communityUuid: customUuid('community_uuid').notNull(),
     authenticatedAt: datetime('authenticated_at', { mode: 'date', fsp: 3 }).default(sql`NULL`),
     // the last time a foreign community answered its community infos correctly
     verifiedAt: datetime('verified_at', { mode: 'date', fsp: 3 }).default(sql`NULL`),
@@ -268,7 +274,7 @@ export type ContributionMessageInsert = typeof contributionMessagesTable.$inferI
 export const creachatThreadsTable = mysqlTable(
   'creachat_threads',
   {
-    id: char({ length: 36 }).primaryKey().notNull(),
+    id: customUuid().primaryKey().notNull(),
     userId: int('user_id', { unsigned: true }).notNull(),
     messages: longtext().notNull(),
     createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
@@ -294,9 +300,9 @@ export const creaRecordsTable = mysqlTable(
   'crea_records',
   {
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
-    recordUuid: char('record_uuid', { length: 36 }).notNull(),
+    recordUuid: customUuid('record_uuid').notNull(),
     contributionRef: varchar('contribution_ref', { length: 64 }).notNull(),
-    communityUuid: char('community_uuid', { length: 36 }).default(sql`NULL`),
+    communityUuid: customUuid('community_uuid').default(sql`NULL`),
     personPseudonym: varchar('person_pseudonym', { length: 64 }).default(sql`NULL`),
     activity: varchar({ length: 255 }).notNull(),
     categoryKey: varchar('category_key', { length: 48 }).notNull(),
@@ -444,7 +450,7 @@ export const matchingEntriesTable = mysqlTable(
   'matching_entries',
   {
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
-    uuid: char({ length: 36 }).notNull(),
+    uuid: customUuid().notNull(),
     userId: int('user_id', { unsigned: true }).notNull(),
     matchingType: varchar('matching_type', { length: 12 }).notNull(),
     summary: varchar({ length: 160 }).notNull(),
@@ -552,7 +558,7 @@ export const eventMatchingArrivalsTable = mysqlTable(
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
     // `unsigned`, as in event_matching_entries: `users.id` is `int(10) unsigned`.
     userId: int('user_id', { unsigned: true }).notNull(),
-    matchingEntryUuid: char('matching_entry_uuid', { length: 36 }).notNull(),
+    matchingEntryUuid: customUuid('matching_entry_uuid').notNull(),
     createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)
       .notNull(),
@@ -592,15 +598,15 @@ export const pendingTransactionsTable = mysqlTable('pending_transactions', {
   memo: varchar({ length: 512 }).notNull(),
   creationDate: datetime('creation_date', { mode: 'date', fsp: 3 }).default(sql`NULL`),
   userId: int('user_id', { unsigned: true }).notNull(),
-  userGradidoId: char('user_gradido_id', { length: 36 }).notNull(),
+  userGradidoId: customUuid('user_gradido_id').notNull(),
   userName: varchar('user_name', { length: 512 }).collate('utf8mb4_unicode_ci').default(sql`NULL`),
-  userCommunityUuid: char('user_community_uuid', { length: 36 }).notNull(),
+  userCommunityUuid: customUuid('user_community_uuid').notNull(),
   linkedUserId: int('linked_user_id', { unsigned: true }).default(sql`NULL`),
-  linkedUserGradidoId: char('linked_user_gradido_id', { length: 36 }).notNull(),
+  linkedUserGradidoId: customUuid('linked_user_gradido_id').notNull(),
   linkedUserName: varchar('linked_user_name', { length: 512 })
     .collate('utf8mb4_unicode_ci')
     .default(sql`NULL`),
-  linkedUserCommunityUuid: char('linked_user_community_uuid', { length: 36 }).notNull(),
+  linkedUserCommunityUuid: customUuid('linked_user_community_uuid').notNull(),
   linkedTransactionId: int('linked_transaction_id', { unsigned: true }).default(sql`NULL`),
 })
 
@@ -656,15 +662,15 @@ export const transactionsTable = mysqlTable(
     memo: varchar({ length: 512 }).notNull(),
     creationDate: datetime('creation_date', { mode: 'date', fsp: 3 }).default(sql`NULL`),
     userId: int('user_id', { unsigned: true }).notNull(),
-    userCommunityUuid: char('user_community_uuid', { length: 36 }).default(sql`NULL`),
-    userGradidoId: char('user_gradido_id', { length: 36 }).notNull(),
+    userCommunityUuid: customUuid('user_community_uuid').default(sql`NULL`),
+    userGradidoId: customUuid('user_gradido_id').notNull(),
     userName: varchar('user_name', { length: 512 }).default(sql`NULL`),
     // The counterparty of a SEND or RECEIVE row, written by executeTransaction on both
     // rows of a transfer. `linkedUserId` is set for a member of this community; the uuid
     // pair alone identifies a member of another one.
     linkedUserId: int('linked_user_id', { unsigned: true }).default(sql`NULL`),
-    linkedUserCommunityUuid: char('linked_user_community_uuid', { length: 36 }).default(sql`NULL`),
-    linkedUserGradidoId: char('linked_user_gradido_id', { length: 36 }).default(sql`NULL`),
+    linkedUserCommunityUuid: customUuid('linked_user_community_uuid').default(sql`NULL`),
+    linkedUserGradidoId: customUuid('linked_user_gradido_id').default(sql`NULL`),
     linkedUserName: varchar('linked_user_name', { length: 512 }).default(sql`NULL`),
     linkedTransactionId: int('linked_transaction_id', { unsigned: true }).default(sql`NULL`),
     // Whether the recipient saw the transfer (migration 0169, Chat E-086). Only meaningful on a
@@ -765,10 +771,8 @@ export const usersTable = mysqlTable(
   {
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
     foreign: boolean().default(false).notNull(),
-    gradidoId: char('gradido_id', { length: 36 }).notNull(),
-    communityUuid: varchar('community_uuid', { length: 36 })
-      .collate('utf8mb4_general_ci')
-      .notNull(),
+    gradidoId: customUuid('gradido_id').notNull(),
+    communityUuid: customUuid('community_uuid').notNull(),
     // Mandatory since migration 0164, for the cached copies of members of other communities
     // (`foreign = 1`) as well: they are filed with the alias that community sent, or not at all.
     alias: varchar({ length: 20 }).notNull(),
@@ -842,7 +846,15 @@ export const usersTable = mysqlTable(
 
 export type UserSelect = typeof usersTable.$inferSelect
 export type UserInsert = typeof usersTable.$inferInsert
+const geoJsonPointSchema = v.object({
+  type: v.literal('Point'),
+  coordinates: v.tuple([v.number(), v.number()]),
+})
 export const userSelectSchema = createSelectSchema(usersTable, {
+  gradidoId: uuidSchema,
+  communityUuid: uuidSchema,
+  // typed as the column reads it: customGeometry hands over points only
+  location: v.nullable(v.custom<Geometry>((value) => v.is(geoJsonPointSchema, value))),
   accountState: v.enum(AccountState),
   firstCreationStatus: v.nullable(v.enum(FirstCreationStatus)),
 })
@@ -1005,8 +1017,8 @@ export const userFavoritesTable = mysqlTable(
     // `unsigned`, because migration 0128 writes `int(10) unsigned` -- a schema that mirrors
     // the table in part is what the transactions row was fixed for two commits earlier.
     userId: int('user_id', { unsigned: true }).notNull(),
-    favoriteCommunityUuid: varchar('favorite_community_uuid', { length: 36 }).notNull(),
-    favoriteGradidoId: varchar('favorite_gradido_id', { length: 36 }).notNull(),
+    favoriteCommunityUuid: customUuid('favorite_community_uuid').notNull(),
+    favoriteGradidoId: customUuid('favorite_gradido_id').notNull(),
     createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)
       .notNull(),
@@ -1033,9 +1045,9 @@ export const userNotesTable = mysqlTable(
     userId: int('user_id', { unsigned: true }).notNull(),
     subjectKind: varchar('subject_kind', { length: 16 }).$type<UserNoteSubjectKind>().notNull(),
     // A person's community; '' for a group, which its uuid alone names.
-    subjectCommunityUuid: varchar('subject_community_uuid', { length: 36 }).notNull(),
+    subjectCommunityUuid: customUuid('subject_community_uuid').notNull(),
     // A person's gradido id, or a group's uuid.
-    subjectUuid: varchar('subject_uuid', { length: 36 }).notNull(),
+    subjectUuid: customUuid('subject_uuid').notNull(),
     note: text().notNull(),
     createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)
@@ -1062,8 +1074,8 @@ export const userKeptPicturesTable = mysqlTable(
   'user_kept_pictures',
   {
     userId: int('user_id', { unsigned: true }).notNull(),
-    subjectCommunityUuid: varchar('subject_community_uuid', { length: 36 }).notNull(),
-    subjectGradidoId: varchar('subject_gradido_id', { length: 36 }).notNull(),
+    subjectCommunityUuid: customUuid('subject_community_uuid').notNull(),
+    subjectGradidoId: customUuid('subject_gradido_id').notNull(),
     pictureSmall: customMediumBlob('picture_small').notNull(),
     pictureFull: customMediumBlob('picture_full').notNull(),
     mimeType: varchar('mime_type', { length: 32 }).notNull(),
@@ -1142,8 +1154,8 @@ export type UserCreationGroupInsert = typeof userCreationGroupsTable.$inferInser
 export const foreignMemberAvatarDatesTable = mysqlTable(
   'foreign_member_avatar_dates',
   {
-    communityUuid: varchar('community_uuid', { length: 36 }).notNull(),
-    gradidoId: varchar('gradido_id', { length: 36 }).notNull(),
+    communityUuid: customUuid('community_uuid').notNull(),
+    gradidoId: customUuid('gradido_id').notNull(),
     avatarUpdatedAt: datetime('avatar_updated_at', { mode: 'date', fsp: 3 }).default(sql`NULL`),
     checkedAt: datetime('checked_at', { mode: 'date', fsp: 3 }).notNull(),
   },
@@ -1303,15 +1315,15 @@ export const chatConversationsTable = mysqlTable(
   'chat_conversations',
   {
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
-    conversationUuid: char('conversation_uuid', { length: 36 }).notNull(),
+    conversationUuid: customUuid('conversation_uuid').notNull(),
     kind: varchar({ length: 16 }).$type<ChatConversationKind>().notNull(),
     // NULL for a direct conversation; for a group the community of its founder.
-    homeCommunityUuid: char('home_community_uuid', { length: 36 }).default(sql`NULL`),
+    homeCommunityUuid: customUuid('home_community_uuid').default(sql`NULL`),
     // Direct conversations only, built by directChatPairKey (queries/chatConversations.ts).
     directPairKey: varchar('direct_pair_key', { length: 150 }).default(sql`NULL`),
     title: varchar({ length: 100 }).default(sql`NULL`),
-    createdByCommunityUuid: char('created_by_community_uuid', { length: 36 }).notNull(),
-    createdByGradidoId: char('created_by_gradido_id', { length: 36 }).notNull(),
+    createdByCommunityUuid: customUuid('created_by_community_uuid').notNull(),
+    createdByGradidoId: customUuid('created_by_gradido_id').notNull(),
     createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)
       .notNull(),
@@ -1329,8 +1341,8 @@ export const chatConversationMembersTable = mysqlTable(
   'chat_conversation_members',
   {
     conversationId: int('conversation_id', { unsigned: true }).notNull(),
-    communityUuid: char('community_uuid', { length: 36 }).notNull(),
-    gradidoId: char('gradido_id', { length: 36 }).notNull(),
+    communityUuid: customUuid('community_uuid').notNull(),
+    gradidoId: customUuid('gradido_id').notNull(),
     role: varchar({ length: 16 }).$type<ChatConversationMemberRole>().default('member').notNull(),
     joinedAt: datetime('joined_at', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)
@@ -1354,22 +1366,20 @@ export const chatMessagesTable = mysqlTable(
     // The order of arrival on this server, and the only order a conversation has.
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
     // The same on both servers of a message that crossed the border.
-    messageUuid: char('message_uuid', { length: 36 }).notNull(),
+    messageUuid: customUuid('message_uuid').notNull(),
     conversationId: int('conversation_id', { unsigned: true }).notNull(),
-    senderCommunityUuid: char('sender_community_uuid', { length: 36 }).notNull(),
-    senderGradidoId: char('sender_gradido_id', { length: 36 }).notNull(),
+    senderCommunityUuid: customUuid('sender_community_uuid').notNull(),
+    senderGradidoId: customUuid('sender_gradido_id').notNull(),
     subject: text().default(sql`NULL`),
     body: text().notNull(),
     // The first writer of a forwarded message (E-059, migration 0150): both set on a copy that was
     // forwarded -- through several forwardings, the one who wrote the words --, both NULL on
     // every other message.
-    forwardedFromCommunityUuid: char('forwarded_from_community_uuid', { length: 36 }).default(
-      sql`NULL`,
-    ),
-    forwardedFromGradidoId: char('forwarded_from_gradido_id', { length: 36 }).default(sql`NULL`),
+    forwardedFromCommunityUuid: customUuid('forwarded_from_community_uuid').default(sql`NULL`),
+    forwardedFromGradidoId: customUuid('forwarded_from_gradido_id').default(sql`NULL`),
     // The message this one answers (migration 0157), by its uuid; NULL on every other message.
     // Read from the answered message when the thread is shown -- nothing of it is copied.
-    replyToMessageUuid: char('reply_to_message_uuid', { length: 36 }).default(sql`NULL`),
+    replyToMessageUuid: customUuid('reply_to_message_uuid').default(sql`NULL`),
     notify: varchar({ length: 8 }).$type<ChatMessageNotify>().notNull(),
     mailState: varchar('mail_state', { length: 8 })
       .$type<ChatMessageMailState>()
@@ -1416,8 +1426,8 @@ export const chatMessageReactionsTable = mysqlTable(
   {
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
     messageId: int('message_id', { unsigned: true }).notNull(),
-    communityUuid: char('community_uuid', { length: 36 }).notNull(),
-    gradidoId: char('gradido_id', { length: 36 }).notNull(),
+    communityUuid: customUuid('community_uuid').notNull(),
+    gradidoId: customUuid('gradido_id').notNull(),
     emoji: varchar({ length: 16 }).collate('utf8mb4_bin').notNull(),
     createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)
@@ -1451,8 +1461,8 @@ export const chatMessageImagesTable = mysqlTable(
   {
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
     // What the wallet fetches the picture by.
-    imageUuid: char('image_uuid', { length: 36 }).notNull(),
-    messageUuid: char('message_uuid', { length: 36 }).notNull(),
+    imageUuid: customUuid('image_uuid').notNull(),
+    messageUuid: customUuid('message_uuid').notNull(),
     // Ready for several pictures in one message; 0 while a message carries one.
     position: tinyint({ unsigned: true }).default(0).notNull(),
     width: smallint({ unsigned: true }).notNull(),

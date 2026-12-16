@@ -1,4 +1,12 @@
-import { IsBoolean, IsInt, IsNumber, IsOptional, IsPositive, IsString } from 'class-validator'
+import {
+  IsBoolean,
+  IsInt,
+  IsNumber,
+  IsOptional,
+  IsPositive,
+  IsString,
+  IsUUID,
+} from 'class-validator'
 import { Field, Float, InputType, Int } from 'type-graphql'
 
 // One "Vorgang" for Crea: the contribution text plus the deterministic
@@ -75,7 +83,7 @@ export class CreaContributionInput {
 
   @Field(() => String, { nullable: true })
   @IsOptional()
-  @IsString()
+  @IsUUID()
   communityUuid?: string | null
 
   @Field(() => String, { nullable: true })

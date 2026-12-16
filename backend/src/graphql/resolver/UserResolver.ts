@@ -10,7 +10,7 @@ import { GmsPublishLocationType } from '@enum/GmsPublishLocationType'
 import { Order } from '@enum/Order'
 import { PasswordEncryptionType } from '@enum/PasswordEncryptionType'
 import { PublishNameType } from '@enum/PublishNameType'
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { AdminUser, SearchAdminUsersResult } from '@model/AdminUser'
 import { AliasStatus } from '@model/AliasStatus'
 import { GmsUserAuthenticationResult } from '@model/GmsUserAuthenticationResult'
@@ -86,6 +86,7 @@ import random from 'random-bigint'
 import {
   ALIAS_QUOTA_PER_WINDOW,
   ALIAS_QUOTA_WINDOW_MS,
+  communityIdentifierSchema,
   FirstCreationStatus,
   isUsableLocation,
   languageSchema,
@@ -96,6 +97,7 @@ import {
   passwordSchema,
   Result,
   USER_NOT_FOUND,
+  Uuid,
   uint64StringSchema,
   updateAllDefinedAndChanged,
   XComRequestError,
@@ -187,7 +189,7 @@ export const activationLink = (verificationCode: string, logger: Logger): string
  * untouched.
  */
 const relayMemberAvatars = async <T>(
-  communityUuid: string,
+  communityUuid: Uuid,
   ask: (community: CommunitiesSelect) => Promise<Result<T, XComRequestError>>,
 ): Promise<T | null> => {
   // the other side refuses a community that has not completed the handshake with it
@@ -1124,13 +1126,16 @@ export class UserResolver {
     // Its answer stays out of the request log (plugins.ts).
     context.requestBudget.profilePicturesServed += 1
 
-    const { home, foreign } = splitMemberRefsByCommunity(refs, await resolveCommunityUuid(null))
+    const { home, foreign } = splitMemberRefsByCommunity(
+      refs.map(memberRefOf),
+      await resolveCommunityUuid(null),
+    )
 
     const rows = await dbFindMemberAvatarsSmall(home)
     const avatars = rows.map((row) => {
       const avatar = new MemberAvatar()
       avatar.gradidoID = row.gradidoId
-      avatar.communityUuid = row.communityUuid
+      avatar.communityUuid = row.communityUuid ?? null
       avatar.avatar = row.avatarSmall.toString('base64')
       avatar.avatarUpdatedAt = row.updatedAt
       return avatar
@@ -1140,7 +1145,7 @@ export class UserResolver {
     // failures already arrive as an empty list; `allSettled` keeps a throw nobody expected in
     // one of them from taking this community's faces with it.
     const relayed = await Promise.allSettled(
-      [...foreign].map(async ([communityUuid, gradidoIDs]) => {
+      foreign.map(async ([communityUuid, gradidoIDs]) => {
         // ⛔ Counted in the HTTP request's budget before anything is looked up or sent, like
         // the full pictures below: aliases repeat this field inside one document.
         context.requestBudget.memberAvatarsRelayed += 1
@@ -1215,17 +1220,18 @@ export class UserResolver {
     // id alone does not identify one person -- see the query for why matching only it
     // would hand back whoever the database reached first. The input still admits a ref
     // without a uuid (see MemberAvatarRefInput); it is read as THIS community.
-    const communityUuid = await resolveCommunityUuid(ref.communityUuid)
+    const { gradidoID, communityUuid: refCommunityUuid } = memberRefOf(ref)
+    const communityUuid = await resolveCommunityUuid(refCommunityUuid)
 
     // Another community's member: that community holds the picture (AS-020). Counted in the
     // budget above before anything is asked, like a picture of this community.
-    if (communityUuid !== (await resolveCommunityUuid(null))) {
+    if (!communityUuid.equals(await resolveCommunityUuid(null))) {
       return relayMemberAvatars(communityUuid, (community) =>
-        xcomMemberAvatarFull(community, ref.gradidoID),
+        xcomMemberAvatarFull(community, gradidoID),
       )
     }
 
-    const avatar = await dbFindMemberAvatarFull(ref.gradidoID, communityUuid)
+    const avatar = await dbFindMemberAvatarFull(gradidoID, communityUuid)
     return avatar ? avatar.toString('base64') : null
   }
 
@@ -1691,7 +1697,10 @@ export class UserResolver {
       communityIdentifier = parts[0]
       identifier = parts[1]
     }
-    const foundDbUser = await findUserByIdentifier(identifier, communityIdentifier)
+    const foundDbUser = await findUserByIdentifier(
+      identifier,
+      communityIdentifier && parseOrThrowFirstIssue(communityIdentifierSchema, communityIdentifier),
+    )
     if (!foundDbUser) {
       createLogger('user').debug('User not found', identifier, communityIdentifier)
       throw new Error(USER_NOT_FOUND)

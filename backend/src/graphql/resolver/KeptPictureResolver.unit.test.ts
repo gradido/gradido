@@ -7,6 +7,8 @@
 // out its own fakes, and the module under test is imported in `beforeAll`. LogError is one of the
 // fakes: what the resolver hands it is what would reach the log -- the resolver writes nothing to
 // a log itself.
+
+import { Uuid } from 'shared'
 import { KEPT_PICTURES_MAX_PER_REQUEST } from '@/data/KeptPictures.logic'
 import type { Context } from '@/server/context'
 
@@ -55,7 +57,7 @@ beforeAll(async () => {
 // reset, not only clear: a `mock…Once` a test left unused must not answer in the next one
 beforeEach(() => {
   jest.resetAllMocks()
-  mockResolveCommunityUuid.mockImplementation(async (uuid: string | null) => uuid ?? HOME)
+  mockResolveCommunityUuid.mockImplementation(async (uuid: Uuid | null) => uuid ?? Uuid.parse(HOME))
   mockDatabaseErrorCode.mockReturnValue('ER_LOCK_WAIT_TIMEOUT')
   mockAcceptAvatarRenditions.mockResolvedValue({
     small: Buffer.from(PICTURE),
@@ -69,7 +71,7 @@ const lenasRequest = (): Context =>
     token: null,
     setHeaders: [],
     requestBudget: newRequestBudget(),
-    user: { id: 1, communityUuid: HOME, gradidoID: 'lena-id' },
+    user: { id: 1, communityUuid: Uuid.parse(HOME), gradidoID: Uuid.v4() },
   }) as unknown as Context
 
 const annasRef = { gradidoID: ANNA, communityUuid: HOME }
@@ -83,8 +85,8 @@ describe('KeptPictureResolver', () => {
     await resolver.keptPictureFull(annasRef, lenasRequest())
     expect(mockDatabase.dbSelectUserKeptPicturesSmall).toHaveBeenCalledWith(1)
     expect(mockDatabase.dbSelectUserKeptPictureFull).toHaveBeenCalledWith(1, {
-      communityUuid: HOME,
-      gradidoId: ANNA.toLowerCase(),
+      communityUuid: Uuid.parse(HOME),
+      gradidoId: Uuid.parse(ANNA),
     })
   })
 
@@ -95,8 +97,8 @@ describe('KeptPictureResolver', () => {
       lenasRequest(),
     )
     expect(mockDatabase.dbSelectUserKeptPictureFull).toHaveBeenCalledWith(1, {
-      communityUuid: HOME,
-      gradidoId: ANNA.toLowerCase(),
+      communityUuid: Uuid.parse(HOME),
+      gradidoId: Uuid.parse(ANNA),
     })
   })
 
@@ -173,8 +175,8 @@ describe('KeptPictureResolver', () => {
     expect(mockAcceptAvatarRenditions).toHaveBeenCalledWith('small', 'full')
     expect(mockDatabase.dbUpsertUserKeptPicture).toHaveBeenCalledWith({
       userId: 1,
-      subjectCommunityUuid: HOME,
-      subjectGradidoId: ANNA.toLowerCase(),
+      subjectCommunityUuid: Uuid.parse(HOME),
+      subjectGradidoId: Uuid.parse(ANNA),
       pictureSmall: Buffer.from(PICTURE),
       pictureFull: Buffer.from(PICTURE),
       mimeType: 'image/jpeg',

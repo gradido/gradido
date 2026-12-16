@@ -69,8 +69,8 @@ const messageOf = (
   userAlias: row.authorAlias,
   userAvatarColorIndex:
     row.authorAlias === null ? null : avatarColorIndex(row.authorFirstName, row.authorLastName),
-  userGradidoID: row.authorGradidoId,
-  userCommunityUuid: row.authorCommunityUuid,
+  userGradidoID: row.authorGradidoId ?? null,
+  userCommunityUuid: row.authorCommunityUuid ?? null,
   userAvatarUpdatedAt: avatarUpdatedAt,
 })
 

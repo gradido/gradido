@@ -15,6 +15,7 @@ import {
   MatchingEntryInsert,
   MatchingEntrySelect,
 } from 'database'
+import { Uuid } from 'shared'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { makeEventMatchingEntry } from './makeEventMatchingEntry'
@@ -59,7 +60,6 @@ const logger = getLogger(
   `${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.util.makeEventMatchingEntry`,
 )
 
-const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 const MAREN = 17
 // A member who takes part in the matching: the GMS is asked about her entries.
 const maren = { id: MAREN, gradidoID: 'marens-gradido-id', gmsAllowed: true } as unknown as DbUser
@@ -258,7 +258,7 @@ describe('makeEventMatchingEntry', () => {
 
       expect(insertMock).toHaveBeenCalledTimes(1)
       expect(storedRow()).toEqual({
-        uuid: expect.stringMatching(UUID_V4),
+        uuid: expect.any(Uuid),
         userId: MAREN,
         matchingType: 'interest',
         summary: 'Kongress Frequency Healing',

@@ -53,9 +53,14 @@ import {
 import { asc, eq } from 'drizzle-orm'
 import { GraphQLError } from 'graphql'
 import { gql } from 'graphql-tag'
-import { AVATAR_FULL_MAX_BYTES, AVATAR_SMALL_MAX_BYTES, OptInType, UserContactType } from 'shared'
+import {
+  AVATAR_FULL_MAX_BYTES,
+  AVATAR_SMALL_MAX_BYTES,
+  OptInType,
+  UserContactType,
+  Uuid,
+} from 'shared'
 import { reencodeImage } from 'shared-native'
-import { v4 as uuidv4 } from 'uuid'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
 import {
   deleteGmsUser,
@@ -334,7 +339,7 @@ describe('UserResolver', () => {
         // `foreign` like every row storeForeignUser writes.
         const otherCommunity = await createCommunity(true, {
           url: 'http://other.invalid/api/',
-          communityUuid: uuidv4(),
+          communityUuid: Uuid.v4(),
           authenticatedAt: new Date(),
           name: 'Other community',
           description: 'a name that exists only over there',
@@ -364,7 +369,7 @@ describe('UserResolver', () => {
 
         await register('by@alias.de', { referrerAlias: 'MeisterBob' })
         await register('by@unknown-alias.de', { referrerAlias: 'NobodyHere' })
-        await register('by@gradido-id.de', { referrerAlias: bob.gradidoID })
+        await register('by@gradido-id.de', { referrerAlias: bob.gradidoID.toString() })
         await register('by@deleted-member.de', { referrerAlias: 'BlackHoles' })
         await register('by@other-community.de', { referrerAlias: 'FarAway' })
         await register('by@link-and-alias.de', {
@@ -416,7 +421,7 @@ describe('UserResolver', () => {
       let homeCom: CommunitiesSelect
 
       const code = (userId = bob.id, now = new Date()): string =>
-        mintGuarantorCode(userId, homeCom.communityUuid as string, now).code
+        mintGuarantorCode(userId, homeCom.communityUuid, now).code
 
       const register = (email: string, extra: Record<string, string>) =>
         mutate({
@@ -1047,7 +1052,7 @@ describe('UserResolver', () => {
           await expectVouchedAccount('last@link.de', peter)
 
           const atTheTable = await register('table@link.de', {
-            guarantorCode: mintGuarantorCode(peter.id, homeCom.communityUuid as string).code,
+            guarantorCode: mintGuarantorCode(peter.id, homeCom.communityUuid).code,
             password: PASSWORD,
           })
           expect(atTheTable.errors).toEqual([new GraphQLError('Vouching limit reached')])
@@ -1194,7 +1199,7 @@ describe('UserResolver', () => {
           await registerOverOneConnection({
             ...variables,
             email: 'one.table@example.org',
-            guarantorCode: mintGuarantorCode(bob.id, homeCom.communityUuid as string).code,
+            guarantorCode: mintGuarantorCode(bob.id, homeCom.communityUuid).code,
             password: 'Aa12345_',
           }),
         ).toBe('opened')
@@ -1341,7 +1346,7 @@ describe('UserResolver', () => {
           await db
             .getDataSource()
             .query('SELECT uuid FROM matching_entries WHERE user_id = ?', [userId])
-        ).map((row: { uuid: string }) => row.uuid)
+        ).map((row: { uuid: Uuid }) => row.uuid)
       // The password in force. setPassword answers false to the one already set, without
       // making anything -- so a later confirmation in these tests sets a new one.
       let password = 'Aa12345_'
@@ -4050,7 +4055,7 @@ describe('UserResolver', () => {
         url: 'http://localhost/api',
         publicKey: Buffer.from('publicKey-HomeCommunity'),
         privateKey: Buffer.from('privateKey-HomeCommunity'),
-        communityUuid: uuidv4(), // 'HomeCom-UUID'
+        communityUuid: Uuid.v4(), // 'HomeCom-UUID'
         authenticatedAt: new Date(),
         name: 'HomeCommunity-name',
         description: 'HomeCommunity-description',
@@ -4060,7 +4065,7 @@ describe('UserResolver', () => {
         url: 'http://stage-2.gradido.net/api',
         publicKey: Buffer.from('publicKey-stage-2_Community'),
         privateKey: Buffer.from('privateKey-stage-2_Community'),
-        communityUuid: uuidv4(), // 'Stage2-Com-UUID'
+        communityUuid: Uuid.v4(), // 'Stage2-Com-UUID'
         authenticatedAt: new Date(),
         name: 'Stage-2_Community-name',
         description: 'Stage-2_Community-description',
@@ -4155,7 +4160,7 @@ describe('UserResolver', () => {
         variables: { identifier: owner.gradidoID, communityIdentifier: homeCom.communityUuid },
       })
       // The member is found -- only the field is withheld.
-      expect(res.data.user.gradidoID).toBe(owner.gradidoID)
+      expect(res.data.user.gradidoID).toEqual(owner.gradidoID)
       expect(res.data.user.transfersInChat).toBeNull()
     })
 
@@ -4243,7 +4248,7 @@ describe('UserResolver', () => {
       })
       // The user is found - only the field is withheld, so this is the resolver at work
       // and not a lookup that failed.
-      expect(res.data.user.gradidoID).toBe(author.gradidoID)
+      expect(res.data.user.gradidoID).toEqual(author.gradidoID)
       expect(res.data.user.aboutMe).toBeNull()
     })
   })
@@ -4348,7 +4353,7 @@ describe('UserResolver', () => {
       const res: any = await asksForBibi()
       // The member is found - only the field is withheld, so this is the field resolver at
       // work and not a lookup that failed.
-      expect(res.data.user.gradidoID).toBe(bibi.gradidoID)
+      expect(res.data.user.gradidoID).toEqual(bibi.gradidoID)
       expect(res.data.user.userLocation).toBeNull()
     })
 
@@ -4357,21 +4362,21 @@ describe('UserResolver', () => {
     it('hides the position from the moderation as well', async () => {
       await signIn('peter@lustig.de')
       const res: any = await asksForBibi()
-      expect(res.data.user.gradidoID).toBe(bibi.gradidoID)
+      expect(res.data.user.gradidoID).toEqual(bibi.gradidoID)
       expect(res.data.user.userLocation).toBeNull()
     })
 
     it('hides the position of the member who made a link from whoever holds its code', async () => {
       const link = await readsLinkWithoutLogin(openLinkCode)
-      expect(link.senderUser.gradidoID).toBe(bibi.gradidoID)
+      expect(link.senderUser.gradidoID).toEqual(bibi.gradidoID)
       expect(link.senderUser.userLocation).toBeNull()
     })
 
     it('hides the position of the member who took the link as well', async () => {
       const link = await readsLinkWithoutLogin(takenLinkCode)
-      expect(link.redeemedBy.gradidoID).toBe(bob.gradidoID)
+      expect(link.redeemedBy.gradidoID).toEqual(bob.gradidoID)
       expect(link.redeemedBy.userLocation).toBeNull()
-      expect(link.senderUser.gradidoID).toBe(bibi.gradidoID)
+      expect(link.senderUser.gradidoID).toEqual(bibi.gradidoID)
       expect(link.senderUser.userLocation).toBeNull()
     })
 
@@ -4505,21 +4510,21 @@ describe('UserResolver', () => {
       expect(res.errors).toBeUndefined()
       // The member is found - only the field is withheld, so this is the field resolver at
       // work and not a lookup that failed.
-      expect(res.data.user.gradidoID).toBe(bibi.gradidoID)
+      expect(res.data.user.gradidoID).toEqual(bibi.gradidoID)
       expect(res.data.user.findableOnMap).toBeNull()
     })
 
     it('does not tell whoever holds the code of a link the member made', async () => {
       const link = await readsLinkWithoutLogin(openLinkCode)
-      expect(link.senderUser.gradidoID).toBe(bibi.gradidoID)
+      expect(link.senderUser.gradidoID).toEqual(bibi.gradidoID)
       expect(link.senderUser.findableOnMap).toBeNull()
     })
 
     it('nor about the member who took the link', async () => {
       const link = await readsLinkWithoutLogin(takenLinkCode)
-      expect(link.redeemedBy.gradidoID).toBe(bob.gradidoID)
+      expect(link.redeemedBy.gradidoID).toEqual(bob.gradidoID)
       expect(link.redeemedBy.findableOnMap).toBeNull()
-      expect(link.senderUser.gradidoID).toBe(bibi.gradidoID)
+      expect(link.senderUser.gradidoID).toEqual(bibi.gradidoID)
       expect(link.senderUser.findableOnMap).toBeNull()
     })
 
@@ -4558,7 +4563,7 @@ describe('UserResolver', () => {
         await User.update({ id: bibi.id }, { gmsAllowed: false })
         try {
           const res: any = await asksFor(bibi)
-          expect(res.data.user.gradidoID).toBe(bibi.gradidoID)
+          expect(res.data.user.gradidoID).toEqual(bibi.gradidoID)
           expect(res.data.user.findableOnMap).toBe(false)
         } finally {
           await User.update({ id: bibi.id }, { gmsAllowed: true })
@@ -4573,7 +4578,7 @@ describe('UserResolver', () => {
         CONFIG.MATCHING_ACTIVE = false
         try {
           const res: any = await asksFor(bibi)
-          expect(res.data.user.gradidoID).toBe(bibi.gradidoID)
+          expect(res.data.user.gradidoID).toEqual(bibi.gradidoID)
           expect(res.data.user.findableOnMap).toBe(false)
           expect((await searchRowOf(bibi)).findableOnMap).toBe(false)
         } finally {
@@ -4613,7 +4618,7 @@ describe('UserResolver', () => {
         try {
           const row = await searchRowOf(bibi)
           // Still found, as deleted, with switch and place untouched in the row.
-          expect(row.gradidoID).toBe(bibi.gradidoID)
+          expect(row.gradidoID).toEqual(bibi.gradidoID)
           expect(row.deletedAt).not.toBeNull()
           expect(row.findableOnMap).toBe(false)
         } finally {
@@ -4729,7 +4734,7 @@ describe('UserResolver', () => {
       const res: any = await asksForOwner()
       // The member is found and nothing was refused - only the field is withheld.
       expect(res.errors).toBeUndefined()
-      expect(res.data.user.gradidoID).toBe(owner.gradidoID)
+      expect(res.data.user.gradidoID).toEqual(owner.gradidoID)
       expect(res.data.user[setting]).toBeNull()
     })
 
@@ -4737,7 +4742,7 @@ describe('UserResolver', () => {
       await signIn('peter@lustig.de')
       const res: any = await asksForOwner()
       expect(res.errors).toBeUndefined()
-      expect(res.data.user.gradidoID).toBe(owner.gradidoID)
+      expect(res.data.user.gradidoID).toEqual(owner.gradidoID)
       expect(res.data.user[setting]).toBeNull()
     })
 
@@ -4750,7 +4755,7 @@ describe('UserResolver', () => {
           variables: { code: linkCode },
         })
         expect(res.errors).toBeUndefined()
-        expect(res.data.queryTransactionLink.senderUser.gradidoID).toBe(owner.gradidoID)
+        expect(res.data.queryTransactionLink.senderUser.gradidoID).toEqual(owner.gradidoID)
         expect(res.data.queryTransactionLink.senderUser[setting]).toBeNull()
       },
     )
@@ -5153,7 +5158,7 @@ describe('UserResolver', () => {
       })
       // The member is found - only the field is withheld, so this is the field resolver
       // at work and not a lookup that failed.
-      expect(res.data.user.gradidoID).toBe(owner.gradidoID)
+      expect(res.data.user.gradidoID).toEqual(owner.gradidoID)
       expect(res.data.user.avatar).toBeNull()
     })
 
@@ -5175,7 +5180,7 @@ describe('UserResolver', () => {
         })
         expect(res.errors).toBeUndefined()
         expect(res.data.memberAvatars).toHaveLength(1)
-        expect(res.data.memberAvatars[0].gradidoID).toBe(owner.gradidoID)
+        expect(res.data.memberAvatars[0].gradidoID).toEqual(owner.gradidoID)
         expect(res.data.memberAvatars[0].avatar).toBe(JPEG_BASE64)
         expect(res.data.memberAvatars[0].avatarUpdatedAt).not.toBeNull()
       })
@@ -5212,7 +5217,12 @@ describe('UserResolver', () => {
         const res: any = await query({
           query: memberAvatars,
           variables: {
-            refs: [{ gradidoID: 'ffffffff-ffff-4fff-8fff-ffffffffffff', communityUuid: null }],
+            refs: [
+              {
+                gradidoID: Uuid.parse('ffffffff-ffff-4fff-8fff-ffffffffffff'),
+                communityUuid: null,
+              },
+            ],
           },
         })
         expect(res.errors).toBeUndefined()
@@ -5221,7 +5231,7 @@ describe('UserResolver', () => {
 
       const strangers = (count: number) =>
         Array.from({ length: count }, (_, index) => ({
-          gradidoID: `ffffffff-ffff-4fff-8fff-${String(index).padStart(12, '0')}`,
+          gradidoID: Uuid.parse(`ffffffff-ffff-4fff-8fff-${String(index).padStart(12, '0')}`),
           communityUuid: null,
         }))
 
@@ -5289,8 +5299,8 @@ describe('UserResolver', () => {
        * state it describes.
        */
       describe('members of another community', () => {
-        const peerUuid = uuidv4()
-        const peerMember = uuidv4()
+        const peerUuid = Uuid.v4()
+        const peerMember = Uuid.v4()
         // Pictures that decode, and others than the member's own two: what another community
         // answers with is held to the bounds of an avatar, header included
         // (memberAvatars askingSide in core).
@@ -5376,7 +5386,7 @@ describe('UserResolver', () => {
 
         it("hands back another community's faces under that community's uuid", async () => {
           peerAnswers((question) =>
-            question.gradidoIds.map((gradidoId: string) => ({
+            question.gradidoIds.map((gradidoId: Uuid) => ({
               gradidoId,
               avatarUpdatedAt: PICTURE_DATE,
               avatar: PEER_SMALL,
@@ -5421,7 +5431,7 @@ describe('UserResolver', () => {
           // The one trace an admin has of a relay that stays empty, naming the community.
           expect(relayLogger.warn).toHaveBeenCalledWith(
             'no member pictures from another community',
-            expect.stringContaining(peerUuid),
+            expect.stringContaining(peerUuid.toString()),
           )
         })
 
@@ -5542,7 +5552,7 @@ describe('UserResolver', () => {
           variables: {
             ref: {
               gradidoID: owner.gradidoID,
-              communityUuid: 'deadbeef-dead-4ead-8ead-deaddeaddead',
+              communityUuid: Uuid.parse('deadbeef-dead-4ead-8ead-deaddeaddead'),
             },
           },
         })
@@ -5682,7 +5692,10 @@ describe('UserResolver', () => {
         const res: any = await query({
           query: memberAvatarFull,
           variables: {
-            ref: { gradidoID: 'ffffffff-ffff-4fff-8fff-ffffffffffff', communityUuid: null },
+            ref: {
+              gradidoID: Uuid.parse('ffffffff-ffff-4fff-8fff-ffffffffffff'),
+              communityUuid: null,
+            },
           },
         })
         expect(res.errors).toBeUndefined()
@@ -5720,7 +5733,7 @@ describe('UserResolver', () => {
   }
 
   describe('gms consent withdrawn and given again', () => {
-    const ENTRY_UUID = 'b6f0c1d2-3e4a-4b5c-8d9e-0f1a2b3c4d5e'
+    const ENTRY_UUID = Uuid.parse('b6f0c1d2-3e4a-4b5c-8d9e-0f1a2b3c4d5e')
     const upsertMock = upsertGmsUsers as jest.Mock
     const snapshotMock = putGmsMatchingEntrySnapshots as jest.Mock
     const deleteMock = deleteGmsUser as jest.Mock
@@ -6002,7 +6015,7 @@ describe('UserResolver', () => {
   // without the first half a deleted member stayed over there; without the second a member
   // would come back who takes part and is on no map. One story, in order.
   describe('gms and an account the moderation deletes and brings back', () => {
-    const ENTRY_UUID = 'c7a1d2e3-4f5b-4c6d-9e0f-1a2b3c4d5e6f'
+    const ENTRY_UUID = Uuid.parse('c7a1d2e3-4f5b-4c6d-9e0f-1a2b3c4d5e6f')
     const upsertMock = upsertGmsUsers as jest.Mock
     const snapshotMock = putGmsMatchingEntrySnapshots as jest.Mock
     const deleteMock = deleteGmsUser as jest.Mock
@@ -6095,15 +6108,13 @@ describe('UserResolver', () => {
       const [key, gmsUsers] = upsertMock.mock.calls[0]
       expect(key).toBe('gms-test-key')
       expect(gmsUsers).toHaveLength(1)
-      expect(gmsUsers[0].uuid).toBe(member.gradidoID)
+      expect(gmsUsers[0].uuid).toEqual(member.gradidoID)
 
       expect(snapshotMock).toHaveBeenCalledTimes(1)
       const [, snapshots] = snapshotMock.mock.calls[0]
       expect(snapshots).toHaveLength(1)
-      expect(snapshots[0].userUuid).toBe(member.gradidoID)
-      expect(snapshots[0].entries.map((entry: { uuid: string }) => entry.uuid)).toEqual([
-        ENTRY_UUID,
-      ])
+      expect(snapshots[0].userUuid).toEqual(member.gradidoID)
+      expect(snapshots[0].entries.map((entry: { uuid: Uuid }) => entry.uuid)).toEqual([ENTRY_UUID])
       expect(deleteMock).not.toHaveBeenCalled()
 
       const row = await stored(member)

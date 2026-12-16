@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import {
   ApolloServerTestClient,
   cleanDB,
@@ -12,7 +13,7 @@ import { AppDatabase, chatMessagesTable, User } from 'database'
 import { eq } from 'drizzle-orm'
 import { GraphQLError } from 'graphql'
 import { gql } from 'graphql-tag'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactory } from '@/seeds/factory/user'
 import { editChatMessage, login } from '@/seeds/graphql/mutations'
@@ -102,7 +103,7 @@ let bob: User
 let peter: User
 let raeuber: User
 
-type ChatRef = { communityUuid: string | null; gradidoID: string }
+type ChatRef = { communityUuid: Uuid | null; gradidoID: Uuid }
 const ref = (member: User): ChatRef => ({
   communityUuid: member.communityUuid,
   gradidoID: member.gradidoID,
@@ -134,12 +135,12 @@ const threadWith = async (to: ChatRef) => {
 const allMessages = () =>
   AppDatabase.getInstance().getDrizzleDataSource().select().from(chatMessagesTable)
 
-const filed = async (messageUuid: string) => {
+const filed = async (messageUuid: Uuid | string) => {
   const [row] = await AppDatabase.getInstance()
     .getDrizzleDataSource()
     .select()
     .from(chatMessagesTable)
-    .where(eq(chatMessagesTable.messageUuid, messageUuid))
+    .where(eq(chatMessagesTable.messageUuid, Uuid.parse(messageUuid.toString())))
   return row
 }
 
@@ -197,7 +198,7 @@ describe('sendChatMessage answering a message', () => {
         senderUser: null,
       },
     })
-    expect((await filed(answer.messageUuid)).replyToMessageUuid).toBe(question.messageUuid)
+    expect((await filed(answer.messageUuid)).replyToMessageUuid).toEqual(question.messageUuid)
   })
 
   it('shows the quotation to the other member, as their own words', async () => {
@@ -224,8 +225,8 @@ describe('sendChatMessage answering a message', () => {
 
     const copy = await said(ref(raeuber), 'Schön!', { replyTo: answer.messageUuid.toUpperCase() })
 
-    expect(copy.replyTo.messageUuid).toBe(answer.messageUuid)
-    expect((await filed(copy.messageUuid)).replyToMessageUuid).toBe(answer.messageUuid)
+    expect(copy.replyTo.messageUuid).toEqual(answer.messageUuid)
+    expect((await filed(copy.messageUuid)).replyToMessageUuid).toEqual(answer.messageUuid)
   })
 
   // Nothing of the quoted message is filed with the answer: it is read when the thread is.
@@ -257,7 +258,7 @@ describe('sendChatMessage answering a message', () => {
       body: 'Ja, sehr gern!',
       replyTo: { messageUuid: question.messageUuid },
     })
-    expect((await filed(answer.messageUuid)).replyToMessageUuid).toBe(question.messageUuid)
+    expect((await filed(answer.messageUuid)).replyToMessageUuid).toEqual(question.messageUuid)
   })
 
   it('says that a quoted message carries a picture, and quotes its caption', async () => {
@@ -303,7 +304,7 @@ describe('sendChatMessage answering a message, refused', () => {
   }
 
   it('a message nobody filed, filing nothing', async () => {
-    expect(await refusedWith(ref(raeuber), uuidv4())).toEqual(REFUSED)
+    expect(await refusedWith(ref(raeuber), Uuid.v4().toString())).toEqual(REFUSED)
   })
 
   // ⛔ Peter can read his message to Bibi -- the Räuber cannot, and it is not quoted to him.
@@ -332,7 +333,7 @@ describe('sendChatMessage answering a message, refused', () => {
       .getDrizzleDataSource()
       .update(chatMessagesTable)
       .set({ deletedAt: new Date() })
-      .where(eq(chatMessagesTable.messageUuid, gone.messageUuid))
+      .where(eq(chatMessagesTable.messageUuid, Uuid.parse(gone.messageUuid.toString())))
 
     expect(await refusedWith(ref(raeuber), gone.messageUuid)).toEqual(REFUSED)
   })
@@ -347,7 +348,7 @@ describe('sendChatMessage answering a message, refused', () => {
   // Gegenprobe: the same message in its own conversation is answered.
   it('none of this where the message lies in the conversation the answer goes into', async () => {
     const copy = await said(ref(raeuber), 'Eine Antwort', { replyTo: toRaeuber.messageUuid })
-    expect(copy.replyTo.messageUuid).toBe(toRaeuber.messageUuid)
+    expect(copy.replyTo.messageUuid).toEqual(toRaeuber.messageUuid)
   })
 })
 
@@ -364,11 +365,13 @@ describe('an answer whose message was deleted since', () => {
       .getDrizzleDataSource()
       .update(chatMessagesTable)
       .set({ deletedAt: new Date() })
-      .where(eq(chatMessagesTable.messageUuid, first.messageUuid))
+      .where(eq(chatMessagesTable.messageUuid, Uuid.parse(first.messageUuid.toString())))
 
     const thread = await threadWith(ref(raeuber))
 
-    const shown = thread.find((message: any) => message.messageUuid === answer.messageUuid)
+    const shown = thread.find(
+      (message: any) => String(message.messageUuid) === String(answer.messageUuid),
+    )
     expect(shown).toMatchObject({ body: 'Und das bleibt.', replyTo: null })
     expect(JSON.stringify(thread)).not.toContain('Das hier verschwindet.')
   })

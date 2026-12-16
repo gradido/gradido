@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'bun:test'
+import { Uuid } from '../data/Uuid'
 import { AccountKeyPair, CommunityKeyPair, UserKeyPair } from './Sign'
 
 // same test data as in dlt-connector/interactions/resolveKeyPair/UserKeyPairRole.test.ts
@@ -98,7 +99,7 @@ describe('Crypto:SignKeyPair', () => {
     for (const pair of userUUidPublicKeyPairs) {
       const accountKeyPair = AccountKeyPair.fromSeedAndUserUuidAndAccountNumber(
         communityRootSeed,
-        pair.userUuid,
+        Uuid.parse(pair.userUuid),
         1,
       )
       expect(accountKeyPair).toBeDefined()

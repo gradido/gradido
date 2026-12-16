@@ -10,7 +10,7 @@ import {
   storeChatMessageImages,
 } from 'core'
 import { ChatMessageSelect, CommunitiesSelect, User as DbUser } from 'database'
-import { CHAT_IMAGE_MAX_BYTES, FEDERATION_REQUEST_MAX_BYTES, MESSAGE_MAX_CHARS } from 'shared'
+import { CHAT_IMAGE_MAX_BYTES, FEDERATION_REQUEST_MAX_BYTES, MESSAGE_MAX_CHARS, Uuid } from 'shared'
 import { deliverChatMessageAcrossBorder, deliverChatMessageLocally } from './chatMessageDelivery'
 
 // What the database would do is mocked here: the helper's own decisions are the subject --
@@ -35,10 +35,10 @@ jest.mock('core', () => {
   }
 })
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const PEER = '22222222-2222-4222-8222-222222222222'
-const ANNA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const BEN = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const PEER = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const ANNA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const BEN = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
 
 const anna = {
   communityUuid: HOME,
@@ -59,7 +59,7 @@ const ben = {
 
 const row = (deliveryState: 'delivered' | 'pending'): ChatMessageSelect => ({
   id: 5,
-  messageUuid: '10000000-0000-4000-8000-000000000005',
+  messageUuid: Uuid.parse('10000000-0000-4000-8000-000000000005'),
   conversationId: 3,
   senderCommunityUuid: HOME,
   senderGradidoId: ANNA,
@@ -130,7 +130,7 @@ describe('deliverChatMessageLocally', () => {
   // What the message answers is filed with it -- and nothing where it answers none.
   it('files the message with the message it answers, and with none otherwise', async () => {
     store.mockResolvedValue(row('delivered'))
-    const ANSWERED = 'abcdef00-0000-4000-8000-00000000aa01'
+    const ANSWERED = Uuid.parse('abcdef00-0000-4000-8000-00000000aa01')
 
     await deliverChatMessageLocally({
       senderUser: anna,
@@ -142,7 +142,7 @@ describe('deliverChatMessageLocally', () => {
       letter: false,
       replyToMessageUuid: ANSWERED,
     })
-    expect(store.mock.calls[0][0].replyToMessageUuid).toBe(ANSWERED)
+    expect(store.mock.calls[0][0].replyToMessageUuid).toEqual(ANSWERED)
 
     await local(true, 'none')
     expect(store.mock.calls[1][0].replyToMessageUuid).toBeNull()
@@ -309,10 +309,8 @@ describe('deliverChatMessageLocally with a picture', () => {
 
     expect(steps).toEqual(['picture', 'message'])
     const [pictureUuid, pictures] = storePictures.mock.calls[0]
-    expect(store.mock.calls[0][0].messageUuid).toBe(pictureUuid)
-    expect(pictures).toEqual([
-      { ...picture, imageUuid: expect.stringMatching(/^[0-9a-f-]{36}$/), position: 0 },
-    ])
+    expect(store.mock.calls[0][0].messageUuid).toEqual(pictureUuid)
+    expect(pictures).toEqual([{ ...picture, imageUuid: expect.any(Uuid), position: 0 }])
     expect(removePictures).not.toHaveBeenCalled()
   })
 
@@ -325,7 +323,7 @@ describe('deliverChatMessageLocally with a picture', () => {
 
     const [first, second] = storePictures.mock.calls.map(([messageUuid]) => messageUuid)
     expect(first).not.toBe(second)
-    expect(storePictures.mock.calls[0][1][0].imageUuid).not.toBe(
+    expect(storePictures.mock.calls[0][1][0].imageUuid).not.toEqual(
       storePictures.mock.calls[1][1][0].imageUuid,
     )
   })
@@ -408,7 +406,7 @@ describe('deliverChatMessageAcrossBorder', () => {
     requireStored: boolean,
     notify: 'email' | 'none' = 'email',
     letter = false,
-    replyToMessageUuid: string | null = null,
+    replyToMessageUuid: Uuid | null = null,
   ) =>
     deliverChatMessageAcrossBorder({
       letter,
@@ -502,7 +500,7 @@ describe('deliverChatMessageAcrossBorder', () => {
       letter: true,
       senderUser: anna,
       receiverCom,
-      recipientGradidoId: 'raeuber',
+      recipientGradidoId: Uuid.NIL,
       subject: null,
       body: 'Hello',
       notify: 'email',
@@ -539,12 +537,12 @@ describe('deliverChatMessageAcrossBorder', () => {
   it('files the own copy with the message it answers, and sends the request without it', async () => {
     store.mockResolvedValue(row('pending'))
     answers({ mailState: null })
-    const ANSWERED = 'abcdef00-0000-4000-8000-00000000aa01'
+    const ANSWERED = Uuid.parse('abcdef00-0000-4000-8000-00000000aa01')
 
     await across(true, 'none', false, ANSWERED)
 
-    expect(store.mock.calls[0][0].replyToMessageUuid).toBe(ANSWERED)
-    expect(JSON.stringify(sent())).not.toContain(ANSWERED)
+    expect(store.mock.calls[0][0].replyToMessageUuid).toEqual(ANSWERED)
+    expect(JSON.stringify(sent())).not.toContain(ANSWERED.toString())
   })
 
   // E-034, A3: the receiving server mails a letter whatever the quiet -- it has to know it is one.
@@ -631,13 +629,13 @@ describe('deliverChatMessageAcrossBorder', () => {
       expect(error).toBeNull()
       expect(stored?.deliveryState).toBe('delivered')
       const [messageUuid, pictures] = storePictures.mock.calls[0]
-      expect(store.mock.calls[0][0].messageUuid).toBe(messageUuid)
+      expect(store.mock.calls[0][0].messageUuid).toEqual(messageUuid)
       expect(pictures).toEqual([
         {
           image: JPEG,
           width: 924,
           height: 520,
-          imageUuid: expect.stringMatching(/^[0-9a-f-]{36}$/),
+          imageUuid: expect.any(Uuid),
           position: 0,
         },
       ])

@@ -43,19 +43,21 @@ let getInfoCheckPublicKey: ValidateCommunityModule['getInfoCheckPublicKey__test'
 let validateCommunity: ValidateCommunityModule['validateCommunity']
 
 let publicJwtKey: string
+let homeCommunityUuid: unknown
 beforeAll(async () => {
   const module = await import('./validateCommunity')
   getInfoCheckPublicKey = module.getInfoCheckPublicKey__test
   validateCommunity = module.validateCommunity
   // shared logs from its first line on, so it comes in after the logger fake exists
-  const { createKeyPair } = await import('shared')
+  const { createKeyPair, Uuid } = await import('shared')
   publicJwtKey = (await createKeyPair()).publicKey
+  homeCommunityUuid = Uuid.parse(HOME_UUID)
 })
 
 // reset, not only clear: a `mock…Once` a test left unused must not answer in the next one
 beforeEach(() => {
   jest.resetAllMocks()
-  mockDatabase.getHomeCommunityDrizzle.mockResolvedValue({ communityUuid: HOME_UUID })
+  mockDatabase.getHomeCommunityDrizzle.mockResolvedValue({ communityUuid: homeCommunityUuid })
 })
 
 const END_POINT = 'http://foreign.example/api/'
@@ -122,7 +124,7 @@ describe('getInfoCheckPublicKey', () => {
     expect(await getInfoCheckPublicKey(END_POINT, keyOf(1))).toEqual({
       foreign: true,
       url: END_POINT,
-      communityUuid: uuidOf(1),
+      communityUuid: (await import('shared')).Uuid.parse(uuidOf(1)),
       name: 'Foreign-Community',
       description: 'Description of the Foreign-Community',
       creationDate: new Date('2024-05-06T07:08:09.123Z'),

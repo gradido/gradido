@@ -11,7 +11,7 @@ import {
   MatchingEntrySelect,
 } from 'database'
 import { GraphQLError } from 'graphql'
-import { MATCHING_ENTRY_DETAILS_MAX_CHARS, MATCHING_ENTRY_SUMMARY_MAX_CHARS } from 'shared'
+import { MATCHING_ENTRY_DETAILS_MAX_CHARS, MATCHING_ENTRY_SUMMARY_MAX_CHARS, Uuid } from 'shared'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
@@ -81,7 +81,7 @@ const clearEntries = async (): Promise<void> => {
 
 /** The stored row, read through the query layer its own test covers separately. */
 const entryByUuid = async (uuid: string): Promise<MatchingEntrySelect> => {
-  const result = await dbSelectMatchingEntryByUuid(uuid)
+  const result = await dbSelectMatchingEntryByUuid(Uuid.parse(uuid))
   if (!result.success) {
     throw new Error(`expected a matching entry with uuid ${uuid}, found none`)
   }
@@ -89,7 +89,7 @@ const entryByUuid = async (uuid: string): Promise<MatchingEntrySelect> => {
 }
 
 const entryExists = async (uuid: string): Promise<boolean> => {
-  return (await dbSelectMatchingEntryByUuid(uuid)).success
+  return (await dbSelectMatchingEntryByUuid(Uuid.parse(uuid))).success
 }
 
 const loginBibi = async (): Promise<void> => {
@@ -615,7 +615,7 @@ describe('MatchingEntryResolver', () => {
     describe('unauthenticated', () => {
       it('returns an error for both, and leaves the invitation where it is', async () => {
         const uuid = await seedEntry({ matchingType: 'interest', summary: SENTENCE })
-        await dbMarkEventMatchingArrival(bibi.id, uuid)
+        await dbMarkEventMatchingArrival(bibi.id, Uuid.parse(uuid))
         resetToken()
 
         expect((await asked()).errors).toEqual([new GraphQLError('401 Unauthorized')])
@@ -635,7 +635,7 @@ describe('MatchingEntryResolver', () => {
 
     it('names the sentence of the entry the invitation is for', async () => {
       const uuid = await seedEntry({ matchingType: 'interest', summary: SENTENCE })
-      await dbMarkEventMatchingArrival(bibi.id, uuid)
+      await dbMarkEventMatchingArrival(bibi.id, Uuid.parse(uuid))
 
       const res = await asked()
       expect(res.errors).toBeUndefined()
@@ -648,7 +648,7 @@ describe('MatchingEntryResolver', () => {
         ((await query({ query: verifyLoginFirstLoginWindows })) as any).data.verifyLogin
           .eventMatchingArrival,
       ).toBeNull()
-      await dbMarkEventMatchingArrival(bibi.id, uuid)
+      await dbMarkEventMatchingArrival(bibi.id, Uuid.parse(uuid))
 
       const res: any = await query({ query: verifyLoginFirstLoginWindows })
       expect(res.errors).toBeUndefined()
@@ -658,7 +658,7 @@ describe('MatchingEntryResolver', () => {
     // Read off the entry, never kept beside it.
     it('names the sentence as it stands, where the member has changed it since', async () => {
       const uuid = await seedEntry({ matchingType: 'interest', summary: SENTENCE })
-      await dbMarkEventMatchingArrival(bibi.id, uuid)
+      await dbMarkEventMatchingArrival(bibi.id, Uuid.parse(uuid))
       await mutate({
         mutation: updateMatchingEntry,
         variables: { uuid, input: { matchingType: 'interest', summary: `${SENTENCE} 2026` } },
@@ -669,7 +669,7 @@ describe('MatchingEntryResolver', () => {
 
     it('answers null where the entry is gone', async () => {
       const uuid = await seedEntry({ matchingType: 'interest', summary: SENTENCE })
-      await dbMarkEventMatchingArrival(bibi.id, uuid)
+      await dbMarkEventMatchingArrival(bibi.id, Uuid.parse(uuid))
       await mutate({ mutation: deleteMatchingEntry, variables: { uuid } })
 
       expect((await asked()).data.eventMatchingArrival).toBeNull()
@@ -681,7 +681,7 @@ describe('MatchingEntryResolver', () => {
       await loginBob()
       const bobs = await seedEntry({ matchingType: 'interest', summary: 'Bob loves bricks' })
       await loginBibi()
-      await dbMarkEventMatchingArrival(bibi.id, bobs)
+      await dbMarkEventMatchingArrival(bibi.id, Uuid.parse(bobs))
 
       const res = await asked()
       expect(res.errors).toBeUndefined()
@@ -690,7 +690,7 @@ describe('MatchingEntryResolver', () => {
 
     it('answers every member for their own account', async () => {
       const uuid = await seedEntry({ matchingType: 'interest', summary: SENTENCE })
-      await dbMarkEventMatchingArrival(bibi.id, uuid)
+      await dbMarkEventMatchingArrival(bibi.id, Uuid.parse(uuid))
       await loginBob()
 
       expect((await asked()).data.eventMatchingArrival).toBeNull()
@@ -698,10 +698,10 @@ describe('MatchingEntryResolver', () => {
 
     it('is over once settled -- for the member who settles it, and for nobody else', async () => {
       const uuid = await seedEntry({ matchingType: 'interest', summary: SENTENCE })
-      await dbMarkEventMatchingArrival(bibi.id, uuid)
+      await dbMarkEventMatchingArrival(bibi.id, Uuid.parse(uuid))
       await loginBob()
       const bobs = await seedEntry({ matchingType: 'interest', summary: 'Bob loves bricks' })
-      await dbMarkEventMatchingArrival(bob.id, bobs)
+      await dbMarkEventMatchingArrival(bob.id, Uuid.parse(bobs))
       await loginBibi()
 
       const res = await settle()
@@ -812,13 +812,13 @@ describe('MatchingEntryResolver', () => {
           .getDataSource()
           .query('UPDATE matching_entries SET updated_at = ? WHERE uuid = ?', [
             '2024-01-02 00:00:00.000',
-            firstUuid,
+            Uuid.parse(firstUuid),
           ])
         await db
           .getDataSource()
           .query('UPDATE matching_entries SET updated_at = ? WHERE uuid = ?', [
             '2024-01-01 00:00:00.000',
-            secondUuid,
+            Uuid.parse(secondUuid),
           ])
       })
 

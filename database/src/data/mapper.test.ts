@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { Uuid } from 'shared'
 import { AppDatabase } from '../AppDatabase'
 import { User, UserRole } from '../entity'
 import { dbDeleteAllRowsExceptMigrations } from '../queries/informationSchemaTables'
@@ -69,7 +71,7 @@ describe('fullUserToTypeOrmUser', () => {
   const db = AppDatabase.getInstance()
   const loaded = (id: number) =>
     User.findOneOrFail({ where: { id }, relations: ['emailContact', 'userRole'] })
-  const full = async (gradidoId: string) => {
+  const full = async (gradidoId: Uuid) => {
     const user = await dbFindFullUserByGradidoId(gradidoId)
     if (!user) {
       throw new Error(`no full user for ${gradidoId}`)
