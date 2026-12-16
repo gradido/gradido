@@ -8,6 +8,7 @@ import { GENERAL_PREVIEW_FILE, thankYouMotifPreviewFile, WalletPicture } from 's
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { OG_LOCALE, RedeemPreview, redeemPreviewOf } from '@/data/RedeemPreview.logic'
+import { html } from './html'
 import { THANK_YOU_GREETING_PICTURE_PATH } from './thankYouGreetingPicture'
 
 /**
@@ -41,25 +42,6 @@ import { THANK_YOU_GREETING_PICTURE_PATH } from './thankYouGreetingPicture'
 export const REDEEM_PREVIEW_PATH = '/api/redeem-preview'
 
 const createLogger = () => getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.server.redeemPreview`)
-
-const HTML_ESCAPES: Record<string, string> = {
-  '&': '&amp;',
-  '<': '&lt;',
-  '>': '&gt;',
-  '"': '&quot;',
-  "'": '&#39;',
-}
-
-const escapeHtml = (text: string): string =>
-  text.replace(/[&<>"']/g, (character) => HTML_ESCAPES[character])
-
-/**
- * A line of the document. ⛔ Every value put into it is escaped here, for a text and for a
- * quoted attribute alike -- a username and a translated phrase as much as an address:
- * translateForLocale escapes nothing, and a French phrase carries an apostrophe.
- */
-const html = (pieces: TemplateStringsArray, ...values: (string | number)[]): string =>
-  pieces.reduce((written, piece, index) => written + escapeHtml(String(values[index - 1])) + piece)
 
 const titleOf = ({ kind, name, language }: RedeemPreview): string =>
   translateForLocale(

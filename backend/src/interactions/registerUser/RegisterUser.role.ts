@@ -350,7 +350,7 @@ export class RegisterUserRole<
     }
 
     this.sendAccountActivationEmail(
-      `${CONFIG.EMAIL_LINK_VERIFICATION}${this.emailVerificationCode.toString()}`,
+      `${this.verificationLink}${this.emailVerificationCode.toString()}`,
     )
       .then((success: boolean) => {
         if (success) {

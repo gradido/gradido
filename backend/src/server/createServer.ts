@@ -5,6 +5,7 @@ import { helmet } from 'elysia-helmet'
 import { getLogger, Logger } from 'log4js'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
+import { liteWalletRoutes } from '@/liteWallet/liteWalletRoutes'
 import { openIdConnectRoutes } from '@/openIDConnect'
 import { elopageWebhookRoutes } from '@/webhook/elopage'
 import { gmsWebhookRoutes } from '@/webhook/gms'
@@ -93,6 +94,9 @@ export async function createServer(apolloLogger: Logger): Promise<ServerDef> {
     // picture of an OPEN link, for whoever holds its code -- public like the page of the link
     // itself. Behind the same limiter.
     .use(redeemPreviewRoutes)
+
+    // The lite wallet: plain HTML forms for a browser that cannot run the wallet.
+    .use(liteWalletRoutes)
 
     // Apollo Server, started by the plugin and answering a POST. One context per HTTP request.
     .use(

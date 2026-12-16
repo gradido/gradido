@@ -44,7 +44,11 @@ function isRegistrationWithReferrerAlias(input: CreateUser): boolean {
 // decides it, and registers as RegisterUserFromTransactionLinkRole where the link does not).
 // With a project it is ignored, and without a code of either kind. No account can get a
 // password that no member vouches for.
-export async function registerUser(input: CreateUser, logger: Logger): Promise<number> {
+export async function registerUser(
+  input: CreateUser,
+  logger: Logger,
+  verificationLink?: string,
+): Promise<number> {
   let role: AbstractRegisterUserRole
 
   if (isRegistrationForProject(input)) {
@@ -61,5 +65,8 @@ export async function registerUser(input: CreateUser, logger: Logger): Promise<n
     role = new RegisterUserRole(input)
   }
 
+  if (verificationLink) {
+    role.verificationLink = verificationLink
+  }
   return role.run(logger)
 }
