@@ -61,13 +61,19 @@ function seedAlias(
 }
 
 // the standard users first, then the random ones - made only when their batch comes
-function seedUser(index: number, taken: Set<string>): UserInterface {
+function seedUser(index: number, taken: Set<string>, emails: Set<string>): UserInterface {
   if (index < users.length) {
     return users[index]
   }
   const firstName = name.firstName()
   const lastName = name.lastName()
-  const email = internet.email()
+  // faker's pool of addresses is small: two random members can draw the same one, which the
+  // unique key refuses. Lowercased, because the column compares case-insensitively.
+  let email = internet.email()
+  while (emails.has(email.toLowerCase())) {
+    email = internet.email()
+  }
+  emails.add(email.toLowerCase())
   // Drawn here, not in the factory: the ladder's last rung is built from it.
   const gradidoId = Uuid.v4()
   return {
@@ -95,12 +101,13 @@ async function seedUsers(
   ])
   // This run's own record of the names handed out, the standard users' included, so no two collide.
   const taken = new Set(users.map((user) => user.alias.toLowerCase()))
+  const emails = new Set(users.flatMap((user) => (user.email ? [user.email.toLowerCase()] : [])))
   const refsByEmail = new Map<string, SeedUserRef>()
   const total = users.length + RANDOM_USER_COUNT
   for (let offset = 0; offset < total; offset += SEED_BATCH_SIZE) {
     const batch: UserInterface[] = []
     for (let index = offset; index < Math.min(offset + SEED_BATCH_SIZE, total); index++) {
-      batch.push(seedUser(index, taken))
+      batch.push(seedUser(index, taken, emails))
     }
     const rows = buildSeedUserRows(batch, offset + 1, communityUuid, referencedEmails)
     await hashSeedUserPasswords(rows)
