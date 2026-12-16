@@ -3,6 +3,7 @@ import './Navbar.css'
 import CONFIG from '@frontend/config'
 import { inLogoFace } from '@frontend/utils/logoFace'
 import m from 'mithril'
+import { BASE_PATH } from '@/browser/basePath'
 import { AvatarButton } from '@/components/member/AvatarButton'
 import { GradidoAddressCopy } from '@/components/member/GradidoAddressCopy'
 import { icon } from '@/components/ui/icon'
@@ -12,7 +13,7 @@ import cog from '~icons/mdi/settings'
 import classes from './Navbar.module.css'
 import { QuickTools } from './QuickTools'
 
-type Attrs = {
+export type NavbarAttrs = {
   /** The phone's menu is open: the opener says so. */
   menuOpen: boolean
   ontogglemenu: () => void
@@ -24,12 +25,12 @@ type Attrs = {
  * till tools and the menu's opener; the member's face, name (to the settings) and Gradido
  * address. The marks of the beat on the opener come with it (todo.md, step 15).
  */
-export class Navbar implements m.ClassComponent<Attrs> {
+export class Navbar implements m.ClassComponent<NavbarAttrs> {
   #observer?: ResizeObserver
 
   // The leaves begin where the community's name ends, on the desk's narrow widths: a name is
   // as long as its community calls itself. Written onto the picture, not drawn: it is a size.
-  oncreate({ dom }: m.VnodeDOM<Attrs>) {
+  oncreate({ dom }: m.VnodeDOM<NavbarAttrs>) {
     const home = dom.querySelector('.navbar-home')
     const leaves = dom.querySelector<HTMLElement>('.sheet-img')
     if (!home || !leaves) {
@@ -47,7 +48,7 @@ export class Navbar implements m.ClassComponent<Attrs> {
     this.#observer?.disconnect()
   }
 
-  view({ attrs }: m.Vnode<Attrs>) {
+  view({ attrs }: m.Vnode<NavbarAttrs>) {
     const { member } = session.state
     // between a sign-out and the page loaded anew: nobody to show
     if (!member) {
@@ -77,7 +78,7 @@ export class Navbar implements m.ClassComponent<Attrs> {
                   'aria-current': home ? 'page' : undefined,
                   'data-test': 'navbar-home',
                 },
-                m('img.navbar-coin', { src: '/img/brand/gradido-coin.png', alt: '' }),
+                m('img.navbar-coin', { src: `${BASE_PATH}/img/brand/gradido-coin.png`, alt: '' }),
                 m(
                   'span.navbar-community',
                   {
@@ -106,7 +107,7 @@ export class Navbar implements m.ClassComponent<Attrs> {
               ),
             ),
             m('img.b-img.sheet-img.position-absolute.zindex-1', {
-              src: '/img/template/Blaetter.png',
+              src: `${BASE_PATH}/img/template/Blaetter.png`,
               loading: 'eager',
               'data-test': 'navbar-leaves',
             }),

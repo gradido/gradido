@@ -1,8 +1,9 @@
 import './MobileSidebar.css'
 import m from 'mithril'
+import { BASE_PATH } from '@/browser/basePath'
 import { Sidebar } from './Sidebar'
 
-type Attrs = {
+export type MobileSidebarAttrs = {
   open: boolean
   onclose: () => void
 }
@@ -36,11 +37,11 @@ function holdPage() {
  * not scroll. It shuts on the darkened page and when a page opens (`DashboardLayout`). Open or
  * shut is the layout's: the opener in the navbar says which.
  */
-export class MobileSidebar implements m.ClassComponent<Attrs> {
+export class MobileSidebar implements m.ClassComponent<MobileSidebarAttrs> {
   // while open: what lets the page go again
   #letGo?: () => void
 
-  onupdate({ attrs }: m.VnodeDOM<Attrs>) {
+  onupdate({ attrs }: m.VnodeDOM<MobileSidebarAttrs>) {
     if (attrs.open && !this.#letGo) {
       this.#letGo = holdPage()
     } else if (!attrs.open && this.#letGo) {
@@ -53,7 +54,7 @@ export class MobileSidebar implements m.ClassComponent<Attrs> {
     this.#letGo?.()
   }
 
-  view({ attrs }: m.Vnode<Attrs>) {
+  view({ attrs }: m.Vnode<MobileSidebarAttrs>) {
     return m(
       '#sidebar-mobile.collapse.collapse-horizontal',
       { class: attrs.open ? 'show' : undefined },
@@ -67,7 +68,7 @@ export class MobileSidebar implements m.ClassComponent<Attrs> {
             }
           },
         },
-        m('img.b-img', { src: '/img/svg/lines.png', loading: 'eager' }),
+        m('img.b-img', { src: `${BASE_PATH}/img/svg/lines.png`, loading: 'eager' }),
         m(Sidebar),
       ),
       m('.simple-overlay', { 'data-test': 'mobile-sidebar-overlay', onclick: attrs.onclose }),

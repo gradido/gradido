@@ -24,6 +24,25 @@ test('offers the sign-in, and takes nothing before something is entered', async 
   await samePicture(page, info, 'login')
 })
 
+test('tells a browser too old for the wallet so, instead of an empty page', async ({
+  page,
+  graphql: _backend,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet has no such note')
+  const note = page.locator('#browser-too-old')
+  await page.goto('login')
+  await expect(page.locator('#email-input-field')).toBeVisible()
+  await expect(note).toBeHidden()
+  // a browser that parses the wallet but lacks what it uses
+  await page.addInitScript(() => {
+    // @ts-expect-error: taken away, as an older browser does not have it
+    delete Array.prototype.at
+  })
+  await page.reload()
+  await expect(note).toContainText('Your browser is too old for the Gradido wallet')
+  await expect(page.locator('body > #app')).toBeHidden()
+})
+
 test('the start of the wallet leads to the sign-in', async ({ page, graphql: _backend }) => {
   await page.goto('')
   await expect(page).toHaveURL(/\/login$/)

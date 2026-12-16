@@ -12,6 +12,7 @@ const PORTED_TO_MITHRIL: string[] = [
   'authenticate.spec.ts',
   'balance.spec.ts',
   'columns.spec.ts',
+  'contributions.spec.ts',
   'emailConfirmation.spec.ts',
   'firstCreation.spec.ts',
   'firstLogin.spec.ts',
@@ -22,6 +23,7 @@ const PORTED_TO_MITHRIL: string[] = [
   'register.spec.ts',
   'session.spec.ts',
   'shell.spec.ts',
+  'support.spec.ts',
 ]
 
 // Ports of their own, so that a dev server on 3000 is neither reused nor in the way, and apart
@@ -84,7 +86,8 @@ export default defineConfig({
     // machine: a CI runner is English and on UTC.
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',
-    trace: process.env.CI ? 'on-first-retry' : 'off',
+    // locally the trace of a failure stays, so that a test that wobbles once can be read afterwards
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
   },
   // one picture for both wallets: the old one takes it, the new one is held to it (fixtures/picture.ts)
   snapshotPathTemplate: '{testDir}/pictures/{testFileName}/{arg}{ext}',
@@ -137,7 +140,7 @@ export default defineConfig({
       command: [
         `bunx vite build --base / --outDir ${BUILT} --emptyOutDir`,
         `bunx vite build tests/blocks --config vite.config.ts --base /blocks/ --outDir ../../${BUILT}/blocks`,
-        `bunx vite preview --outDir ${BUILT} --port ${NEW_PORT} --strictPort`,
+        `bunx vite preview --base / --outDir ${BUILT} --port ${NEW_PORT} --strictPort`,
       ].join(' && '),
       url: `http://localhost:${NEW_PORT}/`,
       reuseExistingServer: false,

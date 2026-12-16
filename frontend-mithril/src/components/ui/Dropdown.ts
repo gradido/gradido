@@ -1,7 +1,7 @@
 import m from 'mithril'
 import './Dropdown.css'
 
-interface Attrs {
+export interface DropdownAttrs {
   /** what the button shows */
   buttonContent: m.Children
   /** the button's classes; Bootstrap's grey button with its caret where not set */
@@ -36,7 +36,7 @@ const ENTRY = '[role^="menuitem"]'
  * opens below the button, or above it where the window has more room there and the menu does
  * not fit below; it is never higher than the room it opens into.
  */
-export class Dropdown implements m.ClassComponent<Attrs> {
+export class Dropdown implements m.ClassComponent<DropdownAttrs> {
   readonly #id = `dropdown-${++lastId}`
   #open = false
   #dom?: Element
@@ -67,13 +67,13 @@ export class Dropdown implements m.ClassComponent<Attrs> {
     }
   }
 
-  oncreate({ dom }: m.VnodeDOM<Attrs>) {
+  oncreate({ dom }: m.VnodeDOM<DropdownAttrs>) {
     this.#dom = dom
   }
 
   // After the draw and before the paint: an open menu can be measured, and is never seen in
   // the wrong place. The view leaves `top`, `bottom` and `maxHeight` alone, so they stay.
-  onupdate({ dom, attrs }: m.VnodeDOM<Attrs>) {
+  onupdate({ dom, attrs }: m.VnodeDOM<DropdownAttrs>) {
     const menu = dom.querySelector<HTMLElement>('[role="menu"]')
     if (!this.#open || !menu) {
       return
@@ -139,7 +139,7 @@ export class Dropdown implements m.ClassComponent<Attrs> {
     }
   }
 
-  view({ attrs, children }: m.Vnode<Attrs>) {
+  view({ attrs, children }: m.Vnode<DropdownAttrs>) {
     const show = this.#open ? 'show' : ''
     return m(
       '.dropdown',

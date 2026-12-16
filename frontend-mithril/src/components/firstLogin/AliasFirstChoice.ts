@@ -27,7 +27,9 @@ const CHECK_AFTER_MS = 300
 const FORM_ID = 'alias-first-form'
 
 // the rules of a name, the reserved words among them: what breaks one is not asked after
-const fitsAlias = (typed: string) => v.is(aliasSchema, typed)
+function fitsAlias(typed: string) {
+  return v.is(aliasSchema, typed)
+}
 
 /**
  * Shown on the first logins to a member still holding the name the system built: keeping it is

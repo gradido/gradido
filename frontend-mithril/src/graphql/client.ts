@@ -32,7 +32,8 @@ const REVOKED = '403.13 - Client certificate revoked'
  * does not fit -- is returned. A mistake of the caller throws: a variable `document` does not
  * declare.
  *
- * `background`: no redraw.
+ * `background`: asked by the wallet on its own, not by the member (a poll): no redraw, and the
+ * token's successor is not taken, so that an open tab does not keep the session alive.
  * `anonymous`: asked as nobody, whatever token lies on the device (the sign-in, a new account, a
  * forgotten password): with another member's token the server would judge the answer by their role.
  * `signingOut`: the sign-out's own question. A revoked certificate does not end the session here:
@@ -108,7 +109,7 @@ export async function request<const TSchema extends v.GenericSchema>(
     // logout loads the page anew, at the sign-in: said there
     toastErrorAfterReload(t('error.session-expired'))
     session.revoke(bearer)
-  } else if (token) {
+  } else if (token && !background) {
     session.updateToken(token, askingMemberId)
   }
 

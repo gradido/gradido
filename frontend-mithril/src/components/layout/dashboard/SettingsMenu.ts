@@ -20,7 +20,9 @@ import classes from './SettingsMenu.module.css'
 
 type Entry = { page: string; label: string; glyph: string; state?: string }
 
-const onOff = (on: unknown) => (on ? t('settings.menu.state.on') : t('settings.menu.state.off'))
+function onOff(on: unknown) {
+  return on ? t('settings.menu.state.on') : t('settings.menu.state.off')
+}
 
 // The thank-you card's word: none until both answers are there, or where one failed -- "Aus"
 // beside a card that is on would be worse than an empty space.

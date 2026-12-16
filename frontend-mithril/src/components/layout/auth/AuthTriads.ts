@@ -31,8 +31,9 @@ const TRIADS = {
 const NAMES = ['slogan', 'design', 'purpose'] as const
 
 /** Runs once what `dom` is moved by is over. */
-const moved = (dom: Element) =>
-  Promise.allSettled(dom.getAnimations().map((animation) => animation.finished))
+function moved(dom: Element) {
+  return Promise.allSettled(dom.getAnimations().map((animation) => animation.finished))
+}
 
 /**
  * Three times three words above a sign-in form, one triad after the other, sliding as the

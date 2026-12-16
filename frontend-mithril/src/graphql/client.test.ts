@@ -275,6 +275,14 @@ describe('request', () => {
       expect(location.reload).not.toHaveBeenCalled()
     })
 
+    it('is not taken for a question the wallet asked on its own: a poll keeps no session alive', async () => {
+      signIn(BIBI)
+      const answered = request(balance, {}, balanceSchema, { background: true })
+      asked[0].answer({ data: { balance: 1 } }, renewed)
+      expect((await answered).success).toBe(true)
+      expect(session.authToken?.token).toBe(tokenOf(BIBI))
+    })
+
     // the token's last seconds: no more question goes out with it, but an answer still comes
     it('is taken where the answer comes in the last seconds of the token it was asked with', async () => {
       signIn(BIBI)

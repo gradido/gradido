@@ -4,7 +4,7 @@ import m from 'mithril'
 import { AdminWayBackBar } from '@/components/layout/AdminWayBackBar'
 import { theme } from '@/store/Theme'
 
-type Attrs = {
+export type AppAttrs = {
   /** A page for members: its layout gets the room the wallet's styles give it. */
   requiresAuth: boolean
 }
@@ -14,8 +14,8 @@ type Attrs = {
  * the `#app` of index.html, which says `dark-mode` as `body` does --, the page in its layout
  * (`children`, as the row of routes.ts draws it), and the golden edge at the bottom.
  */
-export class App implements m.ClassComponent<Attrs> {
-  view({ attrs: { requiresAuth }, children }: m.Vnode<Attrs>) {
+export class App implements m.ClassComponent<AppAttrs> {
+  view({ attrs: { requiresAuth }, children }: m.Vnode<AppAttrs>) {
     return m(
       '#app',
       { class: theme.dark ? 'dark-mode' : undefined },

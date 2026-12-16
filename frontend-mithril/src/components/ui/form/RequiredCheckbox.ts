@@ -2,7 +2,7 @@
 import m from 'mithril'
 import { FormField } from './Form'
 
-type Attrs = {
+export type RequiredCheckboxAttrs = {
   id: string
   /** the key under which the form sends `true` */
   name: string
@@ -10,7 +10,7 @@ type Attrs = {
 }
 
 /** A box that has to be ticked before its form is sent: a consent. Its children are the label. */
-export class RequiredCheckbox extends FormField implements m.ClassComponent<Attrs> {
+export class RequiredCheckbox extends FormField implements m.ClassComponent<RequiredCheckboxAttrs> {
   #checked = false
 
   isValid() {
@@ -21,7 +21,7 @@ export class RequiredCheckbox extends FormField implements m.ClassComponent<Attr
     // nothing to say: the locked button says it
   }
 
-  view({ attrs: { id, name, class: place }, children }: m.Vnode<Attrs>) {
+  view({ attrs: { id, name, class: place }, children }: m.Vnode<RequiredCheckboxAttrs>) {
     return m(
       '.form-check',
       { class: place },

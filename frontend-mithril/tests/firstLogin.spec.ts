@@ -46,8 +46,21 @@ test.describe('the name the system built', () => {
   })
 
   test('is kept, and the window goes', async ({ page, graphql }) => {
-    await enterWallet(page, graphql, 'overview', { ...ASKS_FOR_THE_NAME, adoptAlias: true }, named)
-    graphql.answer({ aliasStatus: { ...ASKS_FOR_THE_NAME.aliasStatus, aliasSettled: true } })
+    await enterWallet(
+      page,
+      graphql,
+      'overview',
+      {
+        ...ASKS_FOR_THE_NAME,
+        // settled only once the name is kept: the old wallet asks for the state after the overview
+        // is drawn, and a settled answer before the click would shut the window under it
+        adoptAlias: () => {
+          graphql.answer({ aliasStatus: { ...ASKS_FOR_THE_NAME.aliasStatus, aliasSettled: true } })
+          return true
+        },
+      },
+      named,
+    )
     await nameWindow(page).getByTestId('alias-first-keep').click()
     await expect(nameWindow(page)).toBeHidden()
     expect(graphql.sentFor('adoptAlias')).toHaveLength(1)

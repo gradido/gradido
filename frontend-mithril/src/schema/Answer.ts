@@ -6,5 +6,6 @@ import * as v from 'valibot'
  * field (`{ adoptAlias: true }`). The field is named, so that an answer without it (`{}`) is a
  * failure and not a success.
  */
-export const booleanAnswer = <const TField extends string>(field: TField) =>
-  v.object({ [field]: v.boolean() } as { [K in TField]: v.BooleanSchema<undefined> })
+export function booleanAnswer<const TField extends string>(field: TField) {
+  return v.object({ [field]: v.boolean() } as { [K in TField]: v.BooleanSchema<undefined> })
+}

@@ -2,6 +2,7 @@
 import CONFIG from '@frontend/config'
 import m from 'mithril'
 import { toAdmin } from '@/browser/admin'
+import { BASE_PATH } from '@/browser/basePath'
 import { icon } from '@/components/ui/icon'
 import { session } from '@/data/Session'
 import { t } from '@/i18n'
@@ -17,50 +18,56 @@ import cog from '~icons/mdi/settings'
 import handshake from '~icons/tabler/heart-handshake'
 import classes from './Sidebar.module.css'
 
-type Attrs = {
+export type SidebarAttrs = {
   class?: string
   /** Where the navbar is gone (the map), the menu carries the logo. */
   showLogo?: boolean
 }
 
-/** What an entry shows: its symbol and its word. */
-const plain = (glyph: string, label: string) =>
-  m('.sidebar-menu-item-wrapper', icon(glyph, { class: 'svg-icon' }), m('span.ms-2', label))
-
-/**
- * An entry that carries a mark on the corner of its symbol: what the chat's beat counts
- * (unread, questions back, what waits for the moderation). The marks come with the beat
- * (todo.md, step 15); the row keeps symbol and word together already.
- */
-const marked = (glyph: string, label: string, test: string) =>
-  m(
-    // ⛔ A row, not a line of text: in a line a word too long for the card dropped whole under
-    // its symbol ("Contacten en chat", until 04.10.2026). The row keeps the mark's corner and
-    // the word together; the mark hangs on the symbol and takes no room in it.
-    '.sidebar-menu-item-wrapper.chat-menu-item.d-flex.align-items-center',
-    m(
-      'span.chat-menu-icon.position-relative.d-inline-flex',
-      icon(glyph, { class: 'svg-icon', 'data-test': test }),
-    ),
-    m('span.ms-2.chat-menu-label.text-nowrap', label),
-  )
-
-/** An entry of the menu: lit where its page or one under it is open. */
-function entry(href: string, lit: boolean, shown: m.Children, more: m.Attributes = {}) {
-  return m(
-    'li.nav-item.mb-3',
-    more,
-    m(
-      m.route.Link,
-      { href, class: lit ? 'active-route router-link-exact-active nav-link' : 'nav-link' },
-      shown,
-    ),
-  )
-}
-
 /** The wallet's menu: on the desk beside the page, on a phone in the drawer (MobileSidebar). */
-export class Sidebar implements m.ClassComponent<Attrs> {
-  view({ attrs }: m.Vnode<Attrs>) {
+export class Sidebar implements m.ClassComponent<SidebarAttrs> {
+  /** What an entry shows: its symbol and its word. */
+  #plain(glyph: string, label: string) {
+    return m(
+      '.sidebar-menu-item-wrapper',
+      icon(glyph, { class: 'svg-icon' }),
+      m('span.ms-2', label),
+    )
+  }
+
+  /**
+   * An entry that carries a mark on the corner of its symbol: what the chat's beat counts
+   * (unread, questions back, what waits for the moderation). The marks come with the beat
+   * (todo.md, step 15); the row keeps symbol and word together already.
+   */
+  #marked(glyph: string, label: string, test: string) {
+    return m(
+      // ⛔ A row, not a line of text: in a line a word too long for the card dropped whole under
+      // its symbol ("Contacten en chat", until 04.10.2026). The row keeps the mark's corner and
+      // the word together; the mark hangs on the symbol and takes no room in it.
+      '.sidebar-menu-item-wrapper.chat-menu-item.d-flex.align-items-center',
+      m(
+        'span.chat-menu-icon.position-relative.d-inline-flex',
+        icon(glyph, { class: 'svg-icon', 'data-test': test }),
+      ),
+      m('span.ms-2.chat-menu-label.text-nowrap', label),
+    )
+  }
+
+  /** An entry of the menu: lit where its page or one under it is open. */
+  #entry(href: string, lit: boolean, shown: m.Children, more: m.Attributes = {}) {
+    return m(
+      'li.nav-item.mb-3',
+      more,
+      m(
+        m.route.Link,
+        { href, class: lit ? 'active-route router-link-exact-active nav-link' : 'nav-link' },
+        shown,
+      ),
+    )
+  }
+
+  view({ attrs }: m.Vnode<SidebarAttrs>) {
     const path = m.route.get().split('?')[0]
     const { member } = session.state
     return m(
@@ -74,12 +81,16 @@ export class Sidebar implements m.ClassComponent<Attrs> {
           '.mb-3.mt-3',
           m(
             'ul.nav.flex-column.w-200',
-            entry('/overview', path === '/overview', plain(home, t('navigation.overview'))),
+            this.#entry(
+              '/overview',
+              path === '/overview',
+              this.#plain(home, t('navigation.overview')),
+            ),
             // the GDT list is the transactions' other half: the entry is marked, not its link
-            entry(
+            this.#entry(
               '/transactions',
               path === '/transactions',
-              plain(layers, t('navigation.transactions')),
+              this.#plain(layers, t('navigation.transactions')),
               {
                 class: path === '/gdt' ? 'active-route' : undefined,
               },
@@ -87,33 +98,33 @@ export class Sidebar implements m.ClassComponent<Attrs> {
             // a project account does not create (ES-021)
             member?.creationAllowed === false
               ? undefined
-              : entry(
+              : this.#entry(
                   '/contributions',
                   path.includes('contributions'),
-                  marked(people, t('creation'), 'creation-menu-icon'),
+                  this.#marked(people, t('creation'), 'creation-menu-icon'),
                   { 'data-test': 'creation-menu' },
                 ),
-            entry('/send', path === '/send', plain(send, t('navigation.send'))),
+            this.#entry('/send', path === '/send', this.#plain(send, t('navigation.send'))),
             CONFIG.MATCHING_ACTIVE
-              ? entry(
+              ? this.#entry(
                   '/matching',
                   path.startsWith('/matching'),
-                  plain(handshake, t('navigation.matching')),
+                  this.#plain(handshake, t('navigation.matching')),
                 )
               : undefined,
-            entry(
+            this.#entry(
               '/contacts',
               path === '/contacts',
-              marked(chat, t('navigation.contacts'), 'chat-menu-icon'),
+              this.#marked(chat, t('navigation.contacts'), 'chat-menu-icon'),
             ),
           ),
           m('hr.m-3'),
           m(
             'ul.nav.flex-column.w-100',
-            entry(
+            this.#entry(
               '/support',
               path.startsWith('/support'),
-              marked(help, t('navigation.support'), 'support-menu-icon'),
+              this.#marked(help, t('navigation.support'), 'support-menu-icon'),
               { 'data-test': 'support-menu' },
             ),
             m(
@@ -149,7 +160,7 @@ export class Sidebar implements m.ClassComponent<Attrs> {
                         toAdmin()
                       },
                     },
-                    marked(shield, t('navigation.admin_area'), 'admin-menu-icon'),
+                    this.#marked(shield, t('navigation.admin_area'), 'admin-menu-icon'),
                   ),
                 )
               : undefined,
@@ -178,7 +189,11 @@ export class Sidebar implements m.ClassComponent<Attrs> {
         ? m(
             m.route.Link,
             { href: '/overview', class: 'sidebar-logo d-none d-lg-block' },
-            m('img.b-img', { src: '/img/brand/gradido-logo.png', width: '144', alt: 'Logo' }),
+            m('img.b-img', {
+              src: `${BASE_PATH}/img/brand/gradido-logo.png`,
+              width: '144',
+              alt: 'Logo',
+            }),
           )
         : undefined,
     )

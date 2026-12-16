@@ -5,7 +5,7 @@ import { BusyButton } from '@/components/ui/BusyButton'
 import { Message } from '@/components/ui/Message'
 import { t } from '@/i18n'
 
-type Attrs = {
+export type MailLinkActionAttrs = {
   /** the class of the block, and of the button's `data-test` (`<name>-action`) */
   name: string
   title: string
@@ -24,10 +24,10 @@ type Attrs = {
  * a mail scanner that opens every link changes nothing. Then it says what came of it, and
  * leads to the sign-in.
  */
-export class MailLinkAction implements m.ClassComponent<Attrs> {
+export class MailLinkAction implements m.ClassComponent<MailLinkActionAttrs> {
   #answer?: Result<unknown>
 
-  view({ attrs: { name, title, text, button, act, done, refused } }: m.Vnode<Attrs>) {
+  view({ attrs: { name, title, text, button, act, done, refused } }: m.Vnode<MailLinkActionAttrs>) {
     if (this.#answer) {
       return m(Message, {
         headline: this.#answer.success ? t('message.title') : t('message.errorTitle'),
