@@ -43,7 +43,7 @@ import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { colleagueNoteOnQuestion } from '@/data/ContributionConversation.logic'
 import { CREATION_NOT_ALLOWED } from '@/data/ProjectAccount.logic'
 import { UpdateUnconfirmedContributionContext } from '@/interactions/updateUnconfirmedContribution/UpdateUnconfirmedContribution.context'
-import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { attachContributionCreationGroups } from './util/attachContributionCreationGroups'
 import { attachMessageAvatarDates } from './util/attachMessageAvatarDates'
@@ -87,7 +87,7 @@ export class ContributionResolver {
   ): Promise<Contribution> {
     // Reading one contribution by id is a way past the list, so it carries the same group
     // scope as the list and as every action taken by id.
-    await assertContributionInModeratorScope(id, context.user?.userRole)
+    await assertContributionInModeratorScope(id, getUser(context).role)
     // The member comes along, with the address in force: the admin replaces a list row with
     // this answer, and without the relation the row came back with `user: null`. Deleted
     // members stay out, as they do in the list - its joins are built before its
@@ -113,7 +113,7 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<UnconfirmedContribution> {
     const clientTimezoneOffset = getClientTimezoneOffset(context)
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const contribution = await createUserContribution(user, contributionArgs, clientTimezoneOffset)
     return new UnconfirmedContribution(contribution)
   }
@@ -127,7 +127,7 @@ export class ContributionResolver {
     @Arg('tags', () => [String]) tags: string[],
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(contributionId, context.user?.userRole)
+    await assertContributionInModeratorScope(contributionId, getUser(context).role)
     const contribution = await DbContribution.findOne({ where: { id: contributionId } })
     if (!contribution) {
       throw new LogError('Contribution not found', contributionId)
@@ -363,7 +363,7 @@ export class ContributionResolver {
     @Args() adminUpdateContributionArgs: AdminUpdateContributionArgs,
     @Ctx() context: Context,
   ): Promise<AdminUpdateContribution> {
-    await assertContributionInModeratorScope(adminUpdateContributionArgs.id, context.user?.userRole)
+    await assertContributionInModeratorScope(adminUpdateContributionArgs.id, getUser(context).role)
     const logger = createLogger()
     logger.addContext('contribution', adminUpdateContributionArgs.id)
     const updateUnconfirmedContributionContext = new UpdateUnconfirmedContributionContext(
@@ -466,7 +466,7 @@ export class ContributionResolver {
     // covers BOTH moderator kinds — a MODERATOR_AI is a moderator who may additionally use
     // Crea, so the same visibility scope applies (see isScopedModeratorRole).
     // Admins (and other roles) are unrestricted -> scope null.
-    const activeRole = context.user?.userRole
+    const activeRole = getUser(context).role
     const moderatorScope = moderatorScopeOfRole(activeRole)
     // "Meine Gruppen" (MG1), from the role row loaded with the request: no query of its own.
     const handled =
@@ -550,7 +550,7 @@ export class ContributionResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(id, context.user?.userRole)
+    await assertContributionInModeratorScope(id, getUser(context).role)
     const contribution = await DbContribution.findOne({ where: { id } })
     if (!contribution) {
       throw new LogError('Contribution not found', id)
@@ -599,8 +599,8 @@ export class ContributionResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(id, context.user?.userRole)
-    const moderatorUser = getUser(context)
+    await assertContributionInModeratorScope(id, getUser(context).role)
+    const moderatorUser = getUserLegacy(context)
     const clientTimezoneOffset = getClientTimezoneOffset(context)
     await confirmContributionAs(id, moderatorUser, clientTimezoneOffset)
     return true
@@ -627,7 +627,7 @@ export class ContributionResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(id, context.user?.userRole)
+    await assertContributionInModeratorScope(id, getUser(context).role)
     const contributionToUpdate = await DbContribution.findOne({
       where: {
         id,

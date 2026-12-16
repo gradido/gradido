@@ -35,7 +35,7 @@ import { ThankYouCardPaymentStatus } from '@/graphql/enum/ThankYouCardPaymentSta
 import { ThankYouCardPayment, ThankYouCardPaymentResult } from '@/graphql/model/ThankYouCardPayment'
 import { ThankYouCardPaymentTarget } from '@/graphql/model/ThankYouCardPaymentTarget'
 import { deriveKeyedPinKey } from '@/password/PinEncryptor'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { calculateBalance } from '@/util/validate'
 import { executeTransaction } from './TransactionResolver'
@@ -187,7 +187,7 @@ export class ThankYouCardPaymentResolver {
     @Ctx() context: Context,
   ): Promise<ThankYouCardPaymentResult> {
     const logger = createLogger()
-    const recipient = getUser(context)
+    const recipient = getUserLegacy(context)
     const now = new Date()
 
     // ⛔ The still-OPEN request, not merely the row. Everything below this line has to be

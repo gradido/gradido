@@ -8,6 +8,7 @@ import {
   User as DbUser,
   dbInsertEvent,
   EventType,
+  typeOrmUserToDbLoginUser,
 } from 'database'
 import { getLogger } from 'log4js'
 import { EntityManager, FindOptionsRelations } from 'typeorm'
@@ -65,7 +66,7 @@ export const addModeratorMessageAs = async (
   const signerContext: Context = {
     token: null,
     setHeaders: [],
-    user: signer,
+    user: typeOrmUserToDbLoginUser(signer),
     role: signerRole,
     clientTimezoneOffset,
     requestBudget: newRequestBudget(),

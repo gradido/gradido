@@ -60,7 +60,6 @@ import {
   dbFindUserLoginByEmail,
   dbFindUsers,
   dbFindUserWithContactByEmail,
-  dbGetUserById,
   dbInsertEvent,
   dbInsertUserAlias,
   dbLockUserRowDrizzle,
@@ -142,7 +141,7 @@ import { isEligible } from '@/interactions/firstCreation/FirstCreation.context'
 import { createUserSchema } from '@/interactions/registerUser'
 import { registerUser } from '@/interactions/registerUser/registerUser.context'
 import { encryptPassword, fakeVerifyPassword, verifyPassword } from '@/password/PasswordEncryptor'
-import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { durationInMinutesFromDates, getTimeDurationObject, printTimeDuration } from '@/util/time'
 import { startLiteSession } from './LiteSessionResolver'
@@ -234,7 +233,7 @@ export class UserResolver {
     const logger = createLogger('verifyLogin')
     logger.info('verifyLogin...')
     // TODO refactor and do not have duplicate code with login(see below)
-    const userEntity = getUser(context)
+    const userEntity = getUserLegacy(context)
     logger.addContext('user', userEntity.id)
     const user = new User(userEntity)
     // Group functions: hand the admin interface the moderator's visibility scope
@@ -369,9 +368,6 @@ export class UserResolver {
     }
     logger.debug('validation of login credentials successful...')
 
-    // One entity, read once, for the two things that still insist on one: the context
-    // below and the login event. Needed only as long as those are on TypeORM.
-    const legacyUser = await dbGetUserById(dbUser.id)
     // Login runs on an inalienable right, so no authenticated caller exists while this
     // answer is serialised -- but the member HAS just proven who they are, and from here
     // on everything below is entitled to know it. Without this line the
@@ -379,7 +375,7 @@ export class UserResolver {
     // the wallet's own store would fill with null names. Same for the own-view-only
     // fields: the picture and its visibility switch travel with the login answer because
     // this line is what lets their guards recognise the owner.
-    context.user = legacyUser
+    context.user = dbUser
 
     const user = new User(dbUser, keepSignedIn ? await startLiteSession(context) : undefined)
 
@@ -390,8 +386,8 @@ export class UserResolver {
 
     await dbInsertEvent({
       type: EventType.USER_LOGIN,
-      affectedUserId: legacyUser.id,
-      actingUserId: legacyUser.id,
+      affectedUserId: dbUser.id,
+      actingUserId: dbUser.id,
     })
     const projectBrandingSpaceId = await projectBrandingSpaceIdPromise
     logger.debug('project branding: ', projectBrandingSpaceId)
@@ -767,7 +763,7 @@ export class UserResolver {
       gmsPublishLocation,
       aboutMe,
     } = updateUserInfosArgs
-    let user = getUser(context)
+    let user = getUserLegacy(context)
     const logger = createLogger('updateUserInfos')
     logger.addContext('user', user.id)
     // log only if a value is set
@@ -1315,7 +1311,7 @@ export class UserResolver {
   @Authorized([RIGHTS.GMS_USER_PLAYGROUND])
   @Query(() => GmsUserAuthenticationResult)
   async authenticateGmsUserSearch(@Ctx() context: Context): Promise<GmsUserAuthenticationResult> {
-    const dbUser = getUser(context)
+    const dbUser = getUserLegacy(context)
     const logger = createLogger('authenticateGmsUserSearch')
     logger.addContext('user', dbUser.id)
     logger.info(`authenticateGmsUserSearch()...`)
@@ -1920,7 +1916,7 @@ export class UserResolver {
     if (!context.user || context.user.id !== user.id) {
       return null
     }
-    return isEligible(context.user)
+    return isEligible(getUserLegacy(context))
   }
 
   /**
