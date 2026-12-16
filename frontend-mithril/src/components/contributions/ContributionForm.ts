@@ -280,9 +280,9 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       memo: contributionMemoSchema(),
       hours: amountSchema(hoursOf(max), 'hours'),
     })
-    // as sent: the hours as the bound of the day chosen lets them; where they do not pass, the
-    // worth of an hour, as before anything is typed
-    const hours = v.safeParse(schema.entries.hours, draft.hours)
+    // what the hours typed are worth, also past what is open: the hours' field says they cannot be
+    // sent. Where no hours can be read, the worth of one, as before anything is typed.
+    const hours = v.safeParse(amountSchema(Number.POSITIVE_INFINITY, 'hours'), draft.hours)
     const amount = hours.success ? this.#amountOf(hours.output, contribution) : String(GDD_PER_HOUR)
     return [
       table,

@@ -148,9 +148,10 @@ test.describe('the form', () => {
     await expect(submit(page)).toBeDisabled()
     await field(page, 'contributionDate').fill('2026-10-15')
     await expect(submit(page)).toBeEnabled()
-    // 600 GDD open last month: 30 hours
+    // 600 GDD open last month: 30 hours. Past them the amount still says what the hours are worth.
     await field(page, 'hours').fill('30.5')
     await expect(submit(page)).toBeDisabled()
+    await expect(field(page, 'amount')).toHaveValue('610.00')
     await field(page, 'hours').fill('30')
     await field(page, 'memo').fill('Beet')
     await expect(submit(page)).toBeDisabled()
