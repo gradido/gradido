@@ -9,7 +9,7 @@ import { GradidoUnit } from 'shared'
 import { Authorized, Ctx, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { Context, getUser } from '@/server/context'
-import { GdtResolver } from './GdtResolver'
+import { gdtBalanceOfUser } from './GdtResolver'
 
 @Resolver()
 export class BalanceResolver {
@@ -22,8 +22,7 @@ export class BalanceResolver {
     let balanceGDT: number | null = null
     if (context.role?.hasRight(RIGHTS.GDT_BALANCE)) {
       if (!context.balanceGDT) {
-        const gdtResolver = new GdtResolver()
-        balanceGDT = await gdtResolver.gdtBalance(context)
+        balanceGDT = await gdtBalanceOfUser(getUser(context).id)
       } else {
         balanceGDT = context.balanceGDT
       }
