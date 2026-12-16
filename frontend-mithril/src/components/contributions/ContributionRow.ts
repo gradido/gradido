@@ -74,7 +74,8 @@ export function clickable(onclick: () => void) {
 export function threadArrow(open: boolean, onclick: () => void) {
   return m(
     'div',
-    clickable(onclick),
+    // the icon is hidden from screen readers: the name and the state are said here
+    { ...clickable(onclick), 'aria-label': t('Chat'), 'aria-expanded': String(open) },
     m(
       '.collapse-icon.text-end',
       open

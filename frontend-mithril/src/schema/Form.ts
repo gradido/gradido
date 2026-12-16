@@ -84,6 +84,11 @@ export function contributionMemoSchema() {
   })
 }
 
+/** A day as a date input holds it, at its local midnight: `new Date(day)` is UTC's. */
+function localDay(day: string) {
+  return new Date(`${day}T00:00`)
+}
+
 /** The day of a contribution as a date input holds it (`2026-11-20`), from `min` to `max`. */
 export function contributionDateSchema(min: string, max: string) {
   return v.pipe(
@@ -92,11 +97,11 @@ export function contributionDateSchema(min: string, max: string) {
     // ISO days compare as text
     v.check(
       (day) => day >= min,
-      () => t('form.validation.contributionDate.min', { min: d(new Date(min), 'short') }),
+      () => t('form.validation.contributionDate.min', { min: d(localDay(min), 'short') }),
     ),
     v.check(
       (day) => day <= max,
-      () => t('form.validation.contributionDate.max', { max: d(new Date(max), 'short') }),
+      () => t('form.validation.contributionDate.max', { max: d(localDay(max), 'short') }),
     ),
   )
 }

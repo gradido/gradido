@@ -204,6 +204,21 @@ test('keeps a new contribution as typed while the member looks at another tab', 
 test.describe('west of UTC', () => {
   test.use({ timezoneId: 'America/New_York' })
 
+  test('names the bounds of the date by their own days', async ({ page, graphql }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet names the day before')
+    await enterWallet(page, graphql, 'contributions/contribute', PAGE)
+    await field(page, 'contributionDate').fill('2026-09-30')
+    await field(page, 'memo').click()
+    await expect(page_(page).locator('#contributionDate-feedback')).toHaveText(
+      text('form.validation.contributionDate.min', { min: '1.10.2026' }),
+    )
+    await field(page, 'contributionDate').fill('2026-11-28')
+    await field(page, 'memo').click()
+    await expect(page_(page).locator('#contributionDate-feedback')).toHaveText(
+      text('form.validation.contributionDate.max', { max: '27.11.2026' }),
+    )
+  })
+
   test('counts the 1st of a month to its month, for a new contribution and for a change', async ({
     page,
     graphql,
@@ -435,6 +450,22 @@ test.describe('the own contributions', () => {
     await expect(row(page, 3)).not.toContainText(text('contribution.alert.answerQuestion'))
   })
 
+  test('name the arrow of a thread, and say whether it is open', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet names the arrow nowhere')
+    const asked = contribution(3, { messagesCount: 1, messages: [message(1, 'Welche Beete?')] })
+    await enterWallet(page, graphql, OWN, { ...PAGE, ...list([asked]) })
+    const arrow = row(page, 3).locator('[aria-expanded]')
+    await expect(arrow).toHaveRole('button')
+    await expect(arrow).toHaveAccessibleName(text('Chat'))
+    await expect(arrow).toHaveAttribute('aria-expanded', 'false')
+    await arrow.click()
+    await expect(row(page, 3).locator('.contribution-messages-list')).toBeVisible()
+    await expect(arrow).toHaveAttribute('aria-expanded', 'true')
+  })
+
   test('show what was changed, and who changed it', async ({ page, graphql }) => {
     const changed = contribution(3, {
       messagesCount: 1,
@@ -553,7 +584,12 @@ async function slowQuestionBack(page: Page, graphql: Parameters<typeof enterWall
     }, path)
   await goTo('/contributions/contribute')
   await expect.poll(() => graphql.sentFor('countContributionsInProgress').length).toBeGreaterThan(0)
-  return { goTo, answer: (questions: number) => count?.(questions) }
+  return {
+    goTo,
+    // the old wallet answers the count from its cache: then nothing is held
+    held: () => count !== undefined,
+    answer: (questions: number) => count?.(questions),
+  }
 }
 
 test('leads there from another tab of the page, where the question back is counted late', async ({
@@ -572,13 +608,21 @@ test('leaves the member where they went, where they left the page before the ans
   page,
   graphql,
 }) => {
-  const { goTo, answer } = await slowQuestionBack(page, graphql)
+  const { goTo, held, answer } = await slowQuestionBack(page, graphql)
   await goTo('/support/write')
   await expect(page.locator('.support-form')).toBeVisible()
+  const answered =
+    held() &&
+    page.waitForResponse((response) =>
+      (response.request().postData() ?? '').includes('countContributionsInProgress'),
+    )
   answer(1)
-  // the answer is in: a question asked after it would find the page drawn
-  await expect(page.getByTestId('support-send')).toBeVisible()
-  await expect(page).toHaveURL(/\/support\/write$/)
+  await answered
+  // what the answer would set off: Mithril's route and toast follow within two frames
+  await page.evaluate(
+    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+  )
+  expect(new URL(page.url()).pathname).toMatch(/\/support\/write$/)
   await expect(page.getByText(text('contribution.alert.answerQuestionToast'))).toHaveCount(0)
 })
 
