@@ -99,6 +99,8 @@
   <meta name="twitter:image" content="<%= VITE_META_URL %>/img/gradido-preview-1200-630.jpg">
   <meta name="twitter:card" content="summary_large_image">
 
+  <!-- Without JavaScript the wallet cannot run: on to the lite wallet, plain HTML forms. -->
+  <noscript><meta http-equiv="refresh" content="0; url=/lite"></noscript>
 </head>
 <body>
 <script>
@@ -121,7 +123,16 @@
     } catch (e) {}
   })()
 </script>
-<div id="app"></div>
+<!--
+  The way to the lite wallet for a browser that has JavaScript but cannot start the wallet: the
+  wallet replaces it as it starts. Shown after 5 seconds, and at once where CSS animations are
+  not known -- in the browsers it is meant for.
+-->
+<style>
+  .lite-way { opacity: 0; animation: lite-way 0s 5s forwards; margin: 3rem 1rem; text-align: center; font-family: sans-serif }
+  @keyframes lite-way { to { opacity: 1 } }
+</style>
+<div id="app"><p class="lite-way"><a href="/lite">Einfache Version öffnen / Open the simple version</a></p></div>
 <script type="module" src="/src/main.ts"></script>
 <!-- built files will be auto injected -->
 </body>

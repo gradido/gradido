@@ -54,7 +54,7 @@ export async function checkLoginCredentials(
   if (dbUser.deletedAt) {
     await fakeVerifyPassword()
     logger.warn('login failed, user was deleted')
-    // answear the same for preventing CWE-203
+    // the same answer as for an unknown address, against CWE-203
     return wrong(NO_USER)
   }
 

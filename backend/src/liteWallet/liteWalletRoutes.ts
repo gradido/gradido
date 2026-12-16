@@ -241,7 +241,7 @@ export const liteWalletRoutes = new Elysia({ prefix: LITE_WALLET_PATH })
             csrfTokenOf(cookie),
             undefined,
             [
-              html`<p>${t('signedInAs', { name: fullName(member.firstName, member.lastName) })}</p>`,
+              html`<p>${t('signedInAs', { name: fullName(member.firstName ?? '', member.lastName ?? '') })}</p>`,
             ],
             t('signOut'),
           ),
