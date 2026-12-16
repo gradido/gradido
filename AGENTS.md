@@ -37,14 +37,22 @@ Migrating queries proceeds in four separate steps, never merged into one:
 
 Transaction safety while both ORMs coexist: `AppDatabase` holds a TypeORM `DataSource` and a separate Drizzle pool — two connection pools, so **a TypeORM transaction does not cover Drizzle writes**. Anything that must be atomic has to sit on one ORM. Migrate along transaction boundaries, not table by table.
 
-## The admin exists twice
+## The admin
 
-The admin interface is in the middle of a rewrite: `admin/` (Vue) and `admin-mithril/` (Mithril) coexist. The bare-metal deployment serves `admin-mithril/build`. The Docker Compose setup still serves `admin/`. Until `admin/` is removed, **every change to the admin's behaviour is made in both**, in the same change: a fix, a new field, a new page. Otherwise the two drift apart, and the specs that compare them stop telling the truth.
+The admin interface (`admin/`) is written in Mithril and built with Vite; nginx serves `admin/build`.
 
-- **Shared files:** `admin-mithril` imports the GraphQL documents, locales, styles, config and the Vue-free utils from `admin/src` through the `@admin` alias. Change them once, in `admin/`; both admins pick them up.
-- **Specs:** the Playwright specs in `admin-mithril/tests` run against both admins (projects `old` and `new`). Extend the spec first, then change both admins until it passes on both.
-- **Deliberate deviations:** where the admins are meant to differ (a bug fixed only in the Mithril admin), the test says so with `test.skip(info.project.name === 'old', '<reason>')`, and the Mithril code carries a `Fixed:` comment.
-- **Running the specs:** `cd admin-mithril && bun run test:compare`. The old admin's own Vitest suite (`bunx turbo test --filter=admin`) keeps running as well.
+- **Unit tests:** `bun test` files next to the code (`src/**/*.test.ts`), run with `bunx turbo test --filter=admin`.
+- **Browser tests:** the Playwright specs in `admin/tests` run against the built admin, with the backend answered by the specs: `cd admin && bun run test:e2e`.
+- **No sign-in of its own:** the admin has no login form. The wallet hands its session over (`/authenticate`): on the same origin through the shared `auth-token` key, from another origin as `?token=`. So the admin writes `auth-token` only with the token of the member the wallet signed in, or that token's renewal, and removes it when it signs out. It never signs another member in. Code and reviews do not handle "the admin signed somebody else in": it does not happen.
+
+## The wallet is being rewritten
+
+The wallet gets the same rewrite: `frontend/` (Vue) stays the wallet that is deployed, `frontend-mithril/` (Mithril) grows beside it page by page. The steps, cut into pull requests, are in `frontend-mithril/todo.md`. How the new wallet is built is in `frontend-mithril/ARCHITECTURE.md`; read it before writing a page. **Until the switch named there, changes to the wallet's behaviour are made in `frontend/`**, and in `frontend-mithril/` as well where the page is already ported. An improvement the Mithril wallet makes on its own is not ported back to `frontend/` (`frontend-mithril/todo.md`, rule 7).
+
+- **Not a 1:1 port:** before a page is ported, look at what Mithril makes unnecessary (reactivity wrappers, emit plumbing, the Apollo cache), what exists twice and what nothing uses. What the browser shows and does stays the same. Answers of the backend and forms are checked by valibot schemas (`src/data/*.schema.ts`), not value by value.
+- **Shared files:** `frontend-mithril` imports the GraphQL documents, locales, styles, config and the Vue-free utils from `frontend/src` through the `@frontend` alias, and serves `frontend/public`. They still live there and are changed there. Its settings come from `frontend/.env`; `frontend-mithril/.env` holds only a port of its own.
+- **Specs:** the Playwright specs in `frontend-mithril/tests` run against the old wallet (projects `old`, `old-phone`), and against the Mithril wallet (`new`, `new-phone`) only once their file is listed in `PORTED_TO_MITHRIL` in `frontend-mithril/playwright.config.ts`. A page is ported when its specs, written against the old wallet first, pass against the new one.
+- **Running the specs:** `bunx turbo test:compare --filter=frontend-mithril`. The old wallet's Vitest suite (`bunx turbo test --filter=frontend`) keeps running as well.
 
 # Running builds, tests and checks
 
@@ -85,9 +93,9 @@ As long as no other workspace has been modified and no new database migration ha
 
 Different workspaces use different test frameworks internally:
 
-- `shared`, `core`, `database`, `federation` → Bun
+- `shared`, `core`, `database`, `federation`, `admin` → Bun
 - `backend`, `dht-node` → Jest
-- `frontend`, `admin` → Vitest
+- `frontend` → Vitest
 
 `backend` runs its tests as two kinds (`backend/jest.config.js`). A file that calls `testEnvironment…()` or `cleanDB()` from `test/helpers.ts`, or that carries a line `// jest: serial` with its reason, runs one at a time (`test:serial`). Every other file runs in parallel, with the database and Redis unreachable (`test:parallel`). A test that needs the database therefore sets it up through those helpers — reaching for it any other way fails in the parallel run.
 
@@ -105,18 +113,30 @@ Turbo and `bun run` automatically invoke the correct test runner defined in the 
 - Return types, no hard rule — readability decides. Where a type already exists that describes the shape (an object, or later a valibot schema) and is used in more than one place, name it explicitly so the return type is visible at the call site. Infer it (`typeof someTable.$inferSelect`, `Awaited<ReturnType<typeof someJoinsQuery>>[number]`) where spelling it out would mean inventing a type that exists for no other reason — as with the join projections in `queries/dltTransactions.ts`, which are one-off shapes complex enough that a hand-written copy would only drift from the query.
 - Use cases go under `src/interactions/[useCase]/`, with `[UseCase].context.ts` as entry point and `[Role].role.ts` per role. The criterion is **not** size: put it here if the use case is *polymorphic* (several variants of one flow, chosen at runtime — `ResolveKeyPair` picks among six key-pair kinds) or *multi-step* (several steps with intermediate state that the context orchestrates). 150 lines of straight-line flow are not an interaction; 20 lines with three variants are.
 - Everything else: `src/data/[Object].logic.ts` — plain rules and helpers with one flow and no orchestration (`KeyPairIdentifier.logic.ts` is only getters and predicates). Do not invent an interaction for logic that fits here.
+- A file of functions that belong to no data object is named after what they have in common, not after one of them: `timer.ts` holds `repeatWhileVisible`, and a timer with other properties goes into the same file under a name that says how it differs. No file per function where a group is in sight. Such a file starts with a small letter; a file named after the class, component or data object it holds (`Resource.ts`, `Member.logic.ts`) takes that name's spelling.
 - Third-party APIs are the exception to the two rules above. Everything that deals with a foreign system lives under `src/apis/[service]/` — the client, the foreign system's own data shapes, the operations against it, its logging views. This code does not move to a top-level `interactions/` or `data/`. Complex API logic may well follow the same interaction / `.logic.ts` pattern, but inside that service's folder. The point of the folder is that foreign shapes stay contained and are translated to Gradido types at a visible place.
 - `src/apis` is not uniform yet and its final structure is still an open question. Read what is there as the current state, not as a settled convention, and do not generalise a pattern from a single folder. `apis/anthropic/crea/` in particular is vibe-coded and must **not** be used as a model — its documentation is the best in the tree, which makes it far more tempting to copy than it has earned.
 - "Context" and "role" are DCI's terms, and the principle is kept: data objects stay plain, behaviour is added per use case instead of living on the model. What differs from textbook DCI is the mechanism — composition instead of inheritance or runtime role-injection. A role takes the object and adds behaviour around it; it does not derive from it. That is deliberate: the models have an externally fixed shape (TypeORM entities today, valibot-validated objects later), so deriving from them to attach behaviour is not an option, and composing behaviour is what the wider move away from deep inheritance hierarchies points to anyway.
 - A context is a plain function, not a class — unlike most DCI examples, which come from languages where everything must be a class. 
 - Use classes only where an object genuinely carries state and invariants (`GradidoUnit`); reach for functions everywhere else. 
+- Exception: the repositories in `database/src/repositories/` (`UserRepository`, …) are classes, though the TypeScript one holds no state. The native implementation derives from it (`NativeUserRepository extends UserRepository`), holds the native query handle and overrides only what runs natively; everything else, and every call with a Drizzle `tx`, falls back to `super`. `AppDatabase` picks one of the two. A repository method that only forwards to a query function is fine: it is the place the native class overrides.
 - A TypeScript developer should have an easy time reading and understanding the code.
 - Validation: valibot schemas in `*.schema.ts`, kept next to what they validate. Validate at the boundary, then trust the parsed type inward. Export both `v.InferInput` and `v.InferOutput` types where a schema transforms.
 - Base schemas: a schema for a general shape that more than one domain needs -- a uuid, an e-mail address, bytes spelled as hex, a positive integer -- lives in `shared/src/schema/base.schema.ts`, with its test beside it. A domain schema composes it (`v.pipe(hexBytesSchema, v.length(16))`) instead of repeating the regex or the check. Before writing a check, look there; and when a check you are writing is not about your domain, it belongs there.
-- **Define a schema once.** Before writing a schema, search the whole repository for the same key or check, not just the surrounding file. When a second package needs a schema that already exists, move it to the lowest package both can import from (respecting the dependency direction above) and let both reference it — never copy it. Environment keys that several services read live in `config-schema/src/common.schema.ts`, named like the variable; each service wraps it in `v.optional(KEY, default)` itself. General shapes go to `shared/src/schema/base.schema.ts` as above. `dlt-connector` is not a workspace package yet and cannot import from the others, so a schema it shares with them stays duplicated there for now.
+- **Define a schema once.** Before writing a schema, search the whole repository for the same key or check, not just the surrounding file. When a second package needs a schema that already exists, move it to the lowest package both can import from (respecting the dependency direction above) and let both reference it — never copy it. Environment keys that several services read live in `config-schema/src/common.schema.ts`, named like the variable; each service wraps it in `v.optional(KEY, default)` itself. General shapes go to `shared/src/schema/base.schema.ts` as above.
 - Enums: `src/data/[Name].enum.ts`.
 - Tests: co-located `*.test.ts`, run with `bun test`. What a test covers and how it mocks: see *Testing strategy* below.
+- Test helpers: a file that only tests use -- a stub of the browser, a fixture, a builder of test data -- does not lie in `src/`. It goes into the workspace's folder `test/` beside `src/` (as `backend/test/helpers.ts`), and the tests import it from there. That holds also where the workspace has a folder `tests/`: that one is for the Playwright specs and what belongs to them. `src/` holds what ships and the `*.test.ts` beside it, nothing else.
 - Fake timers in Jest tests: use `useFakeTimersForDrizzle()` from `backend/test/helpers.ts` (or `dht-node/test/helpers.ts`) instead of `jest.useFakeTimers()`. Jest also fakes `process.nextTick`, which mysql2 — Drizzle's driver — needs to deliver every result, so any Drizzle query under plain fake timers hangs until the hook or test timeout. TypeORM runs on the `mysql` package and is unaffected, so this only surfaces once a query on that path moves to Drizzle.
+
+## Pull request titles
+
+CI checks the title (`.github/workflows/lint_pr.yml`): `type(scope): subject`, as Conventional Commits.
+
+- `type`: one of the Conventional Commits types (`feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `ci`, `perf`, `style`, `build`, `revert`).
+- `scope` is required, exactly one (the header pattern allows no comma), from: `backend`, `frontend`, `admin`, `database`, `dlt-database`, `release`, `federation`, `dht`, `dlt`, `workflow`, `docker`, `other`, `shared`, `shared-native`. The Mithril wallet is `frontend`; there is no `core`, `inspector` or `frontend-mithril` scope.
+- The subject does not start with a capital letter: `refactor(frontend): mithril wallet step 4`, not `… Mithril wallet step 4`.
+- `[WIP]` in front skips the check while the work is in progress.
 
 # Testing strategy
 
@@ -126,23 +146,33 @@ Three levels, each testing what only it can see. None replaces another.
 | --- | --- | --- | --- |
 | Unit | the logic of one function, everything it calls is mocked | next to the function | no |
 | Query | the SQL semantics of a query | `database/src/queries/[tableName].test.ts` | yes, real |
-| Integration | one use case end to end, only the foreign system (`fetch`, clock) faked | next to the use case's entry point | yes, real |
+| Integration | a resolver or route assembled: request through Apollo (or Elysia), the real queries, only the foreign system (`fetch`, clock, mail) faked | `[Name].database.test.ts` next to the resolver or route | yes, real |
 
-**Unit tests are the default.** Every function with its own logic gets them. A test checks the function's own decisions — which branch, which arguments go out, what comes back, which failure is returned or thrown — and nothing below it. What a called function does is that function's test.
+A real database belongs in two places only: the query tests in `database`, and the few integration tests. Everything else runs without one.
+
+**Unit tests are the default.** Every function with its own logic gets them. A resolver is tested as a unit as well: its methods are called directly, with `database`, `core` and the other modules it calls mocked (reference: `backend/src/graphql/resolver/EmailChangeResolver.test.ts`). Every branch and edge case of the resolver is decided there. A test checks the function's own decisions — which branch, which arguments go out, what comes back, which failure is returned or thrown — and nothing below it. What a called function does is that function's test.
 
 **Query tests** cover what a mock cannot: joins, conditions, upsert behaviour, paging, constraints.
 
-**Integration tests stay few** — one or two per use case, for the happy path and the most important failure. They catch what unit tests structurally cannot: a mock that no longer matches the real signature, a URL built differently than the server routes it, a cache returning a stale object, a transaction that does not cover what it should. Do not write them per branch; branches belong in unit tests.
+**Integration tests stay few** — a handful per resolver or route, not one per branch, and they do not repeat the edge cases of the unit tests. They cover what only the assembled stack shows:
+
+- **The interplay:** the request through Apollo (`testEnvironment()`'s `mutate`/`query`), or for the new non-Apollo routes through the Elysia app over HTTP (`backend/src/server/routes/redeemPreview.database.test.ts`); the rights of `@Authorized` (a link from a mail is opened by nobody who is signed in); the queries against the real schema; what the client gets back.
+- **What the database decides:** locks and transactions — a request that has to wait for a lock and see what was written meanwhile, a refusal that must not roll back what it released —, columns the database fills itself (`ON UPDATE`), constraints.
+- **Drift:** a mock that no longer matches the real signature, a URL built differently than the server routes it, a cache returning a stale object.
+
+Reference: `backend/src/graphql/resolver/EmailChangeResolver.database.test.ts`. A lock is tested by holding it, not by firing two requests at once and hoping they overlap: the test takes the lock in its own transaction, starts the request, waits with a bound until the process list shows the request's locking statement waiting (not a fixed delay: that proves nothing and slides on a slow machine; MariaDB does not show such a wait as `LOCK WAIT` in `INNODB_TRX`), writes what the request must see, commits, and only then awaits the request — awaiting it inside the transaction deadlocks until the lock wait timeout.
+
+Existing resolver tests that run every branch through Apollo against the database are the old style. When one is touched, its branches move into unit tests and a few runs stay behind as the integration test.
 
 ## Unit tests that run under Jest and Bun
 
-`backend` and `dht-node` still run Jest, the target is Bun. A unit test is written so it runs under both without change. Reference implementation: `backend/src/federation/validateCommunities.test.ts`. The rules:
+`backend` and `dht-node` still run Jest, the target is Bun. A unit test is written so it runs under both without change. Reference implementation: `dht-node/src/dht_node/validateCommunity.test.ts`. The rules:
 
 - Use only what both offer: `jest.fn`, `jest.mock`, `mockReturnValue…`, `mockResolvedValue…`, `mockImplementation…`, the `…Once` variants. Bun has **no `jest.requireActual` and no `jest.mocked`**.
 - A `jest.mock` factory therefore returns its own fakes, never a spread of the real module. With Jest the factory replaces the **whole** module, so it must supply everything the module under test imports from it — including enum values it reads (only the values used, not the whole enum). A real module that pulls in `database` (e.g. `core`) is mocked as well, or the test needs a database after all.
 - Declare the fakes **before** the `jest.mock` calls and name them `mock…` (Jest only lets a hoisted factory reach variables with that prefix).
 - Import the module under test with `await import(...)` in `beforeAll`, not with a static `import`. Jest hoists `jest.mock`, Bun does not; the dynamic import makes sure every mock is registered first in both. Static imports are fine for modules that are not mocked (e.g. `shared`).
-- `jest.resetAllMocks()` in `beforeEach`, not `clearAllMocks`: `clear` leaves unused `…Once` values queued, and they answer in the next test.
+- `jest.resetAllMocks()` in `beforeEach`, not `clearAllMocks`: `clear` leaves unused `…Once` values queued, and they answer in the next test. In `backend`, where the module under test calls `getLogger` while it runs (not only at load), reset the test's own fakes one by one with `mockReset()` instead: `resetAllMocks` also empties the log4js fake of the shared test setup, and `getLogger` then returns `undefined`.
 - Bun keeps a module mock for the rest of the process. A workspace whose Bun tests mock modules runs `bun test --isolate` so each file gets a fresh module registry. Without it, a mock leaks into every later file.
 - No `testEnvironment()`/`cleanDB()`: a unit test in `backend` runs in the parallel run, where the database is unreachable — which proves it does not need one.
 - Fake timers: plain `jest.useFakeTimers()`. No query runs, so the mysql2 problem above does not arise. Do not import `test/helpers.ts` into a unit test: it pulls in `database`, the server and Apollo.
@@ -272,8 +302,16 @@ Compact and readable beats visibly thorough. Volume is expensive three times ove
 
 - **One decision per branch.** A `Result` is `success` or not: check it once, return early, go on with `value`. Do not add a branch for an error class only because the union names it; if the code cannot reach it, the branch is noise. Where the kind of failure does not change what happens next, do not branch on it to word a log -- log `error.message`.
 - **Destructure to use, not to rename.** Pulling fields out of an object is for using them several times under a short name. Pulling them out to pass them on individually, or to assemble another object, is not a reason.
+- **A type error is a finding, not an obstacle.** Never silence one: no `as`, `as unknown as`, `!`, `any`, `@ts-ignore` or `@ts-expect-error` to make the checker quiet, and no union widened (`string | Uuid`) so that both sides fit. An error often says that the architecture is wrong: a value parsed in the wrong place, a field typed nullable that cannot be null, a boundary that hands on raw input. Find out why the types disagree and fix that. Where a cast really is right (the value was checked where TypeScript cannot see it, such as by a native module), a one-line comment names that check.
 - **No defensive extras.** A check the caller already made, a null guard on a value the type says is there, a fallback for an input the boundary already rejected -- none of these make the code safer, they make it longer. If a case genuinely needs handling, handle it; if it cannot occur, say so with a type or a schema, not with an `if`.
 - **No function that does nothing new.** A name is an abstraction, and an abstraction has to pay for the jump the reader makes to follow it. A one-line helper used once, a wrapper that calls the next function with the same arguments, a "step" that only renames what it was handed -- each is a detour that hides what happens rather than explaining it. Inline them. A function earns its name when it is called from more than one place, when it carries a decision the caller should not have to read (and that decision has its own test), or when the name tells the reader at the call site what an inline body would hide -- `mapResponse: signedEncryptedJsonResponse` says in the route list that this answer goes out sealed, and keeps that line in the same form as `mapResponse: signedJsonResponse` on the routes beside it; `(ctx) => signedJsonResponse(ctx, true)` would say neither. Generated code in this tree leans to the opposite; when you touch such a function, fold it away.
+- **A one-line function: when it goes, when it stays.** Count its call sites outside tests, as they are in the code now, not as they are planned.
+  - *One call site:* inline it. "More readable" and "will be reused" are not exceptions.
+  - *Two or more call sites:* it may stay, if its name says exactly what the line does. A reader who sees only the name must not expect something else: `isSchemaMismatch` for a comparison with a GraphQL error code read like a check of a valibot schema, and went.
+  - *Any number of call sites, also none yet:* it stays if it is one part of a group that callers use together and that has to stay in step -- the read beside the write of the same storage, the encode beside the decode -- and at least one other part of the group is longer than one line. A one-line `readText` stays beside a longer `readObject` and `write` of the same storage: together they are the one place that says how a value lies there.
+
+  Where none of the three fits, or it is not clear which does, inline.
+- **A comment describes the code as it is, not how it came to be.** It says what the code does and why it does it this way now. What it used to do, what was removed, which bug led to a line, who changed it -- that is history, and history is in git (`git log`, `git blame`). Not `// not m.Attributes any more: its index signature hid that busy was gone`. Where a comparison with an alternative explains the decision, name the alternative as it stands today, not as a former state. And no comment for what a TypeScript or Mithril developer knows anyway (that a type without an index signature rejects an unknown attribute): such a comment explains the language, not this code.
 - **Read it back as the other person.** The question is not whether the code is thorough but whether a TypeScript developer sees in one pass what it does. Three dense lines that carry the whole decision beat ten that carry it in pieces.
 
 # Judgement calls

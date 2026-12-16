@@ -83,11 +83,13 @@ function isPendingTransactionIdentical(
   return (
     tx.balance.comparedTo(pendingTx.balance) === 0n &&
     tx.balanceDate.getTime() === pendingTx.balanceDate.getTime() &&
-    tx.userGradidoId === pendingTx.userGradidoId &&
+    tx.userGradidoId.equals(pendingTx.userGradidoId) &&
     tx.userName === pendingTx.userName &&
     tx.amount.comparedTo(pendingTx.amount) === 0n &&
     tx.memo === pendingTx.memo &&
-    tx.linkedUserGradidoId === pendingTx.linkedUserGradidoId &&
+    (tx.linkedUserGradidoId === null
+      ? pendingTx.linkedUserGradidoId === null
+      : tx.linkedUserGradidoId.equals(pendingTx.linkedUserGradidoId)) &&
     tx.linkedUserName === pendingTx.linkedUserName
   )
 }

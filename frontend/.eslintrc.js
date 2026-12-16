@@ -132,11 +132,28 @@ module.exports = {
           // (src/components/I18nText.ts) as `keypath='…'`. The plugin's key collector reads
           // `keypath` only on a template `<i18n-t>` and `t('…')` calls, never a JSX attribute,
           // so every such key has to be named here.
+          'redeem-thanks.from',
+          'showFriends.here.step1',
           'showFriends.mirror.title',
           'thanksArrival.from',
           'error.empty-transactionlist',
           'error.no-transactionlist',
           'error.session-renewal-failed',
+          'firstCreation.whyMore',
+          'chatThread.forwardedFrom',
+          // Read by the Mithril wallet only (frontend-mithril/src), whose texts are these files
+          // until the old wallet goes.
+          'auth.textSize',
+          'error.no-storage',
+          'form.validation.email',
+          'form.validation.minLength',
+          'pagination.label',
+          'pagination.next',
+          'pagination.page',
+          'pagination.previous',
+          'wait.failed',
+          'wait.loading',
+          'wait.retry',
         ],
         enableFix: false,
       },

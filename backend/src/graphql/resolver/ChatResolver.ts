@@ -9,7 +9,7 @@ import { NewChatMessagesSinceArgs } from '@arg/NewChatMessagesSinceArgs'
 import { SendChatMessageArgs } from '@arg/SendChatMessageArgs'
 import { SetChatConversationMutedArgs } from '@arg/SetChatConversationMutedArgs'
 import { ChatMessageOrigin } from '@enum/ChatMessageOrigin'
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { ChatMessage } from '@model/ChatMessage'
 import { ChatMessagePage } from '@model/ChatMessagePage'
 import { ChatUpdate } from '@model/ChatUpdate'
@@ -25,13 +25,14 @@ import {
   dbInsertEvent,
   dbMarkReceivedTransferSeen,
   dbMarkReceivedTransfersSeen,
-  dbSelectChatConversationMember,
+  dbSelectChatConversationMembers,
   dbSelectChatMessageImageForMember,
   dbSelectChatMessagesEditedAfter,
   dbSelectChatMessagesPage,
   dbSelectChatMessagesReactedAfter,
   dbSelectChatMessagesSince,
   dbSelectChatUnreadSummary,
+  dbSelectDirectChatPartnersLastRead,
   dbSelectDirectChatPartnersWithUnread,
   dbUpdateChatConversationMemberLastRead,
   dbUpdateChatConversationMemberMuted,
@@ -56,6 +57,7 @@ import {
   chatEditsPosition,
   isSameChatMember,
   nextChatEditsPosition,
+  partnerReadUpTo,
 } from '@/data/ChatConversation.logic'
 import { personsWithOnlyTransfersUnread, unreadTransfersSummary } from '@/data/ChatTransfers.logic'
 import {
@@ -63,7 +65,7 @@ import {
   ChatVideoServer,
   chatVideoRoomName,
 } from '@/data/ChatVideoServer.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
   deliverChatMessageAcrossBorder,
@@ -90,10 +92,8 @@ const directChatConversationWith = async (
   caller: ChatMemberRef,
   ref: MemberAvatarRefInput,
 ): Promise<ChatConversationSelect | null> => {
-  const other = {
-    communityUuid: await resolveCommunityUuid(ref.communityUuid),
-    gradidoId: ref.gradidoID,
-  }
+  const { communityUuid, gradidoID } = memberRefOf(ref)
+  const other = { communityUuid: await resolveCommunityUuid(communityUuid), gradidoId: gradidoID }
   if (isSameChatMember(caller, other)) {
     return null
   }
@@ -148,6 +148,10 @@ export class ChatResolver {
    * The messages the caller and one other member wrote each other, a page at a time, oldest
    * first (E-018). The other member is named by their pair, as the contact window knows them
    * (KF-004). No conversation, or the caller asking about themselves: an empty page.
+   *
+   * With it how far the other member has read (Chat E-093): their pointer, 0 where there is none
+   * yet -- also on an empty page, where the first message will show one tick -- and null for a
+   * member of another community (partnerReadUpTo).
    */
   @Authorized([RIGHTS.READ_OWN_CHAT])
   @Query(() => ChatMessagePage)
@@ -164,21 +168,28 @@ export class ChatResolver {
       throw new LogError('Too many chat pages requested at once', served)
     }
     const caller = callerOf(context)
+    // A community left empty is the caller's: a member signs in on their own community's server.
+    const { communityUuid, gradidoID } = memberRefOf(ref)
+    const partner = { communityUuid: communityUuid ?? caller.communityUuid, gradidoId: gradidoID }
     const conversation = await directChatConversationWith(caller, ref)
     if (!conversation) {
-      return new ChatMessagePage([], false, false)
+      return new ChatMessagePage([], false, false, partnerReadUpTo(caller, partner, undefined))
     }
     const page = await dbSelectChatMessagesPage(conversation.id, {
       before: before ?? undefined,
       limit: limit ?? CHAT_MESSAGES_PAGE_DEFAULT,
     })
-    // The caller's own mark, read from the caller's own row: whether the OTHER member muted the
-    // conversation is nobody's business but theirs (E-024).
-    const me = await dbSelectChatConversationMember(conversation.id, caller)
+    // Both rows in one statement, each read for its own: the caller's mark from the caller's row --
+    // whether the OTHER member muted the conversation is nobody's business but theirs (E-024) --
+    // and how far the other member has read from theirs (E-093).
+    const members = await dbSelectChatConversationMembers(conversation.id)
+    const mine = members.find((member) => isSameChatMember(member, caller))
+    const theirs = members.find((member) => !isSameChatMember(member, caller))
     return new ChatMessagePage(
       await chatMessagesOf(page.messages, caller),
       page.hasMore,
-      Boolean(me?.mutedAt),
+      Boolean(mine?.mutedAt),
+      partnerReadUpTo(caller, partner, theirs?.lastReadMessageId),
     )
   }
 
@@ -227,11 +238,20 @@ export class ChatResolver {
    * place it names, and `reactedCursor` in the answer -- the same way by the other clock
    * (`reacted_at`), with the same room to spare and the same going on over the cap. A cursor of
    * its own: a wallet from before the reactions sends none and is handed none.
+   *
+   * With `readBy` (Chat E-093): how far each member named there has read in their conversation of
+   * two with the caller, in `readUpTo`, in the order they were named -- read in one statement for
+   * all of them, each conversation found by the pair of the caller and that member
+   * (dbSelectDirectChatPartnersLastRead), so no pair the caller is not part of is ever read. A
+   * community left empty is the caller's, without a read of its own: a member signs in on their own
+   * community's server. A member of another community gets null (partnerReadUpTo). Without
+   * `readBy` -- a wallet from before the ticks sends none -- `readUpTo` is empty and nothing is
+   * read.
    */
   @Authorized([RIGHTS.READ_OWN_CHAT])
   @Query(() => ChatUpdate)
   async newChatMessagesSince(
-    @Args() { afterId, limit, editedCursor, reactedCursor }: NewChatMessagesSinceArgs,
+    @Args() { afterId, limit, editedCursor, reactedCursor, readBy }: NewChatMessagesSinceArgs,
     @Ctx() context: Context,
   ): Promise<ChatUpdate> {
     // ⛔ Counted in the HTTP request's budget before anything is looked up, as the pages are: a
@@ -281,6 +301,11 @@ export class ChatResolver {
             after: chatEditsPosition(reactedCursor),
             limit: cap,
           })
+    const partners = (readBy ?? []).map((ref) => {
+      const { communityUuid, gradidoID } = memberRefOf(ref)
+      return { communityUuid: communityUuid ?? caller.communityUuid, gradidoId: gradidoID }
+    })
+    const read = await dbSelectDirectChatPartnersLastRead(caller, partners)
     const last = news.messages[news.messages.length - 1]
     const lastChanged = changes.messages[changes.messages.length - 1]
     const lastReacted = reactions.messages[reactions.messages.length - 1]
@@ -313,6 +338,13 @@ export class ChatResolver {
       ),
       unreadTransfers.count,
       unreadTransfers.latestId,
+      partners.map((partner) =>
+        partnerReadUpTo(
+          caller,
+          partner,
+          read.find((entry) => isSameChatMember(entry.partner, partner))?.lastReadMessageId,
+        ),
+      ),
     )
   }
 
@@ -354,9 +386,10 @@ export class ChatResolver {
     @Ctx() context: Context,
   ): Promise<number> {
     const user = getUser(context)
+    const { communityUuid, gradidoID } = memberRefOf(ref)
     const partner = {
-      communityUuid: await resolveCommunityUuid(ref.communityUuid),
-      gradidoId: ref.gradidoID,
+      communityUuid: await resolveCommunityUuid(communityUuid),
+      gradidoId: gradidoID,
     }
     return dbMarkReceivedTransfersSeen(user.id, partner, upToTransactionId)
   }
@@ -418,12 +451,10 @@ export class ChatResolver {
     @Ctx() context: Context,
   ): Promise<ChatMessage> {
     const images = image ? [await acceptedPicture(image, context)] : []
-    const senderUser = getUser(context)
+    const senderUser = getUserLegacy(context)
     const caller = callerOf(context)
-    const other = {
-      communityUuid: await resolveCommunityUuid(ref.communityUuid),
-      gradidoId: ref.gradidoID,
-    }
+    const { communityUuid, gradidoID } = memberRefOf(ref)
+    const other = { communityUuid: await resolveCommunityUuid(communityUuid), gradidoId: gradidoID }
     if (isSameChatMember(caller, other)) {
       throw new LogError('CHAT_MESSAGE_NOT_SENT: TO_ONESELF')
     }
@@ -463,7 +494,7 @@ export class ChatResolver {
     }
 
     const receiverCom = await dbFindAuthenticatedForeignCommunityByIdentifier(other.communityUuid)
-    if (!receiverCom || !v.safeParse(uuidv4Schema, other.gradidoId).success) {
+    if (!receiverCom || !other.gradidoId.isV4()) {
       throw new LogError('CHAT_MESSAGE_NOT_SENT: NO_WAY_TO_DELIVER', other.communityUuid)
     }
     const { stored, error } = await deliverChatMessageAcrossBorder({
@@ -520,10 +551,11 @@ export class ChatResolver {
     if (served > CHAT_IMAGES_MAX_PER_REQUEST) {
       throw new LogError('Too many chat pictures requested at once', served)
     }
-    if (!v.safeParse(uuidv4Schema, imageUuid).success) {
+    const parsed = v.safeParse(uuidv4Schema, imageUuid)
+    if (!parsed.success) {
       return null
     }
-    const found = await dbSelectChatMessageImageForMember(imageUuid, callerOf(context))
+    const found = await dbSelectChatMessageImageForMember(parsed.output, callerOf(context))
     return found.success ? found.value.toString('base64') : null
   }
 

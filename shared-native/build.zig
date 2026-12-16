@@ -23,6 +23,21 @@ fn rustImageFfiDependencyName(target: std.Build.ResolvedTarget) ?[]const u8 {
     };
 }
 
+/// Whether the pinned LibreSSL (build.zig.zon) builds for this target: its build.zig panics on
+/// any other CPU, and on Linux on any C library but glibc and musl. Windows is left out on
+/// Trilogy's account, whose socket layer is POSIX only.
+fn trilogyBuilds(target: std.Build.ResolvedTarget) bool {
+    const t = target.result;
+    const cpu = switch (t.cpu.arch) {
+        .x86_64, .x86, .aarch64, .aarch64_be, .riscv64 => true,
+        else => false,
+    };
+    return cpu and switch (t.os.tag) {
+        .linux => t.abi.isGnu() or t.abi.isMusl(),
+        else => t.os.tag.isDarwin(),
+    };
+}
+
 pub fn build(b: *std.Build) !void {
     // Compiles everything under src/ (the C++ free of Node-API) and napi/ (the bindings) and
     // installs shared_native.node into the output directory. See the c-cpp-zig-build README
@@ -50,6 +65,7 @@ pub fn build(b: *std.Build) !void {
     // monotonic timer, the duration and hex/uuid conversions. It is a package of its
     // own, and the napi layer includes its headers directly.
     const arnm = addon.dependency("arnm", .{});
+    const magic_enum = b.dependency("magic_enum", .{});
 
     // Fetched by zig and checked against the hash pinned in build.zig.zon. Null on a target
     // its release has no prebuild for: the module still builds and reencodeImage throws.
@@ -58,6 +74,19 @@ pub fn build(b: *std.Build) !void {
     else
         null;
     const os_tag = addon.target.result.os.tag;
+
+    // Trilogy, GitHub's MySQL client in C, from its release archive, for the native repositories
+    // (src/db, napi/Native*.cpp). Its OpenSSL API (TLS, the password scrambles, RSA for
+    // caching_sha2) comes from LibreSSL, linked statically: Node carries an OpenSSL of its own
+    // and Bun a BoringSSL, and neither exports a complete one on every platform.
+    //
+    // Not on Windows, nor where LibreSSL does not build (trilogyBuilds): there hasNativeMysql is
+    // false and the caller takes its TypeScript path.
+    const trilogy = if (trilogyBuilds(addon.target)) b.dependency("trilogy", .{}) else null;
+    const libressl = if (trilogy != null)
+        b.dependency("libressl", .{ .target = addon.target, .optimize = addon.optimize })
+    else
+        null;
 
     for (addon.compiles) |compile| {
         compile.linkLibrary(core.artifact("gradido_blockchain_core"));
@@ -69,8 +98,29 @@ pub fn build(b: *std.Build) !void {
         // so a consumer of its public headers needs third_party/ on the search path as well.
         compile.addIncludePath(core.path("third_party"));
         compile.addIncludePath(arnm.path("include"));
+        compile.addIncludePath(magic_enum.path("include"));
         // napi/ includes the Node-API free half as "crypto/Ed25519Keys.h" and so on
         compile.addIncludePath(b.path("src"));
+
+        if (trilogy) |dep| {
+            compile.addIncludePath(dep.path("inc"));
+            compile.linkLibrary(libressl.?.artifact("ssl"));
+            compile.linkLibrary(libressl.?.artifact("crypto"));
+            compile.addCSourceFiles(.{
+                .root = dep.path("src"),
+                .files = &.{
+                    "blocking.c", "buffer.c", "builder.c",               "charset.c",
+                    "client.c",   "error.c",  "packet_parser.c",         "protocol.c",
+                    "reader.c",   "socket.c", "vendor/curl_hostcheck.c", "vendor/openssl_hostname_validation.c",
+                },
+                .flags = &.{ "-std=gnu99", "-Wno-unused-parameter" },
+            });
+            compile.root_module.addCMacro("HAVE_TRILOGY", "1");
+            // ELF only: Mach-O binds the addon's calls within the addon anyway
+            if (addon.target.result.ofmt == .elf) {
+                compile.setVersionScript(b.path("napi/exports.map"));
+            }
+        }
 
         // What the object needs beside itself (NATIVE_LIBS.txt in the archive) is libc and an
         // unwinder, both linked already, on macOS iconv, and on Windows, where the archive holds

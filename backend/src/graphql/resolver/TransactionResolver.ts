@@ -1,7 +1,7 @@
 import { Paginated } from '@arg/Paginated'
 import { TransactionSendArgs } from '@arg/TransactionSendArgs'
 import { Order } from '@enum/Order'
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { ThankYouGreeting } from '@model/ThankYouGreeting'
 import { Transaction } from '@model/Transaction'
 import { TransactionList } from '@model/TransactionList'
@@ -44,17 +44,19 @@ import {
   EventType,
   findUserByIdentifier,
   getLastTransaction,
-  typeOrmUserToDbLoginUser,
+  typeOrmUserToDbUserCommunity,
   UserLoggingView,
 } from 'database'
 import { getLogger, Logger } from 'log4js'
 import { Mutex } from 'redis-semaphore'
 import {
+  communityIdentifierSchema,
   DecayCalculationType,
   GradidoUnit,
   PendingTransactionState,
   parseOrThrowFirstIssue,
   RECIPIENT_NOT_FOUND,
+  Uuid,
 } from 'shared'
 import { Arg, Args, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import { In, IsNull } from 'typeorm'
@@ -74,7 +76,7 @@ import {
   reactionKeysOf,
   reactionOfBooking,
 } from '@/data/TransactionReaction.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { communityUser } from '@/util/communityUser'
 import { calculateBalance } from '@/util/validate'
@@ -153,29 +155,30 @@ export const executeTransaction = async (
    */
   passOnOf?: number | null,
 ): Promise<boolean> => {
+  // Temporary, a step of the TypeORM refactoring: the DLT connector takes Drizzle rows, the
+  // members here are still entities. Also read with the DLT off, which costs little: the home
+  // community comes from the cache, only a member of another community costs a read. Before
+  // the lock on purpose, so that a community that cannot be found leaves no lock behind.
+  const dltSender = transactionLink ? null : await typeOrmUserToDbUserCommunity(sender)
+  const dltRecipient = await typeOrmUserToDbUserCommunity(recipient)
+
   // acquire lock
   // const releaseLock = await TRANSACTIONS_LOCK.acquire()
   const mutex = new Mutex(db.getRedisClient(), 'TRANSACTIONS_LOCK')
   await mutex.acquire()
 
+  // ⛔ Only after the lock: bookings are dated in the order the lock lets them in. A date taken
+  // while waiting is older than the booking let in before it, and the decay between the two
+  // would run backwards.
   const receivedCallDate = new Date()
-  let dltTransactionPromise: Promise<DbDltTransaction | null> = Promise.resolve(null)
-  if (!transactionLink) {
-    dltTransactionPromise = transferTransaction(
-      sender,
-      recipient,
-      amount.toString(),
-      memo,
-      receivedCallDate,
-    )
-  } else {
-    dltTransactionPromise = redeemDeferredTransferTransaction(
-      transactionLink,
-      amount.toString(),
-      receivedCallDate,
-      recipient,
-    )
-  }
+  const dltTransactionPromise: Promise<DbDltTransaction | null> = transactionLink
+    ? redeemDeferredTransferTransaction(
+        transactionLink,
+        amount.toString(),
+        receivedCallDate,
+        dltRecipient,
+      )
+    : transferTransaction(dltSender!, dltRecipient, amount.toString(), memo, receivedCallDate)
 
   try {
     // Through the log views, as other log lines name a member: not the two rows as they were
@@ -410,13 +413,13 @@ export class TransactionResolver {
     @Ctx() context: Context,
   ): Promise<TransactionList> {
     const now = new Date()
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const logger = createLogger()
     logger.addContext('user', user.id)
     logger.info(`transactionList`)
 
     let balanceGDTPromise: Promise<number | null> = Promise.resolve(null)
-    if (CONFIG.GDT_ACTIVE) {
+    if (CONFIG.GDT_ACTIVE && context.role?.hasRight(RIGHTS.GDT_BALANCE)) {
       const gdtResolver = new GdtResolver()
       balanceGDTPromise = gdtResolver.gdtBalance(context)
     }
@@ -425,7 +428,7 @@ export class TransactionResolver {
     // the two depend on nothing but the arguments, so neither waits for the other.
     const [lastTransaction, narrowedTo] = await Promise.all([
       getLastTransaction(user.id),
-      counterparty ? bookingCounterparty(counterparty) : Promise.resolve(undefined),
+      counterparty ? bookingCounterparty(memberRefOf(counterparty)) : Promise.resolve(undefined),
     ])
     logger.debug(`lastTransaction=${lastTransaction?.id}`)
 
@@ -460,17 +463,14 @@ export class TransactionResolver {
     // narrowed to one of them is a page where every row is theirs, and resolving each row
     // on its own cost two round trips per row. The contact list prefetches the same way.
     // Nothing is queried when the page carries no such row.
-    const remoteRows = userTransactions.filter(
-      (t: dbTransaction) =>
+    const remoteLookups = await prefetchedLookups(
+      userTransactions.flatMap((t: dbTransaction) =>
         (t.typeId as TransactionTypeId) !== TransactionTypeId.CREATION &&
         !t.linkedUserId &&
-        t.linkedUserGradidoID,
-    )
-    const remoteLookups = await prefetchedLookups(
-      remoteRows.map((t: dbTransaction) => ({
-        communityUuid: t.linkedUserCommunityUuid,
-        gradidoId: t.linkedUserGradidoID as string,
-      })),
+        t.linkedUserGradidoID
+          ? [{ communityUuid: t.linkedUserCommunityUuid, gradidoId: t.linkedUserGradidoID }]
+          : [],
+      ),
     )
     // userTransactions.forEach((transaction: dbTransaction) => {
     // use normal for loop because of timing problems with await in forEach-loop
@@ -723,8 +723,8 @@ export class TransactionResolver {
         // carries the booking's community uuid -- built from it, or found by it.
         linkedUser = involvedRemoteUsers.find(
           (u) =>
-            u.communityUuid === userTransaction.linkedUserCommunityUuid &&
-            u.gradidoID === userTransaction.linkedUserGradidoID,
+            u.communityUuid.equals(userTransaction.linkedUserCommunityUuid) &&
+            u.gradidoID.equals(userTransaction.linkedUserGradidoID),
         )
         logger.debug(`remote linkedUser=${linkedUser?.id}`)
       }
@@ -821,7 +821,7 @@ export class TransactionResolver {
       }
     })
 
-    if (CONFIG.GDT_ACTIVE) {
+    if (CONFIG.GDT_ACTIVE && context.role?.hasRight(RIGHTS.GDT_BALANCE)) {
       const balanceGDT = await balanceGDTPromise
       context.balanceGDT = balanceGDT
     }
@@ -908,13 +908,13 @@ export class TransactionResolver {
     logger.debug(
       `sendCoins(recipientCommunityIdentifier=${recipientCommunityIdentifier}, recipientIdentifier=${recipientIdentifier}, amount=${amount}, memo=${memo}, picture=${pictureKind}, passOnOf=${passOnOf ?? 'none'})`,
     )
-    const senderUser = getUser(context)
-    if (!recipientCommunityIdentifier || (await isHomeCommunity(recipientCommunityIdentifier))) {
+    const communityIdentifier =
+      recipientCommunityIdentifier &&
+      parseOrThrowFirstIssue(communityIdentifierSchema, recipientCommunityIdentifier)
+    const senderUser = getUserLegacy(context)
+    if (!communityIdentifier || (await isHomeCommunity(communityIdentifier))) {
       // processing sendCoins within sender and recipient are both in home community
-      const recipientUser = await findUserByIdentifier(
-        recipientIdentifier,
-        recipientCommunityIdentifier,
-      )
+      const recipientUser = await findUserByIdentifier(recipientIdentifier, communityIdentifier)
       if (!recipientUser) {
         const errmsg = `${RECIPIENT_NOT_FOUND}: ${recipientIdentifier}`
         logger.error(errmsg)
@@ -997,8 +997,8 @@ export class TransactionResolver {
         logger.warn('passOnOf dropped: ACROSS_THE_BORDER', passOnOf)
       }
       await processXComCompleteTransaction(
-        typeOrmUserToDbLoginUser(senderUser),
-        recipientCommunityIdentifier,
+        getUser(context),
+        communityIdentifier,
         recipientIdentifier,
         amount,
         memo,
@@ -1019,13 +1019,13 @@ export class TransactionResolver {
     logger.debug(
       `sendEmail(recipientCommunityIdentifier=${recipientCommunityIdentifier}, recipientIdentifier=${recipientIdentifier}, subject=${subject}, memo=${memo})`,
     )
-    const senderUser = getUser(context)
-    if (!recipientCommunityIdentifier || (await isHomeCommunity(recipientCommunityIdentifier))) {
+    const communityIdentifier =
+      recipientCommunityIdentifier &&
+      parseOrThrowFirstIssue(communityIdentifierSchema, recipientCommunityIdentifier)
+    const senderUser = getUserLegacy(context)
+    if (!communityIdentifier || (await isHomeCommunity(communityIdentifier))) {
       // processing sendEmail within sender and recipient are both in home community
-      const recipientUser = await findUserByIdentifier(
-        recipientIdentifier,
-        recipientCommunityIdentifier,
-      )
+      const recipientUser = await findUserByIdentifier(recipientIdentifier, communityIdentifier)
       if (!recipientUser) {
         const errmsg = `${RECIPIENT_NOT_FOUND}: ${recipientIdentifier}`
         logger.error(errmsg)
@@ -1062,9 +1062,7 @@ export class TransactionResolver {
       })
     } else {
       // sendEmail for foreign communities
-      const receiverCom = await dbFindAuthenticatedForeignCommunityByIdentifier(
-        recipientCommunityIdentifier,
-      )
+      const receiverCom = await dbFindAuthenticatedForeignCommunityByIdentifier(communityIdentifier)
       if (!receiverCom) {
         const errmsg = 'The recipient community was not found' + recipientCommunityIdentifier
         logger.error(errmsg)
@@ -1073,10 +1071,13 @@ export class TransactionResolver {
       // The own copy is filed as not yet delivered right before the request goes out, and
       // marked with the answer; the recipient's server sends the mail, for a letter whatever
       // the quiet (E-034).
+      // a member of another community is named by their gradido id; anything else is NIL,
+      // which the delivery refuses as it refuses every id that is no version 4
+      const recipientGradidoId = Uuid.fromString(recipientIdentifier) ?? Uuid.NIL
       const { error } = await deliverChatMessageAcrossBorder({
         senderUser,
         receiverCom,
-        recipientGradidoId: recipientIdentifier,
+        recipientGradidoId,
         subject: subject || null,
         body: memo,
         notify: ChatMessageNotify.EMAIL,

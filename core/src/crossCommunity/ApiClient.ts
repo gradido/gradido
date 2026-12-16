@@ -9,12 +9,13 @@ import {
   InvalidResponseSignatureError,
   SignatureNonce,
   signHttpMessage,
-  Uuidv4,
+  Uuid,
   verifyHttpMessage,
 } from 'shared'
 import { Ed25519KeyPair, hashGenericBase64, X25519KeyPair } from 'shared-native'
 import * as v from 'valibot'
 import { apiRoutes } from './apiRoutes'
+import { publicFetch } from './publicFetch'
 import {
   ChatMessageWireInput,
   CrossGroupTransactionWireInput,
@@ -59,7 +60,7 @@ export class ApiClient {
   private verifyClient: ElysiaApiRoutesClientType
   private encryptSignVerifyClient: ElysiaApiRoutesClientType
 
-  public communityUuid: Uuidv4 | undefined
+  public communityUuid: Uuid | undefined
 
   /** keyPair: the announced public key; every signed answer is verified against it */
   public constructor(
@@ -159,8 +160,13 @@ export class ApiClient {
     // A signal of the caller still aborts the request, too.
     const timeout = AbortSignal.timeout(this.timeoutMs)
     const signal = options?.signal ? AbortSignal.any([options.signal, timeout]) : timeout
-    const request = new Request(url, { ...options, signal, headers, body })
-    const response = await fetch(request)
+    // a redirect could pass the request on to an address of the local network
+    const request = new Request(url, { ...options, signal, headers, body, redirect: 'error' })
+    // in production only to the internet, without following a redirect; on a developer's machine
+    // the communities run on localhost. NODE_ENV and not CONFIG: the dht-node takes the client
+    // without the rest of core
+    const response =
+      process.env.NODE_ENV === 'production' ? await publicFetch(request) : await fetch(request)
     if (!fetchOptions.verifyResponse || !response.ok) {
       return response
     }
@@ -356,5 +362,5 @@ export class ApiClient {
 
 export class ApiClientCompleted extends ApiClient {
   public publicEncryptionKey: X25519KeyPair
-  public communityUuid: Uuidv4
+  public communityUuid: Uuid
 }

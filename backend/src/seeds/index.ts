@@ -20,9 +20,14 @@ import {
 } from 'database'
 import { internet, name } from 'faker/locale/en'
 import { getLogger } from 'log4js'
-import { AppContext, additionalAliasVariants, aliasCandidates, findFirstFreeAlias } from 'shared'
+import {
+  AppContext,
+  additionalAliasVariants,
+  aliasCandidates,
+  findFirstFreeAlias,
+  Uuid,
+} from 'shared'
 import { MonotonicTimer } from 'shared-native'
-import { v4 as uuidv4 } from 'uuid'
 import { CONFIG } from '@/config'
 import { initLogging } from '@/server/logger'
 import { buildHomeCommunity } from './community'
@@ -43,28 +48,34 @@ function seedAlias(
   firstName: string,
   lastName: string,
   email: string,
-  gradidoId: string,
+  gradidoId: Uuid,
   taken: Set<string>,
 ): string {
   const candidates = aliasCandidates({ firstName, lastName, email })
   const alias =
     findFirstFreeAlias([...taken], candidates) ??
     findFirstFreeAlias([...taken], additionalAliasVariants(candidates)) ??
-    gradidoId.slice(0, 18).toLowerCase()
+    gradidoId.toString().slice(0, 18)
   taken.add(alias.toLowerCase())
   return alias
 }
 
 // the standard users first, then the random ones - made only when their batch comes
-function seedUser(index: number, taken: Set<string>): UserInterface {
+function seedUser(index: number, taken: Set<string>, emails: Set<string>): UserInterface {
   if (index < users.length) {
     return users[index]
   }
   const firstName = name.firstName()
   const lastName = name.lastName()
-  const email = internet.email()
+  // faker's pool of addresses is small: two random members can draw the same one, which the
+  // unique key refuses. Lowercased, because the column compares case-insensitively.
+  let email = internet.email()
+  while (emails.has(email.toLowerCase())) {
+    email = internet.email()
+  }
+  emails.add(email.toLowerCase())
   // Drawn here, not in the factory: the ladder's last rung is built from it.
-  const gradidoId = uuidv4()
+  const gradidoId = Uuid.v4()
   return {
     alias: seedAlias(firstName, lastName, email, gradidoId, taken),
     gradidoId,
@@ -81,7 +92,7 @@ function seedUser(index: number, taken: Set<string>): UserInterface {
  */
 async function seedUsers(
   tx: DrizzleTransaction,
-  communityUuid: string,
+  communityUuid: Uuid,
 ): Promise<Map<string, SeedUserRef>> {
   const referencedEmails = new Set([
     MODERATOR_EMAIL,
@@ -90,12 +101,13 @@ async function seedUsers(
   ])
   // This run's own record of the names handed out, the standard users' included, so no two collide.
   const taken = new Set(users.map((user) => user.alias.toLowerCase()))
+  const emails = new Set(users.flatMap((user) => (user.email ? [user.email.toLowerCase()] : [])))
   const refsByEmail = new Map<string, SeedUserRef>()
   const total = users.length + RANDOM_USER_COUNT
   for (let offset = 0; offset < total; offset += SEED_BATCH_SIZE) {
     const batch: UserInterface[] = []
     for (let index = offset; index < Math.min(offset + SEED_BATCH_SIZE, total); index++) {
-      batch.push(seedUser(index, taken))
+      batch.push(seedUser(index, taken, emails))
     }
     const rows = buildSeedUserRows(batch, offset + 1, communityUuid, referencedEmails)
     await hashSeedUserPasswords(rows)
@@ -150,7 +162,7 @@ const run = async () => {
   const timeUsed = new MonotonicTimer()
   initLogging()
   const db = AppDatabase.getInstance()
-  await db.init(false, false, true)
+  await db.init(false, false)
   // The rows below count their ids from 1. Before the transaction: TRUNCATE commits implicitly.
   await dbTruncateAllRowsExceptMigrations()
   logger.info('clean database successful...')

@@ -17,6 +17,8 @@ import {
   GMS_REJECTED,
   hasUsablePoint,
   isUsablePlace,
+  SENTENCE_QUESTIONS_MAX,
+  withSameSentence,
 } from './useMatches'
 
 // The Apollo client the composable asks for the token. `query` is a spy so a test
@@ -125,6 +127,42 @@ function profileUser(over = {}) {
   }
 }
 
+/**
+ * GET community-user/sentence-matches (gms_workspace#44): `{ total, users }`. Each person with ONE
+ * channel and ONE entry -- the oldest of theirs with the sentence --, `strength` 0.865, the entry of
+ * mine as `matchedEntryUuid`, `matchedSubject` null.
+ */
+function sentenceUser(over = {}, mine = UUID.mineToo) {
+  return {
+    uuid: UUID.paul,
+    alias: 'Paul',
+    aboutMe: null,
+    type: 1,
+    location: [9.7, 49.3],
+    community: { uuid: UUID.community, name: 'Gradido Künzelsau' },
+    channels: [
+      {
+        matchingType: 'interest',
+        strength: 0.865,
+        matches: [
+          {
+            matchedEntryUuid: mine,
+            matchedSubject: null,
+            uuid: UUID.other,
+            summary: 'Kongress Frequency Healing',
+            details: null,
+            remote: true,
+            strength: 0.865,
+            score: 3.2,
+            coreWord: true,
+          },
+        ],
+      },
+    ],
+    ...over,
+  }
+}
+
 const SEARCH = { center: { lat: 49.28, lng: 9.69 }, radius: 25 }
 const ACCESS = { url: 'https://ki-playground-gms.gradido.net/user-search', token: 'tok-1' }
 
@@ -188,10 +226,13 @@ describe('useMatches', () => {
               strength: 0.595,
               score: 1.4,
               coreWord: true,
+              exact: false,
             },
           ],
         },
-        scores: { angebot: [{ strength: 0.595, entry: UUID.mine, subject: 'lastenrad' }] },
+        scores: {
+          angebot: [{ strength: 0.595, entry: UUID.mine, subject: 'lastenrad', exact: false }],
+        },
       })
     })
 
@@ -205,7 +246,7 @@ describe('useMatches', () => {
         matchedUser({ channels: [channel('need'), channel('interest'), channel('offer')] }),
       )
       expect(Object.keys(match.channels).sort()).toEqual(['angebot', 'gesuch', 'interesse'])
-      const dim = { strength: 0.46, entry: UUID.mine, subject: 'lastenrad' }
+      const dim = { strength: 0.46, entry: UUID.mine, subject: 'lastenrad', exact: false }
       expect(match.scores).toEqual({ angebot: [dim], gesuch: [dim], interesse: [dim] })
     })
 
@@ -227,8 +268,8 @@ describe('useMatches', () => {
       )
       expect(match.scores).toEqual({
         angebot: [
-          { strength: 0.46, entry: UUID.mine, subject: 'lastenrad' },
-          { strength: 0.865, entry: UUID.mine, subject: 'lastenrad' },
+          { strength: 0.46, entry: UUID.mine, subject: 'lastenrad', exact: false },
+          { strength: 0.865, entry: UUID.mine, subject: 'lastenrad', exact: false },
         ],
       })
     })
@@ -255,16 +296,18 @@ describe('useMatches', () => {
             channels: [{ matchingType: 'offer', strength: 0.595, matches: [withoutSubject] }],
           }),
         ).scores.angebot[0],
-      ).toEqual({ strength: 0.595, entry: UUID.mine, subject: UUID.mine })
+      ).toEqual({ strength: 0.595, entry: UUID.mine, subject: UUID.mine, exact: false })
       expect(scoresFor({ matchedSubject: null })).toEqual({
         strength: 0.595,
         entry: UUID.mine,
         subject: UUID.mine,
+        exact: false,
       })
       expect(scoresFor({ matchedEntryUuid: null, matchedSubject: null })).toEqual({
         strength: 0.595,
         entry: null,
         subject: null,
+        exact: false,
       })
     })
 
@@ -665,6 +708,256 @@ describe('useMatches', () => {
     })
   })
 
+  /**
+   * The topic search and the sentence questions as one list (KA-020): "genau" means only, and a
+   * person is community and account together.
+   */
+  describe('withSameSentence', () => {
+    // A topic match of Marta's for an entry of mine.
+    const topicFor = (mine, over = {}) => ({
+      ...matchedUser().channels[0].matches[0],
+      matchedEntryUuid: mine,
+      ...over,
+    })
+    const withTopics = (matches, over = {}) =>
+      matchedUser({ channels: [{ matchingType: 'offer', strength: 0.595, matches }], ...over })
+    const entriesOf = (people) =>
+      people.map((person) => ({
+        uuid: person.uuid,
+        community: person.community.uuid,
+        entries: person.channels.flatMap((channel) =>
+          channel.matches.map((match) => [match.matchedEntryUuid, match.exact === true]),
+        ),
+      }))
+
+    it('passes the topic answer through untouched where no sentence answered', () => {
+      const people = [withTopics([topicFor(UUID.mineToo)])]
+      expect(withSameSentence(people, [])).toBe(people)
+    })
+
+    it('adds a person who only carries my sentence, with their entry marked', () => {
+      const merged = withSameSentence([], [{ entry: UUID.mineToo, users: [sentenceUser()] }])
+      expect(entriesOf(merged)).toEqual([
+        { uuid: UUID.paul, community: UUID.community, entries: [[UUID.mineToo, true]] },
+      ])
+    })
+
+    it('leaves out the topic matches of that entry, and a person left with none', () => {
+      const merged = withSameSentence(
+        [withTopics([topicFor(UUID.mineToo)])],
+        [{ entry: UUID.mineToo, users: [] }],
+      )
+      expect(merged).toEqual([])
+    })
+
+    it('keeps the topic matches of my other entries', () => {
+      const merged = withSameSentence(
+        [withTopics([topicFor(UUID.mine), topicFor(UUID.mineToo)])],
+        [{ entry: UUID.mineToo, users: [] }],
+      )
+      expect(entriesOf(merged)).toEqual([
+        { uuid: UUID.marta, community: UUID.community, entries: [[UUID.mine, false]] },
+      ])
+    })
+
+    it('makes one person of a topic match and a sentence, by community and uuid', () => {
+      const merged = withSameSentence(
+        [withTopics([topicFor(UUID.mine), topicFor(UUID.mineToo)])],
+        [{ entry: UUID.mineToo, users: [sentenceUser({ uuid: UUID.marta, alias: 'Marta' })] }],
+      )
+      expect(entriesOf(merged)).toEqual([
+        {
+          uuid: UUID.marta,
+          community: UUID.community,
+          entries: [
+            [UUID.mine, false],
+            [UUID.mineToo, true],
+          ],
+        },
+      ])
+    })
+
+    // coderabbit (#4296): the filter after the merge drops a person without a usable point.
+    it('keeps the usable point of the second answer where the first came without one, and its precision', () => {
+      const sentence = sentenceUser({ uuid: UUID.marta, alias: 'Marta', type: 1 })
+      const merged = withSameSentence(
+        [withTopics([topicFor(UUID.mine)], { location: null, type: 0 })],
+        [{ entry: UUID.mineToo, users: [sentence] }],
+      )
+      expect(merged).toHaveLength(1)
+      expect(merged[0].location).toEqual(sentence.location)
+      // An approximate point is not labelled exact because the other answer had no point at all.
+      expect(precisionOf(merged[0].type)).toBe('ungefaehr')
+    })
+
+    it('makes one person of two sentences, whatever the case of the uuids', () => {
+      const merged = withSameSentence(
+        [],
+        [
+          { entry: UUID.mine, users: [sentenceUser({}, UUID.mine)] },
+          {
+            entry: UUID.mineToo,
+            users: [
+              sentenceUser({
+                uuid: UUID.paul.toUpperCase(),
+                community: { uuid: UUID.community.toUpperCase(), name: 'Gradido Künzelsau' },
+              }),
+            ],
+          },
+        ],
+      )
+      expect(merged).toHaveLength(1)
+      expect(entriesOf(merged)[0].entries).toEqual([
+        [UUID.mine, true],
+        [UUID.mineToo, true],
+      ])
+    })
+
+    it('keeps two people apart who share a uuid in two communities', () => {
+      const elsewhere = { uuid: UUID.other, name: 'Gradido Hamburg' }
+      const merged = withSameSentence(
+        [withTopics([topicFor(UUID.mine)], { uuid: UUID.paul })],
+        [{ entry: UUID.mineToo, users: [sentenceUser({ community: elsewhere })] }],
+      )
+      expect(entriesOf(merged).map(({ uuid, community }) => [uuid, community])).toEqual([
+        [UUID.paul, UUID.community],
+        [UUID.paul, UUID.other],
+      ])
+    })
+
+    it('takes the nearest of a sentence up to the number, counting only those with a point', () => {
+      const people = ['a', 'b', 'c', 'd'].map((alias, index) =>
+        sentenceUser({
+          uuid: `5b1f0a1e-0000-4000-8000-00000000010${index}`,
+          alias,
+          location: alias === 'b' ? [] : [9.7, 49.3],
+        }),
+      )
+      const merged = withSameSentence([], [{ entry: UUID.mineToo, users: people }], 2)
+      expect(merged.map((person) => person.alias)).toEqual(['a', 'c'])
+    })
+
+    /**
+     * KA-023 point 8: the sentences that answered take their people in turns -- each its next one,
+     * nearest first --, so a small project comes in whole and the places it leaves go to the large
+     * ones, and three projects draw no more than one.
+     */
+    describe('in turns', () => {
+      const of = (prefix, count, entry = UUID.mine) =>
+        Array.from({ length: count }, (_, index) =>
+          sentenceUser(
+            {
+              uuid: `5b1f0a1e-0000-4000-8000-000000000${prefix}0${index}`,
+              alias: `${prefix}${index}`,
+            },
+            entry,
+          ),
+        )
+      const aliases = (merged) => merged.map((person) => person.alias)
+
+      it('takes the next of each sentence, round after round, up to the number', () => {
+        const merged = withSameSentence(
+          [],
+          [
+            { entry: UUID.mine, users: of('1', 4) },
+            { entry: UUID.mineToo, users: of('2', 4, UUID.mineToo) },
+          ],
+          5,
+        )
+        expect(aliases(merged)).toEqual(['10', '20', '11', '21', '12'])
+      })
+
+      it('takes a small project whole and gives the places it leaves to the large one', () => {
+        const merged = withSameSentence(
+          [],
+          [
+            { entry: UUID.mine, users: of('1', 2) },
+            { entry: UUID.mineToo, users: of('2', 6, UUID.mineToo) },
+          ],
+          6,
+        )
+        expect(aliases(merged)).toEqual(['10', '20', '11', '21', '22', '23'])
+      })
+
+      it('never takes more than the number, however many sentences answered', () => {
+        const answered = Array.from({ length: 10 }, (_, index) => ({
+          entry: `entry-${index}`,
+          users: of(String(index), 3, `entry-${index}`),
+        }))
+        expect(withSameSentence([], answered, 7)).toHaveLength(7)
+      })
+
+      // Second reader, 15.11.2026: the rounds stopped at the number, and Paul lost the channel of
+      // the answer that met him later.
+      it('gives somebody already drawn the channel of a later answer, also past the number', () => {
+        const merged = withSameSentence(
+          [],
+          [
+            {
+              entry: UUID.mine,
+              users: [sentenceUser({ uuid: UUID.paul, alias: 'Paul' }, UUID.mine), ...of('1', 4)],
+            },
+            {
+              entry: UUID.mineToo,
+              users: [
+                ...of('2', 3, UUID.mineToo),
+                sentenceUser({ uuid: UUID.paul, alias: 'Paul' }),
+              ],
+            },
+          ],
+          2,
+        )
+        expect(aliases(merged)).toEqual(['Paul', '20'])
+        expect(entriesOf(merged)[0].entries).toEqual([
+          [UUID.mine, true],
+          [UUID.mineToo, true],
+        ])
+      })
+
+      it('marks a topic match of another entry who carries the sentence past the number', () => {
+        const merged = withSameSentence(
+          [withTopics([topicFor(UUID.other)], { uuid: UUID.paul, alias: 'Paul' })],
+          [
+            {
+              entry: UUID.mineToo,
+              users: [
+                ...of('2', 3, UUID.mineToo),
+                sentenceUser({ uuid: UUID.paul, alias: 'Paul' }),
+              ],
+            },
+          ],
+          2,
+        )
+        // Nobody new past the two; Paul is drawn anyway, and he carries the sentence.
+        expect(aliases(merged)).toEqual(['Paul', '20', '21'])
+        expect(entriesOf(merged)[0].entries).toEqual([
+          [UUID.other, false],
+          [UUID.mineToo, true],
+        ])
+      })
+
+      it('counts somebody in two answers once, and keeps the channels of both', () => {
+        const both = sentenceUser({ uuid: UUID.paul, alias: 'Paul' }, UUID.mineToo)
+        const merged = withSameSentence(
+          [],
+          [
+            {
+              entry: UUID.mine,
+              users: [sentenceUser({ uuid: UUID.paul, alias: 'Paul' }, UUID.mine), ...of('1', 2)],
+            },
+            { entry: UUID.mineToo, users: [both, ...of('2', 2, UUID.mineToo)] },
+          ],
+          3,
+        )
+        expect(aliases(merged)).toEqual(['Paul', '10', '20'])
+        expect(entriesOf(merged)[0].entries).toEqual([
+          [UUID.mine, true],
+          [UUID.mineToo, true],
+        ])
+      })
+    })
+  })
+
   describe('load', () => {
     let fetchMock
 
@@ -687,6 +980,389 @@ describe('useMatches', () => {
 
     afterEach(() => {
       vi.unstubAllGlobals()
+    })
+
+    /**
+     * The people who carry the sentence of one of my entries with the "genau" (KA-018, KA-020): one
+     * question each, beside the matches, with the same circle, reach and token.
+     */
+    describe('the people who carry one of my sentences', () => {
+      const EXACT = { ...SEARCH, exactUuids: [UUID.mineToo] }
+      let sentenceAnswer
+      beforeEach(() => {
+        sentenceAnswer = async () => okJson({ total: 1, users: [sentenceUser()] })
+        const others = fetchMock.getMockImplementation()
+        fetchMock.mockImplementation(async (url) => {
+          if (url.includes('community-user/sentence-matches')) return sentenceAnswer(url)
+          if (url.includes('community-user/matches')) {
+            return okJson([
+              matchedUser({
+                channels: [
+                  {
+                    matchingType: 'offer',
+                    strength: 0.595,
+                    matches: [
+                      matchedUser().channels[0].matches[0],
+                      { ...matchedUser().channels[0].matches[0], matchedEntryUuid: UUID.mineToo },
+                    ],
+                  },
+                ],
+              }),
+            ])
+          }
+          return others(url)
+        })
+      })
+      const asked = (route) =>
+        fetchMock.mock.calls.map(([url]) => new URL(url)).filter((url) => url.pathname === route)
+      const matchedFor = (match) =>
+        match.channels.angebot?.map((entry) => entry.matchedEntryUuid) ?? []
+
+      it('asks the sentence route for each entry with the "genau", with the circle, the reach and the token', async () => {
+        const { load } = useMatches()
+        await load({ ...EXACT, remoteOnly: true, exactUuids: [UUID.mine, UUID.mineToo] })
+
+        const urls = asked('/gms/community-user/sentence-matches')
+        expect(urls.map((url) => url.searchParams.get('entry'))).toEqual([UUID.mine, UUID.mineToo])
+        for (const url of urls) {
+          expect(url.searchParams.get('latitude')).toBe(String(SEARCH.center.lat))
+          expect(url.searchParams.get('longitude')).toBe(String(SEARCH.center.lng))
+          expect(url.searchParams.get('radius')).toBe(String(SEARCH.radius))
+          expect(url.searchParams.get('remote')).toBe('true')
+        }
+        const sent = fetchMock.mock.calls.filter(([url]) => url.includes('sentence-matches'))
+        expect(sent.map(([, init]) => init.headers.Authorization)).toEqual([
+          'Bearer tok-1',
+          'Bearer tok-1',
+        ])
+        expect(query).toHaveBeenCalledTimes(1)
+      })
+
+      it('asks no sentence for a typed question, and none without an entry with the "genau"', async () => {
+        const { load } = useMatches()
+        await load({ ...EXACT, query: { text: 'Klavier', matchingType: 'gesuch' } })
+        await load(SEARCH)
+        expect(asked('/gms/community-user/sentence-matches')).toEqual([])
+      })
+
+      // KA-023 point 8: ten, in the order of the list.
+      it('asks about ten entries at most, the first ten', async () => {
+        const many = Array.from({ length: 12 }, (_, i) => `entry-${i}`)
+        const { load } = useMatches()
+        await load({ ...SEARCH, exactUuids: many })
+        const entries = asked('/gms/community-user/sentence-matches').map((url) =>
+          url.searchParams.get('entry'),
+        )
+        expect(entries).toEqual(many.slice(0, 10))
+        expect(SENTENCE_QUESTIONS_MAX).toBe(10)
+      })
+
+      it('draws the people of the sentence at the top, drops the topic matches of that entry, and the rings under them', async () => {
+        const { load, matches, presence, error } = useMatches()
+        await load(EXACT)
+
+        expect(error.value).toBeNull()
+        expect(matches.value.map((match) => match.name)).toEqual(['Marta', 'Paul'])
+        expect(matchedFor(matches.value[0])).toEqual([UUID.mine])
+        const paul = matches.value[1]
+        expect(paul.scores.interesse).toEqual([
+          { strength: 0.865, entry: UUID.mineToo, subject: UUID.mineToo, exact: true },
+        ])
+        // Marta glows and Paul now too: no ring under either.
+        expect(presence.value).toEqual([])
+      })
+
+      it.each([404, 400])(
+        'searches with that entry as without its "genau" where the GMS answers %s, and says nothing',
+        async (status) => {
+          sentenceAnswer = async () => ({ ok: false, status, json: async () => ({}) })
+          const { load, matches, presence, error } = useMatches()
+          await load(EXACT)
+
+          expect(error.value).toBeNull()
+          expect(matches.value.map((match) => match.name)).toEqual(['Marta'])
+          expect(matchedFor(matches.value[0])).toEqual([UUID.mine, UUID.mineToo])
+          expect(presence.value.map((person) => person.name)).toEqual(['Paul'])
+        },
+      )
+
+      it('keeps the "genau" of one entry where another one is answered 404', async () => {
+        sentenceAnswer = async (url) =>
+          url.includes(`entry=${UUID.mine}`)
+            ? { ok: false, status: 404, json: async () => ({}) }
+            : okJson({ total: 1, users: [sentenceUser()] })
+        const { load, matches } = useMatches()
+        await load({ ...SEARCH, exactUuids: [UUID.mine, UUID.mineToo] })
+
+        expect(matches.value.map((match) => match.name)).toEqual(['Marta', 'Paul'])
+        expect(matchedFor(matches.value[0])).toEqual([UUID.mine])
+      })
+
+      it.each([401, 403, 500, 503])(
+        'fails the search where the GMS answers the sentence %s',
+        async (status) => {
+          sentenceAnswer = async () => ({ ok: false, status, json: async () => ({}) })
+          const { load, matches, presence, error } = useMatches()
+          await load(EXACT)
+
+          expect(error.value?.code).toBe(GMS_UNAVAILABLE)
+          expect(matches.value).toEqual([])
+          expect(presence.value).toEqual([])
+        },
+      )
+
+      it('fails the search where the sentence question cannot reach the GMS', async () => {
+        sentenceAnswer = async () => {
+          throw new TypeError('Failed to fetch')
+        }
+        const { load, matches, error } = useMatches()
+        await load(EXACT)
+
+        expect(error.value?.code).toBe(GMS_UNAVAILABLE)
+        expect(matches.value).toEqual([])
+      })
+
+      it('lets a search that was overtaken write nothing, not even with its late sentence', async () => {
+        let release
+        sentenceAnswer = () =>
+          new Promise((resolve) => {
+            release = () => resolve(okJson({ total: 1, users: [sentenceUser()] }))
+          })
+        const { load, matches } = useMatches()
+        const first = load(EXACT)
+        await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+        const firstRelease = release
+        sentenceAnswer = async () => okJson({ total: 0, users: [] })
+        await load(EXACT)
+        expect(matches.value.map((match) => match.name)).toEqual(['Marta'])
+
+        firstRelease()
+        await first
+        expect(matches.value.map((match) => match.name)).toEqual(['Marta'])
+      })
+
+      /**
+       * How many people in the circle carry each sentence (`sentenceTotals`), for the tick at the
+       * map: written with the people of the same answer, under the same `latest`, and emptied
+       * wherever they are (Falle 10).
+       */
+      describe('how many carry it', () => {
+        const held = (total) => {
+          let release
+          sentenceAnswer = () =>
+            new Promise((resolve) => {
+              release = () => resolve(okJson({ total, users: [sentenceUser()] }))
+            })
+          return () => release
+        }
+
+        it('hands back the number of each sentence that answered, by entry', async () => {
+          sentenceAnswer = async (url) =>
+            url.includes(`entry=${UUID.mine}`)
+              ? { ok: false, status: 404, json: async () => ({}) }
+              : okJson({ total: 1500, users: [sentenceUser()] })
+          const { load, sentenceTotals } = useMatches()
+          await load({ ...SEARCH, exactUuids: [UUID.mine, UUID.mineToo] })
+
+          // The entry answered 404 searches as without its "genau": no number for it.
+          expect(sentenceTotals.value).toEqual({ [UUID.mineToo]: 1500 })
+        })
+
+        it('takes nobody as a number too', async () => {
+          sentenceAnswer = async () => okJson({ total: 0, users: [] })
+          const { load, sentenceTotals } = useMatches()
+          await load(EXACT)
+
+          expect(sentenceTotals.value).toEqual({ [UUID.mineToo]: 0 })
+        })
+
+        it.each([
+          ['below zero', -1],
+          ['a fraction', 2.5],
+          ['text', '12'],
+          ['missing', undefined],
+          ['null', null],
+          ['too big to count', 2 ** 53],
+        ])('takes no number that is %s, and the people all the same', async (_what, total) => {
+          sentenceAnswer = async () => okJson({ total, users: [sentenceUser()] })
+          const { load, sentenceTotals, matches } = useMatches()
+          await load(EXACT)
+
+          expect(sentenceTotals.value).toEqual({ [UUID.mineToo]: null })
+          expect(matches.value.map((match) => match.name)).toEqual(['Marta', 'Paul'])
+        })
+
+        it('has none for a typed question', async () => {
+          const { load, sentenceTotals } = useMatches()
+          await load(EXACT)
+          expect(sentenceTotals.value).toEqual({ [UUID.mineToo]: 1 })
+
+          await load({ ...EXACT, query: { text: 'Klavier', matchingType: 'gesuch' } })
+          expect(sentenceTotals.value).toEqual({})
+        })
+
+        it('keeps none where the search fails', async () => {
+          const { load, sentenceTotals } = useMatches()
+          await load(EXACT)
+          sentenceAnswer = async () => ({ ok: false, status: 500, json: async () => ({}) })
+
+          await load(EXACT)
+          expect(sentenceTotals.value).toEqual({})
+        })
+
+        it('keeps none where the centre is no place', async () => {
+          const { load, sentenceTotals } = useMatches()
+          await load(EXACT)
+
+          await load({ ...EXACT, center: {} })
+          expect(sentenceTotals.value).toEqual({})
+        })
+
+        it('lets a search that was overtaken write no number', async () => {
+          const releaseOf = held(7)
+          const { load, sentenceTotals } = useMatches()
+          const first = load(EXACT)
+          await vi.waitFor(() => expect(releaseOf()).toBeTypeOf('function'))
+          const firstRelease = releaseOf()
+          sentenceAnswer = async () => okJson({ total: 3, users: [] })
+          await load(EXACT)
+          expect(sentenceTotals.value).toEqual({ [UUID.mineToo]: 3 })
+
+          firstRelease()
+          await first
+          expect(sentenceTotals.value).toEqual({ [UUID.mineToo]: 3 })
+        })
+      })
+
+      /**
+       * A search that asks other sentences than the answer on screen was for takes that answer
+       * down at once (Falle 15): the markers are drawn by hand, and nothing of an answer to other
+       * sentences fits what the member now asks for. `askingAnew` says so until its own is there.
+       */
+      describe('a search that asks other sentences', () => {
+        it('takes the answer on screen down at once, and says so until its own is there', async () => {
+          const { load, matches, presence, sentenceTotals, askingAnew } = useMatches()
+          await load(SEARCH)
+          expect(matches.value.map((match) => match.name)).toEqual(['Marta'])
+          expect(presence.value.map((person) => person.name)).toEqual(['Paul'])
+          let release
+          sentenceAnswer = () =>
+            new Promise((resolve) => {
+              release = () => resolve(okJson({ total: 1, users: [sentenceUser()] }))
+            })
+
+          const asking = load(EXACT)
+          expect(matches.value).toEqual([])
+          expect(presence.value).toEqual([])
+          expect(sentenceTotals.value).toEqual({})
+          expect(askingAnew.value).toBe(true)
+
+          await vi.waitFor(() => expect(release).toBeTypeOf('function'))
+          release()
+          await asking
+          expect(matches.value.map((match) => match.name)).toEqual(['Marta', 'Paul'])
+          expect(sentenceTotals.value).toEqual({ [UUID.mineToo]: 1 })
+          expect(askingAnew.value).toBe(false)
+        })
+
+        it('takes it down as well where the sentences go', async () => {
+          const { load, matches, sentenceTotals, askingAnew } = useMatches()
+          await load(EXACT)
+
+          const asking = load(SEARCH)
+          expect(matches.value).toEqual([])
+          expect(sentenceTotals.value).toEqual({})
+          expect(askingAnew.value).toBe(true)
+
+          await asking
+          expect(matches.value.map((match) => match.name)).toEqual(['Marta'])
+          expect(askingAnew.value).toBe(false)
+        })
+
+        it('takes nothing down for the same sentences, in whatever order', async () => {
+          const { load, matches, askingAnew } = useMatches()
+          await load({ ...SEARCH, exactUuids: [UUID.mine, UUID.mineToo] })
+          const before = matches.value
+
+          const asking = load({ ...SEARCH, radius: 30, exactUuids: [UUID.mineToo, UUID.mine] })
+          expect(matches.value).toBe(before)
+          expect(askingAnew.value).toBe(false)
+          await asking
+        })
+
+        // A member without a "genau" anywhere: a search is what it always was.
+        it('takes nothing down where no sentence is asked, before or now', async () => {
+          const { load, matches, presence, askingAnew } = useMatches()
+          await load(SEARCH)
+          const [before, ringsBefore] = [matches.value, presence.value]
+
+          const asking = load({ ...SEARCH, radius: 30 })
+          expect(matches.value).toBe(before)
+          expect(presence.value).toBe(ringsBefore)
+          expect(askingAnew.value).toBe(false)
+          await asking
+        })
+
+        // Compared is what is asked after the cut to the limit, not what the page named.
+        it('takes nothing down where only entries past the limit differ', async () => {
+          const many = Array.from({ length: SENTENCE_QUESTIONS_MAX }, (_, i) => `entry-${i}`)
+          const { load, matches, askingAnew } = useMatches()
+          await load({ ...SEARCH, exactUuids: [...many, 'beyond-one'] })
+          const before = matches.value
+
+          const asking = load({ ...SEARCH, exactUuids: [...many, 'beyond-two'] })
+          expect(matches.value).toBe(before)
+          expect(askingAnew.value).toBe(false)
+          await asking
+        })
+
+        it('stops saying so where that search fails', async () => {
+          const { load, askingAnew, error } = useMatches()
+          await load(EXACT)
+          fetchMock.mockImplementation(async () => ({
+            ok: false,
+            status: 500,
+            json: async () => ({}),
+          }))
+
+          await load(SEARCH)
+          expect(error.value?.code).toBe(GMS_UNAVAILABLE)
+          expect(askingAnew.value).toBe(false)
+        })
+
+        // Tick, untick, tick again in quick succession: the answer on screen is down after the
+        // first change, so the third question takes nothing more down -- and its answer is the one
+        // that ends the waiting, not the overtaken one before it.
+        it('keeps saying so through an overtaken search, until the last one answers', async () => {
+          const { load, matches, askingAnew } = useMatches()
+          await load(EXACT)
+          // Both topic answers held, and let go one after the other, in the order they were asked.
+          const releases = []
+          const others = fetchMock.getMockImplementation()
+          fetchMock.mockImplementation((url) =>
+            url.includes('community-user/matches')
+              ? new Promise((resolve) => {
+                  releases.push(() => resolve(others(url)))
+                })
+              : others(url),
+          )
+
+          const untick = load(SEARCH)
+          const tickAgain = load(EXACT)
+          expect(askingAnew.value).toBe(true)
+          await vi.waitFor(() => expect(releases).toHaveLength(2))
+
+          releases[0]()
+          await untick
+          expect(askingAnew.value).toBe(true)
+          expect(matches.value).toEqual([])
+
+          releases[1]()
+          await tickAgain
+          expect(askingAnew.value).toBe(false)
+          expect(matches.value.map((match) => match.name)).toEqual(['Marta', 'Paul'])
+        })
+      })
     })
 
     it('asks nothing without a centre or a radius', async () => {
@@ -814,7 +1490,7 @@ describe('useMatches', () => {
       expect(error.value).toBeNull()
       expect(matches.value.map((match) => match.name)).toEqual(['Marta'])
       expect(matches.value[0].scores).toEqual({
-        angebot: [{ strength: 0.595, entry: UUID.mine, subject: 'lastenrad' }],
+        angebot: [{ strength: 0.595, entry: UUID.mine, subject: 'lastenrad', exact: false }],
       })
       expect(presence.value).toEqual([
         {

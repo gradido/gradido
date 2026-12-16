@@ -27,11 +27,15 @@ import { GdtResolver } from './resolver/GdtResolver'
 import { GuarantorCodeResolver } from './resolver/GuarantorCodeResolver'
 import { KeptPictureResolver } from './resolver/KeptPictureResolver'
 import { KlicktippResolver } from './resolver/KlicktippResolver'
+import { LiteSessionResolver } from './resolver/LiteSessionResolver'
 import { MatchingEntryResolver } from './resolver/MatchingEntryResolver'
+import { ModerationWaitingResolver } from './resolver/ModerationWaitingResolver'
 import { ProjectAccountResolver } from './resolver/ProjectAccountResolver'
 import { ProjectBrandingResolver } from './resolver/ProjectBrandingResolver'
 import { ShowFriendsResolver } from './resolver/ShowFriendsResolver'
 import { StatisticsResolver } from './resolver/StatisticsResolver'
+import { SupportTicketModerationResolver } from './resolver/SupportTicketModerationResolver'
+import { SupportTicketResolver } from './resolver/SupportTicketResolver'
 import { ThankYouCardPaymentResolver } from './resolver/ThankYouCardPaymentResolver'
 import { ThankYouCardResolver } from './resolver/ThankYouCardResolver'
 import { TransactionLinkResolver } from './resolver/TransactionLinkResolver'
@@ -75,6 +79,8 @@ export const schema = (): Promise<GraphQLSchema> => {
       GdtResolver,
       CreationGroupResolver,
       MatchingEntryResolver,
+      LiteSessionResolver,
+      ModerationWaitingResolver,
       KlicktippResolver,
       GuarantorCodeResolver,
       KeptPictureResolver,
@@ -82,6 +88,8 @@ export const schema = (): Promise<GraphQLSchema> => {
       ProjectBrandingResolver,
       ShowFriendsResolver,
       StatisticsResolver,
+      SupportTicketResolver,
+      SupportTicketModerationResolver,
       ThankYouCardPaymentResolver,
       ThankYouCardResolver,
       TransactionLinkResolver,

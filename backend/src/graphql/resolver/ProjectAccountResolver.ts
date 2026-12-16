@@ -4,7 +4,7 @@ import {
   AppDatabase,
   User as DbUser,
   dbCountOpenContributionsByUserId,
-  dbFindLatestEventForAffectedUser,
+  dbFindLatestEventForAffectedUserLegacy,
   dbGetUserWithRoleById,
   dbInsertEvent,
   dbInsertEventInTransaction,
@@ -23,7 +23,7 @@ import {
   isCreationRightRequestTooSoon,
   ProjectAccountRefused,
 } from '@/data/ProjectAccount.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 const db = AppDatabase.getInstance()
@@ -51,7 +51,7 @@ export class ProjectAccountResolver {
   @Mutation(() => Boolean)
   async declareProjectAccount(@Ctx() context: Context): Promise<boolean> {
     const logger = createLogger('declareProjectAccount')
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const result = await declareProjectAccount(user)
     if (!result.success) {
       throw new LogError(result.error.message)
@@ -69,7 +69,7 @@ export class ProjectAccountResolver {
   @Mutation(() => Boolean)
   async requestCreationRight(@Ctx() context: Context): Promise<boolean> {
     const logger = createLogger('requestCreationRight')
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const result = await requestCreationRight(user)
     if (!result.success) {
       throw new LogError(result.error.message)
@@ -162,14 +162,14 @@ async function requestCreationRight(
   const mutex = requestLock(user.id)
   await mutex.acquire()
   try {
-    const lastRequest = await dbFindLatestEventForAffectedUser(
+    const lastRequest = await dbFindLatestEventForAffectedUserLegacy(
       EventType.CREATION_RIGHT_REQUEST,
       user.id,
     )
     if (isCreationRightRequestTooSoon(lastRequest?.createdAt ?? null)) {
       return { success: false, error: new CreationRightRequestRefused('RATE_LIMITED') }
     }
-    const declared = await dbFindLatestEventForAffectedUser(
+    const declared = await dbFindLatestEventForAffectedUserLegacy(
       EventType.PROJECT_ACCOUNT_DECLARE,
       user.id,
     )

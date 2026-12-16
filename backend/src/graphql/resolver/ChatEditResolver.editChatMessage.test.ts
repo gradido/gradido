@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
   ChatConversationMemberSelect,
@@ -13,6 +14,7 @@ import {
   dbSelectUsersByUuids,
   dbUpdateChatMessageBody,
 } from 'database'
+import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { Context, newRequestBudget } from '@/server/context'
 import { ChatEditResolver } from './ChatEditResolver'
@@ -34,7 +36,10 @@ jest.mock('database', () => {
     dbSelectUsersByUuids: jest.fn(),
     dbFindUsersByIds: jest.fn(),
     dbFindMemberAvatarTimestamps: jest.fn(async () => new Map()),
-    getHomeCommunity: jest.fn(async () => ({ communityUuid: HOME, name: 'Gradido Akademie' })),
+    getHomeCommunityDrizzle: jest.fn(async () => ({
+      communityUuid: HOME,
+      name: 'Gradido Akademie',
+    })),
   }
 })
 
@@ -45,14 +50,14 @@ jest.mock('./util/chatMessageEdit', () => ({
 }))
 
 // With letters in it: a test below spells it in capitals, and digits alone have no capitals.
-const HOME = '1a1a1a1a-1111-4111-8111-11111111aaaa'
-const ELSEWHERE = '22222222-2222-4222-8222-222222222222'
-const LENA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const MAX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-const NORA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-const GROUP = '30000000-0000-4000-8000-000000000009'
-const MESSAGE = '40000000-0000-4000-8000-000000000001'
-const PICTURE = '50000000-0000-4000-8000-000000000001'
+const HOME = Uuid.parse('1a1a1a1a-1111-4111-8111-11111111aaaa')
+const ELSEWHERE = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const MAX = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+const NORA = Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+const GROUP = Uuid.parse('30000000-0000-4000-8000-000000000009')
+const MESSAGE = Uuid.parse('40000000-0000-4000-8000-000000000001')
+const PICTURE = Uuid.parse('50000000-0000-4000-8000-000000000001')
 const WITH_MAX = 21
 const IN_GROUP = 9
 const TEXT = 'Der Hofflohmarkt ist am Sonntag ab 11 Uhr.'
@@ -75,7 +80,14 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lenaUser,
+  user: fullUser({
+    id: 1,
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: 'lena',
+    firstName: 'Lena',
+    lastName: 'Near',
+  }),
 })
 
 /** A message Lena wrote to Max. */
@@ -104,7 +116,7 @@ const row = (rest: Partial<ChatMessageSelect> = {}): ChatMessageSelect => ({
 
 const member = (
   conversationId: number,
-  gradidoId: string,
+  gradidoId: Uuid,
   communityUuid = HOME,
 ): ChatConversationMemberSelect => ({
   conversationId,
@@ -126,7 +138,10 @@ const usersByIds = dbFindUsersByIds as jest.Mock
 const carry = carryChatMessageEditAcrossBorder as jest.Mock
 
 const edit = (body = NEW_TEXT, messageUuid = MESSAGE) =>
-  new ChatEditResolver().editChatMessage({ messageUuid, body }, lenasRequest())
+  new ChatEditResolver().editChatMessage(
+    { messageUuid: messageUuid.toString(), body },
+    lenasRequest(),
+  )
 
 const nothingWritten = () => expect(update).not.toHaveBeenCalled()
 
@@ -154,7 +169,7 @@ beforeEach(() => {
     async (ids: number[]) =>
       new Map(ids.filter((id) => id === IN_GROUP).map((id) => [id, GROUP] as const)),
   )
-  byUuids.mockImplementation(async (pairs: { communityUuid: string; gradidoId: string }[]) =>
+  byUuids.mockImplementation(async (pairs: { communityUuid: Uuid; gradidoId: Uuid }[]) =>
     pairs.map((pair) => ({ id: 1, ...pair, alias: 'lena', deletedAt: null })),
   )
   usersByIds.mockResolvedValue([lenaUser])
@@ -171,7 +186,7 @@ describe('editChatMessage, what the resolver decides itself (E-060)', () => {
     expect(carry).not.toHaveBeenCalled()
     expect(copy).toMatchObject({
       id: 5,
-      messageUuid: MESSAGE,
+      messageUuid: MESSAGE.toString(),
       mine: true,
       body: NEW_TEXT,
       editedAt: EDITED_AT,
@@ -184,7 +199,12 @@ describe('editChatMessage, what the resolver decides itself (E-060)', () => {
   // message in between, only the caller's own is changed. The row here spells the same pair in
   // capitals, so the two can be told apart.
   it('names the caller in the write, by the pair they are signed in with', async () => {
-    holds(row({ senderCommunityUuid: HOME.toUpperCase(), senderGradidoId: LENA.toUpperCase() }))
+    holds(
+      row({
+        senderCommunityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+        senderGradidoId: Uuid.parse(LENA.toString().toUpperCase()),
+      }),
+    )
 
     await edit()
 
@@ -214,11 +234,11 @@ describe('editChatMessage, what the resolver decides itself (E-060)', () => {
     expect(copy).toMatchObject({
       body: NEW_TEXT,
       editedAt: EDITED_AT,
-      groupUuid: GROUP,
+      groupUuid: GROUP.toString(),
       // An announcement stays one: its mail went out with the words it had.
       announcement: true,
     })
-    expect(copy.senderUser?.gradidoID).toBe(LENA)
+    expect(copy.senderUser?.gradidoID).toEqual(LENA.toString())
   })
 
   describe('the same text again', () => {
@@ -226,7 +246,7 @@ describe('editChatMessage, what the resolver decides itself (E-060)', () => {
       const copy = await edit(TEXT)
 
       nothingWritten()
-      expect(copy).toMatchObject({ messageUuid: MESSAGE, body: TEXT, editedAt: null })
+      expect(copy).toMatchObject({ messageUuid: MESSAGE.toString(), body: TEXT, editedAt: null })
       // Not even who else is in the conversation is looked up.
       expect(membersOf).not.toHaveBeenCalled()
     })
@@ -257,7 +277,7 @@ describe('editChatMessage, what the resolver decides itself (E-060)', () => {
 
       expect(update).toHaveBeenCalledWith(MESSAGE, { communityUuid: HOME, gradidoId: LENA }, '')
       expect(copy.body).toBe('')
-      expect(copy.images).toEqual([{ imageUuid: PICTURE, width: 924, height: 520 }])
+      expect(copy.images).toEqual([{ imageUuid: PICTURE.toString(), width: 924, height: 520 }])
     })
 
     it('asks for the pictures only where the text is emptied', async () => {
@@ -334,15 +354,15 @@ describe('editChatMessage, what the resolver decides itself (E-060)', () => {
     expect((refused as Error).message).toBe('CHAT_MESSAGE_NOT_EDITED: NOT_STORED')
     const logged = JSON.stringify((errors.error as jest.Mock).mock.calls)
     expect(logged).toContain('ER_LOCK_WAIT_TIMEOUT')
-    expect(logged).toContain(MESSAGE)
+    expect(logged).toContain(MESSAGE.toString())
     expect(logged).not.toContain('Hofflohmarkt')
     expect(logged).not.toContain('Failed query')
   })
 
   it('takes a community written in capitals for the same one, as the columns compare', async () => {
     membersOf.mockResolvedValue([
-      member(WITH_MAX, LENA, HOME.toUpperCase()),
-      member(WITH_MAX, MAX, HOME.toUpperCase()),
+      member(WITH_MAX, LENA, Uuid.parse(HOME.toString().toUpperCase())),
+      member(WITH_MAX, MAX, Uuid.parse(HOME.toString().toUpperCase())),
     ])
 
     expect((await edit()).body).toBe(NEW_TEXT)
@@ -466,7 +486,7 @@ describe('editChatMessage, to a member of another community (E-060)', () => {
     await refusedWith(`a server that quotes what it got: ${NEW_TEXT} `.repeat(6))
 
     const logged = JSON.stringify((errors.error as jest.Mock).mock.calls)
-    expect(logged).toContain(MESSAGE)
+    expect(logged).toContain(MESSAGE.toString())
     expect(logged).toContain('CHAT_MESSAGE_NOT_EDITED: UNKNOWN_MESSAGE')
     expect(logged).toContain('*** 462 characters')
     expect(logged).not.toContain('Hofflohmarkt')

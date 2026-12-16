@@ -7,6 +7,7 @@ export * from './enum'
 export * from './errorTypes'
 export * from './logging'
 export * from './queries'
+export * from './repositories'
 export * from './schemas'
 export * from './seeds'
 export { latestDbVersion }

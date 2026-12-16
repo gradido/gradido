@@ -1,0 +1,71 @@
+// AI-GENERATED — not an architecture reference
+#pragma once
+
+#ifdef HAVE_TRILOGY
+
+#include "db/Connection.h"
+#include "db/ArenaPool.h"
+
+#include "gradido_blockchain_core/data/unit.h"
+#include "user/User.h"
+#include "user/UserContact.h"
+#include "user/UserRole.h"
+
+#include <optional>
+#include <string>
+
+/** The reads of database's NativeUserRepository; the same figures as UserRepository's. */
+namespace gradido::user {
+
+    struct Balance {
+        grdd_unit balance = 0;
+        // the open links held back from the balance
+        uint32_t linkCount = 0;
+    };
+
+    /**
+     * UserRepository.balanceAt: the last booking up to @p timeMs decayed to @p timeMs, less what
+     * the member's links open at @p timeMs hold back, to the cent, and how many links that are.
+     * 0 and 0 without a booking by then.
+     */
+    Balance balanceAt(db::Connection& connection, uint32_t userId, int64_t timeMs);
+
+    struct MemberRole {
+        bool found = false;
+        uint32_t id = 0;
+        bool hasRole = false;
+        std::string role;
+        bool supportDuty = false;
+    };
+
+    /** UserRepository.roleByGradidoId: the member of this community with the gradido id and their role row. */
+    MemberRole roleByGradidoId(db::Connection& connection, const Uuid& gradidoId);
+
+    // ---------- the full profile ----------
+
+    /**
+     * The member with their address and role row. Their text lives in an arena leased from the
+     * shared pool, sized to the row, and goes back with the FullUser.
+     */
+    class FullUser {
+    public:
+        bool found = false;
+        User user;
+        UserContact emailContact;
+        // without a role row: none
+        std::optional<UserRole> role;
+
+    private:
+        friend void fullUserByGradidoId(db::Connection&, const Uuid&, FullUser&);
+        db::ArenaLease mText;
+    };
+
+    /**
+     * UserRepository.findFullUserByGradidoId: the home member with the gradido id, not deleted,
+     * with the address in force and the role row. `found` false where there is none.
+     */
+    void fullUserByGradidoId(db::Connection& connection, const Uuid& gradidoId, FullUser& out);
+
+} // namespace gradido::user
+
+#endif // HAVE_TRILOGY

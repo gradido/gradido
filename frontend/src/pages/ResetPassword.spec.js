@@ -256,7 +256,7 @@
 
 import { mount } from '@vue/test-utils'
 import { describe, beforeEach, it, expect, vi } from 'vitest'
-import ResetPassword from './ResetPassword.vue'
+import { ResetPassword } from './ResetPassword'
 import { walletStore } from '@test/walletStore'
 import { createRouter, createWebHistory } from 'vue-router'
 import { BButton, BCol, BForm, BRow } from 'bootstrap-vue-next'
@@ -530,6 +530,17 @@ describe('ResetPassword', () => {
       )
 
       expect(target.fullPath).toBe('/login/abcdef0123?project=demo')
+    })
+
+    // the mail names the community of another community's link in the query (backend,
+    // RegisterUserFromTransactionLinkRole)
+    it('hands the community of the link on to the login page, from the query', async () => {
+      const fromQuery = await loginButtonTargetAfterSettingPasswordOn(
+        '/checkEmail/123/abcdef0123?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
+      )
+      expect(fromQuery.fullPath).toBe(
+        '/login/abcdef0123?codeCommunityUuid=f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
+      )
     })
   })
 

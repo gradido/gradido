@@ -1,6 +1,5 @@
 import { User } from '../entity'
 import { AbstractLoggingView } from './AbstractLogging.view'
-import { CommunityLoggingView } from './CommunityLogging.view'
 import { ContributionLoggingView } from './ContributionLogging.view'
 import { ContributionMessageLoggingView } from './ContributionMessageLogging.view'
 import { UserContactLoggingView } from './UserContactLogging.view'
@@ -22,9 +21,7 @@ export class UserLoggingView extends AbstractLoggingView {
       id: this.self.id,
       foreign: this.self.foreign,
       gradidoID: this.self.gradidoID,
-      community: this.self.community
-        ? new CommunityLoggingView(this.self.community).toJSON()
-        : { id: this.self.communityUuid },
+      community: { id: this.self.communityUuid?.toString() },
       alias: this.self.alias, // ?.substring(0, 3) + '...',
       emailContact: this.self.emailContact
         ? new UserContactLoggingView(this.self.emailContact, false).toJSON()
@@ -42,7 +39,6 @@ export class UserLoggingView extends AbstractLoggingView {
         : undefined,
       referrerId: this.self.referrerId,
       contributionLinkId: this.self.contributionLinkId,
-      publisherId: this.self.publisherId,
       contributions: this.self.contributions
         ? this.self.contributions.map((contribution) =>
             new ContributionLoggingView(contribution).toJSON(),

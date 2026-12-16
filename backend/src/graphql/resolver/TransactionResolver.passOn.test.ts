@@ -12,7 +12,7 @@ import {
   TransactionTypeId,
   transactionPassOnsTable,
 } from 'database'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { creations } from '@/seeds/creation/index'
@@ -220,7 +220,7 @@ describe('what never stops the thank-you', () => {
     const before = await trail()
 
     const result = await send('peter@lustig.de', 'Über die Grenze weitergegeben', {
-      recipientCommunityIdentifier: uuidv4(),
+      recipientCommunityIdentifier: Uuid.v4().toString(),
       passOnOf: thanks.receive,
     })
 

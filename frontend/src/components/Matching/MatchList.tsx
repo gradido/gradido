@@ -9,7 +9,7 @@ import {
   LABEL_COLORS,
 } from '@/components/Matching/displayCore'
 import { type GeoPlace, GeoSearchField } from '@/components/Matching/GeoSearchField'
-import ThemedSelect from '@/components/ThemedSelect.vue'
+import { ThemedSelect } from '@/components/ThemedSelect'
 import { useGmsBase } from '@/composables/useGmsBase'
 import { distanceKm } from '@/composables/useMatches'
 import { makeGeoProvider } from '@/utils/geoSearchProvider'
@@ -82,6 +82,12 @@ export const MatchList = defineComponent({
     // (from home). showLens is true only once the two are different places.
     lensMode: { type: String, default: 'suchpunkt' },
     showLens: { type: Boolean, default: false },
+    // True while the answer on screen was taken down for a search that asks other sentences and has
+    // not answered yet: the list is empty for that moment, and says nothing about who is here.
+    waiting: { type: Boolean, default: false },
+    // True where a chosen entry with its "genau" shows only the people of its sentence: the
+    // neighbours are hidden then, not gone, and "nobody here" would say otherwise (KA-024).
+    sentenceOnly: { type: Boolean, default: false },
   },
   emits: ['open', 'openContact', 'sort', 'lens', 'recenter'],
   setup(props, { emit }) {
@@ -330,7 +336,7 @@ export const MatchList = defineComponent({
                 id='match-list-sort'
                 modelValue={props.sortMode}
                 options={sortOptions.value}
-                onChange={(value: string) => emit('sort', value)}
+                onChange={(value: unknown) => emit('sort', value)}
               />
             </div>
 
@@ -345,7 +351,7 @@ export const MatchList = defineComponent({
                   id='match-list-lens'
                   modelValue={props.lensMode}
                   options={lensOptions.value}
-                  onChange={(value: string) => emit('lens', value)}
+                  onChange={(value: unknown) => emit('lens', value)}
                 />
               </div>
             ) : null}
@@ -440,7 +446,7 @@ export const MatchList = defineComponent({
               </h3>
               <ul class={['rows', classes.rows]}>
                 {props.matches.map((item) => (
-                  <li key={item.match.uuid}>
+                  <li key={`${item.match.community?.uuid}/${item.match.uuid}`}>
                     <button
                       type='button'
                       class={['row', classes.row, 'row-match', classes['row-match']]}
@@ -490,9 +496,12 @@ export const MatchList = defineComponent({
             </section>
           ) : null}
 
-          {/* Not under somebody the page shows: "nobody here" would stand under a name. */}
-          {!contact && !props.matches.length && !props.silent.length ? (
-            <p class={['list-empty', classes['list-empty']]}>{t('matching.list.empty')}</p>
+          {/* Not under somebody the page shows: "nobody here" would stand under a name. Nor while
+              the answer to other sentences is on its way: the list is empty only for that moment. */}
+          {!contact && !props.waiting && !props.matches.length && !props.silent.length ? (
+            <p class={['list-empty', classes['list-empty']]}>
+              {props.sentenceOnly ? t('matching.list.emptyExact') : t('matching.list.empty')}
+            </p>
           ) : null}
         </div>
       )

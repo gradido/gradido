@@ -1,7 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { and, eq } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import {
   ChatMessageSelect,
@@ -29,9 +30,9 @@ let db: MySql2Database
 
 // The table carries no foreign key: a conversation id and two pairs are all it needs.
 const CONVERSATION = 4711
-const HOME = '11111111-1111-4111-8111-111111111111'
-const ANNA = { communityUuid: HOME, gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }
-const BEN = { communityUuid: HOME, gradidoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const ANNA = { communityUuid: HOME, gradidoId: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') }
+const BEN = { communityUuid: HOME, gradidoId: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') }
 
 const members = () =>
   db
@@ -90,14 +91,17 @@ describe('chatConversationMembers query test', () => {
 
 describe('dbUpdateChatConversationMemberLastRead', () => {
   const READ = 4712
-  const CARL = { communityUuid: HOME, gradidoId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' }
+  const CARL = {
+    communityUuid: HOME,
+    gradidoId: Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
+  }
   // Five messages of the conversation, in the order they arrived, and one of another.
   let ids: number[]
   let elsewhere: number
 
   const file = async (conversationId: number): Promise<number> => {
     const stored = await dbInsertChatMessage({
-      messageUuid: uuidv4(),
+      messageUuid: Uuid.v4(),
       conversationId,
       senderCommunityUuid: BEN.communityUuid,
       senderGradidoId: BEN.gradidoId,
@@ -112,7 +116,7 @@ describe('dbUpdateChatConversationMemberLastRead', () => {
     return stored.value.id
   }
 
-  const pointerOf = async (member: { communityUuid: string; gradidoId: string }) => {
+  const pointerOf = async (member: { communityUuid: Uuid; gradidoId: Uuid }) => {
     const [row] = await db
       .select()
       .from(chatConversationMembersTable)
@@ -174,7 +178,10 @@ describe('dbUpdateChatConversationMemberLastRead', () => {
   })
 
   it('finds a member named in capitals, as the column compares', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: BEN.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(BEN.gradidoId.toString().toUpperCase()),
+    }
     expect(await dbUpdateChatConversationMemberLastRead(READ, shouting, ids[1])).toEqual({
       success: true,
     })
@@ -227,7 +234,10 @@ describe('dbUpdateChatConversationMemberLastRead', () => {
 
 describe('dbSelectChatConversationMember', () => {
   const OWN = 4721
-  const CARL = { communityUuid: HOME, gradidoId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' }
+  const CARL = {
+    communityUuid: HOME,
+    gradidoId: Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
+  }
 
   beforeAll(async () => {
     await dbInsertChatConversationMembers(OWN, [ANNA, BEN])
@@ -257,7 +267,10 @@ describe('dbSelectChatConversationMember', () => {
   })
 
   it('finds a member named in capitals, as the column compares', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: ANNA.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(ANNA.gradidoId.toString().toUpperCase()),
+    }
     expect((await dbSelectChatConversationMember(OWN, shouting))?.lastReadMessageId).toBe(17)
   })
 
@@ -269,8 +282,11 @@ describe('dbSelectChatConversationMember', () => {
 
 describe('dbUpdateChatConversationMemberMuted', () => {
   const QUIET = 4722
-  const CARL = { communityUuid: HOME, gradidoId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' }
-  const muted = async (member: { communityUuid: string; gradidoId: string }) =>
+  const CARL = {
+    communityUuid: HOME,
+    gradidoId: Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
+  }
+  const muted = async (member: { communityUuid: Uuid; gradidoId: Uuid }) =>
     (await dbSelectChatConversationMember(QUIET, member))?.mutedAt
 
   beforeAll(async () => {
@@ -296,7 +312,10 @@ describe('dbUpdateChatConversationMemberMuted', () => {
   })
 
   it('finds a member named in capitals, as the column compares', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: BEN.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(BEN.gradidoId.toString().toUpperCase()),
+    }
     const at = new Date('2026-09-24T13:00:00.000Z')
     expect(await dbUpdateChatConversationMemberMuted(QUIET, shouting, at)).toEqual({
       success: true,
@@ -323,7 +342,7 @@ describe('dbUpdateChatConversationMemberMuted', () => {
  * conversation another block left behind has them in it.
  */
 describe('dbSelectChatUnreadSummary', () => {
-  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: uuidv4() })
+  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   const LENA = pair()
   const MAX = pair()
   const NIKO = pair()
@@ -363,7 +382,7 @@ describe('dbSelectChatUnreadSummary', () => {
     filed = []
     for (const [conversationId, sender] of ARRIVALS) {
       const stored = await dbInsertChatMessage({
-        messageUuid: uuidv4(),
+        messageUuid: Uuid.v4(),
         conversationId,
         senderCommunityUuid: sender.communityUuid,
         senderGradidoId: sender.gradidoId,
@@ -445,7 +464,10 @@ describe('dbSelectChatUnreadSummary', () => {
   })
 
   it('answers the same for the member named in capitals, as the column compares', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: MAX.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(MAX.gradidoId.toString().toUpperCase()),
+    }
     // Without the clock: the two are read one after the other.
     const { now: _then, ...asMax } = await dbSelectChatUnreadSummary(MAX)
     expect(await dbSelectChatUnreadSummary(shouting)).toMatchObject(asMax)
@@ -459,7 +481,7 @@ describe('dbSelectChatUnreadSummary', () => {
  * message, never what lies below her pointer.
  */
 describe('dbSelectDirectChatPartnersWithUnread', () => {
-  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: uuidv4() })
+  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   const RITA = pair()
   const SAM = pair()
   const TOM = pair()
@@ -469,7 +491,7 @@ describe('dbSelectDirectChatPartnersWithUnread', () => {
 
   const file = async (conversationId: number, sender: ChatMemberRef): Promise<number> => {
     const stored = await dbInsertChatMessage({
-      messageUuid: uuidv4(),
+      messageUuid: Uuid.v4(),
       conversationId,
       senderCommunityUuid: sender.communityUuid,
       senderGradidoId: sender.gradidoId,
@@ -495,7 +517,7 @@ describe('dbSelectDirectChatPartnersWithUnread', () => {
     withTom = (await dbEnsureDirectChatConversation(RITA, TOM)).id
     withUte = (await dbEnsureDirectChatConversation(RITA, UTE)).id
     const group = await dbInsertChatGroup({
-      groupUuid: uuidv4(),
+      groupUuid: Uuid.v4(),
       title: 'Garten',
       homeCommunityUuid: HOME,
       createdBy: RITA,
@@ -541,8 +563,8 @@ describe('dbSelectDirectChatPartnersWithUnread', () => {
   it('answers for the member named in capitals, as the column compares', async () => {
     await file(withSam, SAM)
     const shouting = {
-      communityUuid: RITA.communityUuid.toUpperCase(),
-      gradidoId: RITA.gradidoId.toUpperCase(),
+      communityUuid: Uuid.parse(RITA.communityUuid.toString().toUpperCase()),
+      gradidoId: Uuid.parse(RITA.gradidoId.toString().toUpperCase()),
     }
     expect(await dbSelectDirectChatPartnersWithUnread(shouting)).toEqual([SAM])
   })
@@ -551,7 +573,10 @@ describe('dbSelectDirectChatPartnersWithUnread', () => {
 describe('roles, the list of members, and taking one out (P5)', () => {
   // A conversation id of its own: the ones above keep their members to the end of the file.
   const GROUP = 4741
-  const CARL = { communityUuid: HOME, gradidoId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' }
+  const CARL = {
+    communityUuid: HOME,
+    gradidoId: Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
+  }
   const listed = async () =>
     (await dbSelectChatConversationMembers(GROUP)).map((row) => [row.gradidoId, row.role])
 
@@ -599,7 +624,7 @@ describe('roles, the list of members, and taking one out (P5)', () => {
   })
 
   it('refuses to give a role to somebody who is not in the conversation', async () => {
-    const stranger = { communityUuid: HOME, gradidoId: uuidv4() }
+    const stranger = { communityUuid: HOME, gradidoId: Uuid.v4() }
     const result = await dbUpdateChatConversationMemberRole(GROUP, stranger, 'moderator')
     expect(result.success).toBe(false)
     expect(await listed()).toHaveLength(3)

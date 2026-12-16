@@ -26,6 +26,7 @@ import { forgetChatDrafts, letOldChatDraftsGo } from '../utils/chatDraft'
 import { forgetChatReturn } from '../utils/chatReturn'
 import { clearApolloCache } from '../plugins/apolloCache'
 import { keepAuthToken, readAuthToken } from '../utils/authToken'
+import { keepLiteToken } from '../utils/liteToken'
 
 // Dedicated localStorage key mirroring state.themeMode. The pre-paint script in
 // index.html reads it with a single getItem, so it never has to parse the whole
@@ -84,9 +85,7 @@ export const useWalletStore = defineStore('wallet', {
     transfersInChat: null,
     humhubAllowed: null,
     gmsPublishLocation: null,
-    hasElopage: false,
     project: null,
-    publisherId: null,
     eventMatchingEntry: null,
     hideAmountGDD: null,
     hideAmountGDT: null,
@@ -102,6 +101,11 @@ export const useWalletStore = defineStore('wallet', {
     avatar: null,
     redirectPath: '/overview',
     transactionToHighlightId: '',
+    // Whether the community lets its members file new support requests (K5, SUA-019), as the
+    // chat's beat last said (DashboardLayout); null for not known, which reads as on. ⛔ The
+    // community's, not the member's: login and logout leave it alone, or the menu would jump from
+    // "Support" to "Information" at nearly every visit to a community that switched it off.
+    supportTicketsActive: null,
   }),
   actions: {
     setLanguage(language) {
@@ -158,6 +162,9 @@ export const useWalletStore = defineStore('wallet', {
     setCreationAllowed(creationAllowed) {
       this.creationAllowed = creationAllowed
     },
+    setSupportTicketsActive(supportTicketsActive) {
+      this.supportTicketsActive = supportTicketsActive
+    },
     setFirstCreationStatus(firstCreationStatus) {
       this.firstCreationStatus = firstCreationStatus
     },
@@ -176,11 +183,6 @@ export const useWalletStore = defineStore('wallet', {
     setProject(project) {
       this.project = project
     },
-    setPublisherId(publisherId) {
-      let pubId = parseInt(publisherId)
-      if (isNaN(pubId)) pubId = null
-      this.publisherId = pubId
-    },
     // What an event link offered somebody who was not signed in (`/project?interest=…`,
     // utils/eventMatchingLink): the entry "I love ‹summary›", as `{ summary, details, remote,
     // keptAt }`, or null. Written where the wallet is entered (routes/guards.js), for the sign-in
@@ -198,9 +200,6 @@ export const useWalletStore = defineStore('wallet', {
     },
     setRole(role) {
       this.role = role
-    },
-    setHasElopage(hasElopage) {
-      this.hasElopage = hasElopage
     },
     setHideAmountGDD(hideAmountGDD) {
       this.hideAmountGDD = !!hideAmountGDD
@@ -267,8 +266,6 @@ export const useWalletStore = defineStore('wallet', {
       this.setTransfersInChat(data.transfersInChat ?? null)
       this.setHumhubAllowed(data.humhubAllowed)
       this.setGmsPublishLocation(data.gmsPublishLocation)
-      this.setHasElopage(data.hasElopage)
-      this.setPublisherId(data.publisherId)
       this.setRole(data.role ?? null)
       this.setHideAmountGDD(data.hideAmountGDD)
       this.setHideAmountGDT(data.hideAmountGDT)
@@ -293,7 +290,7 @@ export const useWalletStore = defineStore('wallet', {
       // sign-in nor the handover from the admin area reloads the page, and `/login` opens over a
       // running session.
       // ⛔ That is why the page where a thank-you opens the account says its hold AFTER the
-      // sign-in (pages/TransactionLink.vue).
+      // sign-in (pages/TransactionLink.tsx).
       endFirstLoginHolds()
       forgetEventLinkArrival()
     },
@@ -310,6 +307,9 @@ export const useWalletStore = defineStore('wallet', {
       // give null, there would be no key, and a stranger's amount would stay on the device.
       const signedOutMember = this.gradidoID
       this.setToken(null)
+      // and the device's long-lived sign-in (utils/liteToken.js): the server ended it with the
+      // sign-out where the member asked for it (DashboardLayout), or ended it before
+      keepLiteToken(null)
       this.setUsername('')
       this.setGradidoID(null)
       this.setCommunityUuid(null)
@@ -323,9 +323,7 @@ export const useWalletStore = defineStore('wallet', {
       this.setTransfersInChat(null)
       this.setHumhubAllowed(null)
       this.setGmsPublishLocation(null)
-      this.setHasElopage(false)
       this.setProject(null)
-      this.setPublisherId(null)
       this.setEventMatchingEntry(null)
       this.setRole(null)
       this.setHideAmountGDD(false)

@@ -16,6 +16,7 @@ import {
 import { OpenCreation } from '@model/OpenCreation'
 import { UnconfirmedContribution } from '@model/UnconfirmedContribution'
 import {
+  databaseErrorCode,
   sendContributionChangedByModeratorEmail,
   sendContributionDeletedEmail,
   sendContributionDeniedEmail,
@@ -23,9 +24,11 @@ import {
 import {
   AppDatabase,
   Contribution as DbContribution,
-  User as DbUser,
+  dbCountContributionsInProgressByUserId,
   dbFindMemberAvatarTimestamps,
+  dbFindUserByIdLegacy,
   dbFindUserContactWithUserByEmail,
+  dbGetUserById,
   dbInsertEvent,
   EventType,
   findUserNamesByIds,
@@ -40,7 +43,7 @@ import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { colleagueNoteOnQuestion } from '@/data/ContributionConversation.logic'
 import { CREATION_NOT_ALLOWED } from '@/data/ProjectAccount.logic'
 import { UpdateUnconfirmedContributionContext } from '@/interactions/updateUnconfirmedContribution/UpdateUnconfirmedContribution.context'
-import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { attachContributionCreationGroups } from './util/attachContributionCreationGroups'
 import { attachMessageAvatarDates } from './util/attachMessageAvatarDates'
@@ -55,10 +58,11 @@ import {
 import { createUserContribution } from './util/createUserContribution'
 import { getOpenCreations, getUserCreation, validateContribution } from './util/creations'
 import { extractGraphQLFieldPaths, extractGraphQLFields } from './util/extractGraphQLFields'
-import { findContributions, parseModeratorScope } from './util/findContributions'
+import { findContributions, HANDLED_FILTER } from './util/findContributions'
 import {
   assertContributionInModeratorScope,
-  isScopedModeratorRole,
+  handledCreationGroupsOfRole,
+  moderatorScopeOfRole,
 } from './util/moderatorCreationGroupScope'
 
 const db = AppDatabase.getInstance()
@@ -83,7 +87,7 @@ export class ContributionResolver {
   ): Promise<Contribution> {
     // Reading one contribution by id is a way past the list, so it carries the same group
     // scope as the list and as every action taken by id.
-    await assertContributionInModeratorScope(id, context.user?.userRole)
+    await assertContributionInModeratorScope(id, getUser(context).role)
     // The member comes along, with the address in force: the admin replaces a list row with
     // this answer, and without the relation the row came back with `user: null`. Deleted
     // members stay out, as they do in the list - its joins are built before its
@@ -109,7 +113,7 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<UnconfirmedContribution> {
     const clientTimezoneOffset = getClientTimezoneOffset(context)
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const contribution = await createUserContribution(user, contributionArgs, clientTimezoneOffset)
     return new UnconfirmedContribution(contribution)
   }
@@ -123,7 +127,7 @@ export class ContributionResolver {
     @Arg('tags', () => [String]) tags: string[],
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(contributionId, context.user?.userRole)
+    await assertContributionInModeratorScope(contributionId, getUser(context).role)
     const contribution = await DbContribution.findOne({ where: { id: contributionId } })
     if (!contribution) {
       throw new LogError('Contribution not found', contributionId)
@@ -215,15 +219,24 @@ export class ContributionResolver {
     return result
   }
 
+  /**
+   * How many of the member's contributions wait for their answer: a moderator asked back
+   * (IN_PROGRESS). The contribution page asks it to open on "Meine Beiträge"; the chat's beat asks
+   * it for the mark at "Schöpfen", and the admin for the number at the moderator's face.
+   *
+   * ⛔ Nullable, and its body caught, as supportTicketsMenu: it rides in the document of the
+   * chat's beat, and a non-null root field that fails takes the chat's answer with it. Where the
+   * count fails it answers null and logs the code; for a signed-in member it never throws.
+   */
   @Authorized([RIGHTS.LIST_CONTRIBUTIONS])
-  @Query(() => Int)
-  async countContributionsInProgress(@Ctx() context: Context): Promise<number> {
-    const user = getUser(context)
-    const count = await DbContribution.count({
-      select: { id: true },
-      where: { userId: user.id, contributionStatus: ContributionStatus.IN_PROGRESS },
-    })
-    return count
+  @Query(() => Int, { nullable: true })
+  async countContributionsInProgress(@Ctx() context: Context): Promise<number | null> {
+    try {
+      return await dbCountContributionsInProgressByUserId(getUser(context).id)
+    } catch (error) {
+      createLogger().error(`contributions in progress not counted (${databaseErrorCode(error)})`)
+      return null
+    }
   }
 
   @Authorized([RIGHTS.LIST_ALL_CONTRIBUTIONS])
@@ -350,7 +363,7 @@ export class ContributionResolver {
     @Args() adminUpdateContributionArgs: AdminUpdateContributionArgs,
     @Ctx() context: Context,
   ): Promise<AdminUpdateContribution> {
-    await assertContributionInModeratorScope(adminUpdateContributionArgs.id, context.user?.userRole)
+    await assertContributionInModeratorScope(adminUpdateContributionArgs.id, getUser(context).role)
     const logger = createLogger()
     logger.addContext('contribution', adminUpdateContributionArgs.id)
     const updateUnconfirmedContributionContext = new UpdateUnconfirmedContributionContext(
@@ -395,10 +408,7 @@ export class ContributionResolver {
       amountGdd4: contribution.amount,
     })
     if (createdByUserChangedByModerator && adminUpdateContributionArgs.memo) {
-      const user = await DbUser.findOneOrFail({
-        where: { id: contribution.userId },
-        relations: ['emailContact'],
-      })
+      const user = await dbGetUserById(contribution.userId, true)
 
       await sendContributionChangedByModeratorEmail({
         firstName: user.firstName,
@@ -456,11 +466,11 @@ export class ContributionResolver {
     // covers BOTH moderator kinds — a MODERATOR_AI is a moderator who may additionally use
     // Crea, so the same visibility scope applies (see isScopedModeratorRole).
     // Admins (and other roles) are unrestricted -> scope null.
-    const activeRole = context.user?.userRole
-    const moderatorScope =
-      activeRole && isScopedModeratorRole(activeRole.role)
-        ? parseModeratorScope(activeRole.visibleCreationGroups)
-        : null
+    const activeRole = getUser(context).role
+    const moderatorScope = moderatorScopeOfRole(activeRole)
+    // "Meine Gruppen" (MG1), from the role row loaded with the request: no query of its own.
+    const handled =
+      filter.creationGroup === HANDLED_FILTER ? handledCreationGroupsOfRole(activeRole) : null
     const [dbContributions, count] = await findContributions(
       paginated,
       filter,
@@ -475,6 +485,7 @@ export class ContributionResolver {
       },
       countOnly,
       moderatorScope,
+      handled,
     )
     const result = new ContributionListResult(count, dbContributions)
     await attachContributionCreationGroups(result.contributionList)
@@ -539,7 +550,7 @@ export class ContributionResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(id, context.user?.userRole)
+    await assertContributionInModeratorScope(id, getUser(context).role)
     const contribution = await DbContribution.findOne({ where: { id } })
     if (!contribution) {
       throw new LogError('Contribution not found', id)
@@ -554,10 +565,7 @@ export class ContributionResolver {
     ) {
       throw new LogError('Own contribution can not be deleted as admin')
     }
-    const user = await DbUser.findOneOrFail({
-      where: { id: contribution.userId },
-      relations: ['emailContact'],
-    })
+    const user = await dbGetUserById(contribution.userId, true)
     contribution.contributionStatus = ContributionStatus.DELETED
     contribution.deletedBy = moderator.id
     await contribution.save()
@@ -591,8 +599,8 @@ export class ContributionResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(id, context.user?.userRole)
-    const moderatorUser = getUser(context)
+    await assertContributionInModeratorScope(id, getUser(context).role)
+    const moderatorUser = getUserLegacy(context)
     const clientTimezoneOffset = getClientTimezoneOffset(context)
     await confirmContributionAs(id, moderatorUser, clientTimezoneOffset)
     return true
@@ -619,7 +627,7 @@ export class ContributionResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(id, context.user?.userRole)
+    await assertContributionInModeratorScope(id, getUser(context).role)
     const contributionToUpdate = await DbContribution.findOne({
       where: {
         id,
@@ -641,9 +649,8 @@ export class ContributionResolver {
       )
     }
     const moderator = getUser(context)
-    const user = await DbUser.findOne({
-      where: { id: contributionToUpdate.userId },
-      relations: ['emailContact'],
+    const user = await dbFindUserByIdLegacy(contributionToUpdate.userId, {
+      withEmailContact: true,
     })
     if (!user) {
       throw new LogError('Could not find User of the Contribution', contributionToUpdate.userId)

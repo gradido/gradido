@@ -68,7 +68,7 @@ describe('authToken', () => {
     return win
   }
 
-  // The other app holds a test of its own with the same key (admin/src/utils/authToken.spec.js).
+  // The other app holds a test of its own with the same key (admin/src/utils/authToken.test.ts).
   it('keeps under the key both apps read', () => {
     expect(AUTH_TOKEN_KEY).toBe('auth-token')
   })
@@ -254,7 +254,6 @@ describe('authToken', () => {
   describe('sharesOrigin', () => {
     it('is true for an address on the origin the app is opened on', () => {
       expect(sharesOrigin(OTHER_HERE, windowOn())).toBe(true)
-      expect(sharesOrigin('/other/authenticate?token=', windowOn())).toBe(true)
     })
 
     it('is false for another port, host or scheme', () => {
@@ -266,6 +265,8 @@ describe('authToken', () => {
     it('is false where there is no address to compare', () => {
       expect(sharesOrigin(undefined, windowOn())).toBe(false)
       expect(sharesOrigin('', windowOn())).toBe(false)
+      // the config names it absolute: without a host it is no address of the other app
+      expect(sharesOrigin('/other/authenticate?token=', windowOn())).toBe(false)
       expect(sharesOrigin('http://', windowOn())).toBe(false)
     })
   })

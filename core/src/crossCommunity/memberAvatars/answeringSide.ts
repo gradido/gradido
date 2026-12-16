@@ -25,7 +25,7 @@ export async function memberAvatarsSmall({ body }: { body: MemberAvatarsQuestion
 /** Only when each picture last changed, no picture data (AS-019). */
 export async function memberAvatarDates({ body }: { body: MemberAvatarsQuestion }) {
   const dates = await dbFindMemberAvatarTimestampsByGradidoIds(body.gradidoIds)
-  return [...dates].map(([gradidoId, updatedAt]) => ({
+  return dates.map(({ gradidoId, updatedAt }) => ({
     gradidoId,
     avatarUpdatedAt: updatedAt.toISOString(),
   }))

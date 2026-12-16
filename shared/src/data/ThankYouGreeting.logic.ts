@@ -4,11 +4,9 @@
  * The rules of a thank-you greeting: a transaction link with a motif, a first line and the
  * name of whom it is for.
  *
- * ⛔ Dependency-free on purpose. The wallet keeps the same motifs and the same two lengths
- * (frontend/src/utils/thankYouMotifs.js, frontend/src/utils/thankYouGreeting.js) and has no
- * dependency on `shared`; its drift tests import this file directly to hold the two
- * together, the way useMemberAvatars.drift.spec.js does. They can only do that as long as
- * nothing here imports anything.
+ * ⛔ Nothing of Node here: the wallet takes the motifs and the two lengths from this file,
+ * through `shared/browser` (frontend/src/utils/thankYouMotifs.js,
+ * frontend/src/utils/thankYouGreeting.js).
  */
 
 /**
@@ -90,3 +88,19 @@ export const memoBeginsWithLine = (memo: string, line: string): boolean => {
   const words = memo.slice(line.length + 1)
   return memo.startsWith(`${line}\n`) && words.length > 0 && !words.startsWith('\n')
 }
+
+/**
+ * The address the picture of an open link is served under, followed by `/<code>`
+ * (backend/src/server/thankYouGreetingPicture.ts); the wallet builds its address from it.
+ */
+export const THANK_YOU_GREETING_PICTURE_PATH = '/api/thank-you-greeting-picture'
+
+/**
+ * Whether a text has the form of a transaction link's code, as createTransactionLink makes it:
+ * 24 hex characters (transactionLinkCode). In either case of letters -- the column compares
+ * without regard to it, and the page of a link finds its link either way. The address a picture
+ * is served under asks this before it asks the database anything; the wallet builds no address
+ * for a text without it.
+ */
+export const hasFormOfLinkCode = (text: unknown): text is string =>
+  typeof text === 'string' && /^[0-9a-f]{24}$/i.test(text)

@@ -11,8 +11,6 @@ export const verifyLogin = gql`
       klickTipp {
         newsletterState
       }
-      hasElopage
-      publisherId
       role
     }
   }
@@ -68,7 +66,6 @@ export const adminEmailStatus = gql`
     adminEmailStatus(userId: $userId) {
       gdtEmail
       currentConfirmed
-      elopageBuysOnCurrent
       pendingEmail
       pendingSince
     }
@@ -229,21 +226,6 @@ export const reachableCommunities = gql`
   }
 `
 
-export const getCommunityByIdentifierQuery = gql`
-  query ($communityIdentifier: String!) {
-    communityByIdentifier(communityIdentifier: $communityIdentifier) {
-      id
-      foreign
-      name
-      description
-      url
-      creationDate
-      uuid
-      authenticatedAt
-    }
-  }
-`
-
 export const getHomeCommunityQuery = gql`
   query {
     homeCommunity {
@@ -260,26 +242,20 @@ export const getHomeCommunityQuery = gql`
 `
 
 export const allCommunities = gql`
-  query {
-    allCommunities {
-      foreign
-      url
-      publicKey
-      uuid
-      authenticatedAt
-      name
-      description
-      gmsApiKey
-      creationDate
-      createdAt
-      updatedAt
-      federatedCommunities {
-        id
-        apiVersion
-        endPoint
-        lastAnnouncedAt
+  query ($currentPage: Int, $pageSize: Int) {
+    allCommunities(currentPage: $currentPage, pageSize: $pageSize) {
+      count
+      communities {
+        foreign
+        url
+        publicKey
+        uuid
+        authenticatedAt
         verifiedAt
-        lastErrorAt
+        name
+        description
+        gmsApiKey
+        creationDate
         createdAt
         updatedAt
       }
@@ -296,7 +272,6 @@ export const queryTransactionLink = gql`
       validUntil
       user {
         firstName
-        publisherId
       }
     }
   }
@@ -638,6 +613,7 @@ export const listMatchingEntries = gql`
       details
       remote
       active
+      exactSentence
     }
   }
 `
@@ -736,6 +712,30 @@ export const verifyLoginTransfersInChat = gql`
     verifyLogin {
       gradidoID
       transfersInChat
+    }
+  }
+`
+
+// Whether the windows of the first logins are due, as the sign-in carries it: the member's own
+// view, and the `user` query that finds anybody, where all three are withheld.
+export const verifyLoginFirstLoginWindows = gql`
+  query {
+    verifyLogin {
+      gradidoID
+      aliasSettled
+      eventMatchingArrival
+      firstCreationEligible
+    }
+  }
+`
+
+export const userFirstLoginWindows = gql`
+  query ($identifier: String!, $communityIdentifier: String!) {
+    user(identifier: $identifier, communityIdentifier: $communityIdentifier) {
+      gradidoID
+      aliasSettled
+      eventMatchingArrival
+      firstCreationEligible
     }
   }
 `
@@ -1017,6 +1017,7 @@ export const chatMessagesWithMember = gql`
     chatMessagesWithMember(ref: $ref, before: $before, limit: $limit) {
       hasMore
       mutedByMe
+      partnerReadUpTo
       messages {
         id
         messageUuid
@@ -1069,6 +1070,16 @@ export const newChatMessagesSince = gql`
           height
         }
       }
+    }
+  }
+`
+
+/** The beat with how far the members named in `readBy` have read (Chat E-093). */
+export const newChatMessagesAndReadSince = gql`
+  query ($afterId: Int, $readBy: [MemberAvatarRefInput!]) {
+    newChatMessagesSince(afterId: $afterId, readBy: $readBy) {
+      latestId
+      readUpTo
     }
   }
 `
@@ -1208,6 +1219,7 @@ export const chatGroupMessages = gql`
     chatGroupMessages(groupUuid: $groupUuid, before: $before, limit: $limit) {
       hasMore
       mutedByMe
+      partnerReadUpTo
       messages {
         id
         messageUuid

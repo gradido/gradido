@@ -12,6 +12,7 @@ import {
   dbUpdateChatMessageMailState,
 } from 'database'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
 
 const createLogger = () => getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.logic.ChatMessage`)
@@ -21,7 +22,7 @@ export type ChatMessageBranch = 'local' | 'outgoing' | 'incoming'
 
 /** A message between two members, as the branch that sends or receives it hands it over. */
 export interface ChatMessageToStore {
-  messageUuid: string
+  messageUuid: Uuid
   sender: ChatMemberRef
   recipient: ChatMemberRef
   subject: string | null
@@ -37,7 +38,7 @@ export interface ChatMessageToStore {
    * The message this one answers, by its uuid -- checked by the caller: a message of the same
    * conversation. None for every other message.
    */
-  replyToMessageUuid?: string | null
+  replyToMessageUuid?: Uuid | null
 }
 
 /**

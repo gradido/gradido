@@ -18,4 +18,6 @@ namespace gradido::utils {
     };
     
     Napi::Value DurationToString(const Napi::CallbackInfo& info);
+    Napi::Value UuidFromString(const Napi::CallbackInfo& info);
+    Napi::Value UuidToString(const Napi::CallbackInfo& info);
 } // namespace gradido::types

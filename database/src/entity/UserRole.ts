@@ -28,6 +28,54 @@ export class UserRole extends BaseEntity {
   @Column({ name: 'visible_creation_groups', type: 'text', nullable: true, default: null })
   visibleCreationGroups: string | null
 
+  // Support-Anfragen K6: the tick "may handle support requests" (see the schema). Read here for
+  // the rights of every signed-in request (isAuthorized) and for the member search; written only by
+  // a query of its own in queries/userRoles.ts, never through this entity.
+  //
+  // ⛔ `insert: false, update: false`: TypeORM's save() of a row it loaded earlier writes back each
+  // column that differs from the row as it stands by then (saveModeratorScope, the renaming of a
+  // group), so a tick set between that load and that save would be taken back. And where the row
+  // was deleted in between (the role taken away), save() inserts the loaded row anew: a tick
+  // written on that insert would come back with it, while taking the role away is what resets it.
+  // So no row this entity writes carries a tick; one it inserts starts without.
+  @Column({
+    name: 'support_duty',
+    type: 'bool',
+    nullable: false,
+    default: false,
+    insert: false,
+    update: false,
+  })
+  supportDuty: boolean
+
+  // "Meine Gruppen" (MG1): the creation groups the holder handles themself, JSON text (see the
+  // schema). Read here with the role of every signed-in request (isAuthorized), so the contribution
+  // list and the question for the choice need no query of their own; written only by
+  // dbUpdateUserRoleHandledGroups. `insert: false, update: false` for the reason given at
+  // `supportDuty`: a save() of a row loaded earlier would take back a choice saved in between.
+  @Column({
+    name: 'handled_creation_groups',
+    type: 'text',
+    nullable: true,
+    default: null,
+    insert: false,
+    update: false,
+  })
+  handledCreationGroups: string | null
+
+  // "Meine Gruppen" of the support (MG2b): the groups whose support requests the holder handles
+  // themself, beside handledCreationGroups and read the same way; written only by
+  // dbUpdateUserRoleHandledGroups, so `insert: false, update: false` for the same reason.
+  @Column({
+    name: 'handled_support_groups',
+    type: 'text',
+    nullable: true,
+    default: null,
+    insert: false,
+    update: false,
+  })
+  handledSupportGroups: string | null
+
   @Column({
     name: 'created_at',
     type: 'datetime',

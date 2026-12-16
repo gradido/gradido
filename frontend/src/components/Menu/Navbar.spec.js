@@ -8,10 +8,10 @@ import { nextTick } from 'vue'
 import { createRouter, createWebHistory, RouterLink } from 'vue-router'
 import { walletStore } from '@test/walletStore'
 import { useWalletStore } from '@/store/useWalletStore'
-import Navbar from './Navbar.vue'
+import { Navbar } from './Navbar'
 import { BImg, BNavbar, BNavbarBrand, BNavbarNav } from 'bootstrap-vue-next'
-import AppAvatar from '@/components/AppAvatar.vue'
-import AvatarButton from '@/components/Avatar/AvatarButton.vue'
+import { AppAvatar } from '@/components/AppAvatar'
+import { AvatarButton } from '@/components/Avatar/AvatarButton'
 import { createI18n } from 'vue-i18n'
 import CONFIG from '@/config'
 import { communityHost } from '@/utils/gradidoAddress'
@@ -46,6 +46,10 @@ const i18n = createI18n({
   messages: {
     en: {
       'copied-to-clipboard': 'copied-to-clipboard',
+      navigation: {
+        adminCreations: '{n} open creation | {n} open creations',
+        adminSupportTickets: '{n} open request | {n} open requests',
+      },
     },
   },
 })
@@ -146,10 +150,13 @@ describe('Navbar', () => {
     // The measures of the logo that stood here, 200px wide: jsdom lays nothing out, so the
     // stylesheet is read -- without its comments, which name the same figures.
     describe('in the measures of the logo', () => {
-      const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'Navbar.vue'), 'utf8')
-        .replace(/\/\*[\s\S]*?\*\//g, '')
-        .replace(/<!--[\s\S]*?-->/g, '')
-      const rule = (selector) => css.match(new RegExp(`\\.${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+      // The style module: every rule stands under the root's class (`:global(.navbar-coin)`).
+      const css = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), 'Navbar.module.scss'),
+        'utf8',
+      ).replace(/\/\*[\s\S]*?\*\//g, '')
+      const rule = (selector) =>
+        css.match(new RegExp(`\\.${selector}\\)\\s*\\{([^}]*)\\}`))?.[1] ?? ''
 
       it('keeps the coin as large as it was in the logo', () => {
         expect(rule('navbar-coin')).toMatch(/width:\s*58\.4px;[^}]*height:\s*58\.4px;/)
@@ -246,12 +253,11 @@ describe('Navbar', () => {
       })
 
       it('moves the leaves only in the windows where they stand at the left, and never further left', () => {
+        // The leaves' rules are global and stand in the sheet beside the component.
         const css = readFileSync(
-          join(dirname(fileURLToPath(import.meta.url)), 'Navbar.vue'),
+          join(dirname(fileURLToPath(import.meta.url)), 'Navbar.scss'),
           'utf8',
-        )
-          .replace(/\/\*[\s\S]*?\*\//g, '')
-          .replace(/<!--[\s\S]*?-->/g, '')
+        ).replace(/\/\*[\s\S]*?\*\//g, '')
         const band = css.match(
           /@media screen and \(width >= 1025px\) and \(width <= 1170px\)\s*\{\s*\.sheet-img\s*\{([^}]*)\}/,
         )
@@ -497,10 +503,11 @@ describe('Navbar', () => {
     // jsdom lays nothing out, so the stylesheet says it -- read without its comments.
     it('looks like the block it replaced: no chrome, the full width', () => {
       const style = readFileSync(
-        join(dirname(fileURLToPath(import.meta.url)), 'Navbar.vue'),
+        join(dirname(fileURLToPath(import.meta.url)), 'Navbar.module.scss'),
         'utf8',
       ).replace(/\/\*[\s\S]*?\*\//g, '')
-      const rule = style.match(/\n\.navbar-menu-opener\s*\{([^}]*)\}/)?.[1] ?? ''
+      // The style module: the rule stands under the root's class (`:global(.navbar-menu-opener)`).
+      const rule = style.match(/:global\(\.navbar-menu-opener\)\s*\{([^}]*)\}/)?.[1] ?? ''
 
       expect(rule).toMatch(/display:\s*block/)
       expect(rule).toMatch(/width:\s*100%/)
@@ -572,16 +579,312 @@ describe('Navbar', () => {
     })
 
     /**
+     * One dot for both (K5): a question back to one of the member's support requests sits on
+     * the opener as unread conversations do -- the menu behind it shows which. The line for the
+     * ear says the support's case in its own words.
+     */
+    describe('and the support (K5)', () => {
+      const serverSaysSupport = async (unreadConversations, inProgress) => {
+        startChatUpdates({
+          query: vi.fn(async () => ({
+            data: {
+              newChatMessagesSince: {
+                latestId: 1,
+                unreadConversations,
+                messages: [],
+                hasMore: false,
+              },
+              supportTicketsMenu: { active: true, inProgress, unfinished: inProgress },
+            },
+          })),
+        })
+        await flushPromises()
+      }
+
+      it('sits on the opener while a question back waits in a request, with its own line', async () => {
+        await serverSaysSupport(0, 1)
+        wrapper = mountComponent()
+
+        expect(opener().find('.navbar-toggler-icon [data-test="chat-unread-dot"]').exists()).toBe(
+          true,
+        )
+        const label = opener().find('[data-test="support-dot-label"]')
+        expect(label.classes()).toContain('visually-hidden')
+        expect(label.text()).toBe('support.dot')
+        expect(opener().find('[data-test="chat-unread-dot-label"]').exists()).toBe(false)
+      })
+
+      it('is one dot for the chat and the support, with both lines', async () => {
+        await serverSaysSupport(2, 1)
+        wrapper = mountComponent()
+
+        expect(opener().findAll('[data-test="chat-unread-dot"]')).toHaveLength(1)
+        expect(opener().find('[data-test="chat-unread-dot-label"]').exists()).toBe(true)
+        expect(opener().find('[data-test="support-dot-label"]').exists()).toBe(true)
+      })
+
+      it('is not there for requests that are only open', async () => {
+        await serverSaysSupport(0, 0)
+        wrapper = mountComponent()
+
+        expect(opener().find('[data-test="chat-unread-dot"]').exists()).toBe(false)
+        expect(opener().find('[data-test="support-dot-label"]').exists()).toBe(false)
+      })
+
+      it("goes with the beat: the numbers were the member's", async () => {
+        await serverSaysSupport(0, 1)
+        wrapper = mountComponent()
+        stopChatUpdates()
+        await flushPromises()
+
+        expect(opener().find('[data-test="chat-unread-dot"]').exists()).toBe(false)
+        expect(opener().find('[data-test="support-dot-label"]').exists()).toBe(false)
+      })
+    })
+
+    /**
+     * One dot for all three (Bernd, 16.11.2026): a question back to one of the member's
+     * contributions sits on the opener as the support's does, with a line of its own.
+     */
+    describe('and the contributions with a question back', () => {
+      const serverSaysContributions = async (unreadConversations, inProgress) => {
+        startChatUpdates({
+          query: vi.fn(async () => ({
+            data: {
+              newChatMessagesSince: {
+                latestId: 1,
+                unreadConversations,
+                messages: [],
+                hasMore: false,
+              },
+              supportTicketsMenu: { active: true, inProgress: 0, unfinished: 0 },
+              countContributionsInProgress: inProgress,
+            },
+          })),
+        })
+        await flushPromises()
+      }
+
+      it('sits on the opener while a question back waits at a contribution, with its own line', async () => {
+        await serverSaysContributions(0, 1)
+        wrapper = mountComponent()
+
+        expect(opener().find('.navbar-toggler-icon [data-test="chat-unread-dot"]').exists()).toBe(
+          true,
+        )
+        const label = opener().find('[data-test="creation-dot-label"]')
+        expect(label.classes()).toContain('visually-hidden')
+        expect(label.text()).toBe('contribution.dot')
+        expect(opener().find('[data-test="chat-unread-dot-label"]').exists()).toBe(false)
+        expect(opener().find('[data-test="support-dot-label"]').exists()).toBe(false)
+      })
+
+      it('is one dot for the chat and the contributions, with both lines', async () => {
+        await serverSaysContributions(2, 1)
+        wrapper = mountComponent()
+
+        expect(opener().findAll('[data-test="chat-unread-dot"]')).toHaveLength(1)
+        expect(opener().find('[data-test="chat-unread-dot-label"]').exists()).toBe(true)
+        expect(opener().find('[data-test="creation-dot-label"]').exists()).toBe(true)
+      })
+
+      it('is not there while no contribution waits for an answer', async () => {
+        await serverSaysContributions(0, 0)
+        wrapper = mountComponent()
+
+        expect(opener().find('[data-test="chat-unread-dot"]').exists()).toBe(false)
+        expect(opener().find('[data-test="creation-dot-label"]').exists()).toBe(false)
+      })
+
+      // ES-021: a project account's menu has no "Schöpfen", so no dot for a question it cannot follow
+      it('is not there for a project account', async () => {
+        await serverSaysContributions(0, 1)
+        wrapper = mountComponent({ creationAllowed: false })
+
+        expect(opener().find('[data-test="chat-unread-dot"]').exists()).toBe(false)
+        expect(opener().find('[data-test="creation-dot-label"]').exists()).toBe(false)
+      })
+
+      it("goes with the beat: the number was the member's", async () => {
+        await serverSaysContributions(0, 1)
+        wrapper = mountComponent()
+        stopChatUpdates()
+        await flushPromises()
+
+        expect(opener().find('[data-test="chat-unread-dot"]').exists()).toBe(false)
+        expect(opener().find('[data-test="creation-dot-label"]').exists()).toBe(false)
+      })
+    })
+
+    /**
+     * What is open in the moderation ("Meine Gruppen" MG3), under the opener's lines: the creations
+     * at the left, the support requests at the right (Bernd, 24.11.2026). The same two numbers as
+     * at "Admin" in the menu behind it, through the real beat. Where they stand on the screen is
+     * measured in the built wallet; here what is drawn, for whom, and what it says.
+     */
+    describe('and what is open in the moderation', () => {
+      const beatBrings = async (moderationWaiting, unreadConversations = 0) => {
+        startChatUpdates({
+          query: vi.fn(async () => ({
+            data: {
+              newChatMessagesSince: {
+                latestId: 1,
+                unreadConversations,
+                messages: [],
+                hasMore: false,
+              },
+              moderationWaiting,
+            },
+          })),
+        })
+        await flushPromises()
+      }
+      const creations = () => opener().find('[data-test="navbar-moderation-creations"]')
+      const requests = () => opener().find('[data-test="navbar-moderation-support"]')
+      const sentences = () =>
+        ['navbar-moderation-creations-label', 'navbar-moderation-support-label']
+          .map((name) => opener().find(`[data-test="${name}"]`))
+          .filter((found) => found.exists())
+          .map((found) => found.text())
+
+      it('shows both under the lines, the creations at the left and the requests at the right', async () => {
+        await beatBrings({ creations: 3, supportTickets: 2 })
+        wrapper = mountComponent({ role: 'ADMIN' })
+
+        // On the symbol, as the dot is, so it is the symbol they hang from.
+        const marks = opener().findAll('.navbar-toggler-icon .navbar-moderation-mark')
+        expect(marks).toHaveLength(2)
+        expect(creations().classes()).toContain('navbar-moderation-mark-creations')
+        expect(creations().text()).toBe('3')
+        expect(requests().classes()).toContain('navbar-moderation-mark-support')
+        expect(requests().text()).toBe('2')
+        for (const mark of [creations(), requests()]) {
+          expect(mark.attributes('aria-hidden')).toBe('true')
+        }
+        // The mouse sees on each mark what it counts, as at "Admin".
+        expect(creations().attributes('title')).toBe('3 open creations')
+        expect(requests().attributes('title')).toBe('2 open requests')
+        // The ear hears both, each with its full stop, after the word "menu".
+        expect(sentences()).toEqual(['3 open creations.', '2 open requests.'])
+        for (const name of [
+          'navbar-moderation-creations-label',
+          'navbar-moderation-support-label',
+        ]) {
+          expect(opener().find(`[data-test="${name}"]`).classes()).toContain('visually-hidden')
+        }
+      })
+
+      it('shows only what is open: each number in its own place', async () => {
+        await beatBrings({ creations: 0, supportTickets: 1 })
+        wrapper = mountComponent({ role: 'MODERATOR' })
+        expect(creations().exists()).toBe(false)
+        expect(requests().text()).toBe('1')
+        expect(sentences()).toEqual(['1 open request.'])
+
+        stopChatUpdates()
+        await beatBrings({ creations: 1, supportTickets: 0 })
+        wrapper = mountComponent({ role: 'MODERATOR' })
+        expect(creations().text()).toBe('1')
+        expect(requests().exists()).toBe(false)
+        expect(sentences()).toEqual(['1 open creation.'])
+      })
+
+      it('says "99+" past 99, as the menu does', async () => {
+        await beatBrings({ creations: 100, supportTickets: 99 })
+        wrapper = mountComponent({ role: 'ADMIN' })
+
+        expect(creations().text()).toBe('99+')
+        expect(requests().text()).toBe('99')
+        // the sentence keeps the real number
+        expect(sentences()[0]).toBe('100 open creations.')
+      })
+
+      it('shows nothing while nothing waits', async () => {
+        await beatBrings({ creations: 0, supportTickets: 0 })
+        wrapper = mountComponent({ role: 'ADMIN' })
+
+        expect(opener().findAll('.navbar-moderation-mark')).toHaveLength(0)
+        expect(sentences()).toEqual([])
+      })
+
+      // The menu shows "Admin" only with a role: a figure on the opener must lead to one there.
+      it('shows nothing without a role, whatever the beat says', async () => {
+        await beatBrings({ creations: 3, supportTickets: 2 })
+        wrapper = mountComponent({ role: null })
+
+        expect(opener().findAll('.navbar-moderation-mark')).toHaveLength(0)
+        expect(sentences()).toEqual([])
+      })
+
+      it("lights no dot: the dot stays the member's own", async () => {
+        await beatBrings({ creations: 3, supportTickets: 2 })
+        wrapper = mountComponent({ role: 'ADMIN' })
+        expect(opener().find('[data-test="chat-unread-dot"]').exists()).toBe(false)
+
+        stopChatUpdates()
+        await beatBrings({ creations: 3, supportTickets: 2 }, 1)
+        wrapper = mountComponent({ role: 'ADMIN' })
+        // both at once: the dot at the top, the figures below
+        expect(opener().findAll('[data-test="chat-unread-dot"]')).toHaveLength(1)
+        expect(opener().findAll('.navbar-moderation-mark')).toHaveLength(2)
+      })
+
+      it("goes with the beat: the numbers were the member's", async () => {
+        await beatBrings({ creations: 3, supportTickets: 2 })
+        wrapper = mountComponent({ role: 'ADMIN' })
+        expect(opener().findAll('.navbar-moderation-mark')).toHaveLength(2)
+
+        stopChatUpdates()
+        await flushPromises()
+
+        expect(opener().findAll('.navbar-moderation-mark')).toHaveLength(0)
+        expect(sentences()).toEqual([])
+      })
+
+      /**
+       * ⛔ Under the lines, not on them, and nothing moves: jsdom lays nothing out, so the
+       * stylesheet says it -- read without its comments. The symbol's lowest line is drawn at 23px,
+       * 2px thick; the left mark grows to the left, the right one to the right.
+       */
+      it('hangs below the lowest line and grows outwards, in the stylesheet', () => {
+        const style = readFileSync(
+          join(dirname(fileURLToPath(import.meta.url)), 'Navbar.module.scss'),
+          'utf8',
+        ).replace(/\/\*[\s\S]*?\*\//g, '')
+        const rule = (selector) =>
+          style.match(new RegExp(`:global\\(${selector}\\)\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+        const px = (body, property) =>
+          Number(body.match(new RegExp(`(?:^|[;\\s])${property}:\\s*([\\d.]+)px`))?.[1])
+
+        const mark = rule('\\.navbar-moderation-mark')
+        expect(mark).toMatch(/position:\s*absolute/)
+        expect(mark).toMatch(/background:\s*#c08935/)
+        expect(mark).toMatch(/border-radius:\s*0\.525rem/)
+        expect(px(mark, 'top')).toBeGreaterThanOrEqual(25)
+
+        const left = rule('\\.navbar-moderation-mark-creations')
+        const right = rule('\\.navbar-moderation-mark-support')
+        expect(left).not.toMatch(/(^|[;\s])left:/)
+        expect(right).not.toMatch(/(^|[;\s])right:/)
+        // the left one ends before the middle of the 30px symbol, the right one begins after it
+        expect(30 - px(left, 'right')).toBeLessThan(px(right, 'left'))
+        expect(30 - px(left, 'right')).toBeLessThanOrEqual(15)
+        expect(px(right, 'left')).toBeGreaterThanOrEqual(15)
+      })
+    })
+
+    /**
      * ⛔ Laid over the symbol's corner: the bar must not move when the dot comes and goes. jsdom
      * lays nothing out, so the stylesheet says it -- read without its comments.
      */
     it('lies over the corner and moves nothing, in the stylesheet', () => {
       const style = readFileSync(
-        join(dirname(fileURLToPath(import.meta.url)), 'Navbar.vue'),
+        join(dirname(fileURLToPath(import.meta.url)), 'Navbar.module.scss'),
         'utf8',
       ).replace(/\/\*[\s\S]*?\*\//g, '')
+      // The style module: every rule stands under the root's class (`:global(.chat-unread-dot)`).
       const rule = (selector) =>
-        style.match(new RegExp(`\\n${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
+        style.match(new RegExp(`:global\\(${selector}\\)\\s*\\{([^}]*)\\}`))?.[1] ?? ''
 
       expect(rule('\\.chat-unread-dot')).toMatch(/position:\s*absolute/)
       expect(rule('\\.chat-unread-dot')).toMatch(/background:\s*#c08935/)
@@ -598,19 +901,20 @@ describe('Navbar', () => {
    */
   it('keeps tools and member block side by side below the desktop, in the stylesheet', () => {
     const style = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), 'Navbar.vue'),
+      join(dirname(fileURLToPath(import.meta.url)), 'Navbar.module.scss'),
       'utf8',
     ).replace(/\/\*[\s\S]*?\*\//g, '')
     const band =
       style.match(/@media screen and \(width <= 1024\.98px\)\s*\{([\s\S]*?\})\s*\}/)?.[1] ?? ''
     const rule = (selector) => band.match(new RegExp(`${selector}\\s*\\{([^}]*)\\}`))?.[1] ?? ''
 
-    expect(rule(':deep\\(\\.container-fluid\\)')).toMatch(/flex-wrap:\s*nowrap/)
+    // What `:deep()` reached in the scoped block, `:global()` under the root's class reaches here.
+    expect(rule(':global\\(\\.container-fluid\\)')).toMatch(/flex-wrap:\s*nowrap/)
     // Without this the block keeps its full width and pushes out of the window instead.
-    expect(rule(':deep\\(\\.navbar-nav\\)')).toMatch(/min-width:\s*0/)
-    expect(rule(':deep\\(\\.navbar-brand\\)')).toMatch(/margin-right:\s*0/)
+    expect(rule(':global\\(\\.navbar-nav\\)')).toMatch(/min-width:\s*0/)
+    expect(rule(':global\\(\\.navbar-brand\\)')).toMatch(/margin-right:\s*0/)
     // And a long name breaks rather than holding the block wide.
-    expect(style.match(/\n\.navbar-settings-link\s*\{([^}]*)\}/)?.[1]).toMatch(
+    expect(style.match(/:global\(\.navbar-settings-link\)\s*\{([^}]*)\}/)?.[1]).toMatch(
       /overflow-wrap:\s*anywhere/,
     )
   })
@@ -619,8 +923,8 @@ describe('Navbar', () => {
    * The height of this navbar is somebody else's problem, and that is the whole point.
    *
    * Below 450px it is `position: fixed` and translucent, so the page needs matching clearance
-   * underneath -- `.breadcrumb`'s `padding-top` in layouts/DashboardLayout.vue plus
-   * `.page-breadcrumb`'s `margin-top` in Breadcrumb/breadcrumb.vue, 69 + 48 = 117px today
+   * underneath -- `.breadcrumb`'s `padding-top` in layouts/DashboardLayout.css plus
+   * `.page-breadcrumb`'s `margin-top` in Breadcrumb/breadcrumb.module.scss, 69 + 48 = 117px today
    -- measured on the phone, after 131 turned out to be about twice the room needed.
    *
    * ⛔ On 21.08.2026 the four till tools were added as a second row of 44px. The note written
@@ -648,8 +952,8 @@ describe('Navbar', () => {
         rows,
         `The navbar now needs ${rows} rows of tools. The clearance below it was calculated ` +
           `for ${ROWS_THE_CLEARANCE_ALLOWS}: raise .breadcrumb's padding-top in ` +
-          `DashboardLayout.vue by about 44px per extra row, and take the same again out of ` +
-          `the space under the heading in breadcrumb.vue, or the page slides down with it.`,
+          `DashboardLayout.css by about 44px per extra row, and take the same again out of ` +
+          `the space under the heading in breadcrumb.module.scss, or the page slides down with it.`,
       ).toBe(ROWS_THE_CLEARANCE_ALLOWS)
     })
   })

@@ -33,7 +33,7 @@ describe('the right-hand column is a property of the route', () => {
   // What the layout can put in the column, plus the one entry that is not a panel at all:
   // `bookings-or-contacts` is a QUESTION -- which of the two shall stand here? -- and the
   // layout answers it from the route's default and the member's remembered choice (KF-009).
-  const PANELS = ['contributions', 'matching', 'bookings-or-contacts']
+  const PANELS = ['contributions', 'matching', 'support', 'bookings-or-contacts']
   const SWITCHABLE = 'bookings-or-contacts'
   const POSITIONS = ['bookings', 'contacts']
 
@@ -180,6 +180,20 @@ describe('the right-hand column is a property of the route', () => {
     // column, so a phone panel derived from its answer could be taken away by a choice made
     // on a wide screen -- with no control below 992px to bring it back.
     expect(onThePhone).toEqual([['/send/:communityIdentifier?/:userIdentifier?', 'contacts']])
+  })
+})
+
+// "Angemeldet bleiben": the guard that asks for the password before the settings after the hour
+// reads this flag (guards.js), so every settings page carries it, and nothing else does.
+describe('the settings are one flag on the route', () => {
+  it('stands on every settings page and on no other', async () => {
+    const routes = await loadRoutes(true)
+    const settings = routes.filter((route) => route.path.startsWith('/settings') && !route.redirect)
+    expect(settings.length).toBeGreaterThan(5)
+    expect(settings.filter((route) => !route.meta?.settingsChrome)).toEqual([])
+    expect(
+      routes.filter((route) => route.meta?.settingsChrome && !route.path.startsWith('/settings')),
+    ).toEqual([])
   })
 })
 

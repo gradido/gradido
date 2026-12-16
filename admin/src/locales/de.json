@@ -2,7 +2,6 @@
   "GDD": "GDD",
   "actions": "Aktionen",
   "ai": {
-    "chat": "Chat",
     "chat-clear": "Chat-Verlauf löschen",
     "chat-open": "Chat öffnen",
     "chat-placeholder": "Schreibe eine Nachricht...",
@@ -43,7 +42,6 @@
   },
   "change_user_role": "Nutzerrolle ändern",
   "chatAdmin": {
-    "adminOnly": "Nur für Administratoren.",
     "created": "Server eingetragen.",
     "edit": "Bearbeiten",
     "errors": {
@@ -119,9 +117,15 @@
     "changeGroupQuestion": "Diesen Beitrag von {from} nach {to} verschieben?",
     "confirm": "Bestätigen",
     "confirmedBy": "Bestätigt von {name}.",
+    "confirmedByOn": "Bestätigt von {name} am {date}.",
+    "confirmedOn": "Bestätigt am {date}.",
     "createdBy": "Erstellt von {name}.",
     "deletedBy": "Gelöscht von {name}.",
+    "deletedByOn": "Gelöscht von {name} am {date}.",
+    "deletedOn": "Gelöscht am {date}.",
     "deniedBy": "Abgelehnt von {name}.",
+    "deniedByOn": "Abgelehnt von {name} am {date}.",
+    "deniedOn": "Abgelehnt am {date}.",
     "detailsState": {
       "answer": "Antwort des Mitglieds",
       "changed": "vom Mitglied geändert",
@@ -145,9 +149,6 @@
     "name": "Name",
     "newContributionLink": "Neuer Beitragslink",
     "noContributionLinks": "Es sind keine Beitragslinks angelegt.",
-    "noDateSelected": "Kein Datum ausgewählt",
-    "noEndDate": "Kein Enddatum gewählt.",
-    "noStartDate": "Kein Startdatum gewählt.",
     "options": {
       "cycle": {
         "daily": "täglich",
@@ -160,14 +161,12 @@
     "validTo": "Enddatum"
   },
   "contributionMessagesForm": {
-    "hasRegisteredAt": "hat sich am {createdAt} registriert.",
     "noteWakesResubmission": "Deine Notiz nimmt die Wiedervorlage von {name} zurück.",
     "noteWakesResubmissionPlain": "Deine Notiz nimmt die Wiedervorlage zurück.",
     "resubmissionDateInPast": "Wiedervorlage Datum befindet sich in der Vergangenheit!"
   },
   "contributions": {
     "all": "Alle",
-    "closed": "Geschlossen",
     "confirms": "Bestätigt",
     "deleted": "Gelöscht",
     "denied": "Abgelehnt",
@@ -308,7 +307,10 @@
   "creation": "Schöpfung",
   "creationGroupFilter": {
     "all": "(mit und ohne Gruppe)",
+    "chooseMine": "Meine Gruppen wählen …",
+    "editMine": "Meine Gruppen ändern …",
     "grouped": "(alle Gruppen)",
+    "mine": "Meine Gruppen",
     "untagged": "(ohne Gruppe)"
   },
   "creationGroupsAdmin": {
@@ -361,12 +363,17 @@
     "toasted": "Offene Schöpfung ({value} GDD) für {email} wurde gespeichert und liegt zur Bestätigung bereit",
     "toasted_created": "Schöpfung wurde erfolgreich gespeichert",
     "toasted_delete": "Offene Schöpfung wurde gelöscht",
-    "toasted_denied": "Offene Schöpfung wurde abgelehnt",
-    "toasted_update": "`Offene Schöpfung {value} GDD) für {email} wurde geändert und liegt zur Bestätigung bereit",
-    "update_creation": "Schöpfung aktualisieren"
+    "toasted_denied": "Offene Schöpfung wurde abgelehnt"
   },
   "dashboard": {
+    "elsewhere": "In anderen Gruppen: {n} offene Schöpfungen",
+    "elsewhereOne": "In anderen Gruppen: eine offene Schöpfung",
     "resubmission": "Außerdem: {n} auf Wiedervorlage",
+    "support": "Support: {n} offene Anfragen",
+    "supportElsewhere": "In anderen Gruppen: {n} offene Anfragen",
+    "supportElsewhereOne": "In anderen Gruppen: eine offene Anfrage",
+    "supportNone": "Support: keine offenen Anfragen",
+    "supportOne": "Support: eine offene Anfrage",
     "today": "Heute: {n} offene Schöpfungen",
     "todayNone": "Heute: keine offenen Schöpfungen",
     "todayOne": "Heute: eine offene Schöpfung",
@@ -386,7 +393,6 @@
   "error": "Fehler",
   "expired": "abgelaufen",
   "federation": {
-    "apiVersion": "API Version",
     "authenticatedAt": "Verifiziert am:",
     "communityUuid": "Community UUID:",
     "coordinates": "Koordinaten:",
@@ -394,8 +400,6 @@
     "gmsApiKey": "GMS API Key:",
     "gradidoInstances": "Gradido Instanzen",
     "hieroTopicId": "Hiero Topic ID:",
-    "lastAnnouncedAt": "letzte Bekanntgabe",
-    "lastErrorAt": "Letzer Fehler am",
     "name": "Name",
     "publicKey": "PublicKey:",
     "toast_gmsApiKeyAndLocationUpdated": "Der GMS Api Key und die Location wurden erfolgreich aktualisiert!",
@@ -485,8 +489,7 @@
     "copyright": {
       "link": "Gradido Admin-Bereich",
       "year": "© {year}"
-    },
-    "short_hash": "({shortHash})"
+    }
   },
   "form": {
     "cancel": "Abbrechen"
@@ -527,7 +530,6 @@
   "longitude": "Längengrad:",
   "math": {
     "equals": "=",
-    "pipe": "|",
     "plus": "+"
   },
   "message": {
@@ -546,6 +548,21 @@
     "notice-tooltip": "Die Notiz ist nur für Moderatoren sichtbar",
     "show-submission-form": "warten auf Erinnerung?"
   },
+  "myGroups": {
+    "handle": "Selbst bearbeiten",
+    "intro": "Kreuze an, welche Schöpfungsgruppen Du selbst bearbeitest. Die Startseite, die Zahlen im Menü und die Gruppenwahl richten sich danach. Sehen kannst Du weiterhin alles.",
+    "introBoth": "Kreuze je Gruppe an, ob Du ihre Schöpfung und ihren Support selbst bearbeitest. Die Startseite, die Zahlen im Menü, die Gruppenwahl und die Mails über neue Support-Anfragen richten sich danach. Sehen kannst Du weiterhin alles.",
+    "noMatch": "Keine Gruppe mit diesem Namen",
+    "rule": {
+      "all": "{column}: Es zählt alles, wie bisher.",
+      "off": "{column}: Ausgeschaltet, es zählt nichts.",
+      "offSupport": "{column}: Ausgeschaltet, es zählt nichts. Mails über neue Anfragen bekommst Du nur noch, wenn sonst niemand zuständig ist.",
+      "some": "{column}: Es zählt nur das Angekreuzte."
+    },
+    "saved": "Deine Gruppen sind gespeichert.",
+    "search": "Gruppe suchen",
+    "title": "Meine Gruppen"
+  },
   "name": "Name",
   "navbar": {
     "appearance": "Erscheinungsbild",
@@ -558,16 +575,19 @@
     "logout": "Abmelden",
     "menu": "Menü",
     "my-account": "Mein Konto",
+    "myGroups": "Meine Gruppen",
     "projectBranding": "Projekt-Branding",
     "projectBrandingTooltip": "Nutze ein eigenes Logo im Gradido Login und füge neue Benutzer einem Humhub-Space hinzu",
     "settings": "Einstellungen",
     "statistic": "Statistik",
+    "support": "Support",
     "theme": {
       "dark": "Dunkel",
       "light": "Hell",
       "system": "Systemeinstellung folgen (Standard)"
     },
-    "user_search": "Nutzersuche"
+    "user_search": "Nutzersuche",
+    "walletNews": "{n} Neuigkeit in Deinem Wallet | {n} Neuigkeiten in Deinem Wallet"
   },
   "notice": "Hinweis",
   "open": "offen",
@@ -617,7 +637,6 @@
     "noAccessRightSpace": "Gewählter Space: {spaceId} (Keine Zugriffsrechte)",
     "openSpaceInHumhub": "In Humhub öffnen",
     "selectSpace": "Humhub Space auswählen",
-    "spaceId": "Humhub Space ID",
     "title": "Projekt-Branding",
     "updated": "Projekt-Branding-Eintrag wurde aktualisiert."
   },
@@ -649,6 +668,65 @@
   "show_details": "Details zeigen",
   "status": "Status",
   "success": "Erfolg",
+  "support": {
+    "answer": "Antworten",
+    "answerAndClose": "Antworten und schließen",
+    "close": "Schließen",
+    "closed": "Die Anfrage ist geschlossen.",
+    "closedAt": "Geschlossen",
+    "closedBy": "Geschlossen von {name}",
+    "closedByMember": "Vom Mitglied geschlossen",
+    "closingWaits": "Mit einer Wiedervorlage bleibt die Anfrage offen.",
+    "confirmClose": {
+      "body": "Willst Du diese Anfrage ohne Antwort schließen? Das Mitglied bekommt dazu keine Mail.",
+      "title": "Anfrage schließen",
+      "yes": "Ja, schließen"
+    },
+    "confirmDelete": {
+      "body": "Willst Du diese Anfrage wirklich löschen? Sie steht danach unter „Gelöscht“ und lässt sich nicht wiederherstellen. Das Mitglied bekommt dazu keine Mail und sieht sie als gelöscht.",
+      "title": "Anfrage löschen",
+      "yes": "Ja, löschen"
+    },
+    "deleted": "Die Anfrage ist gelöscht.",
+    "deletedBy": "Gelöscht von {name}",
+    "failed": "Das hat nicht geklappt. Versuch es bitte noch einmal.",
+    "hideResubmissionTooltip": "Verbirgt alle Anfragen, für die ein Moderator eine Wiedervorlage gesetzt hat.",
+    "loadFailed": "Die Anfragen konnten nicht geladen werden. Versuch es bitte noch einmal.",
+    "messagesReached": "In dieser Anfrage stehen schon {max} Nachrichten.",
+    "notFound": "Diese Anfrage gibt es nicht, oder sie liegt außerhalb Deiner Gruppen.",
+    "notesReached": "In dieser Anfrage stehen schon {max} Notizen.",
+    "number": "Anfrage Nr. {number}",
+    "reassign": "Anfrage weiterreichen",
+    "reassignConfirm": "Ja, weiterreichen",
+    "reassignHint": "Je nach Deinem Sichtbereich steht sie danach nicht mehr in Deiner Liste. Im Faden steht, wer sie weitergereicht hat; das Mitglied sieht das auch.",
+    "reassignQuestion": "Diese Anfrage von {from} an {to} weiterreichen?",
+    "reassigned": "Die Anfrage ist weitergereicht.",
+    "reassignedFromTo": "von {from} an {to}",
+    "reassignedHead": "Weitergereicht",
+    "reassignedReached": "Diese Anfrage ist schon {max} Mal weitergereicht worden.",
+    "request": "Anfrage",
+    "resubmissionLine": "Wiedervorlage: {day}, {time}",
+    "searchMember": "Nach diesem Mitglied suchen",
+    "sent": "Gesendet",
+    "switch": {
+      "confirmBody": "Mitglieder können dann keine neue Anfrage mehr stellen. Offene Anfragen bleiben in dieser Liste; wer eine offene Anfrage hat, kann darin weiterschreiben.",
+      "confirmOpen": "Noch offen: {open}",
+      "confirmTitle": "Neue Anfragen ausschalten",
+      "confirmYes": "Ja, ausschalten",
+      "hint": "Sind neue Anfragen ausgeschaltet, zeigt das Wallet wieder „Information“. Offene Anfragen bleiben, bis sie geschlossen sind.",
+      "label": "Mitglieder können neue Anfragen stellen",
+      "off": "Neue Anfragen sind ausgeschaltet.",
+      "on": "Neue Anfragen sind eingeschaltet."
+    },
+    "tab": {
+      "all": "Alle",
+      "closed": "Geschlossen",
+      "deleted": "Gelöscht",
+      "open": "Offen"
+    },
+    "tooLong": "Höchstens {max} Zeichen.",
+    "unknownGroup": "Diese Gruppe gibt es nicht."
+  },
   "text": "Text",
   "thank-you-cheque": {
     "download": "Startguthaben-Scheck herunterladen",
@@ -681,7 +759,6 @@
     "replace": {
       "button": "Adresse korrigieren",
       "confirmed": "Adresse nicht korrigiert, weil sie inzwischen bestätigt ist. Ändern kann sie jetzt nur das Mitglied selbst, in seinen Einstellungen.",
-      "elopage_warning": "Achtung: Unter {email} gibt es Elopage-Käufe. Dieses Konto stammt wahrscheinlich aus dem Webhook – die Adresse ist dann kein Tippfehler.",
       "error": "Fehler beim Korrigieren der Adresse: {message}",
       "hint": "Nur solange die Adresse nie bestätigt wurde (z. B. Tippfehler bei der Registrierung). Die Bestätigungs-Mail geht danach an die korrigierte Adresse.",
       "invalid": "Adresse nicht korrigiert, weil {email} keine gültige E-Mail-Adresse ist.",
@@ -725,6 +802,13 @@
       "user": "einfacher Nutzer"
     },
     "successfullyChangedTo": "Nutzer ist jetzt „{role}“.",
+    "supportDuty": {
+      "help": "Bearbeitet die Anfragen der sichtbaren Gruppen. Administratoren können das immer.",
+      "label": "Kann Support-Anfragen bearbeiten",
+      "notAModerator": "Nur ein Moderator kann Support-Anfragen bearbeiten.",
+      "switchedOff": "Dieses Mitglied bearbeitet keine Support-Anfragen mehr.",
+      "switchedOn": "Dieses Mitglied bearbeitet jetzt Support-Anfragen."
+    },
     "tabTitle": "Nutzer-Rolle"
   },
   "userSearch": {
@@ -743,5 +827,11 @@
   "user_memo_search": "Benutzer- und Text-Suche",
   "user_recovered": "Nutzer ist wiederhergestellt.",
   "user_search": "Nutzer-Suche",
-  "username": "Benutzername"
+  "username": "Benutzername",
+  "waitingNote": {
+    "clear": "Wieder alle offenen zeigen",
+    "member": "Nur: warten auf das Mitglied",
+    "moderation": "Nur: warten auf die Moderation",
+    "resubmission": "Nur: auf Wiedervorlage"
+  }
 }

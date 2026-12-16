@@ -2,7 +2,7 @@
 import gql from 'graphql-tag'
 
 export const logout = gql`
-  mutation {
-    logout
+  mutation ($liteToken: String) {
+    logout(liteToken: $liteToken)
   }
 `

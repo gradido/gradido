@@ -1,5 +1,5 @@
-import { IsEmail, IsInt, IsString } from 'class-validator'
-import { ArgsType, Field, Int } from 'type-graphql'
+import { IsBoolean, IsEmail, IsString } from 'class-validator'
+import { ArgsType, Field } from 'type-graphql'
 
 @ArgsType()
 export class UnsecureLoginArgs {
@@ -11,11 +11,11 @@ export class UnsecureLoginArgs {
   @IsString()
   password: string
 
-  @Field(() => Int, { nullable: true })
-  @IsInt()
-  publisherId?: number | null
-
   @Field(() => String, { nullable: true })
   @IsString()
   project?: string | null
+
+  @Field(() => Boolean, { nullable: true })
+  @IsBoolean()
+  keepSignedIn?: boolean | null
 }

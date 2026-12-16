@@ -40,6 +40,7 @@
       "oneDonation": "Jij bent een geschenk voor de gemeenschap. 1000 dank dat je bij ons bent.",
       "oneGratitude": "Voor elkaar, voor alle mensen, voor de natuur."
     },
+    "textSize": "Tekstgrootte",
     "toAccount": "Naar mijn rekening",
     "triads": {
       "design": {
@@ -360,6 +361,8 @@
     "reactionMine": "jouw reactie",
     "reactionTakenBack": "Reactie ingetrokken",
     "reactionsLead": "Reacties:",
+    "receiptDelivered": "Afgeleverd",
+    "receiptRead": "Gelezen",
     "remaining": "Nog {n} teken | Nog {n} tekens",
     "reply": "Antwoorden",
     "replyCancel": "Antwoord annuleren",
@@ -495,6 +498,7 @@
       "myContributionNoteList": "Ingediende bijdragen, die nog niet bevestigd zijn, kun je op elk moment wijzigen of verwijderen.",
       "pending": "Ingediend en wacht op bevestiging"
     },
+    "badge": "{n} bijdrage wacht op je antwoord | {n} bijdragen wachten op je antwoord",
     "communityWindow": "Bijdragen van de laatste {months} maanden",
     "creationGroup": {
       "help": "Optioneel. Het werkt ook zonder groep. Een #woord in de tekst stelt geen groep in — daarvoor is dit veld.",
@@ -503,6 +507,7 @@
     },
     "delete": "Bijdrage echt verwijderen? Daarna is ze alleen nog zichtbaar voor jou en de moderatoren, onzichtbaar voor de gemeenschap.",
     "deleted": "De bijdrage is verwijderd. Ze is nu alleen nog zichtbaar voor jou en de moderatoren, onzichtbaar voor de gemeenschap.",
+    "dot": "Een van je bijdragen wacht op je antwoord",
     "filter": {
       "all": "(alle)",
       "byGroup": "Filteren op creatiegroep",
@@ -519,7 +524,6 @@
       "yourContribution": "Jouw bijdrage voor het algemeen belang"
     },
     "isEdited": "heeft de bijdrage bewerkt",
-    "lastContribution": "Laatste bijdragen",
     "memoIsPublic": "Jouw beschrijving verschijnt in de gemeenschapslijst en is daar voor alle leden zichtbaar. In plaats van jouw naam staat er het nummer van de bijdrage.",
     "noContributions": {
       "allContributions": "Er zijn nog geen bijdragen ingediend.",
@@ -567,7 +571,6 @@
   "delete": "Verwijderen",
   "download": "Downloaden",
   "edit": "bewerken",
-  "em-dash": "—",
   "emailChange": {
     "confirm": {
       "button": "Nieuw adres bevestigen",
@@ -592,7 +595,8 @@
     "resendTooSoon": "De bevestigingsmail is nog maar net verstuurd. Wacht een paar minuten voordat je hem opnieuw aanvraagt.",
     "resent": "De bevestigingsmail is opnieuw onderweg.",
     "strip": "Er is een bevestigingsmail naar je onderweg — klik op de link erin. Tot {deadline} kun je je account al volledig gebruiken.",
-    "title": "Bevestig je e-mailadres"
+    "title": "Bevestig je e-mailadres",
+    "writeSupport": "Komt de mail niet aan? Schrijf naar de support."
   },
   "emoji": {
     "choice": "Emoji's",
@@ -605,6 +609,7 @@
     "email-already-sent": "Wij hebben jou minder dan 10 minuten geleden een email gestuurd.",
     "empty-transactionlist": "Er was een fout met de overdracht van het aantal van jouw transacties.",
     "no-account": "Helaas kunnen we geen (geactiveerde) rekening met deze gegevens vinden.",
+    "no-storage": "Gradido heeft de opslag van de browser nodig. Sta cookies en sitegegevens voor deze pagina toe en laad ze opnieuw.",
     "no-transactionlist": "  Helaas was er een fout. Door de server werden er geen transacties overgedragen.",
     "no-user": "Geen gebruiker met deze login gegevens.",
     "session-expired": "De sessie werd om veiligheidsredenen beëindigd.",
@@ -757,6 +762,7 @@
     "change": "Wijzigen",
     "check_now": "Nu controleren",
     "close": "Sluiten",
+    "collapse": "Inklappen",
     "community-not-reachable": "Deze gemeenschap is op dit moment niet bereikbaar. Controleer welke gemeenschap is gekozen.",
     "current_available": "Momenteel beschikbaar",
     "current_balance": "Actueel banksaldo",
@@ -845,6 +851,7 @@
         "min": "De omschrijving van de activiteit moet minstens {min} tekens lang zijn.",
         "required": "De omschrijving van de activiteit is een verplicht veld."
       },
+      "email": "{fieldName} moet een geldig e-mailadres zijn",
       "gddSendAmount": "Het veld {_field_} moet een getal tussen {min} en {max} met maximaal twee cijfers achter de komma zijn",
       "hours": {
         "decimal-places": "De uren mogen maximaal twee decimalen bevatten.",
@@ -859,11 +866,13 @@
         "typeError": "Ontvanger moet een email, een gebruikersnaam of een Gradido ID zijn."
       },
       "is-not": "Je kunt geen Gradidos aan jezelf overmaken",
+      "maxLength": "{fieldName} mag maximaal {max} karakters zijn",
       "memo": {
         "max": "Het bericht mag niet langer zijn dan {max} tekens.",
         "min": "Het bericht moet minstens {min} tekens lang zijn.",
         "required": "Het bericht is een verplicht veld."
       },
+      "minLength": "{fieldName} moet minimaal {min} karakters zijn",
       "requiredField": "{fieldName} is verplicht",
       "subject": {
         "max": "Het onderwerp mag niet langer zijn dan {max} tekens.",
@@ -956,6 +965,18 @@
   "gradidoid-copied-to-clipboard": "Gradido ID gekopieerd naar klembord.",
   "gradidoid-not-copied": "Je apparaat staat kopiëren niet toe. Selecteer het adres en kopieer het met de hand.",
   "h": "h",
+  "homeScreen": {
+    "add": "Scrol een stukje omlaag naar ‘Zet op beginscherm’, tik daar op ‘+’ en dan op ‘Voeg toe’.",
+    "after": "Open Gradido daarna via het nieuwe symbool en log daar in.",
+    "close": "Tip sluiten",
+    "install": "Installeren",
+    "installIntro": "Installeer Gradido op dit apparaat. Dan open je het via een eigen symbool.",
+    "intro": "Zet Gradido op je beginscherm. Dan open je het met één tik.",
+    "openInBrowser": "Je hebt deze pagina vanuit een andere app geopend, bijvoorbeeld Instagram of Telegram. Open deze pagina via het menu van die app in je browser, bijvoorbeeld Chrome. Daar kun je Gradido installeren.",
+    "openInSafari": "Je hebt deze pagina vanuit een andere app geopend, bijvoorbeeld Instagram of Telegram. Open deze pagina via het menu van die app in Safari. Daar kun je Gradido op je beginscherm zetten.",
+    "share": "Tik op het deelsymbool. Zie je het niet, tik dan eerst op ‘•••’.",
+    "title": "Gradido als app"
+  },
   "info": "Informatie",
   "keptPicture": {
     "both": "Beide foto's van {name} tonen",
@@ -977,6 +998,14 @@
   "language": "Taal",
   "link-load": "de laatste link herladen | de laatste {n} links herladen",
   "link-load-more": "verdere {n} links herladen",
+  "lite": {
+    "confirm": "Bevestigen",
+    "confirm-text": "Hiervoor vraagt de wallet om je wachtwoord, ook als je aangemeld blijft.",
+    "confirm-title": "Bevestig met je wachtwoord",
+    "keep-signed-in": "Aangemeld blijven",
+    "not-confirmed": "Zonder je wachtwoord is dit niet mogelijk.",
+    "wrong-password": "Het wachtwoord klopt niet."
+  },
   "login": "Aanmelding",
   "matching": {
     "about": {
@@ -1001,6 +1030,7 @@
       "edit": "Bewerken",
       "emptyText": "Bied iets aan, zoek iets of deel een interesse, en laat je vinden.",
       "emptyTitle": "Nog geen vermeldingen.",
+      "exactSentence": "Precies",
       "new": "Nieuwe vermelding",
       "noDetails": "(geen details)",
       "pause": "Pauzeren",
@@ -1060,6 +1090,7 @@
         "w": "ten westen"
       },
       "empty": "Hier is op dit moment niemand. Vergroot de straal of zoek een andere plek.",
+      "emptyExact": "Hier heeft niemand precies deze zin ingevuld. Vergroot de straal of zoek een andere plek.",
       "fromHome": "vanaf je huis",
       "heading": "Mensen in de buurt",
       "kmEtwa": "ongeveer {n} km",
@@ -1131,6 +1162,7 @@
       "choose": "Kies:",
       "completeSentence": "Maak deze zin af:",
       "detailsHeading": "Details — zodat de juiste mensen je vinden:",
+      "exactSentenceHint": "Deze vermelding toont je de mensen met precies deze zin. Pas je de zin aan, dan zoekt de vermelding weer naar vergelijkbare onderwerpen.",
       "remote": "Ook bovenregionaal / online beschikbaar",
       "remoteHint": "Je verschijnt dan ook in de bovenregionale zoekresultaten.",
       "sentenceStart": "{start} …"
@@ -1164,6 +1196,8 @@
     "query": {
       "all": "Al mijn vermeldingen",
       "clear": "Zoekopdracht wissen",
+      "exact": "Precies deze vermelding",
+      "exactPeople": "{n} persoon | {n} mensen",
       "keep": "Als vermelding bewaren",
       "keepAsk": "Voortaan gevonden worden voor ‘{text}’?",
       "keepNever": "Niet meer vragen",
@@ -1241,6 +1275,8 @@
     }
   },
   "navigation": {
+    "adminCreations": "{n} open creatie | {n} open creaties",
+    "adminSupportTickets": "{n} open supportvraag | {n} open supportvragen",
     "admin_area": "Admin",
     "back-to-account": "Terug naar de rekening",
     "back-to-settings": "Terug naar instellingen",
@@ -1273,8 +1309,15 @@
     "send": "Gradido en e‑mail versturen",
     "settings": "Instellingen",
     "show-friends": "Laat het je vrienden zien",
+    "support": "Support",
     "thank-you-greeting": "Dankgroetje",
     "transactions": "Jouw transacties"
+  },
+  "pagination": {
+    "label": "Paginering",
+    "next": "Ga naar de volgende pagina",
+    "page": "Ga naar pagina {page}",
+    "previous": "Ga naar de vorige pagina"
   },
   "public-profile": {
     "address": "Gradido-adres",
@@ -1449,12 +1492,7 @@
       "enabled": "Gegevens worden naar de Gradido-gemeenschap geëxporteerd"
     },
     "language": {
-      "de": "Deutsch",
-      "en": "English",
       "error": "Het is niet gelukt om de taalinstellingen bij te werken.",
-      "es": "Español",
-      "fr": "Français",
-      "nl": "Nederlands",
       "success": "Jouw taal werd succesvol veranderd."
     },
     "menu": {
@@ -1609,6 +1647,50 @@
   "status": "Status",
   "submitted": "Ingediend",
   "success": "Succes",
+  "support": {
+    "answerQuestion": "Er is een nieuw bericht over deze vraag.",
+    "badge": "{n} vraag wacht op je antwoord | {n} vragen wachten op je antwoord",
+    "changed": "Deze vraag is intussen veranderd.",
+    "closed": "De vraag is gesloten.",
+    "done": "Opgelost, bedankt",
+    "dot": "Een van je vragen wacht op je antwoord",
+    "failed": "Dat is helaas niet gelukt. Probeer het nog eens.",
+    "info": {
+      "information": "Hier staat wat belangrijk is voor je gemeenschap en wie zich erom bekommert. Je vraag stel je het makkelijkst onder “Schrijven”.",
+      "informationOff": "Hier staat wat belangrijk is voor je gemeenschap en wie zich erom bekommert.",
+      "myRequests": "Hier staan je vragen en de antwoorden erop. Schrijf je nog een keer, dan is de vraag weer open.",
+      "write": {
+        "answer": "Het antwoord krijg je per e-mail. Je vindt het ook hier onder “Mijn vragen”.",
+        "text": "Schrijf ons waarmee je hulp nodig hebt. Iemand uit je gemeenschap leest je vraag en antwoordt je.",
+        "title": "Hier krijg je hulp"
+      }
+    },
+    "legend": {
+      "closed": "gesloten",
+      "deleted": "verwijderd",
+      "inProgress": "De moderators hebben een vraag aan je.",
+      "open": "verzonden, wacht op antwoord"
+    },
+    "messagesReached": "Bij deze vraag staan al {max} berichten. Stel alsjeblieft een nieuwe vraag.",
+    "messagesReachedOff": "Bij deze vraag staan al {max} berichten. Je bereikt de support via {mail}.",
+    "myRequests": "Mijn vragen",
+    "noRequests": "Je hebt nog geen vraag gesteld.",
+    "number": "Vraag nr. {number}",
+    "off": "Nieuwe vragen zijn op dit moment uitgeschakeld in je gemeenschap. Je bereikt de support via {mail}.",
+    "perDayReached": "Je hebt in de afgelopen 24 uur al {max} vragen gesteld. Schrijf alsjeblieft verder in een daarvan.",
+    "placeholder": "Waarmee kunnen we je helpen?",
+    "question": "Je vraag",
+    "readBy": {
+      "group": "Je vraag gaat naar de support van de groep “{group}”. Andere leden kunnen je vraag niet zien.",
+      "none": "Je vraag gaat naar de support van de gemeenschap. Andere leden kunnen je vraag niet zien."
+    },
+    "reassigned": "De support heeft je vraag doorgegeven",
+    "reassignedBy": "{name} heeft je vraag doorgegeven",
+    "reassignedFromTo": "van {from} naar {to}",
+    "send": "Versturen",
+    "sent": "Je vraag is verstuurd.",
+    "write": "Schrijven"
+  },
   "thank-you-card": {
     "back-to-calculator": "Terug naar de rekenmachine",
     "name": "Dankkaart",
@@ -1813,8 +1895,7 @@
     "nullTransactions": "Je hebt nog geen transacties op jouw rekening.",
     "onlyWith": "{n} boeking met {name} | {n} boekingen met {name}",
     "onlyWithSomeone": "Alleen boekingen met een lid",
-    "receiverNotFound": "Ontvanger niet gevonden",
-    "show_all": "Alle <strong>{count}</strong> Transacties bekijken."
+    "receiverNotFound": "Ontvanger niet gevonden"
   },
   "transaction-link": {
     "send_you": "stuurt jou"
@@ -1822,5 +1903,10 @@
   "via_card": "via een kaart",
   "via_greeting": "via een groetje",
   "via_link": "via een link",
+  "wait": {
+    "failed": "Dit kon nu niet worden geladen.",
+    "loading": "Bezig met laden …",
+    "retry": "Opnieuw proberen"
+  },
   "welcome": "Welkom in de gemeenschap"
 }

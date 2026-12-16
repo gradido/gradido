@@ -1,9 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { createHmac, createSecretKey, KeyObject } from 'node:crypto'
-import { Duration } from '../data'
+import { AuthContext, JwtSigner } from 'shared-native'
 import { AuthSigningType } from '../enum'
-import { JwtSigner } from './JwtSigner'
-import { AuthContext } from './jwt.schema'
 
 // test-only helpers for the *.jwt.test.ts files, not exported from the package index
 
@@ -11,8 +9,9 @@ export const TEST_ISSUER = 'https://community.example'
 export const TEST_AUDIENCE = 'https://community.example/'
 export const TEST_SECRET = 'secret123'
 export const TEST_GRADIDO_ID = '3d813cbb-47fb-42ba-91df-831e1593ac29'
-export const TEST_NOW = new Date('2026-01-01T12:00:00.000Z')
-export const TEST_NOW_SECONDS = Math.floor(TEST_NOW.getTime() / 1000)
+// the clock the native AuthContext verifies against, read anew on every call: limits a second
+// passing could turn keep a margin
+export const nowSeconds = (): number => Math.floor(Date.now() / 1000)
 
 export function testSecretKey(secret = TEST_SECRET): KeyObject {
   return createSecretKey(Buffer.from(secret, 'utf8'))
@@ -25,14 +24,16 @@ export function testSigner(
   return new JwtSigner(secret, type)
 }
 
-export function testAuthContext(overrides: Partial<AuthContext> = {}): AuthContext {
-  return {
+export function testAuthContext(
+  overrides: Partial<ConstructorParameters<typeof AuthContext>[0]> = {},
+): AuthContext {
+  return new AuthContext({
     issuer: TEST_ISSUER,
     audience: TEST_AUDIENCE,
-    duration: Duration.minutes(10),
+    durationSeconds: 600,
     signer: testSigner(),
     ...overrides,
-  }
+  })
 }
 
 export function base64UrlJson(value: unknown): string {
@@ -67,7 +68,7 @@ export function validTestPayload(overrides: Record<string, unknown> = {}): Recor
     iss: TEST_ISSUER,
     sub: TEST_GRADIDO_ID,
     aud: TEST_AUDIENCE,
-    exp: TEST_NOW_SECONDS + 600,
+    exp: nowSeconds() + 600,
     ...overrides,
   }
 }

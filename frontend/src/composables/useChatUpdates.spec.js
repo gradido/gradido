@@ -7,6 +7,7 @@ import {
   CHAT_POLL_BACKOFF_MAX_MS,
   CHAT_POLL_INTERVAL_MS,
   CHAT_POLL_ROUNDS_MAX,
+  CHAT_READ_WATCH_MAX,
   chatUnreadConversations,
   onChatMessages,
   onChatMessagesEdited,
@@ -14,8 +15,20 @@ import {
   pollChatNow,
   startChatUpdates,
   stopChatUpdates,
+  watchChatRead,
 } from './useChatUpdates'
 import { newChatMessagesSince } from '@/graphql/chat.graphql'
+import { APP_BADGE_HIDDEN_INTERVAL_MS } from '@/utils/appBadge'
+import {
+  supportTicketsActiveNow,
+  supportTicketsInProgress,
+  supportTicketsUnfinished,
+} from '@/composables/useSupportTicketsMenu'
+import { contributionsInProgress } from '@/composables/useContributionsInProgress'
+import {
+  moderationCreationsWaiting,
+  moderationSupportTicketsWaiting,
+} from '@/composables/useModerationWaiting'
 
 const { refreshContactsPanel } = vi.hoisted(() => ({ refreshContactsPanel: vi.fn() }))
 vi.mock('@/composables/useContactsPanel', () => ({ refreshContactsPanel }))
@@ -47,6 +60,7 @@ const update = ({
   reactedCursor = '1759309220000-0',
   unreadTransfers = 0,
   latestUnreadTransferId = null,
+  readUpTo,
 } = {}) => ({
   data: {
     newChatMessagesSince: {
@@ -60,6 +74,8 @@ const update = ({
       reactedCursor,
       unreadTransfers,
       latestUnreadTransferId,
+      // Only where a test names it: an answer without it is one of the cases.
+      ...(readUpTo === undefined ? {} : { readUpTo }),
     },
   },
 })
@@ -98,6 +114,7 @@ const makeServer = () => {
     afterIds: () => query.mock.calls.map(([options]) => options.variables.afterId),
     editedCursors: () => query.mock.calls.map(([options]) => options.variables.editedCursor),
     reactedCursors: () => query.mock.calls.map(([options]) => options.variables.reactedCursor),
+    readBys: () => query.mock.calls.map(([options]) => options.variables.readBy),
   }
 }
 
@@ -137,6 +154,7 @@ describe('useChatUpdates', () => {
         limit: 50,
         editedCursor: null,
         reactedCursor: null,
+        readBy: null,
       })
     })
 
@@ -280,6 +298,99 @@ describe('useChatUpdates', () => {
       setHidden(false)
       await vi.advanceTimersByTimeAsync(0)
       expect(server.afterIds()).toEqual([null])
+    })
+
+    describe('in the wallet installed as an app, whose icon carries the numbers', () => {
+      beforeEach(() => {
+        Object.defineProperty(navigator, 'setAppBadge', {
+          configurable: true,
+          value: vi.fn(() => Promise.resolve()),
+        })
+        Object.defineProperty(navigator, 'clearAppBadge', {
+          configurable: true,
+          value: vi.fn(() => Promise.resolve()),
+        })
+        window.matchMedia = vi.fn((query) => ({ matches: query === '(display-mode: standalone)' }))
+      })
+
+      afterEach(() => {
+        delete navigator.setAppBadge
+        delete navigator.clearAppBadge
+        delete window.matchMedia
+      })
+
+      it('asks once a minute while the window is hidden, and at once when it comes back', async () => {
+        startChatUpdates(server.client)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(server.query).toHaveBeenCalledTimes(1)
+
+        setHidden(true)
+        // Not with the beat of fifteen seconds…
+        await vi.advanceTimersByTimeAsync(APP_BADGE_HIDDEN_INTERVAL_MS - 1)
+        expect(server.query).toHaveBeenCalledTimes(1)
+        // …but once a minute.
+        await vi.advanceTimersByTimeAsync(1)
+        expect(server.query).toHaveBeenCalledTimes(2)
+        await vi.advanceTimersByTimeAsync(APP_BADGE_HIDDEN_INTERVAL_MS)
+        expect(server.query).toHaveBeenCalledTimes(3)
+
+        setHidden(false)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(server.query).toHaveBeenCalledTimes(4)
+        await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+        expect(server.query).toHaveBeenCalledTimes(5)
+      })
+
+      it('plans the next question after an answer that lands while the window is hidden', async () => {
+        const release = server.hold()
+        startChatUpdates(server.client)
+        await vi.advanceTimersByTimeAsync(0)
+        setHidden(true)
+        release()
+        await vi.advanceTimersByTimeAsync(APP_BADGE_HIDDEN_INTERVAL_MS - 1)
+        expect(server.query).toHaveBeenCalledTimes(1)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(server.query).toHaveBeenCalledTimes(2)
+      })
+
+      it('starts in a window that opens hidden, a minute later', async () => {
+        hidden = true
+        startChatUpdates(server.client)
+        await vi.advanceTimersByTimeAsync(APP_BADGE_HIDDEN_INTERVAL_MS - 1)
+        expect(server.query).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(1)
+        expect(server.afterIds()).toEqual([null])
+      })
+
+      it('keeps a longer pause after failures while hidden', async () => {
+        server.answer(new Error('1'), new Error('2'), new Error('3'), new Error('4'))
+        startChatUpdates(server.client)
+        await vi.advanceTimersByTimeAsync(0)
+        await vi.advanceTimersByTimeAsync(2 * CHAT_POLL_INTERVAL_MS)
+        await vi.advanceTimersByTimeAsync(4 * CHAT_POLL_INTERVAL_MS)
+        expect(server.query).toHaveBeenCalledTimes(3)
+        // The pause is now 120 s, longer than the minute out of sight.
+        setHidden(true)
+        await vi.advanceTimersByTimeAsync(CHAT_POLL_BACKOFF_MAX_MS - 1)
+        expect(server.query).toHaveBeenCalledTimes(3)
+        await vi.advanceTimersByTimeAsync(1)
+        expect(server.query).toHaveBeenCalledTimes(4)
+      })
+
+      it('takes the number off the icon when the beat stops', async () => {
+        startChatUpdates(server.client)
+        await vi.advanceTimersByTimeAsync(0)
+        navigator.clearAppBadge.mockClear()
+
+        stopChatUpdates()
+
+        expect(navigator.clearAppBadge).toHaveBeenCalledTimes(1)
+      })
+
+      it('takes it off also where the beat never ran in this page', () => {
+        stopChatUpdates()
+        expect(navigator.clearAppBadge).toHaveBeenCalledTimes(1)
+      })
     })
 
     it('plans nothing after an answer that lands while the page is hidden', async () => {
@@ -896,12 +1007,477 @@ describe('useChatUpdates', () => {
   })
 
   /**
+   * The support's field rides in the chat's question (Support-Anfragen K5): no question and no
+   * timer of its own. What it brings goes on to useSupportTicketsMenu as it came; it is nothing
+   * to the chat, and the chat is nothing to it.
+   */
+  describe('the support beside it (K5)', () => {
+    const withSupport = (answer, supportTicketsMenu) => ({
+      data: { ...answer.data, supportTicketsMenu },
+    })
+    const menu = () => ({
+      active: supportTicketsActiveNow.value,
+      inProgress: supportTicketsInProgress.value,
+      unfinished: supportTicketsUnfinished.value,
+    })
+    const NOTHING = { active: null, inProgress: 0, unfinished: 0 }
+
+    // The SECOND root field: the answers of the chat are read by the first one.
+    it("asks the support's field beside the chat's, second, with its three answers", () => {
+      const [operation] = newChatMessagesSince.definitions
+      const fields = operation.selectionSet.selections.map((field) => field.name.value)
+      expect(fields).toEqual([
+        'newChatMessagesSince',
+        'supportTicketsMenu',
+        'countContributionsInProgress',
+        'moderationWaiting',
+      ])
+      expect(
+        operation.selectionSet.selections[1].selectionSet.selections.map(
+          (field) => field.name.value,
+        ),
+      ).toEqual(['active', 'inProgress', 'unfinished'])
+    })
+
+    it('hands what the field brings to the menu, with every answer', async () => {
+      server.answer(
+        withSupport(update(), { active: true, inProgress: 2, unfinished: 3 }),
+        withSupport(update(), { active: false, inProgress: 0, unfinished: 1 }),
+      )
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(menu()).toEqual({ active: true, inProgress: 2, unfinished: 3 })
+
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(menu()).toEqual({ active: false, inProgress: 0, unfinished: 1 })
+    })
+
+    // null: the server could not count; missing: a server from before K5. Neither takes back
+    // what the menu shows, and neither stops the chat.
+    it('keeps what was shown where the field comes null or not at all, and the chat goes on', async () => {
+      server.answer(
+        withSupport(update(), { active: true, inProgress: 2, unfinished: 3 }),
+        withSupport(update({ unread: 4 }), null),
+        update({ unread: 5 }),
+      )
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(menu()).toEqual({ active: true, inProgress: 2, unfinished: 3 })
+      expect(chatUnreadConversations.value).toBe(4)
+
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(menu()).toEqual({ active: true, inProgress: 2, unfinished: 3 })
+      expect(chatUnreadConversations.value).toBe(5)
+    })
+
+    it("starts from nothing, and forgets the member's numbers when the beat stops", async () => {
+      expect(menu()).toEqual(NOTHING)
+      server.answer(withSupport(update(), { active: false, inProgress: 2, unfinished: 3 }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(menu()).toEqual({ active: false, inProgress: 2, unfinished: 3 })
+
+      stopChatUpdates()
+      expect(menu()).toEqual(NOTHING)
+    })
+
+    // ⛔ An answer still on its way at a sign-out was the member's before: the next one on this
+    // device must not read their numbers.
+    it('takes nothing from an answer that arrives after the beat stopped', async () => {
+      const release = server.hold()
+      server.answer(withSupport(update(), { active: true, inProgress: 2, unfinished: 3 }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      stopChatUpdates()
+      release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(menu()).toEqual(NOTHING)
+    })
+
+    /**
+     * The support's field has an authorization check of its own on the server. Where only that
+     * check fails, the answer carries the chat's part and an error for the support's field: the
+     * beat keeps the chat's part and goes on at its pace. The fake client throws as Apollo does
+     * for an answer with errors, unless the question asked for them (`errorPolicy: 'all'`).
+     */
+    describe("an error in the support's field alone", () => {
+      const withErrors = (answer, errors) => ({ ...answer, errors })
+      const apolloLike = (answers) => {
+        const query = vi.fn(async (options) => {
+          const answer = answers.shift() ?? update()
+          if (answer.errors && options.errorPolicy !== 'all') {
+            throw new Error(answer.errors[0].message)
+          }
+          return answer
+        })
+        return { query }
+      }
+      const ERROR = [{ message: '401 Unauthorized', path: ['supportTicketsMenu'] }]
+
+      it('asks with the errors handed back, not thrown', async () => {
+        startChatUpdates(server.client)
+        await vi.advanceTimersByTimeAsync(0)
+        expect(server.query.mock.calls[0][0].errorPolicy).toBe('all')
+      })
+
+      it("keeps the chat's answer and its pace, and the support's numbers as they were", async () => {
+        const client = apolloLike([
+          withSupport(update({ latestId: 20 }), { active: true, inProgress: 2, unfinished: 2 }),
+          withErrors(withSupport(update({ latestId: 22, unread: 4 }), null), ERROR),
+        ])
+        startChatUpdates(client)
+        await vi.advanceTimersByTimeAsync(0)
+        await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+
+        expect(chatUnreadConversations.value).toBe(4)
+        expect(menu()).toEqual({ active: true, inProgress: 2, unfinished: 2 })
+        // no pause of an error: the next question comes after the usual fifteen seconds
+        await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+        expect(client.query).toHaveBeenCalledTimes(3)
+        expect(client.query.mock.calls[2][0].variables.afterId).toBe(22)
+      })
+
+      it("still counts it as a failed question where the chat's part is missing", async () => {
+        const client = apolloLike([
+          update({ latestId: 20 }),
+          withErrors({ data: null }, [
+            { message: 'database gone', path: ['newChatMessagesSince'] },
+          ]),
+        ])
+        startChatUpdates(client)
+        await vi.advanceTimersByTimeAsync(0)
+        await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+        expect(client.query).toHaveBeenCalledTimes(2)
+
+        // the pause of an error is longer than the usual fifteen seconds
+        await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+        expect(client.query).toHaveBeenCalledTimes(2)
+      })
+    })
+
+    it("asks it at once with pollChatNow, as the chat's", async () => {
+      server.answer(update(), withSupport(update(), { active: true, inProgress: 1, unfinished: 1 }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(menu()).toEqual(NOTHING)
+
+      await pollChatNow()
+      expect(server.query).toHaveBeenCalledTimes(2)
+      expect(menu()).toEqual({ active: true, inProgress: 1, unfinished: 1 })
+    })
+  })
+
+  /**
+   * The mark at "Schöpfen" (Bernd, 16.11.2026): the member's contributions with a question back
+   * ride in the same question, as the support's field does. What the field brings goes on to
+   * useContributionsInProgress as it came; it is nothing to the chat, and the chat is nothing
+   * to it.
+   */
+  describe('the contributions beside it', () => {
+    const withCount = (answer, countContributionsInProgress) => ({
+      data: { ...answer.data, countContributionsInProgress },
+    })
+
+    it('asks the count as the third root field, after the chat and the support', () => {
+      const [operation] = newChatMessagesSince.definitions
+      const third = operation.selectionSet.selections[2]
+      expect(third.name.value).toBe('countContributionsInProgress')
+      // a number, no fields of its own
+      expect(third.selectionSet).toBeUndefined()
+    })
+
+    it('hands what the field brings to the mark, with every answer', async () => {
+      server.answer(withCount(update(), 2), withCount(update(), 0))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(contributionsInProgress.value).toBe(2)
+
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(contributionsInProgress.value).toBe(0)
+    })
+
+    // null: the server could not count; missing: an answer without the field. Neither takes back
+    // what the menu shows, and neither stops the chat.
+    it('keeps what was shown where the field comes null or not at all, and the chat goes on', async () => {
+      server.answer(
+        withCount(update(), 2),
+        withCount(update({ unread: 4 }), null),
+        update({ unread: 5 }),
+      )
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(contributionsInProgress.value).toBe(2)
+      expect(chatUnreadConversations.value).toBe(4)
+
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(contributionsInProgress.value).toBe(2)
+      expect(chatUnreadConversations.value).toBe(5)
+    })
+
+    it("forgets the member's number when the beat stops", async () => {
+      server.answer(withCount(update(), 3))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(contributionsInProgress.value).toBe(3)
+
+      stopChatUpdates()
+      expect(contributionsInProgress.value).toBe(0)
+    })
+
+    // ⛔ An answer still on its way at a sign-out was the member's before.
+    it('takes nothing from an answer that arrives after the beat stopped', async () => {
+      const release = server.hold()
+      server.answer(withCount(update(), 3))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      stopChatUpdates()
+      release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(contributionsInProgress.value).toBe(0)
+    })
+
+    it("asks it at once with pollChatNow, as the chat's", async () => {
+      server.answer(update(), withCount(update(), 1))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(contributionsInProgress.value).toBe(0)
+
+      await pollChatNow()
+      expect(server.query).toHaveBeenCalledTimes(2)
+      expect(contributionsInProgress.value).toBe(1)
+    })
+  })
+
+  /**
+   * The two numbers at "Admin" ("Meine Gruppen", MG3): what is open in the moderation rides in
+   * the same question, as the support's field does. What the field brings goes on to
+   * useModerationWaiting as it came; it is nothing to the chat, and the chat is nothing to it.
+   */
+  describe('the moderation beside it (MG3)', () => {
+    const withWaiting = (answer, moderationWaiting) => ({
+      data: { ...answer.data, moderationWaiting },
+    })
+    const shown = () => [moderationCreationsWaiting.value, moderationSupportTicketsWaiting.value]
+
+    it('asks the two numbers as the fourth root field, after the chat, the support and the contributions', () => {
+      const [operation] = newChatMessagesSince.definitions
+      const fourth = operation.selectionSet.selections[3]
+      expect(fourth.name.value).toBe('moderationWaiting')
+      expect(fourth.selectionSet.selections.map((field) => field.name.value)).toEqual([
+        'creations',
+        'supportTickets',
+      ])
+    })
+
+    it('hands what the field brings to the menu, with every answer', async () => {
+      server.answer(
+        withWaiting(update(), { creations: 3, supportTickets: 2 }),
+        withWaiting(update(), { creations: 1, supportTickets: null }),
+      )
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(shown()).toEqual([3, 2])
+
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(shown()).toEqual([1, 0])
+    })
+
+    // null: nothing to moderate, or the server could not count; missing: an answer without the
+    // field. Neither takes back what the menu shows, and neither stops the chat.
+    it('keeps what was shown where the field comes null or not at all, and the chat goes on', async () => {
+      server.answer(
+        withWaiting(update(), { creations: 3, supportTickets: 2 }),
+        withWaiting(update({ unread: 4 }), null),
+        update({ unread: 5 }),
+      )
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(shown()).toEqual([3, 2])
+      expect(chatUnreadConversations.value).toBe(4)
+
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(shown()).toEqual([3, 2])
+      expect(chatUnreadConversations.value).toBe(5)
+    })
+
+    it("forgets the member's numbers when the beat stops", async () => {
+      server.answer(withWaiting(update(), { creations: 3, supportTickets: 2 }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(shown()).toEqual([3, 2])
+
+      stopChatUpdates()
+      expect(shown()).toEqual([0, 0])
+    })
+
+    // ⛔ An answer still on its way at a sign-out was the member's before, and the next member on
+    // this browser must not see it.
+    it('takes nothing from an answer that arrives after the beat stopped', async () => {
+      const release = server.hold()
+      server.answer(withWaiting(update(), { creations: 3, supportTickets: 2 }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      stopChatUpdates()
+      release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(shown()).toEqual([0, 0])
+    })
+  })
+
+  /**
    * ⛔ The beat's state lives in this module and nowhere else: the store is written to
    * localStorage in full, so a marker or a message put there would outlive the session. And the
    * beat is a constant of the chat, not CONFIG.AUTO_POLL_INTERVAL (0 on the servers). Only the
    * source can say both -- read with the comments taken out, because the comments name the very
    * words (skill null-af2).
    */
+  /**
+   * How far the other member of an open conversation of two has read (Chat E-093): the members the
+   * watchers name go with the question, and each watcher is handed its own place of the answer --
+   * the answer to the question that named it.
+   */
+  describe('how far the members watched have read', () => {
+    const ANNA = { gradidoID: 'anna-id', communityUuid: 'home-uuid' }
+    const BEN = { gradidoID: 'ben-id', communityUuid: null }
+    const CARL = { gradidoID: 'carl-id', communityUuid: 'other-uuid' }
+    let stops = []
+    const watch = (ref, listener = vi.fn()) => {
+      stops.push(watchChatRead(ref, listener))
+      return listener
+    }
+
+    afterEach(() => {
+      for (const stop of stops) stop()
+      stops = []
+    })
+
+    it('names the pairs of the watchers in the order they came, and only the pair', async () => {
+      watch({ ...ANNA, alias: 'anna', avatar: 'a picture' })
+      watch(BEN)
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(server.readBys()).toEqual([[ANNA, BEN]])
+    })
+
+    it('names nobody while nobody watches, and nobody once the last one went', async () => {
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      const stop = watchChatRead(ANNA, vi.fn())
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      stop()
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+
+      expect(server.readBys()).toEqual([null, [ANNA], null])
+    })
+
+    it('hands each watcher its own place of the answer', async () => {
+      const anna = watch(ANNA)
+      const ben = watch(BEN)
+      server.answer(update({ readUpTo: [7, null] }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(anna.mock.calls).toEqual([[7]])
+      expect(ben.mock.calls).toEqual([[null]])
+    })
+
+    it('hands nothing to a watcher that went while the answer was on its way, and the others their places', async () => {
+      const anna = watch(ANNA)
+      const ben = vi.fn()
+      const stopBen = watchChatRead(BEN, ben)
+      const carl = watch(CARL)
+      const release = server.hold()
+      server.answer(update({ readUpTo: [3, 4, 5] }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+
+      stopBen()
+      release()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(anna.mock.calls).toEqual([[3]])
+      expect(ben).not.toHaveBeenCalled()
+      expect(carl.mock.calls).toEqual([[5]])
+    })
+
+    it('hands nothing of an answer to a watcher that came while it was on its way, and names it next', async () => {
+      const anna = watch(ANNA)
+      const release = server.hold()
+      server.answer(update({ readUpTo: [3] }), update({ readUpTo: [3, 9] }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+
+      const ben = watch(BEN)
+      release()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(anna.mock.calls).toEqual([[3]])
+      expect(ben).not.toHaveBeenCalled()
+
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(server.readBys()[1]).toEqual([ANNA, BEN])
+      expect(ben.mock.calls).toEqual([[9]])
+    })
+
+    it('names only the last ones that came, as many as the server takes', async () => {
+      const first = watch({ gradidoID: 'first-id', communityUuid: 'home-uuid' })
+      const later = Array.from({ length: CHAT_READ_WATCH_MAX }, (_, n) =>
+        watch({ gradidoID: `later-${n}`, communityUuid: 'home-uuid' }),
+      )
+      server.answer(update({ readUpTo: later.map((_, n) => n + 1) }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(server.readBys()[0].map((pair) => pair.gradidoID)).toEqual(
+        later.map((_, n) => `later-${n}`),
+      )
+      expect(first).not.toHaveBeenCalled()
+      expect(later.map((listener) => listener.mock.calls)).toEqual(later.map((_, n) => [[n + 1]]))
+    })
+
+    // An answer that lands after the member signed out belongs to them, not to whoever is next.
+    it('hands an answer that lands after the stop to nobody', async () => {
+      const anna = watch(ANNA)
+      const release = server.hold()
+      server.answer(update({ readUpTo: [3] }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+
+      stopChatUpdates()
+      release()
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(anna).not.toHaveBeenCalled()
+    })
+
+    it('lets a watcher that throws hold up neither the beat nor the others', async () => {
+      watch(ANNA, () => {
+        throw new Error('broken')
+      })
+      const ben = watch(BEN)
+      server.answer(update({ readUpTo: [3, 4] }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(ben.mock.calls).toEqual([[4]])
+      await vi.advanceTimersByTimeAsync(CHAT_POLL_INTERVAL_MS)
+      expect(server.query).toHaveBeenCalledTimes(2)
+    })
+
+    // A server from before the ticks answers without the field.
+    it('hands null where the answer says nothing', async () => {
+      const anna = watch(ANNA)
+      server.answer(update())
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+
+      expect(anna.mock.calls).toEqual([[null]])
+    })
+  })
+
   describe('the source', () => {
     const source = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), 'useChatUpdates.js'),
@@ -913,6 +1489,20 @@ describe('useChatUpdates', () => {
       expect(code.match(/export const CHAT_POLL_INTERVAL_MS = 15000\b/g)).toHaveLength(1)
       expect(CHAT_POLL_INTERVAL_MS).toBe(15000)
       expect(code).not.toMatch(/AUTO_POLL_INTERVAL/)
+    })
+
+    // The server refuses a question naming more members than its CHAT_UPDATE_READ_BY_MAX: every beat
+    // with more watchers would fail.
+    it('names as many members as the server takes', () => {
+      const server = readFileSync(
+        join(
+          dirname(fileURLToPath(import.meta.url)),
+          '../../../backend/src/data/ChatConversation.logic.ts',
+        ),
+        'utf8',
+      )
+      const [, serverMax] = server.match(/export const CHAT_UPDATE_READ_BY_MAX = (\d+)\b/)
+      expect(CHAT_READ_WATCH_MAX).toBe(Number(serverMax))
     })
 
     it('touches neither the store nor any storage of the browser', () => {

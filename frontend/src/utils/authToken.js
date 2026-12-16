@@ -127,7 +127,9 @@ export const followAuthToken = (store, win = window) => {
 export const sharesOrigin = (url, win = window) => {
   if (typeof url !== 'string' || url === '') return false
   try {
-    return new URL(url, win.location.href).origin === win.location.origin
+    // absolute by its config: an address without a host would read as this origin, whatever
+    // the other app is on
+    return new URL(url).origin === win.location.origin
   } catch {
     return false
   }

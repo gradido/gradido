@@ -63,15 +63,17 @@ export class RegisterUserFromTransactionLinkRole extends RegisterUserRole<Redeem
 
   public async sendAccountActivationEmail(activationLink: string): Promise<boolean> {
     const { firstName, lastName, language, email, redeemCode, redeemCodeCommunityUuid } = this.user
+    let fullActivationLink = [activationLink, redeemCode].filter(Boolean).join('/')
+    if (redeemCodeCommunityUuid) {
+      fullActivationLink = `${fullActivationLink}?codeCommunityUuid=${redeemCodeCommunityUuid}`
+    }
     const result = await sendAccountActivationEmail({
       firstName,
       lastName,
       email,
       language,
       // the way back to the link, with its community where it is another one
-      activationLink: [activationLink, redeemCode, redeemCodeCommunityUuid]
-        .filter(Boolean)
-        .join('/'),
+      activationLink: fullActivationLink,
       timeDurationObject: getTimeDurationObject(CONFIG.EMAIL_CODE_VALID_TIME),
     })
     if (result instanceof Error) {

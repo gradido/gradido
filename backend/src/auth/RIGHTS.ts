@@ -19,14 +19,12 @@ export enum RIGHTS {
   VERIFY_LOGIN = 'VERIFY_LOGIN',
   BALANCE = 'BALANCE',
   LIST_GDT_ENTRIES = 'LIST_GDT_ENTRIES',
-  EXIST_PID = 'EXIST_PID',
   UNSUBSCRIBE_NEWSLETTER = 'UNSUBSCRIBE_NEWSLETTER',
   SUBSCRIBE_NEWSLETTER = 'SUBSCRIBE_NEWSLETTER',
   TRANSACTION_LIST = 'TRANSACTION_LIST',
   SEND_COINS = 'SEND_COINS',
   LOGOUT = 'LOGOUT',
   UPDATE_USER_INFOS = 'UPDATE_USER_INFOS',
-  HAS_ELOPAGE = 'HAS_ELOPAGE',
   CREATE_TRANSACTION_LINK = 'CREATE_TRANSACTION_LINK',
   DELETE_TRANSACTION_LINK = 'DELETE_TRANSACTION_LINK',
   REDEEM_TRANSACTION_LINK = 'REDEEM_TRANSACTION_LINK',
@@ -113,9 +111,33 @@ export enum RIGHTS {
   // writing it, one right for both -- every moderator reads and writes the same remark. ⛔ Never in
   // USER_RIGHTS: the member it is about must not read it, in the wallet or anywhere else.
   MANAGE_USER_REMARKS = 'MANAGE_USER_REMARKS',
+  // "Meine Gruppen" (MG1, UserCreationGroupResolver): reading and saving the creation groups the
+  // caller handles themself. Every call reaches the caller's own role row and nothing else -- no
+  // operation takes a member.
+  HANDLED_CREATION_GROUPS = 'HANDLED_CREATION_GROUPS',
   // The contact list and the hearts on it -- one right, because every call reaches the
   // caller's own bookings, conversations and favourites, nothing else.
   MANAGE_OWN_CONTACTS = 'MANAGE_OWN_CONTACTS',
+  // Asking the support (SUA-001, SupportTicketResolver): filing a request, reading one's own
+  // requests and their threads, writing in them and closing them. Every call reaches the caller's
+  // own requests and nothing else -- no operation takes a member. On neither restriction list
+  // (SUA-016): a project account comes back to creating only through the support, and an account
+  // whose address is not confirmed may ask why the mail does not arrive.
+  USE_SUPPORT_TICKETS = 'USE_SUPPORT_TICKETS',
+  // The moderation's side of the support (SUA-005, SupportTicketModerationResolver): the list of the
+  // requests and their threads, the internal notes in them. Every call reaches what the caller's
+  // creation groups cover and no other request (describeModeratorCreationGroups), and never the
+  // caller's own request: there they are the member. In ADMIN_RIGHTS, and for a moderator or
+  // KI-moderator only with the tick "may handle support requests" (K6, SUA-025, roleOfHolder).
+  // ⛔ Never in a member's set -- the member must not read the notes on their request.
+  MANAGE_SUPPORT_TICKETS = 'MANAGE_SUPPORT_TICKETS',
+  // Whether the members of this community file support requests in the wallet (K5, SUA-019): the
+  // switch on the admin's support page. ⛔ Administrator list only, and not COMMUNITY_UPDATE --
+  // that one the DLT connector holds as well.
+  SET_SUPPORT_TICKETS_ACTIVE = 'SET_SUPPORT_TICKETS_ACTIVE',
+  // The tick "may handle support requests" on a moderator (K6, SUA-025): setting it, and reading it
+  // in the member search. ⛔ Administrator list only: the tick gives a member a right, as a role does.
+  SET_SUPPORT_DUTY = 'SET_SUPPORT_DUTY',
   // The chat (E-023): reading the messages of a conversation the caller is a member of, and
   // writing two marks on the caller's own member row in it -- the read pointer and the mute
   // mark (E-024). It reaches no conversation the caller is not in -- ChatResolver finds the
@@ -148,6 +170,18 @@ export enum RIGHTS {
   // back (a mail to the support — it switches nothing; an administrator does that).
   DECLARE_PROJECT_ACCOUNT = 'DECLARE_PROJECT_ACCOUNT',
   REQUEST_CREATION_RIGHT = 'REQUEST_CREATION_RIGHT',
+  // "Meine Gruppen" (MG3): the two numbers at "Admin" in the wallet's menu
+  // (ModerationWaitingResolver). Every wallet asks for them with the chat's beat, and whoever
+  // moderates nothing gets null without a count: what may be counted, the role's own rights
+  // decide (ADMIN_LIST_CONTRIBUTIONS, MANAGE_SUPPORT_TICKETS), not this key.
+  MODERATION_WAITING = 'MODERATION_WAITING',
+  // "Angemeldet bleiben" (Bernd 04.12.2026): the long-lived sign-in of the device the member signs
+  // in on (LiteSession.ts). Not on LITE_RIGHTS: only a sign-in with the password starts one.
+  START_LITE_SESSION = 'START_LITE_SESSION',
+  // Setting or removing one's own picture (setUserAvatar, removeUserAvatar). A right of its own,
+  // apart from UPDATE_USER_INFOS, so that the long-lived sign-in can leave it to the password
+  // (Bernd 05.12.2026): whoever holds the device must not give the member another face.
+  MANAGE_OWN_AVATAR = 'MANAGE_OWN_AVATAR',
   // Moderator AI
   AI_SEND_MESSAGE = 'AI_SEND_MESSAGE',
   SET_USER_SALUTATION = 'SET_USER_SALUTATION',
@@ -181,3 +215,5 @@ export enum RIGHTS {
   // riding along on MANAGE_CREATION_GROUPS -- a shared right cannot be withdrawn separately.
   ADOPT_LEGACY_HASHTAGS = 'ADOPT_LEGACY_HASHTAGS',
 }
+
+export const rightsSet = new Set<string>(Object.values(RIGHTS) as string[])

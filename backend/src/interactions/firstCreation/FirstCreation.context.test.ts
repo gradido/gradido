@@ -3,7 +3,7 @@
 // a status read of a member left in SUBMITTED whose contributions are all confirmed. Everything
 // the context calls is replaced; the same flow against the database is in
 // FirstCreationResolver.test.ts. Written to run under jest and `bun test --isolate` alike (see
-// validateCommunities.test.ts).
+// dht-node/src/dht_node/validateCommunity.test.ts).
 import type { User as DbUser } from 'database'
 
 const mockLogger = {
@@ -19,24 +19,13 @@ class mockMutex {
   tryAcquire = mockTryAcquire
   release = mockRelease
 }
-// The values of the enum the context reads, as the enum spells them.
-const mockFirstCreationStatus = {
-  HAS_CREATED: 'HAS_CREATED',
-  FORCED: 'FORCED',
-  FORCED_UNBOOKED: 'FORCED_UNBOOKED',
-  SUBMITTED: 'SUBMITTED',
-  IN_REVIEW: 'IN_REVIEW',
-  DONE: 'DONE',
-  DONE_UNBOOKED: 'DONE_UNBOOKED',
-}
 const mockDatabase = {
   AppDatabase: { getInstance: () => ({ getRedisClient: () => ({}) }) },
   EventType: {
     FIRST_CREATION_DONE: 'FIRST_CREATION_DONE',
     FIRST_CREATION_SKIP: 'FIRST_CREATION_SKIP',
   },
-  FirstCreationStatus: mockFirstCreationStatus,
-  dbFindLatestEventForAffectedUser: jest.fn(),
+  dbFindLatestEventForAffectedUserLegacy: jest.fn(),
   dbFindReferrerAlias: jest.fn(),
   dbGetFirstCreationSignerUserId: jest.fn(),
   dbInsertEvent: jest.fn(),
@@ -116,7 +105,7 @@ beforeEach(() => {
   )
   mockDatabase.dbUpdateUserFirstCreationStatus.mockResolvedValue({ success: true })
   mockDatabase.dbInsertEvent.mockResolvedValue(undefined)
-  mockDatabase.dbFindLatestEventForAffectedUser.mockResolvedValue(null)
+  mockDatabase.dbFindLatestEventForAffectedUserLegacy.mockResolvedValue(null)
   mockDatabase.dbFindReferrerAlias.mockResolvedValue(null)
   mockDatabase.dbSelectFirstCreationMessage.mockResolvedValue('Liebe Ira, willkommen!')
   mockLoadSignerFor.mockResolvedValue({ success: true, value: { user: { id: SIGNER_ID } } })

@@ -35,7 +35,7 @@ export const blockchainNotificationRoutes = new Elysia({ prefix: 'blockchain-not
     async ({ params: { communityUuid }, body: { transactionBase64 } }) => {
       const timer = new MonotonicTimer()
       const homeCommunity = await getHomeCommunityDrizzle()
-      if (homeCommunity.communityUuid !== communityUuid) {
+      if (!homeCommunity.communityUuid.equals(communityUuid)) {
         logger.warn('notification for another community than this one', communityUuid)
         return status('Not Found')
       }

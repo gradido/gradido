@@ -26,6 +26,16 @@
       "title": "Mensaje sobre tu contribución al bien común",
       "toSeeAndAnswerMessage": "Puedes responder directamente en tu contribución."
     },
+    "addedSupportTicketMessage": {
+      "answered": "{moderatorAlias} ha respondido a tu consulta n.º {supportTicketNumber}.",
+      "answeredBySupport": "El soporte ha respondido a tu consulta n.º {supportTicketNumber}.",
+      "closed": "Con esto, la consulta queda cerrada. Si vuelves a escribir, se abre de nuevo.",
+      "message": "«{message}»",
+      "readMessage": "Leer y responder al mensaje",
+      "subject": "Respuesta a tu consulta de soporte",
+      "title": "Respuesta a tu consulta de soporte",
+      "toAnswer": "Puedes responder directamente en tu consulta."
+    },
     "assistedRegistrationConfirm": {
       "accountCreated": "Junto con un miembro de Gradido se acaba de crear una cuenta para ti — con esta dirección de correo electrónico.",
       "accountCreatedByThanks": "Al aceptar un agradecimiento se acaba de crear una cuenta para ti — con esta dirección de correo electrónico.",
@@ -162,6 +172,17 @@
       "toConversation": "Conversación",
       "transactionDetails": "Detalles de la transacción",
       "yourGradidoTeam": "tu equipo de Gradido"
+    },
+    "newSupportTicket": {
+      "filed": "{actorAlias} ha hecho una consulta (n.º {supportTicketNumber}).",
+      "filedByMember": "Un miembro ha hecho una consulta (n.º {supportTicketNumber}).",
+      "group": "Grupo: {groupName}",
+      "noGroup": "Sin grupo",
+      "reassigned": "{actorAlias} ha derivado la consulta n.º {supportTicketNumber}.",
+      "reassignedBySomebody": "La consulta n.º {supportTicketNumber} se ha derivado.",
+      "subject": "Nueva consulta de soporte",
+      "title": "Nueva consulta de soporte",
+      "whereToFind": "La encontrarás en el área de administración, en «Soporte»."
     },
     "resetPassword": {
       "pleaseClickLink": "Si has sido tú, haz clic aquí.",

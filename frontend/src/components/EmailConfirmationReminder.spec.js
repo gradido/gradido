@@ -5,7 +5,7 @@ import { nextTick } from 'vue'
 import { walletStore } from '@test/walletStore'
 import { createI18n } from 'vue-i18n'
 import { BModal } from 'bootstrap-vue-next'
-import EmailConfirmationReminder from './EmailConfirmationReminder.vue'
+import { EmailConfirmationReminder } from './EmailConfirmationReminder'
 import {
   firstLoginWindow,
   forgetFirstLoginWindows,
@@ -33,6 +33,8 @@ const route = { path: '/overview' }
 vi.mock('vue-router', () => ({
   useRoute: () => route,
   useRouter: () => ({ push: routerPushMock }),
+  // The window is TSX now and imports the link; the mount's stub stands in for it by this name.
+  RouterLink: { name: 'RouterLink' },
 }))
 
 const resendMock = vi.fn()
@@ -57,16 +59,21 @@ const i18n = createI18n({
       'emailConfirmation.resend': 'Send mail again',
       'emailConfirmation.resendTooSoon': 'the mail has only just gone',
       'emailConfirmation.changeAddress': 'Correct address',
+      'emailConfirmation.writeSupport': 'Is the mail not arriving? Write to the support team.',
     },
   },
 })
 
 const hoursAgo = (hours) => new Date(Date.now() - hours * 60 * 60 * 1000).toISOString()
 
+// The link to the support (K5) as an anchor with its address, so that it can be read.
+const RouterLink = { props: ['to'], template: '<a :href="to"><slot /></a>' }
+
 const mountWith = (state) =>
   mount(EmailConfirmationReminder, {
     global: {
       plugins: [walletStore({ language: 'en', ...state }), i18n],
+      stubs: { RouterLink },
     },
   })
 
@@ -169,6 +176,33 @@ describe('EmailConfirmationReminder', () => {
       } finally {
         vi.useRealTimers()
       }
+    })
+  })
+
+  /**
+   * A third way, while the support takes requests (K5, SUA-016): an account whose address did
+   * not arrive may ask. Not a button -- the two ways out stay the two buttons --, a link to
+   * "Schreiben"; the page "Support" holds this window back while it stands.
+   */
+  describe('the way to the support', () => {
+    const mountOverdue = (supportTicketsActive) =>
+      mountWith({ emailChecked: false, accountCreatedAt: hoursAgo(25), supportTicketsActive })
+    const link = (wrapper) => wrapper.find('[data-test="email-confirmation-support"]')
+
+    it.each([
+      [null, 'not known yet'],
+      [true, 'on'],
+    ])('is there while new requests are %s (%s)', (active) => {
+      const wrapper = mountOverdue(active)
+      expect(link(wrapper).attributes('href')).toBe('/support/write')
+      expect(link(wrapper).text()).toBe('Is the mail not arriving? Write to the support team.')
+      expect(wrapper.findAll('button')).toHaveLength(2)
+    })
+
+    it('is not there while new requests are switched off', () => {
+      const wrapper = mountOverdue(false)
+      expect(wrapper.find('[data-test="email-confirmation-overdue"]').exists()).toBe(true)
+      expect(link(wrapper).exists()).toBe(false)
     })
   })
 

@@ -252,7 +252,7 @@ describe('GET /api/redeem-preview/<code>, against a database', () => {
         'Bibi',
         'Bloxberg',
         'bibi@bloxberg.de',
-        bibi.gradidoId,
+        bibi.gradidoId.toString(),
       ]) {
         expect({ kept, written: document.includes(kept) }).toEqual({ kept, written: false })
       }

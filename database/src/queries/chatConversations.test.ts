@@ -1,10 +1,11 @@
 // AI-GENERATED — not an architecture reference
+
 // ⛔ All of the runner's functions from here, not only `spyOn`: a file that imports from bun:test
 // gets none of them as globals (CI, 08.11.2026: "beforeAll is not defined").
 import { afterAll, beforeAll, describe, expect, it, spyOn } from 'bun:test'
-import { eq, inArray } from 'drizzle-orm'
+import { and, eq, inArray } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { User as DbUser } from '../entity'
 import {
@@ -30,6 +31,7 @@ import {
   dbSelectChatGroupsByMember,
   dbSelectChatGroupUuids,
   dbSelectDirectChatContactsByMember,
+  dbSelectDirectChatPartnersLastRead,
   dbSelectLastOwnDirectMessageAtByPartner,
   dbUpdateChatGroupTitle,
   directChatPairKey,
@@ -40,10 +42,10 @@ const appDB = AppDatabase.getInstance()
 let db: MySql2Database
 
 // Pairs only: the tables carry no foreign key, so no users rows are needed.
-const HOME = '11111111-1111-4111-8111-111111111111'
-const OTHER = '22222222-2222-4222-8222-222222222222'
-const ANNA = { communityUuid: HOME, gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }
-const BEN = { communityUuid: HOME, gradidoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' }
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const OTHER = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const ANNA = { communityUuid: HOME, gradidoId: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') }
+const BEN = { communityUuid: HOME, gradidoId: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb') }
 // Anna's gradido id in another community: another person.
 const ANNA_OVER_THERE = { communityUuid: OTHER, gradidoId: ANNA.gradidoId }
 
@@ -78,7 +80,10 @@ describe('directChatPairKey', () => {
   // The column compares without regard to case, a JavaScript sort does not: the same uuid in
   // capitals must neither sort to the other side nor make another key.
   it('reads a uuid in capitals as the same uuid', () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: BEN.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(BEN.gradidoId.toString().toUpperCase()),
+    }
     expect(directChatPairKey(ANNA, shouting)).toBe(directChatPairKey(ANNA, BEN))
     expect(directChatPairKey(shouting, ANNA)).toBe(directChatPairKey(ANNA, BEN))
   })
@@ -103,7 +108,7 @@ describe('chatConversations query test', () => {
       createdByCommunityUuid: ANNA.communityUuid,
       createdByGradidoId: ANNA.gradidoId,
     })
-    expect(conversation.conversationUuid).toMatch(/^[0-9a-f-]{36}$/)
+    expect(conversation.conversationUuid).toBeInstanceOf(Uuid)
     expect(conversation.createdAt).toBeInstanceOf(Date)
 
     const members = await membersOf(conversation.id)
@@ -130,7 +135,7 @@ describe('chatConversations query test', () => {
     expect(again.id).toBe(first?.id)
     expect(answer.id).toBe(first?.id)
     // Whoever wrote first opened it; an answer does not take that over.
-    expect(answer.createdByGradidoId).toBe(ANNA.gradidoId)
+    expect(answer.createdByGradidoId).toEqual(ANNA.gradidoId)
     expect(await db.select().from(chatConversationsTable)).toHaveLength(1)
     expect(await membersOf(answer.id)).toHaveLength(2)
   })
@@ -143,8 +148,8 @@ describe('chatConversations query test', () => {
     const pairs = [
       [ANNA_OVER_THERE, BEN],
       ...Array.from({ length: 20 }, () => [
-        { communityUuid: OTHER, gradidoId: uuidv4() },
-        { communityUuid: HOME, gradidoId: uuidv4() },
+        { communityUuid: OTHER, gradidoId: Uuid.v4() },
+        { communityUuid: HOME, gradidoId: Uuid.v4() },
       ]),
     ]
     for (const [left, right] of pairs) {
@@ -181,7 +186,10 @@ describe('chatConversations query test', () => {
   })
 
   it('finds the conversation under a uuid written in capitals', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: BEN.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(BEN.gradidoId.toString().toUpperCase()),
+    }
     const conversation = await dbFindDirectChatConversation(ANNA, BEN)
     expect((await dbFindDirectChatConversation(shouting, ANNA))?.id).toBe(conversation?.id)
     expect((await dbEnsureDirectChatConversation(shouting, ANNA)).id).toBe(conversation?.id)
@@ -197,12 +205,12 @@ describe('chatConversations query test', () => {
  */
 describe('dbSelectDirectChatContactsByMember', () => {
   const at = (day: number) => new Date(Date.UTC(2026, 8, day, 12, 0, 0))
-  const member = () => ({ communityUuid: HOME, gradidoId: uuidv4() })
+  const member = () => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   const MIA = member()
   // A member of this community with a users row.
   const NOAH = member()
   // A member of another community this server has no users row for; Mia wrote to her.
-  const OLGA = { communityUuid: OTHER, gradidoId: uuidv4() }
+  const OLGA = { communityUuid: OTHER, gradidoId: Uuid.v4() }
   // A member of this community whose account is deleted.
   const PIA = member()
   // Somebody only Noah writes to.
@@ -211,7 +219,7 @@ describe('dbSelectDirectChatContactsByMember', () => {
   const RUTH = member()
 
   const userRows: DbUser[] = []
-  const withUserRow = async (who: { communityUuid: string; gradidoId: string }, alias: string) => {
+  const withUserRow = async (who: { communityUuid: Uuid; gradidoId: Uuid }, alias: string) => {
     const row = new DbUser()
     row.gradidoID = who.gradidoId
     row.communityUuid = who.communityUuid
@@ -223,11 +231,11 @@ describe('dbSelectDirectChatContactsByMember', () => {
 
   const write = async (
     conversationId: number,
-    sender: { communityUuid: string; gradidoId: string },
+    sender: { communityUuid: Uuid; gradidoId: Uuid },
     day: number,
   ) => {
     const row: ChatMessageInsert = {
-      messageUuid: uuidv4(),
+      messageUuid: Uuid.v4(),
       conversationId,
       senderCommunityUuid: sender.communityUuid,
       senderGradidoId: sender.gradidoId,
@@ -244,9 +252,9 @@ describe('dbSelectDirectChatContactsByMember', () => {
     return stored.value
   }
 
-  const contactsOf = async (who: { communityUuid: string; gradidoId: string }) =>
+  const contactsOf = async (who: { communityUuid: Uuid; gradidoId: Uuid }) =>
     Object.fromEntries(
-      (await dbSelectDirectChatContactsByMember(who)).map((row) => [row.gradidoId, row]),
+      (await dbSelectDirectChatContactsByMember(who)).map((row) => [row.gradidoId.toString(), row]),
     )
 
   let noahRow: DbUser
@@ -263,8 +271,8 @@ describe('dbSelectDirectChatContactsByMember', () => {
     // Noah's pair goes in written in capitals: the list must still name him the way his
     // users row does, which is how the booking and referral bundles key him.
     const noahShouting = {
-      communityUuid: NOAH.communityUuid.toUpperCase(),
-      gradidoId: NOAH.gradidoId.toUpperCase(),
+      communityUuid: Uuid.parse(NOAH.communityUuid.toString().toUpperCase()),
+      gradidoId: Uuid.parse(NOAH.gradidoId.toString().toUpperCase()),
     }
     const withNoah = await dbEnsureDirectChatConversation(MIA, noahShouting)
     await write(withNoah.id, MIA, 1)
@@ -293,7 +301,7 @@ describe('dbSelectDirectChatContactsByMember', () => {
 
     // A group with Mia and Noah in it (P5): not a person, so not a second Noah.
     await db.insert(chatConversationsTable).values({
-      conversationUuid: uuidv4(),
+      conversationUuid: Uuid.v4(),
       kind: 'group',
       homeCommunityUuid: HOME,
       title: 'Saturday market',
@@ -324,7 +332,7 @@ describe('dbSelectDirectChatContactsByMember', () => {
   })
 
   it('takes a partner with a users row from that row, spelling included', async () => {
-    const { [NOAH.gradidoId]: noah } = await contactsOf(MIA)
+    const { [NOAH.gradidoId.toString()]: noah } = await contactsOf(MIA)
     expect(noah).toMatchObject({
       linkedUserId: noahRow.id,
       communityUuid: NOAH.communityUuid,
@@ -335,7 +343,7 @@ describe('dbSelectDirectChatContactsByMember', () => {
   })
 
   it('brings a partner from another community without a users row, with no name', async () => {
-    const { [OLGA.gradidoId]: olga } = await contactsOf(MIA)
+    const { [OLGA.gradidoId.toString()]: olga } = await contactsOf(MIA)
     expect(olga).toMatchObject({
       linkedUserId: null,
       communityUuid: OTHER,
@@ -350,13 +358,13 @@ describe('dbSelectDirectChatContactsByMember', () => {
   })
 
   it('keeps a partner whose account is deleted, with the deletion mark', async () => {
-    const { [PIA.gradidoId]: pia } = await contactsOf(MIA)
+    const { [PIA.gradidoId.toString()]: pia } = await contactsOf(MIA)
     expect(pia.linkedUserId).toBe(piaRow.id)
     expect(pia.deletedAt).toBeInstanceOf(Date)
   })
 
   it('dates the contact with the first and the latest message, a deleted one not counted', async () => {
-    const { [NOAH.gradidoId]: noah } = await contactsOf(MIA)
+    const { [NOAH.gradidoId.toString()]: noah } = await contactsOf(MIA)
     expect(noah.firstAt.getTime()).toBe(at(1).getTime())
     expect(noah.lastAt.getTime()).toBe(at(4).getTime())
   })
@@ -364,18 +372,19 @@ describe('dbSelectDirectChatContactsByMember', () => {
   // The message whose beginning the contact list shows under the name (E-083): the latest one,
   // whoever wrote it -- day 4 is Mia's own --, and never one marked deleted (day 5).
   it('points at the latest message of each conversation, a deleted one not counted', async () => {
-    const { [NOAH.gradidoId]: noah, [OLGA.gradidoId]: olga } = await contactsOf(MIA)
+    const { [NOAH.gradidoId.toString()]: noah, [OLGA.gradidoId.toString()]: olga } =
+      await contactsOf(MIA)
     expect(noah.lastMessageId).toBe(latestWithNoah)
     expect(olga.lastMessageId).toBe(latestWithOlga)
     // From the other side the same message.
-    expect((await contactsOf(NOAH))[MIA.gradidoId].lastMessageId).toBe(latestWithNoah)
+    expect((await contactsOf(NOAH))[MIA.gradidoId.toString()].lastMessageId).toBe(latestWithNoah)
   })
 
   it("counts as unread only the other side's messages, and no deleted one", async () => {
-    const { [NOAH.gradidoId]: noah } = await contactsOf(MIA)
+    const { [NOAH.gradidoId.toString()]: noah } = await contactsOf(MIA)
     // Days 2 and 3 are Noah's; day 5 is his too, but deleted; days 1 and 4 are Mia's own.
     expect(noah.unreadChatMessages).toBe(2)
-    const { [MIA.gradidoId]: mia } = await contactsOf(NOAH)
+    const { [MIA.gradidoId.toString()]: mia } = await contactsOf(NOAH)
     expect(mia.unreadChatMessages).toBe(2)
   })
 
@@ -385,29 +394,34 @@ describe('dbSelectDirectChatContactsByMember', () => {
       throw new Error('fixture: no conversation of Mia and Noah')
     }
     await dbUpdateChatConversationMemberLastRead(withNoah.id, MIA, noahsSecond)
-    const { [NOAH.gradidoId]: noah } = await contactsOf(MIA)
+    const { [NOAH.gradidoId.toString()]: noah } = await contactsOf(MIA)
     expect(noah.unreadChatMessages).toBe(1)
     // Noah's own count is his own pointer's business, and his pointer did not move.
-    const { [MIA.gradidoId]: mia } = await contactsOf(NOAH)
+    const { [MIA.gradidoId.toString()]: mia } = await contactsOf(NOAH)
     expect(mia.unreadChatMessages).toBe(2)
   })
 
   it('leaves out the conversations the member is not in', async () => {
-    expect(Object.keys(await contactsOf(MIA))).not.toContain(QUIN.gradidoId)
+    expect(Object.keys(await contactsOf(MIA))).not.toContain(QUIN.gradidoId.toString())
     expect(Object.keys(await contactsOf(NOAH)).sort()).toEqual(
-      [MIA.gradidoId, QUIN.gradidoId].sort(),
+      [MIA.gradidoId.toString(), QUIN.gradidoId.toString()].sort(),
     )
   })
 
   it('leaves out a conversation without a message, and a group', async () => {
     const rows = await dbSelectDirectChatContactsByMember(MIA)
     expect(rows.map((row) => row.gradidoId)).not.toContain(RUTH.gradidoId)
-    expect(rows.filter((row) => row.gradidoId === NOAH.gradidoId)).toHaveLength(1)
-    expect((await contactsOf(NOAH))[MIA.gradidoId].lastAt.getTime()).toBe(at(4).getTime())
+    expect(rows.filter((row) => row.gradidoId.equals(NOAH.gradidoId))).toHaveLength(1)
+    expect((await contactsOf(NOAH))[MIA.gradidoId.toString()].lastAt.getTime()).toBe(
+      at(4).getTime(),
+    )
   })
 
   it('answers the same for the member named in capitals, as the column compares', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: MIA.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(MIA.gradidoId.toString().toUpperCase()),
+    }
     expect(await dbSelectDirectChatContactsByMember(shouting)).toEqual(
       await dbSelectDirectChatContactsByMember(MIA),
     )
@@ -423,7 +437,7 @@ describe('dbSelectDirectChatContactsByMember', () => {
 // count conversations and messages.
 describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
   const at = (day: number) => new Date(Date.UTC(2026, 9, day, 12, 0, 0))
-  const member = () => ({ communityUuid: HOME, gradidoId: uuidv4() })
+  const member = () => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   // Whose list it is.
   const TOM = member()
   // Both wrote: Tom last on day 4, Ute after him on day 5.
@@ -437,7 +451,7 @@ describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
   // No conversation with Tom; the two are in a group, where Tom wrote.
   const YARA = member()
   // Nobody Tom ever wrote to: in another community, with nothing between them.
-  const ZOE = { communityUuid: OTHER, gradidoId: uuidv4() }
+  const ZOE = { communityUuid: OTHER, gradidoId: Uuid.v4() }
 
   const conversationIds: number[] = []
   const opened = async (a: ChatMemberRef, b: ChatMemberRef) => {
@@ -447,7 +461,7 @@ describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
   }
   const write = async (conversationId: number, sender: ChatMemberRef, day: number) => {
     const stored = await dbInsertChatMessage({
-      messageUuid: uuidv4(),
+      messageUuid: Uuid.v4(),
       conversationId,
       senderCommunityUuid: sender.communityUuid,
       senderGradidoId: sender.gradidoId,
@@ -470,7 +484,7 @@ describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
   const lastOwnOf = async (who: ChatMemberRef, partners: ChatMemberRef[]) =>
     Object.fromEntries(
       (await dbSelectLastOwnDirectMessageAtByPartner(who, partners)).map((entry) => [
-        entry.partner.gradidoId.toLowerCase(),
+        entry.partner.gradidoId.toString(),
         entry.lastOwnMessageAt.getTime(),
       ]),
     )
@@ -495,7 +509,7 @@ describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
     // A group with Tom and Yara in it, Tom wrote there. It carries the key their direct
     // conversation would have -- a key no writer gives a group, and the schema does not refuse.
     await db.insert(chatConversationsTable).values({
-      conversationUuid: uuidv4(),
+      conversationUuid: Uuid.v4(),
       kind: 'group',
       homeCommunityUuid: HOME,
       directPairKey: directChatPairKey(TOM, YARA),
@@ -528,25 +542,27 @@ describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
   })
 
   it("dates a partner by the newest message the member wrote them, the partner's later one not counted", async () => {
-    expect(await lastOwnOf(TOM, [UTE])).toEqual({ [UTE.gradidoId]: at(4).getTime() })
+    expect(await lastOwnOf(TOM, [UTE])).toEqual({ [UTE.gradidoId.toString()]: at(4).getTime() })
     // From the other side, the other one's own.
-    expect(await lastOwnOf(UTE, [TOM])).toEqual({ [TOM.gradidoId]: at(5).getTime() })
+    expect(await lastOwnOf(UTE, [TOM])).toEqual({ [TOM.gradidoId.toString()]: at(5).getTime() })
   })
 
   it('answers for several partners at once, each from their own conversation', async () => {
     expect(await lastOwnOf(TOM, [UTE, WILL, VERA])).toEqual({
-      [UTE.gradidoId]: at(4).getTime(),
-      [WILL.gradidoId]: at(6).getTime(),
+      [UTE.gradidoId.toString()]: at(4).getTime(),
+      [WILL.gradidoId.toString()]: at(6).getTime(),
     })
   })
 
   it('leaves out a partner only the partner wrote to', async () => {
     expect(await lastOwnOf(TOM, [VERA])).toEqual({})
-    expect(await lastOwnOf(VERA, [TOM])).toEqual({ [TOM.gradidoId]: at(3).getTime() })
+    expect(await lastOwnOf(VERA, [TOM])).toEqual({ [TOM.gradidoId.toString()]: at(3).getTime() })
   })
 
   it('counts no message marked deleted: the one before counts, and none is none', async () => {
-    expect(await lastOwnOf(TOM, [WILL, XAVER])).toEqual({ [WILL.gradidoId]: at(6).getTime() })
+    expect(await lastOwnOf(TOM, [WILL, XAVER])).toEqual({
+      [WILL.gradidoId.toString()]: at(6).getTime(),
+    })
   })
 
   it('leaves out a partner without a conversation, and a group with both in it', async () => {
@@ -554,7 +570,10 @@ describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
   })
 
   it('finds a partner named in capitals, and hands back the partner as it was handed in', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: UTE.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(UTE.gradidoId.toString().toUpperCase()),
+    }
     const found = await dbSelectLastOwnDirectMessageAtByPartner(TOM, [shouting])
     expect(found).toHaveLength(1)
     expect(found[0].partner).toBe(shouting)
@@ -562,7 +581,10 @@ describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
   })
 
   it('answers the same for the member named in capitals, as the columns compare', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: TOM.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(TOM.gradidoId.toString().toUpperCase()),
+    }
     expect(await lastOwnOf(shouting, [UTE, WILL])).toEqual(await lastOwnOf(TOM, [UTE, WILL]))
   })
 
@@ -580,18 +602,163 @@ describe('dbSelectLastOwnDirectMessageAtByPartner', () => {
   })
 })
 
+/**
+ * How far a partner has read in the direct conversation with the member (Chat E-093): the
+ * partner's pointer there and nobody else's -- not the member's own, not one in a conversation the
+ * member is not in, not one in a group.
+ */
+describe('dbSelectDirectChatPartnersLastRead', () => {
+  // Letters in every pair, not digits only: the capitals below have to change something.
+  const COMMUNITY = Uuid.parse('cafecafe-cafe-4afe-8afe-cafecafecafe')
+  const pairOf = (gradidoId: Uuid): ChatMemberRef => ({ communityUuid: COMMUNITY, gradidoId })
+  // Whose question it is. Has read Bibi's messages up to 12.
+  const PETER = pairOf(Uuid.parse('fefefefe-fefe-4efe-8efe-fefefefefefe'))
+  // Has read Peter's messages up to 17 -- and further in a group with him.
+  const BIBI = pairOf(Uuid.parse('bdbdbdbd-bdbd-4dbd-8dbd-bdbdbdbdbdbd'))
+  // In a conversation with Peter, has read nothing yet.
+  const DORA = pairOf(Uuid.parse('dadadada-dada-4ada-8ada-dadadadadada'))
+  // In no conversation with Bibi; asks about her all the same.
+  const CARLA = pairOf(Uuid.parse('cacacaca-caca-4aca-8aca-cacacacacaca'))
+  // No conversation with Peter; the two are in a group that carries the key theirs would have.
+  const EMIL = pairOf(Uuid.parse('ebebebeb-ebeb-4beb-8beb-ebebebebebeb'))
+
+  const conversationIds: number[] = []
+  const pointTo = (conversationId: number, who: ChatMemberRef, upTo: number) =>
+    db
+      .update(chatConversationMembersTable)
+      .set({ lastReadMessageId: upTo })
+      .where(
+        and(
+          eq(chatConversationMembersTable.conversationId, conversationId),
+          eq(chatConversationMembersTable.communityUuid, who.communityUuid),
+          eq(chatConversationMembersTable.gradidoId, who.gradidoId),
+        ),
+      )
+  /** Each entry as [partner, pointer], in a fixed order -- a second entry for a partner shows. */
+  const readOf = async (who: ChatMemberRef, partners: ChatMemberRef[]) =>
+    (await dbSelectDirectChatPartnersLastRead(who, partners))
+      .map((entry) => [entry.partner.gradidoId, entry.lastReadMessageId])
+      .sort()
+
+  beforeAll(async () => {
+    const withBibi = await dbEnsureDirectChatConversation(PETER, BIBI)
+    const withDora = await dbEnsureDirectChatConversation(DORA, PETER)
+    conversationIds.push(withBibi.id, withDora.id)
+    await pointTo(withBibi.id, BIBI, 17)
+    await pointTo(withBibi.id, PETER, 12)
+
+    const group = await dbInsertChatGroup({
+      groupUuid: Uuid.v4(),
+      title: 'Read receipts',
+      homeCommunityUuid: COMMUNITY,
+      createdBy: PETER,
+    })
+    conversationIds.push(group.id)
+    await dbInsertChatConversationMembers(group.id, [PETER, BIBI])
+    await pointTo(group.id, BIBI, 40)
+
+    // A group with the key Peter's direct conversation with Emil would have -- a key no writer
+    // gives a group, and the schema does not refuse.
+    await db.insert(chatConversationsTable).values({
+      conversationUuid: Uuid.v4(),
+      kind: 'group',
+      homeCommunityUuid: COMMUNITY,
+      directPairKey: directChatPairKey(PETER, EMIL),
+      title: 'Keyed like a pair',
+      createdByCommunityUuid: PETER.communityUuid,
+      createdByGradidoId: PETER.gradidoId,
+    })
+    const [keyed] = await db
+      .select()
+      .from(chatConversationsTable)
+      .where(eq(chatConversationsTable.title, 'Keyed like a pair'))
+    conversationIds.push(keyed.id)
+    await dbInsertChatConversationMembers(keyed.id, [PETER, EMIL])
+    await pointTo(keyed.id, EMIL, 50)
+  })
+
+  afterAll(async () => {
+    await db
+      .delete(chatConversationMembersTable)
+      .where(inArray(chatConversationMembersTable.conversationId, conversationIds))
+    await db
+      .delete(chatConversationsTable)
+      .where(inArray(chatConversationsTable.id, conversationIds))
+  })
+
+  it("gives each partner's pointer in the conversation with the member, null where they read nothing", async () => {
+    expect(await readOf(PETER, [BIBI, DORA])).toEqual([
+      [BIBI.gradidoId, 17],
+      [DORA.gradidoId, null],
+    ])
+  })
+
+  it("never the member's own: from the other side, the other one's", async () => {
+    expect(await readOf(BIBI, [PETER])).toEqual([[PETER.gradidoId, 12]])
+  })
+
+  it('leaves out a partner without a conversation, whatever they read with somebody else', async () => {
+    expect(await readOf(CARLA, [BIBI])).toEqual([])
+  })
+
+  it('takes nothing from a group with both in it, also from one that carries their key', async () => {
+    expect(await readOf(PETER, [EMIL])).toEqual([])
+    expect(await readOf(PETER, [BIBI])).toEqual([[BIBI.gradidoId, 17]])
+  })
+
+  it('finds a partner named in capitals, and hands back the partner as it was handed in', async () => {
+    const shouting = {
+      communityUuid: Uuid.parse(COMMUNITY.toString().toUpperCase()),
+      gradidoId: Uuid.parse(BIBI.gradidoId.toString().toUpperCase()),
+    }
+    const found = await dbSelectDirectChatPartnersLastRead(PETER, [shouting])
+    expect(found).toEqual([{ partner: shouting, lastReadMessageId: 17 }])
+    expect(found[0].partner).toBe(shouting)
+  })
+
+  it("never the member's own for the member named in capitals, as the columns compare", async () => {
+    const shouting = {
+      communityUuid: Uuid.parse(COMMUNITY.toString().toUpperCase()),
+      gradidoId: Uuid.parse(PETER.gradidoId.toString().toUpperCase()),
+    }
+    expect(await readOf(shouting, [BIBI])).toEqual([[BIBI.gradidoId, 17]])
+  })
+
+  it('asks nothing for no partner', async () => {
+    const asked = spyOn(AppDatabase.getInstance(), 'getDrizzleDataSource')
+    try {
+      expect(await dbSelectDirectChatPartnersLastRead(PETER, [])).toEqual([])
+      expect(asked).not.toHaveBeenCalled()
+      // The spy sees the statement where there is one to send.
+      await dbSelectDirectChatPartnersLastRead(PETER, [BIBI])
+      expect(asked).toHaveBeenCalled()
+    } finally {
+      asked.mockRestore()
+    }
+  })
+})
+
 describe('groups (P5)', () => {
   // Members of their own, so that the conversations of the tests above stay out of the answers.
-  const CARL = { communityUuid: HOME, gradidoId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' }
-  const DORA = { communityUuid: HOME, gradidoId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' }
-  const EMIL = { communityUuid: HOME, gradidoId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee' }
+  const CARL = {
+    communityUuid: HOME,
+    gradidoId: Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
+  }
+  const DORA = {
+    communityUuid: HOME,
+    gradidoId: Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd'),
+  }
+  const EMIL = {
+    communityUuid: HOME,
+    gradidoId: Uuid.parse('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'),
+  }
   let cafe: ChatConversationSelect
   let choir: ChatConversationSelect
   let carlWithEmil: ChatConversationSelect
 
   const write = async (conversationId: number, sender: ChatMemberRef, body: string) => {
     const stored = await dbInsertChatMessage({
-      messageUuid: uuidv4(),
+      messageUuid: Uuid.v4(),
       conversationId,
       senderCommunityUuid: sender.communityUuid,
       senderGradidoId: sender.gradidoId,
@@ -609,7 +776,7 @@ describe('groups (P5)', () => {
 
   beforeAll(async () => {
     cafe = await dbInsertChatGroup({
-      groupUuid: uuidv4(),
+      groupUuid: Uuid.v4(),
       title: 'Gradido-Café Berlin',
       homeCommunityUuid: HOME,
       createdBy: CARL,
@@ -617,7 +784,7 @@ describe('groups (P5)', () => {
     await dbInsertChatConversationMembers(cafe.id, [CARL], 'owner')
     await dbInsertChatConversationMembers(cafe.id, [DORA, EMIL])
     choir = await dbInsertChatGroup({
-      groupUuid: uuidv4(),
+      groupUuid: Uuid.v4(),
       title: 'Chor',
       homeCommunityUuid: HOME,
       createdBy: DORA,
@@ -642,12 +809,14 @@ describe('groups (P5)', () => {
 
   it('finds a group by its uuid, written in capitals too', async () => {
     expect((await dbFindChatGroupByUuid(cafe.conversationUuid))?.id).toBe(cafe.id)
-    expect((await dbFindChatGroupByUuid(cafe.conversationUuid.toUpperCase()))?.id).toBe(cafe.id)
+    expect(
+      (await dbFindChatGroupByUuid(Uuid.parse(cafe.conversationUuid.toString().toUpperCase())))?.id,
+    ).toBe(cafe.id)
   })
 
   it('finds no group under the uuid of a direct conversation, nor under an unknown one', async () => {
     expect(await dbFindChatGroupByUuid(carlWithEmil.conversationUuid)).toBeNull()
-    expect(await dbFindChatGroupByUuid(uuidv4())).toBeNull()
+    expect(await dbFindChatGroupByUuid(Uuid.v4())).toBeNull()
   })
 
   it('refuses a second group under the same uuid', async () => {
@@ -703,7 +872,7 @@ describe('groups (P5)', () => {
       ['Chor am Montag', 'owner'],
       ['Gradido-Café Berlin', 'member'],
     ])
-    expect(await groupsOf({ communityUuid: HOME, gradidoId: uuidv4() })).toEqual([])
+    expect(await groupsOf({ communityUuid: HOME, gradidoId: Uuid.v4() })).toEqual([])
   })
 
   it('names who opened each group, for every member', async () => {
@@ -774,10 +943,10 @@ describe('dbCountChatConversationsOfKind', () => {
 
   const open = (kind: 'direct' | 'group', days: number) =>
     db.insert(chatConversationsTable).values({
-      conversationUuid: uuidv4(),
+      conversationUuid: Uuid.v4(),
       kind,
       // A pair key for a direct conversation, as directChatPairKey writes one; none for a group.
-      directPairKey: kind === 'direct' ? `${HOME}/${uuidv4()}|${HOME}/${uuidv4()}` : null,
+      directPairKey: kind === 'direct' ? `${HOME}/${Uuid.v4()}|${HOME}/${Uuid.v4()}` : null,
       homeCommunityUuid: kind === 'group' ? HOME : null,
       title: kind === 'group' ? `Gruppe ${days}` : null,
       createdByCommunityUuid: ANNA.communityUuid,
@@ -814,9 +983,9 @@ describe('dbCountChatConversationsOfKindByWeek', () => {
 
   const openAt = (kind: 'direct' | 'group', moment: string) =>
     db.insert(chatConversationsTable).values({
-      conversationUuid: uuidv4(),
+      conversationUuid: Uuid.v4(),
       kind,
-      directPairKey: kind === 'direct' ? `${HOME}/${uuidv4()}|${HOME}/${uuidv4()}` : null,
+      directPairKey: kind === 'direct' ? `${HOME}/${Uuid.v4()}|${HOME}/${Uuid.v4()}` : null,
       homeCommunityUuid: kind === 'group' ? HOME : null,
       title: kind === 'group' ? `Gruppe ${moment}` : null,
       createdByCommunityUuid: ANNA.communityUuid,

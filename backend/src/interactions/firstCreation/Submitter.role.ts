@@ -4,10 +4,9 @@ import {
   User as DbUser,
   dbCountUserTypedContributionsByUserId,
   dbUpdateUserFirstCreationStatus,
-  FirstCreationStatus,
 } from 'database'
 import { getLogger } from 'log4js'
-import { GradidoUnit, Result, VoidResult } from 'shared'
+import { FirstCreationStatus, GradidoUnit, Result, VoidResult } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import {
   buildFirstCreationMemo,

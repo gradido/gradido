@@ -1,6 +1,5 @@
 // AI-GENERATED — not an architecture reference
 
-import { randomBytes } from 'node:crypto'
 import {
   ApolloServerTestClient,
   cleanDB,
@@ -13,9 +12,9 @@ import { getLogger } from 'config-schema/test/testSetup'
 import { ApiClient, SENDER_AVATARS_MAX_PER_REQUEST } from 'core'
 import {
   AppDatabase,
+  createCommunity,
   creationFactory,
   DBInsertFailed,
-  Community as DbCommunity,
   Event as DbEvent,
   TransactionLink as DbTransactionLink,
   DbUser,
@@ -29,6 +28,7 @@ import {
 } from 'database'
 import { GraphQLError } from 'graphql'
 import { gql } from 'graphql-tag'
+import { Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { creations } from '@/seeds/creation/index'
@@ -536,8 +536,8 @@ describe('queryTransactionLink', () => {
  * one hands it on.
  */
 describe('queryTransactionLink, a link of another community', () => {
-  const PEER = '6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e'
-  const MAKER = '7c8d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f'
+  const PEER = Uuid.parse('6b7c8d9e-0f1a-4b2c-8d3e-4f5a6b7c8d9e')
+  const MAKER = Uuid.parse('7c8d9e0f-1a2b-4c3d-9e4f-5a6b7c8d9e0f')
   const CODE = 'b1f9c2d41b7e19981fa0d002'
   const foreignLink = gql`
     query ($code: String!, $codeCommunityUuid: String) {
@@ -582,17 +582,13 @@ describe('queryTransactionLink, a link of another community', () => {
   let askSpy: jest.SpyInstance
 
   beforeAll(async () => {
-    await DbCommunity.create({
-      foreign: true,
+    await createCommunity(true, {
       url: 'http://link-peer.invalid/api/',
-      publicEncryptionKey: randomBytes(32),
-      publicKey: randomBytes(32),
       communityUuid: PEER,
       authenticatedAt: new Date(),
       name: 'Link peer',
       description: 'where the link lives',
-      creationDate: new Date(),
-    }).save()
+    })
   })
   afterEach(() => askSpy?.mockRestore())
 
@@ -773,7 +769,7 @@ describe('queryTransactionLink, the face of the member who made the link', () =>
       )
       const logged = JSON.stringify(queryLinkLogger.error.mock.calls)
       expect(logged).not.toContain('Failed query')
-      expect(logged).not.toContain(bibi.gradidoId)
+      expect(logged).not.toContain(bibi.gradidoId.toString())
       // Once: the next request reads the face again.
       expect(await faceOf(greetingLink.code)).toBe(TEST_AVATAR_SMALL_BASE64)
     })

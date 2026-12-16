@@ -1,4 +1,3 @@
-import { transactionLinksDecayed } from 'core'
 import {
   DltTransactionTransfer,
   dbUpdateBalanceAndDate,
@@ -6,6 +5,7 @@ import {
   TransactionTypeId,
 } from 'database'
 import { CompareError, CompleteTransaction, TemporalGradidoUnit, VoidResult } from 'shared'
+import { transactionLinksDecayed } from '../../logic/transactionLink.logic'
 import { AbstractCompareConfirmedRole, DbUser, DltUser } from './AbstractCompareConfirmed.role'
 
 export class CompareConfirmedTransferRole extends AbstractCompareConfirmedRole {

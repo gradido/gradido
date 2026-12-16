@@ -1,6 +1,6 @@
 {
   "name": "shared",
-  "version": "3.1.7",
+  "version": "3.2.4",
   "description": "Gradido Shared Code, Low-Level Shared Code, without dependencies on other modules",
   "main": "./build/index.js",
   "types": "./src/index.ts",
@@ -9,7 +9,8 @@
       "types": "./src/index.ts",
       "import": "./build/index.js",
       "require": "./build/index.js"
-    }
+    },
+    "./browser": "./src/browser.ts"
   },
   "repository": "https://github.com/gradido/gradido/shared",
   "author": "Gradido Academy - https://www.gradido.net",
@@ -28,11 +29,12 @@
     "@types/geojson": "^7946.0.13",
     "@types/node": "^24.9.1",
     "@types/uuid": "^10.0.0",
-    "typescript": "~5.9.3",
-    "uuid": "^8.3.2"
+    "uuid": "^8.3.2",
+    "typescript": "~5.9.3"
   },
   "dependencies": {
     "config-schema": "*",
+    "elysia": "1.4.30",
     "esbuild": "^0.25.2",
     "http-message-sig": "0.3.0",
     "shared-native": "*",

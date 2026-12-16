@@ -1,3 +1,4 @@
+import { FirstCreationStatus, Uuid } from 'shared'
 import {
   BaseEntity,
   Column,
@@ -5,20 +6,17 @@ import {
   Entity,
   type Geometry,
   JoinColumn,
-  ManyToOne,
   OneToMany,
   OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm'
 import { AccountState } from '../enum/AccountState'
-import { FirstCreationStatus } from '../enum/FirstCreationStatus'
-import { type Community as CommunityType } from './Community'
 import { type Contribution as ContributionType } from './Contribution'
 import { type ContributionMessage as ContributionMessageType } from './ContributionMessage'
 import { type DltTransaction as DltTransactionType } from './DltTransaction'
 import { type TransactionLink as TransactionLinkType } from './TransactionLink'
 import { GeometryTransformer } from './transformer/GeometryTransformer'
-import { type UserAlias as UserAliasType } from './UserAlias'
+import { UuidTransformer } from './transformer/UuidTransformer'
 import { type UserContact as UserContactType } from './UserContact'
 import { type UserRole as UserRoleType } from './UserRole'
 
@@ -32,28 +30,21 @@ export class User extends BaseEntity {
 
   @Column({
     name: 'gradido_id',
-    type: 'char',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
-    collation: 'utf8mb4_unicode_ci',
   })
-  gradidoID: string
+  gradidoID: Uuid
 
   @Column({
     name: 'community_uuid',
-    type: 'char',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
-    collation: 'utf8mb4_unicode_ci',
   })
-  communityUuid: string
-
-  @ManyToOne(
-    () => require('./Community').Community,
-    (community: CommunityType) => community.users,
-  )
-  @JoinColumn({ name: 'community_uuid', referencedColumnName: 'communityUuid' })
-  community: CommunityType | null
+  communityUuid: Uuid
 
   // Mandatory since migration 0164, for the cached copies of members of other communities
   // (`foreign = 1`) as well: they are filed with the alias that community sent, or not at all.
@@ -150,20 +141,17 @@ export class User extends BaseEntity {
   )
   userRole: UserRoleType | null
 
-  @Column({ name: 'referrer_id', type: 'bigint', unsigned: true, nullable: true, default: null })
+  @Column({ name: 'referrer_id', type: 'int', unsigned: true, nullable: true, default: null })
   referrerId?: number | null
 
   @Column({
     name: 'contribution_link_id',
-    type: 'bigint',
+    type: 'int',
     unsigned: true,
     nullable: true,
     default: null,
   })
   contributionLinkId?: number | null
-
-  @Column({ name: 'publisher_id', type: 'bigint', unsigned: true, default: 0 })
-  publisherId: number
 
   @Column({ name: 'gms_allowed', type: 'bool', default: false })
   gmsAllowed: boolean
@@ -310,10 +298,4 @@ export class User extends BaseEntity {
   )
   @JoinColumn({ name: 'id', referencedColumnName: 'userId' })
   transactionLink?: TransactionLinkType | null
-
-  @OneToMany(
-    () => require('./UserAlias').UserAlias,
-    (userAlias: UserAliasType) => userAlias.user,
-  )
-  aliases?: UserAliasType[]
 }

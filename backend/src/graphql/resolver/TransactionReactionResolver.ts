@@ -16,7 +16,7 @@ import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { chatReactionEmojiSchema } from '@/data/ChatReaction.schema'
 import { TRANSACTION_REACTIONS_MAX_PER_REQUEST } from '@/data/TransactionReaction.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { notifyGiverOfReaction } from './util/transactionReactionMail'
 
@@ -125,7 +125,7 @@ export class TransactionReactionResolver {
     if (count > TRANSACTION_REACTIONS_MAX_PER_REQUEST) {
       throw new LogError('Too many transaction reactions set at once', count)
     }
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const reaction = emoji ?? null
     if (reaction !== null && !v.safeParse(chatReactionEmojiSchema, reaction).success) {
       throw new LogError('TRANSACTION_REACTION_NOT_SET: UNKNOWN_EMOJI', transactionId)

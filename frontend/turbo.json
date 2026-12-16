@@ -11,13 +11,15 @@
     "lint:fix": {
       "dependsOn": ["stylelint:fix", "locales:fix"]
     },
-    "compile-scss": {},
+    "compile-scss": {
+      "outputs": ["src/assets/css/**"]
+    },
     "watch-scss": {
       "cache": false,
       "persistent": true
     },
     "build": {
-      "dependsOn": ["compile-scss", "^build"],
+      "dependsOn": ["compile-scss", "config-schema#build", "transit"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
       "env": [
         "NODE_ENV",
@@ -29,12 +31,16 @@
         "MAP_*",
         "META_*",
         "*_ACTIVE",
-        "AUTO_POLL_INTERVAL"
+        "AUTO_POLL_INTERVAL*"
       ],
       "outputs": ["build/**"],
       "cache": true
     },
+    "dev": {
+      "dependsOn": ["config-schema#build"]
+    },
     "test": {
+      "dependsOn": ["config-schema#build", "transit"],
       "env": [
         "NODE_ENV",
         "BUILD_COMMIT",
@@ -45,7 +51,7 @@
         "MAP_*",
         "META_*",
         "*_ACTIVE",
-        "AUTO_POLL_INTERVAL"
+        "AUTO_POLL_INTERVAL*"
       ]
     }
   }

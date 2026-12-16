@@ -24,27 +24,28 @@ import {
   ContactOrigin,
   Email,
   emailSchema,
+  FirstCreationStatus,
   GradidoUnit,
   PasswordEncryptionType,
   Result,
   UserIdentifier,
   UserPublicInfo,
-  Uuidv4,
+  Uuid,
   uuidv4Schema,
   VoidResult,
 } from 'shared'
 
 import * as v from 'valibot'
-import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
-import { DbLoginUser, DbUser } from '../data'
+import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
+import { DbFullUser, DbLoginUser, DbUser } from '../data'
 import { AccountState, EventType } from '../enum'
-import { FirstCreationStatus } from '../enum/FirstCreationStatus'
 import {
   DBDuplicateEntryError,
   DBInsertFailed,
   DBNotFoundError,
   isDuplicateEntry,
 } from '../errorTypes'
+import { MemberRole } from '../repositories'
 import {
   eventsTable,
   transactionsTable,
@@ -242,37 +243,15 @@ export async function dbInsertUser(
     if (isDuplicateEntry(error)) {
       return {
         success: false,
-        error: new DBDuplicateEntryError('users', 'gradido_id,community_uuid', user.gradidoId),
+        error: new DBDuplicateEntryError(
+          'users',
+          'gradido_id,community_uuid',
+          user.gradidoId.toString(),
+        ),
       }
     }
     throw error
   }
-}
-
-/**
- * The id of the `users` row carrying this pair, or null when there is none.
- *
- * For narrowing a booking list to one counterparty (queries/transactions.ts): the pair is
- * what the contact window carries, and `uuid_key` makes it unique in `users` (migration
- * 0073), so this is one row or none -- never a list to unite. No `foreign` condition: the
- * federation stores members of other communities as rows too, and the contact list joins
- * `linked_user_id` without asking. No `deletedAt` condition either: a booking keeps naming
- * a member whose account is gone, so their bookings stay filterable.
- *
- * The exact pair and nothing else. This used to take the home community's uuid as well and
- * let a local row WITHOUT a uuid count for it -- the state migration 0129 could leave
- * behind. Migration 0134 made `users.community_uuid` NOT NULL, so that row cannot exist.
- */
-export async function dbFindUserIdByUuids(
-  communityUuid: string,
-  gradidoID: string,
-): Promise<number | null> {
-  const rows = await drizzleDb()
-    .select({ id: usersTable.id })
-    .from(usersTable)
-    .where(and(eq(usersTable.communityUuid, communityUuid), eq(usersTable.gradidoId, gradidoID)))
-    .limit(1)
-  return rows[0]?.id ?? null
 }
 
 /*
@@ -281,8 +260,8 @@ export async function dbFindUserIdByUuids(
  * With communityIdentifier on collision, it will retry with community identifier, without it will return DBDuplicateEntryError
  */
 export async function dbFindUserByGradidoId(
-  gradidoId: Uuidv4,
-  communityUuid?: Uuidv4,
+  gradidoId: Uuid,
+  communityUuid?: Uuid,
   withDeleted = false,
 ): Promise<Result<UserSelect, DBNotFoundError | DBDuplicateEntryError>> {
   let rows = await drizzleDb()
@@ -295,7 +274,7 @@ export async function dbFindUserByGradidoId(
       ),
     )
   if (rows.length === 1) {
-    if (communityUuid && rows[0].communityUuid !== communityUuid) {
+    if (communityUuid && !rows[0].communityUuid.equals(communityUuid)) {
       return {
         success: false,
         error: new DBNotFoundError(
@@ -326,13 +305,87 @@ export async function dbFindUserByGradidoId(
       return { success: false, error: new DBNotFoundError('users', `gradido_id = ${gradidoId}`) }
     }
   }
-  return { success: false, error: new DBDuplicateEntryError('users', 'gradido_id', gradidoId) }
+  return {
+    success: false,
+    error: new DBDuplicateEntryError('users', 'gradido_id', gradidoId.toString()),
+  }
+}
+
+/**
+ * The signed-in member of a session token and their role row, in one statement and nothing
+ * more: what a route needs that checks a right without the whole user (backend
+ * server/balance.ts). A home member not deleted, like isAuthorized loads; null for anybody else.
+ */
+export async function dbFindUserRoleByGradidoId(
+  gradidoId: Uuid,
+  tx?: DrizzleTransaction,
+): Promise<MemberRole | null> {
+  const [row] = await prepared((tx) => {
+    const gradidoId = sql.placeholder('gradidoId')
+    return tx
+      .select({
+        id: usersTable.id,
+        role: userRolesTable.role,
+        supportDuty: userRolesTable.supportDuty,
+      })
+      .from(usersTable)
+      .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+      .where(
+        and(
+          eq(usersTable.gradidoId, gradidoId),
+          eq(usersTable.foreign, false),
+          isNull(usersTable.deletedAt),
+        ),
+      )
+      .limit(1)
+  }, tx).execute({ gradidoId })
+  if (row) {
+    return { id: row.id, role: row.role, supportDuty: row.supportDuty ?? false }
+  }
+  return null
+}
+
+/**
+ * The signed-in member's full profile: the row with the address in force and the role row (null
+ * without one), in one statement. A home member not deleted; null for anybody else, a foreign
+ * member included -- nobody signs in as a cached copy of another community's member. Read through
+ * `UserRepository.findFullUserByGradidoId`, whose native twin answers the same.
+ */
+export async function dbFindFullUserByGradidoId(
+  gradidoId: Uuid,
+  tx?: DrizzleTransaction,
+): Promise<DbFullUser | null> {
+  const [row] = await prepared((tx) => {
+    const gradidoId = sql.placeholder('gradidoId')
+    return (
+      tx
+        .select({
+          ...getColumns(usersTable),
+          emailContact: userContactsTable,
+          role: userRolesTable,
+        })
+        .from(usersTable)
+        .innerJoin(userContactsTable, eq(usersTable.emailId, userContactsTable.id))
+        // 0..1 by shape: user_roles.user_id is UNIQUE (migration 0135).
+        .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+        .where(
+          and(
+            eq(usersTable.gradidoId, gradidoId),
+            eq(usersTable.foreign, false),
+            isNull(usersTable.deletedAt),
+            isNull(userContactsTable.deletedAt),
+          ),
+        )
+        .limit(1)
+    )
+  }, tx).execute({ gradidoId })
+  return row ?? null
 }
 
 // if searched by alias, there is a high probability for collision with other communities, so we need also the community uuid here
 export async function dbFindUserByAlias(
   alias: Alias,
-  communityUuid: Uuidv4,
+  communityUuid: Uuid,
   withDeleted = false,
 ): Promise<UserSelect | null> {
   const rows = await drizzleDb()
@@ -354,22 +407,25 @@ export async function dbFindUserByAlias(
 // answers such a member "Not Found", before anything is written.
 export async function dbFindUserByIdentifier(
   userIdentifier: UserIdentifier,
-  communityUuid: Uuidv4,
+  communityUuid: Uuid,
   withDeleted = false,
 ): Promise<UserSelect | null> {
   // fast path on gradido id, I assume that nearly no collision will occur, even with ignoring community identifier
-  if (v.safeParse(uuidv4Schema, userIdentifier).success) {
-    const findUserResult = await dbFindUserByGradidoId(userIdentifier, communityUuid, withDeleted)
+  const gradidoId = v.safeParse(uuidv4Schema, userIdentifier)
+  if (gradidoId.success) {
+    const findUserResult = await dbFindUserByGradidoId(gradidoId.output, communityUuid, withDeleted)
     return findUserResult.success ? findUserResult.value : null
-    // emails are unique and currently only stored for our own users, so we don't need to check the community identifier here either
-  } else if (v.safeParse(emailSchema, userIdentifier).success) {
-    return dbFindUserByEmail(userIdentifier, withDeleted)
+  }
+  // emails are unique and currently only stored for our own users, so we don't need to check the community identifier here either
+  const email = v.safeParse(emailSchema, userIdentifier)
+  if (email.success) {
+    return dbFindUserByEmail(email.output, withDeleted)
   } else {
     return dbFindUserByAlias(v.parse(aliasSchema, userIdentifier), communityUuid, withDeleted)
   }
 }
 
-export async function dbIsHomeCommunityUserExistByUuid(gradidoId: Uuidv4): Promise<boolean> {
+export async function dbIsHomeCommunityUserExistByUuid(gradidoId: Uuid): Promise<boolean> {
   const rows = await drizzleDb()
     .select({ id: usersTable.id })
     .from(usersTable)
@@ -462,8 +518,8 @@ export async function dbHasGuestRegisteredByLink(
 /**
  * The `users` rows carrying these pairs -- id, the pair as the row spells it, alias and
  * deletion mark -- for a list of people known by their pair alone (the chat's conversation
- * members). Deleted members included, and members of other communities the federation
- * stored, for the reasons `dbFindUserIdByUuids` gives; a pair without a row is simply not in
+ * members). Deleted members included (a booking keeps naming a member whose account is
+ * gone), and members of other communities the federation stored; a pair without a row is simply not in
  * the answer. At most one row per pair: `uuid_key` (migration 0073).
  *
  * ⛔ The pairs go in as PARAMETERS, and that is the reason this is a query of its own rather
@@ -474,12 +530,12 @@ export async function dbHasGuestRegisteredByLink(
  * way `users` compares, case-insensitively either way, and `uuid_key` stays usable.
  */
 export async function dbSelectUsersByUuids(
-  pairs: { communityUuid: string; gradidoId: string }[],
+  pairs: { communityUuid: Uuid; gradidoId: Uuid }[],
 ): Promise<
   {
     id: number
-    communityUuid: string
-    gradidoId: string
+    communityUuid: Uuid
+    gradidoId: Uuid
     alias: string | null
     deletedAt: Date | null
   }[]
@@ -527,7 +583,7 @@ export async function dbUpsertForeignUser(
   member: UserPublicInfo,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
 ): Promise<Result<number, DBInsertFailed<Partial<UserSelect>> | DBDuplicateEntryError>> {
-  if (member.communityUuid === (await getHomeCommunityDrizzle()).communityUuid) {
+  if (member.communityUuid.equals((await getHomeCommunityDrizzle()).communityUuid)) {
     throw new Error('Try to feed a home community user to a foreign user function')
   }
   const row = {
@@ -687,7 +743,7 @@ export async function aliasExists(
 }
 
 export async function dbLocalUserGradidoIdExist(
-  gradidoId: string,
+  gradidoId: Uuid,
   tx?: DrizzleTransaction | MySql2Database,
 ): Promise<boolean> {
   if (!tx) {
@@ -740,8 +796,11 @@ export async function findUserNamesByIds(userIds: number[]): Promise<Map<number,
  * once per matching row.
  *
  * `%` and `_` in the word act as wildcards.
+ *
+ * A condition on a row of `users`: the admin's member search asks it of every member, the
+ * support's list of the member of each request (supportTickets.ts) -- one search, found alike.
  */
-const memberHasWord = (word: string) => {
+export const memberHasWord = (word: string) => {
   const pattern = `%${word}%`
   return or(
     like(usersTable.firstName, pattern),
@@ -814,7 +873,7 @@ export async function dbFindGmsAllowedLocalUserIds(): Promise<{ id: number }[]> 
  *
  * Ordered by id, so the blocks the caller cuts are the same from one run to the next.
  */
-export async function dbSelectForeignMemberGradidoIds(communityUuid: string): Promise<string[]> {
+export async function dbSelectForeignMemberGradidoIds(communityUuid: Uuid): Promise<Uuid[]> {
   const rows = await drizzleDb()
     .select({ gradidoId: usersTable.gradidoId })
     .from(usersTable)
@@ -1126,7 +1185,7 @@ export async function dbFindLatestArrival(referrerId: number): Promise<ReferralA
 export type ReferralArrival = {
   /** This community's own row id -- what the avatar's date is looked up by. */
   userId: number
-  gradidoId: string
+  gradidoId: Uuid
   alias: string
   /**
    * ⛔ The REAL names, and they exist here for exactly one purpose: the backend hashes
@@ -1156,8 +1215,8 @@ export type ReferralArrival = {
  */
 export type ReferralContact = {
   linkedUserId: number
-  communityUuid: string
-  gradidoId: string
+  communityUuid: Uuid
+  gradidoId: Uuid
   alias: string | null
   deletedAt: null
   firstAt: Date
@@ -1220,17 +1279,16 @@ export type ReferralContact = {
  * ⚠️ A row naming itself as its own referrer is refused by `reachableOnTrace`, which means
  * the overview tile refuses it too -- see there.
  *
- * `onlyMemberId` narrows both looks to ONE member, for the caller that asks about one
- * person rather than a page (the contact window over a booking row). It is not an
- * optimisation bolted on: every row here carries a `users` id, and `isContactCounterparty`
- * matches such a row by that id alone, so asking the database for that member returns
- * exactly what the in-memory filter would have left -- while turning a scan of the trace
- * into a primary-key lookup. Without it an account that has brought thousands of people
+ * `onlyMember` narrows both looks to ONE member, by their pair, for the caller that asks
+ * about one person rather than a page (the contact window over a booking row). It is not an
+ * optimisation bolted on: `isContactCounterparty` matches by the same pair, so asking the
+ * database for that member returns exactly what the in-memory filter would have left --
+ * while turning a scan of the trace into a lookup on `uuid_key`. Without it an account that has brought thousands of people
  * here pulled all of them over the wire to answer about one.
  */
 export async function dbSelectReferralContactsByUserId(
   userId: number,
-  onlyMemberId?: number,
+  onlyMember?: { gradidoId: Uuid; communityUuid: Uuid },
 ): Promise<ReferralContact[]> {
   const db = drizzleDb()
   const referrer = aliasedTable(usersTable, 'referrer')
@@ -1251,7 +1309,11 @@ export async function dbSelectReferralContactsByUserId(
         eq(usersTable.id, userId),
         isNull(usersTable.deletedAt),
         reachableOnTrace(referrer, userId),
-        onlyMemberId === undefined ? undefined : eq(referrer.id, onlyMemberId),
+        onlyMember &&
+          and(
+            eq(referrer.gradidoId, onlyMember.gradidoId),
+            eq(referrer.communityUuid, onlyMember.communityUuid),
+          ),
       ),
     )
     .limit(1)
@@ -1270,7 +1332,11 @@ export async function dbSelectReferralContactsByUserId(
       and(
         eq(usersTable.referrerId, userId),
         confirmedArrival(usersTable, userContactsTable, userId),
-        onlyMemberId === undefined ? undefined : eq(usersTable.id, onlyMemberId),
+        onlyMember &&
+          and(
+            eq(usersTable.gradidoId, onlyMember.gradidoId),
+            eq(usersTable.communityUuid, onlyMember.communityUuid),
+          ),
       ),
     )
 
@@ -1280,8 +1346,8 @@ export async function dbSelectReferralContactsByUserId(
   const asContact = (
     row: {
       linkedUserId: number
-      communityUuid: string
-      gradidoId: string
+      communityUuid: Uuid
+      gradidoId: Uuid
       alias: string | null
       at: Date
     },

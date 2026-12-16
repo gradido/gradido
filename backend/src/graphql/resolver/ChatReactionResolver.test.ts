@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
@@ -18,7 +19,7 @@ import {
 } from 'database'
 import { and, eq } from 'drizzle-orm'
 import { GraphQLError } from 'graphql'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactory } from '@/seeds/factory/user'
 import {
@@ -79,11 +80,11 @@ const SEEDLING = '🌱'
 // With the selector for its coloured drawing: two code points, sent and read back whole.
 const HEART = '❤️'
 
-type ChatRef = { communityUuid: string; gradidoID: string }
+type ChatRef = { communityUuid: Uuid; gradidoID: Uuid }
 type Reaction = { emoji: string; count: number; mine: boolean }
 type Reacted = {
   id: number
-  messageUuid: string
+  messageUuid: Uuid
   mine: boolean
   body: string
   reactedAt: string | null
@@ -113,15 +114,18 @@ const said = async (to: ChatRef, body: string) => {
     variables: { ref: to, body, notify: 'NONE' },
   })
   expect(res.errors).toBeUndefined()
-  return res.data.sendChatMessage as { id: number; messageUuid: string }
+  return res.data.sendChatMessage as { id: number; messageUuid: Uuid }
 }
 
 /** Reacts to a message, or takes the reaction back (`null`), as whoever is logged in. */
-const react = (messageUuid: string, emoji: string | null): Promise<any> =>
-  mutate({ mutation: setChatMessageReaction, variables: { messageUuid, emoji } })
+const react = (messageUuid: Uuid | string, emoji: string | null): Promise<any> =>
+  mutate({
+    mutation: setChatMessageReaction,
+    variables: { messageUuid: messageUuid.toString(), emoji },
+  })
 
 /** The same, where it must go through: the caller's copy as it stands then. */
-const reacted = async (messageUuid: string, emoji: string | null): Promise<Reacted> => {
+const reacted = async (messageUuid: Uuid, emoji: string | null): Promise<Reacted> => {
   const res = await react(messageUuid, emoji)
   expect(res.errors).toBeUndefined()
   return res.data.setChatMessageReaction
@@ -151,16 +155,16 @@ const threadWith = async (member: User): Promise<[string, Reaction[]][]> => {
 const drizzle = () => AppDatabase.getInstance().getDrizzleDataSource()
 
 /** The row of a message, as this server has it filed. */
-const rowOf = async (messageUuid: string) => {
+const rowOf = async (messageUuid: Uuid | string) => {
   const [row] = await drizzle()
     .select()
     .from(chatMessagesTable)
-    .where(eq(chatMessagesTable.messageUuid, messageUuid))
+    .where(eq(chatMessagesTable.messageUuid, Uuid.parse(messageUuid.toString())))
   return row
 }
 
 /** The reactions filed for a message: who, and with what, in the order they reacted. */
-const filedFor = async (messageId: number): Promise<[string, string][]> =>
+const filedFor = async (messageId: number): Promise<[Uuid, string][]> =>
   (
     await drizzle()
       .select()
@@ -190,7 +194,7 @@ describe('setChatMessageReaction without a login', () => {
   beforeAll(() => resetToken())
 
   it('answers 401', async () => {
-    expect((await react(uuidv4(), THUMB)).errors).toEqual([new GraphQLError('401 Unauthorized')])
+    expect((await react(Uuid.v4(), THUMB)).errors).toEqual([new GraphQLError('401 Unauthorized')])
   })
 })
 
@@ -199,8 +203,8 @@ describe('setChatMessageReaction without a login', () => {
  * them; then bibi reacts to bob's message.
  */
 describe('a reaction to a message of a conversation of two', () => {
-  let bibis: { id: number; messageUuid: string }
-  let bobs: { id: number; messageUuid: string }
+  let bibis: { id: number; messageUuid: Uuid }
+  let bobs: { id: number; messageUuid: Uuid }
   let bobStood: Beat
   let peterStood: Beat
   let first: Reacted
@@ -415,7 +419,7 @@ describe('a reaction to a message of a conversation of two', () => {
   })
 
   describe('what is refused, with nothing written', () => {
-    let filedBefore: [string, string][]
+    let filedBefore: [Uuid, string][]
     let stampBefore: Date | null
 
     beforeAll(async () => {
@@ -440,7 +444,7 @@ describe('a reaction to a message of a conversation of two', () => {
 
     it('a message nobody has filed: UNKNOWN_MESSAGE', async () => {
       await loginAs('bibi@bloxberg.de')
-      expect((await react(uuidv4(), THUMB)).errors).toEqual([
+      expect((await react(Uuid.v4(), THUMB)).errors).toEqual([
         new GraphQLError('CHAT_REACTION_NOT_SET: UNKNOWN_MESSAGE'),
       ])
     })
@@ -470,7 +474,7 @@ describe('a reaction to a message of a conversation of two', () => {
 
   // Their server holds a copy of the message, and a reaction has no way there yet.
   describe('in a conversation with a member of another community', () => {
-    const ELSEWHERE = '22222222-2222-4222-8222-222222222222'
+    const ELSEWHERE = Uuid.parse('22222222-2222-4222-8222-222222222222')
     let conversationId: number
 
     beforeAll(async () => {
@@ -515,13 +519,13 @@ describe('a reaction to a message of a conversation of two', () => {
       await drizzle()
         .update(chatMessagesTable)
         .set({ deletedAt: new Date() })
-        .where(eq(chatMessagesTable.messageUuid, bibis.messageUuid))
+        .where(eq(chatMessagesTable.messageUuid, Uuid.parse(bibis.messageUuid.toString())))
     })
     afterAll(async () => {
       await drizzle()
         .update(chatMessagesTable)
         .set({ deletedAt: null })
-        .where(eq(chatMessagesTable.messageUuid, bibis.messageUuid))
+        .where(eq(chatMessagesTable.messageUuid, Uuid.parse(bibis.messageUuid.toString())))
     })
 
     it('is refused: UNKNOWN_MESSAGE', async () => {
@@ -537,8 +541,8 @@ describe('a reaction to a message of a conversation of two', () => {
  * A group of bibi's with bob and peter; garrick is not in it. Two of them react to one message.
  */
 describe('reactions in a group', () => {
-  let groupUuid: string
-  let message: { id: number; messageUuid: string }
+  let groupUuid: Uuid
+  let message: { id: number; messageUuid: Uuid }
   let peterStood: Beat
 
   beforeAll(async () => {
@@ -608,7 +612,7 @@ describe('reactions in a group', () => {
 
 // Behind SEND_CHAT_MESSAGE: an account that may not write may not react either.
 describe('an unconfirmed account past its grace period', () => {
-  let bibis: { id: number; messageUuid: string }
+  let bibis: { id: number; messageUuid: Uuid }
 
   beforeAll(async () => {
     await loginAs('bibi@bloxberg.de')

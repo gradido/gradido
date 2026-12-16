@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { MatchingEntrySelect } from 'database'
+import { Uuid } from 'shared'
 import { Field, ObjectType } from 'type-graphql'
 
 @ObjectType()
@@ -14,10 +15,11 @@ export class MatchingEntry {
     this.createdAt = dbMatchingEntry.createdAt
     this.updatedAt = dbMatchingEntry.updatedAt
     this.keyed = Boolean(dbMatchingEntry.keyedAt)
+    this.exactSentence = dbMatchingEntry.exactSentence === true
   }
 
   @Field(() => String)
-  uuid: string
+  uuid: Uuid
 
   @Field(() => String)
   matchingType: string
@@ -48,4 +50,14 @@ export class MatchingEntry {
    */
   @Field(() => Boolean)
   keyed: boolean
+
+  /**
+   * The "genau" of the entry (KA-020): it finds only the members with the same sentence, and the
+   * map asks the GMS for them (`sentence-matches`). Set by a project link, or by the member's tick
+   * at the map (setMatchingEntryExactSentence); it falls when the member changes the sentence or
+   * the kind. False also where it was never decided -- the column tells the two apart, for the
+   * link, which sets it only where nobody decided.
+   */
+  @Field(() => Boolean)
+  exactSentence: boolean
 }

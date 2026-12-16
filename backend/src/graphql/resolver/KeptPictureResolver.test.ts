@@ -11,7 +11,7 @@ import { getLogger } from 'config-schema/test/testSetup'
 import { AppDatabase, dbUpsertUserKeptPicture, User } from 'database'
 import { GraphQLError } from 'graphql'
 import { gql } from 'graphql-tag'
-import { KEPT_PICTURES_MAX_PER_MEMBER } from 'shared'
+import { KEPT_PICTURES_MAX_PER_MEMBER, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { KEPT_PICTURES_MAX_PER_REQUEST } from '@/data/KeptPictures.logic'
 import { userFactory } from '@/seeds/factory/user'
@@ -158,7 +158,12 @@ describe('KeptPictureResolver', () => {
     it('finds the same picture where the wallet sends the person without a community, or in capitals', async () => {
       const res: any = await query({
         query: keptPictureFull,
-        variables: { ref: { communityUuid: null, gradidoID: bob.gradidoID.toUpperCase() } },
+        variables: {
+          ref: {
+            communityUuid: null,
+            gradidoID: Uuid.parse(bob.gradidoID.toString().toUpperCase()),
+          },
+        },
       })
       expect(res.data.keptPictureFull).toBe(TEST_AVATAR_FULL_BASE64)
     })
@@ -238,8 +243,8 @@ describe('KeptPictureResolver', () => {
       for (let i = 0; i < KEPT_PICTURES_MAX_PER_MEMBER - 1; i++) {
         await dbUpsertUserKeptPicture({
           userId: bibi.id,
-          subjectCommunityUuid: bob.communityUuid.toLowerCase(),
-          subjectGradidoId: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+          subjectCommunityUuid: bob.communityUuid,
+          subjectGradidoId: Uuid.parse(`00000000-0000-4000-8000-${String(i).padStart(12, '0')}`),
           pictureSmall: Buffer.from('small'),
           pictureFull: Buffer.from('full'),
           mimeType: 'image/jpeg',

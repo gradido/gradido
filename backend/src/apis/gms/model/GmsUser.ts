@@ -9,7 +9,7 @@ import { Point2Location } from '@/graphql/resolver/util/Location2Point'
 
 export class GmsUser {
   constructor(user: dbUser) {
-    this.uuid = user.gradidoID
+    this.uuid = user.gradidoID.toString()
     // this.communityUuid = user.communityUuid
     this.language = user.language
     // Everything a member writes about themselves only goes over there while they take
@@ -42,7 +42,7 @@ export class GmsUser {
       (user.gmsPublishLocation as GmsPublishLocationType) ===
       GmsPublishLocationType.GMS_LOCATION_TYPE_EXACT
         ? location
-        : approximatePoint(location, user.gradidoID, CONFIG.JWT_SECRET)
+        : approximatePoint(location, user.gradidoID.toString(), CONFIG.JWT_SECRET)
     this.location = [sent.longitude, sent.latitude]
     // use string for http transfer to make sure the correct value reachs the target
     this.type = GmsPublishLocationType[user.gmsPublishLocation]
@@ -52,8 +52,8 @@ export class GmsUser {
   uuid: string
   communityUuid: string
   email: string | undefined
-  countryCode: string | undefined
-  mobile: string | undefined
+  countryCode: string | null | undefined
+  mobile: string | null | undefined
   status: number
   createdAt: Date
   updatedAt: Date
@@ -74,7 +74,7 @@ export class GmsUser {
     }
   }
 
-  private getGmsCountryCode(user: dbUser): string | undefined {
+  private getGmsCountryCode(user: dbUser): string | null | undefined {
     if (
       user.gmsAllowed &&
       ((user.emailContact?.gmsPublishPhone as GmsPublishPhoneType) ===
@@ -86,7 +86,7 @@ export class GmsUser {
     }
   }
 
-  private getGmsPhone(user: dbUser): string | undefined {
+  private getGmsPhone(user: dbUser): string | null | undefined {
     if (
       user.gmsAllowed &&
       (user.emailContact?.gmsPublishPhone as GmsPublishPhoneType) ===

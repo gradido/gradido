@@ -1,4 +1,6 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
+
 jest.mock('database', () => ({
   ...jest.requireActual('database'),
   dbCountUnconfirmedVouchedAccounts: jest.fn(),
@@ -52,8 +54,6 @@ import {
 } from 'core'
 import {
   AccountState,
-  ALIAS_ORIGIN_ASSIGNED,
-  ALIAS_ORIGIN_CHOSEN,
   CommunitiesSelect,
   DBDuplicateEntryError,
   DBInsertFailed,
@@ -111,7 +111,7 @@ const logger = getLogger('test.registerUser.role')
 // Jest 27's types have no `jest.mocked`; this is the same, typed after the mocked function.
 const mocked = <T extends (...args: never[]) => unknown>(fn: T) => fn as jest.MockedFunction<T>
 
-const COMMUNITY_UUID = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
+const COMMUNITY_UUID = Uuid.parse('a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d')
 const USER_ID = 17
 const CONTACT_ID = 23
 const ALIAS_ID = 31
@@ -126,7 +126,7 @@ const input = (extra: Record<string, unknown> = {}): CreateUser =>
     ...extra,
   })
 
-const storedUser = { id: USER_ID, gradidoId: 'stored-gradido-id' } as DbUser
+const storedUser = { id: USER_ID, gradidoId: Uuid.v4() } as DbUser
 const duplicateAlias = (alias: string) => ({
   success: false as const,
   error: new DBDuplicateEntryError('user_aliases', 'alias', alias),
@@ -291,7 +291,7 @@ describe('RegisterUserRole', () => {
       expect(namesAskedAbout()).toEqual([expect.arrayContaining(['BerndH', 'BerndHue'])])
       expect(insertedUserAlias()).toBe('BerndH')
       expect(dbInsertUserAlias).toHaveBeenCalledWith(
-        { alias: 'BerndH', userId: USER_ID, origin: ALIAS_ORIGIN_ASSIGNED },
+        { alias: 'BerndH', userId: USER_ID, origin: 'assigned' },
         tx,
       )
     })
@@ -303,7 +303,7 @@ describe('RegisterUserRole', () => {
 
       expect(insertedUserAlias()).toBe('BerndHue')
       expect(dbInsertUserAlias).toHaveBeenCalledWith(
-        { alias: 'BerndHue', userId: USER_ID, origin: ALIAS_ORIGIN_ASSIGNED },
+        { alias: 'BerndHue', userId: USER_ID, origin: 'assigned' },
         tx,
       )
     })
@@ -328,7 +328,7 @@ describe('RegisterUserRole', () => {
       expect(namesAskedAbout()[0][0]).toBe('bernd-the-gardener')
       expect(insertedUserAlias()).toBe('bernd-the-gardener')
       expect(dbInsertUserAlias).toHaveBeenCalledWith(
-        { alias: 'bernd-the-gardener', userId: USER_ID, origin: ALIAS_ORIGIN_CHOSEN },
+        { alias: 'bernd-the-gardener', userId: USER_ID, origin: 'chosen' },
         tx,
       )
     })
@@ -341,7 +341,7 @@ describe('RegisterUserRole', () => {
 
       expect(insertedUserAlias()).toBe('BerndH')
       expect(dbInsertUserAlias).toHaveBeenCalledWith(
-        { alias: 'BerndH', userId: USER_ID, origin: ALIAS_ORIGIN_ASSIGNED },
+        { alias: 'BerndH', userId: USER_ID, origin: 'assigned' },
         tx,
       )
     })
@@ -363,7 +363,7 @@ describe('RegisterUserRole', () => {
       expect(mocked(dbInsertUserAlias).mock.calls[0][0].alias).toBe('BerndH')
       expect(mocked(dbFindUserAliasesExisting).mock.calls[1][1]).toBeUndefined()
       expect(dbInsertUserAlias).toHaveBeenLastCalledWith(
-        { alias: 'BerndHue', userId: USER_ID, origin: ALIAS_ORIGIN_ASSIGNED },
+        { alias: 'BerndHue', userId: USER_ID, origin: 'assigned' },
         tx,
       )
       expect(dbUserUpdateField).toHaveBeenCalledWith(USER_ID, 'alias', 'BerndHue', tx)
@@ -376,11 +376,11 @@ describe('RegisterUserRole', () => {
 
       await new RegisterUserRole(input()).run(logger)
 
-      const row = mocked(dbInsertUser).mock.calls[0][0] as { alias: string; gradidoId: string }
-      expect(row.alias).toBe(row.gradidoId.slice(0, 18).toLowerCase())
+      const row = mocked(dbInsertUser).mock.calls[0][0] as { alias: string; gradidoId: Uuid }
+      expect(row.alias).toBe(row.gradidoId.toString().slice(0, 18))
       expect(row.alias).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}$/)
       expect(dbInsertUserAlias).toHaveBeenCalledWith(
-        { alias: row.alias, userId: USER_ID, origin: ALIAS_ORIGIN_ASSIGNED },
+        { alias: row.alias, userId: USER_ID, origin: 'assigned' },
         tx,
       )
     })
@@ -781,16 +781,16 @@ describe('RegisterUserFromTransactionLinkRole', () => {
 
   // The link is another community's: nothing of it is here to refer or record.
   it('looks a link of another community not up here, and names its community in the mail', async () => {
-    const LINK_COMMUNITY = 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e'
+    const LINK_COMMUNITY = Uuid.parse('b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e')
 
     await new RegisterUserFromTransactionLinkRole(
-      input({ redeemCode: 'abc123', redeemCodeCommunityUuid: LINK_COMMUNITY }),
+      input({ redeemCode: 'abc123', redeemCodeCommunityUuid: LINK_COMMUNITY.toString() }),
     ).run(logger)
 
     expect(dbFindTransactionLinkByCode).not.toHaveBeenCalled()
     expect(sendAccountActivationEmail).toHaveBeenCalledWith(
       expect.objectContaining({
-        activationLink: `${CONFIG.EMAIL_LINK_VERIFICATION}${storedVerificationCode()}/abc123/${LINK_COMMUNITY}`,
+        activationLink: `${CONFIG.EMAIL_LINK_VERIFICATION}${storedVerificationCode()}/abc123?codeCommunityUuid=${LINK_COMMUNITY}`,
       }),
     )
   })
@@ -825,7 +825,7 @@ describe('RegisterUserForProjectRole', () => {
         logoUrl: 'https://logo',
       }),
     )
-    expect(syncHumhub).toHaveBeenCalledWith(null, storedUser, storedUser.gradidoId, 42)
+    expect(syncHumhub).toHaveBeenCalledWith(null, storedUser, storedUser.gradidoId.toString(), 42)
   })
 
   it('notes the entry of an event link with the account', async () => {
@@ -1154,16 +1154,17 @@ describe('RegisterUserFromVouchingLinkRole', () => {
         success: false,
         error: new DBDuplicateEntryError('users', 'gradido_id,community_uuid', 'taken'),
       })
+      const secondGradidoId = Uuid.v4()
       mocked(dbFindUserWithContactById).mockResolvedValue({
         id: USER_ID,
-        gradidoId: 'the-second-gradido-id',
+        gradidoId: secondGradidoId,
       } as DbUser)
       mocked(encryptPassword).mockResolvedValueOnce(1n).mockResolvedValueOnce(2n)
 
       await new RegisterUserFromVouchingLinkRole(linkInput()).run(logger)
 
       expect(encryptPassword).toHaveBeenLastCalledWith(
-        expect.objectContaining({ gradidoId: 'the-second-gradido-id' }),
+        expect.objectContaining({ gradidoId: secondGradidoId }),
         PASSWORD,
       )
       expect(dbUserUpdatePassword).toHaveBeenCalledWith(

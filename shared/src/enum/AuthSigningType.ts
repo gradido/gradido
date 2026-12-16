@@ -1,7 +1,8 @@
 /**
- * How a JWT is signed. HMAC stands for HS256, HMAC512 for HS512.
+ * How a JWT is signed; the values are the `alg` names of the JWT header, which JwtSigner of
+ * shared-native matches exactly.
  */
 export enum AuthSigningType {
-  HMAC,
-  HMAC512,
+  HMAC = 'HS256',
+  HMAC512 = 'HS512',
 }

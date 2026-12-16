@@ -6,6 +6,7 @@ import {
   COMMUNITY_URL,
   communityDescriptionSchema,
   communityNameSchema,
+  communityUrlFits,
   communityUrlOf,
   configRule,
   DLT_ACTIVE,
@@ -183,21 +184,6 @@ const environment = v.object({
     10,
   ),
 
-  // Elopage
-  WEBHOOK_ELOPAGE_SECRET: v.optional(
-    v.pipe(nonEmptyStringSchema, v.description("isn't really used any more")),
-    'secret',
-  ),
-
-  FEDERATION_VALIDATE_COMMUNITY_TIMER: v.optional(
-    v.pipe(
-      integerSchema,
-      v.minValue(1000),
-      v.description('Timer interval in milliseconds for community validation'),
-    ),
-    60000,
-  ),
-
   // The dht-node derives the home community's signing key pair from it and stops its start when
   // the stored one differs. Only the seed reads it here, to write the key pair the dht-node will
   // derive; without it the seed writes a random one, which the dht-node then refuses.
@@ -328,6 +314,8 @@ export const schema = v.pipe(
       HUMHUB_API_URL: env.HUMHUB_API_URL ?? `${COMMUNITY_URL}/community/`,
     }
   }),
+  // the JWT AuthContexts (auth/JWT.ts, apis/gms/GmsClient.ts) are built from it
+  communityUrlFits(),
   requiredWhen('HUMHUB_JWT_KEY', 'HUMHUB_ACTIVE'),
   requiredWhen('ANTHROPIC_API_KEY', 'ANTHROPIC_ACTIVE'),
   // 0 lets the e2e tests ask for a password reset right after the registration mail; in

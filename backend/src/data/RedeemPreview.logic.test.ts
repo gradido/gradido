@@ -2,7 +2,7 @@
 
 import { pictureRenditionsForCodeHolder, pictureToServe } from 'core'
 import { ThankYouGreetingPictureInfo, TransactionLinkForPreview } from 'database'
-import { THANK_YOU_MOTIFS } from 'shared'
+import { THANK_YOU_MOTIFS, Uuid } from 'shared'
 import {
   OG_LOCALE,
   PREVIEW_LANGUAGES,
@@ -13,7 +13,7 @@ import {
 const NOW = new Date('2026-10-05T14:30:00.000Z')
 const CODE = 'a1f9c2d41b7e19981fa0d001'
 // An identifier with letters in it, as a member's is: what must never stand in a preview.
-const GRADIDO_ID = '3f2a9c1e-7b4d-4a5f-8e6c-0d1b2a3c4e5f'
+const GRADIDO_ID = Uuid.parse('3f2a9c1e-7b4d-4a5f-8e6c-0d1b2a3c4e5f')
 
 const OPEN_LINK: TransactionLinkForPreview['link'] = {
   code: CODE,
@@ -189,7 +189,7 @@ describe('redeemPreviewOf', () => {
       for (const greeting of [null, WITH_PHOTO, { motif: 'bouquet' }]) {
         const preview = redeemPreviewOf(found({ greeting, pictures: [SMALL] }), NOW)
 
-        expect(JSON.stringify(preview)).not.toContain(GRADIDO_ID)
+        expect(JSON.stringify(preview)).not.toContain(GRADIDO_ID.toString())
       }
     })
   })

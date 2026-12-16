@@ -14,6 +14,9 @@ describe('validate alias', () => {
   describe('alias is a reserved word', () => {
     it('throws and logs an error', () => {
       expect(() => v.parse(aliasSchema, 'admin')).toThrowError('Given alias is not allowed')
+      // a link's `?ref=true` reaches the wallet as a boolean
+      expect(() => v.parse(aliasSchema, 'true')).toThrowError('Given alias is not allowed')
+      expect(() => v.parse(aliasSchema, 'False')).toThrowError('Given alias is not allowed')
     })
   })
 
@@ -104,5 +107,13 @@ describe('passwordSchema', () => {
 
   it('counts a backslash as the special character', () => {
     expect(v.safeParse(passwordSchema, 'Aa1\\aaaa').success).toBe(true)
+  })
+
+  // as the one regex it was: a rule counts only before the first line separator, which `.` does
+  // not pass -- and the separator itself is no whitespace here
+  it('counts a letter, a digit or another character only before a line separator', () => {
+    expect(v.safeParse(passwordSchema, 'A1!\u2028aaaa').success).toBe(false)
+    expect(v.safeParse(passwordSchema, 'Aa1!aaaa\u2028').success).toBe(true)
+    expect(v.safeParse(passwordSchema, 'Aa1aaaa\u2029!').success).toBe(true)
   })
 })

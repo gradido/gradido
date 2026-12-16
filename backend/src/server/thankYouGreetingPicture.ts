@@ -2,6 +2,7 @@
 import { thankYouGreetingPictureForCode } from 'core'
 import { Elysia } from 'elysia'
 import { getLogger } from 'log4js'
+import { THANK_YOU_GREETING_PICTURE_PATH } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 
 /**
@@ -26,7 +27,6 @@ import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
  * plugins never sees it; what is written here is the driver's code of a failed query, never its
  * message, and never the code of the link.
  */
-export const THANK_YOU_GREETING_PICTURE_PATH = '/api/thank-you-greeting-picture'
 
 const createLogger = () => getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.server.thankYouGreetingPicture`)
 

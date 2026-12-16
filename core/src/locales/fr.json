@@ -26,6 +26,16 @@
       "title": "Message concernant ta contribution au bien commun",
       "toSeeAndAnswerMessage": "Tu peux répondre directement sur ta contribution."
     },
+    "addedSupportTicketMessage": {
+      "answered": "{moderatorAlias} a répondu à ta demande n° {supportTicketNumber}.",
+      "answeredBySupport": "L'assistance a répondu à ta demande n° {supportTicketNumber}.",
+      "closed": "La demande est ainsi fermée. Si tu écris à nouveau, elle est rouverte.",
+      "message": "« {message} »",
+      "readMessage": "Lire et répondre au message",
+      "subject": "Réponse à ta demande d'assistance",
+      "title": "Réponse à ta demande d'assistance",
+      "toAnswer": "Tu peux répondre directement dans ta demande."
+    },
     "assistedRegistrationConfirm": {
       "accountCreated": "Avec un membre Gradido, un compte vient d'être créé pour toi — avec cette adresse e-mail.",
       "accountCreatedByThanks": "Lors de l'acceptation d'un remerciement, un compte vient d'être créé pour toi — avec cette adresse e-mail.",
@@ -162,6 +172,17 @@
       "toConversation": "Conversation",
       "transactionDetails": "Détails de la transaction",
       "yourGradidoTeam": "ton équipe Gradido"
+    },
+    "newSupportTicket": {
+      "filed": "{actorAlias} a fait une demande (n° {supportTicketNumber}).",
+      "filedByMember": "Un membre a fait une demande (n° {supportTicketNumber}).",
+      "group": "Groupe : {groupName}",
+      "noGroup": "Sans groupe",
+      "reassigned": "{actorAlias} a transmis la demande n° {supportTicketNumber}.",
+      "reassignedBySomebody": "La demande n° {supportTicketNumber} a été transmise.",
+      "subject": "Nouvelle demande d'assistance",
+      "title": "Nouvelle demande d'assistance",
+      "whereToFind": "Tu la trouveras dans l'espace d'administration, sous « Assistance »."
     },
     "resetPassword": {
       "pleaseClickLink": "Si c'était toi, clique ici.",

@@ -2,15 +2,8 @@
 
 import { describe, expect, it } from 'bun:test'
 import * as v from 'valibot'
-import { Duration } from '../data'
-import { authContextSchema, jwtPayloadSchema } from './jwt.schema'
-import {
-  TEST_AUDIENCE,
-  TEST_ISSUER,
-  testSecretKey,
-  testSigner,
-  validTestPayload,
-} from './testHelpers.jwt'
+import { jwtPayloadSchema } from './jwt.schema'
+import { validTestPayload } from './testHelpers.jwt'
 
 describe('jwtPayloadSchema', () => {
   it('accepts the mandatory claims', () => {
@@ -56,47 +49,5 @@ describe('jwtPayloadSchema', () => {
   it('drops claims it does not know', () => {
     const parsed = v.parse(jwtPayloadSchema, validTestPayload({ 'urn:gradido:claim': true }))
     expect(parsed).not.toHaveProperty('urn:gradido:claim')
-  })
-})
-
-describe('authContextSchema', () => {
-  const valid = {
-    issuer: TEST_ISSUER,
-    audience: TEST_AUDIENCE,
-    duration: Duration.minutes(10),
-    signer: testSigner(),
-  }
-
-  it('accepts issuer, audience, duration and signer', () => {
-    const parsed = v.parse(authContextSchema, valid)
-    expect(parsed.issuer).toBe(TEST_ISSUER)
-    expect(parsed.audience).toBe(TEST_AUDIENCE)
-    expect(parsed.duration).toBe(valid.duration)
-    expect(parsed.signer).toBe(valid.signer)
-  })
-
-  it.each(['issuer', 'audience', 'duration', 'signer'])('rejects a context without %s', (key) => {
-    const context: Record<string, unknown> = { ...valid }
-    delete context[key]
-    expect(v.safeParse(authContextSchema, context).success).toBe(false)
-  })
-
-  it('rejects an issuer that is no url', () => {
-    expect(v.safeParse(authContextSchema, { ...valid, issuer: 'community' }).success).toBe(false)
-  })
-
-  it('rejects an audience that is no url', () => {
-    expect(v.safeParse(authContextSchema, { ...valid, audience: 'hook/gms' }).success).toBe(false)
-  })
-
-  it('rejects a duration given as string instead of a Duration', () => {
-    expect(v.safeParse(authContextSchema, { ...valid, duration: '10m' }).success).toBe(false)
-  })
-
-  it('rejects a secret or key object in place of the JwtSigner', () => {
-    expect(v.safeParse(authContextSchema, { ...valid, signer: 'secret123' }).success).toBe(false)
-    expect(v.safeParse(authContextSchema, { ...valid, signer: testSecretKey() }).success).toBe(
-      false,
-    )
   })
 })

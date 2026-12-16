@@ -1,5 +1,6 @@
-// AI-GENERATED — not an architecture reference
+import { issuedAt, UserContactSelect } from 'database'
 import { Field, ObjectType } from 'type-graphql'
+import { resendAllowedAt } from '@/data/EmailVerificationCode.logic'
 
 /**
  * What the settings page shows while a change is under way: which address is waiting
@@ -8,10 +9,13 @@ import { Field, ObjectType } from 'type-graphql'
  */
 @ObjectType()
 export class PendingEmailChange {
-  constructor(email: string, requestedAt: Date, resendAllowedAt: Date) {
-    this.email = email
-    this.requestedAt = requestedAt
-    this.resendAllowedAt = resendAllowedAt
+  constructor(
+    contact: Pick<UserContactSelect, 'email' | 'createdAt' | 'updatedAt'>,
+    lastRequestAt: Date | null,
+  ) {
+    this.email = contact.email
+    this.requestedAt = issuedAt(contact)
+    this.resendAllowedAt = resendAllowedAt(lastRequestAt ?? issuedAt(contact))
   }
 
   @Field(() => String)

@@ -15,7 +15,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { Result, VoidResult } from 'shared'
+import { Result, sameWords, Uuid, VoidResult } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
 import {
@@ -96,7 +96,7 @@ export async function dbInsertMatchingEntry(
  * into one condition here would make that impossible.
  */
 export async function dbSelectMatchingEntryByUuid(
-  uuid: string,
+  uuid: Uuid,
 ): Promise<Result<MatchingEntrySelect, DBNotFoundError>> {
   const result = await drizzleDb()
     .select()
@@ -184,6 +184,15 @@ export async function dbUpdateMatchingEntry(
       // as the assignments below stay in the right order, and nothing in the file
       // would say so.
       ...(keyingDescribes(stored, content) ? {} : NO_KEYING),
+      // The "genau" belongs to the sentence (KA-020): another sentence, or another kind --
+      // the GMS asks the answering kind, and an offer finds no interest --, and it falls back
+      // to never decided, where a project link may set it again. Case and blanks around the
+      // words do not count (`sameWords`, the comparison the link finds its entry by), so an
+      // edit that only changes those keeps it -- and loses the keying above, which is compared
+      // byte for byte. Both on purpose: the GMS folds the case itself.
+      ...(stored.matchingType === content.matchingType && sameWords(stored.summary, content.summary)
+        ? {}
+        : { exactSentence: null }),
       updatedAt: new Date(),
     })
     .where(eq(matchingEntriesTable.uuid, stored.uuid))
@@ -307,7 +316,7 @@ const mayReachTheGms = () =>
 /** An entry waiting to be keyed, with the two things about its owner the run needs. */
 export interface MatchingEntryToKey {
   entry: MatchingEntrySelect
-  userGradidoId: string
+  userGradidoId: Uuid
   /** The member's language - the only evidence the GMS gets of where a word came from. */
   userLanguage: string
 }
@@ -355,7 +364,7 @@ export interface MatchingEntryToKey {
 export async function dbSelectMatchingEntriesNeedingKeying(
   instructionVersion: string,
   limit: number,
-  skipUuids: readonly string[] = [],
+  skipUuids: readonly Uuid[] = [],
 ): Promise<MatchingEntryToKey[]> {
   const rows = await drizzleDb()
     .select({
@@ -398,8 +407,8 @@ export async function dbSelectMatchingEntriesNeedingKeying(
  * moment is not the one to send it.
  */
 export async function dbSelectPublishableMatchingEntry(
-  uuid: string,
-): Promise<{ entry: MatchingEntrySelect; userGradidoId: string } | undefined> {
+  uuid: Uuid,
+): Promise<{ entry: MatchingEntrySelect; userGradidoId: Uuid } | undefined> {
   const rows = await drizzleDb()
     .select({ entry: matchingEntriesTable, userGradidoId: usersTable.gradidoId })
     .from(matchingEntriesTable)
@@ -410,11 +419,43 @@ export async function dbSelectPublishableMatchingEntry(
 }
 
 /**
+ * A project link decides the "genau" of the entry it stands for (KA-020), where it was never
+ * decided: the member had the entry already -- from a link before the column existed, or typed by
+ * hand. True where it was set, false where there was nothing to set.
+ *
+ * ⛔ A conditional UPDATE, never the row as read written back. `IS NULL` leaves an entry the
+ * member took off alone (`= NULL` is never true in SQL), and nothing else of the row is written,
+ * so a pause made beside it stays a pause. The sentence and the kind have to be the ones the link
+ * found, byte for byte: an edit in between made it another entry, and that edit left the field
+ * undecided, which this must not take for the link's.
+ *
+ * The value changes, so ON UPDATE moves `updated_at`: the entry rises in the member's list, as
+ * after a keying. Nothing is read back -- what the statement matched says how the entry stands.
+ */
+export async function dbSetUndecidedExactSentence(
+  asFound: Pick<MatchingEntrySelect, 'uuid' | 'matchingType' | 'summary'>,
+  tx?: DrizzleTransaction | MySql2Database,
+): Promise<boolean> {
+  const result = await (tx ?? drizzleDb())
+    .update(matchingEntriesTable)
+    .set({ exactSentence: true })
+    .where(
+      and(
+        eq(matchingEntriesTable.uuid, asFound.uuid),
+        isNull(matchingEntriesTable.exactSentence),
+        sql`BINARY ${matchingEntriesTable.summary} = ${asFound.summary}`,
+        eq(matchingEntriesTable.matchingType, asFound.matchingType),
+      ),
+    )
+  return result[0]?.affectedRows === 1
+}
+
+/**
  * Pauses or resumes an entry. Same reasoning on `updatedAt` as the update above: it keeps
  * the list order honest when the value written is the one already there.
  */
 export async function dbSetMatchingEntryActive(
-  uuid: string,
+  uuid: Uuid,
   active: boolean,
 ): Promise<VoidResult<DBNotFoundError>> {
   const result = await drizzleDb()
@@ -429,9 +470,39 @@ export async function dbSetMatchingEntryActive(
   return { success: false, error: MatchingEntryNotFound(`uuid = ${uuid}`) }
 }
 
+/**
+ * The "genau" set or taken off by the member's own hand (KA-023 point 5): true or false, never
+ * NULL. False is the member's "no", which a project link leaves alone (dbSetUndecidedExactSentence);
+ * NULL belongs to the edit that changed the sentence (dbUpdateMatchingEntry), and a link may set it
+ * again.
+ *
+ * This one field and the stamp, nothing else of the row: a pause or an edit made beside it stays.
+ * No sentence is compared, unlike the link's healing -- the tick is for the entry as it stands. A
+ * device with an older list can so set it on a sentence another device has changed in between; then
+ * a "no" keeps the link of that sentence away until the member ticks it themselves. Taken as it is.
+ *
+ * `updatedAt` is stamped by hand, as for a pause: the entry rises in the member's list whenever the
+ * tick is written, also where the value was already there.
+ */
+export async function dbSetMatchingEntryExactSentence(
+  uuid: Uuid,
+  exactSentence: boolean,
+): Promise<VoidResult<DBNotFoundError>> {
+  const result = await drizzleDb()
+    .update(matchingEntriesTable)
+    .set({ exactSentence, updatedAt: new Date() })
+    .where(eq(matchingEntriesTable.uuid, uuid))
+
+  const firstRow = result[0]
+  if (firstRow && firstRow.affectedRows === 1) {
+    return { success: true }
+  }
+  return { success: false, error: MatchingEntryNotFound(`uuid = ${uuid}`) }
+}
+
 /** Removes one entry for good. The GMS copy is the caller's business, not the table's. */
 export async function dbDeleteMatchingEntryByUuid(
-  uuid: string,
+  uuid: Uuid,
 ): Promise<VoidResult<DBNotFoundError>> {
   const result = await drizzleDb()
     .delete(matchingEntriesTable)

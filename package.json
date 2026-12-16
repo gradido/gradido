@@ -1,6 +1,6 @@
 {
   "name": "gradido",
-  "version": "3.1.7",
+  "version": "3.2.4",
   "description": "Gradido",
   "main": "index.js",
   "repository": "git@github.com:gradido/gradido.git",
@@ -10,14 +10,15 @@
   "packageManager": "bun@1.4.3",
   "workspaces": [
     "admin",
-    "admin-mithril",
     "backend",
     "config-schema",
     "core",
     "database",
     "dht-node",
+    "dlt-connector",
     "federation",
     "frontend",
+    "frontend-mithril",
     "shared",
     "shared-native"
   ],
@@ -36,8 +37,7 @@
     "auto-changelog": "^2.4.0",
     "cross-env": "^7.0.3",
     "jose": "^4.14.4",
-    "turbo": "^2.11.7",
-    "uuid": "^8.3.2"
+    "turbo": "^2.11.7"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",

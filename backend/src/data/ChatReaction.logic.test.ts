@@ -1,18 +1,20 @@
 // AI-GENERATED — not an architecture reference
+
 import { ChatMessageReactionSelect } from 'database'
+import { Uuid } from 'shared'
 import { chatReactionCounts } from './ChatReaction.logic'
 
-const HOME = '1a1a1a1a-1111-4111-8111-11111111aaaa'
-const LENA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const MAX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-const NORA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+const HOME = Uuid.parse('1a1a1a1a-1111-4111-8111-11111111aaaa')
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const MAX = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+const NORA = Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
 const THUMB = '👍'
 const SEEDLING = '🌱'
 const HEART = '❤️'
 
 const reaction = (
   id: number,
-  gradidoId: string,
+  gradidoId: Uuid,
   emoji: string,
   communityUuid = HOME,
 ): ChatMessageReactionSelect => ({
@@ -36,7 +38,7 @@ describe('chatReactionCounts', () => {
       reaction(1, MAX, THUMB),
       reaction(2, LENA, HEART),
       reaction(3, NORA, THUMB),
-      reaction(4, 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', SEEDLING),
+      reaction(4, Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd'), SEEDLING),
     ]
 
     expect(chatReactionCounts(rows, lena)).toEqual([
@@ -54,10 +56,23 @@ describe('chatReactionCounts', () => {
 
   it('takes the reader for the one who reacted whatever the case of the pair, and not in another community', () => {
     expect(
-      chatReactionCounts([reaction(1, LENA.toUpperCase(), THUMB, HOME.toUpperCase())], lena),
+      chatReactionCounts(
+        [
+          reaction(
+            1,
+            Uuid.parse(LENA.toString().toUpperCase()),
+            THUMB,
+            Uuid.parse(HOME.toString().toUpperCase()),
+          ),
+        ],
+        lena,
+      ),
     ).toEqual([{ emoji: THUMB, count: 1, mine: true }])
     expect(
-      chatReactionCounts([reaction(1, LENA, THUMB, '22222222-2222-4222-8222-222222222222')], lena),
+      chatReactionCounts(
+        [reaction(1, LENA, THUMB, Uuid.parse('22222222-2222-4222-8222-222222222222'))],
+        lena,
+      ),
     ).toEqual([{ emoji: THUMB, count: 1, mine: false }])
   })
 

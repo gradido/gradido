@@ -68,6 +68,17 @@ export function toDecimalPlaces(value: bigint, places: number): bigint
 export function durationToString(duration: bigint, precision?: number): string
 
 /**
+ * arnm/converter.h: arnm_uuid_from_string_with_known_size / arnm_uuid_to_string.
+ * Slower than the lookup tables of Uuid in shared (napi call and buffer allocation cost more
+ * than the conversion), see shared/test/uuid.bench.ts; kept for C++ parity.
+ */
+
+/** The 16 bytes of a uuid in the 8-4-4-4-12 form, any case; null for anything else. */
+export function uuidFromString(uuid: string): Buffer | null
+/** The 8-4-4-4-12 form in lowercase. @throws TypeError if uuid is not 16 bytes */
+export function uuidToString(uuid: Uint8Array): string
+
+/**
  * C function declarations for grdc_sign_key_pair are found in
  * gradido_blockchain_core/crypto/sign.h
  */
@@ -449,8 +460,10 @@ export class NativeCompleteTransaction {
   public getLedgerAnchor(): LedgerAnchor
   public getSenderPublicKey(): Uint8Array | null
   public getRecipientPublicKey(): Uint8Array | null
-  public getSenderCommunityUuid(): string | null
-  public getRecipientCommunityUuid(): string | null
+  /** the 16 bytes of the uuid */
+  public getSenderCommunityUuid(): Buffer | null
+  /** the 16 bytes of the uuid */
+  public getRecipientCommunityUuid(): Buffer | null
   public getRegisteredAccount(): Uint8Array | null
   // return 0 if tx type hasn't amount
   public getAmount(): bigint
@@ -459,7 +472,7 @@ export class NativeCompleteTransaction {
    */
   public getAccountBalanceForPublicKey(
     publicKey: Uint8Array | string,
-  ): { balance: bigint; publicKey: Uint8Array; coinCommunityUuid: string } | null
+  ): { balance: bigint; publicKey: Uint8Array; coinCommunityUuid: Buffer } | null
   public getTransactionType(): GrdtTransactionType
   public getTargetDate(): Date | null
   public getTimeoutDuration(): bigint
@@ -748,4 +761,181 @@ export class NativePasswordContext {
    * the process to exit: an idle context does not keep the event loop alive.
    */
   public destroy(): void
+}
+
+/**
+ * napi/JwtSigner.h, napi/AuthContext.h, src/jwt/JwtHmac.h
+ */
+
+/**
+ * Clock skew tolerance when verifying `iat` and `exp`: a token is still accepted up to this
+ * many seconds after its `exp`, and issued up to this many seconds in the future.
+ */
+export const JWT_LEEWAY_SECONDS: number
+
+/**
+ * The claims of a token as `createJwtToken` takes them, after `jwtPayloadSchema` in
+ * shared/src/jwt/jwt.schema.ts.
+ */
+export type JwtPayload = {
+  iss: string
+  sub: string
+  aud: string
+  exp: number
+  iat?: number
+  jti?: string | null
+}
+
+/**
+ * Why a token was refused; `message` is for the log.
+ */
+export type JwtVerifyError = NativeError & {
+  name:
+    | 'INVALID_SIGNATURE'
+    | 'INVALID_JWT_TOKEN'
+    | 'EXPIRED_JWT_TOKEN'
+    | 'UNEXPECTED_FORMAT'
+    | 'FOREIGN_ISSUER_OR_AUDIENCE'
+}
+
+/**
+ * Creates HMAC signed JWTs with one secret and one signing type, synchronously. The secret is
+ * kept only as the keyed HMAC state. Verifying is the `AuthContext`'s, which holds a signer.
+ */
+export class JwtSigner {
+  /**
+   * @param secret - the shared secret, read as utf8
+   * @param type - `AuthSigningType` of shared, the `alg` name: 'HS256' or 'HS512'
+   * @throws TypeError for an empty secret or a type that is no string, Error for a type that is
+   *   not implemented
+   */
+  constructor(secret: string, type: 'HS256' | 'HS512')
+
+  /**
+   * @returns the token in compact serialization: `header.payload.signature`
+   * @throws TypeError if `sub` is neither a uuid v4 nor 'dlt-connector', `exp` or `iat` no
+   *   positive integer, `jti` no uuid v4, `iss` or `aud` empty or longer than 271 bytes (a url of 255 and an appended path)
+   */
+  createJwtToken(payload: JwtPayload): string
+}
+
+/**
+ * What a server needs to create and verify its own user tokens of one purpose. Built once at
+ * startup, one per purpose, from urls the config has checked; the constructor checks what it
+ * keeps.
+ *
+ * Issuer, audience and lifetime live in the native object and the tolerance is
+ * `JWT_LEEWAY_SECONDS`, so a call hands over only the token or the subject. The time comes from
+ * the original `Date.now` function: its reference is captured when the addon loads and called
+ * on every `createUserToken`, `verifyUserToken` and `renewUserToken`. Bun's `setSystemTime`
+ * moves its clock. A later replacement of the global `Date` is ignored, and jest's fake timers
+ * do not reach it at all, set before the addon loads or after.
+ * Tokens longer than 2048 bytes are refused.
+ */
+export class AuthContext {
+  /**
+   * @param options.issuer - public base url of the community server, written as `iss` and
+   *   expected on verification; at most 271 bytes (a url of 255 and an appended path)
+   * @param options.audience - url of the part of the server that evaluates the token, written
+   *   as `aud` and expected on verification. Give every purpose its own, it is what keeps
+   *   their tokens apart; at most 271 bytes (a url of 255 and an appended path)
+   * @param options.durationSeconds - lifetime of a created token
+   * @param options.signer - carries secret and signing type; kept alive by the context
+   * @throws TypeError for anything else, and for urls with quotes, backslashes or control
+   *   characters
+   */
+  constructor(options: {
+    issuer: string
+    audience: string
+    durationSeconds: number
+    signer: JwtSigner
+  })
+
+  readonly issuer: string
+  readonly audience: string
+  readonly durationSeconds: number
+  readonly signer: JwtSigner
+
+  /**
+   * A token naming the subject, with `iss` and `aud` of this context, `iat` now and `exp`
+   * `durationSeconds` later.
+   * @param subject - a gradido id (uuid v4, any case, written lowercase) or 'dlt-connector'
+   * @throws TypeError for any other subject
+   */
+  createUserToken(subject: string): string
+
+  /**
+   * Checks segment count, header (byte for byte), signature, payload structure, `iat` and
+   * `exp` with `JWT_LEEWAY_SECONDS` of tolerance, and `iss` and `aud` against this context
+   * (byte for byte), in this order.
+   * @returns the subject: a lowercase gradido id or 'dlt-connector'
+   */
+  verifyUserToken(token: string): Result<string, JwtVerifyError>
+
+  /**
+   * `verifyUserToken`, and for a valid token at once a fresh one for the same subject, as
+   * `createUserToken` creates it, in the same call.
+   */
+  renewUserToken(token: string): Result<{ subject: string; token: string }, JwtVerifyError>
+}
+
+/**
+ * MySQL/MariaDB over Trilogy and a statically linked LibreSSL, for database's native
+ * repositories (src/db, napi/Native*.cpp). Each libuv worker thread holds a connection of its
+ * own, opened at its first call and kept; a call on a connection the server closed meanwhile runs
+ * once more on a new one.
+ *
+ * False where the addon is built without Trilogy: on Windows (its socket layer is POSIX only) and
+ * on targets the pinned LibreSSL does not build for, such as 32 bit ARM (build.zig,
+ * trilogyBuilds). The three classes below are not exported there, and the repositories take
+ * their TypeScript path.
+ */
+export const hasNativeMysql: boolean
+
+export class NativeDatabase {
+  /**
+   * @param options.timeoutMs - how long connecting, and each wait for the server to send or take
+   *   bytes, may last before the call rejects with TRILOGY_TIMEOUT; 1 to 600000, default 10000
+   */
+  constructor(options: {
+    host: string
+    port: number
+    user: string
+    password: string
+    database: string
+    timeoutMs?: number
+  })
+  /** Asks the server, through a worker thread's connection: a check that the driver reaches it. */
+  serverVersion(): Promise<string>
+  /**
+   * Every later call rejects. The worker threads' connections go at their next call for another
+   * database, or when the server drops them after wait_timeout.
+   */
+  close(): void
+}
+
+/** The reads of database's NativeUserRepository; see UserRepository for what they answer. */
+export class NativeUserQueries {
+  constructor(db: NativeDatabase)
+  /** balance in gdd units (GradidoUnit's bigint), rounded to the cent; linkCount: the open links held back */
+  balanceAt(userId: number, timeMs: number): Promise<{ balance: bigint; linkCount: number }>
+  /** null where no member of this community has the gradido id */
+  /** @param gradidoId - the 16 bytes of the uuid */
+  roleByGradidoId(
+    gradidoId: Uint8Array,
+  ): Promise<{ id: number; role: string | null; supportDuty: boolean } | null>
+  /**
+   * The home member with the gradido id, not deleted: every column of the users row, with
+   * `emailContact` (the address in force) and `role` (null without one), keyed and typed as
+   * database's drizzle schema reads them, except the uuid columns: their 16 bytes as Buffer.
+   * Null for anybody else.
+   */
+  fullUserByGradidoId(gradidoId: Uint8Array): Promise<Record<string, unknown> | null>
+}
+
+/** The reads of database's NativeProjectBrandingRepository. */
+export class NativeProjectBrandingQueries {
+  constructor(db: NativeDatabase)
+  /** the project's logo url, null where it has none, undefined for an alias no project has */
+  logoUrl(alias: string): Promise<string | null | undefined>
 }

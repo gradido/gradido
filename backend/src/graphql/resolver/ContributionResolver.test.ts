@@ -1,6 +1,5 @@
 import { ContributionMessageType } from '@enum/ContributionMessageType'
 import { ContributionStatus } from '@enum/ContributionStatus'
-import { OptInType } from '@enum/OptInType'
 import { Order } from '@enum/Order'
 import { UserContactType } from '@enum/UserContactType'
 import {
@@ -30,7 +29,7 @@ import {
 } from 'database'
 import { GraphQLError } from 'graphql'
 import { getLogger as originalGetLogger } from 'log4js'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, OptInType } from 'shared'
 import { Equal, IsNull, Not } from 'typeorm'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -904,7 +903,7 @@ describe('ContributionResolver', () => {
             language: 'de',
             senderAlias: admin.alias,
             contributionMemo: 'Test contribution to deny',
-            contributionFrontendLink: `http://localhost/contributions/own-contributions/1#contributionListItem-${contributionToDeny.data.createContribution.id}`,
+            contributionFrontendLink: `${CONFIG.COMMUNITY_URL}/contributions/own-contributions/1#contributionListItem-${contributionToDeny.data.createContribution.id}`,
           })
         })
       })
@@ -2014,7 +2013,7 @@ describe('ContributionResolver', () => {
                 language: 'de',
                 senderAlias: admin.alias,
                 contributionMemo: 'Das war leider zu Viel!',
-                contributionFrontendLink: `http://localhost/contributions/own-contributions/1#contributionListItem-${creation?.id}`,
+                contributionFrontendLink: `${CONFIG.COMMUNITY_URL}/contributions/own-contributions/1#contributionListItem-${creation?.id}`,
               })
             })
           })
@@ -2182,7 +2181,7 @@ describe('ContributionResolver', () => {
                 senderAlias: admin.alias,
                 contributionMemo: 'Herzlich Willkommen bei Gradido liebe Bibi!',
                 contributionAmount: GradidoUnit.fromNumber(450),
-                contributionFrontendLink: `http://localhost/contributions/own-contributions/1#contributionListItem-${creation?.id}`,
+                contributionFrontendLink: `${CONFIG.COMMUNITY_URL}/contributions/own-contributions/1#contributionListItem-${creation?.id}`,
               })
             })
 
@@ -2389,10 +2388,10 @@ describe('ContributionResolver', () => {
             (row: { user: unknown }) => row.user,
           )
           const ofBibi = members.filter(
-            (member: { gradidoID: string }) => member.gradidoID === bibi.gradidoID,
+            (member: { gradidoID: string }) => member.gradidoID === bibi.gradidoID.toString(),
           )
           const ofOthers = members.filter(
-            (member: { gradidoID: string }) => member.gradidoID !== bibi.gradidoID,
+            (member: { gradidoID: string }) => member.gradidoID !== bibi.gradidoID.toString(),
           )
           // Rows of both kinds, or one of the two expectations below says nothing.
           expect(ofBibi.length).toBeGreaterThan(0)

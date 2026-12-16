@@ -40,6 +40,7 @@
       "oneDonation": "Sen toplum için bir armağansın. Bizimle olduğun için 1000lerce teşekkürler.",
       "oneGratitude": "Birbirimiz, tüm insanlar ve doğa için."
     },
+    "textSize": "Yazı boyutu",
     "toAccount": "Hesabıma git",
     "triads": {
       "design": {
@@ -360,6 +361,8 @@
     "reactionMine": "senin tepkin",
     "reactionTakenBack": "Tepki geri alındı",
     "reactionsLead": "Tepkiler:",
+    "receiptDelivered": "Teslim edildi",
+    "receiptRead": "Okundu",
     "remaining": "{n} karakter kaldı",
     "reply": "Yanıtla",
     "replyCancel": "Yanıtı iptal et",
@@ -495,6 +498,7 @@
       "myContributionNoteList": "Bildirmiş olduğun henüz onaylanmamış olan  faaliyetleri istediğin zaman düzenleyebilir veya silebilirsin.",
       "pending": "Gönderildi ve onay bekleniyor"
     },
+    "badge": "{n} katkında sana bir soru var",
     "communityWindow": "Son {months} ayın katkıları",
     "creationGroup": {
       "help": "İsteğe bağlı. Grupsuz da olur. Metindeki bir #kelime grup belirlemez — bunun için bu alan var.",
@@ -503,6 +507,7 @@
     },
     "delete": "Hizmet gerçekten silinsin mi? Bundan sonra onu yalnızca sen ve moderatörler görebilir, topluluk göremez.",
     "deleted": "Hizmet silindi. Artık onu yalnızca sen ve moderatörler görebilir, topluluk göremez.",
+    "dot": "Katkılarından biri hakkında bir soru",
     "filter": {
       "all": "(tümü)",
       "byGroup": "Yaratım grubuna göre filtrele",
@@ -519,7 +524,6 @@
       "yourContribution": "Yaptığın hizmetin topluma katkısı"
     },
     "isEdited": "katkıyı düzenledi",
-    "lastContribution": "Son Katkılar",
     "memoIsPublic": "Açıklaman topluluk listesinde görünür ve orada bütün üyeler tarafından görülebilir. Adının yerine katkının numarası yazar.",
     "noContributions": {
       "allContributions": "Henüz hiç katkı gönderilmedi.",
@@ -567,7 +571,6 @@
   "delete": "Sil",
   "download": "İndir",
   "edit": "düzenle",
-  "em-dash": "—",
   "emailChange": {
     "confirm": {
       "button": "Yeni adresi onayla",
@@ -592,7 +595,8 @@
     "resendTooSoon": "Onay e-postası az önce gönderildi. Yeniden istemeden önce lütfen birkaç dakika bekle.",
     "resent": "Onay e-postası yeniden yolda.",
     "strip": "Bir onay e-postası sana doğru yolda — lütfen içindeki bağlantıya tıkla. {deadline} tarihine kadar hesabını şimdiden tam olarak kullanabilirsin.",
-    "title": "E-posta adresini onayla"
+    "title": "E-posta adresini onayla",
+    "writeSupport": "E-posta gelmiyor mu? Destek ekibine yaz."
   },
   "emoji": {
     "choice": "Emojiler",
@@ -605,6 +609,7 @@
     "email-already-sent": "Son 10 dakika içinde sana zaten bir e-posta gönderdik.",
     "empty-transactionlist": "İşlem sayısının iletiminde bir hata oluştu.",
     "no-account": "Ne yazık ki bu verilere ait (etkinleştirilmiş) bir hesap bulamadık.",
+    "no-storage": "Gradido, tarayıcının depolama alanına ihtiyaç duyar. Lütfen bu sayfa için çerezlere ve site verilerine izin ver ve sayfayı yeniden yükle.",
     "no-transactionlist": "Maalesef bir hata oluştu. Sunucudan hiçbir işlem gönderilmedi.",
     "no-user": "Bu kimlik bilgilerine sahip kullanıcı yok.",
     "session-expired": "Oturum güvenlik nedeniyle kapatıldı.",
@@ -757,6 +762,7 @@
     "change": "Değiştir",
     "check_now": "Şimdi kontrol et",
     "close": "Kapat",
+    "collapse": "Daralt",
     "community-not-reachable": "Bu topluluğa şu anda ulaşılamıyor. Lütfen hangi topluluğun seçili olduğunu kontrol et.",
     "current_available": "Şu anda kullanılabilir",
     "current_balance": "Mevcut Bakiye",
@@ -845,6 +851,7 @@
         "min": "Faaliyet açıklaması en az {min} karakter olmalı.",
         "required": "Faaliyet açıklaması zorunlu bir alandır."
       },
+      "email": "{fieldName} alanının geçerli bir e-posta olması gerekir",
       "gddSendAmount": "{_field_} alanı, {min} ile {max} arasında, en fazla iki ondalık basamaklı bir sayı olmalıdır.",
       "hours": {
         "decimal-places": "Saatler en fazla iki ondalık basamak içermeli.",
@@ -859,11 +866,13 @@
         "typeError": "Alıcı bir e-posta, kullanıcı adı veya Gradido ID olmalı."
       },
       "is-not": "Gradidoları kendine gönderemezsin",
+      "maxLength": "{fieldName} alanına en fazla {max} karakter girilebilir",
       "memo": {
         "max": "Mesaj en fazla {max} karakter olmalı.",
         "min": "Mesaj en az {min} karakter olmalı.",
         "required": "Mesaj zorunlu bir alandır."
       },
+      "minLength": "{fieldName} alanına en az {min} karakter girilmelidir",
       "requiredField": "{fieldName} alanı zorunludur",
       "subject": {
         "max": "Konu en fazla {max} karakter olmalı.",
@@ -956,6 +965,18 @@
   "gradidoid-copied-to-clipboard": "Gradido ID panoya kopyalandı.",
   "gradidoid-not-copied": "Cihazın kopyalamaya izin vermiyor. Lütfen adresi seçip elle kopyala.",
   "h": "sa",
+  "homeScreen": {
+    "add": "“Ana Ekrana Ekle”ye kadar biraz aşağı kaydır, oradaki “+” simgesine ve ardından “Ekle”ye dokun.",
+    "after": "Sonra Gradido’yu yeni simgeden aç ve orada giriş yap.",
+    "close": "İpucunu kapat",
+    "install": "Yükle",
+    "installIntro": "Gradido’yu bu cihaza yükle. Böylece kendi simgesinden açılır.",
+    "intro": "Gradido’yu ana ekranına ekle. Böylece bir dokunuşla açılır.",
+    "openInBrowser": "Bu sayfayı başka bir uygulamadan, örneğin Instagram ya da Telegram’dan açtın. Sayfayı o uygulamanın menüsünden tarayıcında, örneğin Chrome’da aç. Orada Gradido’yu yükleyebilirsin.",
+    "openInSafari": "Bu sayfayı başka bir uygulamadan, örneğin Instagram ya da Telegram’dan açtın. Sayfayı o uygulamanın menüsünden Safari’de aç. Orada Gradido’yu ana ekranına ekleyebilirsin.",
+    "share": "Paylaş simgesine dokun. Göremiyorsan önce “•••” düğmesine dokun.",
+    "title": "Uygulama olarak Gradido"
+  },
   "info": "Bilgi",
   "keptPicture": {
     "both": "{name} için iki resmi de göster",
@@ -977,6 +998,14 @@
   "language": "Dil",
   "link-load": "Son linki yükle| Son {n} linki yükle",
   "link-load-more": "{n} link daha yükle",
+  "lite": {
+    "confirm": "Onayla",
+    "confirm-text": "Bunun için cüzdan, oturumun açık kalsa bile şifreni soruyor.",
+    "confirm-title": "Lütfen şifrenle onayla",
+    "keep-signed-in": "Oturumumu açık tut",
+    "not-confirmed": "Şifren olmadan bu mümkün değil.",
+    "wrong-password": "Şifre doğru değil."
+  },
   "login": "Giriş",
   "matching": {
     "about": {
@@ -1001,6 +1030,7 @@
       "edit": "Düzenle",
       "emptyText": "Bir şey sun, bir şey ara ya da bir ilgi alanı paylaş ve bulunmanı sağla.",
       "emptyTitle": "Henüz giriş yok.",
+      "exactSentence": "Tam bu cümle",
       "new": "Yeni giriş",
       "noDetails": "(ayrıntı yok)",
       "pause": "Duraklat",
@@ -1060,6 +1090,7 @@
         "w": "batıda"
       },
       "empty": "Şu anda burada kimse yok. Yarıçapı büyüt ya da başka bir yer ara.",
+      "emptyExact": "Burada kimse tam olarak bu cümleyi eklememiş. Yarıçapı büyüt ya da başka bir yer ara.",
       "fromHome": "senin evinden",
       "heading": "Yakındaki insanlar",
       "kmEtwa": "yaklaşık {n} km",
@@ -1131,6 +1162,7 @@
       "choose": "Lütfen seç:",
       "completeSentence": "Bu cümleyi tamamla:",
       "detailsHeading": "Ayrıntılar — doğru kişiler seni bulsun:",
+      "exactSentenceHint": "Bu giriş sana tam olarak bu cümleyi eklemiş kişileri gösterir. Cümleyi değiştirirsen giriş yeniden benzer konuları arar.",
       "remote": "Bölge üstü / çevrimiçi de mevcut",
       "remoteHint": "O zaman bölge üstü aramada da görünürsün.",
       "sentenceStart": "{start} …"
@@ -1164,6 +1196,8 @@
     "query": {
       "all": "Tüm girişlerim",
       "clear": "Aramayı sıfırla",
+      "exact": "Tam olarak bu giriş",
+      "exactPeople": "{n} kişi",
       "keep": "Giriş olarak sakla",
       "keepAsk": "Bundan böyle “{text}” ile bulunmak?",
       "keepNever": "Bir daha sorma",
@@ -1241,6 +1275,8 @@
     }
   },
   "navigation": {
+    "adminCreations": "{n} açık yaratım",
+    "adminSupportTickets": "{n} açık destek talebi",
     "admin_area": "Admin",
     "back-to-account": "Hesaba dön",
     "back-to-settings": "Ayarlara dön",
@@ -1273,8 +1309,15 @@
     "send": "Gradido ve e‑posta gönder",
     "settings": "Ayarlar",
     "show-friends": "Arkadaşlarına göster",
+    "support": "Destek",
     "thank-you-greeting": "Teşekkür mesajı",
     "transactions": "İşlemlerin"
+  },
+  "pagination": {
+    "label": "Sayfalama",
+    "next": "Sonraki sayfaya git",
+    "page": "{page}. sayfaya git",
+    "previous": "Önceki sayfaya git"
   },
   "public-profile": {
     "address": "Gradido adresi",
@@ -1449,12 +1492,7 @@
       "enabled": "Veriler Gradido Topluluğuna aktarılıyor"
     },
     "language": {
-      "de": "Deutsch",
-      "en": "English",
       "error": "Dil ayarları güncellenemedi.",
-      "es": "Español",
-      "fr": "Français",
-      "nl": "Nederlands",
       "success": "Dil başarıyla güncellendi."
     },
     "menu": {
@@ -1609,6 +1647,50 @@
   "status": "Durum",
   "submitted": "Gönderildi",
   "success": "Başarılı",
+  "support": {
+    "answerQuestion": "Bu talep için yeni bir mesaj var.",
+    "badge": "{n} talepte sana bir soru var",
+    "changed": "Talep bu arada değişmiş.",
+    "closed": "Talep kapatıldı.",
+    "done": "Çözüldü, teşekkürler",
+    "dot": "Taleplerinden biri hakkında bir soru",
+    "failed": "Maalesef olmadı. Lütfen tekrar dene.",
+    "info": {
+      "information": "Burada topluluğun için önemli olanlar ve onunla kimin ilgilendiği yer alıyor. Soru sormanın en kolay yolu «Yaz» bölümü.",
+      "informationOff": "Burada topluluğun için önemli olanlar ve onunla kimin ilgilendiği yer alıyor.",
+      "myRequests": "Burada taleplerin ve onlara verilen yanıtlar yer alıyor. Tekrar yazarsan talep yeniden açılır.",
+      "write": {
+        "answer": "Yanıtı e-postayla alırsın. Onu burada, «Taleplerim» altında da bulursun.",
+        "text": "Bize hangi konuda yardıma ihtiyacın olduğunu yaz. Topluluğundan biri talebini okur ve sana yanıt verir.",
+        "title": "Burada yardım alırsın"
+      }
+    },
+    "legend": {
+      "closed": "kapatıldı",
+      "deleted": "silindi",
+      "inProgress": "Moderatörlerden bir soru var.",
+      "open": "gönderildi, yanıt bekleniyor"
+    },
+    "messagesReached": "Bu talepte zaten {max} mesaj var. Lütfen yeni bir talep oluştur.",
+    "messagesReachedOff": "Bu talepte zaten {max} mesaj var. Destek ekibine {mail} adresinden ulaşabilirsin.",
+    "myRequests": "Taleplerim",
+    "noRequests": "Henüz hiç talepte bulunmadın.",
+    "number": "Talep no. {number}",
+    "off": "Topluluğunda yeni talep alımı şu anda kapalı. Destek ekibine {mail} adresinden ulaşabilirsin.",
+    "perDayReached": "Son 24 saatte zaten {max} talepte bulundun. Lütfen bunlardan birinde yazmaya devam et.",
+    "placeholder": "Sana nasıl yardımcı olabiliriz?",
+    "question": "Soru",
+    "readBy": {
+      "group": "Talebin «{group}» grubunun destek ekibine gider. Diğer üyeler onu göremez.",
+      "none": "Talebin topluluğun destek ekibine gider. Diğer üyeler onu göremez."
+    },
+    "reassigned": "Talebin destek ekibi tarafından aktarıldı",
+    "reassignedBy": "Talebin {name} tarafından aktarıldı",
+    "reassignedFromTo": "{from} → {to}",
+    "send": "Gönder",
+    "sent": "Talebin gönderildi.",
+    "write": "Yaz"
+  },
   "thank-you-card": {
     "back-to-calculator": "Hesap makinesine dön",
     "name": "Teşekkür kartı",
@@ -1813,8 +1895,7 @@
     "nullTransactions": "Henüz hesabında hiç işlem yok.",
     "onlyWith": "{name} ile {n} işlem | {name} ile {n} işlem",
     "onlyWithSomeone": "Yalnızca bir üyeyle işlemler",
-    "receiverNotFound": "Alıcı bulunamadı",
-    "show_all": "Bütün <strong>{count}</strong> işlemleri görüntüle."
+    "receiverNotFound": "Alıcı bulunamadı"
   },
   "transaction-link": {
     "send_you": "sana gönderiyor"
@@ -1822,5 +1903,10 @@
   "via_card": "kart ile",
   "via_greeting": "teşekkür mesajı yoluyla",
   "via_link": "link yoluyla",
+  "wait": {
+    "failed": "Şu anda yüklenemedi.",
+    "loading": "Yükleniyor …",
+    "retry": "Tekrar dene"
+  },
   "welcome": "Topluluğa hoş geldin"
 }

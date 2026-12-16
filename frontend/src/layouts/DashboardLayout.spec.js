@@ -1,10 +1,12 @@
 import { mount } from '@vue/test-utils'
+import { keepSignedIn } from '@test/keptSignedIn'
+import { passwordWindowOpen } from '@/composables/usePasswordConfirmation'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { nextTick, ref } from 'vue'
-import DashboardLayout from './DashboardLayout'
+import { DashboardLayout } from './DashboardLayout'
 import { walletStore } from '@test/walletStore'
 import { useWalletStore } from '@/store/useWalletStore'
 import { createRouter, createWebHistory } from 'vue-router'
@@ -15,10 +17,14 @@ import { forgetAllMemberAvatars, storedMemberAvatar } from '@/composables/useMem
 import { forgetViewport } from '@/composables/useViewport'
 import { transactionsUserCountQuery } from '@/graphql/transactions.graphql'
 import { LAST_TRANSACTIONS_PAGE_SIZE } from '@/constants'
-import FirstCreation from '@/components/FirstCreation.vue'
+import { FirstCreation } from '@/components/FirstCreation'
 import { EventMatchingHomeInvitation } from '@/components/EventMatchingHomeInvitation'
 import CONFIG from '@/config'
 import { forgetWayBack, rememberWayBack, wayBackFor } from '@/utils/adminWayBack'
+import {
+  forgetSupportTicketsMenu,
+  setSupportTicketsMenu,
+} from '@/composables/useSupportTicketsMenu'
 
 // `fileURLToPath`, not `new URL(...)`: jsdom brings its own `URL`, which node rejects.
 const here = dirname(fileURLToPath(import.meta.url))
@@ -83,6 +89,8 @@ vi.mock('vue-i18n', () => ({
     t: (key) => key,
     d: (value) => value,
     n: (value) => value,
+    // The footer is TSX now and reads the language here, where its template read `$i18n`.
+    locale: { value: 'en' },
   }),
   // ShowFriendsTile imports the component for its sentence with a slot in it.
   I18nT: { name: 'I18nT', render: () => null },
@@ -104,6 +112,10 @@ vi.mock('@/composables/useChatUpdates', async () => {
   }
 })
 
+/** The number on the app's icon (useAppBadge) -- its own spec adds it up; here only that it starts. */
+const appBadge = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useAppBadge', () => ({ useAppBadge: appBadge }))
+
 const router = createRouter({
   history: createWebHistory(),
   routes,
@@ -121,7 +133,6 @@ describe('DashboardLayout', () => {
   const createWalletStore = (gradidoID = null) => {
     logoutSpy = vi.fn()
     const pinia = walletStore({
-      publisherId: 123,
       firstName: 'User',
       lastName: 'Example',
       token: 'valid-token',
@@ -150,6 +161,12 @@ describe('DashboardLayout', () => {
         stubs: {
           RouterLink: true,
           RouterView: true,
+          // ⚠️ The layout is TSX now and imports the grid itself. In this file a row and a column
+          // were never registered and stood in the page as `brow` and `bcol` elements carrying
+          // what they were given (`cols`, their classes) -- which the tests below read. So they
+          // stay such elements.
+          BRow: { template: '<brow><slot /></brow>' },
+          BCol: { template: '<bcol><slot /></bcol>' },
           LastTransactions: true,
           Navbar: true,
           Sidebar: true,
@@ -206,6 +223,11 @@ describe('DashboardLayout', () => {
       expect(chatBeat.start).toHaveBeenCalledTimes(1)
       expect(chatBeat.start).toHaveBeenCalledWith({ query: mockApolloQuery })
       expect(chatBeat.stop).not.toHaveBeenCalled()
+    })
+
+    it("puts the menu's numbers on the app's icon, for the member's store", () => {
+      expect(appBadge).toHaveBeenCalledTimes(1)
+      expect(appBadge.mock.calls[0][0].$id).toBe('wallet')
     })
 
     it('stops when the layout goes', () => {
@@ -441,11 +463,12 @@ describe('DashboardLayout', () => {
        * from the layout's switch-over on, and by a negative margin.
        */
       it('lifts on the desk only', () => {
+        // The layout's global stylesheet, since the layout is a .tsx file.
         const source = readFileSync(
-          join(dirname(fileURLToPath(import.meta.url)), 'DashboardLayout.vue'),
+          join(dirname(fileURLToPath(import.meta.url)), 'DashboardLayout.css'),
           'utf8',
         )
-        const style = source.slice(source.indexOf('<style')).replace(/\/\*[\s\S]*?\*\//g, '')
+        const style = source.replace(/\/\*[\s\S]*?\*\//g, '')
         const rules = [...style.matchAll(/\.main-content\.content-at-heading\s*\{([^}]*)\}/g)]
         expect(rules).toHaveLength(1)
         expect(rules[0][1]).toMatch(/margin-top:\s*-\d+px/)
@@ -972,6 +995,36 @@ describe('DashboardLayout', () => {
    * own ran straight into it. So on every width under the cards -- and nowhere else, where
    * the phone keeps the page close under its heading.
    */
+  /**
+   * The switch of new support requests (K5) is the community's: the beat brings it to
+   * useSupportTicketsMenu, and the layout keeps it in the store, so the menu stands right at the
+   * next start, before the first answer. "Not known" -- no answer yet, or the beat stopped --
+   * takes nothing from the store.
+   */
+  describe('the switch of new support requests', () => {
+    afterEach(() => {
+      forgetSupportTicketsMenu()
+    })
+
+    it('keeps in the store what the beat says, each time it changes', async () => {
+      setSupportTicketsMenu({ active: false, inProgress: 0, unfinished: 0 })
+      await nextTick()
+      expect(useWalletStore(store).supportTicketsActive).toBe(false)
+
+      setSupportTicketsMenu({ active: true, inProgress: 0, unfinished: 0 })
+      await nextTick()
+      expect(useWalletStore(store).supportTicketsActive).toBe(true)
+    })
+
+    it('takes nothing from the store when the beat forgets', async () => {
+      setSupportTicketsMenu({ active: false, inProgress: 1, unfinished: 1 })
+      await nextTick()
+      forgetSupportTicketsMenu()
+      await nextTick()
+      expect(useWalletStore(store).supportTicketsActive).toBe(false)
+    })
+  })
+
   describe('the space between the balance cards and the page', () => {
     const gapOn = async (path) => {
       wrapper.vm.skeleton = false
@@ -989,14 +1042,18 @@ describe('DashboardLayout', () => {
       },
     )
 
-    it.each(['/contacts', '/settings', '/information', '/contributions/contribute'])(
-      'is left to the desk on %s, which shows no cards',
-      async (path) => {
-        const classes = await gapOn(path)
-        expect(classes).toContain('mt-0')
-        expect(classes).toContain('mt-lg-3')
-      },
-    )
+    // '/information' leads to the third tab of "Support" while the switch is not known (K5)
+    it.each([
+      '/contacts',
+      '/settings',
+      '/information',
+      '/support/write',
+      '/contributions/contribute',
+    ])('is left to the desk on %s, which shows no cards', async (path) => {
+      const classes = await gapOn(path)
+      expect(classes).toContain('mt-0')
+      expect(classes).toContain('mt-lg-3')
+    })
 
     /**
      * The layout names the sections in a list, and the cards live in the slots of
@@ -1004,12 +1061,13 @@ describe('DashboardLayout', () => {
      * of it would be the missing gap all over again, so the two are held against each other.
      */
     it('names exactly the sections whose header slot shows something', () => {
-      const source = readFileSync(join(here, 'DashboardLayout.vue'), 'utf8')
+      const source = readFileSync(join(here, 'DashboardLayout.tsx'), 'utf8')
       // Comments out first: a slot written into a note is not a slot.
-      const template = source.replace(/<!--[\s\S]*?-->/g, '')
-      const header = template.match(/<content-header[\s\S]*?<\/content-header>/)[0]
-      const filled = [...header.matchAll(/<template #(\w+)>([\s\S]*?)<\/template>/g)]
-        .filter(([, , body]) => body.trim() !== '')
+      const template = source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+      // The slots are the entries of `v-slots` now, each `name: () => …`; an empty one gives null.
+      const header = template.match(/<ContentHeader[\s\S]*?\n\s*\}\}\n\s*\/>/)[0]
+      const filled = [...header.matchAll(/^\s*(\w+): \(\) => (\S+)/gm)]
+        .filter(([, , body]) => body !== 'null,')
         .map(([, name]) => name)
       const listed = source
         .match(/const BALANCE_SECTIONS = \[([^\]]*)\]/)[1]
@@ -1302,6 +1360,19 @@ describe('DashboardLayout', () => {
       it('updates GDT balance', () => {
         expect(wrapper.vm.GdtBalance).toBe(100)
       })
+
+      // null: the GDT server could not be asked -- no amount, where 0 would be one
+      it('keeps a GDT balance the server could not ask for as none, not as 0', () => {
+        onResultHandler({
+          data: {
+            transactionList: {
+              balance: { balanceGDT: null, count: 4, linkCount: 8, balance: '1450' },
+              transactions: [],
+            },
+          },
+        })
+        expect(wrapper.vm.GdtBalance).toBeNull()
+      })
     })
 
     describe('update transactions returns error', () => {
@@ -1391,11 +1462,12 @@ describe('DashboardLayout', () => {
      * colour mode, and standing AFTER the hover rule so an open tool does not dim.
      */
     it('lights the tool whose page is open, in both colour modes', () => {
+      // The layout's global stylesheet, since the layout is a .tsx file.
       const source = readFileSync(
-        join(dirname(fileURLToPath(import.meta.url)), 'DashboardLayout.vue'),
+        join(dirname(fileURLToPath(import.meta.url)), 'DashboardLayout.css'),
         'utf8',
       )
-      const style = source.slice(source.indexOf('<style')).replace(/\/\*[\s\S]*?\*\//g, '')
+      const style = source.replace(/\/\*[\s\S]*?\*\//g, '')
       const light = style.match(
         /\n\.main-page \.sidebar-quick-row > a\[aria-current='page'\],\s*\.main-page \.sidebar-quick-row > a\[aria-current='page'\]:hover\s*\{([^}]*)\}/,
       )
@@ -1453,6 +1525,21 @@ describe('DashboardLayout', () => {
         it('redirects to login page', () => {
           expect(routerPushSpy).toHaveBeenCalledWith('/login')
         })
+      })
+
+      // "Angemeldet bleiben": the device's long-lived sign-in ends with the sign-out, at the
+      // server as well (utils/liteToken.js)
+      it("tells the server the device's long-lived sign-in that ends with it", async () => {
+        useWalletStore(store).gradidoID = 'aaaa-anna'
+        keepSignedIn('aaaa-anna', 'lite_anna')
+        try {
+          mockMutateFn.mockResolvedValue({ logout: 'success' })
+          await wrapper.findComponent({ name: 'Sidebar' }).vm.$emit('logout')
+          await nextTick()
+          expect(mockMutateFn).toHaveBeenCalledWith({ liteToken: 'lite_anna' })
+        } finally {
+          window.localStorage.removeItem('gradido-lite-token')
+        }
       })
 
       /**
@@ -1681,12 +1768,18 @@ describe('DashboardLayout', () => {
       closed: false,
       location: { origin: window.location.origin, pathname },
     })
-    const pressAdmin = () => wrapper.findComponent({ name: 'Sidebar' }).vm.$emit('admin')
+    // the entry waits for the session of the hour (hourOrPassword): a step of its own
+    const pressAdmin = async () => {
+      wrapper.findComponent({ name: 'Sidebar' }).vm.$emit('admin')
+      await nextTick()
+    }
 
     beforeEach(async () => {
       // A fresh layout starts on the skeleton, and the skeleton has no menu.
       vi.advanceTimersByTime(1500)
       await nextTick()
+      // the session of the hour runs: its token goes to the admin interface as it is
+      useWalletStore(store).tokenTime = Math.floor(Date.now() / 1000) + 600
       closeSpy = vi.spyOn(window, 'close').mockImplementation(() => undefined)
       // An address this test window can go to: jsdom moves within a page and nowhere else.
       CONFIG.ADMIN_AUTH_URL = `${window.location.origin}/admin/authenticate?token=`
@@ -1707,7 +1800,7 @@ describe('DashboardLayout', () => {
     it('leads to the page of the admin interface the moderator came from', async () => {
       useWalletStore(store).gradidoID = 'aaaa-anna'
       rememberWayBack('/creation-confirm', 'aaaa-anna')
-      CONFIG.ADMIN_AUTH_URL = '#admin-authenticate?token='
+      CONFIG.ADMIN_AUTH_URL = `${window.location.origin}${window.location.pathname}#admin-authenticate?token=`
 
       await pressAdmin()
 
@@ -1727,6 +1820,24 @@ describe('DashboardLayout', () => {
       expect(logoutSpy).not.toHaveBeenCalled()
     })
 
+    // "Angemeldet bleiben": after the hour the way back from the map window closes it all the
+    // same -- no token goes anywhere, so no password is asked (coderabbit on #4354)
+    it('closes the map window after the hour without asking for the password', async () => {
+      useWalletStore(store).gradidoID = 'aaaa-anna'
+      useWalletStore(store).tokenTime = 1
+      keepSignedIn('aaaa-anna', 'lite_anna')
+      window.name = 'gradido-wallet-map'
+      window.opener = adminBehind()
+      try {
+        await pressAdmin()
+        await flushPromises()
+        expect(passwordWindowOpen.value).toBe(false)
+        expect(closeSpy).toHaveBeenCalledTimes(1)
+      } finally {
+        window.localStorage.removeItem('gradido-lite-token')
+      }
+    })
+
     // Where the admin interface is NOT there behind the window any more -- closed, or on the
     // wallet's sign-in page after its sign-in ran out -- is decided and tested in
     // utils/adminMapWindow. Here only: the entry asks, with this window and the address of the
@@ -1735,7 +1846,7 @@ describe('DashboardLayout', () => {
     // token (utils/authToken), so the address names none, and signing out here would sign the
     // admin interface out as well.
     it('leaves for the admin interface in any other window, and signs nobody out', async () => {
-      CONFIG.ADMIN_AUTH_URL = '#admin-authenticate?token='
+      CONFIG.ADMIN_AUTH_URL = `${window.location.origin}${window.location.pathname}#admin-authenticate?token=`
 
       await pressAdmin()
 

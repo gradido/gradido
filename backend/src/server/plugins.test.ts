@@ -207,6 +207,15 @@ describe('the answer in the request log', () => {
     expect(traced).toBe('Response-Data: left out, it holds a video room')
   })
 
+  it('is left out where the request was handed the long-lived sign-in of a device', async () => {
+    const traced = await answerTraced(
+      { requestBudget: { ...newRequestBudget(), liteTokensServed: 1 } },
+      { startLiteSession: 'lite_q8Zr2mXv4tLp' },
+    )
+    expect(traced).not.toContain('q8Zr2mXv4tLp')
+    expect(traced).toBe('Response-Data: left out, it holds a sign-in')
+  })
+
   it('is left out where the request was handed a picture of a chat message', async () => {
     const picture = Buffer.from('a private picture of Anna and Ben').toString('base64')
     const traced = await answerTraced(
@@ -324,6 +333,24 @@ describe('the answer in the request log', () => {
     )
     expect(traced).not.toContain('Lieblingsstadt')
     expect(traced).toBe('Response-Data: left out, it holds a remark')
+  })
+
+  it("is left out where the request read a member's support request or its thread", async () => {
+    const traced = await answerTraced(
+      { requestBudget: { ...newRequestBudget(), supportTicketReadsServed: 1 } },
+      { listSupportTickets: { tickets: [{ text: 'Meine Tochter heisst Ramona' }] } },
+    )
+    expect(traced).not.toContain('Ramona')
+    expect(traced).toBe('Response-Data: left out, it holds a support request')
+  })
+
+  it('is left out where the request wrote in the support', async () => {
+    const traced = await answerTraced(
+      { requestBudget: { ...newRequestBudget(), supportTicketWritesServed: 1 } },
+      { createSupportTicketMessage: { message: 'Meine Tochter heisst Ramona' } },
+    )
+    expect(traced).not.toContain('Ramona')
+    expect(traced).toBe('Response-Data: left out, it holds a support request')
   })
 
   it('is written where the request was handed no picture of any kind', async () => {

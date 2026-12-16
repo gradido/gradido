@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { createCipheriv, createHmac } from 'node:crypto'
+import { Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { CodeType } from './CodeType.enum'
 import {
@@ -9,8 +11,8 @@ import {
 } from './GuarantorCode.logic'
 
 const USER_ID = 4711
-const COMMUNITY = '0b9e5c2e-8d7a-4a8f-9d3f-4c7d2f6a1b01'
-const OTHER_COMMUNITY = '6f1c7a5e-2b3d-4e8f-a1b2-c3d4e5f60718'
+const COMMUNITY = Uuid.parse('0b9e5c2e-8d7a-4a8f-9d3f-4c7d2f6a1b01')
+const OTHER_COMMUNITY = Uuid.parse('6f1c7a5e-2b3d-4e8f-a1b2-c3d4e5f60718')
 const NOW = new Date('2026-09-22T10:00:00.000Z')
 const minutes = (n: number): Date => new Date(NOW.getTime() + n * 60 * 1000)
 const nowSeconds = NOW.getTime() / 1000
@@ -71,11 +73,10 @@ describe('GuarantorCode.logic', () => {
     })
 
     // A code for nobody would be a bug in the caller, not something to hand out.
-    it('refuses a missing user id or community', () => {
+    it('refuses a missing user id', () => {
       expect(() => mintGuarantorCode(0, COMMUNITY, NOW)).toThrow()
       expect(() => mintGuarantorCode(-1, COMMUNITY, NOW)).toThrow()
       expect(() => mintGuarantorCode(1.5, COMMUNITY, NOW)).toThrow()
-      expect(() => mintGuarantorCode(USER_ID, '', NOW)).toThrow()
     })
   })
 

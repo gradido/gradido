@@ -2,7 +2,7 @@ import { CommunityStatistics, DynamicStatisticsFields } from '@model/CommunitySt
 import {
   AppDatabase,
   Transaction as DbTransaction,
-  User as DbUser,
+  dbCountUsersLegacy,
   dbSelectLatestUserBalances,
 } from 'database'
 import { GradidoUnit } from 'shared'
@@ -21,12 +21,12 @@ export class StatisticsResolver {
 
   @FieldResolver(() => Number)
   async allUsers(): Promise<number> {
-    return await DbUser.count({ withDeleted: true })
+    return await dbCountUsersLegacy({ withDeleted: true })
   }
 
   @FieldResolver()
   async totalUsers(): Promise<number> {
-    return await DbUser.count()
+    return await dbCountUsersLegacy()
   }
 
   @FieldResolver()

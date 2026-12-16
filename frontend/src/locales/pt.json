@@ -40,6 +40,7 @@
       "oneDonation": "És um presente para a comunidade. 1000 obrigado por estares connosco.",
       "oneGratitude": "Uns pelos outros, por todas as pessoas, pela natureza."
     },
+    "textSize": "Tamanho do texto",
     "toAccount": "Ir para a minha conta",
     "triads": {
       "design": {
@@ -360,6 +361,8 @@
     "reactionMine": "a tua reação",
     "reactionTakenBack": "Reação retirada",
     "reactionsLead": "Reações:",
+    "receiptDelivered": "Entregue",
+    "receiptRead": "Lida",
     "remaining": "Resta {n} carácter | Restam {n} caracteres",
     "reply": "Responder",
     "replyCancel": "Cancelar a resposta",
@@ -495,6 +498,7 @@
       "myContributionNoteList": "Podes editar ou eliminar a qualquer momento as contribuições que ainda não foram confirmadas.",
       "pending": "Submetido e à espera de confirmação"
     },
+    "badge": "{n} contribuição com uma questão para ti | {n} contribuições com uma questão para ti",
     "communityWindow": "Contribuições dos últimos {months} meses",
     "creationGroup": {
       "help": "Opcional. Também funciona sem grupo. Uma #palavra no texto não define um grupo — é para isso que serve este campo.",
@@ -503,6 +507,7 @@
     },
     "delete": "Eliminar mesmo a contribuição? Depois fica visível apenas para ti e os moderadores, invisível para a comunidade.",
     "deleted": "A contribuição foi eliminada. Agora fica visível apenas para ti e os moderadores, invisível para a comunidade.",
+    "dot": "Uma questão sobre uma das tuas contribuições",
     "filter": {
       "all": "(todas)",
       "byGroup": "Filtrar por grupo de criação",
@@ -519,7 +524,6 @@
       "yourContribution": "A tua contribuição para o bem comum"
     },
     "isEdited": "editou a contribuição",
-    "lastContribution": "Últimas contribuições",
     "memoIsPublic": "A tua descrição aparece na lista da comunidade, onde é visível para todos os membros. Aí figura o número da contribuição em vez do teu nome.",
     "noContributions": {
       "allContributions": "Ainda não foram submetidas contribuições.",
@@ -567,7 +571,6 @@
   "delete": "Eliminar",
   "download": "Transferir",
   "edit": "editar",
-  "em-dash": "—",
   "emailChange": {
     "confirm": {
       "button": "Confirmar o novo endereço",
@@ -592,7 +595,8 @@
     "resendTooSoon": "O e-mail de confirmação acabou de ser enviado. Aguarda alguns minutos antes de o pedires de novo.",
     "resent": "O e-mail de confirmação vai de novo a caminho.",
     "strip": "Um e-mail de confirmação vai a caminho de ti — clica na ligação que ele contém. Já podes usar a tua conta por completo até {deadline}.",
-    "title": "Confirma o teu endereço de e-mail"
+    "title": "Confirma o teu endereço de e-mail",
+    "writeSupport": "O e-mail não chega? Escreve ao suporte."
   },
   "emoji": {
     "choice": "Emojis",
@@ -605,6 +609,7 @@
     "email-already-sent": "Já te enviámos um e-mail há menos de 10 minutos.",
     "empty-transactionlist": "Ocorreu um erro na transmissão do número das tuas transações.",
     "no-account": "Infelizmente não encontrámos uma conta (ativada) para os dados indicados.",
+    "no-storage": "O Gradido precisa do armazenamento do navegador. Permite os cookies e os dados de sites para esta página e recarrega-a.",
     "no-transactionlist": "Infelizmente ocorreu um erro. Não foram transmitidas transações pelo servidor.",
     "no-user": "Nenhum utilizador com estes dados de acesso.",
     "session-expired": "A sessão foi terminada por motivos de segurança.",
@@ -757,6 +762,7 @@
     "change": "Alterar",
     "check_now": "Verificar agora",
     "close": "Fechar",
+    "collapse": "Recolher",
     "community-not-reachable": "Esta comunidade não está acessível neste momento. Verifica que comunidade está selecionada.",
     "current_available": "Atualmente disponível",
     "current_balance": "Saldo atual",
@@ -845,6 +851,7 @@
         "min": "A descrição da atividade deve ter pelo menos {min} caracteres.",
         "required": "A descrição da atividade é obrigatória."
       },
+      "email": "O campo {fieldName} deve ser um email válido",
       "gddSendAmount": "O campo {_field_} deve ser um número entre {min} e {max} com no máximo duas casas decimais.",
       "hours": {
         "decimal-places": "As horas devem conter no máximo duas casas decimais.",
@@ -859,11 +866,13 @@
         "typeError": "O destinatário deve ser um e-mail, um nome de utilizador ou um ID Gradido."
       },
       "is-not": "Não podes enviar Gradidos a ti mesmo!",
+      "maxLength": "O campo {fieldName} deve conter no máximo {max} caracteres",
       "memo": {
         "max": "A mensagem não deve ter mais de {max} caracteres.",
         "min": "A mensagem deve ter pelo menos {min} caracteres.",
         "required": "A mensagem é obrigatória."
       },
+      "minLength": "O campo {fieldName} deve conter pelo menos {min} caracteres",
       "requiredField": "O campo {fieldName} é obrigatório",
       "subject": {
         "max": "O assunto não deve ter mais de {max} caracteres.",
@@ -956,6 +965,18 @@
   "gradidoid-copied-to-clipboard": "O ID Gradido foi copiado para a área de transferência.",
   "gradidoid-not-copied": "O teu dispositivo não permite copiar. Seleciona o endereço e copia-o à mão.",
   "h": "h",
+  "homeScreen": {
+    "add": "Desloca a lista um pouco para baixo até «Adicionar ao ecrã principal», toca aí no «+» e depois em «Adicionar».",
+    "after": "Depois abre o Gradido pelo novo ícone e inicia sessão lá.",
+    "close": "Fechar aviso",
+    "install": "Instalar",
+    "installIntro": "Instala o Gradido neste dispositivo. Assim abre-se a partir do seu próprio ícone.",
+    "intro": "Põe o Gradido no teu ecrã principal. Assim abre-se com um toque.",
+    "openInBrowser": "Abriste esta página a partir de outra app, por exemplo o Instagram ou o Telegram. Abre-a no teu navegador, por exemplo o Chrome, através do menu dessa app. Aí podes instalar o Gradido.",
+    "openInSafari": "Abriste esta página a partir de outra app, por exemplo o Instagram ou o Telegram. Abre-a no Safari através do menu dessa app. Aí podes pôr o Gradido no teu ecrã principal.",
+    "share": "Toca no ícone de partilha. Se não o vires, toca primeiro em «•••».",
+    "title": "Gradido como app"
+  },
   "info": "Informação",
   "keptPicture": {
     "both": "Mostrar as duas imagens de {name}",
@@ -977,6 +998,14 @@
   "language": "Idioma",
   "link-load": "Carregar o último link | Carregar os últimos {n} links",
   "link-load-more": "Carregar mais {n} links",
+  "lite": {
+    "confirm": "Confirmar",
+    "confirm-text": "Para isto, a carteira pede a tua palavra-passe, mesmo que mantenhas a sessão iniciada.",
+    "confirm-title": "Por favor, confirma com a tua palavra-passe",
+    "keep-signed-in": "Manter sessão iniciada",
+    "not-confirmed": "Sem a tua palavra-passe isto não é possível.",
+    "wrong-password": "A palavra-passe não está correta."
+  },
   "login": "Iniciar sessão",
   "matching": {
     "about": {
@@ -1001,6 +1030,7 @@
       "edit": "Editar",
       "emptyText": "Oferece algo, procura algo ou partilha um interesse, e deixa que te encontrem.",
       "emptyTitle": "Ainda não há entradas.",
+      "exactSentence": "Frase exata",
       "new": "Nova entrada",
       "noDetails": "(sem detalhes)",
       "pause": "Pausar",
@@ -1060,6 +1090,7 @@
         "w": "a oeste"
       },
       "empty": "Neste momento não está aqui ninguém. Aumenta o raio ou procura noutro sítio.",
+      "emptyExact": "Aqui ninguém escreveu exatamente esta frase. Aumenta o raio ou procura noutro sítio.",
       "fromHome": "a partir da tua casa",
       "heading": "Pessoas por perto",
       "kmEtwa": "cerca de {n} km",
@@ -1131,6 +1162,7 @@
       "choose": "Escolhe:",
       "completeSentence": "Completa esta frase:",
       "detailsHeading": "Detalhes — para que as pessoas certas te encontrem:",
+      "exactSentenceHint": "Esta entrada mostra-te as pessoas que têm exatamente esta frase. Se alterares a frase, a entrada volta a procurar temas semelhantes.",
       "remote": "Também disponível a nível supra-regional / online",
       "remoteHint": "Assim também apareces na pesquisa supra-regional.",
       "sentenceStart": "{start} …"
@@ -1164,6 +1196,8 @@
     "query": {
       "all": "Todas as minhas entradas",
       "clear": "Repor a pesquisa",
+      "exact": "Exatamente esta entrada",
+      "exactPeople": "{n} pessoa | {n} pessoas",
       "keep": "Manter como entrada",
       "keepAsk": "Seres encontrado por «{text}» de agora em diante?",
       "keepNever": "Não perguntar mais",
@@ -1241,6 +1275,8 @@
     }
   },
   "navigation": {
+    "adminCreations": "{n} criação aberta | {n} criações abertas",
+    "adminSupportTickets": "{n} pedido de suporte aberto | {n} pedidos de suporte abertos",
     "admin_area": "Admin",
     "back-to-account": "Voltar à conta",
     "back-to-settings": "Voltar às definições",
@@ -1273,8 +1309,15 @@
     "send": "Enviar Gradido e e‑mail",
     "settings": "Definições",
     "show-friends": "Mostra aos teus amigos",
+    "support": "Suporte",
     "thank-you-greeting": "Postal de agradecimento",
     "transactions": "As tuas transações"
+  },
+  "pagination": {
+    "label": "Paginação",
+    "next": "Ir para a página seguinte",
+    "page": "Ir para a página {page}",
+    "previous": "Ir para a página anterior"
   },
   "public-profile": {
     "address": "Endereço Gradido",
@@ -1449,12 +1492,7 @@
       "enabled": "Os dados são exportados para a Gradido Community"
     },
     "language": {
-      "de": "Deutsch",
-      "en": "English",
       "error": "Não foi possível atualizar as definições de idioma.",
-      "es": "Español",
-      "fr": "Français",
-      "nl": "Nederlands",
       "success": "O teu idioma foi alterado com sucesso."
     },
     "menu": {
@@ -1609,6 +1647,50 @@
   "status": "Estado",
   "submitted": "Submetido",
   "success": "Sucesso",
+  "support": {
+    "answerQuestion": "Existe uma nova mensagem para este pedido.",
+    "badge": "{n} pedido com uma questão para ti | {n} pedidos com uma questão para ti",
+    "changed": "Este pedido mudou entretanto.",
+    "closed": "O pedido está fechado.",
+    "done": "Resolvido, agradeço",
+    "dot": "Uma questão sobre um dos teus pedidos",
+    "failed": "Infelizmente, não resultou. Tenta outra vez, por favor.",
+    "info": {
+      "information": "Aqui está o que é importante para a tua comunidade e quem cuida dela. A forma mais simples de fazeres a tua pergunta é em «Escrever».",
+      "informationOff": "Aqui está o que é importante para a tua comunidade e quem cuida dela.",
+      "myRequests": "Aqui estão os teus pedidos e as respostas. Se voltares a escrever, o pedido fica novamente aberto.",
+      "write": {
+        "answer": "Recebes a resposta por e-mail. Também a encontras aqui, em «Os meus pedidos».",
+        "text": "Escreve-nos sobre aquilo em que precisas de ajuda. Uma pessoa da tua comunidade lê o teu pedido e responde-te.",
+        "title": "Aqui recebes ajuda"
+      }
+    },
+    "legend": {
+      "closed": "fechado",
+      "deleted": "eliminado",
+      "inProgress": "Há uma questão dos moderadores.",
+      "open": "enviado, à espera de resposta"
+    },
+    "messagesReached": "Este pedido já tem {max} mensagens. Faz um novo pedido, por favor.",
+    "messagesReachedOff": "Este pedido já tem {max} mensagens. Podes contactar o suporte através de {mail}.",
+    "myRequests": "Os meus pedidos",
+    "noRequests": "Ainda não fizeste nenhum pedido.",
+    "number": "Pedido n.º {number}",
+    "off": "De momento, os novos pedidos estão desativados na tua comunidade. Podes contactar o suporte através de {mail}.",
+    "perDayReached": "Nas últimas 24 horas já fizeste {max} pedidos. Continua a escrever num deles, por favor.",
+    "placeholder": "Em que te podemos ajudar?",
+    "question": "A tua pergunta",
+    "readBy": {
+      "group": "O teu pedido vai para o suporte do grupo «{group}». Os outros membros não o podem ver.",
+      "none": "O teu pedido vai para o suporte da comunidade. Os outros membros não o podem ver."
+    },
+    "reassigned": "O suporte encaminhou o teu pedido",
+    "reassignedBy": "{name} encaminhou o teu pedido",
+    "reassignedFromTo": "de {from} para {to}",
+    "send": "Enviar",
+    "sent": "O teu pedido foi enviado.",
+    "write": "Escrever"
+  },
   "thank-you-card": {
     "back-to-calculator": "Voltar à calculadora",
     "name": "Cartão de agradecimento",
@@ -1813,8 +1895,7 @@
     "nullTransactions": "Ainda não tens transações na tua conta.",
     "onlyWith": "{n} movimento com {name} | {n} movimentos com {name}",
     "onlyWithSomeone": "Apenas movimentos com um membro",
-    "receiverNotFound": "Destinatário não encontrado",
-    "show_all": "Ver todas as <strong>{count}</strong> transações"
+    "receiverNotFound": "Destinatário não encontrado"
   },
   "transaction-link": {
     "send_you": "envia-te"
@@ -1822,5 +1903,10 @@
   "via_card": "através de um cartão",
   "via_greeting": "através de um postal",
   "via_link": "através de um link",
+  "wait": {
+    "failed": "Não foi possível carregar agora.",
+    "loading": "Carregando …",
+    "retry": "Tentar novamente"
+  },
   "welcome": "Damos-te as boas-vindas à comunidade"
 }

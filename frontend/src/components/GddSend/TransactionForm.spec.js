@@ -127,7 +127,7 @@ describe('TransactionForm', () => {
   })
 
   // ⛔ The admin interface opens the wallet on /send/<community>/<member>#send-form, in a window
-  // 760 px high: the arrow behind a member's name (admin/src/components/MemberWalletLink.tsx).
+  // 760 px high: the arrow behind a member's name (admin/src/components/MemberWalletLink.ts).
   // The router scrolls to that hash, so the form has to be the element of this id -- the two
   // apps share no code, and a word changed on one side alone is a page that opens at its top,
   // with the form and the member in it below the fold.
@@ -182,7 +182,7 @@ describe('TransactionForm', () => {
       expect(() => openedOn({ hash: '#send-form' })).not.toThrow()
     })
 
-    // Up to 450 px the navbar stays at the top of the window (Menu/Navbar.vue), and the switch
+    // Up to 450 px the navbar stays at the top of the window (Menu/Navbar.tsx), and the switch
     // between sending, link and e-mail stood under it.
     describe('under a navbar that stays at the top of the window', () => {
       let bar

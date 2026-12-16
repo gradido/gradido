@@ -1,17 +1,16 @@
-// AI-GENERATED — not an architecture reference
-import { randomBytes } from 'node:crypto'
 import { ApolloServerTestClient, cleanDB, testEnvironment } from '@test/helpers'
 import { getLogger } from 'config-schema/test/testSetup'
 import { ApiClient, MemberAvatarsQuestion } from 'core'
 import {
   AppDatabase,
-  Community as DbCommunity,
+  CommunitiesSelect,
+  createCommunity,
   User as DbUser,
+  dbDeleteForeignCommunity,
   dbUpsertForeignMemberAvatarDates,
   foreignMemberAvatarDatesTable,
 } from 'database'
-import { MEMBER_AVATARS_MAX_REFS } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { MEMBER_AVATARS_MAX_REFS, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { refreshForeignMemberAvatarDates } from './refreshForeignMemberAvatarDates'
 
@@ -33,22 +32,22 @@ let testEnv: {
   query: ApolloServerTestClient['query']
   db: AppDatabase
 }
-let peerUuid: string
+let peerUuid: Uuid
 let questions: MemberAvatarsQuestion[] = []
 let request: jest.SpyInstance | undefined
 
 /** A `users` row the way the federation stores the counterparty of a transfer. */
-const storedMember = async (communityUuid: string): Promise<string> => {
+const storedMember = async (communityUuid: Uuid): Promise<Uuid> => {
   const row = DbUser.create()
   row.foreign = true
   row.communityUuid = communityUuid
-  row.gradidoID = uuidv4()
-  row.alias = `far${row.gradidoID.slice(0, 8)}`
+  row.gradidoID = Uuid.v4()
+  row.alias = `far${row.gradidoID.toString().slice(0, 8)}`
   await row.save()
   return row.gradidoID
 }
 
-const pair = (communityUuid: string, gradidoId: string) => `${communityUuid}/${gradidoId}`
+const pair = (communityUuid: Uuid, gradidoId: Uuid) => `${communityUuid}/${gradidoId}`
 
 /** Everything the table holds, as plain values. */
 const storedDates = async () => {
@@ -71,6 +70,7 @@ const clearDates = async () => {
   await AppDatabase.getInstance().getDrizzleDataSource().delete(foreignMemberAvatarDatesTable)
 }
 
+// as the wire carries it
 type DateAnswer = { gradidoId: string; avatarUpdatedAt: string }[] | null
 // what Eden hands back for a community that does not answer: a fetch that failed
 const NO_ANSWER = { data: null, error: { status: 503, value: 'connect ECONNREFUSED' } }
@@ -91,28 +91,20 @@ const peerDoesNotAnswer = () => peerAnswers(() => null)
 beforeAll(async () => {
   testEnv = await testEnvironment(logger)
   await cleanDB()
-  await DbCommunity.create({
-    foreign: false,
+  await createCommunity(false, {
     url: 'http://home.invalid/api/',
-    publicEncryptionKey: randomBytes(32),
-    publicKey: randomBytes(32),
-    communityUuid: uuidv4(),
+    communityUuid: Uuid.v4(),
     name: 'Home community',
     description: 'this side of the border',
-    creationDate: new Date(),
-  }).save()
-  peerUuid = uuidv4()
-  await DbCommunity.create({
-    foreign: true,
+  })
+  peerUuid = Uuid.v4()
+  await createCommunity(true, {
     url: 'http://peer.invalid/api/',
-    publicEncryptionKey: randomBytes(32),
-    publicKey: randomBytes(32),
     communityUuid: peerUuid,
     authenticatedAt: new Date(),
     name: 'Peer community',
     description: 'the other side of the border',
-    creationDate: new Date(),
-  }).save()
+  })
 })
 
 beforeEach(() => {
@@ -132,8 +124,8 @@ afterAll(async () => {
 
 describe('refreshForeignMemberAvatarDates', () => {
   describe('a community with two stored members', () => {
-    let anna: string
-    let otto: string
+    let anna: Uuid
+    let otto: Uuid
 
     beforeEach(async () => {
       await clearDates()
@@ -143,7 +135,7 @@ describe('refreshForeignMemberAvatarDates', () => {
     })
 
     it('stores the date the other community names, and null for the member it does not name', async () => {
-      peerAnswers(() => [{ gradidoId: anna, avatarUpdatedAt: PICTURE }])
+      peerAnswers(() => [{ gradidoId: anna.toString(), avatarUpdatedAt: PICTURE }])
 
       await refreshForeignMemberAvatarDates()
 
@@ -178,7 +170,7 @@ describe('refreshForeignMemberAvatarDates', () => {
           checkedAt: LONG_AGO,
         },
       ])
-      peerAnswers(() => [{ gradidoId: anna, avatarUpdatedAt: NEWER }])
+      peerAnswers(() => [{ gradidoId: anna.toString(), avatarUpdatedAt: NEWER }])
 
       await refreshForeignMemberAvatarDates()
 
@@ -213,7 +205,7 @@ describe('refreshForeignMemberAvatarDates', () => {
       // The one trace an admin has of a community that stays silent, naming it.
       expect(logger.warn).toHaveBeenCalledWith(
         'no picture dates from another community',
-        expect.stringContaining(peerUuid),
+        expect.stringContaining(peerUuid.toString()),
       )
     })
   })
@@ -225,7 +217,7 @@ describe('refreshForeignMemberAvatarDates', () => {
         Array.from({ length: MEMBER_AVATARS_MAX_REFS + 1 }, (_, n) => ({
           foreign: true,
           communityUuid: peerUuid,
-          gradidoID: uuidv4(),
+          gradidoID: Uuid.v4(),
           alias: `farMember${n}`,
         })),
       )
@@ -241,7 +233,10 @@ describe('refreshForeignMemberAvatarDates', () => {
 
     it('asks in blocks no larger than one request may be, and stores every answer', async () => {
       peerAnswers((question) =>
-        question.gradidoIds.map((gradidoId) => ({ gradidoId, avatarUpdatedAt: PICTURE })),
+        question.gradidoIds.map((gradidoId) => ({
+          gradidoId: gradidoId.toString(),
+          avatarUpdatedAt: PICTURE,
+        })),
       )
 
       await refreshForeignMemberAvatarDates()
@@ -290,7 +285,10 @@ describe('refreshForeignMemberAvatarDates', () => {
         asked += 1
         return asked > 1
           ? null
-          : question.gradidoIds.map((gradidoId) => ({ gradidoId, avatarUpdatedAt: NEWER }))
+          : question.gradidoIds.map((gradidoId) => ({
+              gradidoId: gradidoId.toString(),
+              avatarUpdatedAt: NEWER,
+            }))
       })
 
       await refreshForeignMemberAvatarDates()
@@ -312,30 +310,26 @@ describe('refreshForeignMemberAvatarDates', () => {
   })
 
   describe('whom it does not ask', () => {
-    let stranger: DbCommunity
+    let stranger: CommunitiesSelect
 
     beforeAll(async () => {
       await clearDates()
       await DbUser.delete({ foreign: true })
       // Everything the question needs -- keys, a uuid, members stored of it -- except the
       // completed handshake. The other side would refuse; asking would only cost the time limit.
-      stranger = await DbCommunity.create({
-        foreign: true,
+      stranger = await createCommunity(true, {
         url: 'http://stranger.invalid/api/',
-        publicEncryptionKey: randomBytes(32),
-        publicKey: randomBytes(32),
-        communityUuid: uuidv4(),
+        communityUuid: Uuid.v4(),
         authenticatedAt: null,
         name: 'Stranger community',
         description: 'never shook hands',
-        creationDate: new Date(),
-      }).save()
-      await storedMember(stranger.communityUuid as string)
+      })
+      await storedMember(stranger.communityUuid)
     })
 
     afterAll(async () => {
       await DbUser.delete({ foreign: true })
-      await DbCommunity.delete({ id: stranger.id })
+      await dbDeleteForeignCommunity(stranger.id)
     })
 
     it('asks neither a community without stored members nor one without the handshake', async () => {

@@ -1,6 +1,14 @@
 import { RoleNames } from '@enum/RoleNames'
 import { cleanDB, testEnvironment } from '@test/helpers'
-import { AppDatabase, CreationGroup, UserCreationGroup, UserRole } from 'database'
+import {
+  AppDatabase,
+  type CreationGroupRef,
+  dbInsertCreationGroup,
+  dbInsertUserRoles,
+  dbSelectUserCreationGroups,
+  dbSelectUserRole,
+  dbUpdateUserRoleSupportDuty,
+} from 'database'
 import { getLogger as originalGetLogger } from 'log4js'
 import { parseModeratorScope } from './util/findContributions'
 import { saveModeratorScope } from './util/moderatorCreationGroupScope'
@@ -25,21 +33,20 @@ afterAll(async () => {
   await db.destroy()
 })
 
-const makeGroup = async (tag: string): Promise<CreationGroup> => {
-  const entry = CreationGroup.create()
-  entry.tag = tag
-  entry.name = tag
-  await entry.save()
-  return entry
+async function makeGroup(tag: string): Promise<CreationGroupRef> {
+  const result = await dbInsertCreationGroup({ tag, name: tag })
+  if (!result.success) {
+    throw result.error
+  }
+  return {
+    id: result.value,
+    tag,
+    name: tag,
+  }
 }
 
-const makeModerator = async (userId: number): Promise<void> => {
-  const role = UserRole.create()
-  role.createdAt = new Date()
-  role.userId = userId
-  role.role = RoleNames.MODERATOR
-  await role.save()
-}
+const makeModerator = (userId: number): Promise<void> =>
+  dbInsertUserRoles([{ userId, role: RoleNames.MODERATOR }])
 
 describe("a user's personal creation-group list", () => {
   // ⚠️ Without folding on the canonical id this does not merely store a duplicate -- it puts
@@ -53,7 +60,7 @@ describe("a user's personal creation-group list", () => {
     const saved = await saveUserCreationGroups(7001, ['brassband', 'BrassBand', 'choir'])
 
     expect(saved.map((group) => group.tag)).toEqual(['brassband', 'choir'])
-    const links = await UserCreationGroup.find({ where: { userId: 7001 } })
+    const links = await dbSelectUserCreationGroups(7001)
     expect(links).toHaveLength(2)
   })
 
@@ -88,7 +95,7 @@ describe("a user's personal creation-group list", () => {
     const saved = await saveUserCreationGroups(7006, ['Monchengladbach', 'Mönchengladbach'])
 
     expect(saved.map((group) => group.tag)).toEqual(['Mönchengladbach'])
-    expect(await UserCreationGroup.find({ where: { userId: 7006 } })).toHaveLength(1)
+    expect(await dbSelectUserCreationGroups(7006)).toHaveLength(1)
   })
 
   it('replaces the previous list rather than adding to it', async () => {
@@ -99,7 +106,7 @@ describe("a user's personal creation-group list", () => {
     const saved = await saveUserCreationGroups(7003, ['newone'])
 
     expect(saved.map((group) => group.tag)).toEqual(['newone'])
-    expect(await UserCreationGroup.find({ where: { userId: 7003 } })).toHaveLength(1)
+    expect(await dbSelectUserCreationGroups(7003)).toHaveLength(1)
   })
 
   it('empties the list when given nothing', async () => {
@@ -107,7 +114,7 @@ describe("a user's personal creation-group list", () => {
     await saveUserCreationGroups(7004, ['tobecleared'])
 
     expect(await saveUserCreationGroups(7004, [])).toEqual([])
-    expect(await UserCreationGroup.find({ where: { userId: 7004 } })).toHaveLength(0)
+    expect(await dbSelectUserCreationGroups(7004)).toHaveLength(0)
   })
 })
 
@@ -121,8 +128,8 @@ describe("a moderator's visibility scope", () => {
     const stored = await saveModeratorScope(7101, ['scopefold', 'ScopeFold'])
 
     expect(stored).toEqual(['scopefold'])
-    const role = await UserRole.findOneOrFail({ where: { userId: 7101 } })
-    expect(parseModeratorScope(role.visibleCreationGroups)).toEqual(['scopefold'])
+    const role = await dbSelectUserRole(7101)
+    expect(parseModeratorScope(role?.visibleCreationGroups ?? null)).toEqual(['scopefold'])
   })
 
   // The sentinels are values, not group names, and must survive the folding untouched.
@@ -151,5 +158,18 @@ describe("a moderator's visibility scope", () => {
     await makeModerator(7104)
 
     expect(await saveModeratorScope(7104, ['Alesund'])).toEqual(['Ålesund'])
+  })
+
+  // Support-Anfragen K6: the tick "may handle support requests" lives on the row the scope is
+  // saved on; saving the scope writes its own column only, so a tick set before stays.
+  it('keeps the tick when the scope is saved', async () => {
+    await makeModerator(7105)
+    expect(await dbUpdateUserRoleSupportDuty(7105, true)).toEqual({ success: true })
+
+    await saveModeratorScope(7105, ['*untagged'])
+
+    const row = await dbSelectUserRole(7105)
+    expect(row?.visibleCreationGroups).toBe('["*untagged"]')
+    expect(row?.supportDuty).toBe(true)
   })
 })

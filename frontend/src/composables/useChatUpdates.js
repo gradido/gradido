@@ -3,6 +3,16 @@
 import { readonly, ref } from 'vue'
 import { newChatMessagesSince } from '@/graphql/chat.graphql'
 import { refreshContactsPanel } from '@/composables/useContactsPanel'
+import {
+  forgetContributionsInProgress,
+  setContributionsInProgress,
+} from '@/composables/useContributionsInProgress'
+import { forgetModerationWaiting, setModerationWaiting } from '@/composables/useModerationWaiting'
+import { APP_BADGE_HIDDEN_INTERVAL_MS, appBadgeShown, showAppBadge } from '@/utils/appBadge'
+import {
+  forgetSupportTicketsMenu,
+  setSupportTicketsMenu,
+} from '@/composables/useSupportTicketsMenu'
 
 /**
  * The chat's one beat (E-017): ONE question -- "what is new for me since this id?" -- asked for
@@ -26,6 +36,24 @@ import { refreshContactsPanel } from '@/composables/useContactsPanel'
  *
  * Started by the layout of the signed-in wallet (DashboardLayout) and stopped when it goes, and
  * by the store's logout: nothing of one member's chat reaches the next member on this device.
+ *
+ * The document asks three fields more beside the chat's: `supportTicketsMenu` (Support-Anfragen
+ * K5), which goes on to useSupportTicketsMenu as it came, `countContributionsInProgress` (the
+ * mark at "Schöpfen", Bernd 16.11.2026), which goes on to useContributionsInProgress, and
+ * `moderationWaiting` (the two numbers at "Admin", "Meine Gruppen" MG3), which goes on to
+ * useModerationWaiting. None is anything to the chat, and none fails a question (the server
+ * answers them null where it cannot count), so the beat stays the chat's.
+ *
+ * And how far the other member of an open conversation of two has read (Chat E-093, the two
+ * ticks): a thread that wants to know names the member (`watchChatRead`), the question carries
+ * the members named (`readBy`), and each watcher is handed its place in the answer (`readUpTo`).
+ * Nothing of it is kept here: no store, nothing on the device -- only the thread's page holds the
+ * number it came with, in Apollo's cache, which the logout clears.
+ *
+ * Out of sight the beat rests -- except in the wallet installed as an app, whose numbers stand on
+ * the app's icon (utils/appBadge, useAppBadge): there it asks once a minute while the window is
+ * behind others or minimised. Nothing is marked read meanwhile: a thread marks only while the page
+ * is in sight (ChatThread `markShown`).
  */
 
 /** The beat while all is well. A constant of the chat, not CONFIG.AUTO_POLL_INTERVAL (0 on the servers). */
@@ -44,6 +72,13 @@ export const CHAT_POLL_ROUNDS_MAX = 5
 /** Messages per answer, the server's own default, written out. */
 const CHAT_POLL_PAGE = 50
 
+/**
+ * How many members one question asks the read state of -- the server's CHAT_UPDATE_READ_BY_MAX,
+ * which refuses more (a drift spec holds the two together). The ones named last count: the
+ * threads whose first page landed last.
+ */
+export const CHAT_READ_WATCH_MAX = 5
+
 const unread = ref(0)
 
 /**
@@ -56,6 +91,8 @@ export const chatUnreadConversations = readonly(unread)
 const listeners = new Set()
 const editedListeners = new Set()
 const reactedListeners = new Set()
+/** Who wants to know how far whom has read: `{ ref, listener }`, in the order they came. */
+const readWatchers = new Set()
 
 const idle = () => ({
   /** The client the questions go through; null while the beat does not run. */
@@ -110,17 +147,31 @@ const inSight = () => typeof document === 'undefined' || !document.hidden
  *
  * `no-cache`: nothing reads these answers back, and every marker would leave an entry of its own
  * in the store until the logout.
+ *
+ * Answers the chat's part, and the support's, the contributions' and the moderation's beside it --
+ * undefined where a field is not in the answer.
+ *
+ * `errorPolicy: 'all'`: the other fields have authorization checks of their own on the server,
+ * and an error there -- the member read anew and the database slow for that moment -- left
+ * Apollo's default to throw the chat's answer away with it. Now only the chat's own part decides:
+ * where it is missing, the question failed, whatever the errors say.
  */
-const ask = async (afterId, editedCursor, reactedCursor) => {
+const ask = async (afterId, editedCursor, reactedCursor, readBy) => {
   const { data } = await beat.client.query({
     query: newChatMessagesSince,
-    variables: { afterId, limit: CHAT_POLL_PAGE, editedCursor, reactedCursor },
+    variables: { afterId, limit: CHAT_POLL_PAGE, editedCursor, reactedCursor, readBy },
     fetchPolicy: 'no-cache',
+    errorPolicy: 'all',
     context: { renewSession: false },
   })
   const update = data?.newChatMessagesSince
   if (!update) throw new Error('newChatMessagesSince: no answer')
-  return update
+  return {
+    update,
+    supportTicketsMenu: data.supportTicketsMenu,
+    contributionsInProgress: data.countContributionsInProgress,
+    moderationWaiting: data.moderationWaiting,
+  }
 }
 
 /**
@@ -138,6 +189,23 @@ const handOn = (to, chatMessages) => {
 }
 
 /**
+ * Hands each watcher the read state at its place in the answer (Chat E-093). `asked` are the
+ * watchers the question named, in its order: the answer is theirs. One that went while the answer
+ * was on its way gets nothing, and one that came meanwhile gets nothing of it -- the next question
+ * names it. One that fails must not stop the beat for the others.
+ */
+const handOnRead = (asked, readUpTo) => {
+  asked.forEach((watcher, place) => {
+    if (!readWatchers.has(watcher)) return
+    try {
+      watcher.listener(readUpTo?.[place] ?? null)
+    } catch {
+      // The watcher's own business; the beat and the other watchers go on.
+    }
+  })
+}
+
+/**
  * One round of questions: the first one says where one stands (no `afterId`), every later one
  * brings what arrived since the marker -- again at once while the server says there is more, at
  * most `CHAT_POLL_ROUNDS_MAX` times.
@@ -150,8 +218,19 @@ const cycle = async (mine) => {
     let rounds = 0
     let more = false
     do {
-      const update = await ask(beat.marker, beat.editedCursor, beat.reactedCursor)
+      // ⛔ Taken before the question leaves: the places of its answer belong to these watchers,
+      // whoever comes or goes while it is on its way.
+      const asked = [...readWatchers].slice(-CHAT_READ_WATCH_MAX)
+      const { update, supportTicketsMenu, contributionsInProgress, moderationWaiting } = await ask(
+        beat.marker,
+        beat.editedCursor,
+        beat.reactedCursor,
+        asked.length > 0 ? asked.map(({ ref }) => ref) : null,
+      )
       if (mine !== generation) return
+      setSupportTicketsMenu(supportTicketsMenu)
+      setContributionsInProgress(contributionsInProgress)
+      setModerationWaiting(moderationWaiting)
       // The number moved without anything arriving: a conversation was read -- here, after
       // `pollChatNow`, or on another device -- and a dot in the contact list goes with it. The
       // first answer only says where one stands; the list was loaded a moment ago.
@@ -185,6 +264,7 @@ const cycle = async (mine) => {
       // asked again for them either: a reaction moves no order, no dot and no number.
       if (update.reactedCursor) beat.reactedCursor = update.reactedCursor
       if (update.reacted?.length > 0) handOn(reactedListeners, update.reacted)
+      handOnRead(asked, update.readUpTo)
       more = update.hasMore
       rounds += 1
     } while (more && rounds < CHAT_POLL_ROUNDS_MAX)
@@ -201,15 +281,23 @@ const cycle = async (mine) => {
   }
 }
 
-/** The next question after the pause -- none while the page is out of sight or the beat stopped. */
+/**
+ * The next question after the pause -- none while the beat stopped, nor while the page is out of
+ * sight, unless the app's icon carries the numbers: then after a minute at the least.
+ */
 const schedule = () => {
   clearTimeout(beat.timer)
   beat.timer = null
-  if (!beat.client || !inSight()) return
+  if (!beat.client) return
+  let delay = beat.delay
+  if (!inSight()) {
+    if (!appBadgeShown()) return
+    delay = Math.max(delay, APP_BADGE_HIDDEN_INTERVAL_MS)
+  }
   beat.timer = setTimeout(() => {
     beat.timer = null
     poll()
-  }, beat.delay)
+  }, delay)
 }
 
 /**
@@ -239,12 +327,14 @@ const poll = () => {
   return beat.running
 }
 
-/** Out of sight: the beat rests. Back in sight: a question at once, then the beat again. */
+/**
+ * Out of sight: the beat rests, or slows down where the app's icon carries the numbers. Back in
+ * sight: a question at once, then the beat again.
+ */
 const onVisibility = () => {
   if (!beat.client) return
   if (!inSight()) {
-    clearTimeout(beat.timer)
-    beat.timer = null
+    schedule()
     return
   }
   poll()
@@ -256,6 +346,7 @@ export const startChatUpdates = (apolloClient) => {
   beat.client = apolloClient
   document.addEventListener('visibilitychange', onVisibility)
   if (inSight()) poll()
+  else schedule()
 }
 
 /**
@@ -268,6 +359,12 @@ export const stopChatUpdates = () => {
   if (beat.client) document.removeEventListener('visibilitychange', onVisibility)
   beat = idle()
   unread.value = 0
+  forgetSupportTicketsMenu()
+  forgetContributionsInProgress()
+  forgetModerationWaiting()
+  // Also where no layout ever stood in this page's life: a launch after the session ran out logs
+  // out in the route guard, and the number of the last visit must not stay on the icon.
+  showAppBadge(0)
 }
 
 /**
@@ -319,5 +416,25 @@ export const onChatMessagesReacted = (listener) => {
   reactedListeners.add(listener)
   return () => {
     reactedListeners.delete(listener)
+  }
+}
+
+/**
+ * Tells `listener` how far the member `ref` names -- `{ gradidoID, communityUuid }` -- has read in
+ * the conversation of two with the member signed in (Chat E-093), with every answer of the beat:
+ * up to which message id, 0 where nothing, null where the server cannot know (a member of another
+ * community). Returns the function that ends it. Asked for nobody while nobody watches.
+ *
+ * Only the pair goes into the question: a field the server's input type does not name would fail
+ * the whole beat.
+ */
+export const watchChatRead = (ref, listener) => {
+  const watcher = {
+    ref: { gradidoID: ref.gradidoID, communityUuid: ref.communityUuid ?? null },
+    listener,
+  }
+  readWatchers.add(watcher)
+  return () => {
+    readWatchers.delete(watcher)
   }
 }

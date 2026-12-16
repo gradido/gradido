@@ -1,24 +1,19 @@
-import { and, eq, inArray, isNotNull } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gte, isNotNull, or } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   CachedValue,
   CommunityIdentifier,
-  Ed25519PublicKey,
   HomeCommunityInsertInput,
   HomeCommunityUpdateInput,
   homeCommunityInsertSchema,
   homeCommunityUpdateSchema,
   MissingHomeCommunityError,
-  Uuidv4,
-  urlSchema,
-  uuidv4Schema,
+  Uuid,
   VoidResult,
 } from 'shared'
-import { FindOptionsOrder, FindOptionsWhere, IsNull, MoreThanOrEqual, Not } from 'typeorm'
 import * as v from 'valibot'
 import { AppDatabase, DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { eqCommunityIdentifier } from '../data'
-import { Community as DbCommunity } from '../entity'
 import { CommunityUniqueKey } from '../enum'
 import { DBInsertFailed, DBUniqueKeyViolation, duplicateEntryKey } from '../errorTypes'
 import { CommunitiesInsert, CommunitiesSelect, communitiesTable } from '../schemas'
@@ -39,18 +34,6 @@ const homeCommunityCache = new CachedValue(
   // a getter, because AppDatabase and the queries import each other
   { shared: { channel: HOME_COMMUNITY_CHANGED_CHANNEL, pubSub: () => AppDatabase.getInstance() } },
 )
-
-/**
- * Retrieves the home community, i.e., a community that is not foreign.
- * @returns A promise that resolves to the home community, or null if no home community was found
- */
-export async function getHomeCommunity(): Promise<DbCommunity | null> {
-  // TODO: Put in Cache, it is needed nearly always, but needs updating tests
-  // TODO: return only DbCommunity or throw to reduce unnecessary checks, because there should be always a home community
-  return await DbCommunity.findOne({
-    where: { foreign: false },
-  })
-}
 
 /**
  * The home community, cached. Invalidated by every write through dbInsertHomeCommunity or
@@ -134,8 +117,8 @@ export async function dbReplaceHomeCommunitySigningKeys(
   }
 }
 
-export async function dbGetCommunityByUuid(
-  communityUuid: string,
+export async function dbFindCommunityByUuid(
+  communityUuid: Uuid,
 ): Promise<CommunitiesSelect | null> {
   const resultRows = await drizzleDb()
     .select()
@@ -144,9 +127,9 @@ export async function dbGetCommunityByUuid(
   return resultRows[0] ?? null
 }
 
-export async function dbHomeCommunityGetUuid(): Promise<string> {
+export async function dbHomeCommunityGetUuid(): Promise<Uuid> {
   const homeCom = await getHomeCommunityDrizzle()
-  return v.parse(uuidv4Schema, homeCom?.communityUuid)
+  return homeCom.communityUuid
 }
 
 /**
@@ -161,114 +144,29 @@ export async function dbIsMatchingKeyingActive(): Promise<boolean> {
   return homeCom.matchingKeyingActive
 }
 
-export async function getHomeCommunityWithFederatedCommunityOrFail(
-  apiVersion: string,
-): Promise<DbCommunity> {
-  return await DbCommunity.findOneOrFail({
-    where: { foreign: false, federatedCommunities: { apiVersion } },
-    relations: { federatedCommunities: true },
-  })
+/**
+ * Whether members of the home community file support requests in the wallet (K5, SUA-019).
+ *
+ * Read through the cached home community, as dbIsMatchingKeyingActive: a switch is seen in this
+ * process on the next call, in the others once the Redis message arrives, else after
+ * `DEFAULT_CACHE_TIMEOUT_MS`. Throws where there is no home community, or where the reading fails.
+ */
+export async function dbIsSupportTicketsActive(): Promise<boolean> {
+  const homeCom = await getHomeCommunityDrizzle()
+  return homeCom.supportTicketsActive
 }
 
-export async function getCommunityByUuid(communityUuid: string): Promise<DbCommunity | null> {
-  return await DbCommunity.findOne({
-    where: [{ communityUuid }],
-  })
-}
-
-export function findWithCommunityIdentifier(
-  communityIdentifier: string,
-): FindOptionsWhere<DbCommunity> {
-  const where: FindOptionsWhere<DbCommunity> = {}
-  // pre filter identifier type to reduce db query complexity
-  if (v.safeParse(urlSchema, communityIdentifier).success) {
-    where.url = communityIdentifier
-  } else if (v.safeParse(uuidv4Schema, communityIdentifier).success) {
-    where.communityUuid = communityIdentifier
-  } else {
-    where.name = communityIdentifier
-  }
-  return where
-}
-
-export async function getCommunityWithFederatedCommunityByIdentifier(
-  communityIdentifier: string,
-): Promise<DbCommunity | null> {
-  return await DbCommunity.findOne({
-    where: { ...findWithCommunityIdentifier(communityIdentifier) },
-    relations: ['federatedCommunities'],
-  })
-}
-
-export async function getCommunityWithFederatedCommunityWithApiOrFail(
-  publicKey: Ed25519PublicKey,
-  apiVersion: string,
-): Promise<DbCommunity> {
-  return await DbCommunity.findOneOrFail({
-    where: { foreign: true, publicKey: publicKey.asBuffer(), federatedCommunities: { apiVersion } },
-    relations: { federatedCommunities: true },
-  })
-}
-
-export async function getCommunityByPublicKeyOrFail(
-  publicKey: Ed25519PublicKey,
-): Promise<DbCommunity> {
-  return await DbCommunity.findOneOrFail({
-    where: { publicKey: publicKey.asBuffer() },
-  })
-}
-
-// returns all reachable communities
-// home community and all federated communities which have been verified within the last authenticationTimeoutMs
-export async function getReachableCommunities(
-  authenticationTimeoutMs: number,
-  order?: FindOptionsOrder<DbCommunity>,
-): Promise<DbCommunity[]> {
-  return await DbCommunity.find({
-    where: [
-      {
-        authenticatedAt: Not(IsNull()),
-        federatedCommunities: {
-          verifiedAt: MoreThanOrEqual(new Date(Date.now() - authenticationTimeoutMs)),
-        },
-      }, // or
-      { foreign: false },
-    ],
-    order,
-  })
-}
-
-export async function getNotReachableCommunities(
-  order?: FindOptionsOrder<DbCommunity>,
-): Promise<DbCommunity[]> {
-  return await DbCommunity.find({
-    where: { authenticatedAt: IsNull(), foreign: true },
-    order,
-  })
-}
-
-// return map with communityUuid as key
-export async function dbFindForeignCommunitiesByUuid(
-  communityUuids: Uuidv4[],
-  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
-): Promise<Map<string, CommunitiesSelect>> {
-  const map = new Map<string, CommunitiesSelect>()
-  if (!communityUuids.length) {
-    return map
-  }
-  const rows = await tx
+// the foreign community with this uuid, null where there is none
+export async function dbFindForeignCommunityByUuid(
+  communityUuid: Uuid,
+): Promise<CommunitiesSelect | null> {
+  const resultRows = await drizzleDb()
     .select()
     .from(communitiesTable)
     .where(
-      and(
-        inArray(communitiesTable.communityUuid, communityUuids),
-        eq(communitiesTable.foreign, true),
-      ),
+      and(eq(communitiesTable.communityUuid, communityUuid), eq(communitiesTable.foreign, true)),
     )
-  for (const row of rows) {
-    map.set(row.communityUuid, row)
-  }
-  return map
+  return resultRows[0] ?? null
 }
 
 export async function dbFindAuthenticatedForeignCommunityByIdentifier(
@@ -312,24 +210,70 @@ export async function dbSelectAuthenticatedForeignCommunities(): Promise<Communi
     .orderBy(communitiesTable.id)
 }
 
-// return the home community and all communities which had at least once make it through the first handshake
-export async function getAuthorizedCommunities(
-  order?: FindOptionsOrder<DbCommunity>,
-): Promise<DbCommunity[]> {
-  return await DbCommunity.find({
-    where: [
-      { authenticatedAt: Not(IsNull()) }, // or
-      { foreign: false },
-    ],
-    order,
-  })
+/**
+ * The home community and every foreign one through the handshake that answered its community
+ * infos correctly within the last `authenticationTimeoutMs`.
+ */
+export async function dbSelectReachableCommunities(
+  authenticationTimeoutMs: number,
+): Promise<CommunitiesSelect[]> {
+  return drizzleDb()
+    .select()
+    .from(communitiesTable)
+    .where(
+      or(
+        eq(communitiesTable.foreign, false),
+        and(
+          isNotNull(communitiesTable.authenticatedAt),
+          gte(communitiesTable.verifiedAt, new Date(Date.now() - authenticationTimeoutMs)),
+        ),
+      ),
+    )
+    .orderBy(asc(communitiesTable.foreign), asc(communitiesTable.name))
+}
+
+/**
+ * A page of every community, the home community first, then the newest, and how many there are
+ * in all. Of those created at the same moment, the one inserted last comes first.
+ */
+export async function dbSelectCommunities({
+  pageSize = 25,
+  currentPage = 1,
+}: {
+  pageSize?: number
+  currentPage?: number
+} = {}): Promise<{ count: number; communities: CommunitiesSelect[] }> {
+  const [[total], communities] = await Promise.all([
+    drizzleDb().select({ count: count() }).from(communitiesTable),
+    drizzleDb()
+      .select()
+      .from(communitiesTable)
+      // the id last: rows created in the same millisecond keep one order across the pages
+      .orderBy(
+        asc(communitiesTable.foreign),
+        desc(communitiesTable.createdAt),
+        desc(communitiesTable.id),
+      )
+      .limit(pageSize)
+      .offset((currentPage - 1) * pageSize),
+  ])
+  return { count: total.count, communities }
+}
+
+// the home community and every community that made it through the handshake at least once
+export async function dbSelectAuthorizedCommunities(): Promise<CommunitiesSelect[]> {
+  return drizzleDb()
+    .select()
+    .from(communitiesTable)
+    .where(or(eq(communitiesTable.foreign, false), isNotNull(communitiesTable.authenticatedAt)))
+    .orderBy(asc(communitiesTable.foreign), asc(communitiesTable.name))
 }
 
 // the value a unique key refused, readable in a log
 const uniqueValueOf = (uniqueKey: CommunityUniqueKey, community: CommunitiesInsert): string => {
   switch (uniqueKey) {
     case CommunityUniqueKey.COMMUNITY_UUID:
-      return community.communityUuid
+      return community.communityUuid.toString()
     case CommunityUniqueKey.PUBLIC_KEY:
       return community.publicKey.toString('hex')
     case CommunityUniqueKey.URL:
@@ -384,4 +328,10 @@ export async function dbUpdateForeignCommunity(
     .set(foreignCommunity)
     .where(and(eq(communitiesTable.id, id), eq(communitiesTable.foreign, true)))
   return rows[0].affectedRows === 1
+}
+
+export async function dbDeleteForeignCommunity(id: number): Promise<void> {
+  await drizzleDb()
+    .delete(communitiesTable)
+    .where(and(eq(communitiesTable.id, id), eq(communitiesTable.foreign, true)))
 }

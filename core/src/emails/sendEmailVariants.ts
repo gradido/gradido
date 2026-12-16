@@ -1,5 +1,5 @@
 import { getLogger } from 'log4js'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { CONFIG } from '../config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
 import { decimalSeparatorByLanguage } from '../util/utilities'
@@ -56,6 +56,68 @@ export const sendAddedContributionMessageEmail = (
       // Before the spread, so a caller that says nothing gets the old mail unchanged and a
       // caller that says `false` is not overwritten by the default.
       answerable: true,
+      ...data,
+      ...getEmailCommonLocales(),
+    },
+  })
+}
+
+/**
+ * The mail to a member whose support request a moderator answered (Support-Anfragen K3): who
+ * answered which request, the answer, and the way to "Meine Anfragen". `moderatorAlias` is the
+ * moderator's username, as the wallet's thread names them -- null where they have none, and the
+ * mail says "the support". `closed`: the answer closed the request ("Antworten und schließen"),
+ * and the mail says that writing again opens it.
+ *
+ * Whether the mail goes at all is the caller's: an answer, to a confirmed address (SUA-016),
+ * never a note.
+ */
+export const sendAddedSupportTicketMessageEmail = (
+  data: EmailCommonData & {
+    moderatorAlias: string | null
+    supportTicketNumber: number
+    message: string
+    closed: boolean
+  },
+): Promise<Record<string, unknown> | boolean | null | Error> => {
+  // The member's name in quotes: a comma or an angle bracket in it starts no other recipient --
+  // a name is any string, and the answer goes to the registered address only.
+  const name = `${data.firstName} ${data.lastName}`.replace(/[\\"]/g, '\\$&')
+  return sendEmailTranslated({
+    receiver: { to: `"${name}" <${data.email}>` },
+    template: 'addedSupportTicketMessage',
+    locals: {
+      ...data,
+      ...getEmailCommonLocales(),
+    },
+  })
+}
+
+/**
+ * The mail to a moderator about a support request (Support-Anfragen K5): a member asked one, or a
+ * moderator handed one on (`reassigned`). Who did it by username (`actorAlias`, null where they
+ * have none), the request's number and its group by name (null: no group) -- never a word of the
+ * request: the mail is the nudge, the admin's list the content (MAIL-008). The button leads to
+ * the account; the mail says where the request stands.
+ *
+ * Who gets it is the caller's: the moderators who find the request in their list, else the
+ * administrators, to a confirmed address only (SUA-018, SUA-024).
+ */
+export const sendNewSupportTicketEmail = (
+  data: EmailCommonData & {
+    actorAlias: string | null
+    supportTicketNumber: number
+    groupName: string | null
+    reassigned: boolean
+  },
+): Promise<Record<string, unknown> | boolean | null | Error> => {
+  // The moderator's name in quotes, as in the answer mail: a comma or an angle bracket in it
+  // starts no other recipient.
+  const name = `${data.firstName} ${data.lastName}`.replace(/[\\"]/g, '\\$&')
+  return sendEmailTranslated({
+    receiver: { to: `"${name}" <${data.email}>` },
+    template: 'newSupportTicket',
+    locals: {
       ...data,
       ...getEmailCommonLocales(),
     },
@@ -214,7 +276,7 @@ export const sendEmailChangeSupportEmail = (
 export const sendCreationRightRequestSupportEmail = (
   data: EmailCommonData & {
     alias: string
-    gradidoId: string
+    gradidoId: Uuid
     /** The member's address in force - the support may want to write back. */
     memberEmail: string
     /** When the holder declared the account a project account; null = an administrator did. */
@@ -366,8 +428,8 @@ export const sendTransactionLinkRedeemedEmail = (
     transactionMemo: string
     transactionAmount: GradidoUnit
     newMember?: boolean
-    senderUuid?: string | null
-    senderCommunityUuid?: string | null
+    senderUuid?: Uuid | null
+    senderCommunityUuid?: Uuid | null
   },
 ): Promise<Record<string, unknown> | boolean | null | Error> => {
   return sendEmailTranslated({
@@ -403,8 +465,8 @@ export const sendTransactionReactionReceivedEmail = (
     emoji: string
     transactionAmount: GradidoUnit
     transactionMemo: string
-    recipientUuid?: string | null
-    recipientCommunityUuid?: string | null
+    recipientUuid?: Uuid | null
+    recipientCommunityUuid?: Uuid | null
   },
 ): Promise<Record<string, unknown> | boolean | null | Error> => {
   return sendEmailTranslated({
@@ -432,8 +494,8 @@ export const sendTransactionReceivedEmail = (
     senderAlias: string
     memo: string
     transactionAmount: GradidoUnit
-    senderUuid?: string
-    senderCommunityUuid?: string
+    senderUuid?: Uuid
+    senderCommunityUuid?: Uuid
   },
 ): Promise<Record<string, unknown> | boolean | null | Error> => {
   return sendEmailTranslated({
@@ -460,7 +522,7 @@ export const sendChatGroupAddedEmail = (
   data: EmailCommonData & {
     adderAlias: string
     groupTitle: string
-    groupUuid: string
+    groupUuid: Uuid
     memberCount: number
   },
 ): Promise<Record<string, unknown> | boolean | null | Error> => {
@@ -486,7 +548,7 @@ export const sendChatGroupMessageEmail = (
   data: EmailCommonData & {
     senderAlias: string
     groupTitle: string
-    groupUuid: string
+    groupUuid: Uuid
     memo: string
     hasImage?: boolean
   },
@@ -514,8 +576,8 @@ export const sendCustomEmail = (
     senderAlias: string
     subject: string
     memo: string
-    senderUuid?: string
-    senderCommunityUuid?: string
+    senderUuid?: Uuid
+    senderCommunityUuid?: Uuid
     hasImage?: boolean
     forwarded?: boolean
     forwardedFromAlias?: string | null

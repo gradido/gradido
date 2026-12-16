@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { afterEach, beforeAll, describe, expect, it, jest, mock } from 'bun:test'
+import { Uuid } from 'shared'
 import { getLogger } from '../../../config-schema/test/testSetup.bun'
 import { CONFIG } from '../config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
@@ -50,7 +52,7 @@ describe('the mails of a chat group', () => {
     email: 'peter@lustig.de',
     language: 'en',
   }
-  const groupUuid = '5e1f3a2b-7777-4c3d-9e8f-000000000042'
+  const groupUuid = Uuid.parse('5e1f3a2b-7777-4c3d-9e8f-000000000042')
   const groupLink = `${CONFIG.COMMUNITY_URL}/contacts?group=${groupUuid}`
 
   describe('sendChatGroupAddedEmail', () => {
@@ -206,7 +208,7 @@ describe('the mails of a chat group', () => {
       .flat()
       .map(String)
       .join('\n')
-    expect(logged).toContain(groupUuid)
+    expect(logged).toContain(groupUuid.toString())
     for (const secret of ['Amstetten', 'Treffen am Samstag', recipient.email, recipient.lastName]) {
       expect(logged).not.toContain(secret)
     }

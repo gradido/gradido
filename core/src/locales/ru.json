@@ -26,6 +26,16 @@
       "title": "Сообщение о вашем вкладе в общее благо",
       "toSeeAndAnswerMessage": "Ответить можно прямо у вашего вклада."
     },
+    "addedSupportTicketMessage": {
+      "answered": "Пользователь {moderatorAlias} ответил на ваше обращение № {supportTicketNumber}.",
+      "answeredBySupport": "Служба поддержки ответила на ваше обращение № {supportTicketNumber}.",
+      "closed": "Тем самым обращение закрыто. Если вы напишете ещё раз, оно снова откроется.",
+      "message": "«{message}»",
+      "readMessage": "Прочитать и ответить на сообщение",
+      "subject": "Ответ на ваше обращение в поддержку",
+      "title": "Ответ на ваше обращение в поддержку",
+      "toAnswer": "Ответить можно прямо в вашем обращении."
+    },
     "assistedRegistrationConfirm": {
       "accountCreated": "Вместе с участником Gradido для вас только что был создан аккаунт — с этим адресом электронной почты.",
       "accountCreatedByThanks": "При принятии благодарности для вас только что был создан аккаунт — с этим адресом электронной почты.",
@@ -162,6 +172,17 @@
       "toConversation": "К переписке",
       "transactionDetails": "Сведения о транзакции",
       "yourGradidoTeam": "ваша команда Gradido"
+    },
+    "newSupportTicket": {
+      "filed": "Пользователь {actorAlias} создал обращение (№ {supportTicketNumber}).",
+      "filedByMember": "Участник создал обращение (№ {supportTicketNumber}).",
+      "group": "Группа: {groupName}",
+      "noGroup": "Без группы",
+      "reassigned": "Пользователь {actorAlias} передал обращение № {supportTicketNumber}.",
+      "reassignedBySomebody": "Обращение № {supportTicketNumber} передано.",
+      "subject": "Новое обращение в поддержку",
+      "title": "Новое обращение в поддержку",
+      "whereToFind": "Вы найдёте его в разделе администрирования, в пункте «Поддержка»."
     },
     "resetPassword": {
       "pleaseClickLink": "Если это были вы, пожалуйста, нажмите здесь.",

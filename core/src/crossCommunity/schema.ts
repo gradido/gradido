@@ -7,8 +7,8 @@ import {
   gddAmountStringSchema,
   MEMBER_AVATARS_MAX_REFS,
   MESSAGE_MAX_CHARS,
-  memoSchema,
   positiveIntegerSchema,
+  storedMemoSchema,
   userIdentifierSchema,
   userPublicInfoSchema,
   uuidv4Schema,
@@ -30,7 +30,7 @@ export const crossGroupTransactionSchema = v.object({
   ...involvedParties.entries,
   balanceDate: dateSchema,
   amount: gddAmountSchema,
-  memo: memoSchema,
+  memo: storedMemoSchema,
   transactionLinkId: v.nullish(positiveIntegerSchema),
 })
 
@@ -53,7 +53,7 @@ export const crossGroupTransactionWireSchema = v.object({
   }),
   balanceDate: dateStringSchema,
   amount: gddAmountStringSchema,
-  memo: memoSchema,
+  memo: storedMemoSchema,
   transactionLinkId: v.nullish(positiveIntegerSchema),
 })
 
@@ -115,7 +115,10 @@ export type MemberAvatarFullQuestion = v.InferOutput<typeof memberAvatarFullQues
 
 // A member of the calling community writes to a member of this one (E-007). The sender comes with
 // the alias this community files them with where it does not know them yet (E-034).
-const chatMemberSchema = v.object({ communityUuid: uuidv4Schema, gradidoId: uuidv4Schema })
+const chatMemberSchema = v.object({
+  communityUuid: uuidv4Schema,
+  gradidoId: uuidv4Schema,
+})
 
 // counted by code points, as the sending server counts: a pair of surrogates is one character
 const chatMessageBodySchema = v.pipe(

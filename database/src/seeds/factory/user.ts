@@ -7,11 +7,11 @@ import {
   PasswordEncryptionType,
   Result,
   UserContactType,
+  Uuid,
 } from 'shared'
-import { v4 } from 'uuid'
 import { DrizzleTransaction, drizzleDb } from '../../AppDatabase'
 import { DbUser } from '../../data/relations'
-import { ALIAS_ORIGIN_ADOPTED, Community, User } from '../../entity'
+import { Community, User } from '../../entity'
 import { AccountState } from '../../enum/AccountState'
 import { RoleNames } from '../../enum/RoleNames'
 import { dbSelectHomeCommunity } from '../../queries/communities'
@@ -76,7 +76,7 @@ export async function userFactory(
   return User.findOneOrFail({
     where: { id },
     // without a role the entity has no `userRole` at all: what findUserByIdentifier hands back
-    relations: { emailContact: true, community: true, userRole: userRoleOf(user) !== null },
+    relations: { emailContact: true, userRole: userRoleOf(user) !== null },
     withDeleted: true,
   })
 }
@@ -89,14 +89,14 @@ function valueOrThrow<T>(result: Result<T, Error>): T {
   return result.value
 }
 
-function userRowOf(user: UserInterface, communityUuid: string): UserInsert & { gradidoId: string } {
+function userRowOf(user: UserInterface, communityUuid: Uuid): UserInsert & { gradidoId: Uuid } {
   const defaultAccountState = user.deletedAt
     ? AccountState.DELETED
     : user.emailChecked
       ? AccountState.ACTIVATED
       : AccountState.REGISTERED
-  const row: UserInsert & { gradidoId: string } = {
-    gradidoId: user.gradidoId ?? v4(),
+  const row: UserInsert & { gradidoId: Uuid } = {
+    gradidoId: user.gradidoId ?? Uuid.v4(),
     communityUuid,
     firstName: user.firstName ?? '',
     lastName: user.lastName ?? '',
@@ -104,7 +104,6 @@ function userRowOf(user: UserInterface, communityUuid: string): UserInsert & { g
     createdAt: user.createdAt ?? new Date(),
     deletedAt: user.deletedAt ?? null,
     accountState: user.accountState ? user.accountState : defaultAccountState,
-    publisherId: user.publisherId ?? 0,
     humhubAllowed: true,
     alias: user.alias,
     referrerId: user.referrerId,
@@ -136,7 +135,7 @@ function userContactRowOf(user: UserInterface, userId: number): UserContactInser
 // Every alias a member holds has its row in `user_aliases`, as registration and migration
 // 0116 write it. `adopted`: a name that is already settled, and costs none of the four picks.
 function userAliasRowOf(user: UserInterface, userId: number): UserAliasInsert {
-  return { userId, alias: user.alias, origin: ALIAS_ORIGIN_ADOPTED }
+  return { userId, alias: user.alias, origin: 'adopted' }
 }
 
 function userRoleOf(user: UserInterface): RoleNames | null {
@@ -145,7 +144,7 @@ function userRoleOf(user: UserInterface): RoleNames | null {
 }
 
 /** A `users` row as the seed builds it: id, email id and gradido id are known before the write. */
-export type SeedUserRow = UserInsert & { id: number; emailId: number; gradidoId: string }
+export type SeedUserRow = UserInsert & { id: number; emailId: number; gradidoId: Uuid }
 
 /**
  * What the creations and transaction links of the seed need of a member, kept after the rows
@@ -153,8 +152,8 @@ export type SeedUserRow = UserInsert & { id: number; emailId: number; gradidoId:
  */
 export interface SeedUserRef {
   id: number
-  gradidoId: string
-  communityUuid: string
+  gradidoId: Uuid
+  communityUuid: Uuid
   name: string
 }
 
@@ -190,7 +189,7 @@ export interface SeedUserRows {
 export function buildSeedUserRows(
   users: UserInterface[],
   firstId: number,
-  communityUuid: string,
+  communityUuid: Uuid,
   referencedEmails: ReadonlySet<string>,
 ): SeedUserRows {
   const rows: SeedUserRows = {

@@ -2,7 +2,6 @@
   "GDD": "GDD",
   "actions": "Actions",
   "ai": {
-    "chat": "Chat",
     "chat-clear": "Clear chat",
     "chat-open": "Open chat",
     "chat-placeholder": "Type your message here...",
@@ -43,7 +42,6 @@
   },
   "change_user_role": "Change user role",
   "chatAdmin": {
-    "adminOnly": "Administrators only.",
     "created": "Server added.",
     "edit": "Edit",
     "errors": {
@@ -119,9 +117,15 @@
     "changeGroupQuestion": "Move this contribution from {from} to {to}?",
     "confirm": "Confirm",
     "confirmedBy": "Confirmed by {name}.",
+    "confirmedByOn": "Confirmed by {name} on {date}.",
+    "confirmedOn": "Confirmed on {date}.",
     "createdBy": "Created by {name}.",
     "deletedBy": "Deleted by {name}.",
+    "deletedByOn": "Deleted by {name} on {date}.",
+    "deletedOn": "Deleted on {date}.",
     "deniedBy": "Rejected by {name}.",
+    "deniedByOn": "Rejected by {name} on {date}.",
+    "deniedOn": "Rejected on {date}.",
     "detailsState": {
       "answer": "the member's answer",
       "changed": "changed by the member",
@@ -145,9 +149,6 @@
     "name": "Name",
     "newContributionLink": "New contribution link",
     "noContributionLinks": "No contribution link has been created.",
-    "noDateSelected": "No date selected",
-    "noEndDate": "No end-date",
-    "noStartDate": "No start-date",
     "options": {
       "cycle": {
         "daily": "daily",
@@ -160,14 +161,12 @@
     "validTo": "End-Date"
   },
   "contributionMessagesForm": {
-    "hasRegisteredAt": "registered on {createdAt}.",
     "noteWakesResubmission": "Your note removes the reminder set by {name}.",
     "noteWakesResubmissionPlain": "Your note removes the reminder.",
     "resubmissionDateInPast": "Resubmission date is in the past!"
   },
   "contributions": {
     "all": "All",
-    "closed": "Closed",
     "confirms": "Confirmed",
     "deleted": "Deleted",
     "denied": "Rejected",
@@ -308,7 +307,10 @@
   "creation": "Creation",
   "creationGroupFilter": {
     "all": "(with and without group)",
+    "chooseMine": "Choose my groups …",
+    "editMine": "Change my groups …",
     "grouped": "(all groups)",
+    "mine": "My groups",
     "untagged": "(no group)"
   },
   "creationGroupsAdmin": {
@@ -361,12 +363,17 @@
     "toasted": "Open creation ({value} GDD) for {email} has been saved and is ready for confirmation.",
     "toasted_created": "Creation has been successfully saved",
     "toasted_delete": "Open creation has been deleted",
-    "toasted_denied": "Open creation has been rejected",
-    "toasted_update": "Open creation {value} GDD) for {email} has been changed and is ready for confirmation.",
-    "update_creation": "Creation update"
+    "toasted_denied": "Open creation has been rejected"
   },
   "dashboard": {
+    "elsewhere": "In other groups: {n} open creations",
+    "elsewhereOne": "In other groups: one open creation",
     "resubmission": "Also: {n} on resubmission",
+    "support": "Support: {n} open requests",
+    "supportElsewhere": "In other groups: {n} open requests",
+    "supportElsewhereOne": "In other groups: one open request",
+    "supportNone": "Support: no open requests",
+    "supportOne": "Support: one open request",
     "today": "Today: {n} open creations",
     "todayNone": "Today: no open creations",
     "todayOne": "Today: one open creation",
@@ -386,7 +393,6 @@
   "error": "Error",
   "expired": "expired",
   "federation": {
-    "apiVersion": "API Version",
     "authenticatedAt": "verified at:",
     "communityUuid": "Community UUID:",
     "coordinates": "Coordinates:",
@@ -394,8 +400,6 @@
     "gmsApiKey": "GMS API Key:",
     "gradidoInstances": "Gradido Instances",
     "hieroTopicId": "Hiero Topic ID:",
-    "lastAnnouncedAt": "Last Announced",
-    "lastErrorAt": "last error at",
     "name": "Name",
     "publicKey": "PublicKey:",
     "toast_gmsApiKeyAndLocationUpdated": "The GMS Api Key and the location have been successfully updated!",
@@ -485,8 +489,7 @@
     "copyright": {
       "link": "Gradido Admin Area",
       "year": "© {year}"
-    },
-    "short_hash": "({shortHash})"
+    }
   },
   "form": {
     "cancel": "Cancel"
@@ -527,7 +530,6 @@
   "longitude": "Longitude:",
   "math": {
     "equals": "=",
-    "pipe": "|",
     "plus": "+"
   },
   "message": {
@@ -546,6 +548,21 @@
     "notice-tooltip": "The note is only visible to moderators",
     "show-submission-form": "wait for reminder?"
   },
+  "myGroups": {
+    "handle": "I handle this myself",
+    "intro": "Tick the creation groups you handle yourself. The start page, the numbers in the menu and the group filters follow your choice. You can still see everything.",
+    "introBoth": "Tick for each group whether you handle its creations and its support requests yourself. The start page, the numbers in the menu, the group filters and the e-mails about new support requests follow your choice. You can still see everything.",
+    "noMatch": "No group with this name",
+    "rule": {
+      "all": "{column}: everything counts, as before.",
+      "off": "{column}: switched off, nothing counts.",
+      "offSupport": "{column}: switched off, nothing counts. You get e-mails about new requests only when nobody else is responsible.",
+      "some": "{column}: only what is ticked counts."
+    },
+    "saved": "Your groups are saved.",
+    "search": "Search for a group",
+    "title": "My groups"
+  },
   "name": "Name",
   "navbar": {
     "appearance": "Appearance",
@@ -558,16 +575,19 @@
     "logout": "Logout",
     "menu": "Menu",
     "my-account": "My Account",
+    "myGroups": "My groups",
     "projectBranding": "Project Branding",
     "projectBrandingTooltip": "Use your own logo in the Gradido login and add new users to a Humhub space",
     "settings": "Settings",
     "statistic": "Statistics",
+    "support": "Support",
     "theme": {
       "dark": "Dark",
       "light": "Light",
       "system": "Follow system setting (default)"
     },
-    "user_search": "User search"
+    "user_search": "User search",
+    "walletNews": "{n} new item in your wallet | {n} new items in your wallet"
   },
   "notice": "Notice",
   "open": "open",
@@ -585,10 +605,10 @@
       "yes": "Yes, confirm and save creation!"
     },
     "delete": {
-      "question": "Do you really want to carry out and finally save this pre-stored creation?",
-      "text": "After saving, the record can no longer be changed or deleted. Please check carefully that everything is correct.",
+      "question": "Do you really want to delete this creation permanently?",
+      "text": "After deleting, the record no longer exists.",
       "title": "Delete creation!",
-      "yes": "Yes, delete and save creation!"
+      "yes": "Yes, delete creation!"
     },
     "deleteUser": {
       "question": "Do you really want to delete {username}?",
@@ -596,15 +616,15 @@
       "yes": "Yes, delete user"
     },
     "deny": {
-      "question": "Do you really want to carry out and finally save this pre-stored creation?",
+      "question": "Do you really want to reject this creation?",
       "text": "After saving, the record can no longer be changed or deleted. Please check carefully that everything is correct.",
       "title": "Reject creation!",
       "yes": "Yes, reject and save creation!"
     },
     "undeleteUser": {
-      "question": "Do you really want to undelete {username}",
+      "question": "Do you really want to undelete {username}?",
       "title": "Undelete user",
-      "yes": "Yes,undelete user"
+      "yes": "Yes, undelete user"
     }
   },
   "projectBranding": {
@@ -613,11 +633,10 @@
     "created": "New project branding entry has been created.",
     "error": "Error when creating the project branding entry: {message}",
     "newUserToSpace": "Add user?",
-    "newUserToSpaceTooltip": "The hours should contain a maximum of two decimal places",
+    "newUserToSpaceTooltip": "Automatically add new users to the space, if there is one",
     "noAccessRightSpace": "Selected space: {spaceId} (No access rights)",
     "openSpaceInHumhub": "Open in Humhub",
     "selectSpace": "Select Humhub Space",
-    "spaceId": "Humhub Space ID",
     "title": "Project Branding",
     "updated": "Project branding entry has been updated."
   },
@@ -649,6 +668,65 @@
   "show_details": "Show details",
   "status": "Status",
   "success": "Success",
+  "support": {
+    "answer": "Reply",
+    "answerAndClose": "Reply and close",
+    "close": "Close",
+    "closed": "The request is closed.",
+    "closedAt": "Closed",
+    "closedBy": "Closed by {name}",
+    "closedByMember": "Closed by the member",
+    "closingWaits": "With a resubmission, the request stays open.",
+    "confirmClose": {
+      "body": "Do you want to close this request without a reply? The member gets no e-mail about it.",
+      "title": "Close request",
+      "yes": "Yes, close"
+    },
+    "confirmDelete": {
+      "body": "Do you really want to delete this request? It then stands under “Deleted” and cannot be restored. The member gets no e-mail about it and sees it as deleted.",
+      "title": "Delete request",
+      "yes": "Yes, delete"
+    },
+    "deleted": "The request is deleted.",
+    "deletedBy": "Deleted by {name}",
+    "failed": "That did not work. Please try again.",
+    "hideResubmissionTooltip": "Hides all requests for which a moderator has set a reminder date.",
+    "loadFailed": "The requests could not be loaded. Please try again.",
+    "messagesReached": "This request already has {max} messages.",
+    "notFound": "This request does not exist, or it is outside your groups.",
+    "notesReached": "This request already has {max} notes.",
+    "number": "Request no. {number}",
+    "reassign": "Hand the request on",
+    "reassignConfirm": "Yes, hand it on",
+    "reassignHint": "Depending on your visible groups, it may no longer appear in your list. The thread shows who handed it on; the member sees that too.",
+    "reassignQuestion": "Hand this request on from {from} to {to}?",
+    "reassigned": "The request has been handed on.",
+    "reassignedFromTo": "from {from} to {to}",
+    "reassignedHead": "Handed on",
+    "reassignedReached": "This request has already been handed on {max} times.",
+    "request": "Request",
+    "resubmissionLine": "Resubmission: {day}, {time}",
+    "searchMember": "Search for this member",
+    "sent": "Sent",
+    "switch": {
+      "confirmBody": "Members will no longer be able to make new requests. Open requests stay in this list; members with an open request can keep writing in it.",
+      "confirmOpen": "Still open: {open}",
+      "confirmTitle": "Switch off new requests",
+      "confirmYes": "Yes, switch off",
+      "hint": "While new requests are switched off, the wallet shows “Information” again. Open requests stay until they are closed.",
+      "label": "Members can make new requests",
+      "off": "New requests are switched off.",
+      "on": "New requests are switched on."
+    },
+    "tab": {
+      "all": "All",
+      "closed": "Closed",
+      "deleted": "Deleted",
+      "open": "Open"
+    },
+    "tooLong": "At most {max} characters.",
+    "unknownGroup": "This group does not exist."
+  },
   "text": "Text",
   "thank-you-cheque": {
     "download": "Download starting bonus cheque",
@@ -681,7 +759,6 @@
     "replace": {
       "button": "Correct address",
       "confirmed": "Address not corrected because it has been confirmed in the meantime. Only the member can change it now, in their settings.",
-      "elopage_warning": "Caution: there are Elopage purchases under {email}. This account most likely came from the webhook – the address is then probably not a typo.",
       "error": "Error correcting the address: {message}",
       "hint": "Only while the address was never confirmed (e.g. a typo at registration). The confirmation mail then goes to the corrected address.",
       "invalid": "Address not corrected because {email} is not a valid e-mail address.",
@@ -725,6 +802,13 @@
       "user": "usual user"
     },
     "successfullyChangedTo": "User is now \"{role}\".",
+    "supportDuty": {
+      "help": "Handles the requests of the visible groups. Administrators always can.",
+      "label": "Can handle support requests",
+      "notAModerator": "Only a moderator can handle support requests.",
+      "switchedOff": "This member no longer handles support requests.",
+      "switchedOn": "This member now handles support requests."
+    },
     "tabTitle": "User Role"
   },
   "userSearch": {
@@ -743,5 +827,11 @@
   "user_memo_search": "User and text search",
   "user_recovered": "User is recovered.",
   "user_search": "User search",
-  "username": "Username"
+  "username": "Username",
+  "waitingNote": {
+    "clear": "Show all open ones again",
+    "member": "Only: waiting for the member",
+    "moderation": "Only: waiting for moderation",
+    "resubmission": "Only: on resubmission"
+  }
 }

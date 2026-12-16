@@ -150,14 +150,8 @@ export const mayAddLargePicture = (
   found.pictures.some((picture) => picture.rendition === SMALL) &&
   !found.pictures.some((picture) => picture.rendition === LARGE)
 
-/**
- * Whether a text has the form of a transaction link's code, as createTransactionLink makes it:
- * 24 hex characters (transactionLinkCode). In either case of letters -- the column compares
- * without regard to it, and the page of a link finds its link either way. The address a picture
- * is served under asks this before it asks the database anything.
- */
-export const hasFormOfLinkCode = (text: unknown): text is string =>
-  typeof text === 'string' && /^[0-9a-f]{24}$/i.test(text)
+// shared with the wallet, which builds the address of a picture only for a code of this form
+export { hasFormOfLinkCode } from 'shared'
 
 /**
  * How many pictures one HTTP request is served by thankYouGreetingPicture, over every alias of

@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { inspect } from 'node:util'
+import { fullUser } from '@test/fullUser'
 import { TEST_PICTURE_BASE64, TEST_PICTURE_SIZE } from '@test/helpers'
 import { getLogger } from 'config-schema/test/testSetup'
 import { processXComCompleteTransaction, transferTransaction } from 'core'
@@ -15,6 +16,7 @@ import {
   dbSelectTransactionPictureImageForMember,
   findUserByIdentifier,
   TransactionPictureNotFiled,
+  typeOrmUserToDbUserCommunity,
 } from 'database'
 import { CHAT_IMAGE_MAX_BYTES, GradidoUnit } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -46,6 +48,7 @@ jest.mock('database', () => {
     dbSelectTransactionPictureImageForMember: jest.fn(),
     // the member here is a stub, not an entity; the translation has its own test in database
     typeOrmUserToDbLoginUser: jest.fn((user) => user),
+    typeOrmUserToDbUserCommunity: jest.fn(async (user) => user),
   }
 })
 jest.mock('core', () => {
@@ -91,6 +94,9 @@ const removePicture = dbDeleteTransactionPictureWithoutBooking as jest.MockedFun
 const photoFor = dbSelectTransactionPictureImageForMember as jest.MockedFunction<
   typeof dbSelectTransactionPictureImageForMember
 >
+const toUserCommunity = typeOrmUserToDbUserCommunity as jest.MockedFunction<
+  typeof typeOrmUserToDbUserCommunity
+>
 const dlt = transferTransaction as jest.MockedFunction<typeof transferTransaction>
 const acrossTheBorder = processXComCompleteTransaction as jest.MockedFunction<
   typeof processXComCompleteTransaction
@@ -113,7 +119,7 @@ const member = (id: number, alias: string): DbUser =>
   ({
     id,
     alias,
-    gradidoID: `00000000-0000-4000-8000-00000000${id}`,
+    gradidoID: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
     communityUuid: HOME,
     firstName: alias,
     lastName: 'Test',
@@ -130,7 +136,16 @@ const requestOf = (user: DbUser | undefined = emma): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user,
+  user:
+    user &&
+    fullUser({
+      id: user.id,
+      gradidoId: user.gradidoID,
+      communityUuid: user.communityUuid,
+      alias: user.alias,
+      firstName: user.firstName,
+      lastName: user.lastName,
+    }),
 })
 
 // A JPEG with something recognisable inside: what a log or an answer says is searched for it.
@@ -206,7 +221,7 @@ beforeEach(() => {
   jest.spyOn(db, 'getRedisClient').mockReturnValue({} as never)
   jest.spyOn(db, 'getDataSource').mockReturnValue({ createQueryRunner: () => queryRunner } as never)
 
-  atHome.mockImplementation(async (identifier) => identifier === HOME)
+  atHome.mockImplementation(async (identifier) => String(identifier) === HOME)
   findRecipient.mockImplementation(async () => {
     steps.push('recipient found')
     return dave
@@ -534,6 +549,17 @@ describe('executeTransaction called by the two other callers', () => {
     expect(inserted).toHaveLength(2)
     expect(inserted.map((row) => row.transactionPictureId)).toEqual([null, null])
     expect(inserted.map((row) => row.thankYouCardId)).toEqual([7, 7])
+  })
+
+  it('holds no lock where the community of a member cannot be found', async () => {
+    toUserCommunity.mockRejectedValueOnce(new Error('Missing community of foreign user: 815'))
+
+    await expect(
+      executeTransaction(new GradidoUnit(500000n), 'memo memo', emma, dave, logger),
+    ).rejects.toThrow('Missing community of foreign user: 815')
+
+    // the communities are read before the lock is taken, so there is none to release
+    expect(steps).toEqual([])
   })
 })
 

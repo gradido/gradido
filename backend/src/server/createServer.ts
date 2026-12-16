@@ -7,14 +7,13 @@ import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { liteWalletRoutes } from '@/liteWallet/liteWalletRoutes'
 import { openIdConnectRoutes } from '@/openIDConnect'
-import { elopageWebhookRoutes } from '@/webhook/elopage'
-import { gmsWebhookRoutes } from '@/webhook/gms'
+import { apiRoutes } from './api'
 import { context as serverContext } from './context'
 import { cors } from './cors'
 import { ApolloServerDef, createApolloServer } from './createApolloServer'
+import { gmsWebhookRoutes } from './gms'
 import { redeemPreviewRoutes } from './redeemPreview'
 import { thankYouGreetingPictureRoutes } from './thankYouGreetingPicture'
-import { versionRoutes } from './version'
 
 // TODO implement
 // import queryComplexity, { simpleEstimator, fieldConfigEstimator } from "graphql-query-complexity";
@@ -72,18 +71,11 @@ export async function createServer(apolloLogger: Logger): Promise<ServerDef> {
       }
     })
 
-    // Elopage Webhook
-    .use(elopageWebhookRoutes)
-
     // GMS Webhook
     .use(gmsWebhookRoutes)
 
     // OpenID Connect
     .use(openIdConnectRoutes)
-
-    // Build version — lets a backend-only deploy be verified from outside (the frontend/
-    // admin bundle hashes only track their own builds). Public, read-only, no secrets.
-    .use(versionRoutes)
 
     // The picture of a thank-you greeting, for whoever holds the code of an OPEN link -- public
     // like the page of the link itself, a plain image for an <img>. Behind nginx's limiter for
@@ -108,8 +100,12 @@ export async function createServer(apolloLogger: Logger): Promise<ServerDef> {
           serverContext(elysiaContext as unknown as { request: Request }),
       }),
     )
+
     // The plugin answers a GET with a landing page of its own, whatever Apollo's plugins say.
     .get(GRAPHQL_PATH, () => status(404))
+    // new rest api routes for frontend
+    .use(apiRoutes)
+
   logger.info(
     `running with PRODUCTION=${CONFIG.PRODUCTION}, sending EMAIL enabled=${CORE_CONFIG.EMAIL} and EMAIL_TEST_MODUS=${CORE_CONFIG.EMAIL_TEST_MODUS} ...`,
   )

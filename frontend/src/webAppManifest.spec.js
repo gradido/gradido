@@ -4,6 +4,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { inflateSync } from 'node:zlib'
 
 // What makes the wallet installable is spread over four places that cannot import each
 // other: index.html, the manifest in public/, the icon files, and the nginx template that
@@ -36,6 +37,33 @@ const readPng = (publicPath) => {
   }
 }
 
+// The alpha of the two top corners of an RGBA icon, decoded from its first row: an alpha
+// channel alone says nothing, an icon can carry one and be opaque all the same. In the first
+// row the filters have no row above, so Up adds nothing, Avg half the left byte, Sub and
+// Paeth the left byte.
+const topCornerAlphas = (publicPath) => {
+  const bytes = readBytes(`../public${publicPath}`)
+  expect({ bitDepth: bytes[24], colourType: bytes[25], interlace: bytes[28] }).toEqual({
+    bitDepth: 8,
+    colourType: 6,
+    interlace: 0,
+  })
+  const idat = []
+  for (let at = 8; at < bytes.length; at += 12 + bytes.readUInt32BE(at)) {
+    if (bytes.toString('latin1', at + 4, at + 8) === 'IDAT') {
+      idat.push(bytes.subarray(at + 8, at + 8 + bytes.readUInt32BE(at)))
+    }
+  }
+  const raw = inflateSync(Buffer.concat(idat))
+  const [filter] = raw
+  const row = Buffer.alloc(bytes.readUInt32BE(16) * 4)
+  for (let i = 0; i < row.length; i++) {
+    const left = i >= 4 ? row[i - 4] : 0
+    row[i] = raw[1 + i] + (filter === 1 || filter === 4 ? left : filter === 3 ? left >> 1 : 0)
+  }
+  return [row[3], row[row.length - 1]]
+}
+
 // The --bg token, from the file that owns it. `\s` rather than a literal space so a
 // reformat of the stylesheet does not read as a colour change.
 const tokenBg = (scss, selector) =>
@@ -54,7 +82,11 @@ describe('web app manifest', () => {
   it('is installable: display, scope and the two icon sizes browsers ask for', () => {
     expect(manifest.display).toBe('standalone')
     expect(manifest.scope).toBe('/')
-    expect(manifest.icons.map((icon) => icon.sizes).sort()).toEqual(['192x192', '512x512'])
+    for (const purpose of ['any', 'maskable']) {
+      expect(
+        manifest.icons.filter((icon) => icon.purpose === purpose).map((icon) => icon.sizes),
+      ).toEqual(['192x192', '512x512'])
+    }
   })
 
   it('names icons that are really there, at the size it claims', () => {
@@ -72,17 +104,38 @@ describe('home screen icons', () => {
 
   // iOS composites transparency onto BLACK and then applies its rounded mask. The Gradido
   // coin is round and comes with an alpha channel, so an icon made straight from it gets
-  // black corners. The background is baked in (#f5f5f5, the page colour) and the coin is
-  // inset by a tenth so the mask does not clip its rim.
-  it('carries no transparency, or iOS would fill it with black', () => {
-    expect(everyIcon.length).toBe(3)
-    for (const src of everyIcon) {
-      const png = readPng(src)
-      expect({ src, alpha: png.hasAlphaChannel, tRNS: png.hasTransparencyChunk }).toEqual({
-        src,
-        alpha: false,
-        tRNS: false,
+  // black corners. Its icon has the background baked in (#f5f5f5, the page colour) and the
+  // coin inset by a tenth so the mask does not clip its rim.
+  it('gives iOS an icon without transparency, or iOS would fill it with black', () => {
+    const png = readPng(appleTouchIcon)
+    expect({ alpha: png.hasAlphaChannel, tRNS: png.hasTransparencyChunk }).toEqual({
+      alpha: false,
+      tRNS: false,
+    })
+  })
+
+  // The manifest's icons are the installed app's on the desktop -- the Dock, the taskbar --
+  // and there the coin stands round on a transparent ground (Bernd, 24.11.2026), inset as
+  // on iOS. iOS takes the apple-touch-icon above and never these.
+  it("gives the installed app's icon a transparent ground", () => {
+    expect(everyIcon.length).toBe(5)
+    for (const icon of manifest.icons.filter(({ purpose }) => purpose === 'any')) {
+      expect({ src: icon.src, corners: topCornerAlphas(icon.src) }).toEqual({
+        src: icon.src,
+        corners: [0, 0],
       })
+    }
+  })
+
+  // Android cuts the icon of an installed app to its launcher's shape, round or a rounded square.
+  // An icon it may not cut it shrinks into a white circle; the "maskable" one has the ground of
+  // the page baked in, as on iOS, and the coin within the circle Android always keeps (80 %).
+  it('gives Android an icon to cut to its own shape, without transparency', () => {
+    for (const icon of manifest.icons.filter(({ purpose }) => purpose === 'maskable')) {
+      const png = readPng(icon.src)
+      expect({ src: icon.src, alpha: png.hasAlphaChannel, tRNS: png.hasTransparencyChunk }).toEqual(
+        { src: icon.src, alpha: false, tRNS: false },
+      )
     }
   })
 

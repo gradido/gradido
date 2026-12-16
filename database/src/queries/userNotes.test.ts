@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { userNotesTable } from '../schemas'
 import {
@@ -17,16 +19,16 @@ let db: MySql2Database
 // here, no users rows are needed (the table carries no foreign key on purpose).
 const ME = 1
 const SOMEBODY_ELSE = 2
-const COMMUNITY = '11111111-1111-4111-8111-111111111111'
+const COMMUNITY = Uuid.parse('11111111-1111-4111-8111-111111111111')
 const ANNA: UserNoteSubject = {
   kind: 'member',
   communityUuid: COMMUNITY,
-  uuid: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  uuid: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
 }
 const CAFE: UserNoteSubject = {
   kind: 'group',
-  communityUuid: '',
-  uuid: 'cafecafe-cafe-4afe-8afe-cafecafecafe',
+  communityUuid: Uuid.NIL,
+  uuid: Uuid.parse('cafecafe-cafe-4afe-8afe-cafecafecafe'),
 }
 
 beforeAll(async () => {
@@ -70,7 +72,7 @@ describe('userNotes query test', () => {
   it('keeps a person and a group apart, even under the same uuid', async () => {
     const groupWithAnnasUuid: UserNoteSubject = {
       kind: 'group',
-      communityUuid: '',
+      communityUuid: Uuid.NIL,
       uuid: ANNA.uuid,
     }
     await dbUpsertUserNote(ME, ANNA, 'on Anna')
@@ -117,7 +119,7 @@ describe('userNotes query test', () => {
     ).toEqual([
       {
         subjectKind: 'group',
-        subjectCommunityUuid: '',
+        subjectCommunityUuid: Uuid.NIL,
         subjectUuid: CAFE.uuid,
         note: 'on the café',
       },

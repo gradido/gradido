@@ -1,3 +1,5 @@
+import { CODE_VALID_DAYS_DURATION } from 'shared/browser'
+
 export const GDD_PER_HOUR = 20
 export const PAGE_SIZE = 25
 
@@ -26,12 +28,10 @@ export const LAST_TRANSACTIONS_ROWS = 5
  */
 export const LAST_TRANSACTIONS_PAGE_SIZE = 8
 /**
- * How many days a transaction link stays open. The server's number (`CODE_VALID_DAYS_DURATION`
- * in shared/src/const/index.ts); the wallet cannot import from there, so it stands here a
- * second time, and constants.drift.spec.js reads the server's file to hold the two together.
- * Said to the member where a thank-you greeting is made ("Dein Gruß wartet 14 Tage").
+ * How many days a transaction link stays open: the server's number. Said to the member where a
+ * thank-you greeting is made ("Dein Gruß wartet 14 Tage").
  */
-export const LINK_VALID_DAYS = 14
+export const LINK_VALID_DAYS = CODE_VALID_DAYS_DURATION
 // compound interest factor (decay reversed) for the days a link stays open
 // 365.2425 days per year (gregorian calendar year)
 export const LINK_COMPOUND_INTEREST_FACTOR = Math.pow(2, LINK_VALID_DAYS / 365.2425)
@@ -93,9 +93,20 @@ export const LIST_AVATAR_SIZE = 48
  * A small face that is part of a control (P5), in pixels: the strip in a group window's members
  * button, the chips of the chosen in the group picker. Not zoomable there -- the control takes the
  * tap. The face beside a message in a group is a list's (LIST_AVATAR_SIZE): Bernd, 29.09.2026,
- * "48 px wie jede Liste".
+ * "48 px wie jede Liste" -- and on a phone the smaller one over the message (SHEET_FACE_SIZE).
  */
 export const SMALL_FACE_SIZE = 28
+
+/**
+ * The face over somebody else's message in a group on a phone, in pixels: on the sheet (below
+ * `sm`) it stands in the line of the writer's name instead of beside the bubble, so the bubble
+ * takes the line's whole start. Bernd's choice from a sketch of the three sizes, 16.11.2026
+ * ("Gesicht 36 px über der Blase"); at the desk the face stays a list's, beside the bubble.
+ *
+ * Smaller than the 44 px this wallet otherwise gives a control to tap (LIST_AVATAR_SIZE) -- a face
+ * with a picture opens it. The name beside it, the other way to the writer, is as high there.
+ */
+export const SHEET_FACE_SIZE = 36
 
 /**
  * Where this wallet's layout changes from a phone to a desk, in pixels.

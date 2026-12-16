@@ -274,6 +274,19 @@ describe('Pinia store', () => {
         expect(wallet.eventMatchingEntry).toBeNull()
       })
     })
+
+    // Support-Anfragen K5: whether the community takes new requests, as the beat last said
+    describe('supportTicketsActive', () => {
+      it('is not known before anything said it', () => {
+        expect(walletOf().supportTicketsActive).toBeNull()
+      })
+
+      it.each([true, false])('holds %s', (active) => {
+        const wallet = walletOf()
+        wallet.setSupportTicketsActive(active)
+        expect(wallet.supportTicketsActive).toBe(active)
+      })
+    })
   })
 
   describe('actions', () => {
@@ -296,17 +309,15 @@ describe('Pinia store', () => {
         gmsAllowed: true,
         humhubAllowed: false,
         gmsPublishLocation: 'GMS_LOCATION_TYPE_EXACT',
-        hasElopage: false,
-        publisherId: 1234,
         role: 'ADMIN',
         hideAmountGDD: false,
         hideAmountGDT: true,
         darkMode: true,
       }
 
-      it('calls twenty-four setters', () => {
+      it('calls twenty-two setters', () => {
         wallet.login(commitedData)
-        expect(calls).toHaveLength(24)
+        expect(calls).toHaveLength(22)
       })
 
       /**
@@ -570,9 +581,40 @@ describe('Pinia store', () => {
         expect(localStorage.getItem('gradido-kept-pictures')).toBeNull()
       })
 
-      it('calls twenty-eight setters', () => {
+      // "Angemeldet bleiben" (utils/liteToken.js): the next member on this browser is kept by
+      // none of it
+      it("lets go of the device's long-lived sign-in", () => {
+        localStorage.setItem(
+          'gradido-lite-token',
+          JSON.stringify({ token: 'lite_one', member: 'user-one' }),
+        )
         wallet.logout()
-        expect(calls).toHaveLength(28)
+        expect(localStorage.getItem('gradido-lite-token')).toBeNull()
+      })
+
+      it('calls twenty-six setters', () => {
+        wallet.logout()
+        expect(calls).toHaveLength(26)
+      })
+
+      /**
+       * ⛔ The switch of new support requests is the community's, not the member's (K5): neither
+       * a sign-out nor the sign-in after it touches it. Set back to "not known" there, the menu
+       * of a community that switched them off would show "Support" at nearly every visit, until
+       * the beat's first answer put "Information" back.
+       */
+      it('keeps the switch of new support requests over a sign-out and the sign-in after', () => {
+        wallet.setSupportTicketsActive(false)
+        calls.length = 0
+        wallet.logout()
+        wallet.login({
+          gradidoID: 'user-two',
+          language: 'de',
+          role: null,
+          klickTipp: { newsletterState: false },
+        })
+        expect(wallet.supportTicketsActive).toBe(false)
+        expect(calls.map(([name]) => name)).not.toContain('setSupportTicketsActive')
       })
 
       // What an event link offered goes with whoever signs out, like the publisher's id. (For

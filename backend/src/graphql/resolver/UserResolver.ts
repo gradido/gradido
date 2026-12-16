@@ -7,11 +7,10 @@ import { SetUserRoleArgs } from '@arg/SetUserRoleArgs'
 import { UnsecureLoginArgs } from '@arg/UnsecureLoginArgs'
 import { UpdateUserInfosArgs } from '@arg/UpdateUserInfosArgs'
 import { GmsPublishLocationType } from '@enum/GmsPublishLocationType'
-import { OptInType } from '@enum/OptInType'
 import { Order } from '@enum/Order'
 import { PasswordEncryptionType } from '@enum/PasswordEncryptionType'
 import { PublishNameType } from '@enum/PublishNameType'
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { AdminUser, SearchAdminUsersResult } from '@model/AdminUser'
 import { AliasStatus } from '@model/AliasStatus'
 import { GmsUserAuthenticationResult } from '@model/GmsUserAuthenticationResult'
@@ -31,21 +30,22 @@ import {
 } from 'core'
 import {
   AccountState,
-  ALIAS_ORIGIN_CHOSEN,
   ASSIGNABLE_ROLE_NAMES,
   aliasOriginIsSettled,
   CommunitiesSelect,
   DbLoginUser,
-  UserContact as DbUserContact,
   User as DbUserLegacy,
-  UserRole as DbUserRole,
   DrizzleTransaction,
   dbCountChosenAliasesSince,
   dbDeleteUserAvatar,
   dbEmailTaken,
+  dbEndLiteSession,
+  dbEndLiteSessionsOf,
   dbFindAdminUsersPage,
   dbFindAliasesByUser,
   dbFindAuthenticatedForeignCommunityByIdentifier,
+  dbFindCommunityByUuid,
+  dbFindEmailContactByUserId,
   dbFindMemberAvatarFull,
   dbFindMemberAvatarsSmall,
   dbFindOldestChosenAliasSince,
@@ -54,15 +54,18 @@ import {
   dbFindProjectSpaceId,
   dbFindUserAvatarFull,
   dbFindUserAvatarSmall,
+  dbFindUserByIdLegacy,
   dbFindUserContactByCodeAndTypes,
-  dbFindUserContactByCodeOrFail,
   dbFindUsers,
   dbFindUserWithContactByEmail,
   dbInsertEvent,
   dbInsertUserAlias,
+  dbLockUserRowDrizzle,
   dbMarkAliasAdopted,
   dbRecoverUser,
   dbReleaseUnconfirmedEmailChangeFor,
+  dbSaveUser,
+  dbSelectUserRole,
   dbSoftRemoveUser,
   dbUpsertUserAvatar,
   dbUserContactUpdate,
@@ -71,27 +74,26 @@ import {
   dbUserUpdatePassword,
   drizzleDb,
   EventType,
-  emailContactByUserIdQuery,
-  FirstCreationStatus,
   findUserByIdentifier,
-  getCommunityByUuid,
-  getHomeCommunity,
   getHomeCommunityDrizzle,
   UserLoggingView,
 } from 'database'
-import { GraphQLResolveInfo } from 'graphql'
 import { getLogger, Logger } from 'log4js'
 import random from 'random-bigint'
 import {
   ALIAS_QUOTA_PER_WINDOW,
   ALIAS_QUOTA_WINDOW_MS,
+  communityIdentifierSchema,
+  FirstCreationStatus,
   isUsableLocation,
   languageSchema,
   MEMBER_AVATARS_MAX_REFS,
+  OptInType,
   parseOrThrowFirstIssue,
   passwordSchema,
   Result,
   USER_NOT_FOUND,
+  Uuid,
   uint64StringSchema,
   updateAllDefinedAndChanged,
   XComRequestError,
@@ -102,7 +104,6 @@ import {
   Authorized,
   Ctx,
   FieldResolver,
-  Info,
   Int,
   Mutation,
   Query,
@@ -120,6 +121,7 @@ import { GetUser } from '@/apis/humhub/model/GetUser'
 import { PostUser } from '@/apis/humhub/model/PostUser'
 import { subscribe } from '@/apis/KlicktippController'
 import { encode } from '@/auth/JWT'
+import { liteTokenHash, PASSWORD_CONFIRMATION_REQUIRED } from '@/auth/LiteSession'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -133,19 +135,19 @@ import {
   USER_AVATARS_ACCEPTED_MAX_PER_REQUEST,
 } from '@/data/MemberAvatars.logic'
 import { PublishNameLogic } from '@/data/PublishName.logic'
+import { isEligible } from '@/interactions/firstCreation/FirstCreation.context'
 import { createUserSchema } from '@/interactions/registerUser'
 import { registerUser } from '@/interactions/registerUser/registerUser.context'
 import { encryptPassword, fakeVerifyPassword, verifyPassword } from '@/password/PasswordEncryptor'
-import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
-import { hasElopageBuys } from '@/util/hasElopageBuys'
 import { durationInMinutesFromDates, getTimeDurationObject, printTimeDuration } from '@/util/time'
+import { startLiteSession } from './LiteSessionResolver'
 import { acceptAvatarRenditions } from './util/acceptAvatarRenditions'
 import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlayground'
 import { resolveCommunityUuid } from './util/communities'
 import { compareGmsRelevantUserSettings } from './util/compareGmsRelevantUserSettings'
 import { getFullUserCreation, getUserCreations } from './util/creations'
-import { extractGraphQLFieldsForSelect } from './util/extractGraphQLFields'
 import { mayKnowFindable } from './util/findableOnMap'
 import { getKlicktippState } from './util/getKlicktippState'
 import { Location2Point, Point2Location } from './util/Location2Point'
@@ -153,6 +155,7 @@ import { makeEventMatchingEntry } from './util/makeEventMatchingEntry'
 import { maySeeRealName } from './util/maySeeRealName'
 import { describeModeratorCreationGroups } from './util/moderatorCreationGroupScope'
 import { deleteUserRole, setUserRole } from './util/modifyUserRole'
+import { readEventMatchingArrival } from './util/readEventMatchingArrival'
 import { sendUsersToGms } from './util/sendUserToGms'
 import { syncHumhub } from './util/syncHumhub'
 import {
@@ -183,7 +186,7 @@ export const activationLink = (verificationCode: string, logger: Logger): string
  * untouched.
  */
 const relayMemberAvatars = async <T>(
-  communityUuid: string,
+  communityUuid: Uuid,
   ask: (community: CommunitiesSelect) => Promise<Result<T, XComRequestError>>,
 ): Promise<T | null> => {
   // the other side refuses a community that has not completed the handshake with it
@@ -202,6 +205,24 @@ const relayMemberAvatars = async <T>(
   return answer.value
 }
 
+/**
+ * Whether the member's current name is one of their own, not one the system built. Compared
+ * without regard to case, because the column is utf8mb4_unicode_ci and so is every lookup that
+ * writes it. A member who only changes the capitalisation of their own name keeps the very same
+ * row - a `===` here would stop finding it and put them back in front of the first-login window
+ * with no way out: keeping the name reports "already settled" without changing anything, so the
+ * window would return on every sign-in until they spent one of their four picks.
+ */
+const holdsSettledAlias = (
+  owned: { alias: string; origin: Parameters<typeof aliasOriginIsSettled>[0] }[],
+  alias: string | null | undefined,
+) => {
+  const current = alias?.toLowerCase()
+  return owned.some(
+    (row) => row.alias.toLowerCase() === current && aliasOriginIsSettled(row.origin),
+  )
+}
+
 @Resolver(() => User)
 export class UserResolver {
   @Authorized([RIGHTS.VERIFY_LOGIN])
@@ -210,21 +231,21 @@ export class UserResolver {
     const logger = createLogger('verifyLogin')
     logger.info('verifyLogin...')
     // TODO refactor and do not have duplicate code with login(see below)
-    const userEntity = getUser(context)
+    const userEntity = getUserLegacy(context)
     logger.addContext('user', userEntity.id)
     const user = new User(userEntity)
     // Group functions: hand the admin interface the moderator's visibility scope
     // so its group filter can offer only the groups they may work in. Loaded from the role
     // directly (like loadModeratorScope), so it does not depend on how the context happened
     // to load the user's role. Same derivation as the community info page.
-    const role = await DbUserRole.findOne({ where: { userId: userEntity.id } })
+    const role = await dbSelectUserRole(userEntity.id)
     const moderatorCreationGroups = describeModeratorCreationGroups(role)
     user.visibleCreationGroups = moderatorCreationGroups.tags
     user.seesAllCreationGroups = moderatorCreationGroups.seesAllCreationGroups
     user.seesUntagged = moderatorCreationGroups.seesUntagged
-    // Elopage Status & Stored PublisherId
-    user.hasElopage = await this.hasElopage(context)
-
+    // Support-Anfragen K6: whether they handle support requests, as isAuthorized decided it for
+    // this very request (roleOfHolder) -- the admin shows "Support" by it.
+    user.handlesSupportTickets = context.role?.hasRight(RIGHTS.MANAGE_SUPPORT_TICKETS) ?? false
     // The member's own profile picture. The login gets it joined onto the user row
     // (dbFindUserLoginByEmail); here the row comes off the context, which is the TypeORM
     // entity and cannot carry it, so it is read on its own.
@@ -247,7 +268,7 @@ export class UserResolver {
   @Authorized([RIGHTS.LOGIN])
   @Mutation(() => User)
   async login(
-    @Args() { email, password, publisherId, project }: UnsecureLoginArgs,
+    @Args() { email, password, project, keepSignedIn }: UnsecureLoginArgs,
     @Ctx() context: Context,
   ): Promise<User> {
     const logger = createLogger('login')
@@ -272,9 +293,6 @@ export class UserResolver {
       projectBrandingSpaceIdPromise = dbFindProjectSpaceId(project)
     }
 
-    // One entity, read once, for the two things that still insist on one: the context
-    // below and the login event. Needed only as long as those are on TypeORM.
-    const legacyUser = await DbUserLegacy.findOneOrFail({ where: { id: dbUser.id } })
     // Login runs on an inalienable right, so no authenticated caller exists while this
     // answer is serialised -- but the member HAS just proven who they are, and from here
     // on everything below is entitled to know it. Without this line the
@@ -282,17 +300,9 @@ export class UserResolver {
     // the wallet's own store would fill with null names. Same for the own-view-only
     // fields: the picture and its visibility switch travel with the login answer because
     // this line is what lets their guards recognise the owner.
-    context.user = legacyUser
+    context.user = dbUser
 
-    const user = new User(dbUser)
-
-    // Elopage Status & Stored PublisherId
-    user.hasElopage = await this.hasElopage(context)
-    logger.debug('user.hasElopage', user.hasElopage)
-    if (!user.hasElopage && publisherId) {
-      await dbUserUpdateField(user.id, 'publisherId', publisherId)
-      user.publisherId = publisherId
-    }
+    const user = new User(dbUser, keepSignedIn ? await startLiteSession(context) : undefined)
 
     context.setHeaders.push({
       key: 'token',
@@ -301,8 +311,8 @@ export class UserResolver {
 
     await dbInsertEvent({
       type: EventType.USER_LOGIN,
-      affectedUserId: legacyUser.id,
-      actingUserId: legacyUser.id,
+      affectedUserId: dbUser.id,
+      actingUserId: dbUser.id,
     })
     const projectBrandingSpaceId = await projectBrandingSpaceIdPromise
     logger.debug('project branding: ', projectBrandingSpaceId)
@@ -324,9 +334,19 @@ export class UserResolver {
     return user
   }
 
+  /**
+   * `liteToken`: the device's long-lived sign-in ("Angemeldet bleiben"), which ends with it. The
+   * wallet hands it over also where the request comes with the session of the hour.
+   */
   @Authorized([RIGHTS.LOGOUT])
   @Mutation(() => Boolean)
-  async logout(@Ctx() context: Context): Promise<boolean> {
+  async logout(
+    @Ctx() context: Context,
+    @Arg('liteToken', () => String, { nullable: true }) liteToken?: string | null,
+  ): Promise<boolean> {
+    if (liteToken) {
+      await dbEndLiteSession(getUser(context).id, liteTokenHash(liteToken))
+    }
     await dbInsertEvent({
       type: EventType.USER_LOGOUT,
       affectedUserId: getUser(context).id,
@@ -345,14 +365,10 @@ export class UserResolver {
     const shortEmail = args.email.substring(0, 3)
     logger.addContext('email', shortEmail)
 
-    const shortRedeemCode = args.redeemCode?.substring(0, 6)
     const infos = []
     infos.push(`language=${args.language}`)
-    if (args.publisherId) {
-      infos.push(`publisherId=${args.publisherId}`)
-    }
     if (args.redeemCode) {
-      infos.push(`redeemCode=${shortRedeemCode}`)
+      infos.push(`redeemCode=${args.redeemCode?.substring(0, 6)}`)
     }
     if (args.project) {
       infos.push(`project=${args.project}`)
@@ -412,7 +428,7 @@ export class UserResolver {
     const emailVerificationCode = random(64)
     const affectedRows = await dbUserContactUpdate(user.emailContact.id, {
       updatedAt: new Date(),
-      emailResendCount: (user.emailContact.emailResendCount ?? 0) + 1,
+      emailResendCount: user.emailContact.emailResendCount + 1,
       emailVerificationCode,
       emailOptInTypeId: OptInType.EMAIL_OPT_IN_RESET_PASSWORD,
     })
@@ -548,6 +564,10 @@ export class UserResolver {
             throw new Error('Error on updating')
           }
         }
+        // A new password ends every long-lived sign-in of the member ("Angemeldet bleiben"):
+        // whoever asked for it may have lost a device. In the password's own transaction: a
+        // password that is set has ended them.
+        await dbEndLiteSessionsOf(user.id, tx)
       },
       { isolationLevel: 'repeatable read' },
     )
@@ -588,34 +608,34 @@ export class UserResolver {
     const logger = createLogger('queryOptIn')
     logger.addContext('optIn', optIn.substring(0, 4))
     logger.info(`queryOptIn...`)
-    // ⛔ The three refusals below have to be ONE answer, and this message goes out to the
-    // caller: `EntityNotFoundError` prints the criteria it was built from, so the loaded
-    // relation would otherwise appear in the "unknown code" answer and in neither of the
-    // other two - telling whoever asks which of the three they hit. Caught and re-thrown
-    // from the same criteria as the hand-thrown ones, the way `setPassword` funnels its
-    // own three cases into one sentence.
+    // ⛔ The refusals below have to be ONE answer, and this message goes out to the
+    // caller - whoever asks must not learn which of them they hit, the way `setPassword`
+    // funnels its own cases into one sentence. The wording is the one TypeORM's lookup
+    // used to throw.
     const unknownCode = () =>
-      new EntityNotFoundError(DbUserContact, { where: { emailVerificationCode: optIn } })
-    const userContact = await dbFindUserContactByCodeOrFail(optIn).catch((e) => {
-      // Only the miss is rewritten. A connection error rewritten into "unknown code" would
-      // send whoever reads the log looking for a code that was never the problem.
-      if (e instanceof EntityNotFoundError) {
-        throw unknownCode()
-      }
-      throw e
-    })
-    // Same exclusion as in `setPassword`: a change code answers nothing here - and it
-    // answers it exactly the way an unknown code does.
-    if (userContact.emailOptInTypeId === OptInType.EMAIL_OPT_IN_CHANGE) {
+      new EntityNotFoundError('UserContact', { where: { emailVerificationCode: optIn } })
+    // validate code - before BigInt(), which would throw on it
+    const validCode = v.safeParse(uint64StringSchema, optIn)
+    if (!validCode.success) {
       throw unknownCode()
     }
-    // ⛔ And the third place that has to ask the same thing. `UserContact.user` is the
-    // inverse of `users.email_id`, so it is empty for a row that is no longer the member's
+    // The same types `setPassword` takes: a change code answers nothing here - and it
+    // answers it exactly the way an unknown code does. Neither does a code `setPassword`
+    // would refuse anyway, or the form would appear only for the submit to fail.
+    const userContact = await dbFindUserContactByCodeAndTypes(BigInt(validCode.output), [
+      OptInType.EMAIL_OPT_IN_REGISTER,
+      OptInType.EMAIL_OPT_IN_RESET_PASSWORD,
+    ])
+    // ⛔ And the third place that has to ask the same thing. `userContact.user` is joined
+    // over `users.email_id`, so it is empty for a row that is no longer the member's
     // address - and such a row keeps its verification code when the account moves on. Two
     // paths already refuse it (`setPassword`, `AssistedRegistrationResolver.confirmEmail`);
     // this one said "valid", the form appeared, and the submit button then refused. A dead
     // end at the END of the road is worse than a refusal at its start, so it refuses here
-    // too - and, like the branch above, exactly the way an unknown code is refused.
+    // too - and exactly the way an unknown code is refused.
+    if (!userContact) {
+      throw unknownCode()
+    }
     if (!userContact.user) {
       logger.warn('optIn belongs to an address the member has left behind')
       throw unknownCode()
@@ -672,7 +692,7 @@ export class UserResolver {
       gmsPublishLocation,
       aboutMe,
     } = updateUserInfosArgs
-    let user = getUser(context)
+    let user = getUserLegacy(context)
     const logger = createLogger('updateUserInfos')
     logger.addContext('user', user.id)
     // log only if a value is set
@@ -760,6 +780,11 @@ export class UserResolver {
 
     let newPasswordHash: bigint | undefined
     if (password && passwordNew) {
+      // Not on the device's long-lived sign-in (LITE_RIGHTS): the wallet asks for the password and
+      // sends the change again with a session of the usual kind.
+      if (context.liteSession) {
+        throw new LogError(PASSWORD_CONFIRMATION_REQUIRED)
+      }
       // Validate Password
       const validPassword = v.safeParse(passwordSchema, passwordNew)
       if (!validPassword.success) {
@@ -797,19 +822,19 @@ export class UserResolver {
       const userId = user.id
       await drizzleDb().transaction(
         async (tx: DrizzleTransaction) => {
+          // Two changes at once would both count the same picks and both insert, past the
+          // quota: the second waits here and then counts the first one's row.
+          await dbLockUserRowDrizzle(userId, tx)
           await validateAlias(alias, userId, tx)
-          const ownAlready = await dbFindOwnAlias(userId, alias)
+          const ownAlready = await dbFindOwnAlias(userId, alias, tx)
           if (!ownAlready) {
             const since = new Date(Date.now() - ALIAS_QUOTA_WINDOW_MS)
-            const picked = await dbCountChosenAliasesSince(userId, since)
+            const picked = await dbCountChosenAliasesSince(userId, since, tx)
             if (picked >= ALIAS_QUOTA_PER_WINDOW) {
               logger.warn('alias quota exhausted', picked)
               throw new LogError('ALIAS_QUOTA_EXHAUSTED')
             }
-            const inserted = await dbInsertUserAlias(
-              { userId, alias, origin: ALIAS_ORIGIN_CHOSEN },
-              tx,
-            )
+            const inserted = await dbInsertUserAlias({ userId, alias, origin: 'chosen' }, tx)
             if (!inserted.success) {
               // taken by somebody else between the check above and this insert
               logger.warn('alias taken while it was being set', inserted.error)
@@ -835,13 +860,25 @@ export class UserResolver {
       return true
     }
 
-    // Everything else is one row in one table and needs no transaction.
+    // Everything else is one row in one table and needs no transaction -- but the password: every
+    // long-lived sign-in of the member ends with it, as with a reset (setPassword), and the two
+    // land together or not at all.
     try {
       if (newPasswordHash !== undefined) {
-        await dbUserUpdatePassword(user.id, PasswordEncryptionType.GRADIDO_ID, newPasswordHash)
+        const passwordHash = newPasswordHash
+        await drizzleDb().transaction(async (tx: DrizzleTransaction) => {
+          await dbUserUpdatePassword(
+            user.id,
+            PasswordEncryptionType.GRADIDO_ID,
+            passwordHash,
+            undefined,
+            tx,
+          )
+          await dbEndLiteSessionsOf(user.id, tx)
+        })
       }
       if (updated) {
-        user = await DbUserLegacy.save(user)
+        user = await dbSaveUser(user)
       }
     } catch (err) {
       const errorMessage = 'Error saving user'
@@ -867,13 +904,7 @@ export class UserResolver {
         await removeUserFromGms(user)
       } else if (CONFIG.GMS_ACTIVE && updateUserInGMS && user.gmsAllowed) {
         logger.debug(`changed user-settings relevant for gms-user update...`)
-        const homeCom = await getHomeCommunity()
-        if (!homeCom) {
-          logger.error('no home community found, please start the dht-node first')
-          throw new Error(
-            `Error updating user, please write the support team: ${CONFIG.COMMUNITY_SUPPORT_MAIL}`,
-          )
-        }
+        const homeCom = await getHomeCommunityDrizzle()
         if (homeCom.gmsApiKey !== null) {
           logger.debug(`send User to Gms...`)
           // A member the GMS does not hold is built there from scratch, so their live
@@ -932,7 +963,7 @@ export class UserResolver {
    * decoded and encoded again (acceptAvatarRenditions): what is stored was written by this
    * server from pixels alone. Once in an HTTP request, counted before any of that work is done.
    */
-  @Authorized([RIGHTS.UPDATE_USER_INFOS])
+  @Authorized([RIGHTS.MANAGE_OWN_AVATAR])
   @Mutation(() => Boolean)
   async setUserAvatar(
     @Arg('avatarSmall') avatarSmall: string,
@@ -1020,13 +1051,16 @@ export class UserResolver {
     // Its answer stays out of the request log (plugins.ts).
     context.requestBudget.profilePicturesServed += 1
 
-    const { home, foreign } = splitMemberRefsByCommunity(refs, await resolveCommunityUuid(null))
+    const { home, foreign } = splitMemberRefsByCommunity(
+      refs.map(memberRefOf),
+      await resolveCommunityUuid(null),
+    )
 
     const rows = await dbFindMemberAvatarsSmall(home)
     const avatars = rows.map((row) => {
       const avatar = new MemberAvatar()
       avatar.gradidoID = row.gradidoId
-      avatar.communityUuid = row.communityUuid
+      avatar.communityUuid = row.communityUuid ?? null
       avatar.avatar = row.avatarSmall.toString('base64')
       avatar.avatarUpdatedAt = row.updatedAt
       return avatar
@@ -1036,7 +1070,7 @@ export class UserResolver {
     // failures already arrive as an empty list; `allSettled` keeps a throw nobody expected in
     // one of them from taking this community's faces with it.
     const relayed = await Promise.allSettled(
-      [...foreign].map(async ([communityUuid, gradidoIDs]) => {
+      foreign.map(async ([communityUuid, gradidoIDs]) => {
         // ⛔ Counted in the HTTP request's budget before anything is looked up or sent, like
         // the full pictures below: aliases repeat this field inside one document.
         context.requestBudget.memberAvatarsRelayed += 1
@@ -1111,17 +1145,18 @@ export class UserResolver {
     // id alone does not identify one person -- see the query for why matching only it
     // would hand back whoever the database reached first. The input still admits a ref
     // without a uuid (see MemberAvatarRefInput); it is read as THIS community.
-    const communityUuid = await resolveCommunityUuid(ref.communityUuid)
+    const { gradidoID, communityUuid: refCommunityUuid } = memberRefOf(ref)
+    const communityUuid = await resolveCommunityUuid(refCommunityUuid)
 
     // Another community's member: that community holds the picture (AS-020). Counted in the
     // budget above before anything is asked, like a picture of this community.
-    if (communityUuid !== (await resolveCommunityUuid(null))) {
+    if (!communityUuid.equals(await resolveCommunityUuid(null))) {
       return relayMemberAvatars(communityUuid, (community) =>
-        xcomMemberAvatarFull(community, ref.gradidoID),
+        xcomMemberAvatarFull(community, gradidoID),
       )
     }
 
-    const avatar = await dbFindMemberAvatarFull(ref.gradidoID, communityUuid)
+    const avatar = await dbFindMemberAvatarFull(gradidoID, communityUuid)
     return avatar ? avatar.toString('base64') : null
   }
 
@@ -1129,7 +1164,7 @@ export class UserResolver {
    * Removes the member's own profile picture. Removing one that is not there is not an
    * error worth raising — the member wanted it gone, and it is gone.
    */
-  @Authorized([RIGHTS.UPDATE_USER_INFOS])
+  @Authorized([RIGHTS.MANAGE_OWN_AVATAR])
   @Mutation(() => Boolean)
   async removeUserAvatar(@Ctx() context: Context): Promise<boolean> {
     const user = getUser(context)
@@ -1139,17 +1174,6 @@ export class UserResolver {
 
     await dbDeleteUserAvatar(user.id)
     return true
-  }
-
-  @Authorized([RIGHTS.HAS_ELOPAGE])
-  @Query(() => Boolean)
-  async hasElopage(@Ctx() context: Context): Promise<boolean> {
-    const dbUser = getUser(context)
-    const logger = createLogger('hasElopage')
-    logger.addContext('user', dbUser.id)
-    const elopageBuys = await hasElopageBuys(dbUser.id)
-    logger.info(`has Elopage (ablify): ${elopageBuys}`)
-    return elopageBuys
   }
 
   /**
@@ -1168,16 +1192,7 @@ export class UserResolver {
     const status = new AliasStatus()
     status.changesLeft = Math.max(0, ALIAS_QUOTA_PER_WINDOW - picked)
     status.ownAliases = owned.map((row) => row.alias)
-    // Compared without regard to case, because the column is utf8mb4_unicode_ci and so
-    // is every lookup that writes it. A member who only changes the capitalisation of
-    // their own name keeps the very same row - a `===` here would stop finding it and
-    // put them back in front of the first-login window with no way out: keeping the
-    // name reports "already settled" without changing anything, so the window would
-    // return on every page mount until they spent one of their four picks.
-    const current = user.alias?.toLowerCase()
-    status.aliasSettled = owned.some(
-      (row) => row.alias.toLowerCase() === current && aliasOriginIsSettled(row.origin),
-    )
+    status.aliasSettled = holdsSettledAlias(owned, user.alias)
     status.nextChangeAt = null
     if (status.changesLeft === 0) {
       // The window rolls, so it is the oldest pick still inside it that frees the next
@@ -1225,22 +1240,14 @@ export class UserResolver {
   @Authorized([RIGHTS.GMS_USER_PLAYGROUND])
   @Query(() => GmsUserAuthenticationResult)
   async authenticateGmsUserSearch(@Ctx() context: Context): Promise<GmsUserAuthenticationResult> {
-    const dbUser = getUser(context)
+    const dbUser = getUserLegacy(context)
     const logger = createLogger('authenticateGmsUserSearch')
     logger.addContext('user', dbUser.id)
     logger.info(`authenticateGmsUserSearch()...`)
 
     let result = new GmsUserAuthenticationResult()
     if (context.token) {
-      const homeCom = await getHomeCommunity()
-      if (!homeCom) {
-        logger.error(
-          "couldn't authenticate for gms, no home community found, please start the dht-node first",
-        )
-        throw new Error(
-          `Error authenticating for gms, please write the support team: ${CONFIG.COMMUNITY_SUPPORT_MAIL}`,
-        )
-      }
+      const homeCom = await getHomeCommunityDrizzle()
       if (!homeCom.gmsApiKey) {
         throw new LogError('authenticateGmsUserSearch missing HomeCommunity GmsApiKey')
       }
@@ -1305,15 +1312,7 @@ export class UserResolver {
 
     const result = new UserLocationResult()
     if (context.token) {
-      const homeCom = await getHomeCommunity()
-      if (!homeCom) {
-        logger.error(
-          "couldn't load home community location, no home community found, please start the dht-node first",
-        )
-        throw new Error(
-          `Error loading user location, please write the support team: ${CONFIG.COMMUNITY_SUPPORT_MAIL}`,
-        )
-      }
+      const homeCom = await getHomeCommunityDrizzle()
       // null where the instance never had coordinates set -- reported, not thrown. A
       // missing admin setting must not take this query down: every member of the
       // instance reads it, including those who have a position of their own, and the
@@ -1441,6 +1440,8 @@ export class UserResolver {
       clientTimezoneOffset,
     )
 
+    // the tick "may handle support requests" (K6) goes to who may set it, and to nobody else
+    const readsSupportDuty = context.role?.hasRight(RIGHTS.SET_SUPPORT_DUTY) ?? false
     const adminUsers = users.map((user) => {
       let emailConfirmationSend = ''
       if (!user.emailContact?.emailChecked) {
@@ -1455,6 +1456,7 @@ export class UserResolver {
         user,
         userCreations ? userCreations.creations : getFullUserCreation(),
         emailConfirmationSend,
+        readsSupportDuty,
       )
     })
     return {
@@ -1470,10 +1472,7 @@ export class UserResolver {
     @Ctx()
     context: Context,
   ): Promise<string | null> {
-    const user = await DbUserLegacy.findOne({
-      where: { id: userId },
-      relations: ['userRole'],
-    })
+    const user = await dbFindUserByIdLegacy(userId, { withUserRole: true })
     // user exists ?
     if (!user) {
       throw new LogError('Could not find user with given ID', userId)
@@ -1509,7 +1508,7 @@ export class UserResolver {
     @Arg('userId', () => Int) userId: number,
     @Ctx() context: Context,
   ): Promise<Date | null> {
-    const user = await DbUserLegacy.findOne({ where: { id: userId } })
+    const user = await dbFindUserByIdLegacy(userId)
     // user exists ?
     if (!user) {
       throw new LogError('Could not find user with given ID', userId)
@@ -1530,7 +1529,7 @@ export class UserResolver {
       affectedUserId: user.id,
       actingUserId: moderator.id,
     })
-    const newUser = await DbUserLegacy.findOne({ where: { id: userId }, withDeleted: true })
+    const newUser = await dbFindUserByIdLegacy(userId, { withDeleted: true })
     return newUser ? newUser.deletedAt : null
   }
 
@@ -1540,11 +1539,7 @@ export class UserResolver {
     @Arg('userId', () => Int) userId: number,
     @Ctx() context: Context,
   ): Promise<Date | null> {
-    const user = await DbUserLegacy.findOne({
-      where: { id: userId },
-      withDeleted: true,
-      relations: ['emailContact'],
-    })
+    const user = await dbFindUserByIdLegacy(userId, { withDeleted: true, withEmailContact: true })
     if (!user) {
       throw new LogError('Could not find user with given ID', userId)
     }
@@ -1592,7 +1587,7 @@ export class UserResolver {
     await dbUserContactUpdateField(
       user.emailContact.id,
       'emailResendCount',
-      (user.emailContact.emailResendCount ?? 0) + 1,
+      user.emailContact.emailResendCount + 1,
     )
 
     // ⛔ To the stored address, for the reason given in forgotPassword: the lookup ignores
@@ -1627,7 +1622,10 @@ export class UserResolver {
       communityIdentifier = parts[0]
       identifier = parts[1]
     }
-    const foundDbUser = await findUserByIdentifier(identifier, communityIdentifier)
+    const foundDbUser = await findUserByIdentifier(
+      identifier,
+      communityIdentifier && parseOrThrowFirstIssue(communityIdentifierSchema, communityIdentifier),
+    )
     if (!foundDbUser) {
       createLogger('user').debug('User not found', identifier, communityIdentifier)
       throw new Error(USER_NOT_FOUND)
@@ -1637,11 +1635,7 @@ export class UserResolver {
 
   // FIELD RESOLVERS
   @FieldResolver(() => UserContact)
-  async emailContact(
-    @Root() user: DbUserLegacy,
-    @Ctx() context: Context,
-    @Info() info: GraphQLResolveInfo,
-  ): Promise<UserContact> {
+  async emailContact(@Root() user: DbUserLegacy, @Ctx() context: Context): Promise<UserContact> {
     // Check if user has the necessary permissions to view user contact
     // Either they need VIEW_USER_CONTACT right, or they need VIEW_OWN_USER_CONTACT and must be viewing their own contact
     if (!context.role?.hasRight(RIGHTS.VIEW_USER_CONTACT)) {
@@ -1649,11 +1643,9 @@ export class UserResolver {
         throw new LogError('User does not have permission to view this user contact', user.id)
       }
     }
-    let userContact = user.emailContact
+    const userContact = user.emailContact ?? (await dbFindEmailContactByUserId(user.id))
     if (!userContact) {
-      const queryBuilder = emailContactByUserIdQuery(user.id)
-      extractGraphQLFieldsForSelect(info, queryBuilder, queryBuilder.alias)
-      userContact = await queryBuilder.getOneOrFail()
+      throw new LogError('User has no email contact', user.id)
     }
     return new UserContact(userContact)
   }
@@ -1816,6 +1808,47 @@ export class UserResolver {
   }
 
   /**
+   * Whether the member holds a name of their own, not one the system built: the first-login
+   * window that offers it is due where not (`aliasStatus` for the whole). Guarded like the ones
+   * above: null for everybody but the member, and somebody has to be asking.
+   */
+  @FieldResolver(() => Boolean, { nullable: true })
+  async aliasSettled(@Root() user: User, @Ctx() context: Context): Promise<boolean | null> {
+    if (!context.user || context.user.id !== user.id) {
+      return null
+    }
+    return holdsSettledAlias(await dbFindAliasesByUser(user.id), user.alias)
+  }
+
+  /**
+   * The words of the event link the member came by, while the invitation onto the map is due
+   * (`readEventMatchingArrival`). Guarded like the ones above.
+   */
+  @FieldResolver(() => String, { nullable: true })
+  async eventMatchingArrival(@Root() user: User, @Ctx() context: Context): Promise<string | null> {
+    if (!context.user || context.user.id !== user.id) {
+      return null
+    }
+    return readEventMatchingArrival(user.id)
+  }
+
+  /**
+   * Whether the window of the first creation opens (`firstCreationStatus { eligible }` for the
+   * whole). Guarded like the ones above; read off the asking member's own row, which the guard
+   * makes the same.
+   */
+  @FieldResolver(() => Boolean, { nullable: true })
+  async firstCreationEligible(
+    @Root() user: User,
+    @Ctx() context: Context,
+  ): Promise<boolean | null> {
+    if (!context.user || context.user.id !== user.id) {
+      return null
+    }
+    return isEligible(getUserLegacy(context))
+  }
+
+  /**
    * The place a member has pinned for the member search. Theirs alone: no other member, not
    * the moderation, nobody without a login. Guarded for the same reason as aboutMe above --
    * this ObjectType is shared, `user()` finds any member by alias, gradido ID or confirmed
@@ -1975,7 +2008,7 @@ export class UserResolver {
   async communityName(@Root() user: User): Promise<string | null> {
     const community = !user.foreign
       ? await getHomeCommunityDrizzle()
-      : await getCommunityByUuid(user.communityUuid)
+      : await dbFindCommunityByUuid(user.communityUuid)
     return community?.name ?? null
   }
 }

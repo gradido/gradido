@@ -1,20 +1,17 @@
 import axios from 'axios'
-import { ensureUrlEndsWithSlash } from 'core'
+import { ensureUrlEndsWithSlash, httpAgent, httpsAgent } from 'core'
 import { getLogger } from 'log4js'
 import {
   AuthContext,
   AuthSigningType,
-  authContextSchema,
-  createUserToken,
   DomainError,
   Duration,
   JwtSigner,
   Result,
-  Uuidv4,
+  Uuid,
   verifyUserToken,
 } from 'shared'
 import * as v from 'valibot'
-import { httpAgent, httpsAgent } from '@/apis/ConnectionAgents'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { LogError } from '@/server/LogError'
@@ -163,7 +160,7 @@ export async function putGmsMatchingEntry(
  * Remove one matching entry - because the member deleted it, or paused it: a
  * paused entry must not show up in anyone's search.
  */
-export async function deleteGmsMatchingEntry(apiKey: string, uuid: string): Promise<boolean> {
+export async function deleteGmsMatchingEntry(apiKey: string, uuid: Uuid): Promise<boolean> {
   if (!CONFIG.GMS_ACTIVE) {
     logger.info('GMS-Communication disabled per ConfigKey GMS_ACTIVE=false!')
     return false
@@ -195,7 +192,7 @@ export async function deleteGmsMatchingEntry(apiKey: string, uuid: string): Prom
  * over again, entries included (`returnRestoredUserToGms`), so that nobody comes back
  * who takes part and is not findable.
  */
-export async function deleteGmsUser(apiKey: string, userUuid: string): Promise<boolean> {
+export async function deleteGmsUser(apiKey: string, userUuid: Uuid): Promise<boolean> {
   if (!CONFIG.GMS_ACTIVE) {
     logger.info('GMS-Communication disabled per ConfigKey GMS_ACTIVE=false!')
     return false
@@ -427,17 +424,18 @@ export async function verifyAuthToken(apiKey: string, token: string): Promise<st
 // built once at module load: an invalid COMMUNITY_URL stops the server at startup
 // own audience and HS512: signed with the same secret for the same member as the session token
 // (auth/JWT.ts), and neither must pass for the other
-const authContext: AuthContext = v.parse(authContextSchema, {
+const authContext = new AuthContext({
   issuer: CONFIG.COMMUNITY_URL,
   audience: `${ensureUrlEndsWithSlash(CONFIG.COMMUNITY_URL)}hook/gms/`,
-  duration: Duration.minutes(5),
+  durationSeconds: Number(Duration.minutes(5).seconds),
   signer: new JwtSigner(CONFIG.JWT_SECRET, AuthSigningType.HMAC512),
 })
 
-export function createGmsHandshakeJWTToken(gradidoID: Uuidv4): string {
-  return createUserToken(gradidoID, authContext)
+export function createGmsHandshakeJWTToken(gradidoID: Uuid): string {
+  return authContext.createUserToken(gradidoID.toString())
 }
 
-export function verifyGmsHandshakeJWTToken(token: string): string | null {
-  return verifyUserToken(token, authContext)
+export function verifyGmsHandshakeJWTToken(token: string): Uuid | null {
+  const verified = verifyUserToken(token, authContext)
+  return verified.success && verified.value !== 'dlt-connector' ? verified.value : null
 }

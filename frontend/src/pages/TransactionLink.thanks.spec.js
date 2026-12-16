@@ -23,10 +23,10 @@ import {
   forgetFirstLoginWindows,
   setFirstLoginWindowWanted,
 } from '@/composables/useFirstLoginWindow'
-import TransactionLink from './TransactionLink.vue'
-import RedeemThanks from '@/components/LinkInformations/RedeemThanks.vue'
-import RedeemThanksAccount from '@/components/LinkInformations/RedeemThanksAccount.vue'
-import RedeemThanksPaper from '@/components/LinkInformations/RedeemThanksPaper.vue'
+import { TransactionLink } from './TransactionLink'
+import { RedeemThanks } from '@/components/LinkInformations/RedeemThanks'
+import { RedeemThanksAccount } from '@/components/LinkInformations/RedeemThanksAccount'
+import { RedeemThanksPaper } from '@/components/LinkInformations/RedeemThanksPaper'
 
 /**
  * The redeem page and the three kinds of link that share its route: a member's redeem link is
@@ -64,8 +64,14 @@ vi.mock('@vue/apollo-composable', async () => {
   const { ref } = await import('vue')
   const { queryTransactionLink } = await import('@/graphql/queries')
   const { reachableCommunities } = await import('@/graphql/communities.graphql')
-  const { redeemTransactionLink, disburseTransactionLink, createUser, login, updateUserInfos } =
-    await import('@/graphql/mutations')
+  const {
+    redeemTransactionLink,
+    disburseTransactionLink,
+    createUser,
+    login,
+    updateUserInfos,
+    startLiteSession,
+  } = await import('@/graphql/mutations')
   return {
     useQuery: (document, variables) => {
       if (document === reachableCommunities) {
@@ -95,6 +101,14 @@ vi.mock('@vue/apollo-composable', async () => {
       if (document === login) return { mutate: (...args) => apollo.login(...args) }
       if (document === updateUserInfos) {
         return { mutate: (...args) => apollo.updateUserInfos(...args) }
+      }
+      // the page of a thank-you has no box "Angemeldet bleiben": the sign-in never asks for it
+      if (document === startLiteSession) {
+        return {
+          mutate: () => {
+            throw new Error('a thank-you keeps nobody signed in beyond the hour')
+          },
+        }
       }
       throw new Error('a mutation this test does not know')
     },
@@ -147,7 +161,7 @@ const memberLink = (overrides = {}) => ({
   validUntil: '2099-07-12T09:30:00.000Z',
   redeemedAt: null,
   deletedAt: null,
-  senderUser: { __typename: 'User', gradidoID: SENDER, alias: 'Oma-Emma', publisherId: null },
+  senderUser: { __typename: 'User', gradidoID: SENDER, alias: 'Oma-Emma' },
   // As the server answers for a member without a face to show (TransactionLink.senderAvatar).
   senderAvatar: null,
   communities: [HOME],
@@ -245,7 +259,6 @@ const signedOut = { token: null, tokenTime: null, gradidoID: null, firstName: nu
 const newStore = (session) => {
   const pinia = walletStore({
     language: 'de',
-    publisherId: 2896,
     project: null,
     preLoginLanguage: null,
     email: null,
@@ -807,7 +820,6 @@ describe('TransactionLink: a member’s redeem link is received as a thank-you',
           firstName: 'Sarah',
           lastName: 'Bernard',
           language: 'de',
-          publisherId: 2896,
           redeemCode: CODE,
           redeemCodeCommunityUuid: null,
           project: null,
@@ -835,7 +847,6 @@ describe('TransactionLink: a member’s redeem link is received as a thank-you',
         expect(apollo.login).toHaveBeenCalledWith({
           email: 'sarah@provence.fr',
           password: PASSWORD,
-          publisherId: 2896,
           project: null,
         })
         expect(store.token).toBe('token-of-the-new-session')

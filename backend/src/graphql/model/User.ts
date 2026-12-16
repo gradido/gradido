@@ -1,8 +1,8 @@
 import { GmsPublishLocationType } from '@enum/GmsPublishLocationType'
 import { PublishNameType } from '@enum/PublishNameType'
 import { isLegacyUser } from 'core'
-import { DbLoginUser, FirstCreationStatus, User as LegacyUser } from 'database'
-import { avatarColorIndex } from 'shared'
+import { DbLoginUser, User as LegacyUser } from 'database'
+import { avatarColorIndex, FirstCreationStatus, Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { Point } from 'typeorm'
 import { PublishNameLogic } from '@/data/PublishName.logic'
@@ -15,7 +15,7 @@ import { UserContact } from './UserContact'
 
 @ObjectType()
 export class User {
-  constructor(dbUser: DbLoginUser | LegacyUser | null) {
+  constructor(dbUser: DbLoginUser | LegacyUser | null, liteToken?: string) {
     if (dbUser) {
       this.id = dbUser.id
       this.foreign = dbUser.foreign
@@ -73,10 +73,8 @@ export class User {
       this.deletedAt = dbUser.deletedAt
       this.createdAt = dbUser.createdAt
       this.language = dbUser.language
-      this.publisherId = dbUser.publisherId
 
       this.klickTipp = null
-      this.hasElopage = null
       this.humhubAllowed = dbUser.humhubAllowed
       this.gmsAllowed = dbUser.gmsAllowed
       this.gmsPublishName = dbUser.gmsPublishName
@@ -102,6 +100,12 @@ export class User {
       this.seesAllCreationGroups = true
       this.seesUntagged = true
     }
+    // No by default, for everybody -- also for a member built without a row (the sender of a link
+    // from another community): the field is not nullable. verifyLogin answers it for the
+    // signed-in member alone.
+    // ⛔ Never read off the role row here: this type leaves with every member a query hands out.
+    this.handlesSupportTickets = false
+    this.liteToken = liteToken
   }
 
   @Field(() => Int)
@@ -111,13 +115,13 @@ export class User {
   foreign: boolean
 
   @Field(() => String)
-  communityUuid: string
+  communityUuid: Uuid
 
   @Field(() => String, { nullable: true })
   communityName: string | null
 
   @Field(() => String)
-  gradidoID: string
+  gradidoID: Uuid
 
   @Field(() => String, { nullable: true })
   alias: string | null
@@ -253,8 +257,8 @@ export class User {
   // The member's own profile picture as base64, without a data URI prefix, or null when
   // they have not set one. It does not come from the user row — it lives in its own
   // table, so somebody has to put it here: the login joins it in with the row
-  // (dbFindUserLoginByEmail), verifyLogin reads it separately, the way hasElopage and
-  // klickTipp are read there.
+  // (dbFindUserLoginByEmail), verifyLogin reads it separately, the way klickTipp is
+  // read there.
   //
   // The SMALL rendition, 128x128 -- the everyday picture, the one every list and booking
   // row shows. The full 512x512 crop is not a field on this type at all, and that has not
@@ -295,15 +299,8 @@ export class User {
   @Field(() => Date, { nullable: true })
   avatarUpdatedAt: Date | null
 
-  // This is not the users publisherId, but the one of the users who recommend him
-  @Field(() => Int, { nullable: true })
-  publisherId: number | null
-
   @Field(() => KlickTipp, { nullable: true })
   klickTipp: KlickTipp | null
-
-  @Field(() => Boolean, { nullable: true })
-  hasElopage: boolean | null
 
   // 0..1 role: user_roles.user_id is UNIQUE (migration 0135). Null for a usual member.
   @Field(() => String, { nullable: true })
@@ -325,6 +322,12 @@ export class User {
   @Field(() => Boolean)
   seesUntagged: boolean
 
+  // Whether the signed-in member handles support requests (Support-Anfragen K6): an administrator,
+  // or a moderator with the tick. The admin shows "Support" by it. Filled in by verifyLogin from
+  // the rights isAuthorized gave the request; no for every other member a query hands out.
+  @Field(() => Boolean)
+  handlesSupportTickets: boolean
+
   @Field(() => UserContact, { nullable: true })
   emailContact: UserContact | null
 
@@ -342,4 +345,7 @@ export class User {
   // know", and it is what a member object that was not built from a row reads as well.
   @Field(() => Boolean, { nullable: true })
   findableOnMap: boolean | null
+
+  @Field(() => String, { nullable: true })
+  liteToken?: string | null
 }

@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { eq } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { AppDatabase, DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { eventMatchingEntriesTable, matchingEntriesTable } from '../schemas'
 import {
@@ -9,6 +11,14 @@ import {
   dbTakeEventMatchingEntry,
 } from './eventMatchingEntries'
 import { dbInsertMatchingEntry } from './matchingEntries'
+
+// the rows by name, each a uuid of its own for the whole run
+const uuidsByName = new Map<string, Uuid>()
+const uuidOf = (name: string): Uuid => {
+  const known = uuidsByName.get(name) ?? Uuid.v4()
+  uuidsByName.set(name, known)
+  return known
+}
 
 const appDB = AppDatabase.getInstance()
 let db: MySql2Database
@@ -242,7 +252,7 @@ describe('eventMatchingEntries query test', () => {
         const taken = await dbTakeEventMatchingEntry(MAREN, tx)
         await dbInsertMatchingEntry(
           {
-            uuid: 'event-entry-uuid',
+            uuid: uuidOf('event-entry-uuid'),
             userId: MAREN,
             matchingType: 'interest',
             summary: taken?.summary ?? '',
@@ -256,13 +266,13 @@ describe('eventMatchingEntries query test', () => {
 
       expect(await noted(MAREN)).toBeUndefined()
       expect(await entriesOf(MAREN)).toMatchObject([
-        { uuid: 'event-entry-uuid', summary: 'Kongress Frequency Healing', remote: true },
+        { uuid: uuidOf('event-entry-uuid'), summary: 'Kongress Frequency Healing', remote: true },
       ])
     })
 
     it('does neither where the entry cannot be written: the note comes back with it', async () => {
       await dbInsertMatchingEntry({
-        uuid: 'taken-uuid',
+        uuid: uuidOf('taken-uuid'),
         userId: JONAS,
         matchingType: 'offer',
         summary: 'Fahrradreparatur',
@@ -277,7 +287,7 @@ describe('eventMatchingEntries query test', () => {
           // The uuid is taken: the unique key refuses the row, and the transaction ends.
           await dbInsertMatchingEntry(
             {
-              uuid: 'taken-uuid',
+              uuid: uuidOf('taken-uuid'),
               userId: MAREN,
               matchingType: 'interest',
               summary: 'Kongress Frequency Healing',
@@ -313,7 +323,7 @@ describe('eventMatchingEntries query test', () => {
           await new Promise((resolve) => setTimeout(resolve, 150))
           await dbInsertMatchingEntry(
             {
-              uuid: `event-entry-${n}`,
+              uuid: uuidOf(`event-entry-${n}`),
               userId: MAREN,
               matchingType: 'interest',
               summary: taken.summary,

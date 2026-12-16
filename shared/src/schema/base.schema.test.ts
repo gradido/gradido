@@ -1,26 +1,69 @@
 import { describe, expect, it } from 'bun:test'
 import { createSecretKey, generateKeyPairSync } from 'node:crypto'
-import { v4 as uuidv4 } from 'uuid'
+import { v4 as npmUuidv4 } from 'uuid'
 import * as v from 'valibot'
 import { Duration } from '../data/Duration'
+import { Uuid } from '../data/Uuid'
 import {
   blankAsNull,
-  durationSchema,
   emailSchema,
-  hexBytesSchema,
-  nodeCryptoKeyObjectSchema,
+  emailSchemaWithMessages,
   positiveIntegerSchema,
   uint32Schema,
   uint64StringSchema,
+  urlSchema,
+  uuidSchema,
   uuidv4Schema,
+  uuidv4StringSchema,
 } from './base.schema'
+import { durationSchema, hexBytesSchema, nodeCryptoKeyObjectSchema } from './node.schema'
 
-describe('uuidv4 schema', () => {
-  it('should validate uuidv4 (40x)', () => {
-    for (let i = 0; i < 40; i++) {
-      const uuid = uuidv4()
-      expect(v.safeParse(uuidv4Schema, uuid).success).toBeTruthy()
+describe('uuidSchema', () => {
+  const uuid = Uuid.v4()
+
+  it('takes the 16 bytes, as Buffer and as Uint8Array, as Uuid', () => {
+    for (const bytes of [Buffer.from(uuid.bytes), new Uint8Array(uuid.bytes)]) {
+      const parsed = v.parse(uuidSchema, bytes)
+      expect(parsed).toBeInstanceOf(Uuid)
+      expect(parsed.equals(uuid)).toBe(true)
     }
+  })
+
+  it('refuses bytes of another length and null, with one message', () => {
+    for (const value of [Buffer.alloc(15), new Uint8Array(17), null]) {
+      expect(v.safeParse(uuidSchema, value).issues?.map(({ message }) => message)).toEqual([
+        'Invalid uuid',
+      ])
+    }
+  })
+})
+
+describe('uuidv4Schema', () => {
+  it('takes every uuid v4 the npm uuid package makes (40x)', () => {
+    for (let i = 0; i < 40; i++) {
+      expect(v.safeParse(uuidv4Schema, npmUuidv4()).success).toBe(true)
+    }
+  })
+
+  it('refuses the bytes of another version', () => {
+    expect(v.safeParse(uuidv4Schema, Uuid.NIL.bytes).success).toBe(false)
+  })
+})
+
+describe('uuidv4StringSchema', () => {
+  it('answers text in lower case', () => {
+    const uuid = Uuid.v4()
+    expect(v.parse(uuidv4StringSchema, uuid.toString().toUpperCase())).toBe(uuid.toString())
+  })
+
+  it('takes text only', () => {
+    expect(v.safeParse(uuidv4StringSchema, Uuid.v4()).success).toBe(false)
+  })
+
+  it('refuses another version', () => {
+    expect(v.safeParse(uuidv4StringSchema, '019e347c-540a-73d2-9886-7fece00d5a2e').success).toBe(
+      false,
+    )
   })
 })
 
@@ -148,6 +191,10 @@ describe('email schema', () => {
       expect(result.issues[0].message).toBe('Invalid email')
     }
   })
+  it('says first of an empty address that it is required, in the sentence it is given', () => {
+    const email = emailSchemaWithMessages({ required: 'leer' })
+    expect(v.safeParse(email, '   ').issues?.[0].message).toBe('leer')
+  })
 })
 
 describe('blankAsNull', () => {
@@ -217,5 +264,19 @@ describe('positiveInteger schema', () => {
     expect(v.safeParse(positiveIntegerSchema, 1.5).success).toBe(false)
     expect(v.safeParse(positiveIntegerSchema, '1').success).toBe(false)
     expect(v.safeParse(positiveIntegerSchema, Number.NaN).success).toBe(false)
+  })
+})
+
+describe('urlSchema', () => {
+  const base = 'https://community.example/'
+
+  it('accepts a url of 255 bytes', () => {
+    expect(v.safeParse(urlSchema, base.padEnd(255, 'a')).success).toBe(true)
+  })
+
+  // communities.url is a varchar(255), and the native AuthContext keeps 255 bytes
+  it('rejects a url of 256 bytes, also when it is shorter in characters', () => {
+    expect(v.safeParse(urlSchema, base.padEnd(256, 'a')).success).toBe(false)
+    expect(v.safeParse(urlSchema, base.padEnd(254, 'a') + 'ä').success).toBe(false)
   })
 })

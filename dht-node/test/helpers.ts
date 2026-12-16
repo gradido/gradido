@@ -1,18 +1,5 @@
 import { AppDatabase, HOME_COMMUNITY_CHANGED_CHANNEL, dbDeleteAllRowsExceptMigrations } from 'database'
 
-export const headerPushMock = jest.fn((t) => {
-  context.token = t.value
-})
-
-const context = {
-  token: '',
-  setHeaders: {
-    push: headerPushMock,
-    forEach: jest.fn(),
-  },
-  clientTimezoneOffset: 0,
-}
-
 export const cleanDB = async () => {
   // Every table except `migrations`, in one statement that reads the table list itself - a
   // table with or without a TypeORM entity, and one added tomorrow, alike.
@@ -43,15 +30,7 @@ export const useFakeTimersForDrizzle = () => {
   process.nextTick = realNextTick
 }
 
-export const resetToken = () => {
-  context.token = ''
-}
-
 // format date string as it comes from the frontend for the contribution date
 export const contributionDateFormatter = (date: Date): string => {
   return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`
-}
-
-export const setClientTimezoneOffset = (offset: number): void => {
-  context.clientTimezoneOffset = offset
 }

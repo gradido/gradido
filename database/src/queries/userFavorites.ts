@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq, sql } from 'drizzle-orm'
-import { VoidResult } from 'shared'
+import { Uuid, VoidResult } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import {
@@ -17,8 +17,8 @@ const UserFavoriteNotFound = (where: string) => new DBNotFoundError('user_favori
  * Never the alias -- it changes, the pair does not (see migration 0128).
  */
 export interface FavoriteRef {
-  communityUuid: string
-  gradidoId: string
+  communityUuid: Uuid
+  gradidoId: Uuid
 }
 
 /**

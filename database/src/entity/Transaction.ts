@@ -1,6 +1,6 @@
 /* eslint-disable no-use-before-define */
 
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import {
   BaseEntity,
   Column,
@@ -14,6 +14,7 @@ import { Contribution } from './Contribution'
 import { DltTransaction } from './DltTransaction'
 import { TransactionLink } from './TransactionLink'
 import { GradidoUnitTransformer } from './transformer/GradidoUnitTransformer'
+import { UuidTransformer } from './transformer/UuidTransformer'
 
 @Entity('transactions')
 export class Transaction extends BaseEntity {
@@ -129,26 +130,26 @@ export class Transaction extends BaseEntity {
   @Column({ name: 'creation_date', type: 'datetime', precision: 3, nullable: true, default: null })
   creationDate: Date | null
 
-  @Column({ name: 'user_id', type: 'bigint', unsigned: true, nullable: false })
+  @Column({ name: 'user_id', type: 'int', unsigned: true, nullable: false })
   userId: number
 
   @Column({
     name: 'user_community_uuid',
-    type: 'varchar',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: true,
-    collation: 'utf8mb4_unicode_ci',
   })
-  userCommunityUuid: string | null
+  userCommunityUuid: Uuid | null
 
   @Column({
     name: 'user_gradido_id',
-    type: 'varchar',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
-    collation: 'utf8mb4_unicode_ci',
   })
-  userGradidoID: string
+  userGradidoID: Uuid
 
   @Column({
     name: 'user_name',
@@ -170,21 +171,21 @@ export class Transaction extends BaseEntity {
 
   @Column({
     name: 'linked_user_community_uuid',
-    type: 'varchar',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: true,
-    collation: 'utf8mb4_unicode_ci',
   })
-  linkedUserCommunityUuid: string | null
+  linkedUserCommunityUuid: Uuid | null
 
   @Column({
     name: 'linked_user_gradido_id',
-    type: 'varchar',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: true,
-    collation: 'utf8mb4_unicode_ci',
   })
-  linkedUserGradidoID: string | null
+  linkedUserGradidoID: Uuid | null
 
   @Column({
     name: 'linked_user_name',

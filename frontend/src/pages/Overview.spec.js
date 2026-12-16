@@ -24,13 +24,6 @@ const config = vi.hoisted(() => ({
 }))
 vi.mock('@/config', () => ({ default: config }))
 
-vi.mock('@/components/Overview/CommunityNews', () => ({
-  default: {
-    name: 'CommunityNews',
-    template: '<div class="community-news"></div>',
-  },
-}))
-
 // ⚠️ `result` included: the tile reads the referral trace off it. Without it the tile
 // throws, and the two cases below would fail for a reason that has nothing to do with
 // what they are about.
@@ -72,6 +65,14 @@ vi.mock('@/composables/useToast', () => ({
   useAppToast: () => ({ toastSuccess: vi.fn(), toastError: vi.fn() }),
 }))
 
+// On which device the page is drawn: a desk without the browser's offer unless a case says so, so
+// the app hint stays away from every case that is not about it.
+const device = vi.hoisted(() => ({ iPhone: false }))
+vi.mock('@/utils/homeScreenHint', async (original) => ({
+  ...(await original()),
+  homeScreenHintWanted: () => device.iPhone,
+}))
+
 vi.mock('@/components/Overview/CardCircles', () => ({
   CardCircles: {
     name: 'CardCircles',
@@ -92,12 +93,12 @@ describe('Overview', () => {
         stubs: {
           RouterLink: true,
           // The tiles import their icons (`~icons/…`), whose components carry the icon's own
-          // name; the one in ChatReactionChoice.vue is still resolved by name.
+          // name, the one in ChatReactionChoice too.
           MdiChevronRight: true,
           TablerHeartHandshake: true,
           IonLayersSharp: true,
           MdiEmoticonHappyOutline: true,
-          IMdiPlus: true,
+          MdiPlus: true,
           // The window the tile opens is its own component with its own spec; this file
           // is about which tiles the page shows and in what order.
           ContactWindow: true,
@@ -110,6 +111,7 @@ describe('Overview', () => {
     answered.clear()
     answered.set(transactionsQuery, { data: { transactionList: { transactions: [] } } })
     window.localStorage.clear()
+    device.iPhone = false
     config.HUMHUB_ACTIVE = false
     config.MATCHING_ACTIVE = false
     router = createRouter({
@@ -167,6 +169,28 @@ describe('Overview', () => {
       const tile = html.indexOf('data-test="show-friends-tile"')
       expect(tile).toBeGreaterThanOrEqual(0)
       expect(tile).toBeLessThan(html.indexOf('class="card-circles"'))
+    })
+  })
+
+  /**
+   * Gradido as an app, for whoever stays signed in and hardly sees the sign-in page any more.
+   * Whether it shows is the tile's own spec (components/Auth/HomeScreenHint.spec.js); that the
+   * page carries it, and last, is held here: the browser's offer may come after the tiles are
+   * painted, and only below them does it move nothing.
+   */
+  describe('the app hint', () => {
+    it('stands last, below the tile of the circles', () => {
+      device.iPhone = true
+      config.HUMHUB_ACTIVE = true
+      const html = mountOverview().html()
+
+      const hint = html.indexOf('data-test="home-screen-tile"')
+      expect(hint).toBeGreaterThan(html.indexOf('class="card-circles"'))
+      expect(hint).toBeGreaterThan(html.indexOf('data-test="show-friends-tile"'))
+    })
+
+    it('is not there on a device that can take no app', () => {
+      expect(wrapper.html()).not.toContain('data-test="home-screen-tile"')
     })
   })
 

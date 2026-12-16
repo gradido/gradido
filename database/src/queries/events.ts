@@ -2,13 +2,16 @@ import {
   and,
   count,
   countDistinct,
+  desc,
   eq,
   exists,
   gte,
   inArray,
   isNotNull,
+  isNull,
   lt,
   lte,
+  max,
   notExists,
   SQL,
   sql,
@@ -20,7 +23,7 @@ import { EntityManager } from 'typeorm'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { ContributionLink as DbContributionLink, Event as DbEvent, User as DbUser } from '../entity'
 import { EventType } from '../enum/EventType'
-import { EventInsert, eventsTable, usersTable } from '../schemas'
+import { EventInsert, EventSelect, eventsTable, userContactsTable, usersTable } from '../schemas'
 import { countFields, countsOfRow, rowsFrom, WeeklyCount, weekStartOf } from './figureCounts'
 
 export async function findModeratorCreatingContributionLink(
@@ -44,7 +47,7 @@ export async function findModeratorCreatingContributionLink(
  * e-mail change is a row that gets deleted on cancel, so "when was the last mail sent"
  * cannot be read from it - the event stays.
  */
-export async function dbFindLatestEventForAffectedUser(
+export async function dbFindLatestEventForAffectedUserLegacy(
   type: string,
   affectedUserId: number,
   manager?: EntityManager,
@@ -55,6 +58,27 @@ export async function dbFindLatestEventForAffectedUser(
     order: { createdAt: Order.DESC },
   }
   return manager ? manager.findOne(DbEvent, options) : DbEvent.findOne(options)
+}
+
+/**
+ * The most recent event of one type that concerns this member, or null.
+ *
+ * Used as a rate limit that survives the disappearance of the thing it guards: a pending
+ * e-mail change is a row that gets deleted on cancel, so "when was the last mail sent"
+ * cannot be read from it - the event stays.
+ */
+export async function dbFindLatestEventForAffectedUser(
+  type: string,
+  affectedUserId: number,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<EventSelect | null> {
+  const rows = await tx
+    .select()
+    .from(eventsTable)
+    .where(and(eq(eventsTable.type, type), eq(eventsTable.affectedUserId, affectedUserId)))
+    .orderBy(desc(eventsTable.createdAt))
+    .limit(1)
+  return rows[0] ?? null
 }
 
 /**
@@ -345,4 +369,33 @@ export async function dbCountFirstCreationMembersByWeek(
     )
     .groupBy(eventWeek)
     .orderBy(eventWeek)
+}
+
+/**
+ * For the Klick-Tipp export: per member, when the last event of this type concerned them,
+ * with an address of theirs. Moved from `backend/src/graphql/resolver/util/eventList.ts`
+ * unchanged, including the deleted rows TypeORM left out of its joins.
+ *
+ * shortcut: joined over `user_contacts.user_id`, so a member with several addresses comes
+ * with any one of them - not necessarily the one in force (`users.email_id`); join over
+ * that once the export should follow e-mail changes.
+ */
+export async function dbFindLastEventDatesWithEmail(
+  eventType: string,
+): Promise<{ email: string; value: Date }[]> {
+  const rows = await drizzleDb()
+    .select({ value: max(eventsTable.createdAt), email: userContactsTable.email })
+    .from(eventsTable)
+    .leftJoin(
+      usersTable,
+      and(eq(eventsTable.affectedUserId, usersTable.id), isNull(usersTable.deletedAt)),
+    )
+    .leftJoin(
+      userContactsTable,
+      and(eq(usersTable.id, userContactsTable.userId), isNull(userContactsTable.deletedAt)),
+    )
+    .where(and(eq(eventsTable.type, eventType), isNotNull(userContactsTable.email)))
+    .groupBy(eventsTable.affectedUserId)
+  // MAX over a NOT NULL column of a non-empty group, and the email IS NOT NULL above
+  return rows as { email: string; value: Date }[]
 }

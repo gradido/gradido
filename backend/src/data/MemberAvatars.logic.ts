@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 
 /**
  * How many FULL-size pictures one request may be served (AS-018).
@@ -63,22 +64,25 @@ export const FOREIGN_AVATAR_DATES_REFRESH_MS = 10 * 60 * 1000
  * asked about twice, once in each group.
  */
 export const splitMemberRefsByCommunity = (
-  refs: readonly { gradidoID: string; communityUuid?: string | null }[],
-  homeCommunityUuid: string,
-): { home: string[]; foreign: Map<string, string[]> } => {
-  const home = new Set<string>()
-  const foreign = new Map<string, Set<string>>()
+  refs: readonly { gradidoID: Uuid; communityUuid?: Uuid | null }[],
+  homeCommunityUuid: Uuid,
+): { home: Uuid[]; foreign: [Uuid, Uuid[]][] } => {
+  const home = new Map<string, Uuid>()
+  const foreign = new Map<string, [Uuid, Map<string, Uuid>]>()
   for (const { gradidoID, communityUuid } of refs) {
-    if (!communityUuid || communityUuid === homeCommunityUuid) {
-      home.add(gradidoID)
+    if (!communityUuid || communityUuid.equals(homeCommunityUuid)) {
+      home.set(gradidoID.key, gradidoID)
       continue
     }
-    const group = foreign.get(communityUuid) ?? new Set<string>()
-    group.add(gradidoID)
-    foreign.set(communityUuid, group)
+    const group = foreign.get(communityUuid.key) ?? [communityUuid, new Map<string, Uuid>()]
+    group[1].set(gradidoID.key, gradidoID)
+    foreign.set(communityUuid.key, group)
   }
   return {
-    home: [...home],
-    foreign: new Map([...foreign].map(([communityUuid, ids]) => [communityUuid, [...ids]])),
+    home: [...home.values()],
+    foreign: [...foreign.values()].map(([communityUuid, ids]) => [
+      communityUuid,
+      [...ids.values()],
+    ]),
   }
 }

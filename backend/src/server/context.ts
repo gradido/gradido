@@ -1,5 +1,11 @@
-import { Transaction as dbTransaction, User as dbUser } from 'database'
-import { GradidoUnit } from 'shared'
+import {
+  DbFullUser,
+  Transaction as dbTransaction,
+  User as dbUser,
+  fullUserToTypeOrmUser,
+  LiteSession,
+} from 'database'
+import { GradidoUnit, JwtPayloadSubject } from 'shared'
 
 import { Role } from '@/auth/Role'
 
@@ -71,6 +77,17 @@ export interface RequestBudget {
   // The moderation's remarks on members read or written (userRemark, setUserRemark), capped at
   // USER_REMARKS_MAX_PER_REQUEST. The answer of a request that read one stays out of the log.
   userRemarksServed: number
+  // Lists, threads and counts of support requests read (listSupportTickets,
+  // listSupportTicketMessages, adminListSupportTickets, adminListSupportTicketMessages,
+  // adminCountOpenSupportTickets), capped together at SUPPORT_TICKET_READS_MAX_PER_REQUEST. The
+  // answer of a request that read one stays out of the log. ⚠️ Not supportTicketsMenu (K5): it
+  // rides in the chat's beat and carries no words, see SUPPORT_TICKET_READS_MAX_PER_REQUEST.
+  supportTicketReadsServed: number
+  // Writes of the support (createSupportTicket, createSupportTicketMessage, closeSupportTicket,
+  // adminCreateSupportTicketMessage, adminCloseSupportTicket, adminDeleteSupportTicket), capped
+  // together at SUPPORT_TICKET_WRITES_MAX_PER_REQUEST. The answer of a request that wrote stays
+  // out of the log: it carries the words.
+  supportTicketWritesServed: number
   // A member's own pictures of their contacts read (keptPictures, keptPictureFull), capped at
   // KEPT_PICTURES_MAX_PER_REQUEST; the list counts as KEPT_PICTURE_LIST_COUNTS. The answer of a
   // request that read one stays out of the log.
@@ -79,6 +96,9 @@ export interface RequestBudget {
   // members (memberAvatars). Not a cap -- memberAvatars caps its members, memberAvatarFull counts
   // in memberAvatarsFullServed. The answer of a request that was handed one stays out of the log.
   profilePicturesServed: number
+  // Long-lived sign-ins of a device handed out (startLiteSession). Not a cap: the answer carries
+  // the token, which opens the account for 30 days -- the answer stays out of the log.
+  liteTokensServed: number
 }
 
 /** A budget with nothing spent. The context function creates one per HTTP request. */
@@ -102,17 +122,25 @@ export const newRequestBudget = (): RequestBudget => ({
   transactionReactionsSet: 0,
   userNotesServed: 0,
   userRemarksServed: 0,
+  supportTicketReadsServed: 0,
+  supportTicketWritesServed: 0,
   keptPicturesServed: 0,
   profilePicturesServed: 0,
+  liteTokensServed: 0,
 })
 
 export interface Context {
   token: string | null
   setHeaders: { key: string; value: string }[]
   role?: Role
-  user?: dbUser
+  user?: DbFullUser
   clientTimezoneOffset?: number
-  gradidoID?: string
+  gradidoID?: JwtPayloadSubject
+  // false where the wallet asked on its own, without the member doing anything (the header
+  // `renew-session: false`): such a request does not count as a use of the long-lived sign-in.
+  renewSession?: boolean
+  // The device's long-lived sign-in the request came with, where it came with one (LiteSession.ts).
+  liteSession?: LiteSession
   // hack to use less DB calls for Balance Resolver
   lastTransaction?: dbTransaction | null
   balanceGDT?: number | null
@@ -132,6 +160,7 @@ export const context = ({ request }: { request: Request }): Context => {
   const context: Context = {
     token: null,
     setHeaders: [],
+    renewSession: request.headers.get('renew-session') !== 'false',
     requestBudget: newRequestBudget(),
   }
   if (authorization) {
@@ -143,12 +172,15 @@ export const context = ({ request }: { request: Request }): Context => {
   return context
 }
 
-export const getUser = (context: Context): dbUser => {
+export const getUser = (context: Context): DbFullUser => {
   if (context.user) {
     return context.user
   }
   throw new LogError('No user given in context')
 }
+
+// for code still on TypeORM: a new entity on every call, changes to it do not reach the context
+export const getUserLegacy = (context: Context): dbUser => fullUserToTypeOrmUser(getUser(context))
 
 export const getRole = (context: Context): Role => {
   if (context.role) {

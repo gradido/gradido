@@ -7,7 +7,7 @@ import {
   MatchingEntryInsert,
   MatchingEntrySelect,
 } from 'database'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
 import { LogError } from '@/server/LogError'
 import { syncMatchingEntryToGms } from './syncMatchingEntryToGms'
@@ -27,7 +27,7 @@ import { syncMatchingEntryToGms } from './syncMatchingEntryToGms'
  * to the database, and both the member's list order and the GMS copy are built from
  * them. A row missing here is not an expected failure — it was written a moment ago.
  */
-export const readBackMatchingEntry = async (uuid: string): Promise<MatchingEntrySelect> => {
+export const readBackMatchingEntry = async (uuid: Uuid): Promise<MatchingEntrySelect> => {
   const result = await dbSelectMatchingEntryByUuid(uuid)
   if (!result.success) {
     throw new LogError('MatchingEntry vanished right after it was written', uuid)
@@ -35,16 +35,22 @@ export const readBackMatchingEntry = async (uuid: string): Promise<MatchingEntry
   return result.value
 }
 
+/**
+ * What a new entry is made of: what the member may set, and -- where a project link makes it --
+ * the "genau" (KA-020). One made by hand leaves it never decided.
+ */
+type NewMatchingEntry = MatchingEntryContent & { exactSentence?: true }
+
 /** The row of a new entry of this member's: under a uuid of its own, and live. */
 export const newMatchingEntryRow = (
   userId: number,
-  content: MatchingEntryContent,
-): MatchingEntryInsert => ({ uuid: uuidv4(), userId, ...content, active: true })
+  content: NewMatchingEntry,
+): MatchingEntryInsert => ({ uuid: Uuid.v4(), userId, ...content, active: true })
 
 /** A new, live entry of this member's: stored, handed to the GMS, and the keying run told. */
 export async function createMatchingEntryFor(
   user: DbUser,
-  content: MatchingEntryContent,
+  content: NewMatchingEntry,
 ): Promise<MatchingEntrySelect> {
   const row = newMatchingEntryRow(user.id, content)
   const inserted = await dbInsertMatchingEntry(row)

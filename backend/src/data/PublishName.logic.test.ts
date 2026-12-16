@@ -1,11 +1,11 @@
 import { User } from 'database'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 
 import { PublishNameType } from '@/graphql/enum/PublishNameType'
 
 import { PublishNameLogic } from './PublishName.logic'
 
-const gradidoUuid = uuidv4()
+const gradidoUuid = Uuid.v4()
 let user: User
 let logic: PublishNameLogic
 
@@ -52,16 +52,24 @@ describe('test publish name logic', () => {
       expect(logic.getUserIdentifier(PublishNameType.PUBLISH_NAME_ALIAS_OR_INITALS)).toBe('alias')
     })
     it('for publish name initials', () => {
-      expect(logic.getUserIdentifier(PublishNameType.PUBLISH_NAME_INITIALS)).toBe(gradidoUuid)
+      expect(logic.getUserIdentifier(PublishNameType.PUBLISH_NAME_INITIALS)).toBe(
+        gradidoUuid.toString(),
+      )
     })
     it('for publish name first', () => {
-      expect(logic.getUserIdentifier(PublishNameType.PUBLISH_NAME_FIRST)).toBe(gradidoUuid)
+      expect(logic.getUserIdentifier(PublishNameType.PUBLISH_NAME_FIRST)).toBe(
+        gradidoUuid.toString(),
+      )
     })
     it('for publish name first initial', () => {
-      expect(logic.getUserIdentifier(PublishNameType.PUBLISH_NAME_FIRST_INITIAL)).toBe(gradidoUuid)
+      expect(logic.getUserIdentifier(PublishNameType.PUBLISH_NAME_FIRST_INITIAL)).toBe(
+        gradidoUuid.toString(),
+      )
     })
     it('for publish name full', () => {
-      expect(logic.getUserIdentifier(PublishNameType.PUBLISH_NAME_FULL)).toBe(gradidoUuid)
+      expect(logic.getUserIdentifier(PublishNameType.PUBLISH_NAME_FULL)).toBe(
+        gradidoUuid.toString(),
+      )
     })
   })
 })

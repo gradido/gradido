@@ -3,6 +3,7 @@ import { ChatMessageDeliveryState } from '@enum/ChatMessageDeliveryState'
 import { ChatMessageMailState } from '@enum/ChatMessageMailState'
 import { ChatMessageNotify } from '@enum/ChatMessageNotify'
 import { ChatMemberRef, ChatMessageImageInfo, ChatMessageSelect } from 'database'
+import { Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { isSameChatMember } from '@/data/ChatConversation.logic'
 import { ChatReactionCount } from '@/data/ChatReaction.logic'
@@ -20,7 +21,9 @@ import { User } from './User'
  * because the recipient muted the conversation (E-034). The constructor takes the reader for that
  * and fills all three only where the reader wrote the message (`mine`); on the other side's
  * messages they are null (E-019, E-024). Nothing here says whether or when the other side read
- * anything: there is no read receipt (E-008, invariant 2).
+ * it: in a conversation of two the page and the beat say up to which message the other member has
+ * read (Chat E-093: ChatMessagePage.partnerReadUpTo, ChatUpdate.readUpTo) -- no field says when,
+ * though who keeps asking sees the number move; a group has no read receipt (E-008, invariant 2).
  */
 @ObjectType()
 export class ChatMessage {
@@ -42,7 +45,7 @@ export class ChatMessage {
     row: ChatMessageSelect,
     reader: ChatMemberRef,
     images: ChatMessageImageInfo[] = [],
-    group: { groupUuid: string; senderUser: User | null } | null = null,
+    group: { groupUuid: Uuid; senderUser: User | null } | null = null,
     forwardedFrom: User | null = null,
     replyTo: ChatMessageQuote | null = null,
     reactions: ChatReactionCount[] = [],
@@ -80,7 +83,7 @@ export class ChatMessage {
 
   /** The same on both servers of a message that crossed the border (E-007). */
   @Field(() => String)
-  messageUuid: string
+  messageUuid: Uuid
 
   /**
    * The conversation it belongs to -- one per pair, or one per group (P5): what the wallet sorts
@@ -96,7 +99,7 @@ export class ChatMessage {
    * without this a message they wrote in a group would be taken for one.
    */
   @Field(() => String, { nullable: true })
-  groupUuid: string | null
+  groupUuid: Uuid | null
 
   @Field(() => MemberRef)
   sender: MemberRef

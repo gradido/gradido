@@ -1,4 +1,4 @@
-import { Decay, GradidoUnit } from 'shared'
+import { Decay, GradidoUnit, Uuid } from 'shared'
 import { drizzleDb } from '../../AppDatabase'
 import { User } from '../../entity'
 import { TransactionTypeId } from '../../enum'
@@ -139,8 +139,8 @@ export function bookingRow(
 export async function foreignReceive(
   user: User,
   counterparty: {
-    communityUuid: string
-    gradidoID: string
+    communityUuid: Uuid
+    gradidoID: Uuid
     name: string | null
     linkedUserId?: number | null
   },

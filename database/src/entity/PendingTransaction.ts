@@ -1,8 +1,9 @@
 /* eslint-disable no-use-before-define */
 
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { BaseEntity, Column, Entity, PrimaryGeneratedColumn } from 'typeorm'
 import { GradidoUnitTransformer } from './transformer/GradidoUnitTransformer'
+import { UuidTransformer } from './transformer/UuidTransformer'
 
 @Entity('pending_transactions')
 export class PendingTransaction extends BaseEntity {
@@ -84,17 +85,17 @@ export class PendingTransaction extends BaseEntity {
   @Column({ name: 'creation_date', type: 'datetime', precision: 3, nullable: true, default: null })
   creationDate: Date | null
 
-  @Column({ name: 'user_id', type: 'bigint', unsigned: true, nullable: false })
+  @Column({ name: 'user_id', type: 'int', unsigned: true, nullable: false })
   userId: number
 
   @Column({
     name: 'user_gradido_id',
-    type: 'varchar',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
-    collation: 'utf8mb4_unicode_ci',
   })
-  userGradidoID: string
+  userGradidoID: Uuid
 
   @Column({
     name: 'user_name',
@@ -107,12 +108,12 @@ export class PendingTransaction extends BaseEntity {
 
   @Column({
     name: 'user_community_uuid',
-    type: 'varchar',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
-    collation: 'utf8mb4_unicode_ci',
   })
-  userCommunityUuid: string
+  userCommunityUuid: Uuid
 
   @Column({
     name: 'linked_user_id',
@@ -125,12 +126,12 @@ export class PendingTransaction extends BaseEntity {
 
   @Column({
     name: 'linked_user_gradido_id',
-    type: 'varchar',
-    length: 36,
-    nullable: true,
-    collation: 'utf8mb4_unicode_ci',
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
+    nullable: false,
   })
-  linkedUserGradidoID: string | null
+  linkedUserGradidoID: Uuid
 
   @Column({
     name: 'linked_user_name',
@@ -143,12 +144,12 @@ export class PendingTransaction extends BaseEntity {
 
   @Column({
     name: 'linked_user_community_uuid',
-    type: 'varchar',
-    length: 36,
+    type: 'binary',
+    length: 16,
+    transformer: UuidTransformer,
     nullable: false,
-    collation: 'utf8mb4_unicode_ci',
   })
-  linkedUserCommunityUuid: string
+  linkedUserCommunityUuid: Uuid
 
   @Column({
     name: 'linked_transaction_id',

@@ -1,8 +1,9 @@
 // AI-GENERATED — not an architecture reference
 import { BCol, BRow } from 'bootstrap-vue-next'
-import { computed, defineComponent, type PropType } from 'vue'
+import { computed, defineComponent, type PropType, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
-import AppAvatar from '@/components/AppAvatar.vue'
+import { useRouter } from 'vue-router'
+import { AppAvatar } from '@/components/AppAvatar'
 import { ParseMessage } from '@/components/ContributionMessages/ParseMessage'
 import { avatarZoomBindings } from '@/composables/useAvatarZoom'
 import { memberAvatarProps } from '@/composables/useMemberAvatars'
@@ -26,7 +27,10 @@ export type ContributionMessage = {
   userAvatarUpdatedAt: string | null
 }
 
-/** One message of the thread: the member's own on the right, the moderation's on the left. */
+/**
+ * One message of the thread: the member's own on the right, the moderation's on the left. A
+ * support request's thread has one kind more (K4): the line a handing on left.
+ */
 export const ContributionMessagesListItem = defineComponent({
   name: 'ContributionMessagesListItem',
   props: {
@@ -133,11 +137,66 @@ export const ContributionMessagesListItem = defineComponent({
       return { ...avatarProps, ...avatarZoomBindings(member, avatarProps) }
     })
 
+    /**
+     * "Gradido senden" beside the moderator's name (Bernd, 30.11.2026): the send form with the
+     * moderator named. This page hands the form no place of its own (useSendReturn), so its
+     * "Zurück" goes back by the browser's history, to this page. No button where the message
+     * carries no pair: that is a message whose author row is gone (ContributionMessage.ts).
+     */
+    const router = useRouter()
+    const sendPath = computed(() => {
+      const { message } = props
+      return message.userCommunityUuid && message.userGradidoID
+        ? `/send/${message.userCommunityUuid}/${message.userGradidoID}`
+        : null
+    })
+    // The name the button belongs to, for a screen reader on the button: a thread can hold
+    // several moderators.
+    const authorId = useId()
+
     const when = () => d(new Date(props.message.createdAt), 'short')
+
+    // The line a handing on of a support request left (K4, SUA-018): the group before and the one
+    // after, a line each, an empty one for none. Words in another shape give the head alone.
+    const reassignedFromTo = computed(() => {
+      const lines = props.message.message.split('\n')
+      if (lines.length !== 2) {
+        return null
+      }
+      const [from, to] = lines.map((line) => line || t('contribution.creationGroup.none'))
+      return t('support.reassignedFromTo', { from, to })
+    })
 
     return () => (
       <div class='contribution-messages-list-item'>
-        {props.message.type === 'HISTORY' ? (
+        {props.message.type === 'REASSIGNED' ? (
+          <div>
+            {/* in the frame of a change: it says what happened to the request, it is no message */}
+            <BRow class='mb-3 border border-197 p-1' data-test='reassigned'>
+              <BCol cols='10'>
+                <small>{when()}</small>
+                <div class='fw-bold' data-test='reassigned-by'>
+                  {props.message.userAlias
+                    ? t('support.reassignedBy', { name: props.message.userAlias })
+                    : t('support.reassigned')}
+                </div>
+                {reassignedFromTo.value ? (
+                  <div class='small' data-test='reassigned-from-to'>
+                    {reassignedFromTo.value}
+                  </div>
+                ) : null}
+              </BCol>
+              <BCol cols='2'>
+                <AppAvatar
+                  class='vue3-avatar'
+                  size={LIST_AVATAR_SIZE}
+                  color='#fff'
+                  {...moderationAvatar.value}
+                />
+              </BCol>
+            </BRow>
+          </div>
+        ) : props.message.type === 'HISTORY' ? (
           <div>
             <BRow class='mb-3 border border-197 p-1'>
               <BCol cols='10'>
@@ -198,11 +257,30 @@ export const ContributionMessagesListItem = defineComponent({
                 <AppAvatar size={LIST_AVATAR_SIZE} color='#fff' {...moderationAvatar.value} />
               </BCol>
               <BCol cols='10'>
-                <div class='font-weight-bold'>
-                  <span data-test='username'>{moderationName.value.username}</span>
-                  <span class='ms-2 text-success small' data-test='moderator'>
-                    {t('community.moderator')}
+                {/* The name line keeps its own baseline; the button stands beside it and goes
+                    under the name where the line has no room for it. Small and without the coin
+                    (Bernd, 30.11.2026, from the mockups: the contact window's button was too
+                    large here). */}
+                <div class={['font-weight-bold', classes['moderator-head']]}>
+                  <span>
+                    <span id={authorId} data-test='username'>
+                      {moderationName.value.username}
+                    </span>
+                    <span class='ms-2 text-success small' data-test='moderator'>
+                      {t('community.moderator')}
+                    </span>
                   </span>
+                  {sendPath.value ? (
+                    <button
+                      type='button'
+                      class={['moderator-send', classes['moderator-send']]}
+                      data-test='moderator-send'
+                      aria-describedby={authorId}
+                      onClick={() => router.push(sendPath.value as string)}
+                    >
+                      {t('contacts.sendGradido')}
+                    </button>
+                  ) : null}
                 </div>
                 <div class='small' data-test='date'>
                   {when()}

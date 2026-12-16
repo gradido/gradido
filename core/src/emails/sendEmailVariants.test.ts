@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, jest, mock } from 'bun:test'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { getLogger } from '../../../config-schema/test/testSetup.bun'
 import { CONFIG } from '../config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
@@ -8,6 +8,7 @@ import {
   sendAccountActivationEmail,
   sendAccountMultiRegistrationEmail,
   sendAddedContributionMessageEmail,
+  sendAddedSupportTicketMessageEmail,
   sendAssistedRegistrationConfirmEmail,
   sendContributionChangedByModeratorEmail,
   sendContributionConfirmedEmail,
@@ -16,6 +17,7 @@ import {
   sendCreationRightRequestSupportEmail,
   sendCustomEmail,
   sendEmailChangeSupportEmail,
+  sendNewSupportTicketEmail,
   sendResetPasswordEmail,
   sendThankYouCardPaidEmail,
   sendTransactionLinkRedeemedEmail,
@@ -162,6 +164,120 @@ describe('sendEmailVariants', () => {
         expect(html).not.toContain(contributionFrontendLink)
         // What the mail is FOR is untouched — the message itself still stands in it.
         expect(html).toContain('My message.')
+      })
+    })
+  })
+
+  describe('sendAddedSupportTicketMessageEmail', () => {
+    beforeAll(async () => {
+      result = await sendAddedSupportTicketMessageEmail({
+        firstName: 'Peter',
+        lastName: 'Lustig',
+        email: 'peter@lustig.de',
+        language: 'en',
+        moderatorAlias: 'bibi',
+        supportTicketNumber: 7,
+        message: 'My answer.',
+        closed: false,
+      })
+    })
+
+    describe('calls "sendEmailTranslated"', () => {
+      it('with expected parameters', () => {
+        expect(sendEmailTranslatedSpy).toBeCalledWith({
+          receiver: {
+            to: '"Peter Lustig" <peter@lustig.de>',
+          },
+          template: 'addedSupportTicketMessage',
+          locals: expect.objectContaining({
+            firstName: 'Peter',
+            lastName: 'Lustig',
+            language: 'en',
+            moderatorAlias: 'bibi',
+            supportTicketNumber: 7,
+            message: 'My answer.',
+            closed: false,
+            communityURL: CONFIG.COMMUNITY_URL,
+          }),
+        })
+      })
+    })
+
+    describe('result', () => {
+      it('is the expected object', () => {
+        // bun testrunner bug, toMatchObject mess with 'result'
+        const resultClone = JSON.parse(JSON.stringify(result))
+        expect(resultClone).toMatchObject({
+          originalMessage: expect.objectContaining({
+            to: '"Peter Lustig" <peter@lustig.de>',
+            from: 'Gradido <info@gradido.net>',
+            attachments: expect.any(Array),
+            subject: 'Reply to your support request',
+            html: expect.any(String),
+            text: expect.stringContaining('REPLY TO YOUR SUPPORT REQUEST'),
+          }),
+        })
+      })
+
+      it('has the correct html as snapshot', () => {
+        expect(result.originalMessage.html).toMatchSnapshot()
+      })
+    })
+  })
+
+  describe('sendNewSupportTicketEmail', () => {
+    beforeAll(async () => {
+      result = await sendNewSupportTicketEmail({
+        firstName: 'Peter',
+        lastName: 'Lustig',
+        email: 'peter@lustig.de',
+        language: 'en',
+        actorAlias: 'bibi',
+        supportTicketNumber: 7,
+        groupName: 'Garden',
+        reassigned: false,
+      })
+    })
+
+    describe('calls "sendEmailTranslated"', () => {
+      it('with expected parameters', () => {
+        expect(sendEmailTranslatedSpy).toBeCalledWith({
+          receiver: {
+            to: '"Peter Lustig" <peter@lustig.de>',
+          },
+          template: 'newSupportTicket',
+          locals: expect.objectContaining({
+            firstName: 'Peter',
+            lastName: 'Lustig',
+            language: 'en',
+            actorAlias: 'bibi',
+            supportTicketNumber: 7,
+            groupName: 'Garden',
+            reassigned: false,
+            communityURL: CONFIG.COMMUNITY_URL,
+          }),
+        })
+      })
+    })
+
+    describe('result', () => {
+      it('is the expected object', () => {
+        // bun testrunner bug, toMatchObject mess with 'result'
+        const resultClone = JSON.parse(JSON.stringify(result))
+        expect(resultClone).toMatchObject({
+          originalMessage: expect.objectContaining({
+            to: '"Peter Lustig" <peter@lustig.de>',
+            from: 'Gradido <info@gradido.net>',
+            attachments: expect.any(Array),
+            subject: 'New support request',
+            html: expect.any(String),
+            text: expect.stringContaining('NEW SUPPORT REQUEST'),
+          }),
+        })
+      })
+
+      it('has the correct html as snapshot', () => {
+        expect(result.originalMessage.html).toMatchSnapshot()
       })
     })
   })
@@ -808,8 +924,8 @@ describe('sendEmailVariants', () => {
         language: 'en',
         senderAlias: 'bibi',
         senderCommunity: 'Bloxberg',
-        senderUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-        senderCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+        senderUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+        senderCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
         transactionMemo: 'You deserve it! 🙏🏼',
         transactionAmount: GradidoUnit.fromNumber(17.65),
         newMember: true,
@@ -842,8 +958,8 @@ describe('sendEmailVariants', () => {
         recipientAlias: 'bibi',
         recipientCommunity: 'Bloxberg',
         emoji: '🙏',
-        recipientUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-        recipientCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+        recipientUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+        recipientCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
         transactionMemo: 'You deserve it! 🙏🏼',
         transactionAmount: GradidoUnit.fromNumber(17.65),
       })
@@ -863,8 +979,8 @@ describe('sendEmailVariants', () => {
             recipientAlias: 'bibi',
             recipientCommunity: 'Bloxberg',
             emoji: '🙏',
-            recipientUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-            recipientCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+            recipientUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+            recipientCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
             transactionMemo: 'You deserve it! 🙏🏼',
             transactionAmount: '17.65',
             supportEmail: CONFIG.COMMUNITY_SUPPORT_MAIL,
@@ -918,8 +1034,8 @@ describe('sendEmailVariants', () => {
         language: 'en',
         memo: 'Du bist schon lustiger ;)',
         senderAlias: 'bibi',
-        senderUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-        senderCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+        senderUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+        senderCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
         transactionAmount: GradidoUnit.fromNumber(37.4),
       })
     })
@@ -937,8 +1053,8 @@ describe('sendEmailVariants', () => {
             language: 'en',
             memo: 'Du bist schon lustiger ;)',
             senderAlias: 'bibi',
-            senderUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-            senderCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+            senderUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+            senderCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
             transactionAmount: '37.40',
             supportEmail: CONFIG.COMMUNITY_SUPPORT_MAIL,
             communityURL: CONFIG.COMMUNITY_URL,
@@ -1012,8 +1128,8 @@ describe('sendEmailVariants', () => {
       language: 'en',
       senderAlias: 'bibi',
       memo: 'Shall we meet at ten?',
-      senderUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-      senderCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+      senderUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+      senderCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
     }
     // P4c: the reply opens the thread with the sender (`/contacts?with=`, since P4b). In the
     // rendered attribute the `&` is `&amp;`, which the mail client reads as `&`.
@@ -1254,7 +1370,7 @@ describe('sendEmailVariants', () => {
         .flat()
         .map(String)
         .join('\n')
-      expect(logged).toContain(message.senderUuid)
+      expect(logged).toContain(message.senderUuid.toString())
       for (const secret of [message.memo, 'About Saturday', message.email, message.lastName]) {
         expect(logged).not.toContain(secret)
       }

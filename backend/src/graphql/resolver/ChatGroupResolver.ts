@@ -9,7 +9,7 @@ import { RenameChatGroupArgs } from '@arg/RenameChatGroupArgs'
 import { SendChatGroupMessageArgs } from '@arg/SendChatGroupMessageArgs'
 import { SetChatGroupModeratorArgs } from '@arg/SetChatGroupModeratorArgs'
 import { SetChatGroupMutedArgs } from '@arg/SetChatGroupMutedArgs'
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { ChatGroup, ChatGroupOfMember } from '@model/ChatGroup'
 import { ChatGroupMember } from '@model/ChatGroupMember'
 import { ChatMessage } from '@model/ChatMessage'
@@ -30,11 +30,11 @@ import {
   dbUpdateChatConversationMemberMuted,
   dbUpdateChatConversationMemberRole,
   dbUpdateChatGroupTitle,
-  getHomeCommunity,
+  getHomeCommunityDrizzle,
 } from 'database'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { Args, Authorized, Ctx, Mutation, Query, Resolver } from 'type-graphql'
-import { v4 as uuidv4 } from 'uuid'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import {
@@ -54,7 +54,7 @@ import {
   mayRemoveFromChatGroup,
 } from '@/data/ChatGroup.logic'
 import { isSameCommunity } from '@/data/Community.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
   chatGroupAnnouncementRecipients,
@@ -116,7 +116,7 @@ const chatGroupsOf = async (
     .filter((id): id is number => id !== null)
   const [founders, home, previews] = await Promise.all([
     chatMemberUsers(groups.map(founderOf)),
-    getHomeCommunity(),
+    getHomeCommunityDrizzle(),
     chatMessagePreviews(latest, caller, { namingWriters: true }),
   ])
   return groups.map((group) => {
@@ -128,7 +128,7 @@ const chatGroupsOf = async (
     }
     return new ChatGroup(
       group,
-      isSameCommunity(group.homeCommunityUuid, home?.communityUuid) ? (home?.name ?? null) : null,
+      isSameCommunity(group.homeCommunityUuid, home.communityUuid) ? home.name : null,
       founders.get(chatMemberKey(founderOf(group))) ?? null,
       preview,
     )
@@ -196,7 +196,7 @@ const handOwnerlessChatGroupOn = async (conversationId: number, left: ChatMember
 const checkedNewMembers = async (
   callerUser: DbUser,
   refs: MemberAvatarRefInput[],
-  homeCommunityUuid: string,
+  homeCommunityUuid: Uuid,
   refusal: string,
   alreadyIn: Set<string> = new Set(),
 ): Promise<ChatMemberRef[]> => {
@@ -204,11 +204,9 @@ const checkedNewMembers = async (
   const wanted = new Map<string, ChatMemberRef>()
   for (const ref of refs) {
     // A null community is this one (resolveCommunityUuid, MemberAvatarRefInput).
-    const member = {
-      communityUuid: ref.communityUuid || homeCommunityUuid,
-      gradidoId: ref.gradidoID,
-    }
-    if (!isSameCommunity(member.communityUuid.toLowerCase(), homeCommunityUuid.toLowerCase())) {
+    const { communityUuid, gradidoID } = memberRefOf(ref)
+    const member = { communityUuid: communityUuid ?? homeCommunityUuid, gradidoId: gradidoID }
+    if (!isSameCommunity(member.communityUuid, homeCommunityUuid)) {
       throw new LogError(`${refusal}: OTHER_COMMUNITY`, member.gradidoId)
     }
     const key = chatMemberKey(member)
@@ -253,10 +251,10 @@ const checkedNewMembers = async (
 }
 
 /** The member a ref names, as the chat tables name members: a null community is this one. */
-const memberOf = async (ref: MemberAvatarRefInput): Promise<ChatMemberRef> => ({
-  communityUuid: await resolveCommunityUuid(ref.communityUuid),
-  gradidoId: ref.gradidoID,
-})
+const memberOf = async (ref: MemberAvatarRefInput): Promise<ChatMemberRef> => {
+  const { communityUuid, gradidoID } = memberRefOf(ref)
+  return { communityUuid: await resolveCommunityUuid(communityUuid), gradidoId: gradidoID }
+}
 
 /**
  * The chat groups of a community (P5): opening one, taking members in and out, naming
@@ -296,7 +294,7 @@ export class ChatGroupResolver {
     @Ctx() context: Context,
   ): Promise<ChatGroupMember[]> {
     countGroupList(context)
-    const { group } = await groupOfCallerOrFail(groupUuid, callerOf(context))
+    const { group } = await groupOfCallerOrFail(Uuid.parse(groupUuid), callerOf(context))
     const members = await dbSelectChatConversationMembers(group.id)
     const users = await chatMemberUsers(members)
     return members.flatMap((member) => {
@@ -329,7 +327,7 @@ export class ChatGroupResolver {
       throw new LogError('Too many chat pages requested at once', served)
     }
     const caller = callerOf(context)
-    const { group, me } = await groupOfCallerOrFail(groupUuid, caller)
+    const { group, me } = await groupOfCallerOrFail(Uuid.parse(groupUuid), caller)
     const page = await dbSelectChatMessagesPage(group.id, {
       before: before ?? undefined,
       limit: limit ?? CHAT_MESSAGES_PAGE_DEFAULT,
@@ -367,11 +365,8 @@ export class ChatGroupResolver {
     if (title === null) {
       throw new LogError('CHAT_GROUP_NOT_CREATED: TITLE')
     }
-    const home = await getHomeCommunity()
-    if (!home?.communityUuid) {
-      throw new LogError('Home community has no uuid, cannot open a chat group')
-    }
-    const callerUser = getUser(context)
+    const home = await getHomeCommunityDrizzle()
+    const callerUser = getUserLegacy(context)
     const caller = callerOf(context)
     const members = await checkedNewMembers(
       callerUser,
@@ -386,7 +381,7 @@ export class ChatGroupResolver {
     const added = await mailableChatMembers(members)
 
     const group = await dbInsertChatGroup({
-      groupUuid: uuidv4(),
+      groupUuid: Uuid.v4(),
       title,
       homeCommunityUuid: home.communityUuid,
       createdBy: caller,
@@ -425,9 +420,9 @@ export class ChatGroupResolver {
     @Ctx() context: Context,
   ): Promise<ChatMessage> {
     const images = image ? [await acceptedPicture(image, context)] : []
-    const senderUser = getUser(context)
+    const senderUser = getUserLegacy(context)
     const caller = callerOf(context)
-    const { group, me } = await groupOfCallerOrFail(groupUuid, caller)
+    const { group, me } = await groupOfCallerOrFail(Uuid.parse(groupUuid), caller)
     if (announce && !mayAnnounceInChatGroup(me.role)) {
       throw new LogError('CHAT_MESSAGE_NOT_SENT: NOT_ALLOWED', groupUuid)
     }
@@ -481,16 +476,13 @@ export class ChatGroupResolver {
     @Args() { groupUuid, members: refs }: ChatGroupMembersArgs,
     @Ctx() context: Context,
   ): Promise<ChatGroup> {
-    const callerUser = getUser(context)
+    const callerUser = getUserLegacy(context)
     const caller = callerOf(context)
-    const { group, me } = await groupOfCallerOrFail(groupUuid, caller)
+    const { group, me } = await groupOfCallerOrFail(Uuid.parse(groupUuid), caller)
     if (!mayManageChatGroup(me.role)) {
       throw new LogError('CHAT_GROUP_NOT_CHANGED: NOT_ALLOWED', groupUuid)
     }
-    const home = await getHomeCommunity()
-    if (!home?.communityUuid) {
-      throw new LogError('Home community has no uuid, cannot take members into a chat group')
-    }
+    const home = await getHomeCommunityDrizzle()
     const current = await dbSelectChatConversationMembers(group.id)
     const members = await checkedNewMembers(
       callerUser,
@@ -540,7 +532,7 @@ export class ChatGroupResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const caller = callerOf(context)
-    const { group, me } = await groupOfCallerOrFail(groupUuid, caller)
+    const { group, me } = await groupOfCallerOrFail(Uuid.parse(groupUuid), caller)
     const target = await memberOf(ref)
     if (!mayManageChatGroup(me.role)) {
       throw new LogError('CHAT_GROUP_NOT_CHANGED: NOT_ALLOWED', groupUuid)
@@ -581,7 +573,7 @@ export class ChatGroupResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const caller = callerOf(context)
-    const found = await groupOfCaller(groupUuid, caller)
+    const found = await groupOfCaller(Uuid.parse(groupUuid), caller)
     if (!found) {
       return false
     }
@@ -614,7 +606,7 @@ export class ChatGroupResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const caller = callerOf(context)
-    const { group, me } = await groupOfCallerOrFail(groupUuid, caller)
+    const { group, me } = await groupOfCallerOrFail(Uuid.parse(groupUuid), caller)
     if (!mayAppointChatGroupModerators(me.role)) {
       throw new LogError('CHAT_GROUP_NOT_CHANGED: NOT_ALLOWED', groupUuid)
     }
@@ -651,7 +643,7 @@ export class ChatGroupResolver {
     @Ctx() context: Context,
   ): Promise<ChatGroup> {
     const caller = callerOf(context)
-    const { group, me } = await groupOfCallerOrFail(groupUuid, caller)
+    const { group, me } = await groupOfCallerOrFail(Uuid.parse(groupUuid), caller)
     if (!mayManageChatGroup(me.role)) {
       throw new LogError('CHAT_GROUP_NOT_CHANGED: NOT_ALLOWED', groupUuid)
     }
@@ -679,7 +671,7 @@ export class ChatGroupResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const caller = callerOf(context)
-    const found = await groupOfCaller(groupUuid, caller)
+    const found = await groupOfCaller(Uuid.parse(groupUuid), caller)
     if (!found) {
       return false
     }
@@ -699,7 +691,7 @@ export class ChatGroupResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const caller = callerOf(context)
-    const found = await groupOfCaller(groupUuid, caller)
+    const found = await groupOfCaller(Uuid.parse(groupUuid), caller)
     if (!found) {
       return false
     }

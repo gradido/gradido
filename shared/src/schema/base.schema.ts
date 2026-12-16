@@ -1,65 +1,79 @@
-import { KeyObject } from 'node:crypto'
-import { validate, version } from 'uuid'
 import * as v from 'valibot'
-import { AVAILABLE_LOCALS, DEFAULT_LANGUAGE } from '../const'
-import { Duration } from '../data/Duration'
-import { GradidoUnit } from '../data/GradidoUnit'
+import { AVAILABLE_LOCALS, DEFAULT_LANGUAGE } from '../const/constants'
+import { Uuid } from '../data/Uuid'
 
-export const uuidv4Schema = v.pipe(
-  v.string(),
-  v.check((val: string) => validate(val) && version(val) === 4, 'Invalid uuid'),
-)
-
-export type Uuidv4Input = v.InferInput<typeof uuidv4Schema>
-export type Uuidv4 = v.InferOutput<typeof uuidv4Schema>
-
-// With a message of its own: valibot's default quotes the address it refuses, and a message
-// ends up in the error log.
-export const emailSchema = v.pipe(
-  v.string(),
-  v.trim(),
-  v.toLowerCase(),
-  v.rfcEmail('Invalid email'),
-)
-export type Email = v.InferOutput<typeof emailSchema>
-export const urlSchema = v.pipe(v.string(), v.url('Invalid url'))
-
-const rawHexStringSchema = v.pipe(
-  v.string(),
-  v.hexadecimal('Invalid hex'),
-  v.transform((hex) => hex.replace(/^0[hx]/, '')),
-  v.check((hex) => hex.length % 2 === 0, 'Hex needs an even number of digits'),
-)
+// v.custom, not v.instance: the constructor of Uuid is private
+const uuidInstanceSchema = v.custom<Uuid>((value) => value instanceof Uuid, 'Invalid uuid')
 
 /**
- * Bytes spelled as hex, the way the environment holds a key or a secret, into a Buffer.
- * valibot's `hexadecimal` lets a `0x`/`0h` prefix (lowercase) and an odd number of digits through, and
- * `Buffer.from(…, 'hex')` would swallow both silently -- stop at the `x`, drop the last
- * digit -- so both are handled here. Compose a length on top where the bytes have one:
- * `v.pipe(hexBytesSchema, v.length(16))`.
+ * A uuid as text in the 8-4-4-4-12 form (any case and version), as its 16 bytes (a Uint8Array or
+ * a node buffer, as the native reads hand a binary(16) column over) or as a Uuid -- always as Uuid.
+ *
+ * A Uuid as it is is taken too: the wire schemas of core parse this server's own data on its way
+ * out (`v.parse(wireSchema, data)`, Elysia's response check), and JSON.stringify writes it as text.
  */
-export const hexBytesSchema = v.pipe(
-  v.union([rawHexStringSchema, v.instance(Buffer)]),
-  v.transform((hex) => {
-    if (typeof hex === 'string') {
-      return Buffer.from(hex, 'hex')
+export const uuidSchema = v.pipe(
+  v.union([v.string(), v.instance(Uint8Array), uuidInstanceSchema], 'Invalid uuid'),
+  v.rawTransform(({ dataset, addIssue, NEVER }) => {
+    const value = dataset.value
+    const uuid =
+      value instanceof Uuid
+        ? value
+        : typeof value === 'string'
+          ? Uuid.fromString(value)
+          : value.length === Uuid.BINARY_SIZE
+            ? Uuid.fromBytes(value)
+            : null
+    if (!uuid) {
+      addIssue({ message: 'Invalid uuid' })
+      return NEVER
     }
-    return hex
+    return uuid
   }),
 )
 
-export const hexStringSchema = v.pipe(
-  v.union([rawHexStringSchema, v.instance(Buffer)]),
-  v.transform((hex) => {
-    if (typeof hex === 'string') {
-      return hex
-    }
-    return hex.toString('hex')
-  }),
+/** As {@link uuidSchema}, of version 4 and the RFC 4122 variant only. */
+export const uuidv4Schema = v.pipe(
+  uuidSchema,
+  v.check((uuid) => uuid.isV4(), 'Invalid uuid'),
 )
 
-export const publicKeyHexStringSchema = v.pipe(hexStringSchema, v.length(64))
-export type PublicKeyHex = v.InferOutput<typeof publicKeyHexStringSchema>
+export type Uuidv4 = v.InferOutput<typeof uuidv4Schema>
+
+/** A uuid v4 as text, in lower case: where a uuid stays text (the browser's storage, its routes). */
+export const uuidv4StringSchema = v.pipe(
+  v.string(),
+  v.check((text) => v.is(uuidv4Schema, text), 'Invalid uuid'),
+  v.transform((text) => text.toLowerCase()),
+)
+
+export type Uuidv4String = v.InferOutput<typeof uuidv4StringSchema>
+
+/**
+ * An e-mail address, trimmed and in lower case; a form passes its own sentences. Never valibot's
+ * default: it quotes the address it refuses, and a message ends up in the error log.
+ */
+export function emailSchemaWithMessages(messages: { required?: string; invalid?: string } = {}) {
+  return v.pipe(
+    v.string(),
+    v.trim(),
+    v.toLowerCase(),
+    v.nonEmpty(messages.required ?? 'The email is required'),
+    v.rfcEmail(messages.invalid ?? 'Invalid email'),
+  )
+}
+export const emailSchema = emailSchemaWithMessages()
+export type Email = v.InferOutput<typeof emailSchema>
+
+/** A decimal number as text, as the server sends an amount to lose no digit on the way. */
+export const decimalStringSchema = v.pipe(v.string(), v.decimal())
+// at most 255 bytes: communities.url is a varchar(255), and the native AuthContext (shared-native)
+// keeps issuer and audience in buffers of that size
+export const urlSchema = v.pipe(
+  v.string(),
+  v.url('Invalid url'),
+  v.maxBytes(255, 'Url longer than 255 bytes'),
+)
 
 export const uint32Schema = v.pipe(v.number(), v.gtValue(0), v.maxValue(4294967295))
 /**
@@ -90,44 +104,6 @@ export const languageSchema = v.picklist(AVAILABLE_LOCALS)
 // return default language on invalid language input
 export const defaultLanguageSchema = v.fallback(languageSchema, DEFAULT_LANGUAGE)
 
-export const decaySchema = v.object({
-  balance: v.instance(GradidoUnit),
-  decay: v.instance(GradidoUnit),
-  start: v.nullable(v.date()),
-  end: v.nullable(v.date()),
-  duration: v.nullable(v.instance(Duration)),
-})
-
-export type Decay = v.InferOutput<typeof decaySchema>
-
-// TODO: actually check for valid ed25519 Keys/Key Pair
-export const ed25519PublicKeySchema = v.pipe(
-  hexBytesSchema,
-  v.check((value) => value.length === 32, 'Expected 32 Bytes'),
-)
-
-export type PublicKey = v.InferOutput<typeof ed25519PublicKeySchema>
-
-export const ed25519PrivateKeySchema = v.pipe(
-  hexBytesSchema,
-  v.check((value) => value.length === 64, 'Expected 64 Bytes'),
-)
-
-// X25519, the key pair of authenticated encryption (libsodium crypto_box): both keys raw 32 bytes
-export const x25519PublicKeySchema = v.pipe(
-  hexBytesSchema,
-  v.check((value) => value.length === 32, 'Expected 32 Bytes'),
-)
-
-export const x25519PrivateKeySchema = v.pipe(
-  hexBytesSchema,
-  v.check((value) => value.length === 32, 'Expected 32 Bytes'),
-)
-
-// node:crypto KeyObject of any type (secret, public, private), narrow it where the type matters
-export const nodeCryptoKeyObjectSchema = v.custom<KeyObject>((val) => val instanceof KeyObject)
-// a Duration instance, a string like "10m" must be converted first: Duration.fromString
-export const durationSchema = v.custom<Duration>((val) => val instanceof Duration)
 export const nonNegativeIntegerSchema = v.pipe(v.number(), v.integer(), v.minValue(0))
 export const integerSchema = v.pipe(v.number(), v.integer())
 // integer > 0
@@ -161,22 +137,3 @@ export const locationPointSchema = v.object({
 
 export type LocationPointInput = v.InferInput<typeof locationPointSchema>
 export type LocationPoint = v.InferOutput<typeof locationPointSchema>
-
-export const gddAmountSchema = v.pipe(
-  v.union([v.string(), v.instance(GradidoUnit)]),
-  v.transform((input) => {
-    if (typeof input === 'string') {
-      return GradidoUnit.fromString(input)
-    }
-    return input
-  }),
-)
-export const gddAmountStringSchema = v.pipe(
-  v.union([v.pipe(v.string(), v.decimal()), v.instance(GradidoUnit)]),
-  v.transform((input) => {
-    if (typeof input === 'string') {
-      return input
-    }
-    return input.toString(4)
-  }),
-)

@@ -3,9 +3,10 @@ import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@t
 import {
   AppDatabase,
   Contribution as DbContribution,
-  CreationGroup as DbCreationGroup,
   DbUser,
-  UserRole,
+  dbInsertCreationGroup,
+  dbUpdateUserRoleVisibleCreationGroups,
+  dbUpsertUserRole,
 } from 'database'
 import { getLogger as originalGetLogger } from 'log4js'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
@@ -115,10 +116,7 @@ describe('only the group field puts a contribution into a group', () => {
     author = await userFactoryDrizzle(bibiBloxberg)
 
     for (const tag of ['music', 'sports']) {
-      const entry = DbCreationGroup.create()
-      entry.tag = tag
-      entry.name = null
-      await entry.save()
+      await dbInsertCreationGroup({ tag })
     }
 
     await loginAs('bibi@bloxberg.de')
@@ -186,13 +184,8 @@ describe('only the group field puts a contribution into a group', () => {
   })
 
   it('counts everything without a group as untagged, hashtag or not', async () => {
-    const role = await UserRole.findOne({ where: { userId: author.id } })
-    const entry = role ?? UserRole.create()
-    entry.createdAt = entry.createdAt ?? new Date()
-    entry.userId = author.id
-    entry.role = RoleNames.MODERATOR
-    entry.visibleCreationGroups = JSON.stringify(['*untagged'])
-    await entry.save()
+    const roleId = await dbUpsertUserRole(author.id, RoleNames.MODERATOR)
+    await dbUpdateUserRoleVisibleCreationGroups(roleId, JSON.stringify(['*untagged']))
 
     await loginAs('bibi@bloxberg.de')
     const memos = await listMemos()
@@ -225,9 +218,8 @@ describe('only the group field puts a contribution into a group', () => {
   })
 
   it('keeps a hashtag out of a foreign moderator scope', async () => {
-    const role = await UserRole.findOneOrFail({ where: { userId: author.id } })
-    role.visibleCreationGroups = JSON.stringify(['music'])
-    await role.save()
+    const roleId = await dbUpsertUserRole(author.id, RoleNames.MODERATOR)
+    await dbUpdateUserRoleVisibleCreationGroups(roleId, JSON.stringify(['music']))
 
     await loginAs('bibi@bloxberg.de')
     const memos = await listMemos()

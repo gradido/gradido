@@ -2,6 +2,7 @@
 import { CreaChatInput } from '@input/CreaChatInput'
 import { CreaChatMessage } from '@model/CreaChatMessage'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { Arg, Authorized, Ctx, Mutation, Query, Resolver } from 'type-graphql'
 import { AnthropicClient, CreaTruncatedError } from '@/apis/anthropic/AnthropicClient'
 import {
@@ -50,7 +51,8 @@ export class CreaChatResolver {
   @Authorized([RIGHTS.AI_SEND_MESSAGE])
   @Mutation(() => Boolean)
   async deleteThread(@Arg('threadId') threadId: string, @Ctx() context: Context): Promise<boolean> {
-    return deleteOwnThread(threadId, getUser(context).id)
+    const id = Uuid.fromString(threadId)
+    return id ? deleteOwnThread(id, getUser(context).id) : false
   }
 
   /**
@@ -71,10 +73,11 @@ export class CreaChatResolver {
     const user = getUser(context)
 
     let turns: CreaChatTurn[] = []
-    let ownThreadId: string | undefined
+    let ownThreadId: Uuid | undefined
     if (threadId?.length) {
+      const id = Uuid.fromString(threadId)
       // Scoped to the owner: a thread id is an identifier, not a permission.
-      const thread = await findOwnThread(threadId, user.id)
+      const thread = id ? await findOwnThread(id, user.id) : undefined
       if (!thread) {
         return CreaChatMessage.error('thread_not_found')
       }

@@ -44,7 +44,7 @@ export const ForgotPassword = defineComponent({
         : t('settings.password.subtitle'),
     )
 
-    const { mutate } = useMutation(forgotPassword)
+    const { mutate } = useMutation(forgotPassword, { context: { anonymous: true } })
 
     const { meta: formMeta, values: formValues } = useForm()
 

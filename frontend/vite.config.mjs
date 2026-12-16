@@ -101,14 +101,15 @@ export default defineConfig(async ({ command }) => {
         autoInstall: true,
       }),
       EnvironmentPlugin({
+        // worked out from AUTO_POLL_INTERVAL_SECONDS already, so the browser gets no second one
         AUTO_POLL_INTERVAL: CONFIG.AUTO_POLL_INTERVAL,
+        AUTO_POLL_INTERVAL_SECONDS: null,
         BUILD_COMMIT: CONFIG.BUILD_COMMIT,
         CROSS_TX_REDEEM_LINK_ACTIVE: CONFIG.CROSS_TX_REDEEM_LINK_ACTIVE,
         DLT_ACTIVE: CONFIG.DLT_ACTIVE,
         GMS_ACTIVE: CONFIG.GMS_ACTIVE,
         MATCHING_ACTIVE: CONFIG.MATCHING_ACTIVE,
         HUMHUB_ACTIVE: CONFIG.HUMHUB_ACTIVE,
-        DEFAULT_PUBLISHER_ID: null,
         PORT: null,
         COMMUNITY_HOST: null,
         URL_PROTOCOL: null,

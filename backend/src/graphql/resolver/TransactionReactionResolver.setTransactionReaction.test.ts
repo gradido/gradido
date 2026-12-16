@@ -1,15 +1,15 @@
 // AI-GENERATED — not an architecture reference
 
+import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
-  User as DbUser,
   dbDeleteTransactionReaction,
   dbMarkReceivedTransferSeen,
   dbSelectReceivedTransferOfUser,
   dbSelectTransactionReactions,
   dbUpsertTransactionReaction,
 } from 'database'
-import { CHAT_REACTION_EMOJI_ROWS, GradidoUnit } from 'shared'
+import { CHAT_REACTION_EMOJI_ROWS, GradidoUnit, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { TRANSACTION_REACTIONS_MAX_PER_REQUEST } from '@/data/TransactionReaction.logic'
 import { Context, newRequestBudget } from '@/server/context'
@@ -44,13 +44,13 @@ jest.mock('./util/transactionReactionMail', () => ({
 }))
 
 const LENA_ID = 17
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
 const PAUL_ID = 23
 const RECEIVED = 501
 const THUMB = '👍'
 // With the selector for its coloured drawing, as the list has it.
 const HEART = '❤️'
 
-const lenaUser = { id: LENA_ID, alias: 'lena', language: 'de', foreign: false } as unknown as DbUser
 /** Lena's RECEIVE row of a transfer from Paul, a member here, as the one read answers it. */
 const transferFromPaul = (id: number) => ({
   id,
@@ -65,7 +65,12 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lenaUser,
+  user: fullUser({
+    id: LENA_ID,
+    gradidoId: LENA,
+    communityUuid: '11111111-1111-4111-8111-111111111111',
+    alias: 'lena',
+  }),
 })
 
 const received = dbSelectReceivedTransferOfUser as jest.Mock
@@ -222,7 +227,7 @@ describe('setTransactionReaction, what it tells the mail about a first reaction'
     expect(notify.mock.calls).toEqual([
       [
         {
-          recipientUser: lenaUser,
+          recipientUser: expect.objectContaining({ id: LENA_ID, gradidoID: LENA, alias: 'lena' }),
           received: transferFromPaul(RECEIVED),
           emoji: HEART,
           hadReaction: false,
@@ -242,7 +247,7 @@ describe('setTransactionReaction, what it tells the mail about a first reaction'
     expect(notify.mock.calls).toEqual([
       [
         {
-          recipientUser: lenaUser,
+          recipientUser: expect.objectContaining({ id: LENA_ID, gradidoID: LENA, alias: 'lena' }),
           received: transferFromPaul(RECEIVED),
           emoji: HEART,
           hadReaction: true,

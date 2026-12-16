@@ -1,4 +1,5 @@
 #include "AddonData.h"
+#include "AuthContext.h"
 #include "PasswordContext.h"
 #include "CompleteTransaction.h"
 #include "crypto.h"
@@ -6,7 +7,11 @@
 #include "gradidoUnit.h"
 #include "HomeCommunityNative.h"
 #include "image.h"
+#include "JwtSigner.h"
 #include "LedgerAnchor.h"
+#include "NativeDatabase.h"
+#include "NativeProjectBrandingQueries.h"
+#include "NativeUserQueries.h"
 #include "types.h"
 #include "utils.h"
 #include "X25519KeyPair.h"
@@ -34,6 +39,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("gradidoUnitToString", Napi::Function::New(env, gradidoUnit::ToString));
     exports.Set("toDecimalPlaces", Napi::Function::New(env, gradidoUnit::ToDecimalPlaces));
     exports.Set("durationToString", Napi::Function::New(env, gradido::utils::DurationToString));
+    exports.Set("uuidFromString", Napi::Function::New(env, gradido::utils::UuidFromString));
+    exports.Set("uuidToString", Napi::Function::New(env, gradido::utils::UuidToString));
     exports.Set("signKeyPairGenerateFromSeed", Napi::Function::New(env, gradido::crypto::GenerateFromSeed));
     exports.Set("signKeyPairDerive", Napi::Function::New(env, gradido::crypto::Derive));
     exports.Set("signKeyPairDeriveUuid", Napi::Function::New(env, gradido::crypto::DeriveUuid));
@@ -59,6 +66,18 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     gradido::crypto::Ed25519KeyPair::Init(env, exports);
     gradido::crypto::X25519KeyPair::Init(env, exports);
     gradido::HomeCommunityNative::Init(env, exports);
+    gradido::JwtSigner::Init(env, exports);
+    gradido::AuthContext::Init(env, exports);
+    // Trilogy's socket layer is POSIX only: on Windows the classes are missing and the
+    // repositories in database take their TypeScript path
+#ifdef HAVE_TRILOGY
+    gradido::NativeDatabase::Init(env, exports);
+    gradido::NativeUserQueries::Init(env, exports);
+    gradido::NativeProjectBrandingQueries::Init(env, exports);
+    exports.Set("hasNativeMysql", Napi::Boolean::New(env, true));
+#else
+    exports.Set("hasNativeMysql", Napi::Boolean::New(env, false));
+#endif
 
     return exports;
 }

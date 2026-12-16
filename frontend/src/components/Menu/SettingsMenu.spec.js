@@ -16,14 +16,17 @@ let failed = { value: null }
 // ⚠️ Told apart by the query's OWN name, not by stringifying it: a parsed GraphQL document
 // stringifies to "[object Object]", so both queries would have got the same answer -- and the
 // two states that matter would have looked fine while reading the wrong one.
+// what each query was asked with, by its name
+const askedWith = {}
 const answers = {
   thankYouCardSettings: () => cardSettings,
   thankYouCards: () => cards,
   firstCreationStatus: () => firstCreation,
 }
 vi.mock('@vue/apollo-composable', () => ({
-  useQuery: (query) => {
+  useQuery: (query, _variables, options) => {
     const name = query?.definitions?.[0]?.name?.value
+    askedWith[name] = options
     const answer = answers[name]
     // ⛔ Loud rather than a shrug: a query nobody wrote an answer for used to fall through
     // to `cards`, which reads as an empty result and makes an entry that should be there
@@ -35,6 +38,12 @@ vi.mock('@vue/apollo-composable', () => ({
   },
 }))
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }))
+// The list asks `useRoute()` for the path it marks; RouterLink is imported from the same module.
+const route = { path: '/settings' }
+vi.mock('vue-router', () => ({
+  useRoute: () => route,
+  RouterLink: { name: 'RouterLink', props: ['to'], template: '<a :to="to"><slot /></a>' },
+}))
 // The wallet store sets the language on the app's own i18n, which this spec does not build.
 vi.mock('@/i18n', () => ({ default: { global: { locale: { value: 'en' } } } }))
 
@@ -48,7 +57,8 @@ const mountMenu = async ({
   role = null,
 } = {}) => {
   vi.resetModules()
-  const { default: SettingsMenu } = await import('./SettingsMenu.vue')
+  route.path = path
+  const { SettingsMenu } = await import('./SettingsMenu')
   return mount(SettingsMenu, {
     global: {
       plugins: [
@@ -59,8 +69,8 @@ const mountMenu = async ({
           role,
         }),
       ],
-      stubs: { RouterLink: RouterLinkStub, 'settings-menu-icon': true },
-      mocks: { $t: (key) => key, $route: { path } },
+      stubs: { RouterLink: RouterLinkStub, SettingsMenuIcon: true },
+      mocks: { $t: (key) => key },
     },
   })
 }
@@ -169,6 +179,14 @@ describe('the settings menu', () => {
    */
   describe('the state beside an entry', () => {
     const stateOf = (wrapper, name) => wrapper.find(`[data-test="settings-state-${name}"]`).text()
+
+    // "Angemeldet bleiben": after the hour the card asks for the password, and this line is no
+    // reason for the window (apolloProvider.js)
+    it('asks for the state of the card without the password window', async () => {
+      await mountMenu()
+      expect(askedWith.thankYouCardSettings).toEqual({ context: { passwordWindow: false } })
+      expect(askedWith.thankYouCards).toEqual({ context: { passwordWindow: false } })
+    })
 
     it('says off while the thank you card was never set up', async () => {
       loading = { value: false }

@@ -1,0 +1,15 @@
+/*
+ * Linux: the addon exports its Node-API entry points and nothing else.
+ *
+ * Without this every symbol of the statically linked LibreSSL, libsodium, arnm and core is
+ * global, and a global symbol is preemptible: the addon's own SSL_connect() would bind to
+ * whatever the host defines under that name -- Node's OpenSSL -- not to the LibreSSL linked in
+ * here. Local symbols settle each call at link time. Mach-O and PE bind within the image anyway.
+ */
+{
+  global:
+    napi_register_module_v1;
+    node_api_module_get_api_version_v1;
+  local:
+    *;
+};

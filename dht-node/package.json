@@ -1,6 +1,6 @@
 {
   "name": "dht-node",
-  "version": "3.1.7",
+  "version": "3.2.4",
   "description": "Gradido dht-node module",
   "main": "src/index.ts",
   "repository": "https://github.com/gradido/gradido/",
@@ -31,8 +31,8 @@
     "@swc/jest": "^0.2.38",
     "@types/jest": "30.0.0",
     "@types/node": "^24.9.1",
-    "@types/uuid": "^8.3.4",
     "config-schema": "*",
+    "core": "*",
     "database": "*",
     "dotenv": "^16.6.1",
     "esbuild": "^0.25.3",
@@ -46,9 +46,8 @@
     "ts-jest": "29.4.0",
     "tsconfig-paths": "^4.1.1",
     "tsx": "^4.19.4",
-    "typeorm": "^0.3.25",
     "typescript": "~5.9.3",
-    "uuid": "^8.3.2"
+    "valibot": "1.1.0"
   },
   "engines": {
     "node": ">=24"

@@ -1,20 +1,18 @@
-import { RoleNames } from '@enum/RoleNames'
-import { User } from 'database'
+import { dbFindLiteSession, dbTouchLiteSession, LiteSession, usersRepro } from 'database'
+import { AuthErrorType, isLiteToken, JwtPayloadSubject } from 'shared'
 import { AuthChecker } from 'type-graphql'
-
-import { INALIENABLE_RIGHTS } from '@/auth/INALIENABLE_RIGHTS'
-import { decode, encode } from '@/auth/JWT'
+import { verifyOrRenew } from '@/auth/JWT'
+import {
+  liteRole,
+  liteSessionNeedsTouch,
+  liteSessionUsedSince,
+  liteTokenHash,
+  PASSWORD_CONFIRMATION_REQUIRED,
+} from '@/auth/LiteSession'
 import { RESTRICTED_FOR_PROJECT_ACCOUNT } from '@/auth/RESTRICTED_FOR_PROJECT_ACCOUNT'
 import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
 import { RIGHTS } from '@/auth/RIGHTS'
-import {
-  ROLE_ADMIN,
-  ROLE_DLT_CONNECTOR,
-  ROLE_MODERATOR,
-  ROLE_MODERATOR_AI,
-  ROLE_UNAUTHORIZED,
-  ROLE_USER,
-} from '@/auth/ROLES'
+import { ROLE_DLT_CONNECTOR, ROLE_UNAUTHORIZED, roleOfHolder } from '@/auth/ROLES'
 import { isConfirmationOverdue } from '@/data/EmailConfirmation.logic'
 import { Context } from '@/server/context'
 import { LogError } from '@/server/LogError'
@@ -22,10 +20,15 @@ import { LogError } from '@/server/LogError'
 export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) => {
   context.role = ROLE_UNAUTHORIZED // unauthorized user
 
-  // is rights an inalienable right?
-  if (
-    (rights as RIGHTS[]).reduce((acc, right) => acc && INALIENABLE_RIGHTS.includes(right), true)
-  ) {
+  // are all rights inalienable?
+  let allInalienable = true
+  for (const right of rights) {
+    if (!ROLE_UNAUTHORIZED.hasRight(right as RIGHTS)) {
+      allInalienable = false
+      break
+    }
+  }
+  if (allInalienable) {
     return true
   }
 
@@ -33,48 +36,66 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
     throw new LogError('401 Unauthorized')
   }
 
-  // Decode the token
-  const gradidoID = decode(context.token)
-  if (!gradidoID) {
-    throw new LogError('403.13 - Client certificate revoked')
-  }
-  // Set context gradidoID
-  context.gradidoID = gradidoID
-
-  if (context.gradidoID === 'dlt-connector') {
-    context.role = ROLE_DLT_CONNECTOR
-  } else {
-    // TODO - load from database dynamically & admin - maybe encode this in the token to prevent many database requests
-    // TODO this implementation is bullshit - two database queries cause our user identifiers are not aligned and vary between email, id and pubKey
-    try {
-      const user = await User.findOneOrFail({
-        where: { gradidoID },
-        relations: ['emailContact', 'userRole'],
-      })
-      context.user = user
-      switch (user.userRole?.role) {
-        case RoleNames.ADMIN:
-          context.role = ROLE_ADMIN
-          break
-        case RoleNames.MODERATOR:
-          context.role = ROLE_MODERATOR
-          break
-        case RoleNames.MODERATOR_AI:
-          context.role = ROLE_MODERATOR_AI
-          break
-        default:
-          context.role = ROLE_USER
-      }
-    } catch {
-      // in case the database query fails (user deleted)
-      throw new LogError('401 Unauthorized')
+  // The device's long-lived sign-in ("Angemeldet bleiben", LiteSession.ts) or a session of the
+  // usual kind. A sign-in that ended -- signed out, a new password, a month unused -- is refused
+  // as a session that ran out is: the wallet signs out.
+  const now = new Date()
+  let lite: LiteSession | undefined
+  let successor: string | undefined
+  let subject: JwtPayloadSubject
+  if (isLiteToken(context.token)) {
+    const found = await dbFindLiteSession(liteTokenHash(context.token), liteSessionUsedSince(now))
+    if (!found.success) {
+      throw new LogError('403.13 - Client certificate revoked')
     }
+    lite = found.value
+    subject = lite.gradidoId
+  } else {
+    const tokenResult = verifyOrRenew(context.token, context.renewSession)
+    if (!tokenResult.success) {
+      // expired or not to be trusted, both end the session: the clients end it on 403.13 only
+      // and take 401 for a missing right
+      // TODO: distinct HTTP status codes for each case (#4370)
+      if (
+        tokenResult.error.type === AuthErrorType.TimedOut ||
+        tokenResult.error.type === AuthErrorType.Unauthorized
+      ) {
+        throw new Error('403.13 - Client certificate revoked')
+      } else {
+        throw new LogError(`Unknown Auth Error`, tokenResult.error)
+      }
+    }
+    successor = tokenResult.value.token
+    subject = tokenResult.value.subject
   }
+  context.gradidoID = subject
 
-  // check for correct rights
+  // the member's own role, before the long-lived sign-in narrows it
+  let holderRole = ROLE_DLT_CONNECTOR
+  if (subject !== 'dlt-connector') {
+    // TODO - load from database dynamically & admin - maybe encode this in the token to prevent many database requests
+    // null for an unknown, deleted or foreign member; a failing database is refused the same
+    const fullUser = await usersRepro()
+      .findFullUserByGradidoId(subject)
+      .catch(() => null)
+    if (!fullUser) {
+      throw new Error('401 Unauthorized')
+    }
+    context.user = fullUser
+    // the role row loaded above: its name, and for a moderator their tick (K6)
+    holderRole = roleOfHolder(fullUser.role)
+  }
+  context.role = lite ? liteRole(holderRole) : holderRole
+
+  // check for correct rights. A right the member holds and this sign-in leaves to the password
+  // asks for the password: the wallet confirms it and asks again with a session of the usual kind.
   const missingRights = (rights as RIGHTS[]).filter((right) => !context.role?.hasRight(right))
   if (missingRights.length !== 0) {
-    throw new LogError('401 Unauthorized')
+    throw new Error(
+      lite && missingRights.every((right) => holderRole.hasRight(right))
+        ? PASSWORD_CONFIRMATION_REQUIRED
+        : '401 Unauthorized',
+    )
   }
 
   // EM-013: an account whose address was never confirmed keeps full access for the
@@ -93,7 +114,7 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
       RESTRICTED_WHILE_UNCONFIRMED.includes(right),
     )
     if (refused.length !== 0) {
-      throw new LogError('401 Unauthorized')
+      throw new Error('401 Unauthorized')
     }
   }
 
@@ -107,14 +128,25 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
       RESTRICTED_FOR_PROJECT_ACCOUNT.includes(right),
     )
     if (refused.length !== 0) {
-      throw new LogError('401 Unauthorized')
+      throw new Error('401 Unauthorized')
     }
   }
 
+  // The long-lived sign-in has no successor: it runs on as long as the member uses it. A question
+  // the wallet asked on its own is no use (renew-session: false), or an open tab would keep it.
+  if (lite) {
+    context.liteSession = lite
+    if (context.renewSession !== false && liteSessionNeedsTouch(lite.lastUsedAt, now)) {
+      await dbTouchLiteSession(lite.id, now)
+    }
+    return true
+  }
   // set new header token
-  context.setHeaders.push({
-    key: 'token',
-    value: encode(gradidoID),
-  })
+  if (successor) {
+    context.setHeaders.push({
+      key: 'token',
+      value: successor,
+    })
+  }
   return true
 }

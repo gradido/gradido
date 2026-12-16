@@ -1,9 +1,11 @@
 // AI-GENERATED — not an architecture reference
+
 import { createHmac } from 'node:crypto'
 import axios from 'axios'
 import { getLogger } from 'config-schema/test/testSetup'
 import { MatchingEntrySelect } from 'database'
-import { decode, encode } from '@/auth/JWT'
+import { Uuid } from 'shared'
+import { encode, verifyOrRenew } from '@/auth/JWT'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { LogError } from '@/server/LogError'
@@ -47,8 +49,8 @@ const del = axios.delete as jest.Mock
 const logErrorLogger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.server.LogError`)
 
 const API_KEY = 'gms-test-key'
-const USER_UUID = '3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01'
-const ENTRY_UUID = 'b6f0c1d2-3e4a-4b5c-8d9e-0f1a2b3c4d5e'
+const USER_UUID = Uuid.parse('3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01')
+const ENTRY_UUID = Uuid.parse('b6f0c1d2-3e4a-4b5c-8d9e-0f1a2b3c4d5e')
 // The url is deliberately written without a trailing slash, so every assertion below
 // also proves the client puts one there before appending the route.
 const BASE = 'http://gms.test/api'
@@ -60,6 +62,11 @@ function entry(overrides: Partial<MatchingEntrySelect> = {}): MatchingEntrySelec
     summary: 'Lastenrad zum Ausleihen',
     details: null,
     remote: false,
+    // Carried so that the payload assertions below can see it leave: the "genau" of an entry is
+    // the member's own view (KA-020) and stays on this server -- the GMS finds the same sentence
+    // for anyone who asks. Without the field here, a leak would be `undefined`, which the
+    // serialised comparison drops.
+    exactSentence: true,
     ...overrides,
   } as unknown as MatchingEntrySelect
 }
@@ -106,7 +113,7 @@ describe('GmsClient', () => {
       new GmsMatchingEntrySnapshot(USER_UUID, [entry()]),
       // A member with nothing left. The empty list is the whole point of a snapshot:
       // it tells the GMS to drop what it still holds for them.
-      new GmsMatchingEntrySnapshot('7c4b1a90-1d2e-4f3a-8b5c-6d7e8f9a0b12', []),
+      new GmsMatchingEntrySnapshot(Uuid.parse('7c4b1a90-1d2e-4f3a-8b5c-6d7e8f9a0b12'), []),
     ]
 
     it('puts the snapshots to the snapshot route with the api key', async () => {
@@ -131,10 +138,10 @@ describe('GmsClient', () => {
       // carries but JSON drops would pass an assertion on the object and fail there.
       expect(JSON.parse(JSON.stringify(body))).toEqual([
         {
-          userUuid: USER_UUID,
+          userUuid: USER_UUID.toString(),
           entries: [
             {
-              uuid: ENTRY_UUID,
+              uuid: ENTRY_UUID.toString(),
               matchingType: 'offer',
               summary: 'Lastenrad zum Ausleihen',
               details: null,
@@ -341,8 +348,8 @@ describe('GmsClient', () => {
       const [url, body, config] = put.mock.calls[0]
       expect(url).toBe('http://gms.test/api/community-user/matching-entry')
       expect(config.headers.authorization).toBe(`Bearer ${API_KEY}`)
-      expect(body.userUuid).toBe(USER_UUID)
-      expect(body.uuid).toBe(ENTRY_UUID)
+      expect(body.userUuid).toEqual(USER_UUID.toString())
+      expect(body.uuid).toEqual(ENTRY_UUID.toString())
     })
 
     it('deletes one entry by its uuid in the path', async () => {
@@ -610,7 +617,7 @@ describe('GmsClient', () => {
     it('round-trips the member uuid', () => {
       const token = createGmsHandshakeJWTToken(USER_UUID)
 
-      expect(verifyGmsHandshakeJWTToken(token)).toBe(USER_UUID)
+      expect(verifyGmsHandshakeJWTToken(token)).toEqual(USER_UUID)
     })
 
     it('is a HS512 token for the gms webhook, valid for five minutes', () => {
@@ -621,7 +628,7 @@ describe('GmsClient', () => {
       expect(payload).toMatchObject({
         iss: CONFIG.COMMUNITY_URL,
         aud: `${CONFIG.COMMUNITY_URL}/hook/gms/`,
-        sub: USER_UUID,
+        sub: USER_UUID.toString(),
       })
       expect(payload.exp - payload.iat).toBe(5 * 60)
     })
@@ -644,7 +651,7 @@ describe('GmsClient', () => {
     // Both are signed with JWT_SECRET for the same member: a handshake token travels to the
     // GMS and must not open a session, and a session token must not pass the webhook.
     it('is no session token, and a session token is no handshake token', () => {
-      expect(decode(createGmsHandshakeJWTToken(USER_UUID))).toBeNull()
+      expect(verifyOrRenew(createGmsHandshakeJWTToken(USER_UUID), false).success).toBe(false)
       expect(verifyGmsHandshakeJWTToken(encode(USER_UUID))).toBeNull()
     })
   })

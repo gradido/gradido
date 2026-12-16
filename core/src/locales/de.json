@@ -26,6 +26,16 @@
       "title": "Nachricht zu Deinem Gemeinwohl-Beitrag",
       "toSeeAndAnswerMessage": "Antworten kannst Du direkt bei Deinem Beitrag."
     },
+    "addedSupportTicketMessage": {
+      "answered": "{moderatorAlias} hat auf Deine Anfrage Nr. {supportTicketNumber} geantwortet.",
+      "answeredBySupport": "Der Support hat auf Deine Anfrage Nr. {supportTicketNumber} geantwortet.",
+      "closed": "Die Anfrage ist damit geschlossen. Schreibst Du noch einmal, ist sie wieder offen.",
+      "message": "„{message}“",
+      "readMessage": "Nachricht lesen und beantworten",
+      "subject": "Antwort auf Deine Support-Anfrage",
+      "title": "Antwort auf Deine Support-Anfrage",
+      "toAnswer": "Antworten kannst Du direkt bei Deiner Anfrage."
+    },
     "assistedRegistrationConfirm": {
       "accountCreated": "Gemeinsam mit einem Gradido-Mitglied wurde soeben ein Konto für Dich eingerichtet — mit dieser E-Mail-Adresse.",
       "accountCreatedByThanks": "Beim Annehmen eines Danks wurde soeben ein Konto für Dich eingerichtet — mit dieser E-Mail-Adresse.",
@@ -162,6 +172,17 @@
       "toConversation": "Zum Gespräch",
       "transactionDetails": "Transaktionsdetails",
       "yourGradidoTeam": "Dein Gradido-Team"
+    },
+    "newSupportTicket": {
+      "filed": "{actorAlias} hat eine Anfrage gestellt (Nr. {supportTicketNumber}).",
+      "filedByMember": "Ein Mitglied hat eine Anfrage gestellt (Nr. {supportTicketNumber}).",
+      "group": "Gruppe: {groupName}",
+      "noGroup": "Ohne Gruppe",
+      "reassigned": "{actorAlias} hat die Anfrage Nr. {supportTicketNumber} weitergereicht.",
+      "reassignedBySomebody": "Die Anfrage Nr. {supportTicketNumber} ist weitergereicht worden.",
+      "subject": "Neue Support-Anfrage",
+      "title": "Neue Support-Anfrage",
+      "whereToFind": "Du findest sie im Admin-Bereich unter „Support“."
     },
     "resetPassword": {
       "pleaseClickLink": "Wenn Du es warst, klicke bitte hier.",

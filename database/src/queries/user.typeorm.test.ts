@@ -1,15 +1,12 @@
 // AI-GENERATED — not an architecture reference
-import { Order, PasswordEncryptionType } from 'shared'
+
+import { eq } from 'drizzle-orm'
+import { Order, PasswordEncryptionType, Uuid } from 'shared'
 import { clearLogs, getLogger, printLogs } from '../../../config-schema/test/testSetup.bun'
-import {
-  ALIAS_ORIGIN_CHOSEN,
-  Community as DbCommunity,
-  User as DbUser,
-  UserContact as DbUserContact,
-  UserRole as DbUserRole,
-} from '..'
-import { AppDatabase } from '../AppDatabase'
+import { CommunitiesSelect, User as DbUser, UserContact as DbUserContact } from '..'
+import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { AccountState, RoleNames } from '../enum'
+import { userRolesTable } from '../schemas/drizzle.schema'
 import { createCommunity } from '../seeds/community'
 import { userFactory } from '../seeds/factory/user'
 import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
@@ -46,8 +43,8 @@ afterAll(async () => {
 
 describe('user.typeorm.queries', () => {
   describe('findUserByIdentifier', () => {
-    let homeCom: DbCommunity
-    let communityUuid: string
+    let homeCom: CommunitiesSelect
+    let communityUuid: Uuid
     let communityName: string
     let userBibi: DbUser
 
@@ -55,7 +52,7 @@ describe('user.typeorm.queries', () => {
       await dbDeleteAllRowsExceptMigrations()
 
       homeCom = await createCommunity(false)
-      communityUuid = homeCom.communityUuid!
+      communityUuid = homeCom.communityUuid
       communityName = homeCom.name!
       userBibi = await userFactory(bibiBloxberg)
       await userFactory(peterLustig)
@@ -66,7 +63,7 @@ describe('user.typeorm.queries', () => {
     })
     describe('communityIdentifier is community uuid', () => {
       it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID, communityUuid)
+        const user = await findUserByIdentifier(userBibi.gradidoID.toString(), communityUuid)
         expect(user).toMatchObject(userBibi)
       })
 
@@ -85,9 +82,16 @@ describe('user.typeorm.queries', () => {
       })
     })
 
+    describe('communityIdentifier is community public key', () => {
+      it('userIdentifier is alias', async () => {
+        const user = await findUserByIdentifier(userBibi.alias, homeCom.publicKey)
+        expect(user).toMatchObject(userBibi)
+      })
+    })
+
     describe('communityIdentifier is community name', () => {
       it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID, communityName)
+        const user = await findUserByIdentifier(userBibi.gradidoID.toString(), communityName)
         expect(user).toMatchObject(userBibi)
       })
 
@@ -103,7 +107,7 @@ describe('user.typeorm.queries', () => {
     })
     describe('communityIdentifier is unknown', () => {
       it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID, 'unknown')
+        const user = await findUserByIdentifier(userBibi.gradidoID.toString(), 'unknown')
         expect(user).toBeNull()
       })
       it('userIdentifier is unknown', async () => {
@@ -113,7 +117,7 @@ describe('user.typeorm.queries', () => {
     })
     describe('communityIdentifier is empty', () => {
       it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID)
+        const user = await findUserByIdentifier(userBibi.gradidoID.toString())
         expect(user).toMatchObject(userBibi)
       })
 
@@ -141,8 +145,8 @@ describe('user.typeorm.queries', () => {
   // The point of keeping every name a member ever held: a card printed under the old
   // one still reaches them. This is the path `…/u/alias` takes.
   describe('finding somebody by a name they no longer use', () => {
-    let homeCom: DbCommunity
-    let communityUuid: string
+    let homeCom: CommunitiesSelect
+    let communityUuid: Uuid
     let communityName: string
     let bibi: DbUser
 
@@ -150,10 +154,10 @@ describe('user.typeorm.queries', () => {
       await dbDeleteAllRowsExceptMigrations()
 
       homeCom = await createCommunity(false)
-      communityUuid = homeCom.communityUuid!
+      communityUuid = homeCom.communityUuid
       communityName = homeCom.name!
       bibi = await userFactory({ ...bibiBloxberg, alias: 'newname' })
-      await dbInsertUserAlias({ userId: bibi.id, alias: 'oldname', origin: ALIAS_ORIGIN_CHOSEN })
+      await dbInsertUserAlias({ userId: bibi.id, alias: 'oldname', origin: 'chosen' })
     })
 
     it('finds them by the name they hold now', async () => {
@@ -209,7 +213,7 @@ describe('user.typeorm.queries', () => {
   })
 
   describe('findForeignUserByUuids', () => {
-    const FOREIGN_COMMUNITY = '99999999-9999-9999-9999-999999999999'
+    const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
     let sarah: DbUser
 
     beforeAll(async () => {
@@ -227,18 +231,21 @@ describe('user.typeorm.queries', () => {
       const found = await findForeignUserByUuids(FOREIGN_COMMUNITY, sarah.gradidoID)
       expect(found?.id).toBe(sarah.id)
       expect(
-        await findForeignUserByUuids('00000000-0000-0000-0000-000000000000', sarah.gradidoID),
+        await findForeignUserByUuids(
+          Uuid.parse('00000000-0000-0000-0000-000000000000'),
+          sarah.gradidoID,
+        ),
       ).toBeNull()
     })
 
     it('goes by the gradido id alone when the booking carries no community uuid', async () => {
       const found = await findForeignUserByUuids(null, sarah.gradidoID)
       expect(found?.id).toBe(sarah.id)
-      expect(await findForeignUserByUuids(null, 'nobody')).toBeNull()
+      expect(await findForeignUserByUuids(null, Uuid.v4())).toBeNull()
     })
 
     it('answers a whole set of ids at once, foreign rows only', async () => {
-      const rows = await dbFindForeignUsersByGradidoIds([sarah.gradidoID, 'nobody'])
+      const rows = await dbFindForeignUsersByGradidoIds([sarah.gradidoID, Uuid.v4()])
       expect(rows.map((row) => row.id)).toEqual([sarah.id])
       expect(await dbFindForeignUsersByGradidoIds([])).toEqual([])
     })
@@ -565,7 +572,7 @@ describe('user.typeorm.queries', () => {
       }
       // A member without a role, so the admin list has somebody to leave out.
       await userFactory(peterLustig)
-      await DbUserRole.delete({ role: RoleNames.ADMIN })
+      await drizzleDb().delete(userRolesTable).where(eq(userRolesTable.role, RoleNames.ADMIN))
       await DbUser.createQueryBuilder().update().set({ createdAt: sameMoment }).execute()
       ids = members.map((member) => member.id).sort((a, b) => a - b)
     })

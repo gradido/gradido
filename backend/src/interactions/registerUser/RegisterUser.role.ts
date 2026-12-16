@@ -1,5 +1,4 @@
 import { randomInt } from 'node:crypto'
-import { OptInType } from '@enum/OptInType'
 import { UserContactType } from '@enum/UserContactType'
 import {
   registerAddressTransaction,
@@ -8,8 +7,6 @@ import {
   sendAssistedRegistrationConfirmEmail,
 } from 'core'
 import {
-  ALIAS_ORIGIN_ASSIGNED,
-  ALIAS_ORIGIN_CHOSEN,
   DBDuplicateEntryError,
   DbUser,
   DrizzleTransaction,
@@ -45,10 +42,11 @@ import {
   aliasCandidates,
   aliasSchema,
   findFirstFreeAlias,
+  OptInType,
   PasswordEncryptionType,
   Result,
+  Uuid,
 } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
 import * as v from 'valibot'
 import { CONFIG } from '@/config'
 import { GUARANTOR_LIMIT } from '@/data/GuarantorCode.logic'
@@ -79,7 +77,7 @@ export class RegisterUserRole<
   protected userId: number | null = null
   protected userContactId: number | null = null
   protected emailVerificationCode: bigint | null = null
-  private gradidoIdByPasswordStart: string | null = null
+  private gradidoIdByPasswordStart: Uuid | null = null
   private passwordEncryptionPromise: Promise<bigint> | null = null
 
   public getRoleTitle(): string {
@@ -90,8 +88,8 @@ export class RegisterUserRole<
   // a variant that locks the member's row (guarantorHoldsPlace) needs that lock to be the
   // first statement of the transaction - see dbLockUserRowDrizzle.
   public async prepareUser(): Promise<UserInsert> {
-    const { firstName, lastName, language, publisherId } = this.user
-    const gradidoId = uuidv4()
+    const { firstName, lastName, language } = this.user
+    const gradidoId = Uuid.v4()
     return {
       gradidoId,
       communityUuid: await dbHomeCommunityGetUuid(),
@@ -104,7 +102,6 @@ export class RegisterUserRole<
       lastName,
       passwordEncryptionType: PasswordEncryptionType.NO_PASSWORD,
       language,
-      publisherId,
       // enable humhub from now on for new user
       humhubAllowed: true,
     }
@@ -136,7 +133,7 @@ export class RegisterUserRole<
     // maybe gradido uuid collided? Shouldn't happen nearly never, so let's try one time again
     if (!insertUserResult.success) {
       // Written back: a variant reads the gradido id off `dbUser` after this returns.
-      dbUser.gradidoId = uuidv4()
+      dbUser.gradidoId = Uuid.v4()
       insertUserResult = await dbInsertUser(dbUser, tx)
     }
     if (!insertUserResult.success) {
@@ -205,7 +202,7 @@ export class RegisterUserRole<
       {
         alias: dbUser.alias,
         userId: this.userId,
-        origin: dbUser.alias === this.user.alias ? ALIAS_ORIGIN_CHOSEN : ALIAS_ORIGIN_ASSIGNED,
+        origin: dbUser.alias === this.user.alias ? 'chosen' : 'assigned',
       },
       tx,
     )
@@ -223,7 +220,7 @@ export class RegisterUserRole<
           {
             alias: dbUser.alias,
             userId: this.userId,
-            origin: dbUser.alias === this.user.alias ? ALIAS_ORIGIN_CHOSEN : ALIAS_ORIGIN_ASSIGNED,
+            origin: dbUser.alias === this.user.alias ? 'chosen' : 'assigned',
           },
           tx,
         )
@@ -254,7 +251,7 @@ export class RegisterUserRole<
   // sees before a variant takes its lock (dbLockUserRowDrizzle). Two registrations that pick
   // the same name at once are told apart by `alias_key` when the row is written, and the
   // one refused looks up once more (storeUserAndUserContact).
-  public async getFreeAlias(gradidoId: string): Promise<string> {
+  public async getFreeAlias(gradidoId: Uuid): Promise<string> {
     let aliasCandidatesArray: string[] = []
     if (this.user.alias) {
       aliasCandidatesArray.push(this.user.alias)
@@ -272,7 +269,7 @@ export class RegisterUserRole<
       // Nothing usable from name or address (a script without transliteration, say), or every
       // variant taken: the gradido id, which is unique by itself. 18 characters end on a hex
       // digit; 19 would end on a hyphen, which the schema refuses.
-      return gradidoId.slice(0, 18).toLowerCase()
+      return gradidoId.toString().slice(0, 18)
     }
     return aliasCandidate
   }
@@ -425,7 +422,7 @@ export class RegisterUserRole<
     spaceId: number | null = null,
   ): Promise<void> {
     try {
-      await syncHumhub(null, user, user.gradidoId, spaceId)
+      await syncHumhub(null, user, user.gradidoId.toString(), spaceId)
     } catch (e) {
       logger.error("registerUser: couldn't reach out to humhub, disable for now", e)
     }
@@ -480,7 +477,7 @@ export class RegisterUserRole<
   }
 
   // it take some time, let it run in parallel
-  protected startPasswordEncryption(gradidoId: string, password: string): void {
+  protected startPasswordEncryption(gradidoId: Uuid, password: string): void {
     this.gradidoIdByPasswordStart = gradidoId
     this.passwordEncryptionPromise = encryptPassword(
       { gradidoId, passwordEncryptionType: PasswordEncryptionType.GRADIDO_ID },
@@ -498,7 +495,7 @@ export class RegisterUserRole<
       throw new Error('Password encryption was never started in the first place')
     }
     let passwordHash: bigint = 0n
-    if (this.gradidoIdByPasswordStart !== user.gradidoId) {
+    if (!user.gradidoId.equals(this.gradidoIdByPasswordStart)) {
       passwordHash = await encryptPassword(
         { gradidoId: user.gradidoId, passwordEncryptionType: PasswordEncryptionType.GRADIDO_ID },
         password,

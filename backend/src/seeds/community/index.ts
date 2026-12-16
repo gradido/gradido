@@ -4,9 +4,8 @@ import {
   dbSelectHomeCommunity,
   dbUpdateHomeCommunity,
 } from 'database'
-import { createKeyPair, HomeCommunityInsertInput, MissingHomeCommunityError } from 'shared'
+import { createKeyPair, HomeCommunityInsertInput, MissingHomeCommunityError, Uuid } from 'shared'
 import { Ed25519KeyPair, X25519KeyPair } from 'shared-native'
-import { v4 as uuidv4 } from 'uuid'
 
 import { CONFIG } from '@/config'
 
@@ -55,14 +54,16 @@ export async function writeHomeCommunityEntry(): Promise<CommunitiesSelect> {
  * pair included, which the dht-node writes on insert. For the seed, which writes it with
  * dbInsertHomeCommunity inside its transaction.
  */
-export async function buildHomeCommunity(): Promise<HomeCommunityInsertInput> {
+export async function buildHomeCommunity(): Promise<
+  HomeCommunityInsertInput & { communityUuid: Uuid }
+> {
   const { publicKey, privateKey } = signingKeys()
   const encryptionKeyPair = X25519KeyPair.generate()
   const jwtKeyPair = await createKeyPair()
   return {
     publicKey,
     privateKey,
-    communityUuid: uuidv4(),
+    communityUuid: Uuid.v4(),
     url: HOME_COMMUNITY_URL,
     name: CONFIG.COMMUNITY_NAME,
     description: CONFIG.COMMUNITY_DESCRIPTION,

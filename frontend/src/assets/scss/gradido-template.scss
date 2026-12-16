@@ -384,6 +384,13 @@ input.rounded-input {
   border-radius: $rounded-input-radius;
 }
 
+// The line right under the sign-in fields ("Angemeldet bleiben" | "Passwort vergessen?") starts
+// and ends where the text inside a field does: the column's own room, the field's border and its
+// padding (Bernd, 06.12.2026). `.row >` outweighs Bootstrap's `.row > *`, which comes later.
+.row > .under-rounded-input {
+  padding-inline: calc(var(--bs-gutter-x) * 0.5 + var(--bs-border-width) + #{$input-padding-x});
+}
+
 .fs-7 {
   font-size: 14px !important;
 }

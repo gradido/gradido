@@ -7,16 +7,16 @@
         // The build template, kept in sync by `c-cpp-zig-build`.
         // Add your own dependencies here with `zig fetch --save <url>`.
         .c_cpp_zig_build = .{ .path = ".zig-native" },
-        // master of gradido-blockchain-core, pinned by commit
+        // gradido-blockchain-core v0.22.0, pinned by commit
         .blockchain_core = .{
-            .url = "git+https://github.com/gradido/gradido-blockchain-core.git#aca10e30a978abb51ba0574d2a24d2333c17be2d",
-            .hash = "blockchain_core-0.21.0-r94uppITLQD4kme7NhqBcl1CLQ2oFCY5VP5lMA7RP8TK",
+            .url = "git+https://github.com/gradido/gradido-blockchain-core.git#8d5829861b9b7ad11decd55e556f68d6f3dc7ef0",
+            .hash = "blockchain_core-0.22.0-r94upt8eLQAo98k2tABngvx77Q8k3XSE22Ln3luWXc_y",
         },
         // Must stay the version blockchain_core builds against (the .arnm entry of its own
         // build.zig.zon), or the two would compile against different layouts of the same structs.
         .arnm = .{
-            .url = "https://github.com/gradido/arnm/archive/refs/tags/v0.8.3.tar.gz",
-            .hash = "arnm-0.8.3-ZdhGsPZrJgAWcLD-KoYpN6RqeIjxCpEZWw1KoIdFRrU4",
+            .url = "https://github.com/gradido/arnm/archive/refs/tags/v0.8.4.tar.gz",
+            .hash = "arnm-0.8.4-ZdhGsPaCJgDgNs_VwF6QfeJxczDH-_NRNm_vqlrZgv5b",
         },
         // rust-image-ffi ships prebuilt objects, one archive per target. build.zig picks the
         // one for the target it builds; to move to another release, change the version in every
@@ -62,6 +62,22 @@
             .url = "https://github.com/gradido/rust-image-ffi/releases/download/v0.2.1/rust-image-ffi-0.2.1-aarch64-pc-windows-gnullvm.tar.gz",
             .hash = "N-V-__8AANPKigDcztolgHykiB-7Xb133pXZ5gELS8NF86__",
             .lazy = true,
+        },
+        // GitHub's MySQL client in C, from its release archive; build.zig compiles it into the addon
+        .trilogy = .{
+            .url = "https://github.com/trilogy-libraries/trilogy/archive/refs/tags/v2.13.3.tar.gz",
+            .hash = "N-V-__8AABB-DAAtDe42w_kMxQwYSOnhoiFjfPNNZ1H83Fjw",
+        },
+        // the OpenSSL API Trilogy is written against, linked statically; same pin as gradido2
+        .libressl = .{
+            .url = "git+https://github.com/allyourcodebase/libressl?ref=master#8c63fadf71925d74942a847b9a6b3a28930792a3",
+            .hash = "libressl-4.0.0--kqV4FHUAABdqKrbT3i3K-m1m7s_HyZZMMoBpbHjCiNQ",
+        },
+        // header only, plain release tarball without build.zig: zig only fetches it, build.zig
+        // adds include/ to the search path
+        .magic_enum = .{
+            .url = "https://github.com/Neargye/magic_enum/archive/refs/tags/v0.10.0.tar.gz",
+            .hash = "N-V-__8AAOBpEwBOdcb_Hi9u_-MeFnXaBJQIo077L7vK3et5",
         },
     },
     .paths = .{ "build.zig", "build.zig.zon", "napi" },

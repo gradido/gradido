@@ -1,0 +1,22 @@
+/* AI-GENERATED — not an architecture reference */
+
+.window-buttons {
+  display: flex;
+  flex: 1 1 0%;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.window-buttons :global(.btn-gradido) {
+  padding-right: 2rem !important;
+  padding-left: 2rem !important;
+}
+
+@media (width < 400px) {
+  .window-buttons :global(.btn-gradido) {
+    padding-right: 1rem !important;
+    padding-left: 1rem !important;
+  }
+}

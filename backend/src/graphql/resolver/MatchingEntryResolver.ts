@@ -2,14 +2,15 @@
 import {
   dbDeleteEventMatchingArrival,
   dbDeleteMatchingEntryByUuid,
-  dbSelectEventMatchingArrival,
   dbSelectMatchingEntriesByUserId,
   dbSelectMatchingEntryByUuid,
   dbSetMatchingEntryActive,
+  dbSetMatchingEntryExactSentence,
+  dbSetUndecidedExactSentence,
   dbUpdateMatchingEntry,
   MatchingEntrySelect,
 } from 'database'
-import { parseOrThrowFirstIssue } from 'shared'
+import { parseOrThrowFirstIssue, sameWords, Uuid } from 'shared'
 import { Arg, Authorized, Ctx, Mutation, Query, Resolver } from 'type-graphql'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
 import { RIGHTS } from '@/auth/RIGHTS'
@@ -19,10 +20,11 @@ import { MatchingEntryInput } from '@/graphql/input/MatchingEntryInput'
 import { EventMatchingEntryAccepted } from '@/graphql/model/EventMatchingEntryAccepted'
 import { MatchingEntry } from '@/graphql/model/MatchingEntry'
 import { eventMatchingEntrySchema } from '@/interactions/registerUser'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { createMatchingEntryFor, readBackMatchingEntry } from './util/createMatchingEntryFor'
-import { EVENT_ENTRY_KIND, sameWords } from './util/makeEventMatchingEntry'
+import { EVENT_ENTRY_KIND } from './util/makeEventMatchingEntry'
+import { readEventMatchingArrival } from './util/readEventMatchingArrival'
 import { removeMatchingEntryFromGms, syncMatchingEntryToGms } from './util/syncMatchingEntryToGms'
 
 /**
@@ -33,8 +35,9 @@ import { removeMatchingEntryFromGms, syncMatchingEntryToGms } from './util/syncM
  * as one who reaches for someone else's.
  */
 const findOwnEntry = async (uuid: string, userId: number): Promise<MatchingEntrySelect> => {
-  const result = await dbSelectMatchingEntryByUuid(uuid)
-  if (!result.success) {
+  const entryUuid = Uuid.fromString(uuid)
+  const result = entryUuid ? await dbSelectMatchingEntryByUuid(entryUuid) : null
+  if (!result?.success) {
     throw new LogError('MatchingEntry not found', uuid)
   }
   if (result.value.userId !== userId) {
@@ -59,7 +62,7 @@ export class MatchingEntryResolver {
     @Arg('input', () => MatchingEntryInput) input: MatchingEntryInput,
     @Ctx() context: Context,
   ): Promise<MatchingEntry> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     // Stored, read back, handed to the GMS and to the keying run: the steps of a new entry,
     // shared with the one an event link noted (util/createMatchingEntryFor).
     const entry = await createMatchingEntryFor(user, {
@@ -86,6 +89,11 @@ export class MatchingEntryResolver {
    * ⛔ One call after another per member (`inMemberLine`): the same link opened twice at once --
    * two tabs, a sign-in and a session running beside it -- must not read "not there" twice and
    * make two entries.
+   *
+   * The entry the link makes finds only the members with the same sentence ("genau", KA-020).
+   * One the member had already gets it here where it was never decided -- still silently -- and
+   * keeps it where the member took it off. That is one more statement on the way "there already",
+   * and only for an entry never decided: two in all, the read of the member's entries included.
    */
   @Authorized([RIGHTS.CREATE_MATCHING_ENTRY])
   @Mutation(() => EventMatchingEntryAccepted)
@@ -93,7 +101,7 @@ export class MatchingEntryResolver {
     @Arg('input', () => EventMatchingEntryInput) input: EventMatchingEntryInput,
     @Ctx() context: Context,
   ): Promise<EventMatchingEntryAccepted> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const offered = parseOrThrowFirstIssue(eventMatchingEntrySchema, input)
     return inMemberLine(user.id, async () => {
       const own = await dbSelectMatchingEntriesByUserId(user.id)
@@ -102,41 +110,31 @@ export class MatchingEntryResolver {
           entry.matchingType === EVENT_ENTRY_KIND && sameWords(entry.summary, offered.summary),
       )
       if (there) {
-        return new EventMatchingEntryAccepted(false, there)
+        const decided = there.exactSentence === null && (await dbSetUndecidedExactSentence(there))
+        return new EventMatchingEntryAccepted(
+          false,
+          decided ? { ...there, exactSentence: true } : there,
+        )
       }
       const made = await createMatchingEntryFor(user, {
         matchingType: EVENT_ENTRY_KIND,
         summary: offered.summary,
         details: offered.details ?? null,
         remote: offered.remote,
+        exactSentence: true,
       })
       return new EventMatchingEntryAccepted(true, made)
     })
   }
 
   /**
-   * The sentence of the entry an event link made at this account's confirmation, for as long as
-   * the wallet has not invited the member onto the map for it (Event-Matching, KA-015) -- null
-   * where no invitation is due. The wallet asks after a sign-in: the mail of the registration is
-   * often opened on another device than the link, and only the account knows how its owner came.
-   *
-   * The sentence is read off the entry itself, never kept beside it: where the member has changed
-   * it, the invitation names it as it stands; where the entry is gone, or is not the member's own,
-   * there is nothing to invite them for, and the answer is null.
+   * The invitation onto the map that is due (`readEventMatchingArrival`). The Mithril wallet
+   * reads it with the sign-in (`User.eventMatchingArrival`); the old one asks after a sign-in.
    */
   @Authorized([RIGHTS.LIST_MATCHING_ENTRY])
   @Query(() => String, { nullable: true })
   async eventMatchingArrival(@Ctx() context: Context): Promise<string | null> {
-    const user = getUser(context)
-    const arrival = await dbSelectEventMatchingArrival(user.id)
-    if (!arrival) {
-      return null
-    }
-    const entry = await dbSelectMatchingEntryByUuid(arrival.matchingEntryUuid)
-    if (!entry.success || entry.value.userId !== user.id) {
-      return null
-    }
-    return entry.value.summary
+    return readEventMatchingArrival(getUser(context).id)
   }
 
   /**
@@ -157,7 +155,7 @@ export class MatchingEntryResolver {
     @Arg('input', () => MatchingEntryInput) input: MatchingEntryInput,
     @Ctx() context: Context,
   ): Promise<MatchingEntry> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const stored = await findOwnEntry(uuid, user.id)
     // The stored row goes in, not just the uuid: an edit to the sentence, the channel
     // or the details makes the keying describe something the member no longer wrote,
@@ -172,7 +170,7 @@ export class MatchingEntryResolver {
       throw new LogError('Could not update MatchingEntry', uuid)
     }
 
-    const entry = await readBackMatchingEntry(uuid)
+    const entry = await readBackMatchingEntry(stored.uuid)
     await syncMatchingEntryToGms(user, entry)
     matchingKeyingRun.nudge()
     return new MatchingEntry(entry)
@@ -185,14 +183,14 @@ export class MatchingEntryResolver {
     @Arg('active', () => Boolean) active: boolean,
     @Ctx() context: Context,
   ): Promise<MatchingEntry> {
-    const user = getUser(context)
-    await findOwnEntry(uuid, user.id)
-    const changed = await dbSetMatchingEntryActive(uuid, active)
+    const user = getUserLegacy(context)
+    const stored = await findOwnEntry(uuid, user.id)
+    const changed = await dbSetMatchingEntryActive(stored.uuid, active)
     if (!changed.success) {
       throw new LogError('Could not change MatchingEntry state', uuid)
     }
 
-    const entry = await readBackMatchingEntry(uuid)
+    const entry = await readBackMatchingEntry(stored.uuid)
     // Pausing removes it from the GMS, resuming puts it back - the sync reads the
     // state and does the right thing either way.
     await syncMatchingEntryToGms(user, entry)
@@ -202,6 +200,28 @@ export class MatchingEntryResolver {
     return new MatchingEntry(entry)
   }
 
+  /**
+   * The member's tick at the map (KA-023 point 5): the "genau" on or off, written as true or
+   * false. Three requests, as for a pause: the entry looked up, the field written, read back.
+   *
+   * Nothing goes to the GMS and the keying is not nudged: the tick decides what the member's own
+   * map asks for, not how others find them, and the GMS does not know the field (KA-020).
+   */
+  @Authorized([RIGHTS.UPDATE_MATCHING_ENTRY])
+  @Mutation(() => MatchingEntry)
+  async setMatchingEntryExactSentence(
+    @Arg('uuid', () => String) uuid: string,
+    @Arg('exactSentence', () => Boolean) exactSentence: boolean,
+    @Ctx() context: Context,
+  ): Promise<MatchingEntry> {
+    const stored = await findOwnEntry(uuid, getUser(context).id)
+    const changed = await dbSetMatchingEntryExactSentence(stored.uuid, exactSentence)
+    if (!changed.success) {
+      throw new LogError('Could not change MatchingEntry state', uuid)
+    }
+    return new MatchingEntry(await readBackMatchingEntry(stored.uuid))
+  }
+
   @Authorized([RIGHTS.DELETE_MATCHING_ENTRY])
   @Mutation(() => Boolean)
   async deleteMatchingEntry(
@@ -209,15 +229,15 @@ export class MatchingEntryResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const user = getUser(context)
-    await findOwnEntry(uuid, user.id)
-    const deleted = await dbDeleteMatchingEntryByUuid(uuid)
+    const stored = await findOwnEntry(uuid, user.id)
+    const deleted = await dbDeleteMatchingEntryByUuid(stored.uuid)
     if (!deleted.success) {
       throw new LogError('Could not delete MatchingEntry', uuid)
     }
 
     // The row is gone here; the GMS copy has to follow, and a lost delete would
     // leave it behind for good - so this one is retried.
-    await removeMatchingEntryFromGms(uuid)
+    await removeMatchingEntryFromGms(stored.uuid)
     return true
   }
 }

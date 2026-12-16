@@ -22,7 +22,8 @@ export const getUserCryptographicSalt = (passwordData: PasswordDataInput): strin
       if (!user.gradidoId) {
         throw new Error('Missing gradido uuid for PasswordEncryptionType GRADIDO_ID')
       }
-      return user.gradidoId
+      // the text the column held before migration 0182, lower case: the salt has to stay byte for byte
+      return user.gradidoId.toString()
     default:
       throw new LogError('Unknown password encryption type', user.passwordEncryptionType)
   }

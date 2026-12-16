@@ -1,4 +1,6 @@
 // AI-GENERATED — not an architecture reference
+
+import { fullUser } from '@test/fullUser'
 import { sendChatGroupAddedEmail } from 'core'
 import {
   ChatConversationSelect,
@@ -11,8 +13,9 @@ import {
   dbSelectChatGroupsByMember,
   dbSelectContactsByUserId,
   dbSelectUsersByUuids,
-  getHomeCommunity,
+  getHomeCommunityDrizzle,
 } from 'database'
+import { Uuid } from 'shared'
 import { Context, newRequestBudget } from '@/server/context'
 import { ChatGroupResolver } from './ChatGroupResolver'
 
@@ -32,7 +35,7 @@ jest.mock('database', () => {
   return {
     __esModule: true,
     ...originalModule,
-    getHomeCommunity: jest.fn(),
+    getHomeCommunityDrizzle: jest.fn(),
     dbSelectContactsByUserId: jest.fn(),
     dbSelectUsersByUuids: jest.fn(),
     dbFindUsersWithEmailContactByIds: jest.fn(),
@@ -44,13 +47,13 @@ jest.mock('database', () => {
   }
 })
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const OTHER = '22222222-2222-4222-8222-222222222222'
-const LENA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const MAX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-const NORA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-const STRANGER = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
-const GROUP = '30000000-0000-4000-8000-000000000009'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const OTHER = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const MAX = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+const NORA = Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+const STRANGER = Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd')
+const GROUP = Uuid.parse('30000000-0000-4000-8000-000000000009')
 
 const lena = {
   id: 1,
@@ -67,10 +70,17 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lena,
+  user: fullUser({
+    id: 1,
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: 'lena',
+    firstName: 'Lena',
+    lastName: 'Near',
+  }),
 })
 
-const contact = (gradidoId: string, communityUuid: string | null = HOME): ContactRow => ({
+const contact = (gradidoId: Uuid, communityUuid: Uuid | null = HOME): ContactRow => ({
   linkedUserId: null,
   communityUuid,
   gradidoId,
@@ -87,7 +97,7 @@ const contact = (gradidoId: string, communityUuid: string | null = HOME): Contac
   lastBookingAt: null,
 })
 
-const home = getHomeCommunity as jest.Mock
+const home = getHomeCommunityDrizzle as jest.Mock
 const contacts = dbSelectContactsByUserId as jest.Mock
 const byUuids = dbSelectUsersByUuids as jest.Mock
 const withEmail = dbFindUsersWithEmailContactByIds as jest.Mock
@@ -109,8 +119,15 @@ const group = {
   createdAt: new Date('2026-09-29T08:00:00.000Z'),
 } as ChatConversationSelect
 
-const open = (members: { communityUuid?: string | null; gradidoID: string }[], title = 'Chor') =>
-  new ChatGroupResolver().createChatGroup({ title, members }, lenasRequest())
+// the refs as the wallet sends them: text
+const refsOf = (members: { communityUuid?: Uuid | null; gradidoID: Uuid }[]) =>
+  members.map(({ communityUuid, gradidoID }) => ({
+    gradidoID: gradidoID.toString(),
+    communityUuid: communityUuid ? communityUuid.toString() : communityUuid,
+  }))
+
+const open = (members: { communityUuid?: Uuid | null; gradidoID: Uuid }[], title = 'Chor') =>
+  new ChatGroupResolver().createChatGroup({ title, members: refsOf(members) }, lenasRequest())
 
 /** Waits for what the request does not wait for: the mails. */
 const mailsSent = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -123,11 +140,11 @@ beforeEach(() => {
     count: 3,
   })
   // Every pair asked for has a row, spelled in small letters as the users table spells it.
-  byUuids.mockImplementation(async (pairs: { communityUuid: string; gradidoId: string }[]) =>
+  byUuids.mockImplementation(async (pairs: { communityUuid: Uuid; gradidoId: Uuid }[]) =>
     pairs.map((pair, index) => ({
       id: 10 + index,
-      communityUuid: pair.communityUuid.toLowerCase(),
-      gradidoId: pair.gradidoId.toLowerCase(),
+      communityUuid: pair.communityUuid,
+      gradidoId: pair.gradidoId,
       alias: null,
       deletedAt: null,
     })),
@@ -174,7 +191,7 @@ describe('createChatGroup, the members it takes (E-049)', () => {
       { communityUuid: HOME, gradidoID: NORA },
     ])
     expect(insertGroup).toHaveBeenCalledWith({
-      groupUuid: expect.any(String),
+      groupUuid: expect.any(Uuid),
       title: 'Chor',
       homeCommunityUuid: HOME,
       createdBy: { communityUuid: HOME, gradidoId: LENA },
@@ -189,13 +206,18 @@ describe('createChatGroup, the members it takes (E-049)', () => {
         ],
       ],
     ])
-    expect(created).toMatchObject({ groupUuid: GROUP, role: 'owner', memberCount: 3 })
+    expect(created).toMatchObject({ groupUuid: GROUP.toString(), role: 'owner', memberCount: 3 })
     expect(created.communityName).toBe('Gradido Akademie')
-    expect(created.createdBy?.gradidoID).toBe(LENA)
+    expect(created.createdBy?.gradidoID).toEqual(LENA.toString())
   })
 
   it('files every member as the users table spells the pair', async () => {
-    await open([{ communityUuid: HOME.toUpperCase(), gradidoID: MAX.toUpperCase() }])
+    await open([
+      {
+        communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+        gradidoID: Uuid.parse(MAX.toString().toUpperCase()),
+      },
+    ])
     expect(insertMembers.mock.calls[1][1]).toEqual([{ communityUuid: HOME, gradidoId: MAX }])
   })
 
@@ -207,7 +229,7 @@ describe('createChatGroup, the members it takes (E-049)', () => {
   it('takes a member named twice once, and leaves the founder out of the members', async () => {
     await open([
       { communityUuid: HOME, gradidoID: MAX },
-      { communityUuid: HOME, gradidoID: MAX.toUpperCase() },
+      { communityUuid: HOME, gradidoID: Uuid.parse(MAX.toString().toUpperCase()) },
       { communityUuid: HOME, gradidoID: LENA },
     ])
     expect(insertMembers.mock.calls[1][1]).toEqual([{ communityUuid: HOME, gradidoId: MAX }])
@@ -252,7 +274,7 @@ describe('createChatGroup, the members it takes (E-049)', () => {
 
   describe('refuses, and files nothing', () => {
     const refused = async (
-      members: { communityUuid?: string | null; gradidoID: string }[],
+      members: { communityUuid?: Uuid | null; gradidoID: Uuid }[],
       reason: string,
       title = 'Chor',
     ) => {

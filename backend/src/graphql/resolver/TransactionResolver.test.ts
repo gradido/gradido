@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto'
 import { inspect } from 'node:util'
 import {
   ApolloServerTestClient,
@@ -17,11 +16,14 @@ import {
 } from 'core'
 import {
   AppDatabase,
+  CommunitiesSelect,
   chatConversationMembersTable,
   chatConversationsTable,
   chatMessagesTable,
+  createCommunity,
   Community as DbCommunity,
   Event as DbEvent,
+  dbDeleteForeignCommunity,
   dbUpsertForeignMemberAvatarDates,
   EventType,
   foreignReceive,
@@ -29,9 +31,7 @@ import {
   User,
 } from 'database'
 import { GraphQLError } from 'graphql'
-import { uuidv4Schema } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
-import * as v from 'valibot'
+import { Uuid } from 'shared'
 import { CONFIG } from '@/config'
 // import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -106,35 +106,31 @@ let user: User[]
 let bob: User
 let peter: User
 
-let homeCom: DbCommunity
-let foreignCom: DbCommunity
+let homeCom: CommunitiesSelect
+let foreignCom: CommunitiesSelect
 
 describe('send coins', () => {
   beforeAll(async () => {
-    homeCom = DbCommunity.create()
-    homeCom.communityUuid = uuidv4()
-    homeCom.creationDate = new Date('2000-01-01')
-    homeCom.description = 'homeCom description'
-    homeCom.foreign = false
-    homeCom.name = 'homeCom name'
-    homeCom.privateKey = Buffer.from('homeCom privateKey')
-    homeCom.publicEncryptionKey = randomBytes(32)
-    homeCom.publicKey = Buffer.from('homeCom publicKey')
-    homeCom.url = 'homeCom url'
-    homeCom = await DbCommunity.save(homeCom)
+    homeCom = await createCommunity(false, {
+      communityUuid: Uuid.v4(),
+      creationDate: new Date('2000-01-01'),
+      description: 'homeCom description',
+      name: 'homeCom name',
+      privateKey: Buffer.from('homeCom privateKey'),
+      publicKey: Buffer.from('homeCom publicKey'),
+      url: 'homeCom url',
+    })
 
-    foreignCom = DbCommunity.create()
-    foreignCom.communityUuid = uuidv4()
-    foreignCom.creationDate = new Date('2000-06-06')
-    foreignCom.description = 'foreignCom description'
-    foreignCom.foreign = true
-    foreignCom.name = 'foreignCom name'
-    foreignCom.privateKey = Buffer.from('foreignCom privateKey')
-    foreignCom.publicEncryptionKey = randomBytes(32)
-    foreignCom.publicKey = Buffer.from('foreignCom publicKey')
-    foreignCom.url = 'foreignCom_url'
-    foreignCom.authenticatedAt = new Date('2000-06-12')
-    foreignCom = await DbCommunity.save(foreignCom)
+    foreignCom = await createCommunity(true, {
+      communityUuid: Uuid.v4(),
+      creationDate: new Date('2000-06-06'),
+      description: 'foreignCom description',
+      name: 'foreignCom name',
+      privateKey: Buffer.from('foreignCom privateKey'),
+      publicKey: Buffer.from('foreignCom publicKey'),
+      url: 'foreignCom_url',
+      authenticatedAt: new Date('2000-06-12'),
+    })
 
     peter = await userFactory(testEnv, peterLustig)
     bob = await userFactory(testEnv, bobBaumeister)
@@ -451,11 +447,8 @@ describe('send coins', () => {
         const to = line.indexOf(`"gradidoID":"${recipient.gradidoID}"`)
         expect(from).toBeGreaterThan(-1)
         expect(to).toBeGreaterThan(from)
-        // A recipient is loaded with the row of their community, and that row holds its keys.
-        const { community } = await User.findOneOrFail({
-          where: { id: recipient.id },
-          relations: ['community'],
-        })
+        // the row of the recipient's community holds its keys
+        const community = await DbCommunity.findOneBy({ communityUuid: recipient.communityUuid })
         const privateKey = Buffer.from(community?.privateKey ?? [])
           .subarray(0, 16)
           .toString('hex')
@@ -658,7 +651,8 @@ describe('send coins', () => {
         const bobsRow = async () => {
           const res: any = await query({ query: transactionsQuery })
           return res.data.transactionList.transactions.find(
-            (transaction: any) => transaction.linkedUser?.gradidoID === bob?.gradidoID,
+            (transaction: any) =>
+              String(transaction.linkedUser?.gradidoID) === String(bob?.gradidoID),
           )
         }
 
@@ -716,27 +710,27 @@ describe('send coins', () => {
          * Bibi's own bookings, so peter's list above stays exactly as it was.
          */
         describe('for a member of another community', () => {
-          const ANNA = uuidv4()
-          const OTTO = uuidv4()
-          const NOBODY = uuidv4()
+          const ANNA = Uuid.v4()
+          const OTTO = Uuid.v4()
+          const NOBODY = Uuid.v4()
           // A third community with a member under ANNA's very gradido id: another person.
-          const FARTHER = uuidv4()
+          const FARTHER = Uuid.v4()
           const ANNAS_PICTURE = new Date('2026-09-14T16:58:37.124Z')
           const OTTOS_PICTURE = new Date('2026-09-15T08:01:02.345Z')
           const NAMESAKES_PICTURE = new Date('2026-09-15T09:30:00.678Z')
-          let far: string
+          let far: Uuid
           let bookings: any[]
 
-          const rowWith = (communityUuid: string, gradidoID: string) =>
+          const rowWith = (communityUuid: Uuid, gradidoID: Uuid) =>
             bookings.find(
               (booking) =>
-                booking.linkedUser?.communityUuid === communityUuid &&
-                booking.linkedUser?.gradidoID === gradidoID,
+                booking.linkedUser?.communityUuid === communityUuid.toString() &&
+                booking.linkedUser?.gradidoID === gradidoID.toString(),
             )
 
           beforeAll(async () => {
             const bibi = await userFactory(testEnv, bibiBloxberg)
-            far = foreignCom.communityUuid as string
+            far = foreignCom.communityUuid
             const ottosRow = await User.create({
               foreign: true,
               communityUuid: far,
@@ -822,7 +816,7 @@ describe('send coins', () => {
            */
           it('tells two members with the same gradido id in two communities apart', () => {
             const namesakes = bookings
-              .filter((booking) => booking.linkedUser?.gradidoID === ANNA)
+              .filter((booking) => String(booking.linkedUser?.gradidoID) === String(ANNA))
               .map((booking) => [
                 booking.linkedUser.communityUuid,
                 booking.linkedUser.avatarUpdatedAt,
@@ -838,14 +832,6 @@ describe('send coins', () => {
     describe.skip('X-Com send coins via gradido ID', () => {
       beforeAll(async () => {
         CONFIG.FEDERATION_XCOM_SENDCOINS_ENABLED = true
-        fedForeignCom = DbFederatedCommunity.create()
-        fedForeignCom.apiVersion = '1_0'
-        fedForeignCom.foreign = true
-        fedForeignCom.publicKey = Buffer.from('foreignCom publicKey')
-        fedForeignCom.endPoint = 'http://foreignCom_url/api'
-        fedForeignCom.lastAnnouncedAt = new Date('2000-06-09')
-        fedForeignCom.verifiedAt = new Date('2000-06-10')
-        fedForeignCom = await DbFederatedCommunity.save(fedForeignCom)
 
         jest
           .spyOn(SendCoinsClient.prototype, 'voteForSendCoins')
@@ -1136,7 +1122,7 @@ describe('sendEmail', () => {
         deliveryState: 'delivered',
         lastAttemptAt: null,
       })
-      expect(v.safeParse(uuidv4Schema, message.messageUuid).success).toBe(true)
+      expect(message.messageUuid.isV4()).toBe(true)
     })
 
     it('files the answer, and the next message, in the same conversation', async () => {
@@ -1249,10 +1235,10 @@ describe('sendEmail', () => {
    * hands on what the other server said.
    */
   describe('to a member of another community', () => {
-    const peerUuid = uuidv4()
-    const peerMember = uuidv4()
+    const peerUuid = Uuid.v4()
+    const peerMember = Uuid.v4()
 
-    let peer: DbCommunity
+    let peer: CommunitiesSelect
     let sendSpy: jest.SpyInstance | undefined
     let sent: ChatMessageWireInput[] = []
     // What this server had filed for each message while it was on its way.
@@ -1264,7 +1250,9 @@ describe('sendEmail', () => {
       ) => {
         sent.push(message)
         inFlight.push(
-          (await messages()).find((m) => m.messageUuid === message.messageUuid)?.deliveryState,
+          (await messages()).find(
+            (m) => m.messageUuid.toString() === message.messageUuid.toString(),
+          )?.deliveryState,
         )
         return { data: answer.data ?? null, error: answer.error ?? null }
       }) as any)
@@ -1284,17 +1272,13 @@ describe('sendEmail', () => {
     const filedWithBody = async (body: string) => (await messages()).filter((m) => m.body === body)
 
     beforeAll(async () => {
-      peer = await DbCommunity.create({
-        foreign: true,
+      peer = await createCommunity(true, {
         url: 'http://chat-peer.invalid/api/',
-        publicEncryptionKey: randomBytes(32),
-        publicKey: randomBytes(32),
         communityUuid: peerUuid,
         authenticatedAt: new Date(),
         name: 'Chat peer',
         description: 'the other side of the border',
-        creationDate: new Date(),
-      }).save()
+      })
       await loginAs('bob@baumeister.de')
     })
 
@@ -1309,13 +1293,13 @@ describe('sendEmail', () => {
     })
 
     afterAll(async () => {
-      await DbCommunity.delete({ id: peer.id })
+      await dbDeleteForeignCommunity(peer.id)
     })
 
     it('files its own copy under the uuid the message carries, and marks it delivered', async () => {
       peerAnswers({ data: { mailState: 'mailed' } })
 
-      await expect(sendToPeer(peerMember, 'Across the border')).resolves.toMatchObject({
+      await expect(sendToPeer(peerMember.toString(), 'Across the border')).resolves.toMatchObject({
         data: { sendEmail: true },
         errors: undefined,
       })
@@ -1329,7 +1313,7 @@ describe('sendEmail', () => {
             alias: bobMember.alias,
           },
           recipient: { communityUuid: peerUuid, gradidoId: peerMember },
-          messageUuid: expect.any(String),
+          messageUuid: expect.any(Uuid),
           subject: SUBJECT,
           body: 'Across the border',
           // E-034, A3: the form writes a letter, which the other server mails whatever the quiet.
@@ -1359,11 +1343,11 @@ describe('sendEmail', () => {
     it('marks its own copy failed when the other community refuses it, and throws', async () => {
       peerAnswers({ error: { status: 404, value: 'Recipient user not found' } })
 
-      const result = await sendToPeer(peerMember, 'Refused over there')
+      const result = await sendToPeer(peerMember.toString(), 'Refused over there')
 
       expect(result.errors).toEqual([new GraphQLError('404: Recipient user not found')])
       const [ownCopy] = await filedWithBody('Refused over there')
-      expect(ownCopy.messageUuid).toBe(sent[0].messageUuid)
+      expect(ownCopy.messageUuid).toEqual(sent[0].messageUuid)
       expect(ownCopy.deliveryState).toBe('failed')
       expect(ownCopy.lastAttemptAt).toBeInstanceOf(Date)
       expect(inFlight).toEqual(['pending'])

@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { Paginated } from '@arg/Paginated'
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { Contact } from '@model/Contact'
 import { ContactList } from '@model/ContactList'
 import { MemberRef } from '@model/MemberRef'
@@ -13,17 +13,18 @@ import {
   dbInsertFavorite,
   dbSelectContactsByUserId,
   dbSelectFavoritesByUserId,
-  getHomeCommunity,
+  getHomeCommunityDrizzle,
   UnreadReceivedTransfers,
 } from 'database'
 import { GraphQLResolveInfo } from 'graphql'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { Arg, Args, Authorized, Ctx, Info, Mutation, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { transferPersonKey } from '@/data/ChatTransfers.logic'
 import { isSameCommunity } from '@/data/Community.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { contactChatPreviews } from './util/chatPreviews'
 import { resolveCommunityUuid } from './util/communities'
@@ -41,8 +42,8 @@ const createLogger = () =>
   getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.ContactResolver`)
 
 /** The stored form of a favourite: community uuid and gradido id, as one key. */
-const favoriteKey = (communityUuid: string, gradidoID: string): string =>
-  `${communityUuid}/${gradidoID}`
+const favoriteKey = (communityUuid: Uuid, gradidoID: Uuid): string =>
+  communityUuid.key + gradidoID.key
 
 @Resolver()
 export class ContactResolver {
@@ -83,13 +84,13 @@ export class ContactResolver {
     @Ctx() context: Context,
     @Info() info: GraphQLResolveInfo,
   ): Promise<ContactList> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const logger = createLogger()
     logger.addContext('user', user.id)
 
     // The pair the wallet asks about, before anything else can use it. Only where one was
     // given -- without a `ref` nothing waits and the rounds below are what they were.
-    const counterparty = ref ? await bookingCounterparty(ref) : undefined
+    const counterparty = ref ? await bookingCounterparty(memberRefOf(ref)) : undefined
 
     // The same person as `user.id`, as a conversation member: the chat bundle is asked with
     // the pair, never with users.id -- and so are the lines under the names (E-083).
@@ -106,7 +107,7 @@ export class ContactResolver {
         offset: (currentPage - 1) * pageSize,
         order,
       }),
-      getHomeCommunity(),
+      getHomeCommunityDrizzle(),
       dbSelectFavoritesByUserId(user.id),
     ])
     const favorites = new Set(
@@ -148,7 +149,7 @@ export class ContactResolver {
         // loads no community relation). The contact row shows the community, as the
         // mockup does, in a line of its own -- so the name is set here, and the row keeps
         // it out of the name link (ContactRow.vue).
-        model.communityName = home?.name ?? null
+        model.communityName = home.name
       }
       localUsers.set(row.id, model)
     }
@@ -232,7 +233,7 @@ export class ContactResolver {
         row.lastAt,
         row.bookings,
         favorites.has(favoriteKey(model.communityUuid, model.gradidoID)),
-        isSameCommunity(model.communityUuid, home?.communityUuid),
+        isSameCommunity(model.communityUuid, home.communityUuid),
         row.origin,
         // Their messages and their transfers the member has not seen, as one count: the dot at
         // the person says that something of theirs waits (Chat E-086).
@@ -297,7 +298,7 @@ export class ContactResolver {
   @Authorized([RIGHTS.MANAGE_OWN_CONTACTS])
   @Query(() => [MemberRef])
   async contactRefs(@Ctx() context: Context): Promise<MemberRef[]> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const { contacts } = await dbSelectContactsByUserId(user.id, {
       member: { communityUuid: user.communityUuid, gradidoId: user.gradidoID },
       // Everybody: the view pages in memory, and this asks for no page.
@@ -341,15 +342,16 @@ export class ContactResolver {
     @Arg('ref', () => MemberAvatarRefInput) ref: MemberAvatarRefInput,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    const user = getUser(context)
-    const communityUuid = await resolveCommunityUuid(ref.communityUuid)
-    if (ref.gradidoID === user.gradidoID) {
+    const user = getUserLegacy(context)
+    const member = memberRefOf(ref)
+    const communityUuid = await resolveCommunityUuid(member.communityUuid)
+    if (member.gradidoID.equals(user.gradidoID)) {
       throw new LogError('A member cannot be their own favorite', user.id)
     }
     await dbInsertFavorite({
       userId: user.id,
       favoriteCommunityUuid: communityUuid,
-      favoriteGradidoId: ref.gradidoID,
+      favoriteGradidoId: member.gradidoID,
     })
     return true
   }
@@ -362,8 +364,11 @@ export class ContactResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const user = getUser(context)
-    const communityUuid = await resolveCommunityUuid(ref.communityUuid)
-    const result = await dbDeleteFavorite(user.id, { communityUuid, gradidoId: ref.gradidoID })
+    const member = memberRefOf(ref)
+    const result = await dbDeleteFavorite(user.id, {
+      communityUuid: await resolveCommunityUuid(member.communityUuid),
+      gradidoId: member.gradidoID,
+    })
     return result.success
   }
 }

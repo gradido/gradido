@@ -4,6 +4,7 @@ import {
   defaultLanguageSchema,
   emailSchema,
   firstNameSchema,
+  guarantorCodeSchema,
   lastNameSchema,
   MATCHING_ENTRY_DETAILS_MAX_CHARS,
   MATCHING_ENTRY_SUMMARY_MAX_CHARS,
@@ -11,7 +12,6 @@ import {
   uuidv4Schema,
 } from 'shared'
 import * as v from 'valibot'
-import { guarantorCodeSchema } from '@/data/GuarantorCode.logic'
 
 // The entry an event link offered (Event-Matching): an interest, "I love ‹summary›", with a line
 // or two that explain it and whether it is found from afar. The lengths are those of an
@@ -45,7 +45,6 @@ export const createUserSchema = v.object({
   firstName: firstNameSchema,
   lastName: lastNameSchema,
   language: defaultLanguageSchema,
-  publisherId: v.nullish(v.number()),
   redeemCode: blankAsNull(v.string()),
   // the community of the redeem code, where it is another one: the link is not looked up here
   redeemCodeCommunityUuid: blankAsNull(uuidv4Schema),

@@ -40,6 +40,7 @@
       "oneDonation": "You are a gift for the community. 1000 thanks because you are with us.",
       "oneGratitude": "For each other, for all people, for nature."
     },
+    "textSize": "Text size",
     "toAccount": "To my account",
     "triads": {
       "design": {
@@ -360,6 +361,8 @@
     "reactionMine": "your reaction",
     "reactionTakenBack": "Reaction removed",
     "reactionsLead": "Reactions:",
+    "receiptDelivered": "Delivered",
+    "receiptRead": "Read",
     "remaining": "{n} character left | {n} characters left",
     "reply": "Reply",
     "replyCancel": "Cancel reply",
@@ -495,6 +498,7 @@
       "myContributionNoteList": "You can edit or delete entries that have not yet been confirmed at any time.",
       "pending": "Submitted and waiting for confirmation"
     },
+    "badge": "{n} contribution with a question for you | {n} contributions with a question for you",
     "communityWindow": "Contributions from the last {months} months",
     "creationGroup": {
       "help": "Optional. It works without a group, too. A #word in the text does not set a group — this field does.",
@@ -503,6 +507,7 @@
     },
     "delete": "Really delete this contribution? Afterwards it is visible only to you and the moderators, invisible to the community.",
     "deleted": "The contribution has been deleted. It is now visible only to you and the moderators, invisible to the community.",
+    "dot": "A question about one of your contributions",
     "filter": {
       "all": "(all)",
       "byGroup": "Filter by creation group",
@@ -519,7 +524,6 @@
       "yourContribution": "Your Contributions to the Common Good"
     },
     "isEdited": "edited the contribution",
-    "lastContribution": "Last Contributions",
     "memoIsPublic": "Your description appears in the community list, where it is visible to all members. It shows the contribution's number instead of your name.",
     "noContributions": {
       "allContributions": "No contributions have been submitted yet.",
@@ -567,7 +571,6 @@
   "delete": "Delete",
   "download": "Download",
   "edit": "edit",
-  "em-dash": "—",
   "emailChange": {
     "confirm": {
       "button": "Confirm new address",
@@ -592,7 +595,8 @@
     "resendTooSoon": "The confirmation e-mail has only just gone out. Please wait a few minutes before asking for it again.",
     "resent": "The confirmation mail is on its way again.",
     "strip": "A confirmation e-mail is on its way to you — please click the link in it. Until {deadline}, you can already use your account in full.",
-    "title": "Confirm your e-mail address"
+    "title": "Confirm your e-mail address",
+    "writeSupport": "Is the mail not arriving? Write to the support team."
   },
   "emoji": {
     "choice": "Emoji",
@@ -605,6 +609,7 @@
     "email-already-sent": "We already sent you an email less than 10 minutes ago.",
     "empty-transactionlist": "There was an error with the transmission of the number of your transactions.",
     "no-account": "Unfortunately we could not find an (activated) account to the given data.",
+    "no-storage": "Gradido needs the browser's storage. Please allow cookies and site data for this page and reload it.",
     "no-transactionlist": "Unfortunately, there was an error. No transactions have been sent from the server.",
     "no-user": "No user with these credentials.",
     "session-expired": "The session was closed for security reasons.",
@@ -757,6 +762,7 @@
     "change": "Change",
     "check_now": "Check now",
     "close": "Close",
+    "collapse": "Collapse",
     "community-not-reachable": "This community cannot be reached right now. Please check which community is selected.",
     "current_available": "Currently available",
     "current_balance": "Current Balance",
@@ -845,6 +851,7 @@
         "min": "The job description should be at least {min} characters long.",
         "required": "The job description is required."
       },
+      "email": "The {fieldName} field must be a valid email",
       "gddSendAmount": "The {_field_} field must be a number between {min} and {max} with at most two digits after the decimal point.",
       "hours": {
         "decimal-places": "The hours should contain a maximum of two decimal places.",
@@ -859,11 +866,13 @@
         "typeError": "The recipient must be an email, a username or a Gradido address."
       },
       "is-not": "You cannot send Gradidos to yourself!",
+      "maxLength": "The {fieldName} field must be at most {max} characters",
       "memo": {
         "max": "The message should not be longer than {max} characters.",
         "min": "The message should be at least {min} characters long.",
         "required": "The message is required."
       },
+      "minLength": "The {fieldName} field must be at least {min} characters",
       "requiredField": "The {fieldName} field is required",
       "subject": {
         "max": "The subject should not be longer than {max} characters.",
@@ -956,6 +965,18 @@
   "gradidoid-copied-to-clipboard": "Gradido address copied to clipboard.",
   "gradidoid-not-copied": "Your device does not allow copying. Please select the address and copy it by hand.",
   "h": "h",
+  "homeScreen": {
+    "add": "Scroll down a little to “Add to Home Screen”, tap “+” there, then “Add”.",
+    "after": "Then open Gradido from the new icon and sign in there.",
+    "close": "Close hint",
+    "install": "Install",
+    "installIntro": "Install Gradido on this device. Then it opens from its own icon.",
+    "intro": "Put Gradido on your Home Screen. Then it opens with one tap.",
+    "openInBrowser": "You opened this page from another app, such as Instagram or Telegram. Open it in your browser, such as Chrome, from that app’s menu. There you can install Gradido.",
+    "openInSafari": "You opened this page from another app, such as Instagram or Telegram. Open it in Safari from that app’s menu. There you can put Gradido on your Home Screen.",
+    "share": "Tap the Share icon. If you don’t see it, tap “•••” first.",
+    "title": "Gradido as an app"
+  },
   "info": "Information",
   "keptPicture": {
     "both": "Show both pictures of {name}",
@@ -977,6 +998,14 @@
   "language": "Language",
   "link-load": "Load the last link | Load the last {n} links",
   "link-load-more": "Load more {n} links",
+  "lite": {
+    "confirm": "Confirm",
+    "confirm-text": "The wallet asks for your password for this, even if you stay logged in.",
+    "confirm-title": "Please confirm with your password",
+    "keep-signed-in": "Stay logged in",
+    "not-confirmed": "This is not possible without your password.",
+    "wrong-password": "The password is not correct."
+  },
   "login": "Sign in",
   "matching": {
     "about": {
@@ -1001,6 +1030,7 @@
       "edit": "Edit",
       "emptyText": "Offer something, look for something, or share an interest — and get found.",
       "emptyTitle": "No entries yet.",
+      "exactSentence": "Exact",
       "new": "New entry",
       "noDetails": "(no details)",
       "pause": "Pause",
@@ -1060,6 +1090,7 @@
         "w": "west"
       },
       "empty": "No one here right now. Widen the radius or search another place.",
+      "emptyExact": "No one here has entered exactly this sentence. Widen the radius or search another place.",
       "fromHome": "from your home",
       "heading": "People nearby",
       "kmEtwa": "about {n} km",
@@ -1097,7 +1128,7 @@
         "interesse": "Interests"
       },
       "contactNotOnMap": "This contact is not on the map right now.",
-      "found": "{n} people found",
+      "found": "{n} person found | {n} people found",
       "home": "To my home",
       "km": "km",
       "look": {
@@ -1131,6 +1162,7 @@
       "choose": "Please choose:",
       "completeSentence": "Complete this sentence:",
       "detailsHeading": "Details — so the right people find you:",
+      "exactSentenceHint": "This entry shows you the people with exactly this sentence. If you change the sentence, the entry looks for similar topics again.",
       "remote": "Also available supra-regionally / online",
       "remoteHint": "You then also appear in the supra-regional search.",
       "sentenceStart": "{start} …"
@@ -1164,6 +1196,8 @@
     "query": {
       "all": "All my entries",
       "clear": "Clear the search",
+      "exact": "Exactly this entry",
+      "exactPeople": "{n} person | {n} people",
       "keep": "Keep as an entry",
       "keepAsk": "Be found for “{text}” from now on?",
       "keepNever": "Don't ask again",
@@ -1241,6 +1275,8 @@
     }
   },
   "navigation": {
+    "adminCreations": "{n} open creation | {n} open creations",
+    "adminSupportTickets": "{n} open support request | {n} open support requests",
     "admin_area": "Admin",
     "back-to-account": "Back to account",
     "back-to-settings": "Back to settings",
@@ -1273,8 +1309,15 @@
     "send": "Send Gradido and email",
     "settings": "Settings",
     "show-friends": "Show it to your friends",
+    "support": "Support",
     "thank-you-greeting": "Thank-you greeting",
     "transactions": "Your transactions"
+  },
+  "pagination": {
+    "label": "Pagination",
+    "next": "Go to next page",
+    "page": "Go to page {page}",
+    "previous": "Go to previous page"
   },
   "public-profile": {
     "address": "Gradido address",
@@ -1449,12 +1492,7 @@
       "enabled": "Data exported into the Gradido Community"
     },
     "language": {
-      "de": "Deutsch",
-      "en": "English",
       "error": "Failed to update language settings.",
-      "es": "Español",
-      "fr": "Français",
-      "nl": "Nederlands",
       "success": "Your language has been successfully updated."
     },
     "menu": {
@@ -1609,6 +1647,50 @@
   "status": "Status",
   "submitted": "Submitted",
   "success": "Success",
+  "support": {
+    "answerQuestion": "There is a new message for this request.",
+    "badge": "{n} request with a question for you | {n} requests with a question for you",
+    "changed": "This request has changed in the meantime.",
+    "closed": "The request is closed.",
+    "done": "Done, thanks",
+    "dot": "A question about one of your requests",
+    "failed": "Unfortunately, that did not work. Please try again.",
+    "info": {
+      "information": "Here is what matters for your community and who looks after it. The easiest way to ask your question is under “Write”.",
+      "informationOff": "Here is what matters for your community and who looks after it.",
+      "myRequests": "Here are your requests and the answers to them. If you write again, the request is open again.",
+      "write": {
+        "answer": "You will receive the answer by e-mail. You will also find it here under “My requests”.",
+        "text": "Tell us what you need help with. A person from your community will read your request and reply to you.",
+        "title": "Get help here"
+      }
+    },
+    "legend": {
+      "closed": "closed",
+      "deleted": "deleted",
+      "inProgress": "There is a question from the moderators.",
+      "open": "sent, waiting for an answer"
+    },
+    "messagesReached": "This request already has {max} messages. Please start a new request.",
+    "messagesReachedOff": "This request already has {max} messages. You can reach the support team at {mail}.",
+    "myRequests": "My requests",
+    "noRequests": "You have not made a request yet.",
+    "number": "Request no. {number}",
+    "off": "New requests are switched off in your community at the moment. You can reach the support team at {mail}.",
+    "perDayReached": "You have already made {max} requests in the last 24 hours. Please continue in one of them.",
+    "placeholder": "What can we help you with?",
+    "question": "Your question",
+    "readBy": {
+      "group": "Your request goes to the support team of the group “{group}”. Other members cannot see it.",
+      "none": "Your request goes to your community's support team. Other members cannot see it."
+    },
+    "reassigned": "The support team handed your request on",
+    "reassignedBy": "{name} handed your request on",
+    "reassignedFromTo": "from {from} to {to}",
+    "send": "Send",
+    "sent": "Your request has been sent.",
+    "write": "Write"
+  },
   "thank-you-card": {
     "back-to-calculator": "Back to the calculator",
     "name": "Thank you card",
@@ -1813,8 +1895,7 @@
     "nullTransactions": "You don't have any transactions on your account yet.",
     "onlyWith": "{n} booking with {name} | {n} bookings with {name}",
     "onlyWithSomeone": "Only bookings with one member",
-    "receiverNotFound": "Recipient not found",
-    "show_all": "View all <strong>{count}</strong> transactions."
+    "receiverNotFound": "Recipient not found"
   },
   "transaction-link": {
     "send_you": "wants to send you"
@@ -1822,5 +1903,10 @@
   "via_card": "via Card",
   "via_greeting": "via a greeting",
   "via_link": "via Link",
+  "wait": {
+    "failed": "This could not be loaded just now.",
+    "loading": "Loading …",
+    "retry": "Try again"
+  },
   "welcome": "Welcome to the community"
 }

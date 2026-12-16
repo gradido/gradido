@@ -3,23 +3,21 @@
 type Query {
   listGDTEntries(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): GdtEntryList!
   gdtBalance: Float
-  existPid(pid: Int!): Int!
   balance: Balance!
   chatGroups: [ChatGroup!]!
   chatGroupMembers(groupUuid: String!): [ChatGroupMember!]!
   chatGroupMessages(groupUuid: String!, before: Int, limit: Int = 50): ChatMessagePage!
   chatMessagesWithMember(ref: MemberAvatarRefInput!, before: Int, limit: Int = 50): ChatMessagePage!
-  newChatMessagesSince(afterId: Int, limit: Int = 50, editedCursor: String, reactedCursor: String): ChatUpdate!
+  newChatMessagesSince(afterId: Int, limit: Int = 50, editedCursor: String, reactedCursor: String, readBy: [MemberAvatarRefInput!]): ChatUpdate!
   chatMessageImage(imageUuid: String!): String
   chatVideoRoom(serverId: Int): ChatVideoRoom!
   chatVideoServerChoices: [ChatVideoServerChoice!]!
   chatVideoServers: [ChatVideoServerRow!]!
   communityFigures(since: DateTime!): CommunityFigures!
   communityFigureSeries(since: DateTime!): CommunityFigureSeries!
-  allCommunities(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): [AdminCommunityView!]!
+  allCommunities(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): AdminCommunityListResult!
   reachableCommunities: [Community!]!
   authorizedCommunities: [Community!]!
-  communityByIdentifier(communityIdentifier: String!): Community!
   homeCommunity: Community!
   contactList(ref: MemberAvatarRefInput, search: String, currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): ContactList!
   contactRefs: [MemberRef!]!
@@ -35,7 +33,7 @@ type Query {
   adminListContributionMessages(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC, contributionId: Int!): ContributionMessageListResult!
   contribution(id: Int!): Contribution!
   listContributions(filter: ContributionFilterArgs, pagination: Paginated!): ContributionListResult!
-  countContributionsInProgress: Int!
+  countContributionsInProgress: Int
   listAllContributions(filter: ContributionFilterArgs, pagination: Paginated!): CommunityContributionListResult!
   adminListContributions(paginated: Paginated! = {currentPage: 1, pageSize: 3, order: DESC}, filter: SearchContributionsFilterArgs! = {}): ContributionListResult!
   openCreations: [OpenCreation!]!
@@ -55,6 +53,7 @@ type Query {
   keptPictureFull(ref: MemberAvatarRefInput!): String
   listMatchingEntries: [MatchingEntry!]!
   eventMatchingArrival: String
+  moderationWaiting: ModerationWaiting
   projectBrandings: [ProjectBranding!]!
   projectBranding(id: Int!): ProjectBranding!
   projectBrandingBanner(alias: String!): String
@@ -62,6 +61,12 @@ type Query {
   spaces(limit: Int! = 20, page: Int! = 1): SpaceList!
   showFriends: ShowFriends!
   communityStatistics: CommunityStatistics!
+  adminListSupportTickets(onlyResubmission: Boolean! = false, hideResubmission: Boolean! = false, creationGroup: String! = "", query: String! = "", pageSize: Int!, currentPage: Int!, statuses: [SupportTicketStatus!]!): AdminSupportTicketList!
+  adminListSupportTicketMessages(supportTicketId: Int!): [AdminSupportTicketMessage!]!
+  adminCountOpenSupportTickets: AdminOpenSupportTickets!
+  supportTicketsMenu: SupportTicketsMenu
+  listSupportTickets(pageSize: Int!, currentPage: Int!): SupportTicketList!
+  listSupportTicketMessages(supportTicketId: Int!): [SupportTicketMessage!]!
   thankYouCardPaymentTarget(code: String!): ThankYouCardPaymentTarget!
   thankYouCardSettings: ThankYouCardSettings
   thankYouCards: [ThankYouCard!]!
@@ -69,6 +74,8 @@ type Query {
   suggestedCreationGroup: CreationGroup
   userCreationGroups(userId: Int!): [CreationGroup!]!
   moderatorCreationGroupScope(userId: Int!): [String!]!
+  handledCreationGroups: HandledCreationGroups!
+  handledSupportGroups: HandledCreationGroups!
   userNote(about: UserNoteSubjectInput!): String
   userNotes: [UserNote!]!
   userRemark(userId: Int!): UserRemark
@@ -78,7 +85,6 @@ type Query {
   avatarFull: String
   memberAvatars(refs: [MemberAvatarRefInput!]!): [MemberAvatar!]!
   memberAvatarFull(ref: MemberAvatarRefInput!): String
-  hasElopage: Boolean!
   aliasStatus: AliasStatus!
   authenticateGmsUserSearch: GmsUserAuthenticationResult!
   gmsDashboardUrl: String
@@ -186,16 +192,19 @@ type User {
   aboutMe: String
   avatar: String
   avatarUpdatedAt: DateTime
-  publisherId: Int
   klickTipp: KlickTipp
-  hasElopage: Boolean
   role: String
   visibleCreationGroups: [String!]!
   seesAllCreationGroups: Boolean!
   seesUntagged: Boolean!
+  handlesSupportTickets: Boolean!
   emailContact: UserContact
   userLocation: Location
   findableOnMap: Boolean
+  liteToken: String
+  aliasSettled: Boolean
+  eventMatchingArrival: String
+  firstCreationEligible: Boolean
 }
 
 """
@@ -269,6 +278,7 @@ type ChatMessagePage {
   messages: [ChatMessage!]!
   hasMore: Boolean!
   mutedByMe: Boolean!
+  partnerReadUpTo: Int
 }
 
 type ChatMessage {
@@ -359,6 +369,7 @@ type ChatUpdate {
   reactedCursor: String!
   unreadTransfers: Int!
   latestUnreadTransferId: Int
+  readUpTo: [Int]!
 }
 
 type ChatVideoRoom {
@@ -417,32 +428,24 @@ type CommunityFigureSeriesRow {
   counts: [Int!]!
 }
 
+type AdminCommunityListResult {
+  count: Int!
+  communities: [AdminCommunityView!]!
+}
+
 type AdminCommunityView {
   foreign: Boolean!
   url: String!
   publicKey: String!
   uuid: String
   authenticatedAt: DateTime
+  verifiedAt: DateTime
   name: String
   description: String
   gmsApiKey: String
   location: Location
   hieroTopicId: String
   creationDate: DateTime
-  createdAt: DateTime
-  updatedAt: DateTime
-  federatedCommunities: [FederatedCommunity!]
-}
-
-type FederatedCommunity {
-  id: Int!
-  foreign: Boolean!
-  publicKey: String!
-  apiVersion: String!
-  endPoint: String!
-  lastAnnouncedAt: DateTime
-  verifiedAt: DateTime
-  lastErrorAt: DateTime
   createdAt: DateTime
   updatedAt: DateTime
 }
@@ -699,6 +702,7 @@ input SearchContributionsFilterArgs {
   userId: Int
   query: String = ""
   hideResubmission: Boolean
+  onlyResubmission: Boolean
   creationGroup: String = null
 }
 
@@ -757,7 +761,6 @@ type PendingEmailChange {
 type AdminEmailStatus {
   gdtEmail: String!
   currentConfirmed: Boolean!
-  elopageBuysOnCurrent: Boolean!
   pendingEmail: String
   pendingSince: DateTime
 }
@@ -816,6 +819,12 @@ type MatchingEntry {
   createdAt: DateTime!
   updatedAt: DateTime!
   keyed: Boolean!
+  exactSentence: Boolean!
+}
+
+type ModerationWaiting {
+  creations: Int
+  supportTickets: Int
 }
 
 type ProjectBranding {
@@ -877,6 +886,103 @@ type DynamicStatisticsFields {
   totalGradidoUnbookedDecayed: GradidoUnit!
 }
 
+type AdminSupportTicketList {
+  count: Int!
+  tickets: [AdminSupportTicket!]!
+}
+
+type AdminSupportTicket {
+  id: Int!
+  userId: Int!
+  user: User
+  userEmail: String
+  text: String!
+  status: SupportTicketStatus!
+  creationGroupTag: String
+  creationGroupName: String
+  createdAt: DateTime!
+  closedAt: DateTime
+  closedBy: Int
+  closedByUserName: String
+  resubmissionAt: DateTime
+  lastMessageType: SupportTicketMessageType
+  lastMessageByModerator: Boolean
+}
+
+"""
+The state of a support request: open, a question back to the member, closed, deleted
+"""
+enum SupportTicketStatus {
+  OPEN
+  IN_PROGRESS
+  CLOSED
+  DELETED
+}
+
+"""
+The kind of a message in a support request: dialog, the moderation internal note, or the line a handing on to another group leaves
+"""
+enum SupportTicketMessageType {
+  DIALOG
+  MODERATOR
+  REASSIGNED
+}
+
+type AdminSupportTicketMessage {
+  id: Int!
+  message: String!
+  createdAt: DateTime!
+  type: SupportTicketMessageType!
+  userAlias: String
+  userId: Int!
+  userAvatarColorIndex: Int
+  userGradidoID: String
+  userCommunityUuid: String
+  userAvatarUpdatedAt: DateTime
+  isModerator: Boolean!
+}
+
+type AdminOpenSupportTickets {
+  forModeration: Int!
+  forMember: Int!
+  onResubmission: Int!
+  elsewhere: Int!
+  elsewhereOnResubmission: Int!
+  off: Boolean!
+}
+
+type SupportTicketsMenu {
+  active: Boolean!
+  inProgress: Int!
+  unfinished: Int!
+}
+
+type SupportTicketList {
+  count: Int!
+  tickets: [SupportTicket!]!
+}
+
+type SupportTicket {
+  id: Int!
+  text: String!
+  status: SupportTicketStatus!
+  creationGroupTag: String
+  creationGroupName: String
+  createdAt: DateTime!
+}
+
+type SupportTicketMessage {
+  id: Int!
+  message: String!
+  createdAt: DateTime!
+  type: SupportTicketMessageType!
+  userAlias: String
+  userAvatarColorIndex: Int
+  userGradidoID: String
+  userCommunityUuid: String
+  userAvatarUpdatedAt: DateTime
+}
+
 type ThankYouCardPaymentTarget {
   status: ThankYouCardPaymentStatus!
   cardLabel: String
@@ -909,6 +1015,12 @@ type ThankYouCard {
   label: String!
   blockedAt: DateTime
   createdAt: DateTime!
+}
+
+type HandledCreationGroups {
+  groupIds: [Int!]!
+  untagged: Boolean!
+  off: Boolean!
 }
 
 input UserNoteSubjectInput {
@@ -983,6 +1095,7 @@ type UserAdmin {
   createdAt: DateTime!
   emailConfirmationSend: String
   role: String
+  supportDuty: Boolean
   creationAllowed: Boolean!
   gradidoID: String!
   communityUuid: String!
@@ -1069,17 +1182,28 @@ type Mutation {
   removeKeptPicture(ref: MemberAvatarRefInput!): Boolean!
   unsubscribeNewsletter: Boolean!
   subscribeNewsletter: Boolean!
+  startLiteSession: String!
   createMatchingEntry(input: MatchingEntryInput!): MatchingEntry!
   acceptEventMatchingEntry(input: EventMatchingEntryInput!): EventMatchingEntryAccepted!
   settleEventMatchingArrival: Boolean!
   updateMatchingEntry(input: MatchingEntryInput!, uuid: String!): MatchingEntry!
   setMatchingEntryActive(active: Boolean!, uuid: String!): MatchingEntry!
+  setMatchingEntryExactSentence(exactSentence: Boolean!, uuid: String!): MatchingEntry!
   deleteMatchingEntry(uuid: String!): Boolean!
   declareProjectAccount: Boolean!
   requestCreationRight: Boolean!
   setCreationAllowed(allowed: Boolean!, userId: Int!): Boolean!
   upsertProjectBranding(input: ProjectBrandingInput!): ProjectBranding
   deleteProjectBranding(id: ID!): Boolean!
+  adminCreateSupportTicketMessage(resubmissionAt: String, close: Boolean!, type: SupportTicketMessageType!, message: String!, supportTicketId: Int!): AdminSupportTicketMessage!
+  adminCloseSupportTicket(supportTicketId: Int!): Boolean!
+  adminDeleteSupportTicket(supportTicketId: Int!): Boolean!
+  adminSetSupportTicketsActive(active: Boolean!): Boolean!
+  adminSetSupportDuty(supportDuty: Boolean!, userId: Int!): Boolean!
+  adminReassignSupportTicket(creationGroupTag: String!, supportTicketId: Int!): Boolean!
+  createSupportTicket(creationGroupTag: String, text: String!): SupportTicket!
+  createSupportTicketMessage(message: String!, supportTicketId: Int!): SupportTicketMessage!
+  closeSupportTicket(supportTicketId: Int!): Boolean!
   createThankYouCardPayment(code: String!, amount: GradidoUnit!, memo: String!): ThankYouCardPayment!
   confirmThankYouCardPayment(pin: String!, paymentId: Int!): ThankYouCardPaymentResult!
   setThankYouCardSettings(pin: String!, maxPerPayment: GradidoUnit!, maxPerDay: GradidoUnit!): ThankYouCardSettings!
@@ -1092,14 +1216,15 @@ type Mutation {
   setMyCreationGroups(tags: [String!]!): [CreationGroup!]!
   setUserCreationGroups(tags: [String!]!, userId: Int!): [CreationGroup!]!
   setModeratorCreationGroupScope(scope: [String!]!, userId: Int!): [String!]!
+  setHandledGroups(support: HandledGroupsInput!, creation: HandledGroupsInput!): HandledGroups!
   setUserNote(about: UserNoteSubjectInput!, note: String!): Boolean!
   setUserRemark(userId: Int!, remark: String!): UserRemark
-  login(email: String!, password: String!, publisherId: Int, project: String): User!
-  logout: Boolean!
-  createUser(alias: String, email: String!, firstName: String!, lastName: String!, language: String, publisherId: Int, redeemCode: String, redeemCodeCommunityUuid: String, project: String, referrerAlias: String, guarantorCode: String, password: String, eventMatchingEntry: EventMatchingEntryInput): Boolean!
+  login(email: String!, password: String!, project: String, keepSignedIn: Boolean): User!
+  logout(liteToken: String): Boolean!
+  createUser(alias: String, email: String!, firstName: String!, lastName: String!, language: String, redeemCode: String, redeemCodeCommunityUuid: String, project: String, referrerAlias: String, guarantorCode: String, password: String, eventMatchingEntry: EventMatchingEntryInput): Boolean!
   forgotPassword(email: String!): Boolean!
   setPassword(password: String!, code: String!): Boolean!
-  updateUserInfos(firstName: String, lastName: String, alias: String, language: String, publisherId: Int, password: String, passwordNew: String, hideAmountGDD: Boolean, hideAmountGDT: Boolean, humhubAllowed: Boolean, gmsAllowed: Boolean, avatarVisibleToMembers: Boolean, transfersInChat: Boolean, gmsPublishName: PublishNameType, humhubPublishName: PublishNameType, gmsLocation: Location, gmsPublishLocation: GmsPublishLocationType, aboutMe: String): Boolean!
+  updateUserInfos(firstName: String, lastName: String, alias: String, language: String, password: String, passwordNew: String, hideAmountGDD: Boolean, hideAmountGDT: Boolean, humhubAllowed: Boolean, gmsAllowed: Boolean, avatarVisibleToMembers: Boolean, transfersInChat: Boolean, gmsPublishName: PublishNameType, humhubPublishName: PublishNameType, gmsLocation: Location, gmsPublishLocation: GmsPublishLocationType, aboutMe: String): Boolean!
   setUserAvatar(avatarFull: String!, avatarSmall: String!): Boolean!
   removeUserAvatar: Boolean!
   adoptAlias: Boolean!
@@ -1317,6 +1442,17 @@ type ThankYouCardPaymentResult {
   attemptsLeft: Int
   payerName: String
   amount: GradidoUnit
+}
+
+type HandledGroups {
+  creation: HandledCreationGroups!
+  support: HandledCreationGroups!
+}
+
+input HandledGroupsInput {
+  groupIds: [Int!]!
+  untagged: Boolean!
+  off: Boolean!
 }
 
 """Possible role names"""

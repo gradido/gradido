@@ -1,4 +1,12 @@
-import { UserContactSelect, UserRoleSelect, UserSelect } from '../schemas'
+import * as v from 'valibot'
+import {
+  CommunitiesSelect,
+  UserContactSelect,
+  UserSelect,
+  userContactSelectSchema,
+  userRoleSelectSchema,
+  userSelectSchema,
+} from '../schemas'
 
 /**
  * A `users` row together with the address in force for it -- the shape almost everything
@@ -17,10 +25,24 @@ export type DbUserContact = UserContactSelect & {
   user: UserSelect | null
 }
 
-/** What {@link dbFindUserLoginByEmail} hands back: a {@link DbUser} plus the two things
- * the login answer needs and the row cannot carry -- the member's role and the small
- * rendition of their picture. Both null where there is none. */
-export type DbLoginUser = DbUser & {
-  role: UserRoleSelect | null
+/**
+ * A member's full profile: a {@link DbUser} with their role row, null where they have none.
+ * NativeUserRepository checks what the C++ side builds against it.
+ */
+export const fullUserSchema = v.object({
+  ...userSelectSchema.entries,
+  emailContact: userContactSelectSchema,
+  role: v.nullable(userRoleSelectSchema),
+})
+export type DbFullUser = v.InferOutput<typeof fullUserSchema>
+
+/** What {@link dbFindUserLoginByEmail} hands back: a {@link DbFullUser} plus the small
+ * rendition of the member's picture, which the login answer needs and the row cannot carry.
+ * Null where there is none. */
+export type DbLoginUser = DbFullUser & {
   avatar: Buffer | null
+}
+
+export type DbUserCommunity = UserSelect & {
+  community: CommunitiesSelect
 }

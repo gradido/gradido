@@ -1,7 +1,6 @@
 import { transactionLinksDecayed } from 'core'
 import { TransactionLink as dbTransactionLink, getLastTransaction } from 'database'
 import { Decay, GradidoUnit } from 'shared'
-import { validate, version } from 'uuid'
 
 function isStringBoolean(value: string): boolean {
   const lowerValue = value.toLowerCase()
@@ -9,10 +8,6 @@ function isStringBoolean(value: string): boolean {
     return true
   }
   return false
-}
-
-function isUUID4(value: string): boolean {
-  return validate(value) && version(value) === 4
 }
 
 function isEMail(value: string): boolean {
@@ -51,4 +46,4 @@ async function calculateBalance(
   return { balance, lastTransactionId: lastTransaction.id, decay }
 }
 
-export { calculateBalance, isEMail, isStringBoolean, isUUID4 }
+export { calculateBalance, isEMail, isStringBoolean }

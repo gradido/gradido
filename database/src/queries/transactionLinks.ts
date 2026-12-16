@@ -1,8 +1,8 @@
-import { and, asc, eq, gt, isNull, lte } from 'drizzle-orm'
+import { and, asc, count, eq, gt, isNull, lte, sql } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { Order } from 'shared'
 import { IsNull, LessThanOrEqual, MoreThan } from 'typeorm'
-import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
+import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { DbUser } from '../data'
 import { TransactionLink as DbTransactionLink } from '../entity'
 import {
@@ -298,8 +298,9 @@ export async function transactionLinksPendingFromUserOrderByIdASCDrizzle(
   count: number,
   lastId: number = 0,
   date: Date = new Date(),
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
 ) {
-  return await drizzleDb()
+  return await tx
     .select({
       id: transactionLinksTable.id,
       amount: transactionLinksTable.amount,
@@ -335,6 +336,19 @@ export async function dbInsertTransactionLinks(
   }
   const inserted = await tx.insert(transactionLinksTable).values(transactionLinks).$returningId()
   return inserted.map(({ id }) => id)
+}
+
+export async function dbTransactionLinkNotRedeemedCountFromUser(userId: number): Promise<number> {
+  const rows = await prepared((tx) => {
+    const userId = sql.placeholder('userId')
+    return tx
+      .select({ count: count() })
+      .from(transactionLinksTable)
+      .where(
+        and(eq(transactionLinksTable.userId, userId), isNull(transactionLinksTable.redeemedAt)),
+      )
+  }).execute({ userId })
+  return rows[0]?.count ?? 0
 }
 
 export async function dbTransactionLinkRedeemed(

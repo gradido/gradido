@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import {
   ApolloServerTestClient,
   cleanDB,
@@ -24,7 +25,7 @@ import {
 } from 'database'
 import { GraphQLError } from 'graphql'
 import { gql } from 'graphql-tag'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { userFactory } from '@/seeds/factory/user'
 import {
@@ -82,7 +83,7 @@ let peter: User
 let raeuber: User
 let ottilie: User
 
-type ChatRef = { communityUuid: string | null; gradidoID: string }
+type ChatRef = { communityUuid: Uuid | null; gradidoID: Uuid }
 const ref = (member: User): ChatRef => ({
   communityUuid: member.communityUuid,
   gradidoID: member.gradidoID,
@@ -120,7 +121,7 @@ const opened = async (title: string, members: ChatRef[]) => {
 type ChatPicture = { data: string; width: number; height: number }
 
 const write = (
-  groupUuid: string,
+  groupUuid: Uuid,
   body: string,
   announce: boolean,
   image?: ChatPicture,
@@ -130,7 +131,7 @@ const write = (
     variables: { groupUuid, body, announce, ...(image ? { image } : {}) },
   })
 
-const wrote = async (groupUuid: string, body: string, announce: boolean, image?: ChatPicture) => {
+const wrote = async (groupUuid: Uuid, body: string, announce: boolean, image?: ChatPicture) => {
   const res = await write(groupUuid, body, announce, image)
   expect(res.errors).toBeUndefined()
   return res.data.sendChatGroupMessage
@@ -142,25 +143,31 @@ const groupsOfCaller = async () => {
   return res.data.chatGroups
 }
 
-const membersOf = (groupUuid: string): Promise<any> =>
-  query({ query: chatGroupMembers, variables: { groupUuid } })
+const membersOf = (groupUuid: Uuid | string): Promise<any> =>
+  query({ query: chatGroupMembers, variables: { groupUuid: groupUuid.toString() } })
 
-const pageOf = async (groupUuid: string, page: { before?: number; limit?: number } = {}) => {
-  const res: any = await query({ query: chatGroupMessages, variables: { groupUuid, ...page } })
+const pageOf = async (groupUuid: Uuid, page: { before?: number; limit?: number } = {}) => {
+  const res: any = await query({
+    query: chatGroupMessages,
+    variables: { groupUuid: groupUuid.toString(), ...page },
+  })
   expect(res.errors).toBeUndefined()
   return res.data.chatGroupMessages
 }
 
-const mute = async (groupUuid: string, muted: boolean) => {
-  const res: any = await mutate({ mutation: setChatGroupMuted, variables: { groupUuid, muted } })
+const mute = async (groupUuid: Uuid, muted: boolean) => {
+  const res: any = await mutate({
+    mutation: setChatGroupMuted,
+    variables: { groupUuid: groupUuid.toString(), muted },
+  })
   expect(res.errors).toBeUndefined()
   return res.data.setChatGroupMuted
 }
 
-const markRead = async (groupUuid: string, upToMessageId: number) => {
+const markRead = async (groupUuid: Uuid, upToMessageId: number) => {
   const res: any = await mutate({
     mutation: markChatGroupRead,
-    variables: { groupUuid, upToMessageId },
+    variables: { groupUuid: groupUuid.toString(), upToMessageId },
   })
   expect(res.errors).toBeUndefined()
   return res.data.markChatGroupRead
@@ -225,8 +232,8 @@ describe('ChatGroupResolver without a login', () => {
     })
     expect(await query({ query: chatGroups })).toEqual(unauthorized)
     expect(await open('Chor', [])).toEqual(unauthorized)
-    expect(await write(uuidv4(), 'Hallo', false)).toEqual(unauthorized)
-    expect(await membersOf(uuidv4())).toEqual(unauthorized)
+    expect(await write(Uuid.v4(), 'Hallo', false)).toEqual(unauthorized)
+    expect(await membersOf(Uuid.v4())).toEqual(unauthorized)
   })
 })
 
@@ -297,7 +304,7 @@ describe('opening a group', () => {
     it('a member of another community', async () => {
       await refused(
         'Chor',
-        [{ communityUuid: uuidv4(), gradidoID: bob.gradidoID }],
+        [{ communityUuid: Uuid.v4(), gradidoID: bob.gradidoID }],
         'CHAT_GROUP_NOT_CREATED: OTHER_COMMUNITY',
       )
     })
@@ -309,7 +316,7 @@ describe('opening a group', () => {
     it('more members than a group holds, before a single row is read', async () => {
       const many = Array.from({ length: 100 }, () => ({
         communityUuid: bob.communityUuid,
-        gradidoID: uuidv4(),
+        gradidoID: Uuid.v4(),
       }))
       await refused('Chor', many, 'Argument Validation Error')
     })
@@ -392,7 +399,7 @@ describe('the members of a group', () => {
   it('answers CHAT_GROUP_NOT_FOUND alike to a non-member and for a group there is none of', async () => {
     await loginAs('raeuber@hotzenplotz.de')
     const notMine: any = await membersOf(cafe.groupUuid)
-    const none: any = await membersOf(uuidv4())
+    const none: any = await membersOf(Uuid.v4())
     expect(notMine.errors?.map((error: any) => error.message)).toEqual(['CHAT_GROUP_NOT_FOUND'])
     expect(none.errors?.map((error: any) => error.message)).toEqual(['CHAT_GROUP_NOT_FOUND'])
   })
@@ -429,7 +436,9 @@ describe('writing in a group', () => {
   // wrote it -- nobody named for the writer's own, the writer for everybody else.
   it("shows the latest message under the group's name, with its writer", async () => {
     const lineOf = async () =>
-      (await groupsOfCaller()).find((group: any) => group.groupUuid === cafe.groupUuid).chatPreview
+      (await groupsOfCaller()).find(
+        (group: any) => String(group.groupUuid) === String(cafe.groupUuid),
+      ).chatPreview
     expect(await lineOf()).toEqual({
       mine: true,
       excerpt: 'Samstag um 14 Uhr?',
@@ -543,7 +552,9 @@ describe('reading a group', () => {
       bibi.gradidoID,
       bibi.gradidoID,
     ])
-    expect(page.messages.every((message: any) => message.groupUuid === cafe.groupUuid)).toBe(true)
+    expect(
+      page.messages.every((message: any) => String(message.groupUuid) === String(cafe.groupUuid)),
+    ).toBe(true)
     expect(page.messages.map((message: any) => message.mine)).toEqual([false, false, false, false])
     // ⛔ E-019, E-024: what the writer asked for is theirs to know.
     expect(page.messages.map((message: any) => message.notify)).toEqual([null, null, null, null])
@@ -553,6 +564,12 @@ describe('reading a group', () => {
     expect((await pageOf(cafe.groupUuid)).mutedByMe).toBe(true)
     await loginAs('bob@baumeister.de')
     expect((await pageOf(cafe.groupUuid)).mutedByMe).toBe(false)
+  })
+
+  // Chat E-093 gives the two ticks to a conversation of two only: in a group every pointer stays
+  // its member's own (E-008, invariant 2).
+  it("names nobody's read pointer", async () => {
+    expect((await pageOf(cafe.groupUuid)).partnerReadUpTo).toBeNull()
   })
 
   it('pages backwards from the newest', async () => {
@@ -584,7 +601,9 @@ describe('reading a group', () => {
 
   it("counts none of the writer's own", async () => {
     await loginAs('bob@baumeister.de')
-    const group = (await groupsOfCaller()).find((row: any) => row.groupUuid === cafe.groupUuid)
+    const group = (await groupsOfCaller()).find(
+      (row: any) => String(row.groupUuid) === String(cafe.groupUuid),
+    )
     expect(group.unreadMessages).toBe(3)
   })
 
@@ -642,7 +661,9 @@ describe('the chat beat and the contact list', () => {
     expect(res.errors).toBeUndefined()
     const { messages } = res.data.newChatMessagesSince
     const direct = messages.filter((message: any) => message.groupUuid === null)
-    const inGroup = messages.filter((message: any) => message.groupUuid === cafe.groupUuid)
+    const inGroup = messages.filter(
+      (message: any) => String(message.groupUuid) === String(cafe.groupUuid),
+    )
     expect(direct.map((message: any) => message.body)).toEqual(['Hallo!'])
     expect(direct[0].senderUser).toBeNull()
     expect(inGroup).toHaveLength(4)
@@ -663,17 +684,18 @@ describe('the chat beat and the contact list', () => {
     const res: any = await query({ query: contactList, variables: { pageSize: 25 } })
     expect(res.errors).toBeUndefined()
     const contacts = res.data.contactList.contacts.map((row: any) => row.user.gradidoID)
-    expect(contacts).toContain(bibi.gradidoID)
-    expect(contacts).not.toContain(peter.gradidoID)
+    expect(contacts).toContainEqual(bibi.gradidoID)
+    expect(contacts).not.toContainEqual(peter.gradidoID)
   })
 })
 
 describe('the members of a group change', () => {
-  const roleOf = async (groupUuid: string, member: User) => {
+  const roleOf = async (groupUuid: Uuid, member: User) => {
     const res: any = await membersOf(groupUuid)
     expect(res.errors).toBeUndefined()
-    return res.data.chatGroupMembers.find((row: any) => row.user.gradidoID === member.gradidoID)
-      ?.role
+    return res.data.chatGroupMembers.find(
+      (row: any) => String(row.user.gradidoID) === String(member.gradidoID),
+    )?.role
   }
   const change = async (mutation: any, variables: Record<string, unknown>) =>
     (await mutate({ mutation, variables })) as any
@@ -787,7 +809,7 @@ describe('the members of a group change', () => {
     await loginAs('bibi@bloxberg.de')
     const res = await change(leaveChatGroup, { groupUuid: cafe.groupUuid })
     expect(res.data.leaveChatGroup).toBe(true)
-    expect((await groupsOfCaller()).map((group: any) => group.groupUuid)).not.toContain(
+    expect((await groupsOfCaller()).map((group: any) => group.groupUuid)).not.toContainEqual(
       cafe.groupUuid,
     )
 
@@ -810,17 +832,19 @@ describe('the members of a group change', () => {
     const owner = rows.find((row: any) => row.role === 'OWNER').user
     const moderator = rows.find((row: any) => row.role === 'MODERATOR').user
     const emailOf = (member: any) =>
-      member.gradidoID === bob.gradidoID ? 'bob@baumeister.de' : 'peter@lustig.de'
+      String(member.gradidoID) === String(bob.gradidoID) ? 'bob@baumeister.de' : 'peter@lustig.de'
     await dbUpdateChatConversationMemberRole(
       cafe.conversationId,
-      { communityUuid: owner.communityUuid, gradidoId: owner.gradidoID },
+      { communityUuid: Uuid.parse(owner.communityUuid), gradidoId: Uuid.parse(owner.gradidoID) },
       'member',
     )
     await loginAs(emailOf(moderator))
     const left = await change(leaveChatGroup, { groupUuid: cafe.groupUuid })
     expect(left.data.leaveChatGroup).toBe(true)
     await loginAs(emailOf(owner))
-    const [group] = (await groupsOfCaller()).filter((row: any) => row.groupUuid === cafe.groupUuid)
+    const [group] = (await groupsOfCaller()).filter(
+      (row: any) => String(row.groupUuid) === String(cafe.groupUuid),
+    )
     expect(group).toMatchObject({ role: 'OWNER', memberCount: 1 })
   })
 

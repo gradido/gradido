@@ -1,0 +1,18 @@
+/* AI-GENERATED — not an architecture reference */
+
+.aliasFirstChoice :global(.alias-proposal) {
+  font-size: 1.7rem;
+  font-weight: 600;
+  color: var(--gold, #c58d38);
+  word-break: break-all;
+}
+
+.aliasFirstChoice :global(.alias-address) {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.aliasFirstChoice :global(.alias-first-status) {
+  min-height: 3em;
+}

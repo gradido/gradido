@@ -1,8 +1,20 @@
+import { Paginated } from '@arg/Paginated'
+import { SearchContributionsFilterArgs } from '@arg/SearchContributionsFilterArgs'
+import { ContributionStatus } from '@enum/ContributionStatus'
 import { RoleNames } from '@enum/RoleNames'
-import { Contribution as DbContribution, UserRole as DbUserRole } from 'database'
+import {
+  Contribution as DbContribution,
+  UserRoleSelect as DbUserRole,
+  dbSelectUserRole,
+  dbUpdateUserRoleVisibleCreationGroups,
+} from 'database'
+import { handledCreationGroupsOf } from '@/data/HandledCreationGroups.logic'
+import type { HandledCreationGroups } from '@/data/HandledCreationGroups.schema'
 import { LogError } from '@/server/LogError'
 import {
   buildModeratorScopePredicate,
+  findContributions,
+  HANDLED_FILTER,
   parseModeratorScope,
   UNTAGGED_FILTER,
 } from './findContributions'
@@ -21,7 +33,7 @@ export const isScopedModeratorRole = (role?: string | null): boolean =>
 // as the contribution list, so view and action can never disagree.
 export const assertContributionInModeratorScope = async (
   contributionId: number,
-  role?: DbUserRole | null,
+  role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups'> | null,
 ): Promise<void> => {
   if (!role || !isScopedModeratorRole(role.role)) {
     return
@@ -63,8 +75,10 @@ export interface ModeratorCreationGroups {
   seesUntagged: boolean
 }
 
+// Only these two fields are read, so a row of any query will do: the mail about a support
+// request reads the moderators through Drizzle (supportTicketModeratorsMail.ts).
 export const describeModeratorCreationGroups = (
-  role?: DbUserRole | null,
+  role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups'> | null,
 ): ModeratorCreationGroups => {
   if (!role || !isScopedModeratorRole(role.role)) {
     return { tags: [], seesAllCreationGroups: true, seesUntagged: true }
@@ -85,16 +99,69 @@ export const describeModeratorCreationGroups = (
   return { tags, seesAllCreationGroups: false, seesUntagged: scope.includes(UNTAGGED_FILTER) }
 }
 
+// What handledCreationGroupsOf asks of a role, for both columns.
+const seesAllCreationGroups = (role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups'> | null) =>
+  describeModeratorCreationGroups(role).seesAllCreationGroups
+
+// "Meine Gruppen" of the creations of the role a request loaded: the choice of one who sees every
+// group, else null (handledCreationGroupsOf). The one reading for the creation page, its counts, the
+// number of contributions at "Admin" in the wallet and the choice's own query (MG1, MG3), so that
+// they cannot answer differently.
+export const handledCreationGroupsOfRole = (
+  role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups' | 'handledCreationGroups'> | null,
+): HandledCreationGroups | null =>
+  handledCreationGroupsOf(role?.handledCreationGroups, seesAllCreationGroups(role))
+
+// "Meine Gruppen" of the support (MG2b): the same rule over the support's own column. The one
+// reading for the support's list and count, the number of requests at "Admin" in the wallet and the
+// choice's own query.
+export const handledSupportGroupsOfRole = (
+  role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups' | 'handledSupportGroups'> | null,
+): HandledCreationGroups | null =>
+  handledCreationGroupsOf(role?.handledSupportGroups, seesAllCreationGroups(role))
+
+// The groups a role's contribution lists are held to: a scoped moderator's scope, else null --
+// what adminListContributions hands findContributions.
+export const moderatorScopeOfRole = (
+  role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups'> | null,
+): string[] | null =>
+  role && isScopedModeratorRole(role.role) ? parseModeratorScope(role.visibleCreationGroups) : null
+
+// What is open in "Meine Gruppen" of the role (MG3), waiting for the moderation or for the member,
+// without what waits for a resubmission still to come: the number at "Schöpfung" in the admin's
+// menu and "Heute: n offene Schöpfungen" on its start page, the two lines of `waitingForModeration`
+// and `waitingForMember` of adminOpenCreationCounts together (Bernd's choice, 01.12.2026: the
+// number of the admin's menu, for a question back whose resubmission came due needs the moderation
+// too) -- the filter, the scope and the choice
+// adminListContributions hands findContributions for it, in one place. Not its relations: it joins
+// the member and the address because its empty search word counts as one, and a left join changes
+// no COUNT(DISTINCT id).
+export const countOpenContributions = async (
+  role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups' | 'handledCreationGroups'> | null,
+): Promise<number> => {
+  const filter = Object.assign(new SearchContributionsFilterArgs(), {
+    statusFilter: [ContributionStatus.PENDING, ContributionStatus.IN_PROGRESS],
+    hideResubmission: true,
+    creationGroup: HANDLED_FILTER,
+  })
+  const [, count] = await findContributions(
+    new Paginated(),
+    filter,
+    true,
+    undefined,
+    true,
+    moderatorScopeOfRole(role),
+    handledCreationGroupsOfRole(role),
+  )
+  return count
+}
+
 export const loadModeratorScope = async (userId: number): Promise<string[]> => {
-  const role = await DbUserRole.findOne({ where: { userId } })
+  const role = await dbSelectUserRole(userId)
   return parseModeratorScope(role?.visibleCreationGroups ?? null) ?? []
 }
 
 export const saveModeratorScope = async (userId: number, scope: string[]): Promise<string[]> => {
-  const role = await DbUserRole.findOne({ where: { userId } })
-  if (!role) {
-    throw new LogError('User has no role to scope', userId)
-  }
   const seen = new Set<string>()
   const normalised: string[] = []
   for (const raw of scope) {
@@ -136,7 +203,17 @@ export const saveModeratorScope = async (userId: number, scope: string[]): Promi
     )
     stored = [...new Set(canonicalised)]
   }
-  role.visibleCreationGroups = stored.length > 0 ? JSON.stringify(stored) : null
-  await role.save()
+  const userRole = await dbSelectUserRole(userId)
+  if (userRole) {
+    const result = await dbUpdateUserRoleVisibleCreationGroups(
+      userRole.id,
+      stored.length > 0 ? JSON.stringify(stored) : null,
+    )
+    if (!result.success) {
+      throw new Error(`Error updating user role for user: ${userId}`)
+    }
+  } else {
+    throw new LogError('User has no role to scope', userId)
+  }
   return stored
 }

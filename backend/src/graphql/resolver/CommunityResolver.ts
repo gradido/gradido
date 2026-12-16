@@ -1,83 +1,54 @@
 import { Paginated } from '@arg/Paginated'
 import { EditCommunityInput } from '@input/EditCommunityInput'
-import { AdminCommunityView } from '@model/AdminCommunityView'
+import { AdminCommunityListResult, AdminCommunityView } from '@model/AdminCommunityView'
 import { Community } from '@model/Community'
 import {
-  Community as DbCommunity,
-  dbGetCommunityByUuid,
+  dbFindCommunityByUuid,
+  dbSelectAuthorizedCommunities,
+  dbSelectCommunities,
+  dbSelectReachableCommunities,
   dbUpdateHomeCommunity,
-  getAuthorizedCommunities,
-  getHomeCommunity,
-  getReachableCommunities,
+  getHomeCommunityDrizzle,
 } from 'database'
 import {
+  FEDERATION_AUTHENTICATION_TIMEOUT_MS,
   getChangedFields,
   HomeCommunityUpdateInput,
   isLocationPointsEqual,
+  Uuid,
   updateAllDefinedAndChanged,
 } from 'shared'
-import { Arg, Args, Authorized, Mutation, Query, Resolver } from 'type-graphql'
+import { Args, Authorized, Mutation, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
-import { CONFIG } from '@/config'
 import { LogError } from '@/server/LogError'
-import { getAllCommunities, getCommunityByIdentifier } from './util/communities'
 import { Location2Point } from './util/Location2Point'
 
 @Resolver()
 export class CommunityResolver {
   @Authorized([RIGHTS.COMMUNITY_WITH_API_KEYS])
-  @Query(() => [AdminCommunityView])
-  async allCommunities(@Args() paginated: Paginated): Promise<AdminCommunityView[]> {
-    // communityUUID could be oneTimePassCode (uint32 number)
-    return (await getAllCommunities(paginated)).map((dbCom) => new AdminCommunityView(dbCom))
+  @Query(() => AdminCommunityListResult)
+  async allCommunities(@Args() paginated: Paginated): Promise<AdminCommunityListResult> {
+    const { count, communities } = await dbSelectCommunities(paginated)
+    return { count, communities: communities.map((dbCom) => new AdminCommunityView(dbCom)) }
   }
 
   @Authorized([RIGHTS.COMMUNITIES])
   @Query(() => [Community])
   async reachableCommunities(): Promise<Community[]> {
-    const dbCommunities: DbCommunity[] = await getReachableCommunities(
-      CONFIG.FEDERATION_VALIDATE_COMMUNITY_TIMER * 2,
-      {
-        // order by
-        foreign: 'ASC', // home community first
-        name: 'ASC', // sort foreign communities by name
-      },
-    )
-    return dbCommunities.map((dbCom: DbCommunity) => new Community(dbCom))
+    const dbCommunities = await dbSelectReachableCommunities(FEDERATION_AUTHENTICATION_TIMEOUT_MS)
+    return dbCommunities.map((dbCom) => new Community(dbCom))
   }
 
   @Authorized([RIGHTS.COMMUNITIES])
   @Query(() => [Community])
   async authorizedCommunities(): Promise<Community[]> {
-    const dbCommunities: DbCommunity[] = await getAuthorizedCommunities({
-      // order by
-      foreign: 'ASC', // home community first
-      name: 'ASC',
-    })
-    return dbCommunities.map((dbCom: DbCommunity) => new Community(dbCom))
-  }
-
-  @Authorized([RIGHTS.COMMUNITIES])
-  @Query(() => Community)
-  async communityByIdentifier(
-    @Arg('communityIdentifier') communityIdentifier: string,
-  ): Promise<Community> {
-    // communityUUID could be oneTimePassCode (uint32 number)
-    const community = await getCommunityByIdentifier(communityIdentifier)
-    if (!community) {
-      throw new LogError('community not found', communityIdentifier)
-    }
-    return new Community(community)
+    return (await dbSelectAuthorizedCommunities()).map((dbCom) => new Community(dbCom))
   }
 
   @Authorized([RIGHTS.COMMUNITIES])
   @Query(() => Community)
   async homeCommunity(): Promise<Community> {
-    const community = await getHomeCommunity()
-    if (!community) {
-      throw new LogError('no home community exist')
-    }
-    return new Community(community)
+    return new Community(await getHomeCommunityDrizzle())
   }
 
   @Authorized([RIGHTS.COMMUNITY_UPDATE])
@@ -85,7 +56,7 @@ export class CommunityResolver {
   async updateHomeCommunity(
     @Args() { uuid, gmsApiKey, location, hieroTopicId }: EditCommunityInput,
   ): Promise<AdminCommunityView> {
-    const homeCom = await dbGetCommunityByUuid(uuid)
+    const homeCom = await dbFindCommunityByUuid(Uuid.parse(uuid))
     if (!homeCom) {
       throw new LogError('HomeCommunity with uuid not found: ', uuid)
     }

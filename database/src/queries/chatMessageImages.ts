@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { and, asc, eq, inArray, isNull } from 'drizzle-orm'
-import { Result, VoidResult } from 'shared'
+import { Result, Uuid, VoidResult } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import {
   DBDuplicateEntryError,
@@ -21,8 +21,8 @@ import { ChatMemberRef } from './chatConversationMembers'
  * The bubble takes its room from `width` and `height` before the picture has come.
  */
 export interface ChatMessageImageInfo {
-  imageUuid: string
-  messageUuid: string
+  imageUuid: Uuid
+  messageUuid: Uuid
   position: number
   width: number
   height: number
@@ -71,7 +71,7 @@ export async function dbInsertChatMessageImage(
  * Removes the pictures of a message and says how many there were -- for a message that could
  * not be filed after its pictures were. None is an answer, not a failure.
  */
-export async function dbDeleteChatMessageImagesByMessageUuid(messageUuid: string): Promise<number> {
+export async function dbDeleteChatMessageImagesByMessageUuid(messageUuid: Uuid): Promise<number> {
   const result = await drizzleDb()
     .delete(chatMessageImagesTable)
     .where(eq(chatMessageImagesTable.messageUuid, messageUuid))
@@ -90,7 +90,7 @@ export async function dbDeleteChatMessageImagesByMessageUuid(messageUuid: string
  * The uuids are compared the way the column compares them, without regard to case.
  */
 export async function dbSelectChatMessageImageInfos(
-  messageUuids: string[],
+  messageUuids: Uuid[],
 ): Promise<ChatMessageImageInfo[]> {
   if (messageUuids.length === 0) {
     return []
@@ -119,7 +119,7 @@ export async function dbSelectChatMessageImageInfos(
  * chatMessageImage).
  */
 export async function dbSelectChatMessageImageForMember(
-  imageUuid: string,
+  imageUuid: Uuid,
   member: ChatMemberRef,
 ): Promise<Result<Buffer, DBNotFoundError>> {
   const rows = await drizzleDb()

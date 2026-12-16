@@ -4,6 +4,7 @@ import {
   signKeyPairDeriveUuid,
   signKeyPairGenerateFromSeed,
 } from 'shared-native'
+import { Uuid } from '../data/Uuid'
 
 import { hashGeneric } from './hash'
 
@@ -34,7 +35,7 @@ import { hashGeneric } from './hash'
  *
  *   class AccountKeyPair {
  *     +constructor(keyData: Uint8Array)
- *     +static fromSeedAndUserUuidAndAccountNumber(communityRootSeed: string, userUuid: string, accountNumber: number): AccountKeyPair
+ *     +static fromSeedAndUserUuidAndAccountNumber(communityRootSeed: string, userUuid: Uuid, accountNumber: number): AccountKeyPair
  *   }
  *
  *   SignKeyPair <|-- CommunityKeyPair : extends
@@ -113,13 +114,12 @@ export class AccountKeyPair extends SignKeyPair {
   // from community root seed and account number
   static fromSeedAndUserUuidAndAccountNumber(
     communityRootSeed: string,
-    userUuid: string,
+    userUuid: Uuid,
     accountNumber = 1,
   ): AccountKeyPair {
     const communityRootSeedRaw = new Uint8Array(Buffer.from(communityRootSeed, 'hex'))
-    const userUuidRaw = new Uint8Array(Buffer.from(userUuid.replace(/-/g, ''), 'hex'))
     return new AccountKeyPair(
-      signKeyPairDeriveAccountFromCommunity(communityRootSeedRaw, userUuidRaw, accountNumber),
+      signKeyPairDeriveAccountFromCommunity(communityRootSeedRaw, userUuid.bytes, accountNumber),
     )
   }
 

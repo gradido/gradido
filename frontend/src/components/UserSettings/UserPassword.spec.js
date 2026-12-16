@@ -1,12 +1,14 @@
 import { readFileSync } from 'node:fs'
+import { keepSignedIn } from '@test/keptSignedIn'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
-import UserPassword from './UserPassword.vue'
+import { UserPassword } from './UserPassword'
 import { nextTick } from 'vue'
 import { createI18n } from 'vue-i18n'
 import { walletStore } from '@test/walletStore'
+import { useWalletStore } from '@/store/useWalletStore'
 import { BButton, BCard, BCol, BForm, BRow } from 'bootstrap-vue-next'
 import { useForm } from 'vee-validate'
 
@@ -126,9 +128,10 @@ describe('UserPassword', () => {
           BForm,
         },
         plugins: [i18n, store],
+        // The two icons are imported (`~icons/…`) and carry the icon's own name.
         stubs: {
-          IBiPencil: true,
-          IBiXCircle: true,
+          BiPencil: true,
+          BiXCircle: true,
         },
       },
     })
@@ -172,7 +175,7 @@ describe('UserPassword', () => {
   })
 
   it('has a change password button with a pencil icon', () => {
-    expect(wrapper.find('.change-password-form-opener i-bi-pencil-stub').exists()).toBe(true)
+    expect(wrapper.find('.change-password-form-opener bi-pencil-stub').exists()).toBe(true)
   })
 
   describe('change password form', () => {
@@ -185,7 +188,7 @@ describe('UserPassword', () => {
     })
 
     it('has a cancel button', () => {
-      expect(wrapper.find('.change-password-form-opener i-bi-x-circle-stub').exists()).toBe(true)
+      expect(wrapper.find('.change-password-form-opener bi-x-circle-stub').exists()).toBe(true)
     })
 
     it('closes the form when cancel button is clicked', async () => {
@@ -253,6 +256,75 @@ describe('UserPassword', () => {
 
         expect(toastErrorMock).toHaveBeenCalledWith('Update failed')
       })
+
+      // A new password ends every long-lived sign-in of the member at the server, this
+      // device's as well: "Angemeldet bleiben" holds on where it was ticked
+      describe('on a device that keeps the member signed in', () => {
+        const ANNA = '0b2f6e11-2c3d-4e5f-8a9b-0c1d2e3f4a5b'
+        const keptLite = () => JSON.parse(window.localStorage.getItem('gradido-lite-token'))
+        const change = async () => {
+          setFieldValue('password', 'oldPassword')
+          setFieldValue('newPassword', 'NewPassword123!')
+          setFieldValue('newPasswordRepeat', 'NewPassword123!')
+          await wrapper.find('form').trigger('submit')
+          await flushPromises()
+        }
+
+        beforeEach(() => {
+          useWalletStore(store).gradidoID = ANNA
+          mutateMock
+            .mockResolvedValueOnce({ data: { updateUserInfos: true } })
+            .mockResolvedValueOnce({ data: { startLiteSession: 'lite_new' } })
+        })
+        afterEach(() => window.localStorage.clear())
+
+        it('keeps them signed in anew', async () => {
+          keepSignedIn(ANNA, 'lite_old')
+          await change()
+          expect(mutateMock).toHaveBeenCalledTimes(2)
+          expect(keptLite()).toEqual({ token: 'lite_new', member: ANNA })
+        })
+
+        it('starts none where the device kept nobody signed in', async () => {
+          await change()
+          expect(mutateMock).toHaveBeenCalledTimes(1)
+          expect(keptLite()).toBeNull()
+        })
+
+        // signed out while the server answered, and somebody else signed in on this device:
+        // the answer was asked for with the first member's session, and stays theirs
+        it('keeps nothing for the member who signed in meanwhile, and takes nothing from them', async () => {
+          const BEN = '1c3a7f22-3d4e-4f60-9bac-1d2e3f4a5b6c'
+          keepSignedIn(ANNA, 'lite_old')
+          mutateMock.mockReset()
+          mutateMock
+            .mockResolvedValueOnce({ data: { updateUserInfos: true } })
+            .mockImplementationOnce(async () => {
+              useWalletStore(store).gradidoID = BEN
+              keepSignedIn(BEN, 'lite_ben')
+              return { data: { startLiteSession: 'lite_anna_new' } }
+            })
+          await change()
+          expect(mutateMock).toHaveBeenCalledTimes(2)
+          expect(keptLite()).toEqual({ token: 'lite_ben', member: BEN })
+        })
+
+        // signed out while the server answered, and signed in again without the box: the member
+        // declined the long-lived sign-in, and the late answer does not bring it back
+        it('keeps nothing where the member signed in again without "Angemeldet bleiben"', async () => {
+          keepSignedIn(ANNA, 'lite_old')
+          mutateMock.mockReset()
+          mutateMock
+            .mockResolvedValueOnce({ data: { updateUserInfos: true } })
+            .mockImplementationOnce(async () => {
+              window.localStorage.removeItem('gradido-lite-token')
+              return { data: { startLiteSession: 'lite_anna_new' } }
+            })
+          await change()
+          expect(mutateMock).toHaveBeenCalledTimes(2)
+          expect(keptLite()).toBeNull()
+        })
+      })
     })
   })
 
@@ -263,11 +335,12 @@ describe('UserPassword', () => {
    */
   it('leaves the opener its padding on the left', () => {
     const source = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), 'UserPassword.vue'),
+      join(dirname(fileURLToPath(import.meta.url)), 'UserPassword.module.scss'),
       'utf8',
     )
-    const style = source.slice(source.indexOf('<style')).replace(/\/\*[\s\S]*?\*\//g, '')
-    const opener = style.match(/\.change-password-form-opener\s*\{([\s\S]*?)\n\}/)?.[1] ?? ''
+    const style = source.replace(/\/\*[\s\S]*?\*\//g, '')
+    // The rule stands under the root's class now: `.change-pwd :global(.…-opener) {`.
+    const opener = style.match(/\.change-password-form-opener\)\s*\{([\s\S]*?)\n\}/)?.[1] ?? ''
 
     expect(opener).toMatch(/display:\s*flex/)
     expect(opener).not.toMatch(/padding/)

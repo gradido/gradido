@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq, inArray, or, sql } from 'drizzle-orm'
+import { Uuid } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import {
   ForeignMemberAvatarDateInsert,
@@ -8,16 +9,16 @@ import {
 
 /** A member of another community, as a booking and the wallet name them: the uuid pair. */
 export interface ForeignMemberRef {
-  communityUuid: string
-  gradidoId: string
+  communityUuid: Uuid
+  gradidoId: Uuid
 }
 
 /**
  * The key {@link dbSelectForeignMemberAvatarDates} files each date under. Exported so the
- * reader builds the same string the map was filled with, instead of a second copy of it.
+ * reader builds the same key the map was filled with, instead of a second copy of it.
  */
 export const foreignMemberAvatarDateKey = ({ communityUuid, gradidoId }: ForeignMemberRef) =>
-  `${communityUuid}/${gradidoId}`
+  communityUuid.key + gradidoId.key
 
 /**
  * The picture dates of these members of other communities, as the refresh last stored them
@@ -39,11 +40,11 @@ export async function dbSelectForeignMemberAvatarDates(
   if (refs.length === 0) {
     return new Map()
   }
-  const byCommunity = new Map<string, Set<string>>()
+  const byCommunity = new Map<string, { communityUuid: Uuid; ids: Map<string, Uuid> }>()
   for (const { communityUuid, gradidoId } of refs) {
-    const ids = byCommunity.get(communityUuid) ?? new Set<string>()
-    ids.add(gradidoId)
-    byCommunity.set(communityUuid, ids)
+    const group = byCommunity.get(communityUuid.key) ?? { communityUuid, ids: new Map() }
+    group.ids.set(gradidoId.key, gradidoId)
+    byCommunity.set(communityUuid.key, group)
   }
 
   const rows = await drizzleDb()
@@ -55,10 +56,10 @@ export async function dbSelectForeignMemberAvatarDates(
     .from(foreignMemberAvatarDatesTable)
     .where(
       or(
-        ...[...byCommunity].map(([communityUuid, ids]) =>
+        ...[...byCommunity.values()].map(({ communityUuid, ids }) =>
           and(
             eq(foreignMemberAvatarDatesTable.communityUuid, communityUuid),
-            inArray(foreignMemberAvatarDatesTable.gradidoId, [...ids]),
+            inArray(foreignMemberAvatarDatesTable.gradidoId, [...ids.values()]),
           ),
         ),
       ),

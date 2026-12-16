@@ -55,6 +55,8 @@ export const configSchema = v.object({
     v.pipe(
       v.string('The url of the community'),
       v.url('When set, need to be a valid http/https url'),
+      // the JWT AuthContext of BackendClient keeps it with a trailing slash
+      v.maxBytes(255, 'Url longer than 255 bytes'),
     ),
     'http://localhost',
   ),

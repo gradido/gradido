@@ -68,8 +68,6 @@ export const verifyLogin = gql`
       humhubAllowed
       gmsPublishLocation
       userLocation
-      hasElopage
-      publisherId
       role
       hideAmountGDD
       hideAmountGDT
@@ -114,7 +112,9 @@ export const listMatchingEntries = gql`
       remote
       active
       createdAt
+      updatedAt
       keyed
+      exactSentence
     }
   }
 `
@@ -213,7 +213,6 @@ export const queryTransactionLink = gql`
         senderUser {
           gradidoID
           alias
-          publisherId
         }
         greeting {
           motif
@@ -308,7 +307,7 @@ export const thankYouGreetingPicture = gql`
 `
 
 // Both renditions of the photo of a greeting of the member's own, as base64: what a duplicate of
-// that greeting carries along (pages/ThankYouGreeting.vue, ZE-030). `large` hands the member who
+// that greeting carries along (pages/ThankYouGreeting.tsx, ZE-030). `large` hands the member who
 // made the link its large rendition -- or the small one, where no large one is filed -- while the
 // link is neither accepted nor deleted; the server takes one such call a request.
 // ⛔ Asked `no-cache`, once, by the page that takes the photo over, and kept in that page's memory
@@ -368,29 +367,6 @@ export const searchAdminUsers = gql`
         visibleCreationGroups
         seesAllCreationGroups
         seesUntagged
-      }
-    }
-  }
-`
-
-export const listContributionMessages = gql`
-  query ($contributionId: Int!, $pageSize: Int = 25, $currentPage: Int = 1, $order: Order = ASC) {
-    listContributionMessages(
-      contributionId: $contributionId
-      pageSize: $pageSize
-      currentPage: $currentPage
-      order: $order
-    ) {
-      count
-      messages {
-        id
-        message
-        createdAt
-        updatedAt
-        type
-        userAlias
-        userAvatarColorIndex
-        userId
       }
     }
   }
