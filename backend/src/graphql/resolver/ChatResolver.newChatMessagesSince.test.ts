@@ -3,7 +3,7 @@
 import {
   ChatMessageReactionSelect,
   ChatMessageSelect,
-  User as DbUser,
+  DbFullUser,
   dbSelectChatMessageImageInfos,
   dbSelectChatMessageReactions,
   dbSelectChatMessagesEditedAfter,
@@ -91,7 +91,7 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: { communityUuid: HOME, gradidoID: LENA } as unknown as DbUser,
+  user: { communityUuid: HOME, gradidoId: LENA, emailContact: {} } as unknown as DbFullUser,
 })
 
 /** A message Max wrote to Lena, filed under this id. */
@@ -595,7 +595,13 @@ describe('newChatMessagesSince, the transfers not seen', () => {
   /** Lena's request with her users id and her switch "Überweisungen im Chat". */
   const lenaWith = (transfersInChat: boolean): Context => ({
     ...lenasRequest(),
-    user: { id: 17, communityUuid: HOME, gradidoID: LENA, transfersInChat } as unknown as DbUser,
+    user: {
+      id: 17,
+      communityUuid: HOME,
+      gradidoId: LENA,
+      transfersInChat,
+      emailContact: {},
+    } as unknown as DbFullUser,
   })
   const askAs = (context: Context) =>
     new ChatResolver().newChatMessagesSince(
@@ -676,7 +682,7 @@ describe('newChatMessagesSince, how far the members named have read', () => {
     token: null,
     setHeaders: [],
     requestBudget: newRequestBudget(),
-    user: { communityUuid: HERE, gradidoID: RITA } as unknown as DbUser,
+    user: { communityUuid: HERE, gradidoId: RITA, emailContact: {} } as unknown as DbFullUser,
   })
   const askAbout = (readBy: { communityUuid?: Uuid | null; gradidoID: Uuid }[] | null) =>
     new ChatResolver().newChatMessagesSince(

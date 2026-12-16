@@ -4,6 +4,7 @@ import { getLogger } from 'config-schema/test/testSetup'
 import {
   ChatConversationMemberSelect,
   ChatMessageSelect,
+  DbFullUser,
   User as DbUser,
   dbFindUsersByIds,
   dbSelectChatConversationMembers,
@@ -79,7 +80,7 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lenaUser,
+  user: { ...lenaUser, gradidoId: lenaUser.gradidoID, emailContact: {} } as unknown as DbFullUser,
 })
 
 /** A message Lena wrote to Max. */

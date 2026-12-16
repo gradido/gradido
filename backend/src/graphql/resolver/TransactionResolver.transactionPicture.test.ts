@@ -8,6 +8,7 @@ import {
   countOpenPendingTransactions,
   DBInsertFailed,
   DBNotFoundError,
+  DbFullUser,
   User as DbUser,
   dbDeleteTransactionPictureWithoutBooking,
   dbInsertEvent,
@@ -135,7 +136,7 @@ const requestOf = (user: DbUser | undefined = emma): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user,
+  user: user && ({ ...user, gradidoId: user.gradidoID } as unknown as DbFullUser),
 })
 
 // A JPEG with something recognisable inside: what a log or an answer says is searched for it.

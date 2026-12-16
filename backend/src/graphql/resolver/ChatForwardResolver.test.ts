@@ -12,6 +12,7 @@ import {
   ChatConversationMemberSelect,
   ChatConversationSelect,
   ChatMessageSelect,
+  DbFullUser,
   User as DbUser,
   dbFindChatGroupByUuid,
   dbFindDirectChatConversation,
@@ -122,7 +123,7 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: user(LENA),
+  user: { ...user(LENA), gradidoId: LENA } as unknown as DbFullUser,
 })
 
 const group = {

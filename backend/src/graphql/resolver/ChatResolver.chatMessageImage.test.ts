@@ -6,7 +6,7 @@ import {
   ChatMessageImageInfo,
   ChatMessageSelect,
   DBNotFoundError,
-  User as DbUser,
+  DbFullUser,
   dbFindDirectChatConversation,
   dbSelectChatConversationMembers,
   dbSelectChatMessageImageForMember,
@@ -61,7 +61,7 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: { communityUuid: HOME, gradidoID: LENA } as unknown as DbUser,
+  user: { communityUuid: HOME, gradidoId: LENA, emailContact: {} } as unknown as DbFullUser,
 })
 
 const uuidOf = (id: number) => Uuid.parse(`10000000-0000-4000-8000-${String(id).padStart(12, '0')}`)

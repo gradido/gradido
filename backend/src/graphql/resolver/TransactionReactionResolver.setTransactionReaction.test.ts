@@ -2,6 +2,7 @@
 
 import { getLogger } from 'config-schema/test/testSetup'
 import {
+  DbFullUser,
   User as DbUser,
   dbDeleteTransactionReaction,
   dbMarkReceivedTransferSeen,
@@ -65,7 +66,7 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lenaUser,
+  user: { ...lenaUser, emailContact: {} } as unknown as DbFullUser,
 })
 
 const received = dbSelectReceivedTransferOfUser as jest.Mock
@@ -222,7 +223,7 @@ describe('setTransactionReaction, what it tells the mail about a first reaction'
     expect(notify.mock.calls).toEqual([
       [
         {
-          recipientUser: lenaUser,
+          recipientUser: expect.objectContaining({ id: LENA_ID, alias: 'lena' }),
           received: transferFromPaul(RECEIVED),
           emoji: HEART,
           hadReaction: false,
@@ -242,7 +243,7 @@ describe('setTransactionReaction, what it tells the mail about a first reaction'
     expect(notify.mock.calls).toEqual([
       [
         {
-          recipientUser: lenaUser,
+          recipientUser: expect.objectContaining({ id: LENA_ID, alias: 'lena' }),
           received: transferFromPaul(RECEIVED),
           emoji: HEART,
           hadReaction: true,

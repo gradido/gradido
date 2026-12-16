@@ -4,6 +4,7 @@ import { sendChatGroupAddedEmail } from 'core'
 import {
   ChatConversationSelect,
   ContactRow,
+  DbFullUser,
   User as DbUser,
   dbFindUsersByIds,
   dbFindUsersWithEmailContactByIds,
@@ -69,7 +70,7 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lena,
+  user: { ...lena, gradidoId: lena.gradidoID, emailContact: {} } as unknown as DbFullUser,
 })
 
 const contact = (gradidoId: Uuid, communityUuid: Uuid | null = HOME): ContactRow => ({

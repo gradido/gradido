@@ -5,6 +5,7 @@ import {
   ChatConversationMemberSelect,
   ChatMessageReactionSelect,
   ChatMessageSelect,
+  DbFullUser,
   User as DbUser,
   dbDeleteChatMessageReaction,
   dbFindUsersByIds,
@@ -86,7 +87,7 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lenaUser,
+  user: { ...lenaUser, gradidoId: lenaUser.gradidoID, emailContact: {} } as unknown as DbFullUser,
 })
 
 /** A message Max wrote to Lena. */

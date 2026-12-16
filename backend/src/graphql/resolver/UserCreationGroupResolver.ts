@@ -11,7 +11,7 @@ import {
 import { CreationGroup } from '@/graphql/model/CreationGroup'
 import { HandledCreationGroups } from '@/graphql/model/HandledCreationGroups'
 import { HandledGroups } from '@/graphql/model/HandledGroups'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
   describeModeratorCreationGroups,
@@ -102,7 +102,7 @@ export class UserCreationGroupResolver {
   @Query(() => HandledCreationGroups)
   handledCreationGroups(@Ctx() context: Context): HandledCreationGroups {
     return new HandledCreationGroups(
-      handledCreationGroupsOfRole(getUser(context).userRole) ?? NO_CHOICE,
+      handledCreationGroupsOfRole(getUser(context).role) ?? NO_CHOICE,
     )
   }
 
@@ -110,9 +110,7 @@ export class UserCreationGroupResolver {
   @Authorized([RIGHTS.HANDLED_CREATION_GROUPS])
   @Query(() => HandledCreationGroups)
   handledSupportGroups(@Ctx() context: Context): HandledCreationGroups {
-    return new HandledCreationGroups(
-      handledSupportGroupsOfRole(getUser(context).userRole) ?? NO_CHOICE,
-    )
+    return new HandledCreationGroups(handledSupportGroupsOfRole(getUser(context).role) ?? NO_CHOICE)
   }
 
   // Saves both columns at once, in one statement, and answers them as stored: each group once,
@@ -127,7 +125,7 @@ export class UserCreationGroupResolver {
     @Arg('support', () => HandledGroupsInput) supportInput: HandledGroupsInput,
     @Ctx() context: Context,
   ): Promise<HandledGroups> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     if (!describeModeratorCreationGroups(user.userRole).seesAllCreationGroups) {
       throw new LogError('An assigned scope leaves no creation groups to choose', user.id)
     }

@@ -24,7 +24,7 @@ import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { transferPersonKey } from '@/data/ChatTransfers.logic'
 import { isSameCommunity } from '@/data/Community.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { contactChatPreviews } from './util/chatPreviews'
 import { resolveCommunityUuid } from './util/communities'
@@ -84,7 +84,7 @@ export class ContactResolver {
     @Ctx() context: Context,
     @Info() info: GraphQLResolveInfo,
   ): Promise<ContactList> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const logger = createLogger()
     logger.addContext('user', user.id)
 
@@ -298,7 +298,7 @@ export class ContactResolver {
   @Authorized([RIGHTS.MANAGE_OWN_CONTACTS])
   @Query(() => [MemberRef])
   async contactRefs(@Ctx() context: Context): Promise<MemberRef[]> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const { contacts } = await dbSelectContactsByUserId(user.id, {
       member: { communityUuid: user.communityUuid, gradidoId: user.gradidoID },
       // Everybody: the view pages in memory, and this asks for no page.
@@ -342,7 +342,7 @@ export class ContactResolver {
     @Arg('ref', () => MemberAvatarRefInput) ref: MemberAvatarRefInput,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const member = memberRefOf(ref)
     const communityUuid = await resolveCommunityUuid(member.communityUuid)
     if (member.gradidoID.equals(user.gradidoID)) {

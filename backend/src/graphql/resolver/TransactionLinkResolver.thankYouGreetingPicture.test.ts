@@ -10,7 +10,7 @@ import {
 import {
   DBDuplicateEntryError,
   DBNotFoundError,
-  User as DbUser,
+  DbFullUser,
   dbInsertThankYouGreetingPicture,
   dbSelectThankYouGreetingPictureImage,
   dbSelectThankYouGreetingPicturesByLinkId,
@@ -130,7 +130,7 @@ const requestOf = (id: number): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: { id } as unknown as DbUser,
+  user: { id, emailContact: {} } as unknown as DbFullUser,
 })
 
 const notFound = (id: number) => ({

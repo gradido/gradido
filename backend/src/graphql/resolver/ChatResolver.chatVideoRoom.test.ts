@@ -2,7 +2,7 @@
 import { getLogger } from 'config-schema/test/testSetup'
 import {
   ChatVideoServerSelect,
-  User as DbUser,
+  DbFullUser,
   dbInsertEvent,
   dbSelectChatVideoServers,
   EventType,
@@ -63,7 +63,7 @@ const aRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: { id: MEMBER_ID } as DbUser,
+  user: { id: MEMBER_ID, emailContact: {} } as unknown as DbFullUser,
 })
 
 const ask = (request: Context = aRequest(), serverId?: number | null) =>

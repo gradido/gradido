@@ -6,7 +6,7 @@ import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { ContributionLogic } from '@/data/Contribution.logic'
 import { ContributionMessageBuilder } from '@/data/ContributionMessage.builder'
 import { ContributionStatus } from '@/graphql/enum/ContributionStatus'
-import { Context, getClientTimezoneOffset } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 export abstract class AbstractUnconfirmedContributionRole {
@@ -68,11 +68,11 @@ export abstract class AbstractUnconfirmedContributionRole {
 
   // call all steps in order
   public async checkAndUpdate(context: Context): Promise<void> {
-    if (!context.user || !context.role) {
-      throw new LogError('missing user or role on context')
+    if (!context.role) {
+      throw new LogError('missing role on context')
     }
     this.currentStep = 1
-    this.checkAuthorization(context.user, context.role)
+    this.checkAuthorization(getUserLegacy(context), context.role)
     this.currentStep = 2
     await this.validate(getClientTimezoneOffset(context))
     this.currentStep = 3
