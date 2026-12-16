@@ -32,7 +32,7 @@ export const gmsWebhookRoutes = new Elysia().get(
     }
     logger.debug(`gmsWebhook: authenticate user=${gradidoID}`)
     logger.info('gmsWebhook: authentication successful')
-    return gradidoID
+    return gradidoID.toString()
   },
   {
     // a hook without a token is answered by the handler, in the words the GMS knows

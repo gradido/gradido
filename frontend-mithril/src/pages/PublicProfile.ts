@@ -1,6 +1,6 @@
 import CONFIG from '@frontend/config'
 import m from 'mithril'
-import { aliasSchema, uuidv4Schema } from 'shared/browser'
+import { aliasSchema, uuidv4StringSchema } from 'shared/browser'
 import * as v from 'valibot'
 import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { GradidoAddressCopy } from '@/components/member/GradidoAddressCopy'
@@ -39,7 +39,7 @@ export class PublicProfile implements m.ClassComponent<PublicProfileAttrs> {
         'h2.h4.mb-2',
         { 'data-test': 'public-profile-shows' },
         // an ID greets nobody by it
-        v.is(uuidv4Schema, identifier)
+        v.is(uuidv4StringSchema, identifier)
           ? t('public-profile.showsSomebody')
           : t('public-profile.shows', { name: identifier }),
       ),

@@ -1,5 +1,5 @@
 import { ContributionMessage as DbContributionMessage } from 'database'
-import { avatarColorIndex } from 'shared'
+import { avatarColorIndex, Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 
 @ObjectType()
@@ -67,10 +67,10 @@ export class ContributionMessage {
   // ⚠️ Not a second name for `userId`: that one is this community's internal row number and
   // means nothing outside it. Null only for messages whose author row is gone.
   @Field(() => String, { nullable: true })
-  userGradidoID: string | null
+  userGradidoID: Uuid | null
 
   @Field(() => String, { nullable: true })
-  userCommunityUuid: string | null
+  userCommunityUuid: Uuid | null
 
   // When this author last changed the picture other members may see -- a date, not the
   // picture, exactly as on User.avatarUpdatedAt. The wallet keeps a picture it already holds

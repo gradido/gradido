@@ -1,6 +1,6 @@
 const { describe, it } = require('node:test')
 const { strict } = require('node:assert')
-const { NativeCompleteTransaction, MonotonicTimer } = require('../')
+const { NativeCompleteTransaction, MonotonicTimer, uuidToString } = require('../')
 const assert = strict
 
 // full, valid blockchain with community root tx at start
@@ -46,8 +46,8 @@ describe('NativeCompleteTransaction', () => {
     assert.equal(tx.getTargetDate(), null)
     assert.equal(tx.getTimeoutDuration(), 0n)
     assert.equal(tx.getAmount(), 0n)
-    assert.equal(tx.getSenderCommunityUuid(), communityUuid)
-    assert.equal(tx.getRecipientCommunityUuid(), communityUuid)
+    assert.equal(uuidToString(tx.getSenderCommunityUuid()), communityUuid)
+    assert.equal(uuidToString(tx.getRecipientCommunityUuid()), communityUuid)
     assert.ok(tx)
   })
 
@@ -70,8 +70,8 @@ describe('NativeCompleteTransaction', () => {
     assert.equal(tx.getTargetDate().toISOString(), '2021-12-12T00:00:00.000Z')
     assert.equal(tx.getTimeoutDuration(), 0n)
     assert.equal(tx.getAmount(), 10000000n)
-    assert.equal(tx.getSenderCommunityUuid(), communityUuid)
-    assert.equal(tx.getRecipientCommunityUuid(), communityUuid)
+    assert.equal(uuidToString(tx.getSenderCommunityUuid()), communityUuid)
+    assert.equal(uuidToString(tx.getRecipientCommunityUuid()), communityUuid)
     assert.ok(tx)
   })
 
@@ -97,8 +97,8 @@ describe('NativeCompleteTransaction', () => {
     assert.equal(tx.getTargetDate(), null)
     assert.equal(tx.getTimeoutDuration(), 60n * 24n * 60n * 60n) // 60 days
     assert.equal(tx.getAmount(), 5604132n)
-    assert.equal(tx.getSenderCommunityUuid(), communityUuid)
-    assert.equal(tx.getRecipientCommunityUuid(), communityUuid)
+    assert.equal(uuidToString(tx.getSenderCommunityUuid()), communityUuid)
+    assert.equal(uuidToString(tx.getRecipientCommunityUuid()), communityUuid)
     assert.ok(tx)
   })
 
@@ -124,8 +124,8 @@ describe('NativeCompleteTransaction', () => {
     assert.equal(tx.getTargetDate(), null)
     assert.equal(tx.getTimeoutDuration(), 0n)
     assert.equal(tx.getAmount(), 4830000n)
-    assert.equal(tx.getSenderCommunityUuid(), communityUuid)
-    assert.equal(tx.getRecipientCommunityUuid(), communityUuid)
+    assert.equal(uuidToString(tx.getSenderCommunityUuid()), communityUuid)
+    assert.equal(uuidToString(tx.getRecipientCommunityUuid()), communityUuid)
     assert.ok(tx)
   })
 
@@ -152,8 +152,8 @@ describe('NativeCompleteTransaction', () => {
     assert.equal(tx.getTargetDate(), null)
     assert.equal(tx.getTimeoutDuration(), 0n)
     assert.equal(tx.getAmount(), 2372100n)
-    assert.equal(tx.getSenderCommunityUuid(), communityUuid)
-    assert.equal(tx.getRecipientCommunityUuid(), communityUuid)
+    assert.equal(uuidToString(tx.getSenderCommunityUuid()), communityUuid)
+    assert.equal(uuidToString(tx.getRecipientCommunityUuid()), communityUuid)
     assert.ok(tx)
     // biome-ignore lint/suspicious/noConsole: measure time
     console.log(timeUsed.toString())

@@ -25,8 +25,7 @@ import {
 } from 'database'
 import { eq } from 'drizzle-orm'
 import { GraphQLError } from 'graphql'
-import { MESSAGE_MAX_CHARS } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { MESSAGE_MAX_CHARS, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactory } from '@/seeds/factory/user'
 import { editChatMessage, login, sendChatMessage } from '@/seeds/graphql/mutations'
@@ -69,12 +68,12 @@ let bibi: User
 let bob: User
 let peter: User
 
-type ChatRef = { communityUuid: string; gradidoID: string }
+type ChatRef = { communityUuid: Uuid; gradidoID: Uuid }
 type ChatPicture = { data: string; width: number; height: number }
 type Edits = {
   latestId: number
   messages: { id: number; body: string; editedAt: string | null }[]
-  edited: { id: number; messageUuid: string; mine: boolean; body: string; editedAt: string }[]
+  edited: { id: number; messageUuid: Uuid; mine: boolean; body: string; editedAt: string }[]
   editedCursor: string
 }
 
@@ -101,11 +100,11 @@ const said = async (to: ChatRef, body: string, image?: ChatPicture) => {
 }
 
 /** Changes a message, as whoever is logged in. */
-const edit = (messageUuid: string, body: string): Promise<any> =>
-  mutate({ mutation: editChatMessage, variables: { messageUuid, body } })
+const edit = (messageUuid: Uuid | string, body: string): Promise<any> =>
+  mutate({ mutation: editChatMessage, variables: { messageUuid: messageUuid.toString(), body } })
 
 /** The same, where it must go through: the caller's copy as it stands then. */
-const edited = async (messageUuid: string, body: string) => {
+const edited = async (messageUuid: Uuid | string, body: string) => {
   const res = await edit(messageUuid, body)
   expect(res.errors).toBeUndefined()
   return res.data.editChatMessage
@@ -124,17 +123,17 @@ const beat = async (
 const threadWith = async (member: User) => {
   const res: any = await query({ query: chatMessagesWithMember, variables: { ref: ref(member) } })
   expect(res.errors).toBeUndefined()
-  return res.data.chatMessagesWithMember.messages as { messageUuid: string; body: string }[]
+  return res.data.chatMessagesWithMember.messages as { messageUuid: Uuid; body: string }[]
 }
 
 const drizzle = () => AppDatabase.getInstance().getDrizzleDataSource()
 
 /** The row of a message, as this server has it filed. */
-const rowOf = async (messageUuid: string) => {
+const rowOf = async (messageUuid: Uuid | string) => {
   const [row] = await drizzle()
     .select()
     .from(chatMessagesTable)
-    .where(eq(chatMessagesTable.messageUuid, messageUuid))
+    .where(eq(chatMessagesTable.messageUuid, Uuid.parse(messageUuid.toString())))
   return row
 }
 
@@ -157,7 +156,7 @@ describe('editChatMessage without a login', () => {
   beforeAll(() => resetToken())
 
   it('answers 401', async () => {
-    expect((await edit(uuidv4(), 'Anything.')).errors).toEqual([
+    expect((await edit(Uuid.v4(), 'Anything.')).errors).toEqual([
       new GraphQLError('401 Unauthorized'),
     ])
   })
@@ -168,12 +167,12 @@ describe('editChatMessage without a login', () => {
  * changes her message.
  */
 describe('a message changed by its writer', () => {
-  let bibis: { id: number; messageUuid: string; createdAt: string }
-  let bobs: { id: number; messageUuid: string }
+  let bibis: { id: number; messageUuid: Uuid; createdAt: string }
+  let bobs: { id: number; messageUuid: Uuid }
   // Where bob's and peter's wallets stood before the change.
   let bobStood: Edits
   let peterStood: Edits
-  let changed: { id: number; messageUuid: string; body: string; editedAt: string; mine: boolean }
+  let changed: { id: number; messageUuid: Uuid; body: string; editedAt: string; mine: boolean }
 
   beforeAll(async () => {
     await loginAs('bibi@bloxberg.de')
@@ -311,9 +310,9 @@ describe('a message changed by its writer', () => {
 })
 
 describe('editChatMessage refused', () => {
-  let bibis: { id: number; messageUuid: string }
+  let bibis: { id: number; messageUuid: Uuid }
 
-  const unchanged = async (messageUuid: string, attempt: () => Promise<any>, reason: string) => {
+  const unchanged = async (messageUuid: Uuid, attempt: () => Promise<any>, reason: string) => {
     const before = await rowOf(messageUuid)
     expect((await attempt()).errors).toEqual([new GraphQLError(reason)])
     expect(await rowOf(messageUuid)).toEqual(before)
@@ -342,7 +341,7 @@ describe('editChatMessage refused', () => {
       () => edit(bibis.messageUuid, 'Peter was here.'),
       'CHAT_MESSAGE_NOT_EDITED: UNKNOWN_MESSAGE',
     )
-    expect((await edit(uuidv4(), 'Nothing there.')).errors).toEqual([
+    expect((await edit(Uuid.v4(), 'Nothing there.')).errors).toEqual([
       new GraphQLError('CHAT_MESSAGE_NOT_EDITED: UNKNOWN_MESSAGE'),
     ])
   })
@@ -374,7 +373,7 @@ describe('editChatMessage refused', () => {
           forwardedFromCommunityUuid: peter.communityUuid,
           forwardedFromGradidoId: peter.gradidoID,
         })
-        .where(eq(chatMessagesTable.messageUuid, copy.messageUuid))
+        .where(eq(chatMessagesTable.messageUuid, Uuid.parse(copy.messageUuid.toString())))
 
       await unchanged(
         copy.messageUuid,
@@ -388,7 +387,7 @@ describe('editChatMessage refused', () => {
       await drizzle()
         .update(chatMessagesTable)
         .set({ deletedAt: new Date() })
-        .where(eq(chatMessagesTable.messageUuid, gone.messageUuid))
+        .where(eq(chatMessagesTable.messageUuid, Uuid.parse(gone.messageUuid.toString())))
 
       await unchanged(
         gone.messageUuid,
@@ -402,9 +401,9 @@ describe('editChatMessage refused', () => {
     it('for a delivered message to a community there is no way to deliver to', async () => {
       const across = await storeChatMessage(
         {
-          messageUuid: uuidv4(),
+          messageUuid: Uuid.v4(),
           sender: { communityUuid: bibi.communityUuid, gradidoId: bibi.gradidoID },
-          recipient: { communityUuid: uuidv4(), gradidoId: uuidv4() },
+          recipient: { communityUuid: Uuid.v4(), gradidoId: Uuid.v4() },
           subject: null,
           body: 'Across the border.',
           notify: 'none',
@@ -433,8 +432,8 @@ describe('editChatMessage refused', () => {
  * cases of ChatResolver.test.ts.
  */
 describe('editChatMessage to a member of another community', () => {
-  const peerUuid = uuidv4()
-  const peerMember = uuidv4()
+  const peerUuid = Uuid.v4()
+  const peerMember = Uuid.v4()
   const peerRef = { communityUuid: peerUuid, gradidoID: peerMember }
 
   type Answer = { data?: unknown; error?: { status: number; value: string } }
@@ -473,7 +472,7 @@ describe('editChatMessage to a member of another community', () => {
     restore()
     edits = []
     inFlight = []
-    return copy as { id: number; messageUuid: string }
+    return copy as { id: number; messageUuid: Uuid }
   }
 
   beforeAll(async () => {
@@ -521,7 +520,7 @@ describe('editChatMessage to a member of another community', () => {
   })
 
   describe('changes nothing, on either side,', () => {
-    let sent: { id: number; messageUuid: string }
+    let sent: { id: number; messageUuid: Uuid }
 
     const refusedUnchanged = async (reason: string) => {
       const before = await rowOf(sent.messageUuid)
@@ -558,7 +557,7 @@ describe('editChatMessage to a member of another community', () => {
       await drizzle()
         .update(chatMessagesTable)
         .set({ deliveryState: 'pending' })
-        .where(eq(chatMessagesTable.messageUuid, sent.messageUuid))
+        .where(eq(chatMessagesTable.messageUuid, Uuid.parse(sent.messageUuid.toString())))
       peerAnswers({ data: true })
 
       await refusedUnchanged('CHAT_MESSAGE_NOT_EDITED: PENDING')
@@ -568,7 +567,7 @@ describe('editChatMessage to a member of another community', () => {
     it('and writes none of the texts into the log', () => {
       const logged = JSON.stringify((logger.error as jest.Mock).mock.calls)
       expect(logged).toContain('CHAT_MESSAGE_NOT_EDITED: NOT_CONFIRMED')
-      expect(logged).toContain(sent.messageUuid)
+      expect(logged).toContain(sent.messageUuid.toString())
       expect(logged).not.toContain('Never to be read.')
       expect(logged).not.toContain('To stay as it is.')
     })
@@ -611,7 +610,7 @@ describe('the caption of a picture', () => {
 // Behind SEND_CHAT_MESSAGE: an account that may not write may not rewrite either.
 describe('an unconfirmed account past its grace period', () => {
   let garrick: DbUser
-  let garricks: { messageUuid: string }
+  let garricks: { messageUuid: Uuid }
 
   beforeAll(async () => {
     // Confirmed so that a password exists and a message can be written, then unconfirmed and

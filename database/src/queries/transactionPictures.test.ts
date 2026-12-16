@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { eq, inArray } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
 import { TransactionTypeId } from '../enum'
@@ -53,7 +53,7 @@ const BOOKINGS = [
   FROM_LINK_WITH_ID,
 ]
 const NO_SUCH_BOOKING = 884199
-const gid = (id: number) => `00000000-0000-4000-8000-000000${id}`
+const gid = (id: number) => Uuid.parse(`00000000-0000-4000-8000-000000${id}`)
 
 // Two photos that differ, so a query that hands back the wrong one cannot pass.
 const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0xff, 0xd9])

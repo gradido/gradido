@@ -408,7 +408,7 @@ export class ContributionResolver {
       amountGdd4: contribution.amount,
     })
     if (createdByUserChangedByModerator && adminUpdateContributionArgs.memo) {
-      const user = await dbGetUserById(contribution.userId, false, true)
+      const user = await dbGetUserById(contribution.userId, true)
 
       await sendContributionChangedByModeratorEmail({
         firstName: user.firstName,
@@ -565,7 +565,7 @@ export class ContributionResolver {
     ) {
       throw new LogError('Own contribution can not be deleted as admin')
     }
-    const user = await dbGetUserById(contribution.userId, false, true)
+    const user = await dbGetUserById(contribution.userId, true)
     contribution.contributionStatus = ContributionStatus.DELETED
     contribution.deletedBy = moderator.id
     await contribution.save()

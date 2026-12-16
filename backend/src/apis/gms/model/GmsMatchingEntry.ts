@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { MatchingEntrySelect } from 'database'
+import { Uuid } from 'shared'
 
 /**
  * What a language model made of an entry's sentence, as the GMS receives it.
@@ -53,7 +54,7 @@ export class GmsEntryKeying {
  */
 export class GmsMatchingEntry {
   constructor(entry: MatchingEntrySelect) {
-    this.uuid = entry.uuid
+    this.uuid = entry.uuid.toString()
     this.matchingType = entry.matchingType
     this.summary = entry.summary
     this.details = entry.details
@@ -88,9 +89,9 @@ function keyingOf(entry: MatchingEntrySelect): GmsEntryKeying | undefined {
 
 /** One entry addressed to its owner - the payload of the per-entry route. */
 export class GmsUserMatchingEntry extends GmsMatchingEntry {
-  constructor(userUuid: string, entry: MatchingEntrySelect) {
+  constructor(userUuid: Uuid, entry: MatchingEntrySelect) {
     super(entry)
-    this.userUuid = userUuid
+    this.userUuid = userUuid.toString()
   }
 
   userUuid: string
@@ -105,8 +106,8 @@ export class GmsUserMatchingEntry extends GmsMatchingEntry {
  * GMS could not be reached, without ever sending a delete.
  */
 export class GmsMatchingEntrySnapshot {
-  constructor(userUuid: string, entries: MatchingEntrySelect[]) {
-    this.userUuid = userUuid
+  constructor(userUuid: Uuid, entries: MatchingEntrySelect[]) {
+    this.userUuid = userUuid.toString()
     this.entries = entries.map((entry) => new GmsMatchingEntry(entry))
   }
 

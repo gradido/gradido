@@ -1,3 +1,4 @@
+import { Uuid } from 'shared'
 import { CommunityAccountIdentifier } from './CommunityAccountIdentifier'
 export class AccountIdentifier {
   communityTopicId: string
@@ -7,7 +8,7 @@ export class AccountIdentifier {
 
   constructor(
     communityTopicId: string,
-    communityUuid: string,
+    communityUuid: Uuid,
     input: CommunityAccountIdentifier | string,
   ) {
     if (input instanceof CommunityAccountIdentifier) {
@@ -16,6 +17,7 @@ export class AccountIdentifier {
       this.seed = input
     }
     this.communityTopicId = communityTopicId
-    this.communityId = communityUuid
+    // sent to the dlt-connector as JSON: the text form
+    this.communityId = communityUuid.toString()
   }
 }

@@ -213,20 +213,14 @@ namespace gradido::data::runtime {
         auto env = info.Env();
         const uint8_t* key = grdr_complete_transaction_get_sender_community_uuid(&m_tx);
         if (!key) return env.Null();
-
-        char buffer[37];
-        arnm_uuid_to_string(buffer, key);
-        return Napi::String::New(env, buffer);
+        return Napi::Buffer<uint8_t>::Copy(env, key, ARNM_UUID_BINARY_SIZE);
     }
 
     Napi::Value CompleteTransaction::GetRecipientCommunityUuid(const Napi::CallbackInfo& info) {
         auto env = info.Env();
         const uint8_t* key = grdr_complete_transaction_get_recipient_community_uuid(&m_tx);
         if (!key) return env.Null();
-
-        char buffer[37];
-        arnm_uuid_to_string(buffer, key);
-        return Napi::String::New(env, buffer);
+        return Napi::Buffer<uint8_t>::Copy(env, key, ARNM_UUID_BINARY_SIZE);
     }
 
     Napi::Value CompleteTransaction::GetRegisteredAccount(const Napi::CallbackInfo& info)
@@ -275,10 +269,7 @@ namespace gradido::data::runtime {
         Napi::Object result = Napi::Object::New(env);
         result.Set("balance", Napi::BigInt::New(env, grdw_account_balance_get_balance(account_balance)));
         result.Set("publicKey", Napi::Buffer<uint8_t>::Copy(env, grdw_account_balance_get_public_key(account_balance), SIGN_PUBLIC_KEY_SIZE));
-        // Community UUID as string
-        char uuidString[37];
-        arnm_uuid_to_string(uuidString, grdw_account_balance_get_community_uuid(account_balance));
-        result.Set("coinCommunityUuid", Napi::String::New(env, uuidString));
+        result.Set("coinCommunityUuid", Napi::Buffer<uint8_t>::Copy(env, grdw_account_balance_get_community_uuid(account_balance), ARNM_UUID_BINARY_SIZE));
 
         return result;
     }

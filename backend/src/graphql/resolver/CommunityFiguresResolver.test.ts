@@ -27,8 +27,7 @@ import {
 } from 'database'
 import { eq } from 'drizzle-orm'
 import { GraphQLError } from 'graphql'
-import { GradidoUnit } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { GradidoUnit, Uuid } from 'shared'
 import { mapMemberCount } from '@/apis/gms/mapMemberCount'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { ROLE_ADMIN, ROLE_MODERATOR, ROLE_MODERATOR_AI, ROLE_USER } from '@/auth/ROLES'
@@ -135,7 +134,7 @@ const makeLink = async (
 /** An entry on the map, written days ago. */
 const write = async (user: DbUser, matchingType: string, days: number, active = true) => {
   const written = await dbInsertMatchingEntry({
-    uuid: uuidv4(),
+    uuid: Uuid.v4(),
     userId: user.id,
     matchingType,
     summary: `Eintrag von ${user.alias}`,
@@ -156,7 +155,7 @@ const openedDaysAgo = (conversationId: number, days: number) =>
     .where(eq(chatConversationsTable.id, conversationId))
 
 const memberOf = (user: DbUser) => ({
-  communityUuid: user.communityUuid as string,
+  communityUuid: user.communityUuid,
   gradidoId: user.gradidoID,
 })
 
@@ -214,8 +213,8 @@ beforeAll(async () => {
   await note(EventType.FIRST_CREATION_DONE, peter.id, 3, peter.id)
   // A member of another community the federation stored: nobody's account here.
   await dbUpsertForeignUser({
-    communityUuid: '66666666-6666-4666-8666-666666666666',
-    gradidoId: '66666666-6666-4666-8666-000000000001',
+    communityUuid: Uuid.parse('66666666-6666-4666-8666-666666666666'),
+    gradidoId: Uuid.parse('66666666-6666-4666-8666-000000000001'),
     alias: 'farAway',
   })
 
@@ -263,9 +262,9 @@ beforeAll(async () => {
   const direct = await dbEnsureDirectChatConversation(memberOf(bibi), memberOf(peter))
   await openedDaysAgo(direct.id, 1)
   const group = await dbInsertChatGroup({
-    groupUuid: uuidv4(),
+    groupUuid: Uuid.v4(),
     title: 'Gartenfreunde',
-    homeCommunityUuid: peter.communityUuid as string,
+    homeCommunityUuid: peter.communityUuid,
     createdBy: memberOf(peter),
   })
   await openedDaysAgo(group.id, 40)

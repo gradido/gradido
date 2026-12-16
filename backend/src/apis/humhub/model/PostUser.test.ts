@@ -1,11 +1,11 @@
 import { User, UserContact } from 'database'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 
 import { PublishNameType } from '@/graphql/enum/PublishNameType'
 
 import { PostUser as HumhubUser } from './PostUser'
 
-const gradidoUuid = uuidv4()
+const gradidoUuid = Uuid.v4()
 let user: User
 
 // Since NU-024 the publish-name setting steers ONLY account.username -- the key HumHub
@@ -27,10 +27,14 @@ describe('test creation of a humhub user from db user', () => {
 
   it.each([
     ['alias or initials', PublishNameType.PUBLISH_NAME_ALIAS_OR_INITALS, 'alias'],
-    ['initials', PublishNameType.PUBLISH_NAME_INITIALS, gradidoUuid],
-    ['first name only', PublishNameType.PUBLISH_NAME_FIRST, gradidoUuid],
-    ['first name and last name initial', PublishNameType.PUBLISH_NAME_FIRST_INITIAL, gradidoUuid],
-    ['full name', PublishNameType.PUBLISH_NAME_FULL, gradidoUuid],
+    ['initials', PublishNameType.PUBLISH_NAME_INITIALS, gradidoUuid.toString()],
+    ['first name only', PublishNameType.PUBLISH_NAME_FIRST, gradidoUuid.toString()],
+    [
+      'first name and last name initial',
+      PublishNameType.PUBLISH_NAME_FIRST_INITIAL,
+      gradidoUuid.toString(),
+    ],
+    ['full name', PublishNameType.PUBLISH_NAME_FULL, gradidoUuid.toString()],
   ])('for %s', (_setting, publishName, username) => {
     user.humhubPublishName = publishName
     const humhubUser = new HumhubUser(user)

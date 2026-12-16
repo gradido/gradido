@@ -6,18 +6,19 @@ import {
   GradidoUnit,
   Result,
   TemporalGradidoUnit,
+  Uuid,
   VoidResult,
 } from 'shared'
 import { CONFIG } from '../../config'
 
 export type DltUser = {
   publicKey: string | null
-  communityUuid: string | null
+  communityUuid: Uuid | null
 }
 
 export type DbUser = {
-  communityUuid: string | null
-  gradidoId: string
+  communityUuid: Uuid | null
+  gradidoId: Uuid
 }
 
 function abs<T extends number | bigint>(n: T): T {
@@ -112,7 +113,7 @@ export abstract class AbstractCompareConfirmedRole {
       error = new CompareError('User from dlt is missing')
     } else if (!dltUser.communityUuid) {
       error = new CompareError('User Community Uuid from dlt connector is missing')
-    } else if (dbUser.communityUuid !== dltUser.communityUuid) {
+    } else if (!dltUser.communityUuid.equals(dbUser.communityUuid)) {
       error = new CompareError(
         "Community Uuids doesn't match",
         `${dbUser.communityUuid} != ${dltUser.communityUuid}`,

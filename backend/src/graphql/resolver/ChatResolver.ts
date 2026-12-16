@@ -9,7 +9,7 @@ import { NewChatMessagesSinceArgs } from '@arg/NewChatMessagesSinceArgs'
 import { SendChatMessageArgs } from '@arg/SendChatMessageArgs'
 import { SetChatConversationMutedArgs } from '@arg/SetChatConversationMutedArgs'
 import { ChatMessageOrigin } from '@enum/ChatMessageOrigin'
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { ChatMessage } from '@model/ChatMessage'
 import { ChatMessagePage } from '@model/ChatMessagePage'
 import { ChatUpdate } from '@model/ChatUpdate'
@@ -92,10 +92,8 @@ const directChatConversationWith = async (
   caller: ChatMemberRef,
   ref: MemberAvatarRefInput,
 ): Promise<ChatConversationSelect | null> => {
-  const other = {
-    communityUuid: await resolveCommunityUuid(ref.communityUuid),
-    gradidoId: ref.gradidoID,
-  }
+  const { communityUuid, gradidoID } = memberRefOf(ref)
+  const other = { communityUuid: await resolveCommunityUuid(communityUuid), gradidoId: gradidoID }
   if (isSameChatMember(caller, other)) {
     return null
   }
@@ -171,10 +169,8 @@ export class ChatResolver {
     }
     const caller = callerOf(context)
     // A community left empty is the caller's: a member signs in on their own community's server.
-    const partner = {
-      communityUuid: ref.communityUuid || caller.communityUuid,
-      gradidoId: ref.gradidoID,
-    }
+    const { communityUuid, gradidoID } = memberRefOf(ref)
+    const partner = { communityUuid: communityUuid ?? caller.communityUuid, gradidoId: gradidoID }
     const conversation = await directChatConversationWith(caller, ref)
     if (!conversation) {
       return new ChatMessagePage([], false, false, partnerReadUpTo(caller, partner, undefined))
@@ -305,10 +301,10 @@ export class ChatResolver {
             after: chatEditsPosition(reactedCursor),
             limit: cap,
           })
-    const partners = (readBy ?? []).map((ref) => ({
-      communityUuid: ref.communityUuid || caller.communityUuid,
-      gradidoId: ref.gradidoID,
-    }))
+    const partners = (readBy ?? []).map((ref) => {
+      const { communityUuid, gradidoID } = memberRefOf(ref)
+      return { communityUuid: communityUuid ?? caller.communityUuid, gradidoId: gradidoID }
+    })
     const read = await dbSelectDirectChatPartnersLastRead(caller, partners)
     const last = news.messages[news.messages.length - 1]
     const lastChanged = changes.messages[changes.messages.length - 1]
@@ -390,9 +386,10 @@ export class ChatResolver {
     @Ctx() context: Context,
   ): Promise<number> {
     const user = getUser(context)
+    const { communityUuid, gradidoID } = memberRefOf(ref)
     const partner = {
-      communityUuid: await resolveCommunityUuid(ref.communityUuid),
-      gradidoId: ref.gradidoID,
+      communityUuid: await resolveCommunityUuid(communityUuid),
+      gradidoId: gradidoID,
     }
     return dbMarkReceivedTransfersSeen(user.id, partner, upToTransactionId)
   }
@@ -456,10 +453,8 @@ export class ChatResolver {
     const images = image ? [await acceptedPicture(image, context)] : []
     const senderUser = getUser(context)
     const caller = callerOf(context)
-    const other = {
-      communityUuid: await resolveCommunityUuid(ref.communityUuid),
-      gradidoId: ref.gradidoID,
-    }
+    const { communityUuid, gradidoID } = memberRefOf(ref)
+    const other = { communityUuid: await resolveCommunityUuid(communityUuid), gradidoId: gradidoID }
     if (isSameChatMember(caller, other)) {
       throw new LogError('CHAT_MESSAGE_NOT_SENT: TO_ONESELF')
     }
@@ -499,7 +494,7 @@ export class ChatResolver {
     }
 
     const receiverCom = await dbFindAuthenticatedForeignCommunityByIdentifier(other.communityUuid)
-    if (!receiverCom || !v.safeParse(uuidv4Schema, other.gradidoId).success) {
+    if (!receiverCom || !other.gradidoId.isV4()) {
       throw new LogError('CHAT_MESSAGE_NOT_SENT: NO_WAY_TO_DELIVER', other.communityUuid)
     }
     const { stored, error } = await deliverChatMessageAcrossBorder({
@@ -556,10 +551,11 @@ export class ChatResolver {
     if (served > CHAT_IMAGES_MAX_PER_REQUEST) {
       throw new LogError('Too many chat pictures requested at once', served)
     }
-    if (!v.safeParse(uuidv4Schema, imageUuid).success) {
+    const parsed = v.safeParse(uuidv4Schema, imageUuid)
+    if (!parsed.success) {
       return null
     }
-    const found = await dbSelectChatMessageImageForMember(imageUuid, callerOf(context))
+    const found = await dbSelectChatMessageImageForMember(parsed.output, callerOf(context))
     return found.success ? found.value.toString('base64') : null
   }
 

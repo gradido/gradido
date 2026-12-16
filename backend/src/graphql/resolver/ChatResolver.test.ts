@@ -35,8 +35,7 @@ import {
 import { eq } from 'drizzle-orm'
 import { GraphQLError } from 'graphql'
 import { gql } from 'graphql-tag'
-import { CHAT_IMAGE_MAX_BYTES, MESSAGE_MAX_CHARS } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { CHAT_IMAGE_MAX_BYTES, MESSAGE_MAX_CHARS, Uuid } from 'shared'
 import { chatVideoServerPool } from '@/apis/jitsi/chatVideoServerPool'
 import { probeJitsiServer } from '@/apis/jitsi/jitsiProbe'
 import { JitsiProbeError } from '@/apis/jitsi/jitsiProbe.logic'
@@ -174,7 +173,9 @@ const markRead = async (member: User, upToMessageId: number) => {
 const unreadFrom = async (member: User) => {
   const res: any = await query({ query: contactList, variables: { pageSize: 25 } })
   expect(res.errors).toBeUndefined()
-  const row = res.data.contactList.contacts.find((c: any) => c.user.gradidoID === member.gradidoID)
+  const row = res.data.contactList.contacts.find(
+    (c: any) => String(c.user.gradidoID) === String(member.gradidoID),
+  )
   return row?.unreadChatMessages
 }
 
@@ -415,7 +416,7 @@ describe('ChatResolver', () => {
   })
 })
 
-type ChatRef = { communityUuid: string | null; gradidoID: string }
+type ChatRef = { communityUuid: Uuid | null; gradidoID: Uuid }
 
 /** The mails handed to sendCustomEmail since the last clear, one entry per mail. */
 const mailed = () => (sendCustomEmail as jest.Mock).mock.calls.map(([data]) => data)
@@ -797,7 +798,7 @@ describe('setChatConversationMuted', () => {
 
   // Before the first message there is nothing to mute -- and the first message mails anyway.
   it('answers false where there is no conversation yet, and about the caller', async () => {
-    expect(await mute({ communityUuid: peter.communityUuid, gradidoID: uuidv4() }, true)).toBe(
+    expect(await mute({ communityUuid: peter.communityUuid, gradidoID: Uuid.v4() }, true)).toBe(
       false,
     )
     expect(await mute(ref(peter), true)).toBe(false)
@@ -827,7 +828,7 @@ describe('sendChatMessage refused', () => {
 
   it('to a member nobody here knows, filing nothing', async () => {
     const before = await allMessages()
-    const nobody = { communityUuid: peter.communityUuid, gradidoID: uuidv4() }
+    const nobody = { communityUuid: peter.communityUuid, gradidoID: Uuid.v4() }
     expect((await say(nobody, 'Hello?', 'EMAIL')).errors).toEqual([
       new GraphQLError('CHAT_MESSAGE_NOT_SENT: UNKNOWN_RECIPIENT'),
     ])
@@ -862,8 +863,8 @@ describe('sendChatMessage with a picture', () => {
   beforeEach(() => clearMails())
   afterAll(() => resetToken())
 
-  const picturesOf = async (messageUuid: string) =>
-    (await allPictures()).filter((picture) => picture.messageUuid === messageUuid)
+  const picturesOf = async (messageUuid: Uuid | string) =>
+    (await allPictures()).filter((picture) => String(picture.messageUuid) === String(messageUuid))
 
   // A picture goes to everybody in the conversation and can be forwarded on: nothing of the
   // file a member sent travels with it, only its pixels.
@@ -987,9 +988,12 @@ describe('the pictures of a message', () => {
   let withoutPicture: any
 
   /** What chatMessageImage answers `email` about `imageUuid`. */
-  const pictureAs = async (email: string, imageUuid: string) => {
+  const pictureAs = async (email: string, imageUuid: Uuid | string) => {
     await loginAs(email)
-    const res: any = await query({ query: chatMessageImage, variables: { imageUuid } })
+    const res: any = await query({
+      query: chatMessageImage,
+      variables: { imageUuid: imageUuid.toString() },
+    })
     expect(res.errors).toBeUndefined()
     return res.data.chatMessageImage
   }
@@ -1039,7 +1043,7 @@ describe('the pictures of a message', () => {
 
   it('hands nothing to somebody outside the conversation, nor for a uuid no picture has', async () => {
     expect(await pictureAs('bibi@bloxberg.de', copy.images[0].imageUuid)).toBeNull()
-    expect(await pictureAs('bob@baumeister.de', uuidv4())).toBeNull()
+    expect(await pictureAs('bob@baumeister.de', Uuid.v4())).toBeNull()
     expect(await pictureAs('bob@baumeister.de', 'no uuid')).toBeNull()
   })
 
@@ -1068,7 +1072,7 @@ describe('the pictures of a message', () => {
       .getDrizzleDataSource()
       .update(chatMessagesTable)
       .set({ deletedAt: new Date() })
-      .where(eq(chatMessagesTable.messageUuid, copy.messageUuid))
+      .where(eq(chatMessagesTable.messageUuid, Uuid.parse(copy.messageUuid.toString())))
 
     expect(await pictureAs('bob@baumeister.de', copy.images[0].imageUuid)).toBeNull()
     expect(await pictureAs('raeuber@hotzenplotz.de', copy.images[0].imageUuid)).toBeNull()
@@ -1128,11 +1132,11 @@ describe('an unconfirmed account past its grace period', () => {
  * on what the other server said -- as in the sendEmail cases of TransactionResolver.test.ts.
  */
 describe('sendChatMessage to a member of another community', () => {
-  const peerUuid = uuidv4()
-  const peerMember = uuidv4()
+  const peerUuid = Uuid.v4()
+  const peerMember = Uuid.v4()
   const peerRef = { communityUuid: peerUuid, gradidoID: peerMember }
   // A community this server knows, before the two have authenticated each other.
-  const strangerUuid = uuidv4()
+  const strangerUuid = Uuid.v4()
 
   let peer: CommunitiesSelect
   let stranger: CommunitiesSelect
@@ -1147,7 +1151,9 @@ describe('sendChatMessage to a member of another community', () => {
     ) => {
       sent.push(message)
       inFlight.push(
-        (await allMessages()).find((m) => m.messageUuid === message.messageUuid)?.deliveryState,
+        (await allMessages()).find(
+          (m) => m.messageUuid.toString() === message.messageUuid.toString(),
+        )?.deliveryState,
       )
       return { data: answer.data ?? null, error: answer.error ?? null }
     }) as any)
@@ -1220,7 +1226,7 @@ describe('sendChatMessage to a member of another community', () => {
   // recipient named, as the other member belongs to another community.
   it('notes a first message from the map with no recipient named', async () => {
     peerAnswers({ data: { mailState: 'mailed' } })
-    const someone = { communityUuid: peerUuid, gradidoID: uuidv4() }
+    const someone = { communityUuid: peerUuid, gradidoID: Uuid.v4() }
     const before = await hellosOf(bob)
 
     const res = await sayFromMap(someone, 'Hallo von der Karte')
@@ -1244,7 +1250,7 @@ describe('sendChatMessage to a member of another community', () => {
     expect(copy).toMatchObject({ notify: 'NONE', mailState: null })
     expect(sent).toHaveLength(1)
     expect(sent[0].notify).toBe('none')
-    expect(sent[0].messageUuid).toBe(copy.messageUuid)
+    expect(sent[0].messageUuid).toEqual(copy.messageUuid)
   })
 
   // E-034, A2: the other server's quiet held the mail back, and says so.
@@ -1285,8 +1291,8 @@ describe('sendChatMessage to a member of another community', () => {
    * util/chatMessageDelivery.test.ts, where each step can be made to fail.
    */
   describe('with a picture', () => {
-    const picturesOfMessage = async (messageUuid: string) =>
-      (await allPictures()).filter((picture) => picture.messageUuid === messageUuid)
+    const picturesOfMessage = async (messageUuid: Uuid | string) =>
+      (await allPictures()).filter((picture) => String(picture.messageUuid) === String(messageUuid))
 
     it('sends the picture with the message, under the name of its copy, and hands back the copy DELIVERED with it', async () => {
       peerAnswers({ data: { mailState: 'mailed' } })
@@ -1315,7 +1321,7 @@ describe('sendChatMessage to a member of another community', () => {
       expect(inFlight).toEqual(['pending'])
       const pictures = await picturesOfMessage(copy.messageUuid)
       expect(pictures).toHaveLength(1)
-      expect(pictures[0].imageUuid).toBe(copy.images[0].imageUuid)
+      expect(pictures[0].imageUuid).toEqual(copy.images[0].imageUuid)
       expect(pictures[0].image.equals(JPEG)).toBe(true)
     })
 
@@ -1360,7 +1366,7 @@ describe('sendChatMessage to a member of another community', () => {
     peerAnswers({ data: { mailState: null } })
     const before = await allMessages()
 
-    const res = await say({ communityUuid: strangerUuid, gradidoID: uuidv4() }, 'Hello?', 'EMAIL')
+    const res = await say({ communityUuid: strangerUuid, gradidoID: Uuid.v4() }, 'Hello?', 'EMAIL')
 
     expect(res.errors).toEqual([new GraphQLError('CHAT_MESSAGE_NOT_SENT: NO_WAY_TO_DELIVER')])
     expect(sendSpy).not.toHaveBeenCalled()
@@ -1371,7 +1377,7 @@ describe('sendChatMessage to a member of another community', () => {
     peerAnswers({ data: { mailState: null } })
     const before = await allMessages()
 
-    const res = await say({ communityUuid: uuidv4(), gradidoID: uuidv4() }, 'Hello?', 'EMAIL')
+    const res = await say({ communityUuid: Uuid.v4(), gradidoID: Uuid.v4() }, 'Hello?', 'EMAIL')
 
     expect(res.errors).toEqual([new GraphQLError('CHAT_MESSAGE_NOT_SENT: NO_WAY_TO_DELIVER')])
     expect(sendSpy).not.toHaveBeenCalled()

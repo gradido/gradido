@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { ChatMemberRef, dbSelectChatMessageForMember } from 'database'
+import { Uuid } from 'shared'
 import { LogError } from '@/server/LogError'
 
 /**
@@ -19,12 +20,12 @@ export async function checkedReplyTo(
   replyTo: string | null | undefined,
   caller: ChatMemberRef,
   conversationId: number | null,
-): Promise<string | null> {
+): Promise<Uuid | null> {
   if (!replyTo) {
     return null
   }
   const answered =
-    conversationId === null ? null : await dbSelectChatMessageForMember(replyTo, caller)
+    conversationId === null ? null : await dbSelectChatMessageForMember(Uuid.parse(replyTo), caller)
   if (!answered?.success || answered.value.conversationId !== conversationId) {
     throw new LogError('CHAT_MESSAGE_NOT_SENT: UNKNOWN_REPLY')
   }

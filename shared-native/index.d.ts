@@ -68,6 +68,17 @@ export function toDecimalPlaces(value: bigint, places: number): bigint
 export function durationToString(duration: bigint, precision?: number): string
 
 /**
+ * arnm/converter.h: arnm_uuid_from_string_with_known_size / arnm_uuid_to_string.
+ * Slower than the lookup tables of Uuid in shared (napi call and buffer allocation cost more
+ * than the conversion), see shared/test/uuid.bench.ts; kept for C++ parity.
+ */
+
+/** The 16 bytes of a uuid in the 8-4-4-4-12 form, any case; null for anything else. */
+export function uuidFromString(uuid: string): Buffer | null
+/** The 8-4-4-4-12 form in lowercase. @throws TypeError if uuid is not 16 bytes */
+export function uuidToString(uuid: Uint8Array): string
+
+/**
  * C function declarations for grdc_sign_key_pair are found in
  * gradido_blockchain_core/crypto/sign.h
  */
@@ -449,8 +460,10 @@ export class NativeCompleteTransaction {
   public getLedgerAnchor(): LedgerAnchor
   public getSenderPublicKey(): Uint8Array | null
   public getRecipientPublicKey(): Uint8Array | null
-  public getSenderCommunityUuid(): string | null
-  public getRecipientCommunityUuid(): string | null
+  /** the 16 bytes of the uuid */
+  public getSenderCommunityUuid(): Buffer | null
+  /** the 16 bytes of the uuid */
+  public getRecipientCommunityUuid(): Buffer | null
   public getRegisteredAccount(): Uint8Array | null
   // return 0 if tx type hasn't amount
   public getAmount(): bigint
@@ -459,7 +472,7 @@ export class NativeCompleteTransaction {
    */
   public getAccountBalanceForPublicKey(
     publicKey: Uint8Array | string,
-  ): { balance: bigint; publicKey: Uint8Array; coinCommunityUuid: string } | null
+  ): { balance: bigint; publicKey: Uint8Array; coinCommunityUuid: Buffer } | null
   public getTransactionType(): GrdtTransactionType
   public getTargetDate(): Date | null
   public getTimeoutDuration(): bigint
@@ -907,15 +920,17 @@ export class NativeUserQueries {
   /** balance in gdd units (GradidoUnit's bigint), rounded to the cent; linkCount: the open links held back */
   balanceAt(userId: number, timeMs: number): Promise<{ balance: bigint; linkCount: number }>
   /** null where no member of this community has the gradido id */
+  /** @param gradidoId - the 16 bytes of the uuid */
   roleByGradidoId(
-    gradidoId: string,
+    gradidoId: Uint8Array,
   ): Promise<{ id: number; role: string | null; supportDuty: boolean } | null>
   /**
    * The home member with the gradido id, not deleted: every column of the users row, with
    * `emailContact` (the address in force) and `role` (null without one), keyed and typed as
-   * database's drizzle schema reads them. Null for anybody else.
+   * database's drizzle schema reads them, except the uuid columns: their 16 bytes as Buffer.
+   * Null for anybody else.
    */
-  fullUserByGradidoId(gradidoId: string): Promise<Record<string, unknown> | null>
+  fullUserByGradidoId(gradidoId: Uint8Array): Promise<Record<string, unknown> | null>
 }
 
 /** The reads of database's NativeProjectBrandingRepository. */

@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { aliasedTable, and, asc, eq, exists, ne, or, sql } from 'drizzle-orm'
-import { VoidResult } from 'shared'
+import { Uuid, VoidResult } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import {
@@ -20,8 +20,8 @@ const ChatConversationMemberNotFound = (where: string) =>
  * has no users row here, and an alias changes (see migration 0128).
  */
 export interface ChatMemberRef {
-  communityUuid: string
-  gradidoId: string
+  communityUuid: Uuid
+  gradidoId: Uuid
 }
 
 /** The condition that names one member's row: the conversation and the pair. */

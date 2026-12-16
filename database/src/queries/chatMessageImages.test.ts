@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { eq, inArray } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { DBDuplicateEntryError } from '../errorTypes'
 import {
@@ -24,41 +26,41 @@ let db: MySql2Database
 // No foreign keys: a conversation id and the pairs of its members are all the rows need.
 const CONVERSATION = 9101
 const OTHER_CONVERSATION = 9102
-const HOME = '11111111-1111-4111-8111-111111111111'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
 const ANNA: ChatMemberRef = {
   communityUuid: HOME,
-  gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  gradidoId: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
 }
 const BEN: ChatMemberRef = {
   communityUuid: HOME,
-  gradidoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  gradidoId: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
 }
 const CARL: ChatMemberRef = {
   communityUuid: HOME,
-  gradidoId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  gradidoId: Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
 }
 
 // Messages of Anna and Ben, one of Anna and Carl, and one that is never filed.
-const WITH_PICTURES = '30000000-0000-4000-8000-000000000001'
-const WITHOUT_PICTURE = '30000000-0000-4000-8000-000000000002'
-const TO_BE_DELETED = '30000000-0000-4000-8000-000000000003'
-const WITH_CARL = '30000000-0000-4000-8000-000000000004'
-const NEVER_FILED = '30000000-0000-4000-8000-000000000005'
+const WITH_PICTURES = Uuid.parse('30000000-0000-4000-8000-000000000001')
+const WITHOUT_PICTURE = Uuid.parse('30000000-0000-4000-8000-000000000002')
+const TO_BE_DELETED = Uuid.parse('30000000-0000-4000-8000-000000000003')
+const WITH_CARL = Uuid.parse('30000000-0000-4000-8000-000000000004')
+const NEVER_FILED = Uuid.parse('30000000-0000-4000-8000-000000000005')
 const MESSAGES = [WITH_PICTURES, WITHOUT_PICTURE, TO_BE_DELETED, WITH_CARL]
 
-const FIRST_PICTURE = '40000000-0000-4000-8000-000000000001'
-const SECOND_PICTURE = '40000000-0000-4000-8000-000000000002'
-const DELETED_PICTURE = '40000000-0000-4000-8000-000000000003'
-const CARLS_PICTURE = '40000000-0000-4000-8000-000000000004'
-const ORPHAN_PICTURE = '40000000-0000-4000-8000-000000000005'
+const FIRST_PICTURE = Uuid.parse('40000000-0000-4000-8000-000000000001')
+const SECOND_PICTURE = Uuid.parse('40000000-0000-4000-8000-000000000002')
+const DELETED_PICTURE = Uuid.parse('40000000-0000-4000-8000-000000000003')
+const CARLS_PICTURE = Uuid.parse('40000000-0000-4000-8000-000000000004')
+const ORPHAN_PICTURE = Uuid.parse('40000000-0000-4000-8000-000000000005')
 
 // Two pictures that differ, so a query that hands back the wrong one cannot pass.
 const JPEG_A = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0xff, 0xd9])
 const JPEG_B = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0x00, 0x10, 0x45, 0x78, 0x69, 0xff, 0xd9])
 
 const picture = (
-  imageUuid: string,
-  messageUuid: string,
+  imageUuid: Uuid,
+  messageUuid: Uuid,
   rest: Partial<ChatMessageImageInsert> = {},
 ): ChatMessageImageInsert => ({
   imageUuid,
@@ -71,7 +73,7 @@ const picture = (
   ...rest,
 })
 
-const fileMessage = async (messageUuid: string, conversationId: number): Promise<void> => {
+const fileMessage = async (messageUuid: Uuid, conversationId: number): Promise<void> => {
   const filed = await dbInsertChatMessage({
     messageUuid,
     conversationId,
@@ -88,7 +90,7 @@ const fileMessage = async (messageUuid: string, conversationId: number): Promise
 }
 
 /** The bytes a member gets for a picture, or null. */
-const pictureFor = async (imageUuid: string, member: ChatMemberRef): Promise<Buffer | null> => {
+const pictureFor = async (imageUuid: Uuid, member: ChatMemberRef): Promise<Buffer | null> => {
   const found = await dbSelectChatMessageImageForMember(imageUuid, member)
   return found.success ? found.value : null
 }
@@ -153,7 +155,7 @@ describe('chatMessageImages query test', () => {
   it('refuses a taken uuid, and a taken place in a message, and files neither', async () => {
     const takenUuid = await dbInsertChatMessageImage(picture(FIRST_PICTURE, WITHOUT_PICTURE))
     const takenPlace = await dbInsertChatMessageImage(
-      picture('40000000-0000-4000-8000-000000000009', WITH_PICTURES),
+      picture(Uuid.parse('40000000-0000-4000-8000-000000000009'), WITH_PICTURES),
     )
 
     for (const refused of [takenUuid, takenPlace]) {
@@ -209,7 +211,7 @@ describe('chatMessageImages query test', () => {
 
   it('hands nothing for a uuid no picture has', async () => {
     const found = await dbSelectChatMessageImageForMember(
-      '40000000-0000-4000-8000-00000000000f',
+      Uuid.parse('40000000-0000-4000-8000-00000000000f'),
       ANNA,
     )
     expect(found.success).toBe(false)

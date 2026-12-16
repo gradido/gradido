@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { SupportTicketMessageType } from '@enum/SupportTicketMessageType'
+import { Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 
 /**
@@ -34,10 +35,10 @@ export class AdminSupportTicketMessage {
   userAvatarColorIndex: number | null
 
   @Field(() => String, { nullable: true })
-  userGradidoID: string | null
+  userGradidoID: Uuid | null
 
   @Field(() => String, { nullable: true })
-  userCommunityUuid: string | null
+  userCommunityUuid: Uuid | null
 
   // Null where there is nothing to show (dbFindMemberAvatarTimestamps).
   @Field(() => Date, { nullable: true })

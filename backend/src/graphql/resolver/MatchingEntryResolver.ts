@@ -10,7 +10,7 @@ import {
   dbUpdateMatchingEntry,
   MatchingEntrySelect,
 } from 'database'
-import { parseOrThrowFirstIssue, sameWords } from 'shared'
+import { parseOrThrowFirstIssue, sameWords, Uuid } from 'shared'
 import { Arg, Authorized, Ctx, Mutation, Query, Resolver } from 'type-graphql'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
 import { RIGHTS } from '@/auth/RIGHTS'
@@ -35,8 +35,9 @@ import { removeMatchingEntryFromGms, syncMatchingEntryToGms } from './util/syncM
  * as one who reaches for someone else's.
  */
 const findOwnEntry = async (uuid: string, userId: number): Promise<MatchingEntrySelect> => {
-  const result = await dbSelectMatchingEntryByUuid(uuid)
-  if (!result.success) {
+  const entryUuid = Uuid.fromString(uuid)
+  const result = entryUuid ? await dbSelectMatchingEntryByUuid(entryUuid) : null
+  if (!result?.success) {
     throw new LogError('MatchingEntry not found', uuid)
   }
   if (result.value.userId !== userId) {
@@ -169,7 +170,7 @@ export class MatchingEntryResolver {
       throw new LogError('Could not update MatchingEntry', uuid)
     }
 
-    const entry = await readBackMatchingEntry(uuid)
+    const entry = await readBackMatchingEntry(stored.uuid)
     await syncMatchingEntryToGms(user, entry)
     matchingKeyingRun.nudge()
     return new MatchingEntry(entry)
@@ -183,13 +184,13 @@ export class MatchingEntryResolver {
     @Ctx() context: Context,
   ): Promise<MatchingEntry> {
     const user = getUser(context)
-    await findOwnEntry(uuid, user.id)
-    const changed = await dbSetMatchingEntryActive(uuid, active)
+    const stored = await findOwnEntry(uuid, user.id)
+    const changed = await dbSetMatchingEntryActive(stored.uuid, active)
     if (!changed.success) {
       throw new LogError('Could not change MatchingEntry state', uuid)
     }
 
-    const entry = await readBackMatchingEntry(uuid)
+    const entry = await readBackMatchingEntry(stored.uuid)
     // Pausing removes it from the GMS, resuming puts it back - the sync reads the
     // state and does the right thing either way.
     await syncMatchingEntryToGms(user, entry)
@@ -213,12 +214,12 @@ export class MatchingEntryResolver {
     @Arg('exactSentence', () => Boolean) exactSentence: boolean,
     @Ctx() context: Context,
   ): Promise<MatchingEntry> {
-    await findOwnEntry(uuid, getUser(context).id)
-    const changed = await dbSetMatchingEntryExactSentence(uuid, exactSentence)
+    const stored = await findOwnEntry(uuid, getUser(context).id)
+    const changed = await dbSetMatchingEntryExactSentence(stored.uuid, exactSentence)
     if (!changed.success) {
       throw new LogError('Could not change MatchingEntry state', uuid)
     }
-    return new MatchingEntry(await readBackMatchingEntry(uuid))
+    return new MatchingEntry(await readBackMatchingEntry(stored.uuid))
   }
 
   @Authorized([RIGHTS.DELETE_MATCHING_ENTRY])
@@ -228,15 +229,15 @@ export class MatchingEntryResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const user = getUser(context)
-    await findOwnEntry(uuid, user.id)
-    const deleted = await dbDeleteMatchingEntryByUuid(uuid)
+    const stored = await findOwnEntry(uuid, user.id)
+    const deleted = await dbDeleteMatchingEntryByUuid(stored.uuid)
     if (!deleted.success) {
       throw new LogError('Could not delete MatchingEntry', uuid)
     }
 
     // The row is gone here; the GMS copy has to follow, and a lost delete would
     // leave it behind for good - so this one is retried.
-    await removeMatchingEntryFromGms(uuid)
+    await removeMatchingEntryFromGms(stored.uuid)
     return true
   }
 }

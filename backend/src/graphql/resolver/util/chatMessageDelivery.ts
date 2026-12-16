@@ -26,8 +26,7 @@ import {
   CommunitiesSelect,
   User as DbUser,
 } from 'database'
-import { uuidv4Schema } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import * as v from 'valibot'
 import { LogError } from '@/server/LogError'
 
@@ -70,7 +69,7 @@ export interface ChatMessageLocalDelivery {
   /** A copy the sender forwards (E-059): who wrote it first, and what goes with it in the mail. */
   forwarded?: ChatMessageForwarded | null
   /** The message of their conversation the message answers, checked by the caller. */
-  replyToMessageUuid?: string | null
+  replyToMessageUuid?: Uuid | null
 }
 
 /**
@@ -121,12 +120,12 @@ export async function deliverChatMessageLocally({
     gradidoId: recipientUser.gradidoID,
   }
   // The pictures are filed under it before the message is.
-  const messageUuid = uuidv4()
+  const messageUuid = Uuid.v4()
   if (
     images.length > 0 &&
     !(await storeChatMessageImages(
       messageUuid,
-      images.map((picture, position) => ({ ...picture, imageUuid: uuidv4(), position })),
+      images.map((picture, position) => ({ ...picture, imageUuid: Uuid.v4(), position })),
     ))
   ) {
     return null
@@ -192,7 +191,7 @@ export interface ChatMessageBorderDelivery {
   senderUser: DbUser
   /** The recipient's community, authenticated: the request goes there, and its uuid files the copy. */
   receiverCom: CommunitiesSelect
-  recipientGradidoId: string
+  recipientGradidoId: Uuid
   subject: string | null
   body: string
   /** The sender's wish after the wake-up rule (chatMessageNotify); the form always mails. */
@@ -213,7 +212,7 @@ export interface ChatMessageBorderDelivery {
    * this server's own copy only: the request does not carry it yet, and the other server files
    * an ordinary message.
    */
-  replyToMessageUuid?: string | null
+  replyToMessageUuid?: Uuid | null
 }
 
 /**
@@ -252,16 +251,16 @@ export async function deliverChatMessageAcrossBorder({
   replyToMessageUuid = null,
 }: ChatMessageBorderDelivery): Promise<{ stored: ChatMessageSelect | null; error: string | null }> {
   // The other server finds its member by the gradido id alone, as it always did.
-  if (!v.safeParse(uuidv4Schema, recipientGradidoId).success) {
+  if (!recipientGradidoId.isV4()) {
     return { stored: null, error: 'Recipient user not found' }
   }
   const recipient = { communityUuid: receiverCom.communityUuid, gradidoId: recipientGradidoId }
   // The id both copies are filed under, and the names of the pictures: chosen before anything is
   // measured, filed or sent.
-  const messageUuid = uuidv4()
+  const messageUuid = Uuid.v4()
   const pictures = images.map((picture, position) => ({
     ...picture,
-    imageUuid: uuidv4(),
+    imageUuid: Uuid.v4(),
     position,
   }))
   // Parsed here, not first in the client: a message the request would refuse is not filed as sent.

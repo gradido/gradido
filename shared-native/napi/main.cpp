@@ -39,6 +39,8 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     exports.Set("gradidoUnitToString", Napi::Function::New(env, gradidoUnit::ToString));
     exports.Set("toDecimalPlaces", Napi::Function::New(env, gradidoUnit::ToDecimalPlaces));
     exports.Set("durationToString", Napi::Function::New(env, gradido::utils::DurationToString));
+    exports.Set("uuidFromString", Napi::Function::New(env, gradido::utils::UuidFromString));
+    exports.Set("uuidToString", Napi::Function::New(env, gradido::utils::UuidToString));
     exports.Set("signKeyPairGenerateFromSeed", Napi::Function::New(env, gradido::crypto::GenerateFromSeed));
     exports.Set("signKeyPairDerive", Napi::Function::New(env, gradido::crypto::Derive));
     exports.Set("signKeyPairDeriveUuid", Napi::Function::New(env, gradido::crypto::DeriveUuid));

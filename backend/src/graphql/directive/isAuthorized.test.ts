@@ -7,7 +7,7 @@
 // dht-node/src/dht_node/validateCommunity.test.ts shows: the fakes are declared before
 // `jest.mock`, each factory hands out its own fakes, and the module under test is imported in
 // `beforeAll`.
-import { AuthError, AuthErrorType } from 'shared'
+import { AuthError, AuthErrorType, Uuid } from 'shared'
 import type { AuthCheckerFn } from 'type-graphql'
 import type { Context } from '@/server/context'
 
@@ -130,7 +130,7 @@ describe("isAuthorized on the device's long-lived sign-in", () => {
   it('lets a right of LITE_RIGHTS through, for the member of the sign-in, without a successor', async () => {
     const context = requestWith(LITE_TOKEN)
     expect(await check(context, [RIGHTS.SEND_CHAT_MESSAGE])).toBe(true)
-    expect(mockFindUser).toHaveBeenCalledWith(GRADIDO_ID)
+    expect(mockFindUser).toHaveBeenCalledWith(Uuid.parse(GRADIDO_ID))
     expect(context.setHeaders).toEqual([])
     expect(context.liteSession?.id).toBe(9)
     expect(mockVerifyOrRenew).not.toHaveBeenCalled()

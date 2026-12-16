@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import { cleanDB } from '@test/helpers'
 import { ApiClient } from 'core'
 import { AppDatabase, dbInsertHomeCommunity, getHomeCommunityDrizzle } from 'database'
-import { AppContext, createKeyPair, InvalidResponseSignatureError } from 'shared'
+import { AppContext, createKeyPair, InvalidResponseSignatureError, Uuid } from 'shared'
 import { Ed25519KeyPair, X25519KeyPair } from 'shared-native'
 import { createServer } from './createServer'
 
@@ -18,7 +18,7 @@ const homeKeys = {
 }
 const homeEncryptionKeys = X25519KeyPair.generate()
 const home = {
-  communityUuid: '56a55482-909e-46a4-bfa2-cd025e894eba',
+  communityUuid: Uuid.parse('56a55482-909e-46a4-bfa2-cd025e894eba'),
   url: 'http://home.example/api/',
   name: 'Gradido Akademie',
   description: 'Die Community, die hier antwortet',
@@ -64,7 +64,7 @@ describe('GET peer-api/v1/communityInfos', () => {
     expect(error).toBeNull()
     // Eden types the date as the string on the wire, and hands it out read as Date
     expect(data as unknown).toEqual({
-      communityUuid: home.communityUuid,
+      communityUuid: home.communityUuid.toString(),
       name: home.name,
       description: home.description,
       creationDate: home.creationDate,

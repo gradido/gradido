@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../../AppDatabase'
 import { User } from '../../entity'
 import { ContributionStatus, TransactionTypeId } from '../../enum'
@@ -17,10 +17,10 @@ import {
 } from './creation'
 import { SeedUserRef, userFactory } from './user'
 
-const COMMUNITY_UUID = '0bd3a4a9-31a4-4b0a-8f3c-0c1d7a4b6f00'
+const COMMUNITY_UUID = Uuid.parse('0bd3a4a9-31a4-4b0a-8f3c-0c1d7a4b6f00')
 const ref = (id: number, name: string): SeedUserRef => ({
   id,
-  gradidoId: `gradido-id-${id}`,
+  gradidoId: Uuid.v4(),
   communityUuid: COMMUNITY_UUID,
   name,
 })

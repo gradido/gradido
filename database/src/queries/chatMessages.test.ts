@@ -1,7 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { eq, inArray } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import {
   ChatMessageInsert,
@@ -36,13 +37,10 @@ let db: MySql2Database
 // No foreign key: a conversation id and the sender's pair are all a row needs.
 const CONVERSATION = 815
 const OTHER_CONVERSATION = 816
-const HOME = '11111111-1111-4111-8111-111111111111'
-const ANNA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const ANNA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
 
-const message = (
-  messageUuid: string,
-  rest: Partial<ChatMessageInsert> = {},
-): ChatMessageInsert => ({
+const message = (messageUuid: Uuid, rest: Partial<ChatMessageInsert> = {}): ChatMessageInsert => ({
   messageUuid,
   conversationId: CONVERSATION,
   senderCommunityUuid: HOME,
@@ -54,9 +52,9 @@ const message = (
   ...rest,
 })
 
-const FIRST = '10000000-0000-4000-8000-000000000001'
-const SECOND = '10000000-0000-4000-8000-000000000002'
-const THIRD = '10000000-0000-4000-8000-000000000003'
+const FIRST = Uuid.parse('10000000-0000-4000-8000-000000000001')
+const SECOND = Uuid.parse('10000000-0000-4000-8000-000000000002')
+const THIRD = Uuid.parse('10000000-0000-4000-8000-000000000003')
 
 beforeAll(async () => {
   await appDB.init()
@@ -127,7 +125,7 @@ describe('chatMessages query test', () => {
       message(FIRST, { conversationId: OTHER_CONVERSATION }),
     )
     const someoneElse = await dbInsertChatMessage(
-      message(FIRST, { senderGradidoId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' }),
+      message(FIRST, { senderGradidoId: Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc') }),
     )
 
     for (const result of [elsewhere, someoneElse]) {
@@ -141,7 +139,9 @@ describe('chatMessages query test', () => {
   })
 
   it('takes a delivery that came twice as the same message whatever the case of its sender', async () => {
-    const again = await dbInsertChatMessage(message(FIRST, { senderGradidoId: ANNA.toUpperCase() }))
+    const again = await dbInsertChatMessage(
+      message(FIRST, { senderGradidoId: Uuid.parse(ANNA.toString().toUpperCase()) }),
+    )
     expect(again.success).toBe(true)
   })
 
@@ -157,7 +157,7 @@ describe('chatMessages query test', () => {
 
   it('moves a message from pending to delivered, stamps the attempt and notes the mail', async () => {
     const pending = await dbInsertChatMessage(
-      message('20000000-0000-4000-8000-000000000001', { deliveryState: 'pending' }),
+      message(Uuid.parse('20000000-0000-4000-8000-000000000001'), { deliveryState: 'pending' }),
     )
     if (!pending.success) {
       throw new Error('fixture: the pending message was not filed')
@@ -190,7 +190,7 @@ describe('chatMessages query test', () => {
 
   it('marks a message whose delivery failed', async () => {
     const pending = await dbInsertChatMessage(
-      message('20000000-0000-4000-8000-000000000002', { deliveryState: 'pending' }),
+      message(Uuid.parse('20000000-0000-4000-8000-000000000002'), { deliveryState: 'pending' }),
     )
     if (!pending.success) {
       throw new Error('fixture: the pending message was not filed')
@@ -216,7 +216,9 @@ describe('chatMessages query test', () => {
 
   // E-034: a message within the community has no delivery; only what became of its mail.
   it('notes what became of the mail of a local message, and changes nothing else', async () => {
-    const local = await dbInsertChatMessage(message('20000000-0000-4000-8000-000000000003'))
+    const local = await dbInsertChatMessage(
+      message(Uuid.parse('20000000-0000-4000-8000-000000000003')),
+    )
     if (!local.success) {
       throw new Error('fixture: the local message was not filed')
     }
@@ -242,7 +244,9 @@ describe('chatMessages query test', () => {
 describe('dbSelectChatMessagesPage', () => {
   const PAGED = 817
   // Five messages in the order they arrive, the third of them deleted later on.
-  const PAGED_UUIDS = [1, 2, 3, 4, 5].map((n) => `30000000-0000-4000-8000-00000000000${n}`)
+  const PAGED_UUIDS = [1, 2, 3, 4, 5].map((n) =>
+    Uuid.parse(`30000000-0000-4000-8000-00000000000${n}`),
+  )
   let filed: ChatMessageSelect[]
 
   const uuidsOf = (messages: ChatMessageSelect[]) => messages.map((m) => m.messageUuid)
@@ -258,7 +262,7 @@ describe('dbSelectChatMessagesPage', () => {
     }
     // Another conversation's message in between, which no page of this one may carry.
     await dbInsertChatMessage(
-      message('30000000-0000-4000-8000-000000000009', { conversationId: PAGED + 1 }),
+      message(Uuid.parse('30000000-0000-4000-8000-000000000009'), { conversationId: PAGED + 1 }),
     )
     await db
       .update(chatMessagesTable)
@@ -323,7 +327,7 @@ describe('dbSelectChatMessagesPage', () => {
  * so a conversation another block left behind must not have them in it.
  */
 describe('dbSelectChatMessagesSince', () => {
-  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: uuidv4() })
+  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   const LENA = pair()
   const MAX = pair()
   const NIKO = pair()
@@ -356,7 +360,7 @@ describe('dbSelectChatMessagesSince', () => {
     filed = []
     for (const [conversationId, sender, body] of ARRIVALS) {
       const stored = await dbInsertChatMessage(
-        message(uuidv4(), {
+        message(Uuid.v4(), {
           conversationId,
           senderCommunityUuid: sender.communityUuid,
           senderGradidoId: sender.gradidoId,
@@ -411,7 +415,7 @@ describe('dbSelectChatMessagesSince', () => {
 
   // A second device or tab of the same person learns what was written elsewhere.
   it("hands out the member's own messages as well", async () => {
-    const own = (await since(0)).messages.filter((m) => m.senderGradidoId === LENA.gradidoId)
+    const own = (await since(0)).messages.filter((m) => m.senderGradidoId.equals(LENA.gradidoId))
     expect(bodiesOf(own)).toEqual(['Lena to Max', 'Lena to the group'])
   })
 
@@ -453,7 +457,10 @@ describe('dbSelectChatMessagesSince', () => {
   })
 
   it('answers the same for the member named in capitals, as the column compares', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: LENA.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(LENA.gradidoId.toString().toUpperCase()),
+    }
     expect(await dbSelectChatMessagesSince(shouting, { afterId: 0, limit: 50 })).toEqual(
       await since(0),
     )
@@ -477,7 +484,7 @@ describe('dbSelectChatMessagesSince', () => {
  * is not marked deleted -- and the first writer a forwarded copy carries (migration 0150).
  */
 describe('dbSelectChatMessageForMember', () => {
-  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: uuidv4() })
+  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   const LENA = pair()
   const MAX = pair()
   const NIKO = pair()
@@ -496,7 +503,7 @@ describe('dbSelectChatMessageForMember', () => {
     return stored.value
   }
   const from = (sender: ChatMemberRef, conversationId: number, body: string, rest = {}) =>
-    message(uuidv4(), {
+    message(Uuid.v4(), {
       conversationId,
       senderCommunityUuid: sender.communityUuid,
       senderGradidoId: sender.gradidoId,
@@ -544,18 +551,24 @@ describe('dbSelectChatMessageForMember', () => {
   })
 
   it('hands out nothing for a uuid without a row', async () => {
-    expect((await dbSelectChatMessageForMember(uuidv4(), LENA)).success).toBe(false)
+    expect((await dbSelectChatMessageForMember(Uuid.v4(), LENA)).success).toBe(false)
   })
 
   it('finds the message whatever the case of the uuid and the member, as the columns compare', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: LENA.gradidoId.toUpperCase() }
-    const found = await dbSelectChatMessageForMember(lenas.messageUuid.toUpperCase(), shouting)
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(LENA.gradidoId.toString().toUpperCase()),
+    }
+    const found = await dbSelectChatMessageForMember(
+      Uuid.parse(lenas.messageUuid.toString().toUpperCase()),
+      shouting,
+    )
     expect(found.success && found.value.id).toBe(lenas.id)
   })
 
   it('files and hands back the first writer of a forwarded copy, and none for any other message', async () => {
-    expect(forwarded.forwardedFromCommunityUuid).toBe(NIKO.communityUuid)
-    expect(forwarded.forwardedFromGradidoId).toBe(NIKO.gradidoId)
+    expect(forwarded.forwardedFromCommunityUuid).toEqual(NIKO.communityUuid)
+    expect(forwarded.forwardedFromGradidoId).toEqual(NIKO.gradidoId)
     expect(lenas.forwardedFromCommunityUuid).toBeNull()
     expect(lenas.forwardedFromGradidoId).toBeNull()
   })
@@ -566,7 +579,7 @@ describe('dbSelectChatMessageForMember', () => {
  * deleted, and never a forwarded copy -- stamped with the database's clock.
  */
 describe('dbUpdateChatMessageBody', () => {
-  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: uuidv4() })
+  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   const LENA = pair()
   const MAX = pair()
   const WITH_MAX = 851
@@ -583,7 +596,7 @@ describe('dbUpdateChatMessageBody', () => {
     return stored.value
   }
   const from = (sender: ChatMemberRef, body: string, rest = {}) =>
-    message(uuidv4(), {
+    message(Uuid.v4(), {
       conversationId: WITH_MAX,
       senderCommunityUuid: sender.communityUuid,
       senderGradidoId: sender.gradidoId,
@@ -667,7 +680,7 @@ describe('dbUpdateChatMessageBody', () => {
 
   // ⛔ The pair is part of the where clause: a caller naming somebody else changes nothing.
   it("changes nothing of somebody else's message", async () => {
-    for (const notTheWriter of [LENA, { communityUuid: uuidv4(), gradidoId: MAX.gradidoId }]) {
+    for (const notTheWriter of [LENA, { communityUuid: Uuid.v4(), gradidoId: MAX.gradidoId }]) {
       const refused = await dbUpdateChatMessageBody(maxs.messageUuid, notTheWriter, 'not mine')
       expect(refused.success).toBe(false)
       if (!refused.success) {
@@ -693,7 +706,7 @@ describe('dbUpdateChatMessageBody', () => {
   })
 
   it('reports a uuid without a row as not found', async () => {
-    const result = await dbUpdateChatMessageBody(uuidv4(), LENA, 'nothing there')
+    const result = await dbUpdateChatMessageBody(Uuid.v4(), LENA, 'nothing there')
     expect(result.success).toBe(false)
     if (!result.success) {
       expect(result.error.name).toBe('DBNotFoundError')
@@ -701,9 +714,12 @@ describe('dbUpdateChatMessageBody', () => {
   })
 
   it('finds the message whatever the case of the uuid and the writer, as the columns compare', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: MAX.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(MAX.gradidoId.toString().toUpperCase()),
+    }
     const changed = await dbUpdateChatMessageBody(
-      maxs.messageUuid.toUpperCase(),
+      Uuid.parse(maxs.messageUuid.toString().toUpperCase()),
       shouting,
       'Max to Lena, louder',
     )
@@ -718,7 +734,7 @@ describe('dbUpdateChatMessageBody', () => {
  * pairs made for this block, as for dbSelectChatMessagesSince.
  */
 describe('dbSelectChatMessagesEditedAfter', () => {
-  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: uuidv4() })
+  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   const LENA = pair()
   const MAX = pair()
   const NIKO = pair()
@@ -761,7 +777,7 @@ describe('dbSelectChatMessagesEditedAfter', () => {
     filed = []
     for (const [conversationId, sender, body, editedAt] of ARRIVALS) {
       const stored = await dbInsertChatMessage(
-        message(uuidv4(), {
+        message(Uuid.v4(), {
           conversationId,
           senderCommunityUuid: sender.communityUuid,
           senderGradidoId: sender.gradidoId,
@@ -831,7 +847,7 @@ describe('dbSelectChatMessagesEditedAfter', () => {
 
   // A second device or tab of the same person learns what was changed elsewhere.
   it("hands out the member's own changed messages as well", async () => {
-    const own = (await from(at(0))).messages.filter((m) => m.senderGradidoId === LENA.gradidoId)
+    const own = (await from(at(0))).messages.filter((m) => m.senderGradidoId.equals(LENA.gradidoId))
     expect(bodiesOf(own)).toEqual(['Lena to Max'])
   })
 
@@ -903,7 +919,10 @@ describe('dbSelectChatMessagesEditedAfter', () => {
   })
 
   it('answers the same for the member named in capitals, as the column compares', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: LENA.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(LENA.gradidoId.toString().toUpperCase()),
+    }
     expect(
       await dbSelectChatMessagesEditedAfter(shouting, {
         after: { editedAt: at(0), id: 0 },
@@ -937,7 +956,7 @@ describe('dbSelectChatMessagesEditedAfter', () => {
  * and who may leave the stamp.
  */
 describe('dbUpdateChatMessageReactedAt and dbSelectChatMessagesReactedAfter', () => {
-  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: uuidv4() })
+  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   const LENA = pair()
   const MAX = pair()
   const NIKO = pair()
@@ -973,7 +992,7 @@ describe('dbUpdateChatMessageReactedAt and dbSelectChatMessagesReactedAfter', ()
     filed = []
     for (const [conversationId, sender, body, reactedAt, editedAt] of ARRIVALS) {
       const stored = await dbInsertChatMessage(
-        message(uuidv4(), {
+        message(Uuid.v4(), {
           conversationId,
           senderCommunityUuid: sender.communityUuid,
           senderGradidoId: sender.gradidoId,
@@ -1115,7 +1134,10 @@ describe('dbUpdateChatMessageReactedAt and dbSelectChatMessagesReactedAfter', ()
   })
 
   it('finds the member whatever the case of the pair, as the columns compare', async () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: MAX.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(MAX.gradidoId.toString().toUpperCase()),
+    }
     expect(await dbUpdateChatMessageReactedAt(filed[3].id, shouting)).toEqual({ success: true })
   })
 
@@ -1158,16 +1180,16 @@ describe('dbUpdateChatMessageReactedAt and dbSelectChatMessagesReactedAfter', ()
  */
 describe('dbSelectChatMessagesByUuids', () => {
   const QUOTING = 861
-  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: uuidv4() })
+  const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   const OLGA = pair()
   // With letters in both cases: the column compares without regard to case.
-  const QUOTED = 'abcdef00-0000-4000-8000-00000000aa01'
-  const QUOTED_TOO = 'ABCDEF00-0000-4000-8000-00000000AA02'
-  const DELETED = 'abcdef00-0000-4000-8000-00000000aa03'
-  const ANSWER = 'abcdef00-0000-4000-8000-00000000aa04'
-  const NOBODYS = 'abcdef00-0000-4000-8000-00000000aa09'
+  const QUOTED = Uuid.parse('abcdef00-0000-4000-8000-00000000aa01')
+  const QUOTED_TOO = Uuid.parse('ABCDEF00-0000-4000-8000-00000000AA02')
+  const DELETED = Uuid.parse('abcdef00-0000-4000-8000-00000000aa03')
+  const ANSWER = Uuid.parse('abcdef00-0000-4000-8000-00000000aa04')
+  const NOBODYS = Uuid.parse('abcdef00-0000-4000-8000-00000000aa09')
 
-  const from = (messageUuid: string, body: string, rest: Partial<ChatMessageInsert> = {}) =>
+  const from = (messageUuid: Uuid, body: string, rest: Partial<ChatMessageInsert> = {}) =>
     message(messageUuid, {
       conversationId: QUOTING,
       senderCommunityUuid: OLGA.communityUuid,
@@ -1198,7 +1220,7 @@ describe('dbSelectChatMessagesByUuids', () => {
     await db.delete(chatMessagesTable).where(eq(chatMessagesTable.conversationId, QUOTING))
   })
 
-  const bodies = async (uuids: string[]) =>
+  const bodies = async (uuids: Uuid[]) =>
     (await dbSelectChatMessagesByUuids(uuids)).map((row) => row.body).sort()
 
   it('hands back the messages named, each once, and no other', async () => {
@@ -1210,8 +1232,10 @@ describe('dbSelectChatMessagesByUuids', () => {
   })
 
   it('finds a message whatever the case its uuid is asked in', async () => {
-    expect(await bodies([QUOTED.toUpperCase()])).toEqual(['the first quoted'])
-    expect(await bodies([QUOTED_TOO.toLowerCase()])).toEqual(['the second quoted'])
+    expect(await bodies([Uuid.parse(QUOTED.toString().toUpperCase())])).toEqual([
+      'the first quoted',
+    ])
+    expect(await bodies([QUOTED_TOO])).toEqual(['the second quoted'])
   })
 
   it('leaves out a message marked deleted, and a uuid nothing is filed under', async () => {
@@ -1225,7 +1249,7 @@ describe('dbSelectChatMessagesByUuids', () => {
 
   it('files what a message answers with it, and nothing on every other message', async () => {
     const [answer] = await dbSelectChatMessagesByUuids([ANSWER])
-    expect(answer.replyToMessageUuid).toBe(QUOTED)
+    expect(answer.replyToMessageUuid).toEqual(QUOTED)
     const [quoted] = await dbSelectChatMessagesByUuids([QUOTED])
     expect(quoted.replyToMessageUuid).toBeNull()
   })
@@ -1237,13 +1261,13 @@ describe('dbSelectChatMessagesByUuids', () => {
  */
 describe('dbSelectChatMessagesByIds', () => {
   const LISTED = 862
-  const OLGA: ChatMemberRef = { communityUuid: HOME, gradidoId: uuidv4() }
+  const OLGA: ChatMemberRef = { communityUuid: HOME, gradidoId: Uuid.v4() }
   const ids: Record<string, number> = {}
 
   beforeAll(async () => {
     for (const body of ['the first', 'the second', 'deleted later']) {
       const stored = await dbInsertChatMessage(
-        message(uuidv4(), {
+        message(Uuid.v4(), {
           conversationId: LISTED,
           senderCommunityUuid: OLGA.communityUuid,
           senderGradidoId: OLGA.gradidoId,

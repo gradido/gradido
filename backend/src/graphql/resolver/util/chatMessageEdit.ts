@@ -2,7 +2,7 @@
 
 import { ApiClientCache } from 'core'
 import { ChatMemberRef, dbFindAuthenticatedForeignCommunityByIdentifier } from 'database'
-import { VoidResult } from 'shared'
+import { Uuid, VoidResult } from 'shared'
 
 /**
  * Why a changed text did not reach the other server, for the member's wallet and for the log:
@@ -33,13 +33,16 @@ export async function carryChatMessageEditAcrossBorder({
   body,
 }: {
   writer: ChatMemberRef
-  otherCommunityUuid: string
-  messageUuid: string
+  otherCommunityUuid: Uuid
+  messageUuid: Uuid
   body: string
 }): Promise<VoidResult<ChatMessageEditNotCarried>> {
   const receiverCom = await dbFindAuthenticatedForeignCommunityByIdentifier(otherCommunityUuid)
   if (!receiverCom) {
-    return { success: false, error: { reason: 'NO_WAY_TO_DELIVER', detail: otherCommunityUuid } }
+    return {
+      success: false,
+      error: { reason: 'NO_WAY_TO_DELIVER', detail: otherCommunityUuid.toString() },
+    }
   }
   const { error } = await ApiClientCache.getInstance()
     .get(receiverCom)

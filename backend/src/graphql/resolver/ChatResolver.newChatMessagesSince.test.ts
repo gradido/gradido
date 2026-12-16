@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import {
   ChatMessageReactionSelect,
   ChatMessageSelect,
@@ -13,6 +14,7 @@ import {
   dbSelectDirectChatPartnersWithUnread,
   dbSelectUnreadReceivedTransfers,
 } from 'database'
+import { Uuid } from 'shared'
 import {
   CHAT_EDITS_SETTLE_MS,
   CHAT_UPDATE_MESSAGES_DEFAULT,
@@ -46,9 +48,9 @@ jest.mock('database', () => {
   }
 })
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const LENA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const MAX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const MAX = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
 
 // The database's clock at the beat, and the moment the changes count as settled up to.
 const NOW = new Date('2026-10-01T09:00:30.000Z')
@@ -95,7 +97,7 @@ const lenasRequest = (): Context => ({
 /** A message Max wrote to Lena, filed under this id. */
 const fromMax = (id: number, rest: Partial<ChatMessageSelect> = {}): ChatMessageSelect => ({
   id,
-  messageUuid: `10000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
+  messageUuid: Uuid.parse(`10000000-0000-4000-8000-${String(id).padStart(12, '0')}`),
   conversationId: 3,
   senderCommunityUuid: HOME,
   senderGradidoId: MAX,
@@ -128,7 +130,7 @@ const reactedTo = (id: number, reactedAt: Date, rest: Partial<ChatMessageSelect>
 const reaction = (
   id: number,
   messageId: number,
-  gradidoId: string,
+  gradidoId: Uuid,
   emoji: string,
 ): ChatMessageReactionSelect => ({
   id,
@@ -266,7 +268,7 @@ describe('newChatMessagesSince, what the resolver decides itself', () => {
   it('asks for the pictures of the messages it hands out in one query, and hands them on', async () => {
     summary.mockResolvedValue(standing(60, 1))
     since.mockResolvedValue({ messages: [fromMax(11), fromMax(12)], hasMore: false })
-    const PICTURE = '40000000-0000-4000-8000-000000000012'
+    const PICTURE = Uuid.parse('40000000-0000-4000-8000-000000000012')
     infos.mockResolvedValue([
       {
         imageUuid: PICTURE,
@@ -282,7 +284,7 @@ describe('newChatMessagesSince, what the resolver decides itself', () => {
     expect(infos.mock.calls).toEqual([[[fromMax(11).messageUuid, fromMax(12).messageUuid]]])
     expect(update.messages.map((message) => message.images)).toEqual([
       [],
-      [{ imageUuid: PICTURE, width: 924, height: 520 }],
+      [{ imageUuid: PICTURE.toString(), width: 924, height: 520 }],
     ])
   })
 })
@@ -406,7 +408,7 @@ describe('newChatMessagesSince, the changed messages (E-060)', () => {
   })
 
   it('asks for the pictures of the changed messages as well, and hands them on', async () => {
-    const PICTURE = '40000000-0000-4000-8000-000000000007'
+    const PICTURE = Uuid.parse('40000000-0000-4000-8000-000000000007')
     editedAfter.mockResolvedValue({ messages: [changed(7, before(2_000))], hasMore: false })
     infos.mockResolvedValue([
       { imageUuid: PICTURE, messageUuid: fromMax(7).messageUuid, position: 0, width: 4, height: 3 },
@@ -415,7 +417,9 @@ describe('newChatMessagesSince, the changed messages (E-060)', () => {
     const update = await ask(60, null, cursorFrom(5_000))
 
     expect(infos.mock.calls).toEqual([[[fromMax(7).messageUuid]]])
-    expect(update.edited[0].images).toEqual([{ imageUuid: PICTURE, width: 4, height: 3 }])
+    expect(update.edited[0].images).toEqual([
+      { imageUuid: PICTURE.toString(), width: 4, height: 3 },
+    ])
   })
 })
 
@@ -437,7 +441,7 @@ describe('newChatMessagesSince, the messages with changed reactions', () => {
     reactionRows.mockResolvedValue([
       reaction(1, 7, MAX, THUMB),
       reaction(2, 7, LENA, HEART),
-      reaction(3, 7, 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', THUMB),
+      reaction(3, 7, Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc'), THUMB),
     ])
 
     const update = await ask(60, null, null, chatEditsCursor({ editedAt: before(5_000), id: 3 }))
@@ -587,7 +591,7 @@ describe('newChatMessagesSince, the messages with changed reactions', () => {
  * the wallet asks its lists again on.
  */
 describe('newChatMessagesSince, the transfers not seen', () => {
-  const PAUL = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+  const PAUL = Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
   /** Lena's request with her users id and her switch "Überweisungen im Chat". */
   const lenaWith = (transfersInChat: boolean): Context => ({
     ...lenasRequest(),
@@ -620,7 +624,11 @@ describe('newChatMessagesSince, the transfers not seen', () => {
   // Max's message waits and his transfer too: one person, one thing to see to.
   it('counts a person once whose message waits as well', async () => {
     unreadTransfers.mockResolvedValue([
-      { sender: { communityUuid: HOME, gradidoId: MAX.toUpperCase() }, count: 1, latestId: 1300 },
+      {
+        sender: { communityUuid: HOME, gradidoId: Uuid.parse(MAX.toString().toUpperCase()) },
+        count: 1,
+        latestId: 1300,
+      },
     ])
     partnersWithUnread.mockResolvedValue([{ communityUuid: HOME, gradidoId: MAX }])
 
@@ -659,10 +667,10 @@ describe('newChatMessagesSince, the transfers not seen', () => {
  */
 describe('newChatMessagesSince, how far the members named have read', () => {
   // Letters in the uuids, not digits only: the capitals below have to change something.
-  const HERE = 'cafecafe-cafe-4afe-8afe-cafecafecafe'
-  const ELSEWHERE = 'beefbeef-beef-4eef-8eef-beefbeefbeef'
-  const PAUL = 'dededede-dede-4ede-8ede-dededededede'
-  const RITA = 'fafafafa-fafa-4afa-8afa-fafafafafafa'
+  const HERE = Uuid.parse('cafecafe-cafe-4afe-8afe-cafecafecafe')
+  const ELSEWHERE = Uuid.parse('beefbeef-beef-4eef-8eef-beefbeefbeef')
+  const PAUL = Uuid.parse('dededede-dede-4ede-8ede-dededededede')
+  const RITA = Uuid.parse('fafafafa-fafa-4afa-8afa-fafafafafafa')
 
   const ritasRequest = (): Context => ({
     token: null,
@@ -670,9 +678,19 @@ describe('newChatMessagesSince, how far the members named have read', () => {
     requestBudget: newRequestBudget(),
     user: { communityUuid: HERE, gradidoID: RITA } as unknown as DbUser,
   })
-  const askAbout = (readBy: { communityUuid?: string | null; gradidoID: string }[] | null) =>
+  const askAbout = (readBy: { communityUuid?: Uuid | null; gradidoID: Uuid }[] | null) =>
     new ChatResolver().newChatMessagesSince(
-      { afterId: 60, limit: null, editedCursor: null, reactedCursor: null, readBy },
+      {
+        afterId: 60,
+        limit: null,
+        editedCursor: null,
+        reactedCursor: null,
+        readBy:
+          readBy?.map(({ communityUuid, gradidoID }) => ({
+            gradidoID: gradidoID.toString(),
+            communityUuid: communityUuid ? communityUuid.toString() : communityUuid,
+          })) ?? null,
+      },
       ritasRequest(),
     )
 
@@ -733,7 +751,10 @@ describe('newChatMessagesSince, how far the members named have read', () => {
     ])
 
     const update = await askAbout([
-      { communityUuid: HERE.toUpperCase(), gradidoID: PAUL.toUpperCase() },
+      {
+        communityUuid: Uuid.parse(HERE.toString().toUpperCase()),
+        gradidoID: Uuid.parse(PAUL.toString().toUpperCase()),
+      },
       { communityUuid: HERE, gradidoID: PAUL },
     ])
 

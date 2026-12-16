@@ -1,11 +1,11 @@
 // AI-GENERATED — not an architecture reference
 import { createHmac } from 'node:crypto'
 import { SignJWT } from 'jose'
-import { AuthErrorType } from 'shared'
+import { AuthErrorType, JwtPayloadSubject, Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { encode, verifyOrRenew } from './JWT'
 
-const gradidoID = '3d813cbb-47fb-42ba-91df-831e1593ac29'
+const gradidoID = Uuid.parse('3d813cbb-47fb-42ba-91df-831e1593ac29')
 
 const payloadOf = (token: string): Record<string, unknown> =>
   JSON.parse(Buffer.from(token.split('.')[1], 'base64url').toString())
@@ -16,7 +16,7 @@ describe('auth/JWT', () => {
       expect(payloadOf(encode(gradidoID))).toMatchObject({
         iss: CONFIG.COMMUNITY_URL,
         aud: `${CONFIG.COMMUNITY_URL}/`,
-        sub: gradidoID,
+        sub: gradidoID.toString(),
       })
     })
 
@@ -33,14 +33,14 @@ describe('auth/JWT', () => {
       expect(exp).toBeGreaterThan(Math.floor(Date.now() / 1000))
     })
 
-    it('throws for an id that is neither a uuid v4 nor the dlt-connector', () => {
-      expect(() => encode('some-service')).toThrow()
+    it('throws for a uuid that is no v4', () => {
+      expect(() => encode(Uuid.NIL)).toThrow()
     })
   })
 
   describe('verifyOrRenew', () => {
     // only verifies, like the routes that renew no token
-    const subjectOf = (token: string): string | null => {
+    const subjectOf = (token: string): JwtPayloadSubject | null => {
       const verified = verifyOrRenew(token, false)
       return verified.success ? verified.value.subject : null
     }
@@ -50,7 +50,7 @@ describe('auth/JWT', () => {
     }
 
     it('returns the gradido id of an encoded token', () => {
-      expect(subjectOf(encode(gradidoID))).toBe(gradidoID)
+      expect(subjectOf(encode(gradidoID))).toEqual(gradidoID)
     })
 
     it('issues no successor with renewToken false', () => {
@@ -61,8 +61,8 @@ describe('auth/JWT', () => {
     it('issues a successor for the same gradido id otherwise', () => {
       const renewed = verifyOrRenew(encode(gradidoID), true)
       expect(renewed.success).toBe(true)
-      expect(renewed.success && renewed.value.subject).toBe(gradidoID)
-      expect(renewed.success && subjectOf(renewed.value.token ?? '')).toBe(gradidoID)
+      expect(renewed.success && renewed.value.subject).toEqual(gradidoID)
+      expect(renewed.success && subjectOf(renewed.value.token ?? '')).toEqual(gradidoID)
     })
 
     it('refuses as Unauthorized a token signed with another secret', () => {
@@ -80,7 +80,7 @@ describe('auth/JWT', () => {
       const token = await new SignJWT({})
         .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
         .setIssuedAt(Math.floor(Date.now() / 1000) - 7200)
-        .setSubject(gradidoID)
+        .setSubject(gradidoID.toString())
         .setIssuer(CONFIG.COMMUNITY_URL)
         .setAudience(CONFIG.COMMUNITY_URL.replace(/\/*$/, '/'))
         .setExpirationTime(Math.floor(Date.now() / 1000) - 3600)

@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import * as database from 'database'
+import { Uuid } from 'shared'
 import * as mails from '../../emails/sendEmailVariants'
 import * as chatMessage from '../../logic/ChatMessage.logic'
 import * as chatMessageImage from '../../logic/ChatMessageImage.logic'
@@ -11,24 +13,28 @@ import { EDIT_CHAT_MESSAGE_REFUSED, editChatMessage, receiveChatMessage } from '
 // ⛔ spyOn, not mock.module: Bun cannot restore a module mock, and a replaced module stays
 // replaced for every test file after this one -- sendEmailVariants.test.ts among them.
 
-const SENDER_COMMUNITY = '22222222-2222-4222-8222-222222222222'
-const HOME = '11111111-1111-4111-8111-111111111111'
-const MESSAGE_UUID = '10000000-0000-4000-8000-000000000001'
+const SENDER_COMMUNITY = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const MESSAGE_UUID = Uuid.parse('10000000-0000-4000-8000-000000000001')
 const SENDER = {
   id: 7,
-  gradidoID: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  gradidoID: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
   communityUuid: SENDER_COMMUNITY,
   alias: 'anna',
 } as database.User
 const RECIPIENT = {
-  gradidoID: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  gradidoID: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
   communityUuid: HOME,
   firstName: 'Ben',
   lastName: 'Near',
   language: 'de',
   emailContact: { email: 'ben@example.org' },
 } as database.User
-const PICTURE = { imageUuid: '40000000-0000-4000-8000-000000000001', width: 4, height: 2 }
+const PICTURE = {
+  imageUuid: Uuid.parse('40000000-0000-4000-8000-000000000001'),
+  width: 4,
+  height: 2,
+}
 const FILED = { conversationId: 3 } as database.ChatMessageSelect
 const senderClient = { communityUuid: SENDER_COMMUNITY } as ApiClientCompleted
 
@@ -58,8 +64,8 @@ let mail: ReturnType<typeof spyOn>
 
 beforeEach(() => {
   findUser = spyOn(database, 'findUserByUuids').mockImplementation(
-    async (_communityUuid: string, gradidoId: string) =>
-      gradidoId === SENDER.gradidoID ? { ...SENDER } : RECIPIENT,
+    async (_communityUuid: Uuid, gradidoId: Uuid) =>
+      gradidoId.equals(SENDER.gradidoID) ? { ...SENDER } : RECIPIENT,
   )
   fileSender = spyOn(database, 'dbUpsertForeignUser').mockResolvedValue({
     success: true,
@@ -157,8 +163,8 @@ describe('receiveChatMessage', () => {
   })
 
   it('answers 404 for a recipient who is no member here', async () => {
-    findUser.mockImplementation(async (_c: string, gradidoId: string) =>
-      gradidoId === SENDER.gradidoID ? SENDER : null,
+    findUser.mockImplementation(async (_c: Uuid, gradidoId: Uuid) =>
+      gradidoId.equals(SENDER.gradidoID) ? SENDER : null,
     )
     expect(statusOf(await receive())).toBe(404)
   })

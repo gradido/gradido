@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { and, desc, eq, gte, lt } from 'drizzle-orm'
-import { Result, VoidResult } from 'shared'
+import { Result, Uuid, VoidResult } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
 import {
@@ -63,7 +63,7 @@ export async function dbSelectNewestLiveCreachatThread(
  * thread id is an identifier, not an authorisation.
  */
 export async function dbSelectCreachatThreadByIdAndUserId(
-  id: string,
+  id: Uuid,
   userId: number,
 ): Promise<Result<CreachatThreadSelect, DBNotFoundError>> {
   const result = await drizzleDb()
@@ -84,7 +84,7 @@ export async function dbSelectCreachatThreadByIdAndUserId(
  * and a write is the one where getting that wrong overwrites someone else's conversation.
  */
 export async function dbUpdateCreachatThreadMessages(
-  id: string,
+  id: Uuid,
   userId: number,
   messages: string,
 ): Promise<VoidResult<DBNotFoundError>> {
@@ -102,7 +102,7 @@ export async function dbUpdateCreachatThreadMessages(
 
 /** Deletes the moderator's own thread. Not finding one is an expected outcome. */
 export async function dbDeleteCreachatThreadByIdAndUserId(
-  id: string,
+  id: Uuid,
   userId: number,
 ): Promise<VoidResult<DBNotFoundError>> {
   const result = await drizzleDb()

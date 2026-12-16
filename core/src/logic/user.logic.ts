@@ -15,6 +15,7 @@ import {
   Result,
   ResultNoError,
   UserPublicInfo,
+  Uuid,
 } from 'shared'
 import * as v from 'valibot'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
@@ -157,5 +158,5 @@ export const isLegacyUser = (user: User | DbUser): user is User =>
  * ⛔ To be deleted together with the entity, not extended. One place to look for when the
  * last `User` is gone.
  */
-export const gradidoIdOf = (user: User | DbUser): string =>
+export const gradidoIdOf = (user: User | DbUser): Uuid =>
   isLegacyUser(user) ? user.gradidoID : user.gradidoId

@@ -1,5 +1,6 @@
 import { getLogger } from 'config-schema/test/testSetup'
 import { User, UserContact } from 'database'
+import { Uuid } from 'shared'
 import { HumHubClient } from '@/apis/humhub/HumHubClient'
 import { GetUser } from '@/apis/humhub/model/GetUser'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -13,6 +14,7 @@ jest.mock('@/apis/humhub/syncUser')
 const mockUser = new User()
 mockUser.humhubAllowed = true
 mockUser.emailContact = new UserContact()
+mockUser.gradidoID = Uuid.v4()
 mockUser.emailContact.email = 'email@gmail.com'
 mockUser.humhubPublishName = PublishNameType.PUBLISH_NAME_FULL
 const mockUpdateUserInfosArg = new UpdateUserInfosArgs()
@@ -32,7 +34,7 @@ describe('syncHumhub', () => {
   })
 
   it('Should not sync if no relevant changes', async () => {
-    await syncHumhub(mockUpdateUserInfosArg, new User(), 'username')
+    await syncHumhub(mockUpdateUserInfosArg, mockUser, 'username')
     expect(HumHubClient.getInstance).not.toHaveBeenCalled()
     expect(logger.debug).toHaveBeenCalledTimes(1)
     expect(logger.info).toHaveBeenCalledTimes(0)

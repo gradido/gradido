@@ -1,15 +1,53 @@
-import { validate, version } from 'uuid'
 import * as v from 'valibot'
 import { AVAILABLE_LOCALS, DEFAULT_LANGUAGE } from '../const/constants'
+import { Uuid } from '../data/Uuid'
 
-export const uuidv4Schema = v.pipe(
-  v.string(),
-  v.check((val: string) => validate(val) && version(val) === 4, 'Invalid uuid'),
-  v.transform((val: string) => val.toLowerCase()),
+// v.custom, not v.instance: the constructor of Uuid is private
+const uuidInstanceSchema = v.custom<Uuid>((value) => value instanceof Uuid, 'Invalid uuid')
+
+/**
+ * A uuid as text in the 8-4-4-4-12 form (any case and version), as its 16 bytes (a Uint8Array or
+ * a node buffer, as the native reads hand a binary(16) column over) or as a Uuid -- always as Uuid.
+ *
+ * A Uuid as it is is taken too: the wire schemas of core parse this server's own data on its way
+ * out (`v.parse(wireSchema, data)`, Elysia's response check), and JSON.stringify writes it as text.
+ */
+export const uuidSchema = v.pipe(
+  v.union([v.string(), v.instance(Uint8Array), uuidInstanceSchema], 'Invalid uuid'),
+  v.rawTransform(({ dataset, addIssue, NEVER }) => {
+    const value = dataset.value
+    const uuid =
+      value instanceof Uuid
+        ? value
+        : typeof value === 'string'
+          ? Uuid.fromString(value)
+          : value.length === Uuid.BINARY_SIZE
+            ? Uuid.fromBytes(value)
+            : null
+    if (!uuid) {
+      addIssue({ message: 'Invalid uuid' })
+      return NEVER
+    }
+    return uuid
+  }),
 )
 
-export type Uuidv4Input = v.InferInput<typeof uuidv4Schema>
+/** As {@link uuidSchema}, of version 4 and the RFC 4122 variant only. */
+export const uuidv4Schema = v.pipe(
+  uuidSchema,
+  v.check((uuid) => uuid.isV4(), 'Invalid uuid'),
+)
+
 export type Uuidv4 = v.InferOutput<typeof uuidv4Schema>
+
+/** A uuid v4 as text, in lower case: where a uuid stays text (the browser's storage, its routes). */
+export const uuidv4StringSchema = v.pipe(
+  v.string(),
+  v.check((text) => v.is(uuidv4Schema, text), 'Invalid uuid'),
+  v.transform((text) => text.toLowerCase()),
+)
+
+export type Uuidv4String = v.InferOutput<typeof uuidv4StringSchema>
 
 /**
  * An e-mail address, trimmed and in lower case; a form passes its own sentences. Never valibot's

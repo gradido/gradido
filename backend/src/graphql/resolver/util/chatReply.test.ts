@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { ChatMessageSelect, DBNotFoundError, dbSelectChatMessageForMember } from 'database'
+import { Uuid } from 'shared'
 import { checkedReplyTo } from './chatReply'
 
 // What the database answers is mocked here: the subject is what the check decides -- which
@@ -13,10 +15,10 @@ jest.mock('database', () => {
   }
 })
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const LENA = { communityUuid: HOME, gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' }
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const LENA = { communityUuid: HOME, gradidoId: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') }
 // With letters, and filed in lower case: the caller may name it in either.
-const ANSWERED = 'abcdef00-0000-4000-8000-00000000aa01'
+const ANSWERED = Uuid.parse('abcdef00-0000-4000-8000-00000000aa01')
 const CONVERSATION = 21
 
 const forMember = dbSelectChatMessageForMember as jest.Mock
@@ -40,7 +42,7 @@ describe('checkedReplyTo', () => {
   it('takes a message of the conversation the answer goes into, read as the caller', async () => {
     filedIn(CONVERSATION)
 
-    expect(await checkedReplyTo(ANSWERED, LENA, CONVERSATION)).toBe(ANSWERED)
+    expect(await checkedReplyTo(ANSWERED.toString(), LENA, CONVERSATION)).toBe(ANSWERED)
 
     expect(forMember).toHaveBeenCalledWith(ANSWERED, LENA)
   })
@@ -49,7 +51,13 @@ describe('checkedReplyTo', () => {
   it('hands back the uuid as it is filed, however the caller spelled it', async () => {
     filedIn(CONVERSATION)
 
-    expect(await checkedReplyTo(ANSWERED.toUpperCase(), LENA, CONVERSATION)).toBe(ANSWERED)
+    expect(
+      await checkedReplyTo(
+        Uuid.parse(ANSWERED.toString().toUpperCase()).toString(),
+        LENA,
+        CONVERSATION,
+      ),
+    ).toBe(ANSWERED)
   })
 
   // ⛔ A message of ANOTHER conversation the caller is in: readable for them, and not to be
@@ -57,7 +65,7 @@ describe('checkedReplyTo', () => {
   it('refuses a message of another conversation, though the caller can read it', async () => {
     filedIn(CONVERSATION + 1)
 
-    await expect(checkedReplyTo(ANSWERED, LENA, CONVERSATION)).rejects.toThrow(REFUSED)
+    await expect(checkedReplyTo(ANSWERED.toString(), LENA, CONVERSATION)).rejects.toThrow(REFUSED)
   })
 
   it('refuses what the caller cannot read: no such message, a deleted one, somebody else’s thread', async () => {
@@ -66,14 +74,14 @@ describe('checkedReplyTo', () => {
       error: new DBNotFoundError('chat_messages', 'message_uuid for a member'),
     })
 
-    await expect(checkedReplyTo(ANSWERED, LENA, CONVERSATION)).rejects.toThrow(REFUSED)
+    await expect(checkedReplyTo(ANSWERED.toString(), LENA, CONVERSATION)).rejects.toThrow(REFUSED)
   })
 
   // Two members without a conversation have nothing to answer: nothing is even looked up.
   it('refuses an answer where there is no conversation yet, without looking anything up', async () => {
     filedIn(CONVERSATION)
 
-    await expect(checkedReplyTo(ANSWERED, LENA, null)).rejects.toThrow(REFUSED)
+    await expect(checkedReplyTo(ANSWERED.toString(), LENA, null)).rejects.toThrow(REFUSED)
 
     expect(forMember).not.toHaveBeenCalled()
   })
@@ -82,10 +90,14 @@ describe('checkedReplyTo', () => {
   it('answers every refusal alike, and names no message in it', async () => {
     const said: string[] = []
     filedIn(CONVERSATION + 1)
-    await checkedReplyTo(ANSWERED, LENA, CONVERSATION).catch((error) => said.push(error.message))
+    await checkedReplyTo(ANSWERED.toString(), LENA, CONVERSATION).catch((error) =>
+      said.push(error.message),
+    )
     forMember.mockResolvedValue({ success: false, error: new DBNotFoundError('t', 'w') })
-    await checkedReplyTo(ANSWERED, LENA, CONVERSATION).catch((error) => said.push(error.message))
-    await checkedReplyTo(ANSWERED, LENA, null).catch((error) => said.push(error.message))
+    await checkedReplyTo(ANSWERED.toString(), LENA, CONVERSATION).catch((error) =>
+      said.push(error.message),
+    )
+    await checkedReplyTo(ANSWERED.toString(), LENA, null).catch((error) => said.push(error.message))
 
     expect(said).toEqual([REFUSED, REFUSED, REFUSED])
   })

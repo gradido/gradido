@@ -9,14 +9,13 @@ import {
   isNotNull,
   isNull,
   lte,
-  ne,
   or,
   SQL,
   sql,
 } from 'drizzle-orm'
 import { unionAll } from 'drizzle-orm/mysql-core'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { ContactOrigin, GradidoUnit, isAliasEraName, Order, Result, VoidResult } from 'shared'
+import { ContactOrigin, GradidoUnit, isAliasEraName, Order, Result, Uuid, VoidResult } from 'shared'
 import { In } from 'typeorm'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
@@ -214,8 +213,8 @@ const COUNTERPARTY_TYPES = [TransactionTypeId.SEND, TransactionTypeId.RECEIVE]
  * `dbSelectTransactionsByUserId` -- is where the two spellings become one predicate.
  */
 export interface BookingCounterparty {
-  gradidoId: string
-  communityUuid: string
+  gradidoId: Uuid
+  communityUuid: Uuid
 }
 
 /**
@@ -231,15 +230,10 @@ export interface BookingCounterparty {
  * over an empty booking list -- which is the two rules agreeing, not drifting. What must not
  * happen is a LINK to that empty list, and the window does not draw one where the count is 0
  * (ContactWindow.vue).
- *
- * Compared without regard to case: a uuid in capitals is the same uuid. A chat row keeps the
- * spelling of its conversation member where this server has no `users` row for the person,
- * and a gradido id typed in capitals passes the uuid check the chat files by -- so the same
- * person can arrive here spelled two ways (coderabbit on #3965).
  */
 const isContactCounterparty = (row: ContactRow, counterparty: BookingCounterparty): boolean =>
-  row.gradidoId.toLowerCase() === counterparty.gradidoId.toLowerCase() &&
-  row.communityUuid?.toLowerCase() === counterparty.communityUuid.toLowerCase()
+  row.gradidoId.equals(counterparty.gradidoId) &&
+  counterparty.communityUuid.equals(row.communityUuid)
 
 /**
  * The four bundles can describe the SAME person more than once -- joined back into one
@@ -286,9 +280,7 @@ const mergeSamePerson = (rows: ContactRow[]): ContactRow[] => {
   const byPair = new Map<string, ContactRow>()
   const contacts: ContactRow[] = []
   for (const row of rows) {
-    // Lower-cased: one person may arrive spelled two ways -- see isContactCounterparty.
-    const key =
-      row.communityUuid === null ? null : `${row.communityUuid}/${row.gradidoId}`.toLowerCase()
+    const key = row.communityUuid === null ? null : row.communityUuid.key + row.gradidoId.key
     const seen = key === null ? undefined : byPair.get(key)
     if (seen === undefined) {
       if (key !== null) {
@@ -564,8 +556,8 @@ export async function dbUpdateBalanceAndDate(txPart: {
  */
 export interface ContactRow {
   linkedUserId: number | null
-  communityUuid: string | null
-  gradidoId: string
+  communityUuid: Uuid | null
+  gradidoId: Uuid
   alias: string | null
   deletedAt: Date | null
   firstAt: Date
@@ -616,9 +608,14 @@ export interface ContactsPage {
 
 const asDate = (value: unknown): Date => (value instanceof Date ? value : new Date(String(value)))
 
-/** One contact as one string, for an order that does not depend on the storage engine. */
-const contactKey = (row: { communityUuid: string | null; gradidoId: string }): string =>
-  `${row.communityUuid ?? ''}/${row.gradidoId}`
+/** The order of two contacts by their uuid pair, one without a community first; does not depend on the storage engine. */
+const compareContacts = (
+  a: { communityUuid: Uuid | null; gradidoId: Uuid },
+  b: { communityUuid: Uuid | null; gradidoId: Uuid },
+): number =>
+  (a.communityUuid && b.communityUuid
+    ? a.communityUuid.compare(b.communityUuid)
+    : Number(!!a.communityUuid) - Number(!!b.communityUuid)) || a.gradidoId.compare(b.gradidoId)
 
 /**
  * The stored name of a foreign counterparty, or null when it cannot be an alias -- the one
@@ -740,11 +737,6 @@ export async function dbSelectContactsByUserId(
         withCounterparty,
         isNull(transactionsTable.linkedUserId),
         isNotNull(transactionsTable.linkedUserGradidoId),
-        // Not null AND not empty: the booking list tests the same column for truthiness
-        // and skips a row without an id (TransactionResolver), so a row carrying '' must
-        // not reach the contact list either -- there it would name nobody, and the
-        // counterparty helper refuses it as the programmer error it would be.
-        ne(transactionsTable.linkedUserGradidoId, ''),
       ),
     )
     .groupBy(transactionsTable.linkedUserCommunityUuid, transactionsTable.linkedUserGradidoId)
@@ -802,7 +794,7 @@ export async function dbSelectContactsByUserId(
       linkedUserId: null,
       communityUuid: row.communityUuid,
       // Guarded by the where clause; the type of the column is what makes this nullable.
-      gradidoId: row.gradidoId as string,
+      gradidoId: row.gradidoId as Uuid,
       alias: aliasOrNull(row.alias),
       deletedAt: null,
       firstAt: row.firstAt,
@@ -886,9 +878,7 @@ export async function dbSelectContactsByUserId(
     if (byDate !== 0) {
       return direction * byDate
     }
-    const keyA = contactKey(a)
-    const keyB = contactKey(b)
-    return direction * (keyA < keyB ? -1 : keyA > keyB ? 1 : 0)
+    return direction * compareContacts(a, b)
   })
 
   return {

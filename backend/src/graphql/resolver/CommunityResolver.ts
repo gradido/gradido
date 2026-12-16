@@ -15,6 +15,7 @@ import {
   getChangedFields,
   HomeCommunityUpdateInput,
   isLocationPointsEqual,
+  Uuid,
   updateAllDefinedAndChanged,
 } from 'shared'
 import { Args, Authorized, Mutation, Query, Resolver } from 'type-graphql'
@@ -55,7 +56,7 @@ export class CommunityResolver {
   async updateHomeCommunity(
     @Args() { uuid, gmsApiKey, location, hieroTopicId }: EditCommunityInput,
   ): Promise<AdminCommunityView> {
-    const homeCom = await dbFindCommunityByUuid(uuid)
+    const homeCom = await dbFindCommunityByUuid(Uuid.parse(uuid))
     if (!homeCom) {
       throw new LogError('HomeCommunity with uuid not found: ', uuid)
     }

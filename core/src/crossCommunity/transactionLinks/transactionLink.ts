@@ -38,7 +38,7 @@ export async function transactionLink({ body }: { body: TransactionLinkQuestion 
     ? await dbFindMemberAvatarsSmall([maker.gradidoId])
         .then(
           (rows) =>
-            rows.find((row) => row.communityUuid === maker.communityUuid)?.avatarSmall ?? null,
+            rows.find((row) => row.communityUuid?.equals(maker.communityUuid))?.avatarSmall ?? null,
         )
         .catch(unread('sender avatar'))
     : null

@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { describe, expect, it } from 'bun:test'
 import { JWT_LEEWAY_SECONDS } from 'shared-native'
+import { Uuid } from '../data/Uuid'
 import { AuthSigningType } from '../enum'
 import { AuthErrorType } from '../errorTypes'
 import {
@@ -18,7 +19,10 @@ import {
 } from './testHelpers.jwt'
 import { AuthenticationFailed, renewUserToken, verifyUserToken } from './verifyTokens.jwt'
 
-const verified = (value: string) => ({ success: true, value })
+const verified = (value: string) => ({
+  success: true,
+  value: value === 'dlt-connector' ? value : Uuid.parse(value),
+})
 // the reason stays named for the reader and goes to the log only; the caller learns whether the
 // token expired (TimedOut) or failed for any other reason (Unauthorized)
 const refused = (reason: AuthenticationFailed['type']) => ({
@@ -261,7 +265,7 @@ describe('renewUserToken', () => {
     if (!renewed.success) {
       throw new Error(`expected success, got ${renewed.error.type}`)
     }
-    expect(renewed.value.subject).toBe(TEST_GRADIDO_ID)
+    expect(renewed.value.subject).toEqual(Uuid.parse(TEST_GRADIDO_ID))
     const { iat, exp, sub } = decodeSegment(renewed.value.token.split('.')[1]) as {
       iat: number
       exp: number

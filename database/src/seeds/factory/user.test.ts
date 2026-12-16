@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { OptInType, PasswordEncryptionType } from 'shared'
+import { OptInType, PasswordEncryptionType, Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../../AppDatabase'
 import { AccountState, RoleNames } from '../../enum'
 import { dbDeleteAllRowsExceptMigrations } from '../../queries/informationSchemaTables'
@@ -14,7 +14,7 @@ import { createCommunity } from '../community'
 import { UserInterface } from '../users/UserInterface'
 import { buildSeedUserRows, userFactory, userFactoryDrizzle } from './user'
 
-const COMMUNITY_UUID = '0bd3a4a9-31a4-4b0a-8f3c-0c1d7a4b6f00'
+const COMMUNITY_UUID = Uuid.parse('0bd3a4a9-31a4-4b0a-8f3c-0c1d7a4b6f00')
 const build = (users: UserInterface[]) => buildSeedUserRows(users, 1, COMMUNITY_UUID, new Set())
 
 describe('buildSeedUserRows', () => {
@@ -32,7 +32,7 @@ describe('buildSeedUserRows', () => {
       [1, 1, 'a@seed.de'],
       [2, 2, 'b@seed.de'],
     ])
-    expect(rows.users.every((u) => u.communityUuid === COMMUNITY_UUID)).toBe(true)
+    expect(rows.users.every((u) => u.communityUuid.equals(COMMUNITY_UUID))).toBe(true)
   })
 
   it('counts the ids of a later batch on from where it starts', () => {
@@ -109,14 +109,14 @@ describe('buildSeedUserRows', () => {
   })
 
   it('takes the gradido id a user brings, and draws one otherwise', () => {
-    const gradidoId = '0bd3a4a9-31a4-4b0a-8f3c-0c1d7a4b6f01'
+    const gradidoId = Uuid.parse('0bd3a4a9-31a4-4b0a-8f3c-0c1d7a4b6f01')
     const rows = build([
       { alias: 'seeda', email: 'a@seed.de', gradidoId },
       { alias: 'seedb', email: 'b@seed.de' },
     ])
 
-    expect(rows.users[0].gradidoId).toBe(gradidoId)
-    expect(rows.users[1].gradidoId).toHaveLength(36)
+    expect(rows.users[0].gradidoId).toEqual(gradidoId)
+    expect(rows.users[1].gradidoId).toBeInstanceOf(Uuid)
   })
 
   it('records an alias as adopted', () => {
@@ -172,7 +172,7 @@ describe('userFactory', () => {
   it('userFactoryDrizzle hands back the row with the address, in the home community', async () => {
     const user = await userFactoryDrizzle(anna)
     expect(user.emailContact.email).toBe('anna@seed.de')
-    expect(user.communityUuid).toBe(homeCommunity.communityUuid)
+    expect(user.communityUuid).toEqual(homeCommunity.communityUuid)
     expect(user.accountState).toBe(AccountState.ACTIVATED)
   })
 
@@ -205,7 +205,7 @@ describe('userFactory', () => {
 
   it('takes the community it is given', async () => {
     const other = { communityUuid: homeCommunity.communityUuid }
-    expect((await userFactory(anna, other)).communityUuid).toBe(homeCommunity.communityUuid)
+    expect((await userFactory(anna, other)).communityUuid).toEqual(homeCommunity.communityUuid)
   })
 
   it('finds a deleted member too', async () => {
@@ -221,7 +221,7 @@ describe('userFactory', () => {
 
     const user = await userFactoryDrizzle({ ...anna, deletedAt })
 
-    expect(user.gradidoId).toHaveLength(36)
+    expect(user.gradidoId).toBeInstanceOf(Uuid)
     expect(user.alias).toBe('SeedAnna')
     expect(user.deletedAt).toEqual(deletedAt)
     expect(user.emailId).toBe(user.emailContact.id)

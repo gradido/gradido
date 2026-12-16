@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+
 import { inspect } from 'node:util'
 import {
   ApolloServerTestClient,
@@ -23,7 +24,7 @@ import {
   User,
 } from 'database'
 import { gql } from 'graphql-tag'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { TRANSACTION_PICTURES_MAX_PER_REQUEST } from '@/data/TransactionPicture.logic'
@@ -417,7 +418,7 @@ describe('a booking received from another community', () => {
     const withPhoto = (await rowsOf(PHOTO_MEMO)).send!
     const fromAfar = await foreignReceive(
       bob,
-      { communityUuid: uuidv4(), gradidoID: uuidv4(), name: 'Sarah' },
+      { communityUuid: Uuid.v4(), gradidoID: Uuid.v4(), name: 'Sarah' },
       new Date(),
     )
     // What settlePendingReceiveTransaction writes: the id the booking has on the OTHER server

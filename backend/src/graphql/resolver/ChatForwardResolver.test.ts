@@ -25,6 +25,7 @@ import {
   dbSelectUsersByUuids,
   findUserByUuids,
 } from 'database'
+import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { Context, newRequestBudget } from '@/server/context'
 import { ChatForwardResolver } from './ChatForwardResolver'
@@ -70,44 +71,50 @@ jest.mock('database', () => {
 })
 jest.mock('./util/communities', () => ({
   __esModule: true,
-  resolveCommunityUuid: jest.fn(async (communityUuid: string | null) => communityUuid ?? HOME),
-  isHomeCommunity: jest.fn(async (communityUuid: string) => communityUuid.toLowerCase() === HOME),
+  resolveCommunityUuid: jest.fn(async (communityUuid: Uuid | null) => communityUuid ?? HOME),
+  isHomeCommunity: jest.fn(async (communityUuid: Uuid) => HOME.equals(communityUuid)),
 }))
 
-const HOME = '11111111-1111-4111-8111-111111111111'
-const ELSEWHERE = '22222222-2222-4222-8222-222222222222'
-const LENA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const MAX = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
-const NORA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
-const NIKO = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd'
-const OTTO = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
-const GROUP = '30000000-0000-4000-8000-000000000009'
-const OTHER_GROUP = '30000000-0000-4000-8000-000000000010'
-const SOURCE = '40000000-0000-4000-8000-000000000001'
-const PICTURE = '50000000-0000-4000-8000-000000000001'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const ELSEWHERE = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const MAX = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
+const NORA = Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+const NIKO = Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd')
+const OTTO = Uuid.parse('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')
+const GROUP = Uuid.parse('30000000-0000-4000-8000-000000000009')
+const OTHER_GROUP = Uuid.parse('30000000-0000-4000-8000-000000000010')
+const SOURCE = Uuid.parse('40000000-0000-4000-8000-000000000001')
+const PICTURE = Uuid.parse('50000000-0000-4000-8000-000000000001')
 const TEXT = 'Der Hofflohmarkt ist am Sonntag ab 11 Uhr.'
 const WORDS = 'Wer kommt mit?'
 
 const ALIASES: Record<string, string> = {
-  [LENA]: 'lena',
-  [MAX]: 'max',
-  [NORA]: 'nora',
-  [NIKO]: 'niko',
-  [OTTO]: 'otto',
+  [LENA.toString()]: 'lena',
+  [MAX.toString()]: 'max',
+  [NORA.toString()]: 'nora',
+  [NIKO.toString()]: 'niko',
+  [OTTO.toString()]: 'otto',
 }
-const IDS: Record<string, number> = { [LENA]: 1, [MAX]: 2, [NORA]: 3, [NIKO]: 4, [OTTO]: 5 }
+const IDS: Record<string, number> = {
+  [LENA.toString()]: 1,
+  [MAX.toString()]: 2,
+  [NORA.toString()]: 3,
+  [NIKO.toString()]: 4,
+  [OTTO.toString()]: 5,
+}
 
-const user = (gradidoID: string): DbUser =>
+const user = (gradidoID: Uuid): DbUser =>
   ({
-    id: IDS[gradidoID],
+    id: IDS[gradidoID.toString()],
     communityUuid: HOME,
     gradidoID,
-    alias: ALIASES[gradidoID],
-    firstName: ALIASES[gradidoID],
+    alias: ALIASES[gradidoID.toString()],
+    firstName: ALIASES[gradidoID.toString()],
     lastName: 'Near',
     language: 'de',
     foreign: false,
-    emailContact: { email: `${ALIASES[gradidoID]}@example.org` },
+    emailContact: { email: `${ALIASES[gradidoID.toString()]}@example.org` },
   }) as unknown as DbUser
 
 /** A request of Lena's, with a budget of its own. */
@@ -180,23 +187,30 @@ const mailState = recordChatMessageMailState as jest.Mock
 const mail = sendCustomEmail as jest.Mock
 const storePictures = storeChatMessageImages as jest.Mock
 
-const forward = (
-  rest: Partial<{
-    messageUuid: string
-    groupUuids: string[]
-    members: { gradidoID: string; communityUuid?: string | null }[]
-    words: string | null
-    alsoByEmail: boolean
-  }> = {},
-) =>
+const forward = ({
+  messageUuid = SOURCE,
+  groupUuids = [GROUP],
+  members = [{ gradidoID: NORA, communityUuid: HOME }],
+  words = null,
+  alsoByEmail = false,
+}: Partial<{
+  messageUuid: Uuid
+  groupUuids: Uuid[]
+  members: { gradidoID: Uuid; communityUuid?: Uuid | null }[]
+  words: string | null
+  alsoByEmail: boolean
+}> = {}) =>
+  // the uuids as the wallet sends them: text
   new ChatForwardResolver().forwardChatMessage(
     {
-      messageUuid: SOURCE,
-      groupUuids: [GROUP],
-      members: [{ gradidoID: NORA, communityUuid: HOME }],
-      words: null,
-      alsoByEmail: false,
-      ...rest,
+      messageUuid: messageUuid.toString(),
+      groupUuids: groupUuids.map((groupUuid) => groupUuid.toString()),
+      members: members.map(({ gradidoID, communityUuid }) => ({
+        gradidoID: gradidoID.toString(),
+        communityUuid: communityUuid ? communityUuid.toString() : communityUuid,
+      })),
+      words,
+      alsoByEmail,
     },
     lenasRequest(),
   )
@@ -206,24 +220,26 @@ beforeEach(() => {
   jest.clearAllMocks()
   nextId = 100
   source.mockResolvedValue({ success: true, value: row() })
-  findGroup.mockImplementation(async (uuid: string) => (uuid === GROUP ? group : null))
+  findGroup.mockImplementation(async (uuid: Uuid) => (GROUP.equals(uuid) ? group : null))
   myRow.mockResolvedValue(lenasRow)
-  recipientUser.mockImplementation(async (_community: string, gradidoId: string) =>
-    ALIASES[gradidoId] ? user(gradidoId) : null,
+  recipientUser.mockImplementation(async (_community: string, gradidoId: Uuid) =>
+    ALIASES[gradidoId.toString()] ? user(gradidoId) : null,
   )
   pairConversation.mockResolvedValue({ id: 30 })
   pictureInfos.mockResolvedValue([])
-  byUuids.mockImplementation(async (pairs: { communityUuid: string; gradidoId: string }[]) =>
+  byUuids.mockImplementation(async (pairs: { communityUuid: Uuid; gradidoId: Uuid }[]) =>
     pairs.map((pair) => ({
-      id: IDS[pair.gradidoId],
+      id: IDS[pair.gradidoId.toString()],
       communityUuid: pair.communityUuid,
       gradidoId: pair.gradidoId,
-      alias: ALIASES[pair.gradidoId],
+      alias: ALIASES[pair.gradidoId.toString()],
       deletedAt: null,
     })),
   )
   usersByIds.mockImplementation(async (ids: number[]) =>
-    ids.map((id) => user(Object.keys(IDS).find((gradidoId) => IDS[gradidoId] === id) as string)),
+    ids.map((id) =>
+      user(Uuid.parse(Object.keys(IDS).find((gradidoId) => IDS[gradidoId] === id) as string)),
+    ),
   )
   insert.mockImplementation(async (filed) => ({
     success: true,
@@ -282,9 +298,9 @@ describe('forwardChatMessage, what the resolver decides itself (E-059)', () => {
     expect(copies).toHaveLength(2)
     for (const copy of copies) {
       expect(copy).toMatchObject({ mine: true, forwarded: true, body: TEXT })
-      expect(copy.forwardedFrom?.gradidoID).toBe(MAX)
+      expect(copy.forwardedFrom?.gradidoID).toEqual(MAX.toString())
     }
-    expect(copies[0].groupUuid).toBe(GROUP)
+    expect(copies[0].groupUuid).toEqual(GROUP.toString())
     expect(copies[1].groupUuid).toBeNull()
   })
 
@@ -302,9 +318,12 @@ describe('forwardChatMessage, what the resolver decides itself (E-059)', () => {
       value: row({ forwardedFromCommunityUuid: HOME, forwardedFromGradidoId: NIKO }),
     })
     const copies = await forward({ alsoByEmail: true })
-    expect(insert.mock.calls[0][0].forwardedFromGradidoId).toBe(NIKO)
+    expect(insert.mock.calls[0][0].forwardedFromGradidoId).toEqual(NIKO)
     expect(store.mock.calls[0][0].forwardedFrom).toEqual({ communityUuid: HOME, gradidoId: NIKO })
-    expect(copies.map((copy) => copy.forwardedFrom?.gradidoID)).toEqual([NIKO, NIKO])
+    expect(copies.map((copy) => copy.forwardedFrom?.gradidoID)).toEqual([
+      NIKO.toString(),
+      NIKO.toString(),
+    ])
     expect(mail).toHaveBeenCalledWith(expect.objectContaining({ forwardedFromAlias: 'niko' }))
   })
 
@@ -312,7 +331,7 @@ describe('forwardChatMessage, what the resolver decides itself (E-059)', () => {
   it("marks a copy of the caller's own words as forwarded, and names nobody", async () => {
     source.mockResolvedValue({ success: true, value: row({ senderGradidoId: LENA }) })
     const copies = await forward({ alsoByEmail: true })
-    expect(insert.mock.calls[0][0].forwardedFromGradidoId).toBe(LENA)
+    expect(insert.mock.calls[0][0].forwardedFromGradidoId).toEqual(LENA)
     for (const copy of copies) {
       expect(copy.forwarded).toBe(true)
       expect(copy.forwardedFrom).toBeNull()
@@ -390,8 +409,8 @@ describe('forwardChatMessage, what the resolver decides itself (E-059)', () => {
 
   it('files the picture again for every copy, read for the caller', async () => {
     const bytes = Buffer.from('jpeg bytes')
-    pictureInfos.mockImplementation(async (uuids: string[]) =>
-      uuids.includes(SOURCE)
+    pictureInfos.mockImplementation(async (uuids: Uuid[]) =>
+      uuids.some((uuid) => uuid.equals(SOURCE))
         ? [{ imageUuid: PICTURE, messageUuid: SOURCE, position: 0, width: 320, height: 240 }]
         : [],
     )
@@ -405,7 +424,7 @@ describe('forwardChatMessage, what the resolver decides itself (E-059)', () => {
       expect(pictures).toEqual([
         expect.objectContaining({ image: bytes, width: 320, height: 240, position: 0 }),
       ])
-      expect(pictures[0].imageUuid).not.toBe(PICTURE)
+      expect(pictures[0].imageUuid).not.toEqual(PICTURE)
     }
   })
 
@@ -421,7 +440,7 @@ describe('forwardChatMessage, what the resolver decides itself (E-059)', () => {
 
   it('counts a group and a member named twice once', async () => {
     const copies = await forward({
-      groupUuids: [GROUP, GROUP.toUpperCase()],
+      groupUuids: [GROUP, Uuid.parse(GROUP.toString().toUpperCase())],
       members: [
         { gradidoID: NORA, communityUuid: HOME },
         { gradidoID: NORA, communityUuid: null },
@@ -496,7 +515,7 @@ describe('forwardChatMessage, what the resolver decides itself (E-059)', () => {
   // coderabbit, #4028: whatever fails for one member -- here the conversation looked up.
   it('goes on with the members after one whose copy failed, and writes no text into the log', async () => {
     pairConversation.mockImplementation(async (_caller, other) => {
-      if (other.gradidoId === NORA) {
+      if (other.gradidoId.equals(NORA)) {
         throw new Error("Failed query: select ... params: 'Der Hofflohmarkt'")
       }
       return { id: 30 }
@@ -509,7 +528,7 @@ describe('forwardChatMessage, what the resolver decides itself (E-059)', () => {
     })
     expect(copies).toHaveLength(2)
     expect(store).toHaveBeenCalledTimes(1)
-    expect(store.mock.calls[0][0].recipient.gradidoId).toBe(NIKO)
+    expect(store.mock.calls[0][0].recipient.gradidoId).toEqual(NIKO)
     const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.ChatForwardResolver`)
     const warned = JSON.stringify((logger.warn as jest.Mock).mock.calls)
     expect(warned).toContain(`chat message not forwarded to a member: message_uuid=${SOURCE}`)

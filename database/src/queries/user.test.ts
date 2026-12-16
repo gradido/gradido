@@ -6,8 +6,8 @@ import {
   Order,
   PasswordEncryptionType,
   UserContactType,
+  Uuid,
 } from 'shared'
-import { v4 } from 'uuid'
 import { clearDatabase } from '../../migration/clear'
 import {
   CommunitiesSelect,
@@ -122,8 +122,8 @@ describe('user.queries', () => {
       await dbInsertUser({
         foreign: true,
         alias: 'faraway',
-        gradidoId: '11111111-2222-4333-8444-555555555555',
-        communityUuid: '99999999-2222-4333-8444-555555555555',
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-555555555555'),
+        communityUuid: Uuid.parse('99999999-2222-4333-8444-555555555555'),
         firstName: 'Far',
         lastName: 'Away',
       })
@@ -181,12 +181,12 @@ describe('user.queries', () => {
     const smallPicture = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x07, 0x08])
     let bibi: DbUser
     let bob: DbUser
-    let home: string
+    let home: Uuid
 
     beforeAll(async () => {
       await dbDeleteAllRowsExceptMigrations()
       const community = await createCommunity(false)
-      home = community.communityUuid as string
+      home = community.communityUuid
       bibi = await userFactory({ ...bibiBloxberg, role: 'ADMIN' })
       bob = await userFactory(bobBaumeister)
       await dbUpsertUserAvatar({
@@ -205,8 +205,8 @@ describe('user.queries', () => {
         return
       }
       expect(result.value.id).toBe(bibi.id)
-      expect(result.value.gradidoId).toBe(bibi.gradidoID)
-      expect(result.value.communityUuid).toBe(home)
+      expect(result.value.gradidoId).toEqual(bibi.gradidoID)
+      expect(result.value.communityUuid).toEqual(home)
       expect(result.value.emailContact.email).toBe('bibi@bloxberg.de')
       expect(result.value.role?.role).toBe('ADMIN')
       expect(Buffer.from(result.value.avatar as Buffer).equals(smallPicture)).toBe(true)
@@ -527,8 +527,8 @@ describe('user.queries', () => {
   })
 
   describe('dbIsHomeCommunityUserExistByUuid', () => {
-    const PEER = '33333333-3333-4333-8333-333333333333'
-    const FOREIGN = '55555555-5555-4555-8555-555555555551'
+    const PEER = Uuid.parse('33333333-3333-4333-8333-333333333333')
+    const FOREIGN = Uuid.parse('55555555-5555-4555-8555-555555555551')
     let bibi: DbUser
     let bob: DbUser
 
@@ -552,9 +552,9 @@ describe('user.queries', () => {
     })
 
     it('is false for a gradido id nobody has', async () => {
-      expect(await dbIsHomeCommunityUserExistByUuid('00000000-0000-4000-8000-000000000000')).toBe(
-        false,
-      )
+      expect(
+        await dbIsHomeCommunityUserExistByUuid(Uuid.parse('00000000-0000-4000-8000-000000000000')),
+      ).toBe(false)
     })
 
     it('is false for a member of another community', async () => {
@@ -567,22 +567,22 @@ describe('user.queries', () => {
   })
 
   describe('dbSelectUsersByUuids', () => {
-    const OTHER = '99999999-9999-9999-9999-999999999999'
+    const OTHER = Uuid.parse('99999999-9999-9999-9999-999999999999')
     let bibi: DbUser
     let bob: DbUser
     let stored: DbUser
-    let home: string
+    let home: Uuid
 
     beforeAll(async () => {
       await dbDeleteAllRowsExceptMigrations()
       const community = await createCommunity(false)
-      home = community.communityUuid as string
+      home = community.communityUuid
       bibi = await userFactory(bibiBloxberg)
       bob = await userFactory(bobBaumeister)
       await DbUser.update({ id: bob.id }, { deletedAt: new Date() })
       // A member of another community the federation stored a row for.
       stored = new DbUser()
-      stored.gradidoID = 'aaaaaaaa-1111-2222-3333-444444444444'
+      stored.gradidoID = Uuid.parse('aaaaaaaa-1111-2222-3333-444444444444')
       stored.communityUuid = OTHER
       stored.alias = 'storedOne'
       stored.foreign = true
@@ -590,7 +590,7 @@ describe('user.queries', () => {
     })
 
     const pairOf = (user: DbUser) => ({
-      communityUuid: user.communityUuid as string,
+      communityUuid: user.communityUuid,
       gradidoId: user.gradidoID,
     })
 
@@ -610,7 +610,10 @@ describe('user.queries', () => {
 
     it('finds a pair written in capitals, and hands it back as the row spells it', async () => {
       const [row] = await dbSelectUsersByUuids([
-        { communityUuid: home.toUpperCase(), gradidoId: bibi.gradidoID.toUpperCase() },
+        {
+          communityUuid: Uuid.parse(home.toString().toUpperCase()),
+          gradidoId: Uuid.parse(bibi.gradidoID.toString().toUpperCase()),
+        },
       ])
       expect(row).toMatchObject({ id: bibi.id, communityUuid: home, gradidoId: bibi.gradidoID })
     })
@@ -618,7 +621,7 @@ describe('user.queries', () => {
     it('leaves out a pair without a row, and takes the whole pair', async () => {
       expect(
         await dbSelectUsersByUuids([
-          { communityUuid: home, gradidoId: '00000000-0000-0000-0000-000000000000' },
+          { communityUuid: home, gradidoId: Uuid.parse('00000000-0000-0000-0000-000000000000') },
           // bibi's id in another community is another person, and nobody.
           { communityUuid: OTHER, gradidoId: bibi.gradidoID },
         ]),
@@ -631,21 +634,21 @@ describe('user.queries', () => {
   })
 
   describe('dbSelectForeignMemberGradidoIds', () => {
-    const PEER = '33333333-3333-4333-8333-333333333333'
-    const OTHER_PEER = '44444444-4444-4444-8444-444444444444'
-    const FIRST = '55555555-5555-4555-8555-555555555551'
-    const SECOND = '55555555-5555-4555-8555-555555555552'
-    const ELSEWHERE = '55555555-5555-4555-8555-555555555553'
-    const NOT_FOREIGN = '55555555-5555-4555-8555-555555555554'
-    const DELETED = '55555555-5555-4555-8555-555555555555'
+    const PEER = Uuid.parse('33333333-3333-4333-8333-333333333333')
+    const OTHER_PEER = Uuid.parse('44444444-4444-4444-8444-444444444444')
+    const FIRST = Uuid.parse('55555555-5555-4555-8555-555555555551')
+    const SECOND = Uuid.parse('55555555-5555-4555-8555-555555555552')
+    const ELSEWHERE = Uuid.parse('55555555-5555-4555-8555-555555555553')
+    const NOT_FOREIGN = Uuid.parse('55555555-5555-4555-8555-555555555554')
+    const DELETED = Uuid.parse('55555555-5555-4555-8555-555555555555')
 
     /** A `users` row the way core and federation `storeForeignUser` write one: no contact. */
-    const storedRow = async (communityUuid: string, gradidoID: string, foreign = true) => {
+    const storedRow = async (communityUuid: Uuid, gradidoID: Uuid, foreign = true) => {
       const row = DbUser.create()
       row.foreign = foreign
       // Every row carries a name (`users.alias` is NOT NULL): a foreign one the name its
       // community sent.
-      row.alias = foreign ? `far${gradidoID.slice(-2)}` : 'notForeign'
+      row.alias = foreign ? `far${gradidoID.toString().slice(-2)}` : 'notForeign'
       row.communityUuid = communityUuid
       row.gradidoID = gradidoID
       return await row.save()
@@ -670,9 +673,9 @@ describe('user.queries', () => {
     })
 
     it('names nobody for a community it holds no rows for', async () => {
-      expect(await dbSelectForeignMemberGradidoIds('66666666-6666-4666-8666-666666666666')).toEqual(
-        [],
-      )
+      expect(
+        await dbSelectForeignMemberGradidoIds(Uuid.parse('66666666-6666-4666-8666-666666666666')),
+      ).toEqual([])
     })
   })
 
@@ -681,19 +684,19 @@ describe('user.queries', () => {
    * the receiving side of a transfer files its sender -- foreign, the pair, the alias.
    */
   describe('dbUpsertForeignUser and dbUpdateForeignUserAlias', () => {
-    const PEER = '77777777-7777-4777-8777-777777777777'
-    const NEWCOMER = '88888888-8888-4888-8888-888888888881'
-    const TWICE = '88888888-8888-4888-8888-888888888882'
-    const RENAMED = '88888888-8888-4888-8888-888888888883'
-    const HOLDER = '88888888-8888-4888-8888-888888888884'
-    let home: string
+    const PEER = Uuid.parse('77777777-7777-4777-8777-777777777777')
+    const NEWCOMER = Uuid.parse('88888888-8888-4888-8888-888888888881')
+    const TWICE = Uuid.parse('88888888-8888-4888-8888-888888888882')
+    const RENAMED = Uuid.parse('88888888-8888-4888-8888-888888888883')
+    const HOLDER = Uuid.parse('88888888-8888-4888-8888-888888888884')
+    let home: Uuid
     let bibi: DbUser
 
-    const rowOf = (gradidoID: string) => DbUser.findOneOrFail({ where: { gradidoID } })
+    const rowOf = (gradidoID: Uuid) => DbUser.findOneOrFail({ where: { gradidoID } })
 
     beforeAll(async () => {
       await dbDeleteAllRowsExceptMigrations()
-      home = (await createCommunity(false)).communityUuid as string
+      home = (await createCommunity(false)).communityUuid
       bibi = await userFactory(bibiBloxberg)
     })
 
@@ -782,7 +785,7 @@ describe('user.queries', () => {
     })
 
     it('files nothing for a newcomer under an alias another row of that community holds', async () => {
-      const newcomer = v4()
+      const newcomer = Uuid.v4()
 
       const filed = await dbUpsertForeignUser({
         communityUuid: PEER,
@@ -809,7 +812,7 @@ describe('user.queries', () => {
 
     // The name is taken within its community only (`alias_key` is alias + community).
     it('files a member of another community under an alias this community holds', async () => {
-      const namesake = v4()
+      const namesake = Uuid.v4()
 
       const filed = await dbUpsertForeignUser({
         communityUuid: PEER,
@@ -1062,9 +1065,9 @@ describe('user.queries', () => {
   // `balance_date = MAX(balance_date)` answered both rows, so the statistics counted the
   // member twice as active and added both balances.
   describe('dbSelectLatestUserBalances with two bookings at the same moment', () => {
-    const FOREIGN_COMMUNITY = '99999999-9999-9999-9999-999999999999'
+    const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
     const moment = new Date(Date.UTC(2026, 7, 7, 12, 0, 0))
-    const fromAfar = (gradidoID: string) => ({
+    const fromAfar = (gradidoID: Uuid) => ({
       communityUuid: FOREIGN_COMMUNITY,
       gradidoID,
       name: 'Sarah',
@@ -1077,18 +1080,18 @@ describe('user.queries', () => {
       bibi = await userFactory(bibiBloxberg)
       await foreignReceive(
         bibi,
-        fromAfar('dddddddd-dddd-dddd-dddd-dddddddddddd'),
+        fromAfar(Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd')),
         new Date(Date.UTC(2026, 7, 1, 12, 0, 0)),
       )
       await foreignReceive(
         bibi,
-        fromAfar('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'),
+        fromAfar(Uuid.parse('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee')),
         moment,
         new GradidoUnit(20000n),
       )
       await foreignReceive(
         bibi,
-        fromAfar('ffffffff-ffff-ffff-ffff-ffffffffffff'),
+        fromAfar(Uuid.parse('ffffffff-ffff-ffff-ffff-ffffffffffff')),
         moment,
         new GradidoUnit(30000n),
       )
@@ -1384,7 +1387,7 @@ describe('user.queries', () => {
   })
 
   describe('the queries registration uses', () => {
-    let homeCommunityUuid: string
+    let homeCommunityUuid: Uuid
     let bob: DbUser
     let peter: DbUser
 
@@ -1698,7 +1701,9 @@ describe('user.queries', () => {
     describe('dbFindUserByIdentifier', () => {
       it('finds the member on each of the three ways', async () => {
         for (const identifier of [bob.gradidoID, bobBaumeister.email!, bob.alias]) {
-          expect((await dbFindUserByIdentifier(identifier, homeCommunityUuid))?.id).toBe(bob.id)
+          expect((await dbFindUserByIdentifier(identifier.toString(), homeCommunityUuid))?.id).toBe(
+            bob.id,
+          )
         }
       })
 
@@ -1712,17 +1717,17 @@ describe('user.queries', () => {
         await DbUser.softRemove(gone)
 
         for (const identifier of [gone.gradidoID, 'gone-identifier@example.org', 'GoneI']) {
-          expect(await dbFindUserByIdentifier(identifier, homeCommunityUuid)).toBeNull()
-          expect((await dbFindUserByIdentifier(identifier, homeCommunityUuid, true))?.id).toBe(
-            gone.id,
-          )
+          expect(await dbFindUserByIdentifier(identifier.toString(), homeCommunityUuid)).toBeNull()
+          expect(
+            (await dbFindUserByIdentifier(identifier.toString(), homeCommunityUuid, true))?.id,
+          ).toBe(gone.id)
         }
       })
     })
 
     describe('dbInsertUser, dbFindUserWithContactById and dbRemoveUser', () => {
       const newUser = () => ({
-        gradidoId: v4(),
+        gradidoId: Uuid.v4(),
         alias: `new${Math.floor(Math.random() * 1_000_000)}`,
         communityUuid: homeCommunityUuid,
         firstName: 'New',
@@ -1800,7 +1805,7 @@ describe('user.queries', () => {
   describe('dbCountUsers and dbCountUsersDeleted', () => {
     const now = Date.now()
     const daysAgo = (days: number): Date => new Date(now - days * 24 * 60 * 60 * 1000)
-    const PEER = '66666666-6666-4666-8666-666666666666'
+    const PEER = Uuid.parse('66666666-6666-4666-8666-666666666666')
 
     beforeAll(async () => {
       await dbDeleteAllRowsExceptMigrations()
@@ -1812,10 +1817,10 @@ describe('user.queries', () => {
       await dbUserUpdateField(bob.id, 'deletedAt', daysAgo(1))
       await userFactory(stephenHawking, homeCom)
       // Two members of another community, one of them deleted: nobody's account here.
-      await dbUpsertForeignUser({ communityUuid: PEER, gradidoId: v4(), alias: 'FarOne' })
+      await dbUpsertForeignUser({ communityUuid: PEER, gradidoId: Uuid.v4(), alias: 'FarOne' })
       const gone = await dbUpsertForeignUser({
         communityUuid: PEER,
-        gradidoId: v4(),
+        gradidoId: Uuid.v4(),
         alias: 'FarTwo',
       })
       if (!gone.success) {
@@ -1846,7 +1851,7 @@ describe('user.queries', () => {
   // the week before the first.
   describe('dbCountUsersDeletedByWeek', () => {
     const from = new Date('2026-09-07T00:00:00.000Z')
-    const PEER = '66666666-6666-4666-8666-666666666666'
+    const PEER = Uuid.parse('66666666-6666-4666-8666-666666666666')
 
     beforeAll(async () => {
       await dbDeleteAllRowsExceptMigrations()
@@ -1864,7 +1869,7 @@ describe('user.queries', () => {
       // A member of another community, deleted in the first week: nobody's account here.
       const gone = await dbUpsertForeignUser({
         communityUuid: PEER,
-        gradidoId: v4(),
+        gradidoId: Uuid.v4(),
         alias: 'FarGone',
       })
       if (!gone.success) {
@@ -1882,7 +1887,7 @@ describe('user.queries', () => {
   })
 
   describe('dbCountUsersWithHome and dbCountUsersFindable', () => {
-    const PEER = '66666666-6666-4666-8666-666666666666'
+    const PEER = Uuid.parse('66666666-6666-4666-8666-666666666666')
     /** A home as the column holds it: GeoJSON, longitude first. */
     const home = (longitude: number, latitude: number) => ({
       type: 'Point' as const,
@@ -1916,7 +1921,7 @@ describe('user.queries', () => {
       await dbUserUpdateField(stephen.id, 'gmsAllowed', true)
       const foreign = await dbUpsertForeignUser({
         communityUuid: PEER,
-        gradidoId: v4(),
+        gradidoId: Uuid.v4(),
         alias: 'FarAway',
       })
       if (!foreign.success) {

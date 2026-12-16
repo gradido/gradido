@@ -7,7 +7,7 @@ import {
   MatchingEntryInsert,
   MatchingEntrySelect,
 } from 'database'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
 import { LogError } from '@/server/LogError'
 import { syncMatchingEntryToGms } from './syncMatchingEntryToGms'
@@ -27,7 +27,7 @@ import { syncMatchingEntryToGms } from './syncMatchingEntryToGms'
  * to the database, and both the member's list order and the GMS copy are built from
  * them. A row missing here is not an expected failure — it was written a moment ago.
  */
-export const readBackMatchingEntry = async (uuid: string): Promise<MatchingEntrySelect> => {
+export const readBackMatchingEntry = async (uuid: Uuid): Promise<MatchingEntrySelect> => {
   const result = await dbSelectMatchingEntryByUuid(uuid)
   if (!result.success) {
     throw new LogError('MatchingEntry vanished right after it was written', uuid)
@@ -45,7 +45,7 @@ type NewMatchingEntry = MatchingEntryContent & { exactSentence?: true }
 export const newMatchingEntryRow = (
   userId: number,
   content: NewMatchingEntry,
-): MatchingEntryInsert => ({ uuid: uuidv4(), userId, ...content, active: true })
+): MatchingEntryInsert => ({ uuid: Uuid.v4(), userId, ...content, active: true })
 
 /** A new, live entry of this member's: stored, handed to the GMS, and the keying run told. */
 export async function createMatchingEntryFor(

@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { and, asc, count, eq, inArray, ne, sql } from 'drizzle-orm'
+import { Uuid } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import {
   SupportTicketMessageInsert,
@@ -26,8 +27,8 @@ export interface SupportTicketDialogMessage {
   authorAlias: string | null
   authorFirstName: string | null
   authorLastName: string | null
-  authorGradidoId: string | null
-  authorCommunityUuid: string | null
+  authorGradidoId: Uuid | null
+  authorCommunityUuid: Uuid | null
 }
 
 /** Files a message in a request's thread and answers its id. The time is the caller's. */

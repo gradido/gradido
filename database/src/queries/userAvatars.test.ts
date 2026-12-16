@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { eq, inArray } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { userAvatarsTable, usersTable } from '../schemas'
 import {
@@ -149,9 +151,9 @@ describe('member avatars for the booking list', () => {
   // community uuid since migration 0134 made the column NOT NULL; this one is kept as the
   // member the "community comes back" assertion below reads.
   const WITH_COMMUNITY = 9006
-  const HOME_COMMUNITY = '11111111-1111-4111-8111-111111111111'
-  const FOREIGN_COMMUNITY = '99999999-9999-4999-8999-999999999999'
-  const gid = (id: number) => `00000000-0000-4000-8000-0000000${id}`
+  const HOME_COMMUNITY = Uuid.parse('11111111-1111-4111-8111-111111111111')
+  const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-4999-8999-999999999999')
+  const gid = (id: number) => Uuid.parse(`00000000-0000-4000-8000-${String(id).padStart(12, '0')}`)
 
   const picture = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x42])
   // ⚠️ Distinct from `picture` on purpose. Both columns held the same bytes here until the
@@ -232,7 +234,7 @@ describe('member avatars for the booking list', () => {
   it('hands out the picture of a member who allows it', async () => {
     const rows = await dbFindMemberAvatarsSmall([gid(SHOWN)])
     expect(rows).toHaveLength(1)
-    expect(rows[0].gradidoId).toBe(gid(SHOWN))
+    expect(rows[0].gradidoId).toEqual(gid(SHOWN))
     expect(Buffer.from(rows[0].avatarSmall).equals(picture)).toBe(true)
   })
 
@@ -250,8 +252,8 @@ describe('member avatars for the booking list', () => {
   it('carries the community back with the picture, which is half the identity', async () => {
     const rows = await dbFindMemberAvatarsSmall([gid(WITH_COMMUNITY)])
     expect(rows).toHaveLength(1)
-    expect(rows[0].gradidoId).toBe(gid(WITH_COMMUNITY))
-    expect(rows[0].communityUuid).toBe(HOME_COMMUNITY)
+    expect(rows[0].gradidoId).toEqual(gid(WITH_COMMUNITY))
+    expect(rows[0].communityUuid).toEqual(HOME_COMMUNITY)
   })
 
   // AS-003. The row and the picture both exist; only the switch differs from the case
@@ -291,7 +293,7 @@ describe('member avatars for the booking list', () => {
       gid(DELETED),
       gid(NO_PICTURE),
       gid(FOREIGN),
-      '00000000-0000-4000-8000-00000009999',
+      Uuid.v4(),
     ])
     expect(rows.map((row) => row.gradidoId)).toEqual([gid(SHOWN)])
   })
@@ -299,7 +301,7 @@ describe('member avatars for the booking list', () => {
   // An unknown member is an empty answer, never an error -- otherwise the query would
   // tell whoever asks which accounts exist.
   it('says nothing about a member it does not know', async () => {
-    const rows = await dbFindMemberAvatarsSmall(['00000000-0000-4000-8000-00000009999'])
+    const rows = await dbFindMemberAvatarsSmall([Uuid.v4()])
     expect(rows).toEqual([])
   })
 
@@ -324,7 +326,7 @@ describe('member avatars for the booking list', () => {
   describe('the dates by gradidoId, for another community', () => {
     it('dates a member who allows it, under their gradidoId', async () => {
       const dates = await dbFindMemberAvatarTimestampsByGradidoIds([gid(SHOWN)])
-      expect([...dates.keys()]).toEqual([gid(SHOWN)])
+      expect(dates.map((date) => date.gradidoId)).toEqual([gid(SHOWN)])
     })
 
     // Two Dates are indistinguishable by type. The id-keyed reader is the reference for
@@ -334,32 +336,30 @@ describe('member avatars for the booking list', () => {
       const byGradidoId = await dbFindMemberAvatarTimestampsByGradidoIds([gid(SHOWN)])
       const byUserId = await dbFindMemberAvatarTimestamps([SHOWN])
       expect(byUserId.get(SHOWN)).toBeInstanceOf(Date)
-      expect(byGradidoId.get(gid(SHOWN))?.getTime()).toBe(byUserId.get(SHOWN)?.getTime())
+      expect(byGradidoId[0]?.updatedAt.getTime()).toBe(byUserId.get(SHOWN)?.getTime())
     })
 
     it('dates nobody who switched it off', async () => {
-      expect(await dbFindMemberAvatarTimestampsByGradidoIds([gid(SWITCHED_OFF)])).toEqual(new Map())
+      expect(await dbFindMemberAvatarTimestampsByGradidoIds([gid(SWITCHED_OFF)])).toEqual([])
     })
 
     it('dates nobody who is deleted, switch or no switch', async () => {
-      expect(await dbFindMemberAvatarTimestampsByGradidoIds([gid(DELETED)])).toEqual(new Map())
+      expect(await dbFindMemberAvatarTimestampsByGradidoIds([gid(DELETED)])).toEqual([])
     })
 
     // ⛔ The mirror row a community keeps for another community's member, with a picture row
     // forced onto it. Only the `foreign = 0` term refuses it, which is the proof that a
     // community answers for its own members and never for somebody else's.
     it('dates nobody who is a member of another community', async () => {
-      expect(await dbFindMemberAvatarTimestampsByGradidoIds([gid(FOREIGN)])).toEqual(new Map())
+      expect(await dbFindMemberAvatarTimestampsByGradidoIds([gid(FOREIGN)])).toEqual([])
     })
 
     it('dates nobody who has no picture', async () => {
-      expect(await dbFindMemberAvatarTimestampsByGradidoIds([gid(NO_PICTURE)])).toEqual(new Map())
+      expect(await dbFindMemberAvatarTimestampsByGradidoIds([gid(NO_PICTURE)])).toEqual([])
     })
 
     it('says nothing about a member it does not know', async () => {
-      expect(
-        await dbFindMemberAvatarTimestampsByGradidoIds(['00000000-0000-4000-8000-00000009999']),
-      ).toEqual(new Map())
+      expect(await dbFindMemberAvatarTimestampsByGradidoIds([Uuid.v4()])).toEqual([])
     })
 
     it('answers for a mixed list without letting the refusals swallow the rest', async () => {
@@ -369,13 +369,13 @@ describe('member avatars for the booking list', () => {
         gid(DELETED),
         gid(NO_PICTURE),
         gid(FOREIGN),
-        '00000000-0000-4000-8000-00000009999',
+        Uuid.v4(),
       ])
-      expect([...dates.keys()]).toEqual([gid(SHOWN)])
+      expect(dates.map((date) => date.gradidoId)).toEqual([gid(SHOWN)])
     })
 
     it('asks nothing at all for an empty list', async () => {
-      expect(await dbFindMemberAvatarTimestampsByGradidoIds([])).toEqual(new Map())
+      expect(await dbFindMemberAvatarTimestampsByGradidoIds([])).toEqual([])
     })
   })
 
@@ -433,7 +433,10 @@ describe('member avatars for the booking list', () => {
       // green without the `foreign = 0` term ever being consulted -- the refusal has to be
       // the guard's, not the key's.
       expect(
-        await dbFindMemberAvatarFull(gid(FOREIGN), '99999999-9999-4999-8999-999999999999'),
+        await dbFindMemberAvatarFull(
+          gid(FOREIGN),
+          Uuid.parse('99999999-9999-4999-8999-999999999999'),
+        ),
       ).toBeNull()
     })
 
@@ -444,9 +447,7 @@ describe('member avatars for the booking list', () => {
     // One answer for "no such member" and for "not allowed", so that asking cannot be
     // used to find out which accounts exist.
     it('says nothing about a member it does not know', async () => {
-      expect(
-        await dbFindMemberAvatarFull('00000000-0000-4000-8000-00000009999', HOME_COMMUNITY),
-      ).toBeNull()
+      expect(await dbFindMemberAvatarFull(Uuid.v4(), HOME_COMMUNITY)).toBeNull()
     })
 
     /**

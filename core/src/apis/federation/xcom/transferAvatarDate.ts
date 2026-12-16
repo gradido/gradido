@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { dbFindMemberAvatarTimestamps, dbUpsertForeignMemberAvatarDates } from 'database'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../../config/const'
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.federation.xcom.transferAvatarDate`)
@@ -79,12 +80,14 @@ export async function memberAvatarDateForTransfer(
  * moved, and its callers carry on either way.
  */
 export async function storeForeignMemberAvatarDate(
-  communityUuid: string | null,
+  communityUuid: Uuid | null,
   gradidoId: unknown,
   value: unknown,
   deps = { upsert: dbUpsertForeignMemberAvatarDates },
 ): Promise<void> {
-  if (!communityUuid || typeof gradidoId !== 'string') {
+  // as parsed JSON from the payload: text, if it is a uuid at all
+  const member = typeof gradidoId === 'string' ? Uuid.fromString(gradidoId) : null
+  if (!communityUuid || !member) {
     logger.debug('picture date of a member of another community without a pair to file it under')
     return
   }
@@ -99,7 +102,9 @@ export async function storeForeignMemberAvatarDate(
     return
   }
   try {
-    await deps.upsert([{ communityUuid, gradidoId, avatarUpdatedAt, checkedAt: new Date() }])
+    await deps.upsert([
+      { communityUuid, gradidoId: member, avatarUpdatedAt, checkedAt: new Date() },
+    ])
   } catch (err) {
     logger.warn('picture date of a member of another community not stored', err)
   }

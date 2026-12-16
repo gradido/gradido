@@ -20,9 +20,14 @@ import {
 } from 'database'
 import { internet, name } from 'faker/locale/en'
 import { getLogger } from 'log4js'
-import { AppContext, additionalAliasVariants, aliasCandidates, findFirstFreeAlias } from 'shared'
+import {
+  AppContext,
+  additionalAliasVariants,
+  aliasCandidates,
+  findFirstFreeAlias,
+  Uuid,
+} from 'shared'
 import { MonotonicTimer } from 'shared-native'
-import { v4 as uuidv4 } from 'uuid'
 import { CONFIG } from '@/config'
 import { initLogging } from '@/server/logger'
 import { buildHomeCommunity } from './community'
@@ -43,14 +48,14 @@ function seedAlias(
   firstName: string,
   lastName: string,
   email: string,
-  gradidoId: string,
+  gradidoId: Uuid,
   taken: Set<string>,
 ): string {
   const candidates = aliasCandidates({ firstName, lastName, email })
   const alias =
     findFirstFreeAlias([...taken], candidates) ??
     findFirstFreeAlias([...taken], additionalAliasVariants(candidates)) ??
-    gradidoId.slice(0, 18).toLowerCase()
+    gradidoId.toString().slice(0, 18)
   taken.add(alias.toLowerCase())
   return alias
 }
@@ -64,7 +69,7 @@ function seedUser(index: number, taken: Set<string>): UserInterface {
   const lastName = name.lastName()
   const email = internet.email()
   // Drawn here, not in the factory: the ladder's last rung is built from it.
-  const gradidoId = uuidv4()
+  const gradidoId = Uuid.v4()
   return {
     alias: seedAlias(firstName, lastName, email, gradidoId, taken),
     gradidoId,
@@ -81,7 +86,7 @@ function seedUser(index: number, taken: Set<string>): UserInterface {
  */
 async function seedUsers(
   tx: DrizzleTransaction,
-  communityUuid: string,
+  communityUuid: Uuid,
 ): Promise<Map<string, SeedUserRef>> {
   const referencedEmails = new Set([
     MODERATOR_EMAIL,

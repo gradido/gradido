@@ -2,7 +2,7 @@
 
 import { ApolloServerTestClient, cleanDB, testEnvironment } from '@test/helpers'
 import { AppDatabase, User as DbUser, foreignReceive, getLastTransaction } from 'database'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { userFactory } from '@/seeds/factory/user'
 import { login } from '@/seeds/graphql/mutations'
@@ -22,8 +22,8 @@ import { peterLustig } from '@/seeds/users/peter-lustig'
 
 CONFIG.DLT_ACTIVE = false
 
-const FOREIGN_COMMUNITY = '99999999-9999-9999-9999-999999999999'
-const fromAfar = (gradidoID: string) => ({
+const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
+const fromAfar = (gradidoID: Uuid) => ({
   communityUuid: FOREIGN_COMMUNITY,
   gradidoID,
   name: 'Sarah',
@@ -48,13 +48,13 @@ beforeAll(async () => {
 
   await foreignReceive(
     peter,
-    fromAfar('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'),
+    fromAfar(Uuid.parse('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')),
     daysAgo(3),
     new GradidoUnit(1000000n),
   )
   await foreignReceive(
     bibi,
-    fromAfar('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'),
+    fromAfar(Uuid.parse('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')),
     daysAgo(2),
     new GradidoUnit(1000000n),
   )
@@ -62,13 +62,13 @@ beforeAll(async () => {
   const moment = daysAgo(1)
   await foreignReceive(
     bibi,
-    fromAfar('cccccccc-cccc-cccc-cccc-cccccccccccc'),
+    fromAfar(Uuid.parse('cccccccc-cccc-cccc-cccc-cccccccccccc')),
     moment,
     new GradidoUnit(200000n),
   )
   await foreignReceive(
     bibi,
-    fromAfar('dddddddd-dddd-dddd-dddd-dddddddddddd'),
+    fromAfar(Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd')),
     moment,
     new GradidoUnit(300000n),
   )

@@ -13,6 +13,7 @@ import {
   CHAT_IMAGE_MAX_SIDE,
   DomainError,
   Result,
+  Uuid,
   uuidv4Schema,
 } from 'shared'
 import * as v from 'valibot'
@@ -50,7 +51,7 @@ export interface ChatMessageImageAccepted {
 
 /** A picture as it is filed: named, and in its place in the message. */
 export interface ChatMessageImageToStore extends ChatMessageImageAccepted {
-  imageUuid: string
+  imageUuid: Uuid
   position: number
 }
 
@@ -160,7 +161,7 @@ export async function acceptAndReencodeChatMessageImage(
  * ⛔ Never throws, like storeChatMessage: it runs where something has failed already, and its
  * own failure is only logged. A picture left behind is seen by nobody.
  */
-export async function removeChatMessageImages(messageUuid: string): Promise<void> {
+export async function removeChatMessageImages(messageUuid: Uuid): Promise<void> {
   const logger = createLogger()
   try {
     const removed = await dbDeleteChatMessageImagesByMessageUuid(messageUuid)
@@ -184,7 +185,7 @@ export async function removeChatMessageImages(messageUuid: string): Promise<void
  * logged, and the answer is false: the caller files no message then, and mails none.
  */
 export async function storeChatMessageImages(
-  messageUuid: string,
+  messageUuid: Uuid,
   images: ChatMessageImageToStore[],
 ): Promise<boolean> {
   const logger = createLogger()
@@ -303,7 +304,7 @@ export type IncomingChatMessageImageFiled = 'FILED' | 'FILED_BEFORE'
  * uuids, never the picture.
  */
 export async function storeIncomingChatMessageImage(
-  messageUuid: string,
+  messageUuid: Uuid,
   picture: ChatMessageImageToStore,
 ): Promise<Result<IncomingChatMessageImageFiled, 'CONTRADICTION' | 'NOT_STORED'>> {
   const logger = createLogger()
@@ -326,7 +327,7 @@ export async function storeIncomingChatMessageImage(
       const there = (await dbSelectChatMessageImageInfos([messageUuid])).find(
         (info) => info.position === picture.position,
       )
-      if (there?.imageUuid.toLowerCase() === picture.imageUuid.toLowerCase()) {
+      if (there?.imageUuid.equals(picture.imageUuid)) {
         logger.info(`chat message picture stored before: ${names}`)
         return { success: true, value: 'FILED_BEFORE' }
       }
