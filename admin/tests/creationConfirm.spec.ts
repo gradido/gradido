@@ -222,17 +222,15 @@ test('shows the other states on their tabs, each from its first page', async ({
     de.creation,
     de.text,
     `${de.created} ${de.createdAt}`,
-    de.contributions.closed,
     de.crea.column,
     de.details,
   ])
   await expect(row(page, 0).locator('td').nth(4)).toHaveText('1.10.2026 5.10.2026')
-  await expect(row(page, 0).locator('td').nth(5)).toHaveText('20.10.2026')
-  // a closed contribution names its group, and who closed it
+  // a closed contribution names its group, and who closed it when
   await expect(row(page, 0).locator('.group-select')).toHaveCount(0)
   await expect(row(page, 0).locator('td').nth(3)).toContainText('#kueche')
   await expect(row(page, 0).locator('td').nth(3).locator('small')).toHaveText(
-    'Bestätigt von Mod Erator.',
+    'Bestätigt von Mod Erator am 20.10.2026.',
   )
   await tab(page, de.contributions.denied).click()
   await expect(rows(page)).toHaveClass(['table-warning'])
@@ -1022,7 +1020,7 @@ test.describe('on a phone', () => {
     await expect(row(page, 3).locator('.phone-actions button')).toHaveCount(0)
   })
 
-  test('names on a closed card when it was entered and when it was closed', async ({
+  test('names on a closed card when it was entered, and below its text who closed it when', async ({
     page,
     graphql,
   }) => {
@@ -1040,7 +1038,10 @@ test.describe('on a phone', () => {
     await tab(page, de.contributions.confirms).click()
 
     await expect(row(page, 0).locator('.phone-head div.text-body-secondary')).toHaveText(
-      `${de.createdAt} 5.10.2026 · ${de.contributions.closed} 20.10.2026`,
+      `${de.createdAt} 5.10.2026`,
+    )
+    await expect(row(page, 0).locator('td').nth(1).locator('small')).toHaveText(
+      'Bestätigt von Mod Erator am 20.10.2026.',
     )
   })
 

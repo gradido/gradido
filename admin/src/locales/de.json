@@ -117,9 +117,15 @@
     "changeGroupQuestion": "Diesen Beitrag von {from} nach {to} verschieben?",
     "confirm": "Bestätigen",
     "confirmedBy": "Bestätigt von {name}.",
+    "confirmedByOn": "Bestätigt von {name} am {date}.",
+    "confirmedOn": "Bestätigt am {date}.",
     "createdBy": "Erstellt von {name}.",
     "deletedBy": "Gelöscht von {name}.",
+    "deletedByOn": "Gelöscht von {name} am {date}.",
+    "deletedOn": "Gelöscht am {date}.",
     "deniedBy": "Abgelehnt von {name}.",
+    "deniedByOn": "Abgelehnt von {name} am {date}.",
+    "deniedOn": "Abgelehnt am {date}.",
     "detailsState": {
       "answer": "Antwort des Mitglieds",
       "changed": "vom Mitglied geändert",
@@ -161,7 +167,6 @@
   },
   "contributions": {
     "all": "Alle",
-    "closed": "Geschlossen",
     "confirms": "Bestätigt",
     "deleted": "Gelöscht",
     "denied": "Abgelehnt",
