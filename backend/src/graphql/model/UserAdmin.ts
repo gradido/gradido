@@ -1,5 +1,5 @@
 import { User } from 'database'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 
 import { isFindableOnMap } from '@/graphql/resolver/util/findableOnMap'
@@ -81,10 +81,10 @@ export class UserAdmin {
   // The pair that names a member everywhere. The pin behind the username addresses the
   // wallet's map by it; the username cell above still shows the alias and nothing else.
   @Field(() => String)
-  gradidoID: string
+  gradidoID: Uuid
 
   @Field(() => String)
-  communityUuid: string
+  communityUuid: Uuid
 
   // Whether the member stands on the map of the member search (isFindableOnMap): the table
   // shows the pin for these members only. A yes or no, never the place. No guard of its

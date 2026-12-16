@@ -4,15 +4,16 @@
 import { getLogger } from 'log4js'
 import {
   aliasSchema,
+  CommunityIdentifier,
   emailSchema,
   Order,
   Result,
   searchWords,
+  Uuid,
   urlSchema,
-  uuidv4Schema,
   VoidResult,
 } from 'shared'
-import { EntityManager, FindOptionsWhere, In, IsNull, Like, Not, Raw } from 'typeorm'
+import { EntityManager, In, IsNull, Like, Not, ObjectLiteral } from 'typeorm'
 import * as v from 'valibot'
 import { Community as DbCommunity, User as DbUser } from '../entity'
 import { AccountState, ASSIGNABLE_ROLE_NAMES } from '../enum'
@@ -47,13 +48,12 @@ import { dbFindAliasOwner } from './userAliases'
  */
 export async function dbGetUserById(
   id: number,
-  withCommunity: boolean = false,
   withEmailContact: boolean = false,
   manager?: EntityManager,
 ): Promise<DbUser> {
   const options = {
     where: { id },
-    relations: { community: withCommunity, emailContact: withEmailContact },
+    relations: { emailContact: withEmailContact },
   }
   return manager ? manager.findOneOrFail(DbUser, options) : DbUser.findOneOrFail(options)
 }
@@ -112,57 +112,70 @@ export async function dbFindUsersWithEmailContact(): Promise<DbUser[]> {
   return DbUser.find({ relations: ['emailContact'] })
 }
 
-function findWithCommunityIdentifier(communityIdentifier: string): FindOptionsWhere<DbCommunity> {
-  const where: FindOptionsWhere<DbCommunity> = {}
-  // pre filter identifier type to reduce db query complexity
-  if (v.safeParse(urlSchema, communityIdentifier).success) {
-    where.url = communityIdentifier
-  } else if (v.safeParse(uuidv4Schema, communityIdentifier).success) {
-    where.communityUuid = communityIdentifier
-  } else {
-    where.name = communityIdentifier
+/**
+ * One query: the member the condition names, with their address, in the community the
+ * identifier names if it names one. A uuid compares with `users.community_uuid` itself; only a
+ * url or a name needs the communities table. Joined by condition, not by a relation: a relation
+ * on `users.community_uuid` would make TypeORM write the Uuid object as a related entity.
+ */
+function findUserInCommunity(
+  condition: string,
+  parameters: ObjectLiteral,
+  communityIdentifier?: CommunityIdentifier,
+): Promise<DbUser | null> {
+  const query = DbUser.createQueryBuilder('user')
+    .leftJoinAndSelect('user.emailContact', 'emailContact')
+    .where(condition, parameters)
+  if (!communityIdentifier) {
+    return query.getOne()
   }
-  return where
+  if (communityIdentifier instanceof Uuid) {
+    return query
+      .andWhere('user.communityUuid = :communityUuid', { communityUuid: communityIdentifier })
+      .getOne()
+  }
+  const column =
+    typeof communityIdentifier !== 'string'
+      ? 'publicKey'
+      : v.safeParse(urlSchema, communityIdentifier).success
+        ? 'url'
+        : 'name'
+  return query
+    .innerJoin(DbCommunity, 'community', 'community.communityUuid = user.communityUuid')
+    .andWhere(`community.${column} = :communityIdentifier`, { communityIdentifier })
+    .getOne()
 }
 
 /**
  *
  * @param identifier could be gradidoID, alias or email of user
- * @param communityIdentifier could be uuid or name of community
+ * @param communityIdentifier uuid, url, name or public key of the community (communityIdentifierSchema)
  * @returns
  */
 export const findUserByIdentifier = async (
   identifier: string,
-  communityIdentifier?: string,
+  communityIdentifier?: CommunityIdentifier,
 ): Promise<DbUser | null> => {
-  const communityWhere = communityIdentifier
-    ? findWithCommunityIdentifier(communityIdentifier)
-    : undefined
-
-  if (v.safeParse(uuidv4Schema, identifier).success) {
-    return DbUser.findOne({
-      where: { gradidoID: identifier, community: communityWhere },
-      relations: ['emailContact', 'community'],
-    })
+  const gradidoId = Uuid.fromString(identifier)
+  if (gradidoId?.isV4()) {
+    return findUserInCommunity('user.gradidoID = :gradidoId', { gradidoId }, communityIdentifier)
   } else if (v.safeParse(emailSchema, identifier).success) {
     // Over `users.email_id`: a member keeps a confirmed row for every address they ever
     // held, and only the one in force leads to them - which is what `findUserByEmail`
     // answers with the same input. Whether a FORMER address should still lead to its owner -
     // the way a former alias does further down - is a product question, not this one's to
     // settle.
-    return DbUser.findOne({
-      where: {
-        emailContact: { email: identifier, emailChecked: true },
-        community: communityWhere,
-      },
-      relations: ['emailContact', 'community'],
-    })
+    return findUserInCommunity(
+      'emailContact.email = :email AND emailContact.emailChecked = 1',
+      { email: identifier },
+      communityIdentifier,
+    )
   } else if (v.safeParse(aliasSchema, identifier).success) {
-    const normedAlias = Raw((a) => `LOWER(${a}) = LOWER(:alias)`, { alias: identifier })
-    const foundUser = await DbUser.findOne({
-      where: { alias: normedAlias, community: communityWhere },
-      relations: ['emailContact', 'community'],
-    })
+    const foundUser = await findUserInCommunity(
+      'LOWER(user.alias) = LOWER(:alias)',
+      { alias: identifier },
+      communityIdentifier,
+    )
     if (foundUser !== null) {
       return foundUser
     }
@@ -172,10 +185,7 @@ export const findUserByIdentifier = async (
     // only local members have rows at all.
     const owner = await dbFindAliasOwner(identifier)
     if (owner) {
-      return DbUser.findOne({
-        where: { id: owner.userId, community: communityWhere },
-        relations: ['emailContact', 'community'],
-      })
+      return findUserInCommunity('user.id = :id', { id: owner.userId }, communityIdentifier)
     }
   } else {
     // should don't happen often, so we create only in the rare case a logger for it
@@ -196,8 +206,8 @@ export const findUserByIdentifier = async (
  * tell the two lookups apart.
  */
 export async function findForeignUserByUuids(
-  communityUuid: string | null,
-  gradidoID: string,
+  communityUuid: Uuid | null,
+  gradidoID: Uuid,
 ): Promise<DbUser | null> {
   return DbUser.findOne({
     where:
@@ -214,7 +224,7 @@ export async function findForeignUserByUuids(
  * because a uuid is unique for every practical purpose and the caller's pair check is
  * the second lock.
  */
-export async function dbFindForeignUsersByGradidoIds(gradidoIds: string[]): Promise<DbUser[]> {
+export async function dbFindForeignUsersByGradidoIds(gradidoIds: Uuid[]): Promise<DbUser[]> {
   if (gradidoIds.length === 0) {
     return []
   }
@@ -240,8 +250,8 @@ export async function dbFindUsersByIds(
 }
 
 export async function findUserByUuids(
-  communityUuid: string,
-  gradidoID: string,
+  communityUuid: Uuid,
+  gradidoID: Uuid,
   foreign: boolean = false,
 ): Promise<DbUser | null> {
   return DbUser.findOne({

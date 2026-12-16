@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, jest, mock } from 'bun:test'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { getLogger } from '../../../config-schema/test/testSetup.bun'
 import { CONFIG } from '../config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
@@ -924,8 +924,8 @@ describe('sendEmailVariants', () => {
         language: 'en',
         senderAlias: 'bibi',
         senderCommunity: 'Bloxberg',
-        senderUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-        senderCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+        senderUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+        senderCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
         transactionMemo: 'You deserve it! 🙏🏼',
         transactionAmount: GradidoUnit.fromNumber(17.65),
         newMember: true,
@@ -958,8 +958,8 @@ describe('sendEmailVariants', () => {
         recipientAlias: 'bibi',
         recipientCommunity: 'Bloxberg',
         emoji: '🙏',
-        recipientUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-        recipientCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+        recipientUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+        recipientCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
         transactionMemo: 'You deserve it! 🙏🏼',
         transactionAmount: GradidoUnit.fromNumber(17.65),
       })
@@ -979,8 +979,8 @@ describe('sendEmailVariants', () => {
             recipientAlias: 'bibi',
             recipientCommunity: 'Bloxberg',
             emoji: '🙏',
-            recipientUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-            recipientCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+            recipientUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+            recipientCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
             transactionMemo: 'You deserve it! 🙏🏼',
             transactionAmount: '17.65',
             supportEmail: CONFIG.COMMUNITY_SUPPORT_MAIL,
@@ -1034,8 +1034,8 @@ describe('sendEmailVariants', () => {
         language: 'en',
         memo: 'Du bist schon lustiger ;)',
         senderAlias: 'bibi',
-        senderUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-        senderCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+        senderUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+        senderCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
         transactionAmount: GradidoUnit.fromNumber(37.4),
       })
     })
@@ -1053,8 +1053,8 @@ describe('sendEmailVariants', () => {
             language: 'en',
             memo: 'Du bist schon lustiger ;)',
             senderAlias: 'bibi',
-            senderUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-            senderCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+            senderUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+            senderCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
             transactionAmount: '37.40',
             supportEmail: CONFIG.COMMUNITY_SUPPORT_MAIL,
             communityURL: CONFIG.COMMUNITY_URL,
@@ -1128,8 +1128,8 @@ describe('sendEmailVariants', () => {
       language: 'en',
       senderAlias: 'bibi',
       memo: 'Shall we meet at ten?',
-      senderUuid: '3f9a1e2c-1111-4a2b-9c3d-000000000001',
-      senderCommunityUuid: 'aaaa1111-2222-4333-8444-555566667777',
+      senderUuid: Uuid.parse('3f9a1e2c-1111-4a2b-9c3d-000000000001'),
+      senderCommunityUuid: Uuid.parse('aaaa1111-2222-4333-8444-555566667777'),
     }
     // P4c: the reply opens the thread with the sender (`/contacts?with=`, since P4b). In the
     // rendered attribute the `&` is `&amp;`, which the mail client reads as `&`.
@@ -1370,7 +1370,7 @@ describe('sendEmailVariants', () => {
         .flat()
         .map(String)
         .join('\n')
-      expect(logged).toContain(message.senderUuid)
+      expect(logged).toContain(message.senderUuid.toString())
       for (const secret of [message.memo, 'About Saturday', message.email, message.lastName]) {
         expect(logged).not.toContain(secret)
       }

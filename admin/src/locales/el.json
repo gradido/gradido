@@ -117,9 +117,15 @@
     "changeGroupQuestion": "Μετακίνηση αυτής της συνεισφοράς από {from} σε {to};",
     "confirm": "Επιβεβαίωση",
     "confirmedBy": "Επιβεβαιώθηκε από {name}.",
+    "confirmedByOn": "Επιβεβαιώθηκε από {name} στις {date}.",
+    "confirmedOn": "Επιβεβαιώθηκε στις {date}.",
     "createdBy": "Δημιουργήθηκε από {name}.",
     "deletedBy": "Διαγράφηκε από {name}.",
+    "deletedByOn": "Διαγράφηκε από {name} στις {date}.",
+    "deletedOn": "Διαγράφηκε στις {date}.",
     "deniedBy": "Απορρίφθηκε από {name}.",
+    "deniedByOn": "Απορρίφθηκε από {name} στις {date}.",
+    "deniedOn": "Απορρίφθηκε στις {date}.",
     "detailsState": {
       "answer": "απάντηση του μέλους",
       "changed": "τροποποιήθηκε από το μέλος",
@@ -161,7 +167,6 @@
   },
   "contributions": {
     "all": "Όλες",
-    "closed": "Κλειστές",
     "confirms": "Επιβεβαιωμένες",
     "deleted": "Διαγραμμένες",
     "denied": "Απορριφθείσες",

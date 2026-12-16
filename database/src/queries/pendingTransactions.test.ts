@@ -1,5 +1,4 @@
-import { GradidoUnit, PendingTransactionState } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { GradidoUnit, PendingTransactionState, Uuid } from 'shared'
 import { User as DbUser, TransactionTypeId } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { pendingTransactionsTable } from '../schemas'
@@ -81,7 +80,7 @@ describe('countOpenPendingTransactions', () => {
   })
 
   it('should return 0 if called with unknown gradido id', async () => {
-    const count = await countOpenPendingTransactions([uuidv4()], PendingTransactionState.NEW)
+    const count = await countOpenPendingTransactions([Uuid.v4()], PendingTransactionState.NEW)
     expect(count).toBe(0)
   })
 
@@ -133,11 +132,11 @@ describe('dbInsertPendingTransaction', () => {
       memo: 'a memo',
       amount: GradidoUnit.fromNumber(12.5),
       userId: 1,
-      userGradidoId: uuidv4(),
-      userCommunityUuid: uuidv4(),
+      userGradidoId: Uuid.v4(),
+      userCommunityUuid: Uuid.v4(),
       linkedUserId: 2,
-      linkedUserGradidoId: uuidv4(),
-      linkedUserCommunityUuid: uuidv4(),
+      linkedUserGradidoId: Uuid.v4(),
+      linkedUserCommunityUuid: Uuid.v4(),
     }
 
     await dbInsertPendingTransaction(row)
@@ -149,8 +148,8 @@ describe('dbInsertPendingTransaction', () => {
 })
 
 describe('dbFindPendingTransaction', () => {
-  const bibi = { alias: 'bibi', gradidoId: uuidv4(), communityUuid: uuidv4() }
-  const peter = { alias: 'peter', gradidoId: uuidv4(), communityUuid: uuidv4() }
+  const bibi = { alias: 'bibi', gradidoId: Uuid.v4(), communityUuid: Uuid.v4() }
+  const peter = { alias: 'peter', gradidoId: Uuid.v4(), communityUuid: Uuid.v4() }
   const balanceDate = new Date('2026-11-08T10:00:00.123Z')
   const memo = 'for the broom'
   const row = {
@@ -198,8 +197,8 @@ describe('dbFindPendingTransaction', () => {
       [bibi, peter, SEND, SETTLED, balanceDate, memo],
       [bibi, peter, SEND, NEW, oneMsLater, memo],
       [bibi, peter, SEND, NEW, balanceDate, 'for the hat'],
-      [{ ...bibi, communityUuid: uuidv4() }, peter, SEND, NEW, balanceDate, memo],
-      [bibi, { ...peter, gradidoId: uuidv4() }, SEND, NEW, balanceDate, memo],
+      [{ ...bibi, communityUuid: Uuid.v4() }, peter, SEND, NEW, balanceDate, memo],
+      [bibi, { ...peter, gradidoId: Uuid.v4() }, SEND, NEW, balanceDate, memo],
     ]
     for (const args of lookups) {
       expect(await dbFindPendingTransaction(...args)).toBeNull()

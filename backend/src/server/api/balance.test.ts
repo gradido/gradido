@@ -4,7 +4,7 @@ import { ApolloServerTestClient, cleanDB, resetToken, testEnvironmentWithApp } f
 import { listenOnFreePort } from '@test/listenOnFreePort'
 import { AppDatabase, creationFactory, DbUser } from 'database'
 import { gql } from 'graphql-tag'
-import { AuthErrorType } from 'shared'
+import { AuthErrorType, JwtPayloadSubject } from 'shared'
 import { encode, verifyOrRenew } from '@/auth/JWT'
 import { newLiteToken } from '@/auth/LiteSession'
 import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
@@ -90,7 +90,7 @@ describe(`GET /api/balance`, () => {
 
 describe('authGuard', () => {
   const checkAdmin = authGuard([RIGHTS.SET_USER_ROLE])
-  const subjectOf = (token: string): string | null => {
+  const subjectOf = (token: string): JwtPayloadSubject | null => {
     const verified = verifyOrRenew(token, false)
     return verified.success ? verified.value.subject : null
   }
@@ -107,8 +107,8 @@ describe('authGuard', () => {
     if (!passed.success) {
       return
     }
-    expect(passed.value.member.gradidoId).toBe(peter.gradidoId)
-    expect(subjectOf(passed.value.renewedToken ?? '')).toBe(peter.gradidoId)
+    expect(passed.value.member.gradidoId).toEqual(peter.gradidoId)
+    expect(subjectOf(passed.value.renewedToken ?? '')).toEqual(peter.gradidoId)
   })
 
   it('refuses a role without the right as Forbidden', async () => {
@@ -147,7 +147,7 @@ describe('authGuard', () => {
     if (!passed.success) {
       return
     }
-    expect(passed.value.member.gradidoId).toBe(bibi.gradidoId)
+    expect(passed.value.member.gradidoId).toEqual(bibi.gradidoId)
     expect(passed.value.renewedToken).toBeUndefined()
   })
 

@@ -115,7 +115,10 @@ export type MemberAvatarFullQuestion = v.InferOutput<typeof memberAvatarFullQues
 
 // A member of the calling community writes to a member of this one (E-007). The sender comes with
 // the alias this community files them with where it does not know them yet (E-034).
-const chatMemberSchema = v.object({ communityUuid: uuidv4Schema, gradidoId: uuidv4Schema })
+const chatMemberSchema = v.object({
+  communityUuid: uuidv4Schema,
+  gradidoId: uuidv4Schema,
+})
 
 // counted by code points, as the sending server counts: a pair of surrogates is one character
 const chatMessageBodySchema = v.pipe(

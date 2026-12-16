@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { eq, inArray, sql } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import {
   chatConversationMembersTable,
@@ -20,23 +22,23 @@ let db: MySql2Database
 
 // No foreign keys: a conversation id and the pairs of its members are all the rows need.
 const CONVERSATION = 9201
-const HOME = '11111111-1111-4111-8111-111111111111'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
 const ANNA: ChatMemberRef = {
   communityUuid: HOME,
-  gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  gradidoId: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
 }
 const BEN: ChatMemberRef = {
   communityUuid: HOME,
-  gradidoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  gradidoId: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
 }
 const CARL: ChatMemberRef = {
   communityUuid: HOME,
-  gradidoId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+  gradidoId: Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
 }
 
-const FIRST = '50000000-0000-4000-8000-000000000001'
-const SECOND = '50000000-0000-4000-8000-000000000002'
-const UNTOUCHED = '50000000-0000-4000-8000-000000000003'
+const FIRST = Uuid.parse('50000000-0000-4000-8000-000000000001')
+const SECOND = Uuid.parse('50000000-0000-4000-8000-000000000002')
+const UNTOUCHED = Uuid.parse('50000000-0000-4000-8000-000000000003')
 const MESSAGES = [FIRST, SECOND, UNTOUCHED]
 
 const THUMB = '👍'
@@ -48,7 +50,7 @@ let first: number
 let second: number
 let untouched: number
 
-const fileMessage = async (messageUuid: string): Promise<number> => {
+const fileMessage = async (messageUuid: Uuid): Promise<number> => {
   const filed = await dbInsertChatMessage({
     messageUuid,
     conversationId: CONVERSATION,
@@ -66,7 +68,7 @@ const fileMessage = async (messageUuid: string): Promise<number> => {
 }
 
 /** The reactions to a message as a test reads them: who, and with what, in their order. */
-const reactionsTo = async (...messageIds: number[]): Promise<[number, string, string][]> =>
+const reactionsTo = async (...messageIds: number[]): Promise<[number, Uuid, string][]> =>
   (await dbSelectChatMessageReactions(messageIds)).map((row) => [
     row.messageId,
     row.gradidoId,
@@ -141,8 +143,8 @@ describe('chatMessageReactions', () => {
   it('takes the same member for one whatever the case of the pair, as the columns compare', async () => {
     await dbUpsertChatMessageReaction({
       messageId: first,
-      communityUuid: HOME.toUpperCase(),
-      gradidoId: BEN.gradidoId.toUpperCase(),
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(BEN.gradidoId.toString().toUpperCase()),
       emoji: THUMB,
     })
     expect((await dbSelectChatMessageReactions([first])).map((row) => row.emoji)).toEqual([
@@ -192,8 +194,8 @@ describe('chatMessageReactions', () => {
   it('takes a reaction back whatever the case of the pair', async () => {
     expect(
       await dbDeleteChatMessageReaction(first, {
-        communityUuid: HOME.toUpperCase(),
-        gradidoId: ANNA.gradidoId.toUpperCase(),
+        communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+        gradidoId: Uuid.parse(ANNA.gradidoId.toString().toUpperCase()),
       }),
     ).toBe(true)
     expect(await reactionsTo(first)).toEqual([])

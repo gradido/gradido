@@ -47,14 +47,14 @@ export async function chatMessagePreviews(
       : Promise.resolve(new Map()),
   ])
   // Matched by the message's uuid the way the columns compare it, without regard to case.
-  const withPicture = new Set(infos.map((info) => info.messageUuid.toLowerCase()))
+  const withPicture = new Set(infos.map((info) => info.messageUuid.key))
   return new Map(
     rows.map((row) => [
       row.id,
       new ChatPreview({
         mine: mine(row),
         excerpt: chatQuoteExcerpt(chatPreviewWords(row.subject, row.body)),
-        hasImage: withPicture.has(row.messageUuid.toLowerCase()),
+        hasImage: withPicture.has(row.messageUuid.key),
         amount: null,
         // Only the others were looked up: one's own message names nobody (the wallet says "Du"),
         // and between two members nobody is looked up at all.

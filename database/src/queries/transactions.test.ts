@@ -1,7 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq } from 'drizzle-orm'
-import { ContactOrigin, GradidoUnit, Order } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { ContactOrigin, GradidoUnit, Order, Uuid } from 'shared'
 import { clearDatabase } from '../../migration/clear'
 import { User as DbUser, UserContact as DbUserContact } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
@@ -43,13 +42,13 @@ let bibi: DbUser
 let peter: DbUser
 let bob: DbUser
 
-const FOREIGN_COMMUNITY = '99999999-9999-9999-9999-999999999999'
-const SARAH = 'dddddddd-dddd-dddd-dddd-dddddddddddd'
+const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
+const SARAH = Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd')
 // A foreign member whose bookings still carry a pre-alias-era "First Last" -- the shape the
 // X-Com path wrote before 9caba44a6. That name must reach nobody, not through the search either.
-const ANNA = 'eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee'
+const ANNA = Uuid.parse('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee')
 // Books on the same day as Sarah, so that the order has a real tie to break.
-const TINA = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
+const TINA = Uuid.parse('ffffffff-ffff-ffff-ffff-ffffffffffff')
 /**
  * A foreign member the federation eventually stored a `users` row for -- so PETER's
  * bookings with her exist in both shapes, and the two groupings find her twice.
@@ -57,7 +56,7 @@ const TINA = 'ffffffff-ffff-ffff-ffff-ffffffffffff'
  * ⚠️ Seeded on peter and nobody else, so that every count and every order this file
  * already asserts for bibi and bob stays exactly as it was.
  */
-const LOTTE = 'aaaaaaaa-1111-2222-3333-444444444444'
+const LOTTE = Uuid.parse('aaaaaaaa-1111-2222-3333-444444444444')
 let lotteRowId: number
 
 const day = (n: number): Date => new Date(Date.UTC(2026, 7, n, 12, 0, 0))
@@ -69,7 +68,7 @@ const day = (n: number): Date => new Date(Date.UTC(2026, 7, n, 12, 0, 0))
  * behind the window over it. One definition here is what lets the test below hold the two
  * against each other.
  */
-const withMember = (communityUuid: string, gradidoId: string) => ({
+const withMember = (communityUuid: Uuid, gradidoId: Uuid) => ({
   gradidoId,
   communityUuid,
 })
@@ -80,12 +79,12 @@ const withMember = (communityUuid: string, gradidoId: string) => ({
  * are stored in.
  */
 const memberOf = (user: DbUser) => ({
-  communityUuid: user.communityUuid as string,
+  communityUuid: user.communityUuid,
   gradidoId: user.gradidoID,
 })
 
 /** The counterparty of a foreign booking, as the seed factory takes it. */
-const fromAfar = (gradidoID: string, name: string) => ({
+const fromAfar = (gradidoID: Uuid, name: string) => ({
   communityUuid: FOREIGN_COMMUNITY,
   gradidoID,
   name,
@@ -209,7 +208,7 @@ describe('dbSelectContactsByUserId', () => {
       offset: 0,
       order: Order.ASC,
     })
-    expect(first.contacts[0].gradidoId).toBe(ANNA)
+    expect(first.contacts[0].gradidoId).toEqual(ANNA)
   })
 
   // The line under each name (E-083): the newest booking with each contact, and when it was booked.
@@ -219,22 +218,22 @@ describe('dbSelectContactsByUserId', () => {
       limit: 25,
       offset: 0,
     })
-    const byId = Object.fromEntries(page.contacts.map((c) => [c.gradidoId, c]))
+    const byId = Object.fromEntries(page.contacts.map((c) => [c.gradidoId.toString(), c]))
     const lines = await dbSelectBookingLinesOfUser(
       bibi.id,
       page.contacts.map((c) => c.lastBookingId).filter((id): id is number => id !== null),
     )
-    const memoOf = (gradidoId: string) =>
-      lines.find((line) => line.id === byId[gradidoId].lastBookingId)?.memo
+    const memoOf = (gradidoId: Uuid) =>
+      lines.find((line) => line.id === byId[gradidoId.toString()].lastBookingId)?.memo
     // Three bookings with peter, the newest "four"; two with bob, the newest "five".
     expect(memoOf(peter.gradidoID)).toBe('four')
     expect(memoOf(bob.gradidoID)).toBe('five')
-    expect(byId[peter.gradidoID].lastBookingAt?.getTime()).toBe(day(4).getTime())
+    expect(byId[peter.gradidoID.toString()].lastBookingAt?.getTime()).toBe(day(4).getTime())
     // A member of another community: the newest of her two bookings.
-    expect(byId[SARAH].lastBookingAt?.getTime()).toBe(day(7).getTime())
-    expect(lines.find((line) => line.id === byId[SARAH].lastBookingId)?.balanceDate.getTime()).toBe(
-      day(7).getTime(),
-    )
+    expect(byId[SARAH.toString()].lastBookingAt?.getTime()).toBe(day(7).getTime())
+    expect(
+      lines.find((line) => line.id === byId[SARAH.toString()].lastBookingId)?.balanceDate.getTime(),
+    ).toBe(day(7).getTime())
     // Nobody here was written with: no message to point at.
     expect(page.contacts.every((c) => c.lastChatMessageId === null)).toBe(true)
   })
@@ -255,7 +254,7 @@ describe('dbSelectContactsByUserId', () => {
       limit: 25,
       offset: 0,
     })
-    const anna = page.contacts.find((c) => c.gradidoId === ANNA)
+    const anna = page.contacts.find((c) => c.gradidoId.equals(ANNA))
     // She is a contact -- the booking is real -- but the row names her by nothing.
     expect(anna).toMatchObject({
       linkedUserId: null,
@@ -300,7 +299,7 @@ describe('dbSelectContactsByUserId', () => {
     expect(first.count).toBe(5)
     expect(first.contacts).toHaveLength(3)
     expect(second.contacts).toHaveLength(2)
-    const all = [...first.contacts, ...second.contacts].map((c) => c.gradidoId)
+    const all = [...first.contacts, ...second.contacts].map((c) => c.gradidoId.key)
     expect(new Set(all).size).toBe(5)
     // The two tied contacts land on the same page, in the order the pair gives them.
     expect(first.contacts.map((c) => c.gradidoId).slice(0, 2)).toEqual([TINA, SARAH])
@@ -314,7 +313,7 @@ describe('dbSelectContactsByUserId', () => {
       offset: 0,
     })
     expect(page.count).toBe(1)
-    expect(page.contacts[0].gradidoId).toBe(SARAH)
+    expect(page.contacts[0].gradidoId).toEqual(SARAH)
     const nobody = await dbSelectContactsByUserId(bibi.id, {
       member: memberOf(bibi),
       search: 'zzz',
@@ -329,7 +328,7 @@ describe('dbSelectContactsByUserId', () => {
     const page = await dbSelectContactsByUserId(999999, {
       member: {
         communityUuid: FOREIGN_COMMUNITY,
-        gradidoId: 'bbbbbbbb-0000-4000-8000-000000000000',
+        gradidoId: Uuid.parse('bbbbbbbb-0000-4000-8000-000000000000'),
       },
       limit: 25,
       offset: 0,
@@ -354,7 +353,7 @@ describe('dbSelectContactsByUserId with a person both groupings found', () => {
       offset: 0,
     })
 
-    const lotte = page.contacts.filter((c) => c.gradidoId === LOTTE)
+    const lotte = page.contacts.filter((c) => c.gradidoId.equals(LOTTE))
     expect(lotte).toHaveLength(1)
     expect(lotte[0]).toMatchObject({
       // The half with the users row wins the identity, so the caller reads her CURRENT
@@ -420,7 +419,7 @@ describe('dbSelectContactsByUserId narrowed to one counterparty', () => {
     })
 
   it('answers one contact for a member of this community, by the pair', async () => {
-    const peterRef = withMember(peter.communityUuid as string, peter.gradidoID)
+    const peterRef = withMember(peter.communityUuid, peter.gradidoID)
     const page = await contactFor(bibi, peterRef)
     expect(page.count).toBe(1)
     expect(page.contacts[0]).toMatchObject({ linkedUserId: peter.id, bookings: 3 })
@@ -441,7 +440,7 @@ describe('dbSelectContactsByUserId narrowed to one counterparty', () => {
   })
 
   it('answers nothing for a pair nobody booked with', async () => {
-    const nobody = withMember(FOREIGN_COMMUNITY, '00000000-0000-0000-0000-000000000000')
+    const nobody = withMember(FOREIGN_COMMUNITY, Uuid.parse('00000000-0000-0000-0000-000000000000'))
     const page = await contactFor(bibi, nobody)
     expect(page).toEqual({ contacts: [], count: 0 })
   })
@@ -449,7 +448,7 @@ describe('dbSelectContactsByUserId narrowed to one counterparty', () => {
   // ⛔ The same property `dbSelectTransactionsByUserId` keeps, in the grouped domain: the answer is
   // built from the CALLER's own bookings and nobody else's. bibi booked with peter, bob did not.
   it("does not answer about another member's contact", async () => {
-    const peterRef = withMember(peter.communityUuid as string, peter.gradidoID)
+    const peterRef = withMember(peter.communityUuid, peter.gradidoID)
     const page = await contactFor(bob, peterRef)
     expect(page).toEqual({ contacts: [], count: 0 })
   })
@@ -460,9 +459,9 @@ describe('dbSelectContactsByUserId narrowed to one counterparty', () => {
   // a list of a different length and neither screen says which is wrong. Every kind of contact in
   // the seed is tried, local and foreign, named and unnamed.
   it('states exactly as many bookings as the narrowed booking list has', async () => {
-    const everyone: [string, string][] = [
-      [peter.communityUuid as string, peter.gradidoID],
-      [bob.communityUuid as string, bob.gradidoID],
+    const everyone: [Uuid, Uuid][] = [
+      [peter.communityUuid, peter.gradidoID],
+      [bob.communityUuid, bob.gradidoID],
       [FOREIGN_COMMUNITY, SARAH],
       [FOREIGN_COMMUNITY, ANNA],
       [FOREIGN_COMMUNITY, TINA],
@@ -495,7 +494,7 @@ describe('dbSelectTransactionsByUserId narrowed to one counterparty', () => {
   })
 
   it('counts what the contact window counts for a member of this community', async () => {
-    const peterRef = withMember(peter.communityUuid as string, peter.gradidoID)
+    const peterRef = withMember(peter.communityUuid, peter.gradidoID)
     const [rows, count] = await page(bibi.id, peterRef)
     // Three bookings -- NOT four: the creation carries peter's id as the confirming
     // moderator, and the window does not count it either.
@@ -516,7 +515,7 @@ describe('dbSelectTransactionsByUserId narrowed to one counterparty', () => {
   })
 
   it('pages the narrowed list, and the count stays the narrowed one', async () => {
-    const peterRef = withMember(peter.communityUuid as string, peter.gradidoID)
+    const peterRef = withMember(peter.communityUuid, peter.gradidoID)
     const [first, count] = await dbSelectTransactionsByUserId(bibi.id, 2, 0, Order.DESC, peterRef)
     const [second] = await dbSelectTransactionsByUserId(bibi.id, 2, 2, Order.DESC, peterRef)
     expect(count).toBe(3)
@@ -529,10 +528,7 @@ describe('dbSelectTransactionsByUserId narrowed to one counterparty', () => {
   // condition without `userId` would show bob bibi's bookings -- tried for a local and a
   // foreign counterparty.
   it("shows nobody another member's bookings", async () => {
-    const [byRow, rowCount] = await page(
-      bob.id,
-      withMember(peter.communityUuid as string, peter.gradidoID),
-    )
+    const [byRow, rowCount] = await page(bob.id, withMember(peter.communityUuid, peter.gradidoID))
     expect(rowCount).toBe(0)
     expect(byRow).toEqual([])
     const [byPair, pairCount] = await page(bob.id, withMember(FOREIGN_COMMUNITY, SARAH))
@@ -541,7 +537,7 @@ describe('dbSelectTransactionsByUserId narrowed to one counterparty', () => {
   })
 
   it('answers an empty list, not the whole one, for a pair nobody is stored under', async () => {
-    const nobody = withMember(FOREIGN_COMMUNITY, '00000000-0000-0000-0000-000000000000')
+    const nobody = withMember(FOREIGN_COMMUNITY, Uuid.parse('00000000-0000-0000-0000-000000000000'))
     const [rows, count] = await page(bibi.id, nobody)
     expect(count).toBe(0)
     expect(rows).toEqual([])
@@ -634,8 +630,8 @@ describe('dbSelectReceivedTransferOfUser', () => {
   // A transfer from another community is found as the member's own -- and says that its
   // sender is no member here: what follows from that is not this query's to decide.
   it('finds a transfer from another community, whose sender is no member here', async () => {
-    const received = (await bookingsOf(bibi)).find(
-      (booking) => booking.linkedUserGradidoID === SARAH,
+    const received = (await bookingsOf(bibi)).find((booking) =>
+      SARAH.equals(booking.linkedUserGradidoID),
     )
 
     expect(await dbSelectReceivedTransferOfUser(received?.id as number, bibi.id)).toEqual({
@@ -655,8 +651,8 @@ describe('dbSelectReceivedTransferOfUser', () => {
   // rows for members of other communities too, and a booking may carry such an id (LOTTE on
   // peter) -- an id is no proof of a member of this community.
   it('takes a sender the federation stored a row for as no member here, with or without the id on the booking', async () => {
-    const fromLotte = (await bookingsOf(peter)).filter(
-      (booking) => booking.linkedUserGradidoID === LOTTE,
+    const fromLotte = (await bookingsOf(peter)).filter((booking) =>
+      LOTTE.equals(booking.linkedUserGradidoID),
     )
     expect(fromLotte.map((booking) => booking.linkedUserId).sort()).toEqual(
       [null, lotteRowId].sort(),
@@ -765,7 +761,7 @@ describe('dbSelectContactsByUserId with the referral trace', () => {
   })
 
   it('leaves a contact that is only a booking without an origin', async () => {
-    const anna = (await contactsOf(bibi)).find((c) => c.gradidoId === ANNA)
+    const anna = (await contactsOf(bibi)).find((c) => c.gradidoId.equals(ANNA))
     expect(anna).toMatchObject({ bookings: 1, origin: null })
   })
 
@@ -778,7 +774,7 @@ describe('dbSelectContactsByUserId with the referral trace', () => {
     // The five from the bookings plus carla; bob and peter were contacts already.
     expect(page.count).toBe(6)
     expect(page.contacts).toHaveLength(6)
-    expect(new Set(page.contacts.map((c) => c.gradidoId)).size).toBe(6)
+    expect(new Set(page.contacts.map((c) => c.gradidoId.key)).size).toBe(6)
   })
 
   it('pages over the joined list without a duplicate or a gap', async () => {
@@ -792,7 +788,7 @@ describe('dbSelectContactsByUserId with the referral trace', () => {
       limit: 3,
       offset: 3,
     })
-    const seen = [...first.contacts, ...second.contacts].map((c) => c.gradidoId)
+    const seen = [...first.contacts, ...second.contacts].map((c) => c.gradidoId.key)
     expect(seen).toHaveLength(6)
     expect(new Set(seen).size).toBe(6)
   })
@@ -809,7 +805,7 @@ describe('dbSelectContactsByUserId with the referral trace', () => {
   })
 
   it('answers her by the pair, which is what the contact window asks with', async () => {
-    const carlaRef = withMember(carla.communityUuid as string, carla.gradidoID)
+    const carlaRef = withMember(carla.communityUuid, carla.gradidoID)
     const page = await dbSelectContactsByUserId(bibi.id, {
       member: memberOf(bibi),
       counterparty: carlaRef,
@@ -828,7 +824,7 @@ describe('dbSelectContactsByUserId with the referral trace', () => {
     // ⛔ Guards the narrowed REFERRER look specifically: peter is reached through the
     // aliased side of the join, so a narrowing put on the wrong column of that join
     // answers nobody here while every un-narrowed test stays green.
-    const peterRef = withMember(peter.communityUuid as string, peter.gradidoID)
+    const peterRef = withMember(peter.communityUuid, peter.gradidoID)
     const page = await dbSelectContactsByUserId(bibi.id, {
       member: memberOf(bibi),
       counterparty: peterRef,
@@ -881,7 +877,7 @@ describe('dbSelectContactsByUserId with conversations', () => {
   // (the receiving server finds the sender by it), so without one this is the shape there is.
   const FRIDA = {
     communityUuid: FOREIGN_COMMUNITY,
-    gradidoId: 'f1f1f1f1-0000-4000-8000-000000000001',
+    gradidoId: Uuid.parse('f1f1f1f1-0000-4000-8000-000000000001'),
   }
   const bobArrived = new Date(Date.UTC(2026, 6, 20, 12, 0, 0))
   let dora: DbUser
@@ -889,11 +885,11 @@ describe('dbSelectContactsByUserId with conversations', () => {
 
   const write = async (
     conversationId: number,
-    sender: { communityUuid: string; gradidoId: string },
+    sender: { communityUuid: Uuid; gradidoId: Uuid },
     at: Date,
   ) => {
     const stored = await dbInsertChatMessage({
-      messageUuid: uuidv4(),
+      messageUuid: Uuid.v4(),
       conversationId,
       senderCommunityUuid: sender.communityUuid,
       senderGradidoId: sender.gradidoId,
@@ -940,7 +936,7 @@ describe('dbSelectContactsByUserId with conversations', () => {
   })
 
   it('brings somebody the member only wrote with, with no bookings', async () => {
-    const frida = (await contactsOf(bibi)).find((c) => c.gradidoId === FRIDA.gradidoId)
+    const frida = (await contactsOf(bibi)).find((c) => c.gradidoId.equals(FRIDA.gradidoId))
     expect(frida).toMatchObject({
       linkedUserId: null,
       communityUuid: FOREIGN_COMMUNITY,
@@ -1055,17 +1051,20 @@ describe('dbSelectContactsByUserId with conversations', () => {
  * back, and nothing runs after this block (the file ends with clearDatabase).
  */
 describe('dbSelectContactsByUserId with one person spelled two ways', () => {
-  const GRETA = 'abcdef00-0000-4000-8000-0000000000aa'
-  const GRETA_SHOUTING = { communityUuid: FOREIGN_COMMUNITY, gradidoId: GRETA.toUpperCase() }
+  const GRETA = Uuid.parse('abcdef00-0000-4000-8000-0000000000aa')
+  const GRETA_SHOUTING = {
+    communityUuid: FOREIGN_COMMUNITY,
+    gradidoId: Uuid.parse(GRETA.toString().toUpperCase()),
+  }
 
   beforeAll(async () => {
     // After every booking bibi has, so the seeded balance only moves forward.
     await foreignReceive(bibi, fromAfar(GRETA, 'GretaG'), day(14))
     const withGreta = await dbEnsureDirectChatConversation(memberOf(bibi), GRETA_SHOUTING)
     const stored = await dbInsertChatMessage({
-      messageUuid: uuidv4(),
+      messageUuid: Uuid.v4(),
       conversationId: withGreta.id,
-      senderCommunityUuid: bibi.communityUuid as string,
+      senderCommunityUuid: bibi.communityUuid,
       senderGradidoId: bibi.gradidoID,
       subject: null,
       body: 'hello',
@@ -1085,8 +1084,8 @@ describe('dbSelectContactsByUserId with one person spelled two ways', () => {
     }
   })
 
-  const gretaRows = <T extends { gradidoId: string }>(contacts: T[]): T[] =>
-    contacts.filter((c) => c.gradidoId.toLowerCase() === GRETA)
+  const gretaRows = <T extends { gradidoId: Uuid }>(contacts: T[]): T[] =>
+    contacts.filter((c) => c.gradidoId.equals(GRETA))
 
   it('lists her once, with the booking and the conversation', async () => {
     const page = await dbSelectContactsByUserId(bibi.id, {
@@ -1100,11 +1099,11 @@ describe('dbSelectContactsByUserId with one person spelled two ways', () => {
     expect(greta.lastChatMessageAt?.getTime()).toBe(day(15).getTime())
     expect(greta.lastAt.getTime()).toBe(day(15).getTime())
     // Counted once as well.
-    expect(new Set(page.contacts.map((c) => c.gradidoId.toLowerCase())).size).toBe(page.count)
+    expect(new Set(page.contacts.map((c) => c.gradidoId.key)).size).toBe(page.count)
   })
 
   it('answers about her by the pair in either spelling', async () => {
-    for (const gradidoId of [GRETA, GRETA.toUpperCase()]) {
+    for (const gradidoId of [GRETA, Uuid.parse(GRETA.toString().toUpperCase())]) {
       const counterparty = withMember(FOREIGN_COMMUNITY, gradidoId)
       const page = await dbSelectContactsByUserId(bibi.id, {
         member: memberOf(bibi),
@@ -1335,7 +1334,7 @@ describe('the newest booking with a contact (E-083)', () => {
  * still the one under the name (E-083) -- the order of the groupings decides nothing.
  */
 describe('the newest booking of a person both groupings found, in the grouping joined second', () => {
-  const MIRA = 'bbbbbbbb-1111-2222-3333-444444444444'
+  const MIRA = Uuid.parse('bbbbbbbb-1111-2222-3333-444444444444')
   let hotzenplotz: DbUser
   let miraRowId: number
 
@@ -1524,7 +1523,7 @@ describe('writing and reading single bookings', () => {
     memo,
     balanceDate,
     userId: USER_ID,
-    userGradidoId: uuidv4(),
+    userGradidoId: Uuid.v4(),
   })
 
   afterEach(async () => {

@@ -9,6 +9,7 @@ import {
   type MatchingEntryToKey,
 } from 'database'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { putGmsMatchingEntry } from '@/apis/gms/GmsClient'
 import { MatchingVocabulary } from '@/apis/gms/matchingVocabulary'
 import { GmsUserMatchingEntry } from '@/apis/gms/model/GmsMatchingEntry'
@@ -248,7 +249,7 @@ export class MatchingKeyingRun {
     // times a pass, every pass, for ever. Held for the pass only: the next one tries
     // again, once, which is the right cadence for something that may just have been
     // a bad minute at the API.
-    const givenUpOn = new Set<string>()
+    const givenUpOn = new Map<string, Uuid>()
     // Held here rather than in `keyGroup`, because "in a row" does not stop at the end
     // of a group: the last call of one group and the first of the next are two in a
     // row as much as any other two.
@@ -284,7 +285,7 @@ export class MatchingKeyingRun {
       const pending = await dbSelectMatchingEntriesNeedingKeying(
         KEYING_INSTRUCTION_VERSION,
         GROUP_SIZE,
-        [...givenUpOn],
+        [...givenUpOn.values()],
       )
       if (!pending.length) {
         return
@@ -336,7 +337,7 @@ export class MatchingKeyingRun {
     client: AnthropicClient,
     gms: { community: CommunitiesSelect; apiKey: string },
     pending: MatchingEntryToKey[],
-    givenUpOn: Set<string>,
+    givenUpOn: Map<string, Uuid>,
     failedInARow: number,
   ): Promise<{ stored: number; failedInARow: number }> {
     // ⛔ ONE snapshot of the vocabulary for the whole group, taken here and handed to
@@ -380,7 +381,7 @@ export class MatchingKeyingRun {
         // unusable - this one and no other, so an entry that makes the model overrun
         // its token budget does not stand first in line again, and nothing it shares a
         // group with pays for it.
-        givenUpOn.add(row.entry.uuid)
+        givenUpOn.set(row.entry.uuid.key, row.entry.uuid)
         failedInARow++
         if (failedInARow >= MAX_FAILED_CALLS_IN_A_ROW) {
           break
@@ -439,7 +440,7 @@ export class MatchingKeyingRun {
     row: MatchingEntryToKey,
     vocabulary: readonly string[],
     cacheSystem: boolean,
-    givenUpOn: Set<string>,
+    givenUpOn: Map<string, Uuid>,
   ): Promise<{ stored: boolean; words: string[] }> {
     // Field by field, so that what goes to the model can be read here: the channel, the
     // sentence, and the details it reads the sentence with (cut short in the message).
@@ -457,7 +458,7 @@ export class MatchingKeyingRun {
       // and without a uuid nothing anywhere says WHICH entry the model keeps failing
       // to answer for.
       logger.warn(`matching keying: no usable record for entry ${row.entry.uuid}`)
-      givenUpOn.add(row.entry.uuid)
+      givenUpOn.set(row.entry.uuid.key, row.entry.uuid)
       return { stored: false, words: [] }
     }
     const { fields, dropped } = keyedFieldsFromAnswer(record)
@@ -545,7 +546,7 @@ export class MatchingKeyingRun {
    */
   private async publish(
     gms: { community: CommunitiesSelect; apiKey: string },
-    uuid: string,
+    uuid: Uuid,
   ): Promise<'sent' | 'refused' | 'failed'> {
     // ⛔ The consent read stands OUTSIDE the try below, and that placement is the
     // whole guarantee. Inside it, a database hiccup - a reset connection, a pool

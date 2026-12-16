@@ -1,5 +1,5 @@
 import { getLogger } from 'log4js'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { CONFIG } from '../config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
 import { decimalSeparatorByLanguage } from '../util/utilities'
@@ -276,7 +276,7 @@ export const sendEmailChangeSupportEmail = (
 export const sendCreationRightRequestSupportEmail = (
   data: EmailCommonData & {
     alias: string
-    gradidoId: string
+    gradidoId: Uuid
     /** The member's address in force - the support may want to write back. */
     memberEmail: string
     /** When the holder declared the account a project account; null = an administrator did. */
@@ -428,8 +428,8 @@ export const sendTransactionLinkRedeemedEmail = (
     transactionMemo: string
     transactionAmount: GradidoUnit
     newMember?: boolean
-    senderUuid?: string | null
-    senderCommunityUuid?: string | null
+    senderUuid?: Uuid | null
+    senderCommunityUuid?: Uuid | null
   },
 ): Promise<Record<string, unknown> | boolean | null | Error> => {
   return sendEmailTranslated({
@@ -465,8 +465,8 @@ export const sendTransactionReactionReceivedEmail = (
     emoji: string
     transactionAmount: GradidoUnit
     transactionMemo: string
-    recipientUuid?: string | null
-    recipientCommunityUuid?: string | null
+    recipientUuid?: Uuid | null
+    recipientCommunityUuid?: Uuid | null
   },
 ): Promise<Record<string, unknown> | boolean | null | Error> => {
   return sendEmailTranslated({
@@ -494,8 +494,8 @@ export const sendTransactionReceivedEmail = (
     senderAlias: string
     memo: string
     transactionAmount: GradidoUnit
-    senderUuid?: string
-    senderCommunityUuid?: string
+    senderUuid?: Uuid
+    senderCommunityUuid?: Uuid
   },
 ): Promise<Record<string, unknown> | boolean | null | Error> => {
   return sendEmailTranslated({
@@ -522,7 +522,7 @@ export const sendChatGroupAddedEmail = (
   data: EmailCommonData & {
     adderAlias: string
     groupTitle: string
-    groupUuid: string
+    groupUuid: Uuid
     memberCount: number
   },
 ): Promise<Record<string, unknown> | boolean | null | Error> => {
@@ -548,7 +548,7 @@ export const sendChatGroupMessageEmail = (
   data: EmailCommonData & {
     senderAlias: string
     groupTitle: string
-    groupUuid: string
+    groupUuid: Uuid
     memo: string
     hasImage?: boolean
   },
@@ -576,8 +576,8 @@ export const sendCustomEmail = (
     senderAlias: string
     subject: string
     memo: string
-    senderUuid?: string
-    senderCommunityUuid?: string
+    senderUuid?: Uuid
+    senderCommunityUuid?: Uuid
     hasImage?: boolean
     forwarded?: boolean
     forwardedFromAlias?: string | null

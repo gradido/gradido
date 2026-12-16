@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { Paginated } from '@arg/Paginated'
-import { MemberAvatarRefInput } from '@input/MemberAvatarRefInput'
+import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { Contact } from '@model/Contact'
 import { ContactList } from '@model/ContactList'
 import { MemberRef } from '@model/MemberRef'
@@ -18,6 +18,7 @@ import {
 } from 'database'
 import { GraphQLResolveInfo } from 'graphql'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { Arg, Args, Authorized, Ctx, Info, Mutation, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -41,8 +42,8 @@ const createLogger = () =>
   getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.ContactResolver`)
 
 /** The stored form of a favourite: community uuid and gradido id, as one key. */
-const favoriteKey = (communityUuid: string, gradidoID: string): string =>
-  `${communityUuid}/${gradidoID}`
+const favoriteKey = (communityUuid: Uuid, gradidoID: Uuid): string =>
+  communityUuid.key + gradidoID.key
 
 @Resolver()
 export class ContactResolver {
@@ -89,7 +90,7 @@ export class ContactResolver {
 
     // The pair the wallet asks about, before anything else can use it. Only where one was
     // given -- without a `ref` nothing waits and the rounds below are what they were.
-    const counterparty = ref ? await bookingCounterparty(ref) : undefined
+    const counterparty = ref ? await bookingCounterparty(memberRefOf(ref)) : undefined
 
     // The same person as `user.id`, as a conversation member: the chat bundle is asked with
     // the pair, never with users.id -- and so are the lines under the names (E-083).
@@ -342,14 +343,15 @@ export class ContactResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const user = getUser(context)
-    const communityUuid = await resolveCommunityUuid(ref.communityUuid)
-    if (ref.gradidoID === user.gradidoID) {
+    const member = memberRefOf(ref)
+    const communityUuid = await resolveCommunityUuid(member.communityUuid)
+    if (member.gradidoID.equals(user.gradidoID)) {
       throw new LogError('A member cannot be their own favorite', user.id)
     }
     await dbInsertFavorite({
       userId: user.id,
       favoriteCommunityUuid: communityUuid,
-      favoriteGradidoId: ref.gradidoID,
+      favoriteGradidoId: member.gradidoID,
     })
     return true
   }
@@ -362,8 +364,11 @@ export class ContactResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const user = getUser(context)
-    const communityUuid = await resolveCommunityUuid(ref.communityUuid)
-    const result = await dbDeleteFavorite(user.id, { communityUuid, gradidoId: ref.gradidoID })
+    const member = memberRefOf(ref)
+    const result = await dbDeleteFavorite(user.id, {
+      communityUuid: await resolveCommunityUuid(member.communityUuid),
+      gradidoId: member.gradidoID,
+    })
     return result.success
   }
 }

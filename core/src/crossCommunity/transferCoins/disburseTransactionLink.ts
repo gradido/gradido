@@ -22,14 +22,14 @@ export async function disburseTransactionLink({
   body: DisburseTransactionLinkWire
   senderClient: ApiClientCompleted
 }) {
-  if (recipient.communityUuid !== senderClient.communityUuid) {
+  if (!recipient.communityUuid.equals(senderClient.communityUuid)) {
     logger.debug(
       `${senderClient.communityUuid} asks to pay out to a member of ${recipient.communityUuid}`,
     )
     return status('Unauthorized')
   }
   const homeCom = await getHomeCommunityDrizzle()
-  if (link.communityUuid !== homeCom.communityUuid) {
+  if (!link.communityUuid.equals(homeCom.communityUuid)) {
     logger.debug(`a link of another community: ${link.communityUuid}`)
     return status('Unauthorized')
   }

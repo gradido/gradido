@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { eq } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { clearDatabase } from '../../migration/clear'
 import { User as DbUser } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
@@ -23,8 +23,8 @@ let db: MySql2Database
 
 const day = (n: number): Date => new Date(Date.UTC(2026, 7, n, 12, 0, 0))
 const SARAH = {
-  communityUuid: '99999999-9999-4999-8999-999999999999',
-  gradidoId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+  communityUuid: Uuid.parse('99999999-9999-4999-8999-999999999999'),
+  gradidoId: Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd'),
 }
 
 let bibi: DbUser
@@ -123,18 +123,18 @@ describe('dbSelectUnreadReceivedTransfers', () => {
     ])
   })
 
-  // The collation of the pair columns does this, not the code: the caller relies on it.
+  // A pair parsed from capitals is the same binary uuid: the caller relies on it.
   it('counts one sender once, however the bookings spell their pair', async () => {
-    const shout = (spelling: string) =>
+    const shout = (spelling: Uuid) =>
       db
         .update(transactionsTable)
         .set({ linkedUserCommunityUuid: spelling })
         .where(eq(transactionsTable.id, first.receive))
-    await shout(peter.communityUuid.toUpperCase())
+    await shout(Uuid.parse(peter.communityUuid.toString().toUpperCase()))
     try {
       const unread = await dbSelectUnreadReceivedTransfers(bibi.id)
       expect(unread).toHaveLength(2)
-      expect(unread.find((entry) => entry.sender.gradidoId === peter.gradidoID)).toMatchObject({
+      expect(unread.find((entry) => entry.sender.gradidoId.equals(peter.gradidoID))).toMatchObject({
         count: 2,
         latestId: second.receive,
       })
@@ -178,8 +178,8 @@ describe('dbMarkReceivedTransfersSeen', () => {
 
   it('takes the person named in capitals, as the column compares', async () => {
     const shouting = {
-      communityUuid: peter.communityUuid.toUpperCase(),
-      gradidoId: peter.gradidoID.toUpperCase(),
+      communityUuid: Uuid.parse(peter.communityUuid.toString().toUpperCase()),
+      gradidoId: Uuid.parse(peter.gradidoID.toString().toUpperCase()),
     }
     expect(await dbMarkReceivedTransfersSeen(bibi.id, shouting, second.receive)).toBe(2)
   })

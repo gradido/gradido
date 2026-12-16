@@ -8,6 +8,7 @@ import {
   MatchingEntrySelect,
 } from 'database'
 import { getLogger } from 'log4js'
+import { Uuid } from 'shared'
 import { Point } from 'typeorm'
 import { deleteGmsMatchingEntry, deleteGmsUser, putGmsMatchingEntry } from '@/apis/gms/GmsClient'
 import { GmsUserMatchingEntry } from '@/apis/gms/model/GmsMatchingEntry'
@@ -132,7 +133,7 @@ export async function syncMatchingEntryToGms(
 }
 
 /** Remove one entry from the GMS - deleted or paused, it must not be findable. */
-export async function removeMatchingEntryFromGms(uuid: string): Promise<void> {
+export async function removeMatchingEntryFromGms(uuid: Uuid): Promise<void> {
   const gms = await findGmsApiKey()
   if (!gms) {
     return

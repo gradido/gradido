@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { userFavoritesTable } from '../schemas'
 import {
@@ -14,11 +16,11 @@ let db: MySql2Database
 
 // Two members of the same community and one from another; the pairs are all that
 // matters here, no users rows are needed (the table carries no foreign key on purpose).
-const COMMUNITY = '11111111-1111-1111-1111-111111111111'
-const OTHER_COMMUNITY = '22222222-2222-2222-2222-222222222222'
-const CARLA = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'
-const BOB = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'
-const SARAH = 'cccccccc-cccc-cccc-cccc-cccccccccccc'
+const COMMUNITY = Uuid.parse('11111111-1111-1111-1111-111111111111')
+const OTHER_COMMUNITY = Uuid.parse('22222222-2222-2222-2222-222222222222')
+const CARLA = Uuid.parse('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')
+const BOB = Uuid.parse('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')
+const SARAH = Uuid.parse('cccccccc-cccc-cccc-cccc-cccccccccccc')
 
 beforeAll(async () => {
   await appDB.init()

@@ -140,8 +140,7 @@ export const CHAT_FORWARD_MAX_TARGETS = 5
  * same member, as `directChatPairKey` treats it.
  */
 export const isSameChatMember = (a: ChatMemberRef, b: ChatMemberRef): boolean =>
-  a.communityUuid.toLowerCase() === b.communityUuid.toLowerCase() &&
-  a.gradidoId.toLowerCase() === b.gradidoId.toLowerCase()
+  a.communityUuid.equals(b.communityUuid) && a.gradidoId.equals(b.gradidoId)
 
 /**
  * How far `partner` has read in their conversation with `caller`, as the two ticks show it (Chat
@@ -157,8 +156,7 @@ export const partnerReadUpTo = (
   caller: ChatMemberRef,
   partner: ChatMemberRef,
   pointer: number | null | undefined,
-): number | null =>
-  partner.communityUuid.toLowerCase() === caller.communityUuid.toLowerCase() ? (pointer ?? 0) : null
+): number | null => (partner.communityUuid.equals(caller.communityUuid) ? (pointer ?? 0) : null)
 
 /**
  * How much of a quoted message's text goes with an answer: a quotation is one line in the

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { createSecretKey, generateKeyPairSync } from 'node:crypto'
-import { v4 as uuidv4 } from 'uuid'
+import { v4 as npmUuidv4 } from 'uuid'
 import * as v from 'valibot'
 import { Duration } from '../data/Duration'
+import { Uuid } from '../data/Uuid'
 import {
   blankAsNull,
   emailSchema,
@@ -11,16 +12,58 @@ import {
   uint32Schema,
   uint64StringSchema,
   urlSchema,
+  uuidSchema,
   uuidv4Schema,
+  uuidv4StringSchema,
 } from './base.schema'
 import { durationSchema, hexBytesSchema, nodeCryptoKeyObjectSchema } from './node.schema'
 
-describe('uuidv4 schema', () => {
-  it('should validate uuidv4 (40x)', () => {
-    for (let i = 0; i < 40; i++) {
-      const uuid = uuidv4()
-      expect(v.safeParse(uuidv4Schema, uuid).success).toBeTruthy()
+describe('uuidSchema', () => {
+  const uuid = Uuid.v4()
+
+  it('takes the 16 bytes, as Buffer and as Uint8Array, as Uuid', () => {
+    for (const bytes of [Buffer.from(uuid.bytes), new Uint8Array(uuid.bytes)]) {
+      const parsed = v.parse(uuidSchema, bytes)
+      expect(parsed).toBeInstanceOf(Uuid)
+      expect(parsed.equals(uuid)).toBe(true)
     }
+  })
+
+  it('refuses bytes of another length and null, with one message', () => {
+    for (const value of [Buffer.alloc(15), new Uint8Array(17), null]) {
+      expect(v.safeParse(uuidSchema, value).issues?.map(({ message }) => message)).toEqual([
+        'Invalid uuid',
+      ])
+    }
+  })
+})
+
+describe('uuidv4Schema', () => {
+  it('takes every uuid v4 the npm uuid package makes (40x)', () => {
+    for (let i = 0; i < 40; i++) {
+      expect(v.safeParse(uuidv4Schema, npmUuidv4()).success).toBe(true)
+    }
+  })
+
+  it('refuses the bytes of another version', () => {
+    expect(v.safeParse(uuidv4Schema, Uuid.NIL.bytes).success).toBe(false)
+  })
+})
+
+describe('uuidv4StringSchema', () => {
+  it('answers text in lower case', () => {
+    const uuid = Uuid.v4()
+    expect(v.parse(uuidv4StringSchema, uuid.toString().toUpperCase())).toBe(uuid.toString())
+  })
+
+  it('takes text only', () => {
+    expect(v.safeParse(uuidv4StringSchema, Uuid.v4()).success).toBe(false)
+  })
+
+  it('refuses another version', () => {
+    expect(v.safeParse(uuidv4StringSchema, '019e347c-540a-73d2-9886-7fece00d5a2e').success).toBe(
+      false,
+    )
   })
 })
 

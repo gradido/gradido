@@ -9,7 +9,7 @@ import {
   InvalidResponseSignatureError,
   SignatureNonce,
   signHttpMessage,
-  Uuidv4,
+  Uuid,
   verifyHttpMessage,
 } from 'shared'
 import { Ed25519KeyPair, hashGenericBase64, X25519KeyPair } from 'shared-native'
@@ -60,7 +60,7 @@ export class ApiClient {
   private verifyClient: ElysiaApiRoutesClientType
   private encryptSignVerifyClient: ElysiaApiRoutesClientType
 
-  public communityUuid: Uuidv4 | undefined
+  public communityUuid: Uuid | undefined
 
   /** keyPair: the announced public key; every signed answer is verified against it */
   public constructor(
@@ -362,5 +362,5 @@ export class ApiClient {
 
 export class ApiClientCompleted extends ApiClient {
   public publicEncryptionKey: X25519KeyPair
-  public communityUuid: Uuidv4
+  public communityUuid: Uuid
 }

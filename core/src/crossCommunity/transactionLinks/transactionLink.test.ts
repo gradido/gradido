@@ -2,14 +2,14 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import * as database from 'database'
 import { ElysiaCustomStatusResponse } from 'elysia'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import * as pictureLogic from '../../logic/ThankYouGreetingPicture.logic'
 import { transactionLink } from './transactionLink'
 
 // ⛔ spyOn, not mock.module: Bun cannot restore a module mock and core runs without --isolate.
 
-const HOME = '1c8d7e6f-5a4b-4c3d-9e2f-1a0b9c8d7e6f'
-const MAKER = '4f9c1b2e-6d3a-4e8f-9b1c-2a7d5e0f3c61'
+const HOME = Uuid.parse('1c8d7e6f-5a4b-4c3d-9e2f-1a0b9c8d7e6f')
+const MAKER = Uuid.parse('4f9c1b2e-6d3a-4e8f-9b1c-2a7d5e0f3c61')
 const CODE = 'a1f9c2d41b7e19981fa0d001'
 const CREATED = new Date('2026-11-01T10:00:00.000Z')
 const AVATAR = Buffer.from('the face of the maker')

@@ -1,7 +1,8 @@
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { NativeUserQueries } from 'shared-native'
+import * as v from 'valibot'
 import { DrizzleTransaction } from '../AppDatabase'
-import { DbFullUser } from '../data'
+import { DbFullUser, fullUserSchema } from '../data'
 import { dbSelectLastBalanceAndOpenLinkHolds } from '../queries'
 import { dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
 
@@ -57,7 +58,7 @@ export class UserRepository {
    * The member of this community with the gradido id and their role row (role null without one):
    * what an auth check needs. Null where no member of this community has the id.
    */
-  async userRoleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
+  async userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {
     return dbFindUserRoleByGradidoId(gradidoId)
   }
 
@@ -65,7 +66,7 @@ export class UserRepository {
    * The signed-in member's full profile: the row with the address in force and the role row
    * (null without one). Null where no home member who is not deleted has the gradido id.
    */
-  findFullUserByGradidoId(gradidoId: string): Promise<DbFullUser | null> {
+  findFullUserByGradidoId(gradidoId: Uuid): Promise<DbFullUser | null> {
     return dbFindFullUserByGradidoId(gradidoId)
   }
 }
@@ -89,12 +90,13 @@ export class NativeUserRepository extends UserRepository {
     return { balance: new GradidoUnit(balance), linkCount }
   }
 
-  override userRoleByGradidoId(gradidoId: string): Promise<MemberRole | null> {
-    return this.native.roleByGradidoId(gradidoId)
+  override userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {
+    return this.native.roleByGradidoId(gradidoId.bytes)
   }
 
-  override async findFullUserByGradidoId(gradidoId: string): Promise<DbFullUser | null> {
+  override async findFullUserByGradidoId(gradidoId: Uuid): Promise<DbFullUser | null> {
     // the native side builds the row as drizzle does; UserRepository.test.ts holds the two together
-    return (await this.native.fullUserByGradidoId(gradidoId)) as DbFullUser | null
+    const user = await this.native.fullUserByGradidoId(gradidoId.bytes)
+    return user ? v.parse(fullUserSchema, user) : null
   }
 }

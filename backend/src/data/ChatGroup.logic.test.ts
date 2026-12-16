@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { ChatConversationMemberRole, ChatConversationMemberSelect } from 'database'
+import { Uuid } from 'shared'
 import {
   CHAT_GROUP_MAX_MEMBERS,
   CHAT_GROUP_MAX_MODERATORS,
@@ -13,9 +15,9 @@ import {
   mayRemoveFromChatGroup,
 } from './ChatGroup.logic'
 
-const HOME = '11111111-1111-4111-8111-111111111111'
+const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
 const member = (
-  gradidoId: string,
+  gradidoId: Uuid,
   role: ChatConversationMemberRole,
   joinedAt = '2026-09-29T08:00:00.000Z',
 ): ChatConversationMemberSelect => ({
@@ -102,15 +104,19 @@ describe('who may do what in a group (E-050 F4, F5)', () => {
 })
 
 describe('chatGroupSuccessor', () => {
-  const owner = member('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'owner')
-  const first = member('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'member', '2026-09-29T08:01:00.000Z')
+  const owner = member(Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'), 'owner')
+  const first = member(
+    Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+    'member',
+    '2026-09-29T08:01:00.000Z',
+  )
   const moderator = member(
-    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
     'moderator',
     '2026-09-29T08:02:00.000Z',
   )
   const later = member(
-    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd'),
     'moderator',
     '2026-09-29T08:03:00.000Z',
   )
@@ -129,7 +135,10 @@ describe('chatGroupSuccessor', () => {
   })
 
   it('knows the owner by the pair, written in capitals too', () => {
-    const shouting = { communityUuid: HOME.toUpperCase(), gradidoId: owner.gradidoId.toUpperCase() }
+    const shouting = {
+      communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+      gradidoId: Uuid.parse(owner.gradidoId.toString().toUpperCase()),
+    }
     expect(chatGroupSuccessor([owner, first], shouting)).toBe(first)
   })
 })

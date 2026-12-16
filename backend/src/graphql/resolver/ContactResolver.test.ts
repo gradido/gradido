@@ -15,8 +15,7 @@ import {
   UserContact,
 } from 'database'
 import { GraphQLError } from 'graphql'
-import { ContactOrigin, GradidoUnit } from 'shared'
-import { v4 as uuidv4 } from 'uuid'
+import { ContactOrigin, GradidoUnit, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactory } from '@/seeds/factory/user'
 import {
@@ -52,8 +51,8 @@ let peter: User
 
 const day = (n: number): Date => new Date(Date.UTC(2026, 7, n, 12, 0, 0))
 
-const FOREIGN_COMMUNITY = '99999999-9999-4999-9999-999999999999'
-const ANNA = 'eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee'
+const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-4999-9999-999999999999')
+const ANNA = Uuid.parse('eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee')
 
 /**
  * A member of another community whose stored name is a pre-alias-era "First Last" -- the
@@ -81,7 +80,7 @@ const ref = (user: User) => ({ communityUuid: user.communityUuid, gradidoID: use
  * the wallet opens that conversation only for somebody the second knows. Asked at every source
  * a contact can come from -- a booking, the referral trace, a conversation.
  */
-const pairKey = (pair: { communityUuid: string; gradidoID: string }): string =>
+const pairKey = (pair: { communityUuid: Uuid | string; gradidoID: Uuid | string }): string =>
   `${pair.communityUuid}/${pair.gradidoID}`
 
 const pairsOfTheContactList = async (): Promise<string[]> => {
@@ -118,11 +117,14 @@ const pairsFoundOneByOne = async (): Promise<string[]> => {
 }
 
 /** The booking list of whoever is logged in, narrowed to one member -- what the window links to. */
-const narrowed = async (member: { gradidoID: string; communityUuid: string | null }) => {
+const narrowed = async (member: { gradidoID: Uuid; communityUuid: Uuid | null }) => {
   const res: any = await query({
     query: transactionsQuery,
     variables: {
-      counterparty: { gradidoID: member.gradidoID, communityUuid: member.communityUuid },
+      counterparty: {
+        gradidoID: member.gradidoID.toString(),
+        communityUuid: member.communityUuid?.toString() ?? null,
+      },
     },
   })
   expect(res.errors).toBeUndefined()
@@ -208,7 +210,7 @@ describe('ContactResolver', () => {
       const bobRow = list.contacts[1]
       expect(bobRow).toMatchObject({ bookings: 2, favorite: false })
       expect(bobRow.user.alias).toBe('MeisterBob')
-      expect(bobRow.user.communityUuid).toBe(bob.communityUuid)
+      expect(bobRow.user.communityUuid).toEqual(bob.communityUuid)
       // NU-019: the real name never reaches another member, not through this list either.
       expect(bobRow.user.firstName).toBeNull()
       expect(bobRow.user.lastName).toBeNull()
@@ -244,7 +246,7 @@ describe('ContactResolver', () => {
     it('searches the alias and counts only the matches', async () => {
       const res: any = await query({ query: contactList, variables: { search: 'meister' } })
       expect(res.data.contactList.count).toBe(1)
-      expect(res.data.contactList.contacts[0].user.gradidoID).toBe(bob.gradidoID)
+      expect(res.data.contactList.contacts[0].user.gradidoID).toEqual(bob.gradidoID)
     })
 
     /**
@@ -259,10 +261,10 @@ describe('ContactResolver', () => {
         res.data.contactList.contacts.map((c: any) => [c.user.gradidoID, c]),
       )
 
-      expect(byId[bob.gradidoID].homeCommunity).toBe(true)
-      expect(byId[bob.gradidoID].user.communityName).not.toBeNull()
+      expect(byId[bob.gradidoID.toString()].homeCommunity).toBe(true)
+      expect(byId[bob.gradidoID.toString()].user.communityName).not.toBeNull()
       // Anna's booking carries another community's uuid and no users row of her own.
-      expect(byId[ANNA].homeCommunity).toBe(false)
+      expect(byId[ANNA.toString()].homeCommunity).toBe(false)
     })
 
     /**
@@ -297,7 +299,7 @@ describe('ContactResolver', () => {
       try {
         const res: any = await query({ query: contactList })
         const bobRow = res.data.contactList.contacts.find(
-          (c: any) => c.user.gradidoID === bob.gradidoID,
+          (c: any) => String(c.user.gradidoID) === String(bob.gradidoID),
         )
 
         expect(bobRow.homeCommunity).toBe(false)
@@ -309,7 +311,7 @@ describe('ContactResolver', () => {
         // proves itself: if bob were named after this community the two would match, and
         // the check does not depend on what the seed happens to call the community.
         const localRow = res.data.contactList.contacts.find(
-          (c: any) => c.user.gradidoID === peter.gradidoID,
+          (c: any) => String(c.user.gradidoID) === String(peter.gradidoID),
         )
         expect(localRow.homeCommunity).toBe(true)
         expect(localRow.user.communityName).not.toBeNull()
@@ -328,7 +330,9 @@ describe('ContactResolver', () => {
 
     it('names a foreign member by nothing when her stored name is a real name (NU-019)', async () => {
       const res: any = await query({ query: contactList })
-      const anna = res.data.contactList.contacts.find((c: any) => c.user.gradidoID === ANNA)
+      const anna = res.data.contactList.contacts.find(
+        (c: any) => String(c.user.gradidoID) === String(ANNA),
+      )
       expect(anna.user).toMatchObject({
         communityUuid: FOREIGN_COMMUNITY,
         alias: null,
@@ -347,7 +351,7 @@ describe('ContactResolver', () => {
       })
       expect(res.data.contactList.count).toBe(3)
       expect(res.data.contactList.contacts).toHaveLength(1)
-      expect(res.data.contactList.contacts[0].user.gradidoID).toBe(bob.gradidoID)
+      expect(res.data.contactList.contacts[0].user.gradidoID).toEqual(bob.gradidoID)
     })
 
     // The house pagination arguments validate themselves (@IsPositive on Paginated). The
@@ -376,8 +380,8 @@ describe('ContactResolver', () => {
       const byId = Object.fromEntries(
         list.data.contactList.contacts.map((c: any) => [c.user.gradidoID, c.favorite]),
       )
-      expect(byId[bob.gradidoID]).toBe(true)
-      expect(byId[peter.gradidoID]).toBe(false)
+      expect(byId[bob.gradidoID.toString()]).toBe(true)
+      expect(byId[peter.gradidoID.toString()]).toBe(false)
     })
 
     it('treats a second heart for the same person as the same heart', async () => {
@@ -403,7 +407,7 @@ describe('ContactResolver', () => {
       // ends have to agree on the key, or it is stored where nothing looks for it.
       const list: any = await query({ query: contactList })
       const peterRow = list.data.contactList.contacts.find(
-        (c: any) => c.user.gradidoID === peter.gradidoID,
+        (c: any) => String(c.user.gradidoID) === String(peter.gradidoID),
       )
       expect(peterRow.favorite).toBe(true)
     })
@@ -435,7 +439,7 @@ describe('ContactResolver', () => {
       expect(second.data.removeFavorite).toBe(false)
       const list: any = await query({ query: contactList })
       const bobRow = list.data.contactList.contacts.find(
-        (c: any) => c.user.gradidoID === bob.gradidoID,
+        (c: any) => String(c.user.gradidoID) === String(bob.gradidoID),
       )
       expect(bobRow.favorite).toBe(false)
     })
@@ -450,10 +454,12 @@ describe('ContactResolver', () => {
       const ANNAS_PICTURE = new Date('2026-09-14T16:58:37.124Z')
       const BOBS_PICTURE = new Date('2026-09-15T08:01:02.345Z')
 
-      const contactOf = async (gradidoID: string) => {
+      const contactOf = async (gradidoID: Uuid) => {
         const res: any = await query({ query: contactList })
         expect(res.errors).toBeUndefined()
-        return res.data.contactList.contacts.find((c: any) => c.user.gradidoID === gradidoID)
+        return res.data.contactList.contacts.find(
+          (c: any) => String(c.user.gradidoID) === String(gradidoID),
+        )
       }
 
       afterEach(async () => {
@@ -547,7 +553,7 @@ describe('ContactResolver', () => {
     it("sees his own contacts and none of bibi's hearts", async () => {
       const list: any = await query({ query: contactList })
       expect(list.data.contactList.count).toBe(1)
-      expect(list.data.contactList.contacts[0].user.gradidoID).toBe(bibi.gradidoID)
+      expect(list.data.contactList.contacts[0].user.gradidoID).toEqual(bibi.gradidoID)
       expect(list.data.contactList.contacts[0].bookings).toBe(2)
       const favorites: any = await query({ query: favoriteList })
       expect(favorites.data.favoriteList).toEqual([])
@@ -582,7 +588,7 @@ describe('ContactResolver', () => {
           expect(bookings.transactions).toHaveLength(contact.bookings)
           expect(
             bookings.transactions.every(
-              (t: any) => t.linkedUser?.gradidoID === contact.user.gradidoID,
+              (t: any) => String(t.linkedUser?.gradidoID) === String(contact.user.gradidoID),
             ),
           ).toBe(true)
           // Newest first, so the row on top is the one the window calls "last".
@@ -622,7 +628,7 @@ describe('ContactResolver', () => {
       it('answers about nobody for a pair nobody booked with', async () => {
         const one: any = await query({
           query: contactList,
-          variables: { ref: { gradidoID: uuidv4(), communityUuid: FOREIGN_COMMUNITY } },
+          variables: { ref: { gradidoID: Uuid.v4(), communityUuid: FOREIGN_COMMUNITY } },
         })
         expect(one.data.contactList.contacts).toEqual([])
         expect(one.data.contactList.count).toBe(0)
@@ -634,7 +640,7 @@ describe('ContactResolver', () => {
           variables: { ref: { gradidoID: peter.gradidoID, communityUuid: null } },
         })
         expect(one.data.contactList.contacts).toHaveLength(1)
-        expect(one.data.contactList.contacts[0].user.gradidoID).toBe(peter.gradidoID)
+        expect(one.data.contactList.contacts[0].user.gradidoID).toEqual(peter.gradidoID)
       })
 
       it('carries neither the decay row nor the link summary', async () => {
@@ -645,7 +651,7 @@ describe('ContactResolver', () => {
       })
 
       it('answers an empty list, not the whole one, for a member nobody booked with', async () => {
-        const bookings = await narrowed({ gradidoID: uuidv4(), communityUuid: FOREIGN_COMMUNITY })
+        const bookings = await narrowed({ gradidoID: Uuid.v4(), communityUuid: FOREIGN_COMMUNITY })
         expect(bookings.transactions).toEqual([])
         expect(bookings.balance.count).toBe(0)
       })
@@ -653,7 +659,7 @@ describe('ContactResolver', () => {
       it('fills in the home community for a member sent without one', async () => {
         const bookings = await narrowed({ gradidoID: peter.gradidoID, communityUuid: null })
         expect(bookings.balance.count).toBe(1)
-        expect(bookings.transactions[0].linkedUser.gradidoID).toBe(peter.gradidoID)
+        expect(bookings.transactions[0].linkedUser.gradidoID).toEqual(peter.gradidoID)
       })
     })
 
@@ -715,7 +721,9 @@ describe('ContactResolver', () => {
       expect(res.errors).toBeUndefined()
       return {
         list: res.data.contactList,
-        row: res.data.contactList.contacts.find((c: any) => c.user.gradidoID === member.gradidoID),
+        row: res.data.contactList.contacts.find(
+          (c: any) => String(c.user.gradidoID) === String(member.gradidoID),
+        ),
       }
     }
 
@@ -752,7 +760,7 @@ describe('ContactResolver', () => {
     it('names by the pairs exactly the people the list holds, the one from the trace among them', async () => {
       const refs = await pairsOfTheContactRefs()
       expect(refs).toEqual(await pairsOfTheContactList())
-      expect(refs).toContain(pairKey(ref(carla) as { communityUuid: string; gradidoID: string }))
+      expect(refs).toContain(pairKey(ref(carla) as { communityUuid: Uuid; gradidoID: Uuid }))
       expect(await pairsFoundOneByOne()).toEqual(refs)
     })
 
@@ -777,7 +785,9 @@ describe('ContactResolver', () => {
 
     it('gives a contact with bookings AND an origin both of them, as ONE row', async () => {
       const { list, row } = await contactFor(bob)
-      expect(list.contacts.filter((c: any) => c.user.gradidoID === bob.gradidoID)).toHaveLength(1)
+      expect(
+        list.contacts.filter((c: any) => String(c.user.gradidoID) === String(bob.gradidoID)),
+      ).toHaveLength(1)
       expect(row).toMatchObject({ bookings: 2, origin: ContactOrigin.ARRIVAL })
       // Oldest of both sources, newest of both: the registration reaches back before the
       // first booking, the last booking stays the last.
@@ -795,7 +805,9 @@ describe('ContactResolver', () => {
 
     it('leaves a contact that is only a booking without an origin', async () => {
       const res: any = await query({ query: contactList, variables: { pageSize: 25 } })
-      const annaRow = res.data.contactList.contacts.find((c: any) => c.user.gradidoID === ANNA)
+      const annaRow = res.data.contactList.contacts.find(
+        (c: any) => String(c.user.gradidoID) === String(ANNA),
+      )
       expect(annaRow).toMatchObject({ bookings: 1, origin: null })
     })
 
@@ -842,7 +854,7 @@ describe('ContactResolver', () => {
    * partner without a row has.
    */
   describe('conversations as a source', () => {
-    const FRIDA = 'f1f1f1f1-0000-4000-8000-000000000001'
+    const FRIDA = Uuid.parse('f1f1f1f1-0000-4000-8000-000000000001')
     let dora: User
 
     const contacts = async (variables: Record<string, unknown> = { pageSize: 25 }) => {
@@ -877,7 +889,7 @@ describe('ContactResolver', () => {
         gradidoId: FRIDA,
       })
       const filed = await dbInsertChatMessage({
-        messageUuid: uuidv4(),
+        messageUuid: Uuid.v4(),
         conversationId: withFrida.id,
         senderCommunityUuid: bibi.communityUuid,
         senderGradidoId: bibi.gradidoID,
@@ -901,7 +913,9 @@ describe('ContactResolver', () => {
 
     it('brings somebody who only wrote, with no bookings and the chat fields', async () => {
       const list = await contacts()
-      const row = list.contacts.find((c: any) => c.user.gradidoID === dora.gradidoID)
+      const row = list.contacts.find(
+        (c: any) => String(c.user.gradidoID) === String(dora.gradidoID),
+      )
       expect(row).toMatchObject({
         bookings: 0,
         origin: null,
@@ -919,7 +933,9 @@ describe('ContactResolver', () => {
     })
 
     it('names a partner from another community without a users row by what is known', async () => {
-      const row = (await contacts()).contacts.find((c: any) => c.user.gradidoID === FRIDA)
+      const row = (await contacts()).contacts.find(
+        (c: any) => String(c.user.gradidoID) === String(FRIDA),
+      )
       expect(row).toMatchObject({
         bookings: 0,
         origin: null,
@@ -946,7 +962,7 @@ describe('ContactResolver', () => {
         (await contacts()).contacts.map((c: any) => [c.user.gradidoID, c.chatPreview]),
       )
       // Dora wrote from the e-mail form: its subject first, then her words.
-      expect(lineOf[dora.gradidoID]).toEqual({
+      expect(lineOf[dora.gradidoID.toString()]).toEqual({
         mine: false,
         excerpt: 'A ladder\n\nDo you still have the ladder?',
         hasImage: false,
@@ -956,17 +972,21 @@ describe('ContactResolver', () => {
         senderUser: null,
       })
       // bibi's own message to Frida, across the border.
-      expect(lineOf[FRIDA]).toMatchObject({
+      expect(lineOf[FRIDA.toString()]).toMatchObject({
         mine: true,
         excerpt: 'Greetings from over here',
         amount: null,
       })
       // Bookings only: the newest of each -- bob gave bibi two Gradido with "two", bibi gave
       // peter three with "three". The amount without its sign; `mine` says who gave.
-      expect(lineOf[bob.gradidoID]).toMatchObject({ mine: false, excerpt: 'two', hasImage: false })
-      expect(Number(lineOf[bob.gradidoID].amount)).toBe(2)
-      expect(lineOf[peter.gradidoID]).toMatchObject({ mine: true, excerpt: 'three' })
-      expect(Number(lineOf[peter.gradidoID].amount)).toBe(3)
+      expect(lineOf[bob.gradidoID.toString()]).toMatchObject({
+        mine: false,
+        excerpt: 'two',
+        hasImage: false,
+      })
+      expect(Number(lineOf[bob.gradidoID.toString()].amount)).toBe(2)
+      expect(lineOf[peter.gradidoID.toString()]).toMatchObject({ mine: true, excerpt: 'three' })
+      expect(Number(lineOf[peter.gradidoID.toString()].amount)).toBe(3)
     })
 
     // ⛔ The wallet asks for the line through a fragment (contactFields), and the server reads the
@@ -977,7 +997,9 @@ describe('ContactResolver', () => {
           query { contactList(currentPage: 1, pageSize: 25) { contacts { ...withLine } } }`,
       })
       expect(res.errors).toBeUndefined()
-      const row = res.data.contactList.contacts.find((c: any) => c.user.gradidoID === FRIDA)
+      const row = res.data.contactList.contacts.find(
+        (c: any) => String(c.user.gradidoID) === String(FRIDA),
+      )
       expect(row.chatPreview).toEqual({ excerpt: 'Greetings from over here' })
     })
 
@@ -994,7 +1016,9 @@ describe('ContactResolver', () => {
 
       // Chat E-086: switched out of her conversations, a transfer stands nowhere she reads it.
       it('counts no transfer as unread', async () => {
-        const row = (await contacts()).contacts.find((c: any) => c.user.gradidoID === bob.gradidoID)
+        const row = (await contacts()).contacts.find(
+          (c: any) => String(c.user.gradidoID) === String(bob.gradidoID),
+        )
         expect(row).toMatchObject({ unreadChatMessages: 0 })
       })
 
@@ -1002,19 +1026,22 @@ describe('ContactResolver', () => {
         const lineOf = Object.fromEntries(
           (await contacts()).contacts.map((c: any) => [c.user.gradidoID, c.chatPreview]),
         )
-        expect(lineOf[bob.gradidoID]).toBeNull()
-        expect(lineOf[peter.gradidoID]).toBeNull()
-        expect(lineOf[dora.gradidoID]).toMatchObject({
+        expect(lineOf[bob.gradidoID.toString()]).toBeNull()
+        expect(lineOf[peter.gradidoID.toString()]).toBeNull()
+        expect(lineOf[dora.gradidoID.toString()]).toMatchObject({
           excerpt: 'A ladder\n\nDo you still have the ladder?',
         })
-        expect(lineOf[FRIDA]).toMatchObject({ mine: true, excerpt: 'Greetings from over here' })
+        expect(lineOf[FRIDA.toString()]).toMatchObject({
+          mine: true,
+          excerpt: 'Greetings from over here',
+        })
       })
     })
 
     it('names by the pairs exactly the people the list holds, those who only wrote among them', async () => {
       const refs = await pairsOfTheContactRefs()
       expect(refs).toEqual(await pairsOfTheContactList())
-      expect(refs).toContain(pairKey(ref(dora) as { communityUuid: string; gradidoID: string }))
+      expect(refs).toContain(pairKey(ref(dora) as { communityUuid: Uuid; gradidoID: Uuid }))
       expect(refs).toContain(pairKey({ communityUuid: FOREIGN_COMMUNITY, gradidoID: FRIDA }))
       expect(await pairsFoundOneByOne()).toEqual(refs)
     })
@@ -1032,7 +1059,9 @@ describe('ContactResolver', () => {
     // message does -- until 26.10. a contact without a conversation had nothing unread. Still no
     // last message.
     it('counts the transfer of a contact without a conversation that she has not seen', async () => {
-      const row = (await contacts()).contacts.find((c: any) => c.user.gradidoID === bob.gradidoID)
+      const row = (await contacts()).contacts.find(
+        (c: any) => String(c.user.gradidoID) === String(bob.gradidoID),
+      )
       expect(row).toMatchObject({ unreadChatMessages: 1, lastChatMessageAt: null })
     })
 
@@ -1051,8 +1080,8 @@ describe('ContactResolver', () => {
         expect(res.errors).toBeUndefined()
         return res.data.newChatMessagesSince
       }
-      const rowOf = async (gradidoID: string) =>
-        (await contacts()).contacts.find((c: any) => c.user.gradidoID === gradidoID)
+      const rowOf = async (gradidoID: Uuid) =>
+        (await contacts()).contacts.find((c: any) => String(c.user.gradidoID) === String(gradidoID))
       const receivedBy = async (where: string, value: unknown): Promise<number> => {
         const [row] = await db
           .getDataSource()
@@ -1144,7 +1173,7 @@ describe('ContactResolver', () => {
     it('finds the partner with a users row by the alias', async () => {
       const list = await contacts({ search: 'writes', pageSize: 25 })
       expect(list.count).toBe(1)
-      expect(list.contacts[0].user.gradidoID).toBe(dora.gradidoID)
+      expect(list.contacts[0].user.gradidoID).toEqual(dora.gradidoID)
     })
 
     // The contact window asks exactly this (contactByMemberQuery): one person by the pair.
@@ -1175,7 +1204,7 @@ describe('ContactResolver', () => {
 
     const stranger = (n: number) => ({
       communityUuid: FOREIGN_COMMUNITY,
-      gradidoID: `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`,
+      gradidoID: Uuid.parse(`aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`),
       name: `Stranger ${n}`,
     })
 

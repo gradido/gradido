@@ -1,6 +1,7 @@
 import { getLogger } from 'log4js'
 import type { AuthContext, JwtVerifyError } from 'shared-native'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../const'
+import { Uuid } from '../data/Uuid'
 import { AuthError, AuthErrorType, DomainError, Result } from '../errorTypes'
 import { JwtPayloadSubject } from './jwt.schema'
 
@@ -49,9 +50,8 @@ export function verifyUserToken(
   authContext: AuthContext,
 ): Result<JwtPayloadSubject, AuthError> {
   const result = authContext.verifyUserToken(jwtToken)
-  // the native side checked the subject: a lowercase uuid v4 or 'dlt-connector'
   if (result.success) {
-    return { success: true, value: result.value as JwtPayloadSubject }
+    return { success: true, value: subjectOf(result.value) }
   } else {
     return refused(result.error)
   }
@@ -75,9 +75,13 @@ export function renewUserToken(
   const { subject, token } = result.value
   return {
     success: true,
-    // the native side checked the subject: a lowercase uuid v4 or 'dlt-connector'
-    value: { subject: subject as JwtPayloadSubject, token },
+    value: { subject: subjectOf(subject), token },
   }
+}
+
+// the native side checked the subject: a lowercase uuid v4 or 'dlt-connector', so parse does not throw
+function subjectOf(subject: string): JwtPayloadSubject {
+  return subject === 'dlt-connector' ? subject : Uuid.parse(subject)
 }
 
 // the one place a rejection is logged; an expired token, the ordinary end of a session, only

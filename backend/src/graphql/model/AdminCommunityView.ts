@@ -1,4 +1,5 @@
 import { CommunitiesSelect } from 'database'
+import { Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { Point } from 'typeorm'
 
@@ -37,7 +38,7 @@ export class AdminCommunityView {
   publicKey: string
 
   @Field(() => String, { nullable: true })
-  uuid: string | null
+  uuid: Uuid | null
 
   @Field(() => Date, { nullable: true })
   authenticatedAt: Date | null

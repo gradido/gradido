@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { SetUserNoteArgs } from '@arg/SetUserNoteArgs'
+import { memberRefOf } from '@input/MemberAvatarRefInput'
 import { UserNoteSubjectInput } from '@input/UserNoteSubjectInput'
 import { UserNote } from '@model/UserNote'
 import { databaseErrorCode } from 'core'
@@ -10,6 +11,7 @@ import {
   dbUpsertUserNote,
   UserNoteSubject,
 } from 'database'
+import { Uuid } from 'shared'
 import { Arg, Args, Authorized, Ctx, Mutation, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
 import {
@@ -101,10 +103,12 @@ const countNote = (context: Context): void => {
 }
 
 const subjectOf = async (about: UserNoteSubjectInput): Promise<UserNoteSubject> => {
-  const memberCommunityUuid = about.member
-    ? await resolveCommunityUuid(about.member.communityUuid)
-    : ''
-  const subject = userNoteSubjectOf(about, memberCommunityUuid)
+  const member = about.member ? memberRefOf(about.member) : null
+  const memberCommunityUuid = member ? await resolveCommunityUuid(member.communityUuid) : Uuid.NIL
+  const subject = userNoteSubjectOf(
+    { member, groupUuid: about.groupUuid ? Uuid.parse(about.groupUuid) : null },
+    memberCommunityUuid,
+  )
   if (!subject) {
     throw new LogError('A note is about one member or one group')
   }

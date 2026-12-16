@@ -54,7 +54,7 @@ export async function syncUser(
   let humhubUser = humhubUsers.get(postUser.account.username)
   if (!humhubUser) {
     // fallback for legacy users
-    humhubUser = humhubUsers.get(gradidoIdOf(user))
+    humhubUser = humhubUsers.get(gradidoIdOf(user).toString())
   }
   const humHubClient = HumHubClient.getInstance()
   if (!humHubClient) {

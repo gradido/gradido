@@ -2388,10 +2388,10 @@ describe('ContributionResolver', () => {
             (row: { user: unknown }) => row.user,
           )
           const ofBibi = members.filter(
-            (member: { gradidoID: string }) => member.gradidoID === bibi.gradidoID,
+            (member: { gradidoID: string }) => member.gradidoID === bibi.gradidoID.toString(),
           )
           const ofOthers = members.filter(
-            (member: { gradidoID: string }) => member.gradidoID !== bibi.gradidoID,
+            (member: { gradidoID: string }) => member.gradidoID !== bibi.gradidoID.toString(),
           )
           // Rows of both kinds, or one of the two expectations below says nothing.
           expect(ofBibi.length).toBeGreaterThan(0)

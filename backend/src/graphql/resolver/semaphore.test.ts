@@ -15,7 +15,7 @@ import {
 import { GraphQLError } from 'graphql'
 // import { TRANSACTIONS_LOCK } from 'database'
 import { Mutex } from 'redis-semaphore'
-import { v4 as uuidv4 } from 'uuid'
+import { Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import {
@@ -98,7 +98,7 @@ describe('semaphore fullstack', () => {
   beforeAll(async () => {
     const now = new Date()
     homeCom = await createCommunity(false, {
-      communityUuid: uuidv4(),
+      communityUuid: Uuid.v4(),
       creationDate: new Date('2000-01-01'),
       description: 'homeCom description',
       name: 'homeCom name',

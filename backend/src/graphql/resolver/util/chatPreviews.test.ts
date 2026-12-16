@@ -4,7 +4,7 @@
 //
 // Written to run under jest and `bun test --isolate` alike (AGENTS.md): the factories hand out
 // their own fakes, declared before `jest.mock`, and the module is imported in `beforeAll`.
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 
 const mockDatabase = {
   TransactionTypeId: { SEND: 2, RECEIVE: 3 },
@@ -17,8 +17,8 @@ const mockChatMemberUsers = jest.fn()
 jest.mock('database', () => mockDatabase)
 jest.mock('./chatMemberUsers', () => ({
   chatMemberUsers: mockChatMemberUsers,
-  chatMemberKey: (member: { communityUuid: string; gradidoId: string }) =>
-    `${member.communityUuid.toLowerCase()}/${member.gradidoId.toLowerCase()}`,
+  chatMemberKey: (member: { communityUuid: Uuid; gradidoId: Uuid }) =>
+    `${member.communityUuid}/${member.gradidoId}`,
 }))
 
 type ChatPreviewsModule = typeof import('./chatPreviews')
@@ -41,17 +41,17 @@ beforeEach(() => {
   mockChatMemberUsers.mockResolvedValue(new Map())
 })
 
-const HOME = 'a1b2c3d4-0000-4000-8000-0000000000aa'
-const me = { communityUuid: HOME, gradidoId: 'b0b0b0b0-1111-4111-8111-111111111111' }
-const elfi = { communityUuid: HOME, gradidoId: 'e1f1e1f1-2222-4222-8222-222222222222' }
+const HOME = Uuid.parse('a1b2c3d4-0000-4000-8000-0000000000aa')
+const me = { communityUuid: HOME, gradidoId: Uuid.parse('b0b0b0b0-1111-4111-8111-111111111111') }
+const elfi = { communityUuid: HOME, gradidoId: Uuid.parse('e1f1e1f1-2222-4222-8222-222222222222') }
 
 const messageRow = (
   id: number,
-  sender: { communityUuid: string; gradidoId: string },
+  sender: { communityUuid: Uuid; gradidoId: Uuid },
   fields: Record<string, unknown> = {},
 ) => ({
   id,
-  messageUuid: `abcdef00-0000-4000-8000-${String(id).padStart(12, '0')}`,
+  messageUuid: Uuid.parse(`abcdef00-0000-4000-8000-${String(id).padStart(12, '0')}`),
   conversationId: 7,
   senderCommunityUuid: sender.communityUuid,
   senderGradidoId: sender.gradidoId,
@@ -64,7 +64,10 @@ const messageRow = (
 describe('chatMessagePreviews', () => {
   it('says whose a message is, by the pair the way the columns compare it', async () => {
     mockDatabase.dbSelectChatMessagesByIds.mockResolvedValue([
-      messageRow(1, { communityUuid: HOME.toUpperCase(), gradidoId: me.gradidoId.toUpperCase() }),
+      messageRow(1, {
+        communityUuid: Uuid.parse(HOME.toString().toUpperCase()),
+        gradidoId: Uuid.parse(me.gradidoId.toString().toUpperCase()),
+      }),
       messageRow(2, elfi),
     ])
     const previews = await chatMessagePreviews([1, 2], me, { namingWriters: false })
@@ -96,7 +99,7 @@ describe('chatMessagePreviews', () => {
     const withPicture = messageRow(5, elfi)
     mockDatabase.dbSelectChatMessagesByIds.mockResolvedValue([withPicture, messageRow(6, elfi)])
     mockDatabase.dbSelectChatMessageImageInfos.mockResolvedValue([
-      { messageUuid: withPicture.messageUuid.toUpperCase() },
+      { messageUuid: Uuid.parse(withPicture.messageUuid.toString().toUpperCase()) },
     ])
     const previews = await chatMessagePreviews([5, 6], me, { namingWriters: false })
     expect(previews.get(5)?.hasImage).toBe(true)

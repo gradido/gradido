@@ -4,7 +4,7 @@ import {
   guarantorCodeSchema,
   projectAliasSchema,
   redeemCodeSchema,
-  uuidv4Schema,
+  uuidv4StringSchema,
 } from 'shared/browser'
 import * as v from 'valibot'
 
@@ -18,7 +18,7 @@ export const authWayAttrsSchema = v.pipe(
   v.object({
     code: wayPart(redeemCodeSchema),
     /** the community of a code that is another community's link */
-    codeCommunityUuid: wayPart(uuidv4Schema),
+    codeCommunityUuid: wayPart(uuidv4StringSchema),
     project: wayPart(projectAliasSchema),
     guarantor: wayPart(guarantorCodeSchema),
     /** who showed Gradido: their user name */

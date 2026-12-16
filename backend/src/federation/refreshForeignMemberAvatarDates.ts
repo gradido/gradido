@@ -75,7 +75,7 @@ export async function refreshForeignMemberAvatarDates(): Promise<void> {
         break
       }
       const dated = new Map(
-        answer.value.map((member) => [member.gradidoId, member.avatarUpdatedAt]),
+        answer.value.map((member) => [member.gradidoId.key, member.avatarUpdatedAt]),
       )
       const checkedAt = new Date()
       await dbUpsertForeignMemberAvatarDates(
@@ -83,7 +83,7 @@ export async function refreshForeignMemberAvatarDates(): Promise<void> {
           communityUuid,
           gradidoId,
           // ★ Not named: nothing to show there.
-          avatarUpdatedAt: dated.get(gradidoId) ?? null,
+          avatarUpdatedAt: dated.get(gradidoId.key) ?? null,
           checkedAt,
         })),
       )

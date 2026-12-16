@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { foreignMemberAvatarDatesTable } from '../schemas'
 import {
@@ -11,10 +12,10 @@ import {
 const appDB = AppDatabase.getInstance()
 
 // Pairs only: the table has no foreign key, so no `users` or `communities` rows are needed.
-const PEER = '11111111-1111-4111-8111-111111111111'
-const OTHER_PEER = '22222222-2222-4222-8222-222222222222'
-const ANNA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
-const OTTO = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+const PEER = Uuid.parse('11111111-1111-4111-8111-111111111111')
+const OTHER_PEER = Uuid.parse('22222222-2222-4222-8222-222222222222')
+const ANNA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+const OTTO = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
 
 // ⛔ With milliseconds, on purpose. The wallet keeps a picture only while the date in the list
 // equals the date the picture came with, to the millisecond; a column that dropped them would
@@ -24,7 +25,7 @@ const NEWER = new Date('2026-09-15T08:01:02.345Z')
 const CHECKED = new Date('2026-09-15T09:00:00.001Z')
 const LATER = new Date('2026-09-15T09:10:00.002Z')
 
-const ref = (communityUuid: string, gradidoId: string): ForeignMemberRef => ({
+const ref = (communityUuid: Uuid, gradidoId: Uuid): ForeignMemberRef => ({
   communityUuid,
   gradidoId,
 })

@@ -16,9 +16,8 @@ import {
   dbUserUpdateField,
   EventType,
 } from 'database'
-import { SALUTATION_MAX_LENGTH } from 'shared'
+import { SALUTATION_MAX_LENGTH, Uuid } from 'shared'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
-import { v4 as uuidv4 } from 'uuid'
 import { AnthropicClient } from '@/apis/anthropic/AnthropicClient'
 import { buildCreaRecordRows } from '@/apis/anthropic/crea/records'
 import {
@@ -68,11 +67,11 @@ export class CreaResolver {
       await dbInsertCreaRecords(
         buildCreaRecordRows(evaluation, {
           contributionRef: input.contributionRef as string,
-          communityUuid: input.communityUuid ?? null,
+          communityUuid: input.communityUuid ? Uuid.parse(input.communityUuid) : null,
           personPseudonym: input.personPseudonym ?? null,
           rawText: input.text,
           model: CONFIG.ANTHROPIC_MODEL,
-        }).map((row) => ({ ...row, recordUuid: uuidv4() })),
+        }).map((row) => ({ ...row, recordUuid: Uuid.v4() })),
       )
     }
     return evaluation

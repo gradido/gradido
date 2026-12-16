@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { userKeptPicturesTable } from '../schemas'
 import {
@@ -19,14 +21,14 @@ let db: MySql2Database
 // users rows are needed (the table carries no foreign key on purpose).
 const ME = 1
 const SOMEBODY_ELSE = 2
-const COMMUNITY = '11111111-1111-4111-8111-111111111111'
+const COMMUNITY = Uuid.parse('11111111-1111-4111-8111-111111111111')
 const ANNA: UserKeptPictureSubject = {
   communityUuid: COMMUNITY,
-  gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  gradidoId: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
 }
 const BERT: UserKeptPictureSubject = {
   communityUuid: COMMUNITY,
-  gradidoId: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  gradidoId: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
 }
 
 const keep = (userId: number, subject: UserKeptPictureSubject, small: string, full: string) =>
@@ -114,8 +116,8 @@ describe('userKeptPictures query test', () => {
   it('finds the row whatever the case of the pair (the columns compare without it)', async () => {
     await keep(ME, ANNA, 'small', 'full')
     const shouted = {
-      communityUuid: ANNA.communityUuid.toUpperCase(),
-      gradidoId: ANNA.gradidoId.toUpperCase(),
+      communityUuid: Uuid.parse(ANNA.communityUuid.toString().toUpperCase()),
+      gradidoId: Uuid.parse(ANNA.gradidoId.toString().toUpperCase()),
     }
     expect((await dbSelectUserKeptPictureFull(ME, shouted)).success).toBe(true)
   })
@@ -131,7 +133,7 @@ describe('userKeptPictures query test', () => {
     expect(
       await dbCountUserKeptPicturesBesides(ME, {
         communityUuid: COMMUNITY,
-        gradidoId: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+        gradidoId: Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc'),
       }),
     ).toBe(2)
   })

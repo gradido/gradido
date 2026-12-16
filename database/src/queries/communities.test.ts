@@ -1,8 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import { createKeyPair, MissingHomeCommunityError } from 'shared'
+import { createKeyPair, MissingHomeCommunityError, Uuid } from 'shared'
 import { X25519KeyPair } from 'shared-native'
-import { v4 as uuidv4 } from 'uuid'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { CommunityUniqueKey } from '../enum'
 import { DBUniqueKeyViolation } from '../errorTypes'
@@ -70,7 +69,7 @@ describe('community.queries', () => {
       return {
         publicKey: randomBytes(32),
         privateKey: randomBytes(64),
-        communityUuid: uuidv4(),
+        communityUuid: Uuid.v4(),
         url: 'http://localhost/api/',
         name: 'HomeCommunity-name',
         description: 'HomeCommunity-description',
@@ -299,7 +298,7 @@ describe('community.queries', () => {
       const found = await dbSelectAuthenticatedForeignCommunities()
 
       expect(found.map((community) => community.id)).toEqual([first.id, second.id])
-      expect(found[0].communityUuid).toBe(first.communityUuid)
+      expect(found[0].communityUuid).toEqual(first.communityUuid)
     })
 
     it('finds none without such a community', async () => {
@@ -403,7 +402,7 @@ describe('community.queries', () => {
     foreign: true,
     url,
     publicKey,
-    communityUuid: uuidv4(),
+    communityUuid: Uuid.v4(),
     name: 'Answered-name',
     description: 'Answered-description',
     creationDate: new Date('2024-05-06T07:08:09.123Z'),
@@ -552,7 +551,7 @@ describe('community.queries', () => {
       await createCommunity(true)
 
       expect(await dbFindForeignCommunityByUuid(home.communityUuid)).toBeNull()
-      expect(await dbFindForeignCommunityByUuid(uuidv4())).toBeNull()
+      expect(await dbFindForeignCommunityByUuid(Uuid.v4())).toBeNull()
     })
   })
 

@@ -8,11 +8,14 @@ import {
 } from 'database'
 import { getLogger } from 'log4js'
 import {
+  CommunityIdentifier,
   GradidoUnit,
   PendingTransactionState,
   RECIPIENT_NOT_FOUND,
   Result,
+  UserIdentifier,
   UserPublicInfo,
+  Uuid,
   userPublicInfoSchema,
 } from 'shared'
 import { MonotonicTimer } from 'shared-native'
@@ -41,8 +44,8 @@ const genericTransactionFailedMessage = 'Transaction failed!'
 
 export async function processXComCompleteTransaction(
   sender: DbUser,
-  recipientCommunityIdentifier: string,
-  recipientIdentifier: string,
+  recipientCommunityIdentifier: CommunityIdentifier,
+  recipientIdentifier: UserIdentifier,
   amount: GradidoUnit,
   memo: string,
   transactionLink?: TransactionLinksSelect,
@@ -155,7 +158,10 @@ async function processXComPendingSendCoins(
   // TODO: add timeout to be not blocked by started and never stopped cross group transactions
   if (
     (await countOpenPendingTransactions(
-      [sender.gradidoId, recipient.identifier],
+      // the identifier names a member by gradido id, alias or address: only an id can match
+      recipient.identifier instanceof Uuid
+        ? [sender.gradidoId, recipient.identifier]
+        : [sender.gradidoId],
       PendingTransactionState.NEW,
     )) > 0
   ) {
@@ -191,7 +197,7 @@ async function processXComPendingSendCoins(
     return xcomError(CrossCommunityErrorType.apiCallFailed, m)
   }
   const recipientUser = parsedUserInfo.output
-  if (recipientUser.communityUuid !== client.communityUuid) {
+  if (!recipientUser.communityUuid.equals(client.communityUuid)) {
     const m = `recipient user community uuid: ${recipientUser.communityUuid} and recipient community uuid: ${client.communityUuid} not match`
     return xcomError(CrossCommunityErrorType.unknown, m)
   }

@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { ChatMessageImageInfo } from 'database'
+import { Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 
 /**
@@ -16,7 +17,7 @@ export class ChatMessageImage {
   }
 
   @Field(() => String)
-  imageUuid: string
+  imageUuid: Uuid
 
   @Field(() => Int)
   width: number

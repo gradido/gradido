@@ -106,8 +106,8 @@ const messageOf = (
   userId: row.authorId,
   userAvatarColorIndex:
     row.authorGradidoId === null ? null : avatarColorIndex(row.authorFirstName, row.authorLastName),
-  userGradidoID: row.authorGradidoId,
-  userCommunityUuid: row.authorCommunityUuid,
+  userGradidoID: row.authorGradidoId ?? null,
+  userCommunityUuid: row.authorCommunityUuid ?? null,
   userAvatarUpdatedAt: avatarUpdatedAt,
   isModerator: row.isModerator,
 })

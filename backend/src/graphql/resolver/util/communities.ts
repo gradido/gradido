@@ -6,7 +6,7 @@ import {
   getHomeCommunityDrizzle,
 } from 'database'
 import { asc, isNotNull } from 'drizzle-orm'
-import { CommunityIdentifier } from 'shared'
+import { CommunityIdentifier, Uuid } from 'shared'
 
 /**
  * The community uuid a member reference is meant for.
@@ -16,9 +16,7 @@ import { CommunityIdentifier } from 'shared'
  * the field nullable, though, and this is the one reading of a null they get: THIS
  * community, the only one a member could ever have been without a uuid in.
  */
-export async function resolveCommunityUuid(
-  communityUuid: string | null | undefined,
-): Promise<string> {
+export async function resolveCommunityUuid(communityUuid: Uuid | null | undefined): Promise<Uuid> {
   if (communityUuid) {
     return communityUuid
   }
@@ -31,10 +29,12 @@ export async function resolveCommunityUuid(
  */
 export async function isHomeCommunity(communityIdentifier: CommunityIdentifier): Promise<boolean> {
   const homeCom = await getHomeCommunityDrizzle()
+  if (communityIdentifier instanceof Uuid) {
+    return homeCom.communityUuid.equals(communityIdentifier)
+  }
   if (typeof communityIdentifier === 'string') {
     const lowerCommunityIdentifier = communityIdentifier.toLowerCase()
     return (
-      homeCom.communityUuid.toLowerCase() === lowerCommunityIdentifier ||
       homeCom.url.toLowerCase() === lowerCommunityIdentifier ||
       homeCom.name?.toLowerCase() === lowerCommunityIdentifier
     )
@@ -48,9 +48,9 @@ export async function isHomeCommunity(communityIdentifier: CommunityIdentifier):
  * @returns A promise that resolves to the name of the community. If the community does not exist or has no name,
  *          an empty string is returned.
  */
-export async function getCommunityName(communityUuid: string): Promise<string> {
+export async function getCommunityName(communityUuid: Uuid): Promise<string> {
   const homeCom = await getHomeCommunityDrizzle()
-  if (homeCom.communityUuid.toLowerCase() === communityUuid.toLowerCase()) {
+  if (homeCom.communityUuid.equals(communityUuid)) {
     return homeCom.name ?? ''
   }
   return (await dbFindCommunityByUuid(communityUuid))?.name ?? ''

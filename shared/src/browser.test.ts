@@ -15,7 +15,7 @@ it('shared/browser pulls in nothing a browser cannot load', async () => {
     logLevel: 'silent',
   })
   const packages = Object.values(metafile.outputs).flatMap((o) => o.imports.map((i) => i.path))
-  expect([...new Set(packages)].sort()).toEqual(['uuid', 'valibot'])
+  expect([...new Set(packages)].sort()).toEqual(['valibot'])
   // globals of Node no import shows
   const usesNodeGlobal = []
   for (const file of Object.keys(metafile.inputs)) {
