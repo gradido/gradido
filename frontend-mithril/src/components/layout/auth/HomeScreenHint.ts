@@ -9,12 +9,13 @@ import boxArrowUp from '~icons/bi/box-arrow-up'
 import plusSquare from '~icons/bi/plus-square'
 
 // the icons are those Safari shows, as near as the wallet's set has them
-const step = (picture: string, words: string) =>
-  m(
+function step(picture: string, words: string) {
+  return m(
     'li.d-flex.align-items-start.gap-2.mb-2',
     icon(picture, { width: '1.5em', height: '1.5em', class: 'flex-shrink-0' }),
     m('span', words),
   )
+}
 
 /**
  * How the wallet goes onto the home screen of an iPhone or iPad, under the sign-in form of a tab

@@ -5,6 +5,7 @@ import { ContributionList } from '@/components/contributions/ContributionList'
 import { SegmentedNav } from '@/components/layout/dashboard/SegmentedNav'
 import { icon, writeIcon } from '@/components/ui/icon'
 import { toastInfo } from '@/components/ui/Toasts'
+import { type ContributionDraft, contributionDraft } from '@/data/Contribution.logic'
 import { request } from '@/graphql/client'
 import { countContributionsInProgress } from '@/graphql/contributions'
 import { t } from '@/i18n'
@@ -21,18 +22,29 @@ export type ContributionsAttrs = { tab: string; page?: string }
  * Where the moderation asked back, it opens at the member's own and says so.
  */
 export class Contributions implements m.ClassComponent<ContributionsAttrs> {
-  // the contribution being changed, and the page of the own list it came from
-  #editing?: { contribution: OwnContribution; page: number }
+  // the contribution being changed, the page of the own list it came from, and what is typed
+  #editing?: { contribution: OwnContribution; page: number; draft: ContributionDraft }
+  // what is typed for a new contribution
+  #newDraft = contributionDraft()
+
+  // the page was left: an answer that comes after says nothing more
+  #left = false
 
   oninit() {
+    // a slow answer still leads there, from any tab of the page: the question back is to be seen
     request(countContributionsInProgress, {}, countContributionsInProgressSchema).then((answer) => {
-      if (answer.success && answer.value.countContributionsInProgress > 0) {
-        if (m.route.param('tab') !== 'own-contributions') {
-          m.route.set('/contributions/own-contributions')
-        }
-        toastInfo(t('contribution.alert.answerQuestionToast'))
+      if (this.#left || !answer.success || answer.value.countContributionsInProgress === 0) {
+        return
       }
+      if (m.route.param('tab') !== 'own-contributions') {
+        m.route.set('/contributions/own-contributions')
+      }
+      toastInfo(t('contribution.alert.answerQuestionToast'))
     })
+  }
+
+  onremove() {
+    this.#left = true
   }
 
   view({ attrs: { tab, page } }: m.Vnode<ContributionsAttrs>) {
@@ -71,6 +83,7 @@ export class Contributions implements m.ClassComponent<ContributionsAttrs> {
             ? m(ContributionForm, {
                 key: editing?.contribution.id ?? 'new',
                 contribution: editing?.contribution,
+                draft: editing?.draft ?? this.#newDraft,
                 ondone:
                   editing &&
                   (() => {
@@ -85,7 +98,11 @@ export class Contributions implements m.ClassComponent<ContributionsAttrs> {
                 community: tab === 'all-contributions',
                 page: shown,
                 onedit: (contribution, from) => {
-                  this.#editing = { contribution, page: from }
+                  this.#editing = {
+                    contribution,
+                    page: from,
+                    draft: contributionDraft(contribution),
+                  }
                   m.route.set('/contributions/contribute')
                 },
               }),

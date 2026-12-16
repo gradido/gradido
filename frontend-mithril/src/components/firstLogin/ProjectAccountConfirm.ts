@@ -13,8 +13,9 @@ export type ProjectAccountConfirmAttrs = {
 }
 
 // the same word however it is typed: case and accents aside
-const comparable = (word: string) =>
-  word.trim().normalize('NFD').replace(/\p{M}/gu, '').toUpperCase()
+function comparable(word: string) {
+  return word.trim().normalize('NFD').replace(/\p{M}/gu, '').toUpperCase()
+}
 
 /**
  * Switching creation off for an account that is a project: two steps, because only the support

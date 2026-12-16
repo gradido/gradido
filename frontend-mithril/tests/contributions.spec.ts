@@ -114,6 +114,29 @@ test.describe('the form', () => {
     await expect(field(page, 'memo')).toHaveValue('')
   })
 
+  test('sends the amount of the hours that stand, also where a new date lets them pass', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(page, graphql, 'contributions/contribute', {
+      ...PAGE,
+      createContribution: { id: 12 },
+    })
+    // October has 30 hours open: 50 do not pass there
+    await field(page, 'contributionDate').fill('2026-10-15')
+    await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
+    await field(page, 'hours').fill('50')
+    await expect(submit(page)).toBeDisabled()
+    // November has 50: the same hours pass, untouched
+    await field(page, 'contributionDate').fill('2026-11-20')
+    await expect(field(page, 'amount')).toHaveValue('1000.00')
+    await submit(page).click()
+    await expect(page_(page).getByTestId('success-message')).toBeVisible()
+    expect(graphql.sentFor('createContribution').map((sent) => sent.variables.amount)).toEqual([
+      '1000.00',
+    ])
+  })
+
   test('takes no date before last month, no hours past what is open, no memo of four letters', async ({
     page,
     graphql,
@@ -156,6 +179,121 @@ test.describe('the form', () => {
     await expect(submit(page)).toBeEnabled()
   })
 })
+
+// A day is sent and kept as text or as its midnight in UTC: west of UTC, read in local time, the
+// 1st of a month would fall into the month before.
+test('keeps a new contribution as typed while the member looks at another tab', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet loses what was typed')
+  await enterWallet(page, graphql, 'contributions/contribute', PAGE)
+  await field(page, 'contributionDate').fill('2026-11-20')
+  await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
+  await field(page, 'hours').fill('2,5')
+  await page_(page).locator('a[href$="/contributions/all-contributions"]').click()
+  await expect(page_(page).getByTestId('community-window')).toBeVisible()
+  await page_(page).locator('a[href$="/contributions/contribute"]').click()
+  await expect(field(page, 'contributionDate')).toHaveValue('2026-11-20')
+  await expect(field(page, 'memo')).toHaveValue('Beete im Gemeinschaftsgarten gejätet')
+  await expect(field(page, 'hours')).toHaveValue('2,5')
+  await expect(field(page, 'amount')).toHaveValue('50.00')
+  await expect(submit(page)).toBeEnabled()
+})
+
+test.describe('west of UTC', () => {
+  test.use({ timezoneId: 'America/New_York' })
+
+  test('counts the 1st of a month to its month, for a new contribution and for a change', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(
+      info.project.name.startsWith('old'),
+      'the old wallet takes a change of the 1st for the month before',
+    )
+    await enterWallet(page, graphql, 'contributions/own-contributions', {
+      ...PAGE,
+      ...list([contribution(3, { contributionDate: '2026-11-01T00:00:00.000Z' })]),
+    })
+    // a change: the 40 GDD of the contribution count again in November, 1040 GDD, 52 hours
+    await row(page, 3).locator('.test-edit-contribution').click()
+    await expect(field(page, 'contributionDate')).toHaveValue('2026-11-01')
+    await field(page, 'hours').fill('52.5')
+    await expect(submit(page)).toBeDisabled()
+    await field(page, 'hours').fill('52')
+    await expect(submit(page)).toBeEnabled()
+    await page_(page).getByTestId('button-cancel').click()
+    // a new one: November has 1000 GDD open, 50 hours, October only 30
+    await page.goto('contributions/contribute')
+    await field(page, 'contributionDate').fill('2026-11-01')
+    await field(page, 'memo').fill('Beete gejätet')
+    await field(page, 'hours').fill('50')
+    await expect(submit(page)).toBeEnabled()
+  })
+})
+
+// The edge of a day, where the device's date and the date in UTC differ: "today" and "this month"
+// are the device's, the bounds of the date field as well.
+const EDGES = [
+  {
+    where: 'east of UTC, just after midnight on the 1st',
+    timezoneId: 'Europe/Berlin',
+    // 00:30 on 1 December in Berlin, still 30 November in UTC
+    now: '2026-11-30T23:30:00Z',
+    lastMonth: { year: 2026, month: 10, first: '2026-11-01', last: '2026-11-30' },
+    thisMonth: { year: 2026, month: 11, today: '2026-12-01' },
+  },
+  {
+    where: 'far east of UTC, a day ahead of it',
+    timezoneId: 'Pacific/Kiritimati',
+    // 02:00 on 1 December at UTC+14, noon of 30 November in UTC
+    now: '2026-11-30T12:00:00Z',
+    lastMonth: { year: 2026, month: 10, first: '2026-11-01', last: '2026-11-30' },
+    thisMonth: { year: 2026, month: 11, today: '2026-12-01' },
+  },
+  {
+    where: 'west of UTC, on the evening of the last day',
+    timezoneId: 'America/Los_Angeles',
+    // 20:00 on 30 November in Los Angeles, already 1 December in UTC
+    now: '2026-12-01T04:00:00Z',
+    lastMonth: { year: 2026, month: 9, first: '2026-10-01', last: '2026-10-31' },
+    thisMonth: { year: 2026, month: 10, today: '2026-11-30' },
+  },
+]
+
+for (const edge of EDGES) {
+  test.describe(`at the edge of a day, ${edge.where}`, () => {
+    test.use({ timezoneId: edge.timezoneId })
+
+    test("takes today and this month by the device's date", async ({ page, graphql }, info) => {
+      test.skip(
+        info.project.name.startsWith('old'),
+        'the old wallet puts no bounds on the date field, and reckons them in UTC',
+      )
+      await page.clock.setSystemTime(new Date(edge.now))
+      // last month 600 GDD open, 30 hours; this month 1000, 50 hours
+      await enterWallet(page, graphql, 'contributions/contribute', {
+        ...PAGE,
+        openCreations: [
+          { year: edge.lastMonth.year, month: edge.lastMonth.month, amount: '600' },
+          { year: edge.thisMonth.year, month: edge.thisMonth.month, amount: '1000' },
+        ],
+      })
+      const date = field(page, 'contributionDate')
+      await expect(date).toHaveAttribute('min', edge.lastMonth.first)
+      await expect(date).toHaveAttribute('max', edge.thisMonth.today)
+      await field(page, 'memo').fill('Beete gejätet')
+      await date.fill(edge.thisMonth.today)
+      await field(page, 'hours').fill('50')
+      await expect(submit(page)).toBeEnabled()
+      await date.fill(edge.lastMonth.last)
+      await expect(submit(page)).toBeDisabled()
+      await field(page, 'hours').fill('30')
+      await expect(submit(page)).toBeEnabled()
+    })
+  })
+}
 
 test.describe('the own contributions', () => {
   const OWN = 'contributions/own-contributions'
@@ -219,6 +357,27 @@ test.describe('the own contributions', () => {
         contributionDate: '2026-11-20',
       },
     ])
+  })
+
+  test('keep the change open, as typed, while the member looks at another tab', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet loses what was typed')
+    await enterWallet(page, graphql, OWN, { ...PAGE, ...list([contribution(3)]) })
+    await row(page, 3).locator('.test-edit-contribution').click()
+    await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet und gegossen')
+    await field(page, 'hours').fill('3')
+    await page_(page).locator('a[href$="/contributions/own-contributions"]').click()
+    await expect(row(page, 3)).toBeVisible()
+    await page_(page).locator('a[href$="/contributions/contribute"]').click()
+    // the change, not a new contribution: on purpose, to look something up on the way
+    await expect(submit(page)).toHaveText(text('form.change'))
+    await expect(field(page, 'memo')).toHaveValue(
+      'Beete im Gemeinschaftsgarten gejätet und gegossen',
+    )
+    await expect(field(page, 'hours')).toHaveValue('3')
+    await expect(field(page, 'amount')).toHaveValue('60.00')
   })
 
   test('delete one once the member says so', async ({ page, graphql }) => {
@@ -374,6 +533,53 @@ test('leads to the own contributions where the moderation asked back', async ({
   })
   await expect(page).toHaveURL(/\/contributions\/own-contributions$/)
   await expect(page.getByText(text('contribution.alert.answerQuestionToast'))).toBeVisible()
+})
+
+// the answer held back until the spec lets it go; the pages changed within the wallet, as a link
+// of its menu would
+async function slowQuestionBack(page: Page, graphql: Parameters<typeof enterWallet>[1]) {
+  await enterWallet(page, graphql, 'support/write', PAGE)
+  let count: ((questions: number) => void) | undefined
+  graphql.answer({
+    countContributionsInProgress: () =>
+      new Promise<number>((resolve) => {
+        count = resolve
+      }),
+  })
+  const goTo = (path: string) =>
+    page.evaluate((to) => {
+      history.pushState(null, '', to)
+      dispatchEvent(new PopStateEvent('popstate'))
+    }, path)
+  await goTo('/contributions/contribute')
+  await expect.poll(() => graphql.sentFor('countContributionsInProgress').length).toBeGreaterThan(0)
+  return { goTo, answer: (questions: number) => count?.(questions) }
+}
+
+test('leads there from another tab of the page, where the question back is counted late', async ({
+  page,
+  graphql,
+}) => {
+  const { goTo, answer } = await slowQuestionBack(page, graphql)
+  await goTo('/contributions/all-contributions')
+  await expect(page_(page).getByTestId('community-window')).toBeVisible()
+  answer(1)
+  await expect(page).toHaveURL(/\/contributions\/own-contributions$/)
+  await expect(page.getByText(text('contribution.alert.answerQuestionToast'))).toBeVisible()
+})
+
+test('leaves the member where they went, where they left the page before the answer', async ({
+  page,
+  graphql,
+}) => {
+  const { goTo, answer } = await slowQuestionBack(page, graphql)
+  await goTo('/support/write')
+  await expect(page.locator('.support-form')).toBeVisible()
+  answer(1)
+  // the answer is in: a question asked after it would find the page drawn
+  await expect(page.getByTestId('support-send')).toBeVisible()
+  await expect(page).toHaveURL(/\/support\/write$/)
+  await expect(page.getByText(text('contribution.alert.answerQuestionToast'))).toHaveCount(0)
 })
 
 test('leads an unknown tab to the form', async ({ page, graphql }) => {

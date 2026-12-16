@@ -18,5 +18,6 @@ export function icon(svg: string, attributes: Record<string, string> = {}) {
 }
 
 /** The pencil of the first tab of "Schöpfen" and of the support, the one to write in. */
-export const writeIcon = () =>
-  m('img.svg-icon', { src: `${BASE_PATH}/img/svg/write.svg`, height: 20, alt: '' })
+export function writeIcon() {
+  return m('img.svg-icon', { src: `${BASE_PATH}/img/svg/write.svg`, height: 20, alt: '' })
+}

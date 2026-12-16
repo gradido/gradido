@@ -37,38 +37,42 @@ export type ContributionRowAttrs = {
 }
 
 /** A list's round sign of a state: `badge` its colour, named whole (`text-bg-primary`). */
-export const statusBadge = (sign: Sign, badge: string) =>
-  m(
+export function statusBadge(sign: Sign, badge: string) {
+  return m(
     'span.b-avatar.rounded-5.badge',
     { class: badge, style: { width: '4.55em', height: '4.55em' } },
     m('span.b-avatar-custom', m(VariantIcon, { icon: sign.icon, variant: 'white' })),
   )
+}
 
 /** The groups a row is filed in, or that it is in none. */
-export const groupLine = (label: string) =>
-  m(
+export function groupLine(label: string) {
+  return m(
     '.mt-3.fw-bold',
     label
       ? m('span', label)
       : m('span.fw-normal.fst-italic.text-muted', t('contribution.creationGroup.none')),
   )
+}
 
 /** What makes a row's action a button to the keys as well: Enter and Space click it. */
-export const clickable = (onclick: () => void) => ({
-  role: 'button',
-  tabindex: 0,
-  onclick,
-  onkeydown: (event: KeyboardEvent) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault()
-      onclick()
-    }
-  },
-})
+export function clickable(onclick: () => void) {
+  return {
+    role: 'button',
+    tabindex: 0,
+    onclick,
+    onkeydown: (event: KeyboardEvent) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault()
+        onclick()
+      }
+    },
+  }
+}
 
 /** The arrow that opens and shuts a row's thread. */
-export const threadArrow = (open: boolean, onclick: () => void) =>
-  m(
+export function threadArrow(open: boolean, onclick: () => void) {
+  return m(
     'div',
     clickable(onclick),
     m(
@@ -78,6 +82,7 @@ export const threadArrow = (open: boolean, onclick: () => void) =>
         : icon(arrowDownCircle, { class: 'text-muted h1' }),
     ),
   )
+}
 
 /**
  * One contribution in a list: its sign, number, day, groups and words, the hours and the

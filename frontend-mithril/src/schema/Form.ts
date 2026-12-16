@@ -62,11 +62,13 @@ export function amountSchema(max: number, of: keyof typeof AMOUNT_TEXTS = 'amoun
 }
 
 // a memo, a message and a support request share their sentences: those texts say "message"
-const textMessages = (min: number, max: number) => ({
-  required: t('form.validation.memo.required'),
-  tooShort: t('form.validation.memo.min', { min }),
-  tooLong: t('form.validation.memo.max', { max }),
-})
+function textMessages(min: number, max: number) {
+  return {
+    required: t('form.validation.memo.required'),
+    tooShort: t('form.validation.memo.min', { min }),
+    tooLong: t('form.validation.memo.max', { max }),
+  }
+}
 
 /** What a transaction is for: shared's `memoSchemaWithMessages`. */
 export function memoSchema() {

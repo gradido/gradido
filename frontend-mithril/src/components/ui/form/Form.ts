@@ -1,6 +1,7 @@
 import m from 'mithril'
 import * as v from 'valibot'
 import type { BusyButtonAttrs } from '@/components/ui/BusyButton'
+import { t } from '@/i18n'
 
 /**
  * What a form asks of a field it draws. A component that is one extends this: by that the
@@ -26,8 +27,13 @@ export type FromAttrs<TSchema extends v.GenericSchema> = m.Attributes & {
    * width: `col-12 col-lg-6` in a form that is a `row`.
    */
   submitPlaceClass?: string
-  /** What stands around the button's place, where more than it does: a row with "Abbrechen". */
-  aroundSubmit?: (place: m.Children) => m.Children
+  /**
+   * "Abbrechen", left of the button in a row of their own: what it does. Locked while the form
+   * sends. Without it the button stands alone.
+   */
+  oncancel?: () => void
+  /** Classes of that row: `mt-4` where not set, `d-none` where nothing can be sent. */
+  buttonRowClass?: string
 }
 
 // What Mithril leaves at a vnode once it is drawn: `state` is a component's instance,
@@ -104,7 +110,15 @@ export class Form<const TSchema extends v.GenericSchema>
   }
 
   view({
-    attrs: { schema, onsubmit, submitBusyButton, submitPlaceClass, aroundSubmit, ...form },
+    attrs: {
+      schema,
+      onsubmit,
+      submitBusyButton,
+      submitPlaceClass,
+      oncancel,
+      buttonRowClass,
+      ...form
+    },
     children,
   }: m.Vnode<FromAttrs<TSchema>>) {
     // a locked button tells of no pointer: the span around it does
@@ -155,7 +169,26 @@ export class Form<const TSchema extends v.GenericSchema>
         },
       },
       children,
-      aroundSubmit ? aroundSubmit(place) : place,
+      oncancel
+        ? m(
+            '.row',
+            { class: buttonRowClass ?? 'mt-4' },
+            m(
+              '.col',
+              m(
+                'button.btn.btn-secondary',
+                {
+                  type: 'button',
+                  'data-test': 'button-cancel',
+                  disabled: this.#sending,
+                  onclick: oncancel,
+                },
+                t('form.cancel'),
+              ),
+            ),
+            m('.col.text-end', place),
+          )
+        : place,
     )
   }
 }

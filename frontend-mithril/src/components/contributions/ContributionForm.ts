@@ -7,10 +7,14 @@ import { Form } from '@/components/ui/form/Form'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import {
+  type ContributionDraft,
+  contributionDay,
+  contributionDraft,
   dateInputValue,
   earliestContributionDate,
   GDD_PER_HOUR,
   hoursOf,
+  monthKey,
 } from '@/data/Contribution.logic'
 import { CreationGroupChoice } from '@/data/CreationGroupChoice'
 import { request } from '@/graphql/client'
@@ -34,6 +38,8 @@ import openClasses from './OpenCreationsAmount.module.css'
 export type ContributionFormAttrs = {
   /** the contribution to change; none for a new one */
   contribution?: CommunityContribution
+  /** what is typed, kept by the page: written as it is typed */
+  draft: ContributionDraft
   /** after a change, and where the change is given up */
   ondone?: () => void
 }
@@ -47,14 +53,11 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
   #open?: [number, number]
   // none for a change: it keeps the contribution's groups
   #group?: CreationGroupChoice
-  #date = ''
-  #amount = ''
   #submitted = false
   // a new form: its fields drawn anew
   #formKey = 0
 
   oninit({ attrs: { contribution } }: m.Vnode<ContributionFormAttrs>) {
-    this.#reset(contribution)
     if (contribution) {
       this.#loadOpen(contribution)
     } else {
@@ -62,9 +65,8 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
     }
   }
 
-  #reset(contribution?: CommunityContribution) {
-    this.#date = contribution ? contribution.contributionDate.toISOString().slice(0, 10) : ''
-    this.#amount = contribution ? String(contribution.amount) : String(GDD_PER_HOUR)
+  #reset(draft: ContributionDraft, contribution?: CommunityContribution) {
+    Object.assign(draft, contributionDraft(contribution))
     this.#formKey++
   }
 
@@ -89,11 +91,11 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
 
   #takeOpen(months: OpenCreation[], contribution?: CommunityContribution) {
     // a change may use again what its contribution takes of its month
-    const day = contribution?.contributionDate
+    const changedMonth = contribution && contributionDay(contribution.contributionDate).slice(0, 7)
     const [lastMonth, thisMonth] = months
       .slice(-2)
       .map(({ year, month, amount }) =>
-        day && day.getFullYear() === year && day.getMonth() === month
+        contribution && monthKey(year, month) === changedMonth
           ? amount + contribution.amount
           : amount,
       )
@@ -167,21 +169,34 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
     )
   }
 
+  /**
+   * What `hours` are worth, for the field below them and for what is sent: a change whose hours
+   * stand as they came keeps its amount, which a moderator may have set to more than two decimals
+   * of an hour.
+   */
+  #amountOf(hours: number, contribution: CommunityContribution | undefined) {
+    return contribution && hours === Number(hoursOf(contribution.amount).toFixed(2))
+      ? String(contribution.amount)
+      : (hours * GDD_PER_HOUR).toFixed(2)
+  }
+
   async #submit(
-    { contributionDate, memo }: { contributionDate: string; memo: string },
+    { contributionDate, memo, hours }: { contributionDate: string; memo: string; hours: number },
     contribution: CommunityContribution | undefined,
+    draft: ContributionDraft,
     ondone: (() => void) | undefined,
   ) {
+    const amount = this.#amountOf(hours, contribution)
     const answer = contribution
       ? await request(
           updateContribution,
-          { contributionId: contribution.id, amount: this.#amount, memo, contributionDate },
+          { contributionId: contribution.id, amount, memo, contributionDate },
           updateContributionSchema,
         )
       : await request(
           createContribution,
           {
-            amount: this.#amount,
+            amount,
             memo,
             contributionDate,
             creationGroups: this.#group?.chosen ? [this.#group.chosen] : [],
@@ -195,7 +210,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       toastSuccess(t('contribution.updated'))
       return ondone?.()
     }
-    this.#reset()
+    this.#reset(draft)
     this.#submitted = true
     await this.#loadOpen()
   }
@@ -222,7 +237,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
   }
 
   // the amount the hours stand for, read only
-  #amountField() {
+  #amountField(amount: string) {
     return m(
       '.b-form-group',
       { role: 'group' },
@@ -232,12 +247,12 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
         type: 'text',
         placeholder: String(GDD_PER_HOUR),
         readonly: true,
-        value: this.#amount,
+        value: amount,
       }),
     )
   }
 
-  view({ attrs: { contribution, ondone } }: m.Vnode<ContributionFormAttrs>) {
+  view({ attrs: { contribution, draft, ondone } }: m.Vnode<ContributionFormAttrs>) {
     if (!this.#open) {
       return null
     }
@@ -247,25 +262,28 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
     if (this.#submitted) {
       return [table, m('.mb-3'), this.#thanks()]
     }
-    const chosen = this.#date ? new Date(this.#date) : undefined
-    const isThisMonth =
-      chosen?.getMonth() === now.getMonth() && chosen.getFullYear() === now.getFullYear()
+    const min = dateInputValue(earliestContributionDate(now))
+    const today = dateInputValue(now)
+    // the month of the day chosen, as the date input holds it, against the device's
+    const isThisMonth = draft.date.slice(0, 7) === today.slice(0, 7)
     const max = isThisMonth ? thisMonth : lastMonth
     const noOpenCreation =
       thisMonth <= 0 && lastMonth <= 0
         ? t('contribution.noOpenCreation.allMonth')
-        : chosen && max <= 0
+        : draft.date && max <= 0
           ? isThisMonth
             ? t('contribution.noOpenCreation.thisMonth')
             : t('contribution.noOpenCreation.lastMonth')
           : undefined
-    const min = dateInputValue(earliestContributionDate(now))
-    const today = dateInputValue(now)
     const schema = v.object({
       contributionDate: contributionDateSchema(min, today),
       memo: contributionMemoSchema(),
       hours: amountSchema(hoursOf(max), 'hours'),
     })
+    // as sent: the hours as the bound of the day chosen lets them; where they do not pass, the
+    // worth of an hour, as before anything is typed
+    const hours = v.safeParse(schema.entries.hours, draft.hours)
+    const amount = hours.success ? this.#amountOf(hours.output, contribution) : String(GDD_PER_HOUR)
     return [
       table,
       m('.mb-3'),
@@ -277,34 +295,18 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
             key: this.#formKey,
             class: `form-style p-3 bg-white app-box-shadow gradido-border-radius ${classes.form}`,
             schema,
-            onsubmit: (values) => this.#submit(values, contribution, ondone),
+            onsubmit: (values) => this.#submit(values, contribution, draft, ondone),
             submitBusyButton: m(
               BusyButton,
               { class: 'btn-gradido', 'data-test': 'button-submit' },
               contribution ? t('form.change') : t('contribution.submit'),
             ),
-            aroundSubmit: (place) =>
-              !noOpenCreation &&
-              m(
-                '.row.mt-5',
-                m(
-                  '.col',
-                  m(
-                    'button.btn.btn-secondary',
-                    {
-                      type: 'reset',
-                      'data-test': 'button-cancel',
-                      onclick: (event: Event) => {
-                        event.preventDefault()
-                        this.#reset(contribution)
-                        ondone?.()
-                      },
-                    },
-                    t('form.cancel'),
-                  ),
-                ),
-                m('.col.text-end.mt-lg-0', place),
-              ),
+            oncancel: () => {
+              this.#reset(draft, contribution)
+              ondone?.()
+            },
+            // nothing open: nothing to send, nor to give up
+            buttonRowClass: noOpenCreation ? 'd-none' : 'mt-5',
           },
           m(Field, {
             label: t('contribution.selectDate'),
@@ -314,9 +316,9 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
             min,
             max: today,
             schema: schema.entries.contributionDate,
-            defaultValue: this.#date,
+            defaultValue: draft.date,
             oninput: (date) => {
-              this.#date = date ? String(date) : ''
+              draft.date = date ? String(date) : ''
             },
           }),
           noOpenCreation
@@ -331,7 +333,10 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
                   rows: 4,
                   placeholder: t('contribution.yourActivity'),
                   schema: schema.entries.memo,
-                  defaultValue: contribution?.memo,
+                  defaultValue: draft.memo,
+                  oninput: (_memo, typed) => {
+                    draft.memo = typed
+                  },
                 }),
                 // said where the words are written; without a duration, which could change
                 m(
@@ -345,14 +350,12 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
                   placeholder: '0.01',
                   inputmode: 'decimal',
                   schema: schema.entries.hours,
-                  defaultValue: contribution ? hoursOf(contribution.amount).toFixed(2) : undefined,
-                  oninput: (typed) => {
-                    this.#amount = typed
-                      ? (Number(typed) * GDD_PER_HOUR).toFixed(2)
-                      : String(GDD_PER_HOUR)
+                  defaultValue: draft.hours,
+                  oninput: (_hours, typed) => {
+                    draft.hours = typed
                   },
                 }),
-                this.#amountField(),
+                this.#amountField(amount),
               ),
         ),
       ),

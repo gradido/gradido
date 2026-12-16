@@ -66,25 +66,9 @@ export class SupportForm implements m.ClassComponent {
             { class: 'btn-gradido', 'data-test': 'support-send' },
             t('support.send'),
           ),
-          aroundSubmit: (place) =>
-            m(
-              '.row.mt-4',
-              m(
-                '.col',
-                m(
-                  'button.btn.btn-secondary',
-                  {
-                    type: 'button',
-                    disabled: this.#sending,
-                    onclick: () => {
-                      this.#fieldKey++
-                    },
-                  },
-                  t('form.cancel'),
-                ),
-              ),
-              m('.col.text-end', place),
-            ),
+          oncancel: () => {
+            this.#fieldKey++
+          },
         },
         m(
           'fieldset#support-creation-group-group.b-form-group.mb-4',

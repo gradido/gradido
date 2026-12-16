@@ -12,8 +12,11 @@ export type FieldAttrs<TSchema extends v.GenericSchema<string, unknown>> = m.Att
   schema: TSchema
   /** what stands in the field at first; the field holds what is typed after */
   defaultValue?: string
-  /** for a page that reckons while the member types */
-  oninput?: (value: v.InferOutput<TSchema> | undefined) => void
+  /**
+   * for a page that reckons while the member types: the value where it fits the schema, and what
+   * is typed -- which may fit later, where the schema changes (a new bound) without a key
+   */
+  oninput?: (value: v.InferOutput<TSchema> | undefined, typed: string) => void
   /** words of more than a line: a `<textarea>` with its `rows` */
   textarea?: boolean
 }
@@ -119,7 +122,7 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
         m(textarea ? 'textarea.form-control' : 'input.form-control', {
           ...input,
           ...this.inputAttrs(schema, id, feedbackId, (now) =>
-            oninput?.(now.success ? now.output : undefined),
+            oninput?.(now.success ? now.output : undefined, this.typed),
           ),
           class: [this.stateClass, input.class].join(' '),
           // the template's height of a field would override `rows`; as bootstrap-vue-next drew it
