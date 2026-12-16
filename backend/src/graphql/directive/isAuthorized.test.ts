@@ -19,8 +19,6 @@ const mockVerifyOrRenew = jest.fn()
 // the role names as well: ROLES reads them (through @enum/RoleNames) to hand out the rights
 jest.mock('database', () => ({
   usersRepro: () => ({ findFullUserByGradidoId: mockFindUser }),
-  // the member the fake hands out is already in the entity's shape
-  fullUserToTypeOrmUser: (user: unknown) => user,
   dbFindLiteSession: mockFindLiteSession,
   dbTouchLiteSession: mockTouchLiteSession,
   RoleNames: {
@@ -56,10 +54,10 @@ const HOUR_MS = 60 * 60 * 1000
 
 const memberWith = (role: string | null) => ({
   id: 1,
-  gradidoID: GRADIDO_ID,
+  gradidoId: GRADIDO_ID,
   creationAllowed: true,
   emailContact: { emailChecked: true },
-  userRole: role ? { role, supportDuty: false } : null,
+  role: role ? { role, supportDuty: false } : null,
 })
 const liteSessionUsed = (msAgo: number) => ({
   success: true,

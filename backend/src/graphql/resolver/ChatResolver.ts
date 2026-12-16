@@ -65,7 +65,7 @@ import {
   ChatVideoServer,
   chatVideoRoomName,
 } from '@/data/ChatVideoServer.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
   deliverChatMessageAcrossBorder,
@@ -451,7 +451,7 @@ export class ChatResolver {
     @Ctx() context: Context,
   ): Promise<ChatMessage> {
     const images = image ? [await acceptedPicture(image, context)] : []
-    const senderUser = getUser(context)
+    const senderUser = getUserLegacy(context)
     const caller = callerOf(context)
     const { communityUuid, gradidoID } = memberRefOf(ref)
     const other = { communityUuid: await resolveCommunityUuid(communityUuid), gradidoId: gradidoID }

@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
   readChatMemberMutedAt,
@@ -122,7 +123,14 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: user(LENA),
+  user: fullUser({
+    id: IDS[LENA.toString()],
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: ALIASES[LENA.toString()],
+    firstName: ALIASES[LENA.toString()],
+    lastName: 'Near',
+  }),
 })
 
 const group = {

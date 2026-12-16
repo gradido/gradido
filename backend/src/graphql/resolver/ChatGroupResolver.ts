@@ -54,7 +54,7 @@ import {
   mayRemoveFromChatGroup,
 } from '@/data/ChatGroup.logic'
 import { isSameCommunity } from '@/data/Community.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
   chatGroupAnnouncementRecipients,
@@ -366,7 +366,7 @@ export class ChatGroupResolver {
       throw new LogError('CHAT_GROUP_NOT_CREATED: TITLE')
     }
     const home = await getHomeCommunityDrizzle()
-    const callerUser = getUser(context)
+    const callerUser = getUserLegacy(context)
     const caller = callerOf(context)
     const members = await checkedNewMembers(
       callerUser,
@@ -420,7 +420,7 @@ export class ChatGroupResolver {
     @Ctx() context: Context,
   ): Promise<ChatMessage> {
     const images = image ? [await acceptedPicture(image, context)] : []
-    const senderUser = getUser(context)
+    const senderUser = getUserLegacy(context)
     const caller = callerOf(context)
     const { group, me } = await groupOfCallerOrFail(Uuid.parse(groupUuid), caller)
     if (announce && !mayAnnounceInChatGroup(me.role)) {
@@ -476,7 +476,7 @@ export class ChatGroupResolver {
     @Args() { groupUuid, members: refs }: ChatGroupMembersArgs,
     @Ctx() context: Context,
   ): Promise<ChatGroup> {
-    const callerUser = getUser(context)
+    const callerUser = getUserLegacy(context)
     const caller = callerOf(context)
     const { group, me } = await groupOfCallerOrFail(Uuid.parse(groupUuid), caller)
     if (!mayManageChatGroup(me.role)) {

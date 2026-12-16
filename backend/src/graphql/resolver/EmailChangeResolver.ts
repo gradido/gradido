@@ -30,8 +30,6 @@ import {
   drizzleDb,
   EventType,
   issuedAt,
-  typeOrmUserToDbLoginUser,
-  typeOrmUserToUserSelect,
   UserContactSelect,
   UserSelect,
 } from 'database'
@@ -205,7 +203,7 @@ export class EmailChangeResolver {
     @Ctx() context: Context,
   ): Promise<PendingEmailChange> {
     const logger = createLogger('requestEmailChange')
-    const user = typeOrmUserToDbLoginUser(getUser(context))
+    const user = getUser(context)
     logger.addContext('user', user.id)
     logger.info('requestEmailChange...')
 
@@ -336,7 +334,7 @@ export class EmailChangeResolver {
   @Mutation(() => PendingEmailChange)
   async resendEmailChange(@Ctx() context: Context): Promise<PendingEmailChange> {
     const logger = createLogger('resendEmailChange')
-    const user = typeOrmUserToUserSelect(getUser(context))
+    const user = getUser(context)
     logger.addContext('user', user.id)
     // "Nothing pending" is returned, not thrown: the release of a run-out row has to be
     // committed, a throw would roll it back.

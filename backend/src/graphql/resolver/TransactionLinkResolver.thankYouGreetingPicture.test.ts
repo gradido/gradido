@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { inspect } from 'node:util'
+import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
   removeLargeThankYouGreetingPicture,
@@ -10,7 +11,6 @@ import {
 import {
   DBDuplicateEntryError,
   DBNotFoundError,
-  User as DbUser,
   dbInsertThankYouGreetingPicture,
   dbSelectThankYouGreetingPictureImage,
   dbSelectThankYouGreetingPicturesByLinkId,
@@ -130,7 +130,12 @@ const requestOf = (id: number): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: { id } as unknown as DbUser,
+  user: fullUser({
+    id,
+    gradidoId: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
+    communityUuid: '11111111-1111-4111-8111-111111111111',
+    alias: `member${id}`,
+  }),
 })
 
 const notFound = (id: number) => ({

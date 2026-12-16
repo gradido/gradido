@@ -80,7 +80,7 @@ import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { CREATION_NOT_ALLOWED } from '@/data/ProjectAccount.logic'
 import { transactionLinkGreetingSchema } from '@/data/ThankYouGreeting.schema'
-import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { calculateBalance } from '@/util/validate'
 import { executeTransaction } from './TransactionResolver'
@@ -182,7 +182,7 @@ export class TransactionLinkResolver {
     @Args() { amount, memo, greeting: greetingInput }: TransactionLinkArgs,
     @Ctx() context: Context,
   ): Promise<TransactionLink> {
-    const userLegacy = getUser(context)
+    const userLegacy = getUserLegacy(context)
     const user = await typeOrmUserToDbUserCommunity(userLegacy)
 
     // A thank-you greeting is this link with a motif, a first line and a name. Checked before
@@ -309,7 +309,7 @@ export class TransactionLinkResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    const userLegacy = getUser(context)
+    const userLegacy = getUserLegacy(context)
     const user = await typeOrmLocalUserToDbUserCommunity(userLegacy)
 
     const transactionLink = await DbTransactionLink.findOne({ where: { id } })
@@ -470,7 +470,7 @@ export class TransactionLinkResolver {
     methodLogger.addContext('code', code.substring(0, 6))
     const clientTimezoneOffset = getClientTimezoneOffset(context)
     // const homeCom = await DbCommunity.findOneOrFail({ where: { foreign: false } })
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     if (code.match(/^CL-/)) {
       // ES-021: a contribution link files a CREATION in the redeemer's name, and a project
       // account does not create. Guarded here, in this branch only, and not by putting
@@ -730,7 +730,7 @@ export class TransactionLinkResolver {
     @Arg('senderCommunityUuid') senderCommunityUuid: string,
     @Arg('code') code: string,
   ): Promise<boolean> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const senderCom = await dbFindAuthenticatedForeignCommunityByIdentifier(
       parseOrThrowFirstIssue(communityIdentifierSchema, senderCommunityUuid),
     )
@@ -899,7 +899,7 @@ export class TransactionLinkResolver {
         withExpired: true,
         withRedeemed: false,
       },
-      getUser(context),
+      getUserLegacy(context),
     )
   }
 
