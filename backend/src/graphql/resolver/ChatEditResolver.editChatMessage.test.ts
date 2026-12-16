@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
   ChatConversationMemberSelect,
@@ -79,7 +80,14 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lenaUser,
+  user: fullUser({
+    id: 1,
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: 'lena',
+    firstName: 'Lena',
+    lastName: 'Near',
+  }),
 })
 
 /** A message Lena wrote to Max. */

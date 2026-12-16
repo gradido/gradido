@@ -44,7 +44,6 @@ import {
   EventType,
   findUserByIdentifier,
   getLastTransaction,
-  typeOrmUserToDbLoginUser,
   typeOrmUserToDbUserCommunity,
   UserLoggingView,
 } from 'database'
@@ -77,7 +76,7 @@ import {
   reactionKeysOf,
   reactionOfBooking,
 } from '@/data/TransactionReaction.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { communityUser } from '@/util/communityUser'
 import { calculateBalance } from '@/util/validate'
@@ -414,7 +413,7 @@ export class TransactionResolver {
     @Ctx() context: Context,
   ): Promise<TransactionList> {
     const now = new Date()
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const logger = createLogger()
     logger.addContext('user', user.id)
     logger.info(`transactionList`)
@@ -912,7 +911,7 @@ export class TransactionResolver {
     const communityIdentifier =
       recipientCommunityIdentifier &&
       parseOrThrowFirstIssue(communityIdentifierSchema, recipientCommunityIdentifier)
-    const senderUser = getUser(context)
+    const senderUser = getUserLegacy(context)
     if (!communityIdentifier || (await isHomeCommunity(communityIdentifier))) {
       // processing sendCoins within sender and recipient are both in home community
       const recipientUser = await findUserByIdentifier(recipientIdentifier, communityIdentifier)
@@ -998,7 +997,7 @@ export class TransactionResolver {
         logger.warn('passOnOf dropped: ACROSS_THE_BORDER', passOnOf)
       }
       await processXComCompleteTransaction(
-        typeOrmUserToDbLoginUser(senderUser),
+        getUser(context),
         communityIdentifier,
         recipientIdentifier,
         amount,
@@ -1023,7 +1022,7 @@ export class TransactionResolver {
     const communityIdentifier =
       recipientCommunityIdentifier &&
       parseOrThrowFirstIssue(communityIdentifierSchema, recipientCommunityIdentifier)
-    const senderUser = getUser(context)
+    const senderUser = getUserLegacy(context)
     if (!communityIdentifier || (await isHomeCommunity(communityIdentifier))) {
       // processing sendEmail within sender and recipient are both in home community
       const recipientUser = await findUserByIdentifier(recipientIdentifier, communityIdentifier)

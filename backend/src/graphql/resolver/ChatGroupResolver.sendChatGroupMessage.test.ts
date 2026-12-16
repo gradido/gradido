@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { fullUser } from '@test/fullUser'
 import { sendChatGroupMessageEmail } from 'core'
 import {
   ChatConversationMemberRole,
@@ -79,7 +80,14 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lena,
+  user: fullUser({
+    id: 1,
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: 'lena',
+    firstName: 'Lena',
+    lastName: 'Near',
+  }),
 })
 
 const group = {

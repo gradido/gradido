@@ -7,7 +7,7 @@ import { RIGHTS } from '@/auth/RIGHTS'
 import { roleOfHolder } from '@/auth/ROLES'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { ModerationWaiting } from '@/graphql/model/ModerationWaiting'
-import { Context } from '@/server/context'
+import { Context, getUser } from '@/server/context'
 import {
   countOpenContributions,
   describeModeratorCreationGroups,
@@ -43,7 +43,7 @@ export class ModerationWaitingResolver {
       // By the member's own role (roleOfHolder), not by the request's: on the device's long-lived
       // sign-in (LITE_RIGHTS) the request's role holds none of the moderation's rights, and the two
       // numbers are to stand at "Admin" all the same -- numbers only, nothing to read or act on.
-      const role = context.user?.userRole
+      const role = getUser(context).role
       const holderRole = roleOfHolder(role)
       const countsCreations = holderRole.hasRight(RIGHTS.ADMIN_LIST_CONTRIBUTIONS)
       const countsSupportTickets = holderRole.hasRight(RIGHTS.MANAGE_SUPPORT_TICKETS)

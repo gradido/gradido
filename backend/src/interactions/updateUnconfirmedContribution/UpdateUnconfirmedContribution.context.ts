@@ -4,7 +4,7 @@ import { Contribution, ContributionMessage } from 'database'
 import { GradidoUnit } from 'shared'
 import { EntityManager, FindOneOptions, FindOptionsRelations } from 'typeorm'
 import { ContributionMessageArgs } from '@/graphql/arg/ContributionMessageArgs'
-import { Context } from '@/server/context'
+import { Context, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 import { AbstractUnconfirmedContributionRole } from './AbstractUnconfirmedContribution.role'
@@ -42,9 +42,10 @@ export class UpdateUnconfirmedContributionContext {
     contributionChanged: boolean
   }> {
     let createdByUserChangedByModerator = false
-    if (!this.context.role || !this.context.user) {
-      throw new LogError("context didn't contain role or user")
+    if (!this.context.role) {
+      throw new LogError("context didn't contain role")
     }
+    const user = getUserLegacy(this.context)
     const options: FindOneOptions<Contribution> = { where: { id: this.id }, relations }
     let contributionToUpdate: Contribution | null
     if (transactionEntityManager) {
@@ -68,14 +69,14 @@ export class UpdateUnconfirmedContributionContext {
       unconfirmedContributionRole = new UnconfirmedContributionAdminRole(
         contributionToUpdate,
         this.input,
-        this.context.user,
+        user,
       )
 
       if (unconfirmedContributionRole.isCreatedFromUser()) {
         createdByUserChangedByModerator = true
       }
     } else if (this.input instanceof ContributionMessageArgs) {
-      if (contributionToUpdate.userId !== this.context.user.id) {
+      if (contributionToUpdate.userId !== user.id) {
         unconfirmedContributionRole = new UnconfirmedContributionAdminAddMessageRole(
           contributionToUpdate,
           this.input,
@@ -93,7 +94,7 @@ export class UpdateUnconfirmedContributionContext {
 
     const contributionMessageBuilder = unconfirmedContributionRole.createContributionMessage()
     if (contributionMessageBuilder) {
-      contributionMessageBuilder.setUser(this.context.user)
+      contributionMessageBuilder.setUser(user)
     }
     // run steps
     // all possible cases not to be true are thrown in the next function
