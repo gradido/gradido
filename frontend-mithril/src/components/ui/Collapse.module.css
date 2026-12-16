@@ -18,10 +18,11 @@
   transition-delay: 0s;
 }
 
-/* what the row cuts off while it slides */
+/* what the row cuts off while it slides: only below, so that a Bootstrap row in it keeps its
+   negative margins at the sides (`clip`, unlike `hidden`, leaves the other axis visible) */
 .clip {
   min-height: 0;
-  overflow: hidden;
+  overflow: visible clip;
 }
 
 @media (prefers-reduced-motion: reduce) {

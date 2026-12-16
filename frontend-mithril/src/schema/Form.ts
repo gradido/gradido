@@ -21,7 +21,7 @@ import {
   supportTicketTextSchemaWithMessages,
 } from 'shared/browser'
 import * as v from 'valibot'
-import { locale, t } from '@/i18n'
+import { d, locale, t } from '@/i18n'
 
 // The rules of the wallet's form fields, for the schema of a form (`components/ui/form/Form.ts`). A
 // rule's sentence is a function: it is said in the language shown when the value is checked. The
@@ -71,6 +71,32 @@ const textMessages = (min: number, max: number) => ({
 /** What a transaction is for: shared's `memoSchemaWithMessages`. */
 export function memoSchema() {
   return memoSchemaWithMessages(textMessages(MEMO_MIN_CHARS, MEMO_MAX_CHARS))
+}
+
+/** What a contribution is for: a memo, its sentences saying "description of the activity". */
+export function contributionMemoSchema() {
+  return memoSchemaWithMessages({
+    required: t('form.validation.contributionMemo.required'),
+    tooShort: t('form.validation.contributionMemo.min', { min: MEMO_MIN_CHARS }),
+    tooLong: t('form.validation.contributionMemo.max', { max: MEMO_MAX_CHARS }),
+  })
+}
+
+/** The day of a contribution as a date input holds it (`2026-11-20`), from `min` to `max`. */
+export function contributionDateSchema(min: string, max: string) {
+  return v.pipe(
+    v.string(),
+    v.nonEmpty(() => t('form.validation.contributionDate.required')),
+    // ISO days compare as text
+    v.check(
+      (day) => day >= min,
+      () => t('form.validation.contributionDate.min', { min: d(new Date(min), 'short') }),
+    ),
+    v.check(
+      (day) => day <= max,
+      () => t('form.validation.contributionDate.max', { max: d(new Date(max), 'short') }),
+    ),
+  )
 }
 
 /** A message to a contribution or in a conversation: shared's `messageSchemaWithMessages`. */

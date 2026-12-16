@@ -1,4 +1,5 @@
 import m from 'mithril'
+import { BASE_PATH } from '@/browser/basePath'
 
 /**
  * An icon: the SVG text of an `~icons/<set>/<name>` import, with attributes of its own
@@ -15,3 +16,7 @@ export function icon(svg: string, attributes: Record<string, string> = {}) {
   // a function: in a text, `replace` would read a `$` of a value as a pattern
   return m.trust(svg.replace('<svg ', () => `<svg ${written.join('')}`))
 }
+
+/** The pencil of the first tab of "Schöpfen" and of the support, the one to write in. */
+export const writeIcon = () =>
+  m('img.svg-icon', { src: `${BASE_PATH}/img/svg/write.svg`, height: 20, alt: '' })

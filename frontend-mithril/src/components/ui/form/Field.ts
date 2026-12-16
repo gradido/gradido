@@ -2,7 +2,7 @@ import m from 'mithril'
 import * as v from 'valibot'
 import { FormField } from './Form'
 
-type Attrs<TSchema extends v.GenericSchema<string, unknown>> = m.Attributes & {
+export type FieldAttrs<TSchema extends v.GenericSchema<string, unknown>> = m.Attributes & {
   label: string
   /** the key of the value in what the form sends */
   name: string
@@ -14,6 +14,8 @@ type Attrs<TSchema extends v.GenericSchema<string, unknown>> = m.Attributes & {
   defaultValue?: string
   /** for a page that reckons while the member types */
   oninput?: (value: v.InferOutput<TSchema> | undefined) => void
+  /** words of more than a line: a `<textarea>` with its `rows` */
+  textarea?: boolean
 }
 
 /**
@@ -95,15 +97,15 @@ export abstract class TypedField<
  */
 export class Field<TSchema extends v.GenericSchema<string, unknown>>
   extends TypedField<TSchema>
-  implements m.ClassComponent<Attrs<TSchema>>
+  implements m.ClassComponent<FieldAttrs<TSchema>>
 {
-  oninit({ attrs: { defaultValue } }: m.Vnode<Attrs<TSchema>>) {
+  oninit({ attrs: { defaultValue } }: m.Vnode<FieldAttrs<TSchema>>) {
     this.typed = defaultValue ?? ''
   }
 
   view({
-    attrs: { label, schema, oninput, 'data-test': dataTest, ...input },
-  }: m.Vnode<Attrs<TSchema>>) {
+    attrs: { label, schema, oninput, textarea, 'data-test': dataTest, ...input },
+  }: m.Vnode<FieldAttrs<TSchema>>) {
     const parsed = this.check(schema)
     const state = this.state
     const id = input.id ?? `${input.name}-input-field`
@@ -114,12 +116,14 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
         '.b-form-group',
         { role: 'group', 'data-test': dataTest },
         m('label.form-label.d-block', { for: id }, label),
-        m('input.form-control', {
+        m(textarea ? 'textarea.form-control' : 'input.form-control', {
           ...input,
           ...this.inputAttrs(schema, id, feedbackId, (now) =>
             oninput?.(now.success ? now.output : undefined),
           ),
           class: [this.stateClass, input.class].join(' '),
+          // the template's height of a field would override `rows`; as bootstrap-vue-next drew it
+          style: textarea ? { height: 'auto', resize: 'none' } : undefined,
         }),
         m(
           '.invalid-feedback',

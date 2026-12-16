@@ -121,7 +121,30 @@
     } catch (e) {}
   })()
 </script>
+<!--
+  A browser older than the build's target (vite.config.ts, build.target) gets this note instead of
+  an empty page. The second script holds what the build needs and is a classic one on purpose: where
+  its syntax or `.at()` fails, it stops before `ok` is set. The wallet stays hidden there, as one
+  that parses but lacks `.at()` would start and then break.
+-->
+<script>window.gradidoBrowserOk = false</script>
+<script>
+  ;(function () {
+    class Probe { #probe() { return [1].at(-1) } check() { return this.#probe() } }
+    window.gradidoBrowserOk = new Probe().check() === 1
+  })()
+</script>
+<div id="browser-too-old" style="display: none; max-width: 32rem; margin: 3rem auto; padding: 1.5rem; font-family: sans-serif; line-height: 1.5">
+  <h1 style="font-size: 1.5rem">Your browser is too old for the Gradido wallet</h1>
+  <p>Please update your browser, or open the wallet in a current Chrome, Edge, Firefox or Safari.</p>
+</div>
 <div id="app"></div>
+<script>
+  if (!window.gradidoBrowserOk) {
+    document.getElementById('browser-too-old').style.display = 'block'
+    document.getElementById('app').style.display = 'none'
+  }
+</script>
 <script type="module" src="/src/main.ts"></script>
 <!-- built files will be auto injected -->
 </body>

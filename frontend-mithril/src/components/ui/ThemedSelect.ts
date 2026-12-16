@@ -2,7 +2,7 @@ import './ThemedSelect.css'
 import m from 'mithril'
 import { Dropdown } from './Dropdown'
 
-type Attrs<TValue> = {
+export type ThemedSelectAttrs<TValue> = {
   value: TValue
   options: { value: TValue; text: string; disabled?: boolean }[]
   onchange: (value: TValue) => void
@@ -10,6 +10,10 @@ type Attrs<TValue> = {
   placeholder?: string
   disabled?: boolean
   'data-test'?: string
+  /** classes of the dropdown itself */
+  class?: string
+  /** what is chosen here, where nothing beside the select says so */
+  label?: string
 }
 
 /**
@@ -21,13 +25,14 @@ type Attrs<TValue> = {
  * Drawn as `m(ThemedSelect<Language>, …)`: through `m()` TypeScript loses the type
  * argument, and `onchange` would be handed `unknown`.
  */
-export class ThemedSelect<TValue> implements m.ClassComponent<Attrs<TValue>> {
-  view({ attrs }: m.Vnode<Attrs<TValue>>) {
+export class ThemedSelect<TValue> implements m.ClassComponent<ThemedSelectAttrs<TValue>> {
+  view({ attrs }: m.Vnode<ThemedSelectAttrs<TValue>>) {
     const chosen = attrs.options.find((option) => option.value === attrs.value)
     return m(
       Dropdown,
       {
-        class: `themed-select ${chosen ? '' : 'themed-select-placeholder'}`,
+        class: `themed-select ${chosen ? '' : 'themed-select-placeholder'} ${attrs.class ?? ''}`,
+        label: attrs.label,
         buttonContent: chosen?.text ?? attrs.placeholder,
         buttonClass: 'btn btn-md btn-outline-secondary dropdown-toggle themed-select-toggle',
         menuClass: 'dropdown-menu themed-select-menu',

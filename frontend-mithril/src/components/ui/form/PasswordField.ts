@@ -9,7 +9,7 @@ import eyeSlash from '~icons/bi/eye-slash'
 import { TypedField } from './Field'
 import classes from './PasswordField.module.css'
 
-type Attrs<TSchema extends v.GenericSchema<string, unknown>> = m.Attributes & {
+export type PasswordFieldAttrs<TSchema extends v.GenericSchema<string, unknown>> = m.Attributes & {
   /** label and placeholder */
   label: string
   /** the key of the value in what the form sends */
@@ -27,11 +27,11 @@ type Attrs<TSchema extends v.GenericSchema<string, unknown>> = m.Attributes & {
  */
 export class PasswordField<TSchema extends v.GenericSchema<string, unknown>>
   extends TypedField<TSchema>
-  implements m.ClassComponent<Attrs<TSchema>>
+  implements m.ClassComponent<PasswordFieldAttrs<TSchema>>
 {
   #shown = false
 
-  view({ attrs: { label, schema, oninput, ...input } }: m.Vnode<Attrs<TSchema>>) {
+  view({ attrs: { label, schema, oninput, ...input } }: m.Vnode<PasswordFieldAttrs<TSchema>>) {
     const parsed = this.check(schema)
     const state = this.state
     const id = `${input.name}-input-field`
