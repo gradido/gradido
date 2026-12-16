@@ -54,7 +54,7 @@ import {
   moderatorWriter,
 } from '@/interactions/writeSupportTicketMessage/Moderator.role'
 import { writeSupportTicketMessage } from '@/interactions/writeSupportTicketMessage/WriteSupportTicketMessage.context'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { countSupportTicketRead, countSupportTicketWrite } from './util/countSupportTicket'
 import { GROUPED_FILTER, HANDLED_FILTER, UNTAGGED_FILTER } from './util/findContributions'
@@ -165,14 +165,14 @@ export class SupportTicketModerationResolver {
     if (!page.success) {
       throw new LogError(SUPPORT_TICKET_INVALID)
     }
-    const scope = describeModeratorCreationGroups(context.user?.userRole)
+    const scope = describeModeratorCreationGroups(getUser(context).role)
     return fromDatabase(SUPPORT_TICKET_NOT_READ, async () => {
       const { count, tickets } = await dbSelectSupportTicketsInScope(
         page.output.statuses,
         scope,
         {
           words: searchWords(page.output.query),
-          group: groupFilterOf(page.output.creationGroup, context.user?.userRole),
+          group: groupFilterOf(page.output.creationGroup, getUser(context).role),
           hideResubmissionsAfter: page.output.hideResubmission ? new Date() : null,
           onlyResubmissionsAfter: page.output.onlyResubmission ? new Date() : null,
         },
@@ -240,7 +240,7 @@ export class SupportTicketModerationResolver {
     const owner = await fromDatabase(SUPPORT_TICKET_NOT_READ, () =>
       dbSelectSupportTicketOwnerInScope(
         supportTicketId,
-        describeModeratorCreationGroups(context.user?.userRole),
+        describeModeratorCreationGroups(getUser(context).role),
       ),
     )
     if (owner === null || owner === moderator.id) {
@@ -267,7 +267,7 @@ export class SupportTicketModerationResolver {
   @Query(() => AdminOpenSupportTickets)
   async adminCountOpenSupportTickets(@Ctx() context: Context): Promise<AdminOpenSupportTickets> {
     countSupportTicketRead(context)
-    const role = context.user?.userRole
+    const role = getUser(context).role
     const handled = handledSupportGroupsOfRole(role)
     return fromDatabase(SUPPORT_TICKET_NOT_READ, async () => ({
       ...(await dbCountOpenSupportTicketsInScope(
@@ -302,7 +302,7 @@ export class SupportTicketModerationResolver {
     @Ctx() context: Context,
   ): Promise<AdminSupportTicketMessage> {
     countSupportTicketWrite(context)
-    const moderator = getUser(context)
+    const moderator = getUserLegacy(context)
     const words = v.safeParse(supportTicketMessageSchema, message)
     const resubmission = v.safeParse(supportTicketResubmissionSchema, resubmissionAt)
     const kind =
@@ -310,7 +310,7 @@ export class SupportTicketModerationResolver {
     if (!words.success || !resubmission.success || !kind) {
       throw new LogError(SUPPORT_TICKET_INVALID)
     }
-    const scope = describeModeratorCreationGroups(context.user?.userRole)
+    const scope = describeModeratorCreationGroups(getUser(context).role)
     // The member who owns the request, whose row the transaction holds first: an owner never
     // changes. The write checks the scope again, in its own condition.
     const ownerId = await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
@@ -384,7 +384,7 @@ export class SupportTicketModerationResolver {
         {
           id: supportTicketId,
           statusIn: MODERATOR_CLOSES_FROM,
-          scope: describeModeratorCreationGroups(context.user?.userRole),
+          scope: describeModeratorCreationGroups(getUser(context).role),
           moderatorId: moderator.id,
         },
         {
@@ -419,7 +419,7 @@ export class SupportTicketModerationResolver {
         {
           id: supportTicketId,
           statusIn: MODERATOR_CLOSES_FROM,
-          scope: describeModeratorCreationGroups(context.user?.userRole),
+          scope: describeModeratorCreationGroups(getUser(context).role),
           moderatorId: moderator.id,
         },
         {
@@ -508,7 +508,7 @@ export class SupportTicketModerationResolver {
   ): Promise<boolean> {
     countSupportTicketWrite(context)
     const moderator = getUser(context)
-    const scope = describeModeratorCreationGroups(context.user?.userRole)
+    const scope = describeModeratorCreationGroups(getUser(context).role)
     // the request as it stands now, and the group it goes to: an owner never changes, and the
     // write holds on to the group read here
     const [ticket, target] = await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>

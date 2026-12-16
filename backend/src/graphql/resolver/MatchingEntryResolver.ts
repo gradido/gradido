@@ -20,7 +20,7 @@ import { MatchingEntryInput } from '@/graphql/input/MatchingEntryInput'
 import { EventMatchingEntryAccepted } from '@/graphql/model/EventMatchingEntryAccepted'
 import { MatchingEntry } from '@/graphql/model/MatchingEntry'
 import { eventMatchingEntrySchema } from '@/interactions/registerUser'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { createMatchingEntryFor, readBackMatchingEntry } from './util/createMatchingEntryFor'
 import { EVENT_ENTRY_KIND } from './util/makeEventMatchingEntry'
@@ -62,7 +62,7 @@ export class MatchingEntryResolver {
     @Arg('input', () => MatchingEntryInput) input: MatchingEntryInput,
     @Ctx() context: Context,
   ): Promise<MatchingEntry> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     // Stored, read back, handed to the GMS and to the keying run: the steps of a new entry,
     // shared with the one an event link noted (util/createMatchingEntryFor).
     const entry = await createMatchingEntryFor(user, {
@@ -101,7 +101,7 @@ export class MatchingEntryResolver {
     @Arg('input', () => EventMatchingEntryInput) input: EventMatchingEntryInput,
     @Ctx() context: Context,
   ): Promise<EventMatchingEntryAccepted> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const offered = parseOrThrowFirstIssue(eventMatchingEntrySchema, input)
     return inMemberLine(user.id, async () => {
       const own = await dbSelectMatchingEntriesByUserId(user.id)
@@ -155,7 +155,7 @@ export class MatchingEntryResolver {
     @Arg('input', () => MatchingEntryInput) input: MatchingEntryInput,
     @Ctx() context: Context,
   ): Promise<MatchingEntry> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const stored = await findOwnEntry(uuid, user.id)
     // The stored row goes in, not just the uuid: an edit to the sentence, the channel
     // or the details makes the keying describe something the member no longer wrote,
@@ -183,7 +183,7 @@ export class MatchingEntryResolver {
     @Arg('active', () => Boolean) active: boolean,
     @Ctx() context: Context,
   ): Promise<MatchingEntry> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const stored = await findOwnEntry(uuid, user.id)
     const changed = await dbSetMatchingEntryActive(stored.uuid, active)
     if (!changed.success) {

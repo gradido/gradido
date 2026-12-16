@@ -45,7 +45,7 @@ import {
 } from '@/data/SupportTicket.schema'
 import { memberWriter } from '@/interactions/writeSupportTicketMessage/Member.role'
 import { writeSupportTicketMessage } from '@/interactions/writeSupportTicketMessage/WriteSupportTicketMessage.context'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { countSupportTicketRead, countSupportTicketWrite } from './util/countSupportTicket'
 import { fromDatabase } from './util/fromDatabase'
@@ -256,7 +256,7 @@ export class SupportTicketResolver {
     @Arg('message', () => String) message: string,
     @Ctx() context: Context,
   ): Promise<SupportTicketMessage> {
-    const member = getUser(context)
+    const member = getUserLegacy(context)
     countSupportTicketWrite(context)
     const words = v.safeParse(supportTicketMessageSchema, message)
     if (!words.success) {

@@ -23,7 +23,7 @@ import {
   isCreationRightRequestTooSoon,
   ProjectAccountRefused,
 } from '@/data/ProjectAccount.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 const db = AppDatabase.getInstance()
@@ -51,7 +51,7 @@ export class ProjectAccountResolver {
   @Mutation(() => Boolean)
   async declareProjectAccount(@Ctx() context: Context): Promise<boolean> {
     const logger = createLogger('declareProjectAccount')
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const result = await declareProjectAccount(user)
     if (!result.success) {
       throw new LogError(result.error.message)
@@ -69,7 +69,7 @@ export class ProjectAccountResolver {
   @Mutation(() => Boolean)
   async requestCreationRight(@Ctx() context: Context): Promise<boolean> {
     const logger = createLogger('requestCreationRight')
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const result = await requestCreationRight(user)
     if (!result.success) {
       throw new LogError(result.error.message)

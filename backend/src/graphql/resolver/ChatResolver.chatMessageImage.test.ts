@@ -1,12 +1,12 @@
 // AI-GENERATED — not an architecture reference
 
+import { fullUser } from '@test/fullUser'
 import {
   ChatConversationMemberSelect,
   ChatConversationSelect,
   ChatMessageImageInfo,
   ChatMessageSelect,
   DBNotFoundError,
-  User as DbUser,
   dbFindDirectChatConversation,
   dbSelectChatConversationMembers,
   dbSelectChatMessageImageForMember,
@@ -61,7 +61,7 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: { communityUuid: HOME, gradidoID: LENA } as unknown as DbUser,
+  user: fullUser({ id: 1, gradidoId: LENA, communityUuid: HOME, alias: 'lena' }),
 })
 
 const uuidOf = (id: number) => Uuid.parse(`10000000-0000-4000-8000-${String(id).padStart(12, '0')}`)
