@@ -9,7 +9,7 @@ import {
   dbSelectTransactionReactions,
   dbUpsertTransactionReaction,
 } from 'database'
-import { CHAT_REACTION_EMOJI_ROWS, GradidoUnit } from 'shared'
+import { CHAT_REACTION_EMOJI_ROWS, GradidoUnit, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { TRANSACTION_REACTIONS_MAX_PER_REQUEST } from '@/data/TransactionReaction.logic'
 import { Context, newRequestBudget } from '@/server/context'
@@ -44,6 +44,7 @@ jest.mock('./util/transactionReactionMail', () => ({
 }))
 
 const LENA_ID = 17
+const LENA = Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
 const PAUL_ID = 23
 const RECEIVED = 501
 const THUMB = '👍'
@@ -66,7 +67,7 @@ const lenasRequest = (): Context => ({
   requestBudget: newRequestBudget(),
   user: fullUser({
     id: LENA_ID,
-    gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    gradidoId: LENA,
     communityUuid: '11111111-1111-4111-8111-111111111111',
     alias: 'lena',
   }),
@@ -226,7 +227,7 @@ describe('setTransactionReaction, what it tells the mail about a first reaction'
     expect(notify.mock.calls).toEqual([
       [
         {
-          recipientUser: expect.objectContaining({ id: LENA_ID, alias: 'lena' }),
+          recipientUser: expect.objectContaining({ id: LENA_ID, gradidoID: LENA, alias: 'lena' }),
           received: transferFromPaul(RECEIVED),
           emoji: HEART,
           hadReaction: false,
@@ -246,7 +247,7 @@ describe('setTransactionReaction, what it tells the mail about a first reaction'
     expect(notify.mock.calls).toEqual([
       [
         {
-          recipientUser: expect.objectContaining({ id: LENA_ID, alias: 'lena' }),
+          recipientUser: expect.objectContaining({ id: LENA_ID, gradidoID: LENA, alias: 'lena' }),
           received: transferFromPaul(RECEIVED),
           emoji: HEART,
           hadReaction: true,
