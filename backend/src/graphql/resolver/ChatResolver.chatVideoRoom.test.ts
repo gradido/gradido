@@ -1,12 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
+import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
-import {
-  ChatVideoServerSelect,
-  DbFullUser,
-  dbInsertEvent,
-  dbSelectChatVideoServers,
-  EventType,
-} from 'database'
+import { ChatVideoServerSelect, dbInsertEvent, dbSelectChatVideoServers, EventType } from 'database'
 import { chatVideoServerPool } from '@/apis/jitsi/chatVideoServerPool'
 import { probeJitsiServer } from '@/apis/jitsi/jitsiProbe'
 import { JitsiProbeError } from '@/apis/jitsi/jitsiProbe.logic'
@@ -63,7 +59,12 @@ const aRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: { id: MEMBER_ID, emailContact: {} } as unknown as DbFullUser,
+  user: fullUser({
+    id: MEMBER_ID,
+    gradidoId: '00000000-0000-4000-8000-000000000007',
+    communityUuid: '11111111-1111-4111-8111-111111111111',
+    alias: 'member',
+  }),
 })
 
 const ask = (request: Context = aRequest(), serverId?: number | null) =>

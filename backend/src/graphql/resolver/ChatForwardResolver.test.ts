@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
   readChatMemberMutedAt,
@@ -12,7 +13,6 @@ import {
   ChatConversationMemberSelect,
   ChatConversationSelect,
   ChatMessageSelect,
-  DbFullUser,
   User as DbUser,
   dbFindChatGroupByUuid,
   dbFindDirectChatConversation,
@@ -123,7 +123,14 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: { ...user(LENA), gradidoId: LENA } as unknown as DbFullUser,
+  user: fullUser({
+    id: IDS[LENA.toString()],
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: ALIASES[LENA.toString()],
+    firstName: ALIASES[LENA.toString()],
+    lastName: 'Near',
+  }),
 })
 
 const group = {

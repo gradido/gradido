@@ -1,9 +1,8 @@
 // AI-GENERATED — not an architecture reference
 
+import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
-  DbFullUser,
-  User as DbUser,
   dbDeleteTransactionReaction,
   dbMarkReceivedTransferSeen,
   dbSelectReceivedTransferOfUser,
@@ -51,7 +50,6 @@ const THUMB = '👍'
 // With the selector for its coloured drawing, as the list has it.
 const HEART = '❤️'
 
-const lenaUser = { id: LENA_ID, alias: 'lena', language: 'de', foreign: false } as unknown as DbUser
 /** Lena's RECEIVE row of a transfer from Paul, a member here, as the one read answers it. */
 const transferFromPaul = (id: number) => ({
   id,
@@ -66,7 +64,12 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: { ...lenaUser, emailContact: {} } as unknown as DbFullUser,
+  user: fullUser({
+    id: LENA_ID,
+    gradidoId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    communityUuid: '11111111-1111-4111-8111-111111111111',
+    alias: 'lena',
+  }),
 })
 
 const received = dbSelectReceivedTransferOfUser as jest.Mock

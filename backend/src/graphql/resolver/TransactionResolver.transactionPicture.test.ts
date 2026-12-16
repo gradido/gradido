@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { inspect } from 'node:util'
+import { fullUser } from '@test/fullUser'
 import { TEST_PICTURE_BASE64, TEST_PICTURE_SIZE } from '@test/helpers'
 import { getLogger } from 'config-schema/test/testSetup'
 import { processXComCompleteTransaction, transferTransaction } from 'core'
@@ -8,7 +9,6 @@ import {
   countOpenPendingTransactions,
   DBInsertFailed,
   DBNotFoundError,
-  DbFullUser,
   User as DbUser,
   dbDeleteTransactionPictureWithoutBooking,
   dbInsertEvent,
@@ -119,7 +119,7 @@ const member = (id: number, alias: string): DbUser =>
   ({
     id,
     alias,
-    gradidoID: `00000000-0000-4000-8000-00000000${id}`,
+    gradidoID: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
     communityUuid: HOME,
     firstName: alias,
     lastName: 'Test',
@@ -136,7 +136,16 @@ const requestOf = (user: DbUser | undefined = emma): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: user && ({ ...user, gradidoId: user.gradidoID } as unknown as DbFullUser),
+  user:
+    user &&
+    fullUser({
+      id: user.id,
+      gradidoId: user.gradidoID,
+      communityUuid: user.communityUuid,
+      alias: user.alias,
+      firstName: user.firstName,
+      lastName: user.lastName,
+    }),
 })
 
 // A JPEG with something recognisable inside: what a log or an answer says is searched for it.
