@@ -39,6 +39,7 @@ import {
 import { randomBytes } from 'crypto'
 import {
   AppDatabase,
+  contributionsRepro,
   Contribution as DbContribution,
   ContributionLink as DbContributionLink,
   DltTransaction as DbDltTransaction,
@@ -85,7 +86,7 @@ import { LogError } from '@/server/LogError'
 import { calculateBalance } from '@/util/validate'
 import { executeTransaction } from './TransactionResolver'
 import { getAuthenticatedCommunities } from './util/communities'
-import { getUserCreation, validateContribution } from './util/creations'
+import { validateContribution } from './util/creations'
 import { transactionLinkListDecayed } from './util/transactionLinkListDecayed'
 
 const createLogger = (method: string) =>
@@ -556,7 +557,10 @@ export class TransactionLinkResolver {
             }
           }
           const moderatorPromise = findModeratorCreatingContributionLink(contributionLink)
-          const creations = await getUserCreation(user.id, clientTimezoneOffset)
+          const creations = await contributionsRepro().openCreationSums(
+            user.id,
+            clientTimezoneOffset,
+          )
           methodLogger.info('open creations', creations)
           validateContribution(creations, contributionLink.amount, now, clientTimezoneOffset)
           const contribution = new DbContribution()

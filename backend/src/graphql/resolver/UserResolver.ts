@@ -33,6 +33,7 @@ import {
   ASSIGNABLE_ROLE_NAMES,
   aliasOriginIsSettled,
   CommunitiesSelect,
+  contributionsRepro,
   DBNotFoundError,
   DbLoginUser,
   User as DbUserLegacy,
@@ -149,7 +150,6 @@ import { acceptAvatarRenditions } from './util/acceptAvatarRenditions'
 import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlayground'
 import { resolveCommunityUuid } from './util/communities'
 import { compareGmsRelevantUserSettings } from './util/compareGmsRelevantUserSettings'
-import { getFullUserCreation, getUserCreations } from './util/creations'
 import { mayKnowFindable } from './util/findableOnMap'
 import { getKlicktippState } from './util/getKlicktippState'
 import { Location2Point, Point2Location } from './util/Location2Point'
@@ -1506,7 +1506,7 @@ export class UserResolver {
       }
     }
 
-    const creations = await getUserCreations(
+    const creations = await contributionsRepro().openCreationSumPerUser(
       users.map((u) => u.id),
       clientTimezoneOffset,
     )
@@ -1522,10 +1522,10 @@ export class UserResolver {
           emailConfirmationSend = user.emailContact?.createdAt.toISOString()
         }
       }
-      const userCreations = creations.find((c) => c.id === user.id)
       return new UserAdmin(
         user,
-        userCreations ? userCreations.creations : getFullUserCreation(),
+        // every id asked for is in the answer
+        creations.get(user.id)!,
         emailConfirmationSend,
         readsSupportDuty,
       )

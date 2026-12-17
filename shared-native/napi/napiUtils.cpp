@@ -72,6 +72,27 @@ bool readBytes(Napi::Env env, Napi::Value value, const char* where, const char* 
     return true;
 }
 
+bool readPositiveUint32(Napi::Env env, Napi::Value value, const char* where, const char* name, uint32_t& out)
+{
+    const double number = value.IsNumber() ? value.As<Napi::Number>().DoubleValue() : 0;
+    if (!(number >= 1 && number <= UINT32_MAX) || number != static_cast<uint32_t>(number)) {
+        throwTypeError(env, where, std::string("Expected ") + name + " to be a positive integer");
+        return false;
+    }
+    out = static_cast<uint32_t>(number);
+    return true;
+}
+
+bool readMillis(Napi::Env env, Napi::Value value, const char* where, const char* name, int64_t& out)
+{
+    if (!value.IsNumber()) {
+        throwTypeError(env, where, std::string("Expected ") + name + " to be a number");
+        return false;
+    }
+    out = value.As<Napi::Number>().Int64Value();
+    return true;
+}
+
 Napi::Object successResult(Napi::Env env, Napi::Value value)
 {
     Napi::Object result = successResult(env);

@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { and, asc, desc, eq, inArray, isNotNull, or } from 'drizzle-orm'
+import { asc, eq, inArray } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { Result } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
@@ -7,8 +7,6 @@ import { DBDuplicateEntryError, DBInsertFailed, isDuplicateEntry } from '../erro
 import {
   CreationGroupInsert,
   CreationGroupSelect,
-  contributionCreationGroupsTable,
-  contributionsTable,
   creationGroupsTable,
   userCreationGroupsTable,
 } from '../schemas/drizzle.schema'
@@ -163,42 +161,4 @@ export async function dbReplaceUserCreationGroups(
       )
     }
   })
-}
-
-/**
- * The member's newest contribution that made a statement about its group: linked to one, or
- * stamped creation_groups_set_at for "no group". Null where none did; `group: null` where the
- * newest statement is "no group". Deleted contributions count. One row, found over
- * idx_contributions_user_created; a contribution in several groups answers the first by tag.
- */
-export async function dbSelectNewestCreationGroupId(
-  userId: number,
-): Promise<{ group: CreationGroupSelect | null } | null> {
-  const [row] = await drizzleDb()
-    .select({ group: creationGroupsTable })
-    .from(contributionsTable)
-    .leftJoin(
-      contributionCreationGroupsTable,
-      eq(contributionCreationGroupsTable.contributionId, contributionsTable.id),
-    )
-    .leftJoin(
-      creationGroupsTable,
-      eq(creationGroupsTable.id, contributionCreationGroupsTable.creationGroupId),
-    )
-    .where(
-      and(
-        eq(contributionsTable.userId, userId),
-        or(
-          isNotNull(contributionsTable.creationGroupsSetAt),
-          isNotNull(contributionCreationGroupsTable.id),
-        ),
-      ),
-    )
-    .orderBy(
-      desc(contributionsTable.createdAt),
-      desc(contributionsTable.id),
-      asc(creationGroupsTable.tag),
-    )
-    .limit(1)
-  return row ?? null
 }

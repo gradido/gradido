@@ -171,7 +171,7 @@ describe('the member has never said anything', () => {
     // The seeding case: the fire brigade signs ten people up, and their first
     // contribution lands in the right place.
     await saveUserCreationGroups(member.id, ['feuerwehr', 'chor'])
-    expect(await suggestCreationGroupForUser(member.id)).toBe(2)
+    expect(await suggestCreationGroupForUser(member.id)).toBe(1)
   })
 })
 

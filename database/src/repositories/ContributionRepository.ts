@@ -1,41 +1,69 @@
-import { and, desc, gte, inArray, isNotNull, isNull, sql } from 'drizzle-orm'
-import { GradidoUnit, getCreationMonths, MAX_CREATION_AMOUNT } from 'shared'
+import { and, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
+import { GradidoUnit, getCreationDates, MAX_CREATION_AMOUNT } from 'shared'
+import { NativeContributionQueries } from 'shared-native'
 import { contributionsTable, prepared } from '..'
 
+/**
+ * What the services read about contributions, at `AppDatabase.getInstance().contributions`. With
+ * EXPERIMENTAL_NATIVE_DB on, AppDatabase hands out a NativeContributionRepository instead.
+ */
 export class ContributionRepository {
+  /**
+   * What the member can still create in each of the client's three open months, oldest first.
+   * Denied and deleted contributions do not count, pending ones only with `includePending`.
+   */
+  async openCreationSums(
+    userId: number,
+    timezoneOffset: number,
+    includePending = true,
+  ): Promise<GradidoUnit[]> {
+    const sums = await this.openCreationSumPerUser([userId], timezoneOffset, includePending)
+    return sums.get(userId)!
+  }
+
+  /** openCreationSums for several members at once. Every id asked for is in the answer. */
   async openCreationSumPerUser(
     ids: number[],
     timezoneOffset: number,
     includePending = true,
   ): Promise<Map<number, GradidoUnit[]>> {
+    const result = new Map<number, GradidoUnit[]>()
+    if (ids.length === 0) {
+      return result
+    }
+    const [start] = getCreationDates(timezoneOffset)
     const rows = await prepared((tx) => {
       const ids = sql.placeholder('ids')
+      // the first day of the client's oldest open month
+      const start = sql.param(sql.placeholder('start'), contributionsTable.contributionDate)
       const includePending = sql.placeholder('includePending')
       return tx
         .select({
-          month: sql<number>`month(${contributionsTable.contributionDate})`,
+          // 0 for the oldest of the three months, 2 for the client's current one
+          monthIndex:
+            sql`period_diff(extract(year_month from ${contributionsTable.contributionDate}), extract(year_month from ${start}))`
+              .mapWith(Number)
+              .as('monthIndex'),
           userId: contributionsTable.userId,
-          sum: sql<GradidoUnit>`sum(${contributionsTable.amount})`,
+          sum: sql`sum(${contributionsTable.amount})`.mapWith(contributionsTable.amount),
         })
         .from(contributionsTable)
         .where(
           and(
-            inArray(contributionsTable.userId, ids),
-            gte(
-              contributionsTable.contributionDate,
-              sql`last_day(curdate() - interval 3 month) + interval 1 day`,
-            ),
+            // a placeholder for the whole list: drizzle writes `in ?` for it, and mysql2 fills in `1, 2, 3`,
+            // both without parentheses
+            inArray(contributionsTable.userId, sql`(${ids})`),
+            gte(contributionsTable.contributionDate, start),
+            lt(contributionsTable.contributionDate, sql`${start} + interval 3 month`),
             isNull(contributionsTable.deletedAt),
             isNull(contributionsTable.deniedAt),
-            !includePending ? isNotNull(contributionsTable.confirmedAt) : undefined,
+            // decided in SQL: the query is prepared once for both values
+            sql`(${includePending} or ${contributionsTable.confirmedAt} is not null)`,
           ),
         )
-        .groupBy(sql`month`, contributionsTable.userId)
-        .orderBy(desc(contributionsTable.contributionDate))
-    }).execute({ ids, includePending })
-    const months = getCreationMonths(timezoneOffset)
+        .groupBy(sql`monthIndex`, contributionsTable.userId)
+    }).execute({ ids, start, includePending })
     const maxCreationGdd = GradidoUnit.fromGradidoCent(MAX_CREATION_AMOUNT)
-    const result = new Map<number, GradidoUnit[]>()
     for (const userId of ids) {
       result.set(userId, new Array(3).fill(maxCreationGdd))
     }
@@ -43,18 +71,37 @@ export class ContributionRepository {
       if (!row.userId) {
         continue
       }
-      const monthIndex = months.findIndex((value) => row.month === value)
-      if (monthIndex > 2 || monthIndex < 0) {
-        throw new Error(
-          'Index Out of Bounds, please check getCreationMonths and sql query use the same months',
-        )
-      }
       const openCreation = result.get(row.userId)
       if (!openCreation) {
         throw new Error('Missing array after initalizing all before')
       }
-      openCreation[monthIndex] = maxCreationGdd.subtract(row.sum)
+      openCreation[row.monthIndex] = maxCreationGdd.subtract(row.sum)
     }
     return result
+  }
+}
+
+/**
+ * ContributionRepository with the read for one member, which every wallet asks for, in C++, on
+ * libuv's thread pool. Lists come from the admin only, and C++ is no faster there.
+ */
+export class NativeContributionRepository extends ContributionRepository {
+  constructor(private readonly native: NativeContributionQueries) {
+    super()
+  }
+
+  override async openCreationSums(
+    userId: number,
+    timezoneOffset: number,
+    includePending = true,
+  ): Promise<GradidoUnit[]> {
+    const [start] = getCreationDates(timezoneOffset)
+    const open = await this.native.openCreationSums(
+      userId,
+      start.getTime(),
+      MAX_CREATION_AMOUNT,
+      includePending,
+    )
+    return open.map((amount) => new GradidoUnit(amount))
   }
 }
