@@ -1,5 +1,6 @@
 export * from './AvatarColor.logic'
 export * from './CompleteTransaction'
+export * from './creation.logic'
 export * from './Duration'
 export * from './GradidoUnit'
 export * from './HomeCommunity'

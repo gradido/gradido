@@ -1,4 +1,5 @@
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
+import { suggestCreationGroupForUser } from 'core'
 import {
   AppDatabase,
   creationGroupsTable,
@@ -13,7 +14,6 @@ import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { bobBaumeister } from '@/seeds/users/bob-baumeister'
 import { peterLustig } from '@/seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '@/seeds/users/raeuber-hotzenplotz'
-import { suggestCreationGroupForUser } from './util/suggestCreationGroup'
 import { saveUserCreationGroups } from './util/userCreationGroups'
 
 // Group functions: what the group field is pre-filled with when submitting.
@@ -73,9 +73,9 @@ beforeAll(async () => {
   await drizzleDb()
     .insert(creationGroupsTable)
     .values([
-      { tag: 'feuerwehr', name: 'Feuerwehr' },
-      { tag: 'hexen', name: 'Hexen' },
-      { tag: 'chor', name: 'Chor' },
+      { id: 1, tag: 'feuerwehr', name: 'Feuerwehr' },
+      { id: 2, tag: 'hexen', name: 'Hexen' },
+      { id: 3, tag: 'chor', name: 'Chor' },
     ])
 })
 
@@ -94,12 +94,12 @@ describe('the member has said something themselves', () => {
 
   it('suggests the group of the most recent contribution', async () => {
     await submit('suggestion: for the choir', ['chor'])
-    expect((await suggestCreationGroupForUser(member.id))?.tag).toBe('chor')
+    expect(await suggestCreationGroupForUser(member.id)).toBe(3)
   })
 
   it('follows a change of group', async () => {
     await submit('suggestion: for the fire brigade now', ['feuerwehr'])
-    expect((await suggestCreationGroupForUser(member.id))?.tag).toBe('feuerwehr')
+    expect(await suggestCreationGroupForUser(member.id)).toBe(1)
   })
 
   it('honours a deliberate "no group" and does not reach past it', async () => {
@@ -139,20 +139,20 @@ describe('the member said something once, long ago', () => {
   it('suggests that group again', async () => {
     // Bernd's main case: whoever ever named a group gets it back, even when later
     // contributions said nothing.
-    expect((await suggestCreationGroupForUser(member.id))?.tag).toBe('hexen')
+    expect(await suggestCreationGroupForUser(member.id)).toBe(2)
   })
 
   it('is not talked out of it by more silence', async () => {
     await submit('suggestion: yet more pre-field stock')
     await asPreFieldStock('suggestion: yet more pre-field stock')
-    expect((await suggestCreationGroupForUser(member.id))?.tag).toBe('hexen')
+    expect(await suggestCreationGroupForUser(member.id)).toBe(2)
   })
 
   it('lets that old choice outrank a main tag a moderator entered', async () => {
     // Bernd's decision of 22.07.2026: the member's own choice wins. The entry only
     // reaches someone who has never said anything.
     await saveUserCreationGroups(member.id, ['feuerwehr'])
-    expect((await suggestCreationGroupForUser(member.id))?.tag).toBe('hexen')
+    expect(await suggestCreationGroupForUser(member.id)).toBe(2)
   })
 })
 
@@ -171,7 +171,7 @@ describe('the member has never said anything', () => {
     // The seeding case: the fire brigade signs ten people up, and their first
     // contribution lands in the right place.
     await saveUserCreationGroups(member.id, ['feuerwehr', 'chor'])
-    expect((await suggestCreationGroupForUser(member.id))?.tag).toBe('feuerwehr')
+    expect(await suggestCreationGroupForUser(member.id)).toBe(2)
   })
 })
 
@@ -204,6 +204,6 @@ describe('a long-standing member whose whole history is silent', () => {
     // must not COUNT as a statement. If the newest silent contribution were treated as one,
     // this would come out null too.
     await saveUserCreationGroups(member.id, ['chor'])
-    expect((await suggestCreationGroupForUser(member.id))?.tag).toBe('chor')
+    expect(await suggestCreationGroupForUser(member.id)).toBe(3)
   })
 })

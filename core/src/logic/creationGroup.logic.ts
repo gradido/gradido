@@ -1,6 +1,4 @@
-import { dbSelectNewestCreationGroupStatement } from 'database'
-import { CreationGroup } from '@/graphql/model/CreationGroup'
-import { loadUserCreationGroups } from './userCreationGroups'
+import { dbSelectNewestCreationGroupId, dbSelectUserCreationGroups } from 'database'
 
 // Group functions: what to pre-select in the group field when someone submits.
 //
@@ -21,19 +19,17 @@ import { loadUserCreationGroups } from './userCreationGroups'
 // Deleted contributions count, as they did before: they stay visible to their author in
 // "my contributions", so they are still that member's own statement. The query has no
 // soft-delete filter, and it must not grow one.
-export const suggestCreationGroupForUser = async (
-  userId: number,
-): Promise<CreationGroup | null> => {
-  const statement = await dbSelectNewestCreationGroupStatement(userId)
+export const suggestCreationGroupForUser = async (userId: number): Promise<number | null> => {
+  const statement = await dbSelectNewestCreationGroupId(userId)
   if (statement) {
     // A group -> suggest it. Only the stamp -> the member said "no group" on purpose, and
     // that is honoured rather than reaching further back for an older choice.
-    return statement.group ? new CreationGroup(statement.group) : null
+    return statement.group ? statement.group.id : null
   }
 
   // The whole history says nothing: the seeding case ("the fire brigade signs ten people
   // up"). Only then does the personal list's main tag apply, so a member's own choice always
   // outranks what a moderator entered for them.
-  const personal = await loadUserCreationGroups(userId)
-  return personal[0] ? new CreationGroup(personal[0]) : null
+  const personal = await dbSelectUserCreationGroups(userId)
+  return personal[0] ? personal[0].id : null
 }

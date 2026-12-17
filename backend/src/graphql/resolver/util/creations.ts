@@ -1,8 +1,7 @@
 import { OpenCreation } from '@model/OpenCreation'
-import { getFirstDayOfPreviousNMonth } from 'core'
 import { AppDatabase, Contribution } from 'database'
 import { getLogger } from 'log4js'
-import { GradidoUnit, MAX_CREATION_AMOUNT } from 'shared'
+import { GradidoUnit, getFirstDayOfPreviousNMonth, MAX_CREATION_AMOUNT } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { LogError } from '@/server/LogError'
 

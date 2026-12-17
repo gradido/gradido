@@ -171,7 +171,7 @@ export async function dbReplaceUserCreationGroups(
  * newest statement is "no group". Deleted contributions count. One row, found over
  * idx_contributions_user_created; a contribution in several groups answers the first by tag.
  */
-export async function dbSelectNewestCreationGroupStatement(
+export async function dbSelectNewestCreationGroupId(
   userId: number,
 ): Promise<{ group: CreationGroupSelect | null } | null> {
   const [row] = await drizzleDb()
