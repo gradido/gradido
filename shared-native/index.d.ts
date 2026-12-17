@@ -887,7 +887,7 @@ export class AuthContext {
  *
  * False where the addon is built without Trilogy: on Windows (its socket layer is POSIX only) and
  * on targets the pinned LibreSSL does not build for, such as 32 bit ARM (build.zig,
- * trilogyBuilds). The three classes below are not exported there, and the repositories take
+ * trilogyBuilds). The classes below are not exported there, and the repositories take
  * their TypeScript path.
  */
 export const hasNativeMysql: boolean
@@ -931,6 +931,33 @@ export class NativeUserQueries {
    * Null for anybody else.
    */
   fullUserByGradidoId(gradidoId: Uint8Array): Promise<Record<string, unknown> | null>
+}
+
+/** The reads of database's NativeContributionRepository. */
+export class NativeContributionQueries {
+  constructor(db: NativeDatabase)
+  /**
+   * What the member can still create in each of three months: max less their contributions of
+   * that month, in gdd units. Three amounts, oldest month first.
+   * Denied and deleted contributions do not count, pending ones only with includePending.
+   * @param startMs - the first day of the oldest month, as Date.prototype.getTime() answers it
+   */
+  openCreationSums(
+    userId: number,
+    startMs: number,
+    max: bigint,
+    includePending: boolean,
+  ): Promise<[bigint, bigint, bigint]>
+}
+
+/** The reads of database's NativeCreationGroupsRepository. */
+export class NativeCreationGroupsQueries {
+  constructor(db: NativeDatabase)
+  /**
+   * the group of the member's newest contribution that made a statement about its group, null for
+   * "no group", undefined where no contribution made one
+   */
+  newestCreationGroupIdForUser(userId: number): Promise<number | null | undefined>
 }
 
 /** The reads of database's NativeProjectBrandingRepository. */

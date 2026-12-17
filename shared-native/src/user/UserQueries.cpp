@@ -1,4 +1,3 @@
-// AI-GENERATED — not an architecture reference
 #include "user/UserQueries.h"
 
 #ifdef HAVE_TRILOGY

@@ -1,5 +1,10 @@
 import { HandledGroupsInput } from '@input/HandledGroupsInput'
-import { dbSelectCreationGroupIdsIn, dbUpdateUserRoleHandledGroups } from 'database'
+import { suggestCreationGroupForUser } from 'core'
+import {
+  dbSelectCreationGroupIdsIn,
+  dbSelectCreationGroupsByIds,
+  dbUpdateUserRoleHandledGroups,
+} from 'database'
 import { getLogger } from 'log4js'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
@@ -20,7 +25,6 @@ import {
   loadModeratorScope,
   saveModeratorScope,
 } from './util/moderatorCreationGroupScope'
-import { suggestCreationGroupForUser } from './util/suggestCreationGroup'
 import { loadUserCreationGroups, saveUserCreationGroups } from './util/userCreationGroups'
 
 // What the queries of "Meine Gruppen" answer where no choice counts.
@@ -45,7 +49,12 @@ export class UserCreationGroupResolver {
   @Query(() => CreationGroup, { nullable: true })
   async suggestedCreationGroup(@Ctx() context: Context): Promise<CreationGroup | null> {
     const user = getUser(context)
-    return suggestCreationGroupForUser(user.id)
+    const suggestedCreationGroupId = await suggestCreationGroupForUser(user.id)
+    if (suggestedCreationGroupId) {
+      const findGroups = await dbSelectCreationGroupsByIds([suggestedCreationGroupId])
+      return findGroups[0] ? new CreationGroup(findGroups[0]) : null
+    }
+    return null
   }
 
   @Authorized([RIGHTS.MANAGE_OWN_CREATION_GROUPS])

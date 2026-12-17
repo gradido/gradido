@@ -183,6 +183,7 @@ export const contributionsTable = mysqlTable(
   },
   (table) => [
     index('idx_contributions_user_created').on(table.userId, table.createdAt),
+    index('idx_contributions_user_contribution_date').on(table.userId, table.contributionDate),
     index('idx_contributions_transaction_id').on(table.transactionId),
     index('idx_contributions_feed').on(
       table.status,

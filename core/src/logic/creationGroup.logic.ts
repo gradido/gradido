@@ -1,6 +1,4 @@
-import { dbSelectNewestCreationGroupStatement } from 'database'
-import { CreationGroup } from '@/graphql/model/CreationGroup'
-import { loadUserCreationGroups } from './userCreationGroups'
+import { creationGroupsRepro, dbSelectUserCreationGroups } from 'database'
 
 // Group functions: what to pre-select in the group field when someone submits.
 //
@@ -13,7 +11,7 @@ import { loadUserCreationGroups } from './userCreationGroups'
 // creation_groups_set_at stamp. Everything in between (old stock that never used the field) says
 // nothing and is skipped.
 //
-// That is one row, and the database finds it (dbSelectNewestCreationGroupStatement): ORDER BY
+// That is one row, and the database finds it (getNewestCreationGroupIdForUser): ORDER BY
 // ... LIMIT 1 over idx_contributions_user_created. The earlier version loaded the member's
 // ENTIRE history into TypeScript and walked it there, which was a full table scan per
 // submission form -- contributions had no index on user_id at all.
@@ -21,19 +19,17 @@ import { loadUserCreationGroups } from './userCreationGroups'
 // Deleted contributions count, as they did before: they stay visible to their author in
 // "my contributions", so they are still that member's own statement. The query has no
 // soft-delete filter, and it must not grow one.
-export const suggestCreationGroupForUser = async (
-  userId: number,
-): Promise<CreationGroup | null> => {
-  const statement = await dbSelectNewestCreationGroupStatement(userId)
-  if (statement) {
-    // A group -> suggest it. Only the stamp -> the member said "no group" on purpose, and
-    // that is honoured rather than reaching further back for an older choice.
-    return statement.group ? new CreationGroup(statement.group) : null
+export const suggestCreationGroupForUser = async (userId: number): Promise<number | null> => {
+  const newestGroupId = await creationGroupsRepro().getNewestCreationGroupIdForUser(userId)
+  if (newestGroupId !== undefined) {
+    // A group -> suggest it. Null -> the member said "no group" on purpose, and that is
+    // honoured rather than reaching further back for an older choice.
+    return newestGroupId
   }
 
   // The whole history says nothing: the seeding case ("the fire brigade signs ten people
   // up"). Only then does the personal list's main tag apply, so a member's own choice always
   // outranks what a moderator entered for them.
-  const personal = await loadUserCreationGroups(userId)
-  return personal[0] ? new CreationGroup(personal[0]) : null
+  const personal = await dbSelectUserCreationGroups(userId)
+  return personal[0] ? personal[0].id : null
 }

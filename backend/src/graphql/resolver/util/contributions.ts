@@ -15,7 +15,7 @@ import { buildCreationGroupPredicate } from './findContributions'
 //
 // Six months rather than three: the shortest sensible window is three, because a
 // contribution may be submitted for the current and the two preceding months (see
-// getUserCreations), and moderation oversight needs enough cases in view to tell a
+// getCreationDates), and moderation oversight needs enough cases in view to tell a
 // consistent decision from an arbitrary one — a small group may have two in a quarter.
 //
 // A fixed value on purpose, not a setting in the admin: whoever is being checked must not
