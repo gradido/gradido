@@ -1,7 +1,7 @@
 import { OpenCreation } from '@model/OpenCreation'
 import { Contribution, contributionsRepro } from 'database'
 import { getLogger } from 'log4js'
-import { GradidoUnit, getCreationDates, getCreationMonths } from 'shared'
+import { GradidoUnit, getCreationDates } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { LogError } from '@/server/LogError'
 
@@ -14,7 +14,7 @@ export const validateContribution = (
   timezoneOffset: number,
 ): void => {
   logger.trace('isContributionValid: ', creations, amount, creationDate)
-  const index = getCreationIndex(creationDate.getMonth(), timezoneOffset)
+  const index = getCreationIndex(creationDate, timezoneOffset)
 
   if (index < 0) {
     throw new LogError('No information for available creations for the given date', creationDate)
@@ -29,8 +29,13 @@ export const validateContribution = (
   }
 }
 
-const getCreationIndex = (month: number, timezoneOffset: number): number => {
-  return getCreationMonths(timezoneOffset).findIndex((el) => el === month + 1)
+// with the year: openCreationSums counts the same month of another year in none of the three
+const getCreationIndex = (creationDate: Date, timezoneOffset: number): number => {
+  return getCreationDates(timezoneOffset).findIndex(
+    (openMonth) =>
+      openMonth.getFullYear() === creationDate.getFullYear() &&
+      openMonth.getMonth() === creationDate.getMonth(),
+  )
 }
 
 export const isStartEndDateValid = (
@@ -56,7 +61,7 @@ export const updateCreations = (
   contribution: Contribution,
   timezoneOffset: number,
 ): GradidoUnit[] => {
-  const index = getCreationIndex(contribution.contributionDate.getMonth(), timezoneOffset)
+  const index = getCreationIndex(contribution.contributionDate, timezoneOffset)
 
   if (index < 0) {
     throw new LogError('You cannot create GDD for a month older than the last three months')

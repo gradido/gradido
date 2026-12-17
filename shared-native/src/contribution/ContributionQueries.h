@@ -15,7 +15,7 @@ namespace gradido::contribution {
     using OpenCreations = std::array<int64_t, 3>;
 
     /**
-     * ContributionRepository.openCreationSumPerUser for one member: @p max less their
+     * ContributionRepository.openCreationSums: @p max less the member's
      * contributions, per month from @p startMs on, the first day of the oldest, in gdd units.
      * Denied and deleted ones do not count, pending ones only with @p includePending.
      */

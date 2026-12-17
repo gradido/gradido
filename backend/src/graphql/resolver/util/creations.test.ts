@@ -12,7 +12,7 @@ import { userFactoryDrizzle } from '@/seeds/factory/user'
 import { adminCreateContribution, createContribution, login } from '@/seeds/graphql/mutations'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { peterLustig } from '@/seeds/users/peter-lustig'
-import { getOpenCreations } from './creations'
+import { getOpenCreations, updateCreations, validateContribution } from './creations'
 
 CONFIG.HUMHUB_ACTIVE = false
 
@@ -283,6 +283,38 @@ describe('util/creation', () => {
           })
         })
       })
+    })
+  })
+
+  describe('a date in an open month, but of another year', () => {
+    const open = () => [1000, 1000, 1000].map((amount) => GradidoUnit.fromNumber(amount))
+    const inYear = (years: number) => new Date(now.getFullYear() + years, now.getMonth(), 1)
+
+    it.each([-1, 1])('is refused for a contribution (%i year)', (years) => {
+      expect(() =>
+        validateContribution(open(), GradidoUnit.fromNumber(1), inYear(years), 0),
+      ).toThrow('No information for available creations for the given date')
+    })
+
+    it.each([-1, 1])('gives nothing back to the open month (%i year)', (years) => {
+      const contribution = Contribution.create({
+        amount: GradidoUnit.fromNumber(500),
+        contributionDate: inYear(years),
+      })
+      expect(() => updateCreations(open(), contribution, 0)).toThrow(
+        'You cannot create GDD for a month older than the last three months',
+      )
+    })
+
+    it('is neither refused nor held back in the open month itself', () => {
+      const contribution = Contribution.create({
+        amount: GradidoUnit.fromNumber(500),
+        contributionDate: inYear(0),
+      })
+      expect(updateCreations(open(), contribution, 0)[2]).toEqual(GradidoUnit.fromNumber(1500))
+      expect(() =>
+        validateContribution(open(), GradidoUnit.fromNumber(1000), inYear(0), 0),
+      ).not.toThrow()
     })
   })
 
