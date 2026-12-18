@@ -11,10 +11,12 @@ import { t } from '@/i18n'
  * The backend's REST routes, typed by ApiRoutes (shared/browser): `rest.api.balance.get()`,
  * `rest.api['project-branding-banner']({ alias }).get()`. On the server GraphQL is asked at:
  * behind nginx the wallet's own origin, in development the backend's port. Asked through
- * `restRequest`, which sends the token.
+ * `restRequest`, which sends the token. The answer stays as the server wrote it: the route's schema
+ * reads it (`parseDate` would make a Date of every text that looks like one, a memo's as well).
  */
 export const restClient = treaty<ApiRoutes>(
   new URL(CONFIG.GRAPHQL_URI, globalThis.location?.href).origin,
+  { parseDate: false },
 )
 
 /** What Eden answers a call with: the body on success, else the status and the body as `error`. */

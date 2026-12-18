@@ -13,22 +13,13 @@ import {
 import * as v from 'valibot'
 import {
   backendMemberSchema,
-  communityFactsSchema,
   communityStatisticsSchema,
   confirmEmailChangeSchema,
-  countContributionsInProgressSchema,
   createContributionMessageSchema,
   createContributionSchema,
   createSupportTicketMessageSchema,
   createSupportTicketSchema,
-  creationGroupChoiceSchema,
   firstCreationStatusSchema,
-  listAllContributionsSchema,
-  listContributionsSchema,
-  listSupportTicketMessagesSchema,
-  listSupportTicketsSchema,
-  newContributionSchema,
-  openCreationsSchema,
   startLiteSessionSchema,
   submitFirstCreationSchema,
   thankYouCardSettingsSchema,
@@ -51,16 +42,11 @@ import {
 } from './account'
 import { adoptAlias, checkUsername, updateAlias } from './alias'
 import {
-  countContributionsInProgress,
   createContribution,
   createContributionMessage,
   deleteContribution,
-  listAllContributions,
-  listContributions,
-  newContribution,
   updateContribution,
 } from './contributions'
-import { creationGroupChoice } from './creationGroups'
 import {
   declareProjectAccount,
   firstCreationStatus,
@@ -69,14 +55,10 @@ import {
 } from './firstCreation'
 import { settleEventMatchingArrival } from './matching'
 import { login, logout, startLiteSession, verifyLogin } from './member'
-import { openCreations } from './openCreations'
 import {
   closeSupportTicket,
-  communityFacts,
   createSupportTicket,
   createSupportTicketMessage,
-  listSupportTicketMessages,
-  listSupportTickets,
 } from './supportTickets'
 import { thankYouCardSettings, thankYouCards } from './thankYouCard'
 import { communityStatistics } from './transactions'
@@ -87,20 +69,13 @@ const server = buildSchema(
 
 // Each document with the schema its answer is read through.
 const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
-  listContributions: [listContributions, listContributionsSchema],
-  listAllContributions: [listAllContributions, listAllContributionsSchema],
-  countContributionsInProgress: [countContributionsInProgress, countContributionsInProgressSchema],
   createContribution: [createContribution, createContributionSchema],
   updateContribution: [updateContribution, updateContributionSchema],
   deleteContribution: [deleteContribution, booleanAnswer('deleteContribution')],
   createContributionMessage: [createContributionMessage, createContributionMessageSchema],
-  listSupportTickets: [listSupportTickets, listSupportTicketsSchema],
-  listSupportTicketMessages: [listSupportTicketMessages, listSupportTicketMessagesSchema],
   createSupportTicket: [createSupportTicket, createSupportTicketSchema],
   createSupportTicketMessage: [createSupportTicketMessage, createSupportTicketMessageSchema],
   closeSupportTicket: [closeSupportTicket, booleanAnswer('closeSupportTicket')],
-  communityFacts: [communityFacts, communityFactsSchema],
-  newContribution: [newContribution, newContributionSchema],
   thankYouCardSettings: [thankYouCardSettings, thankYouCardSettingsSchema],
   thankYouCards: [thankYouCards, thankYouCardsSchema],
   firstCreationStatus: [firstCreationStatus, firstCreationStatusSchema],
@@ -119,8 +94,6 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   logout: [logout, booleanAnswer('logout')],
   startLiteSession: [startLiteSession, startLiteSessionSchema],
   resendConfirmationEmail: [resendConfirmationEmail, booleanAnswer('resendConfirmationEmail')],
-  creationGroupChoice: [creationGroupChoice, creationGroupChoiceSchema],
-  openCreations: [openCreations, openCreationsSchema],
   createUser: [createUser, booleanAnswer('createUser')],
   forgotPassword: [forgotPassword, booleanAnswer('forgotPassword')],
   queryOptIn: [queryOptIn, booleanAnswer('queryOptIn')],

@@ -10,22 +10,19 @@ import { Collapse } from '@/components/ui/Collapse'
 import { Pagination } from '@/components/ui/Pagination'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
+import { Resource } from '@/data/Resource'
 import { request } from '@/graphql/client'
-import {
-  createContributionMessage,
-  deleteContribution,
-  listAllContributions,
-  listContributions,
-} from '@/graphql/contributions'
+import { createContributionMessage, deleteContribution } from '@/graphql/contributions'
 import { t } from '@/i18n'
+import { restClient, restRequest } from '@/rest/client'
 import {
   type CommunityContribution,
   type ContributionStatus,
   type CreationGroup,
+  communityContributionsSchema,
   createContributionMessageSchema,
-  listAllContributionsSchema,
-  listContributionsSchema,
   type OwnContribution,
+  ownContributionsSchema,
   type ThreadMessage,
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
@@ -55,7 +52,7 @@ type Local = { listed: string; status?: ContributionStatus; added: ThreadMessage
 type Answer = {
   count: number
   windowMonths?: number
-  rows: (CommunityContribution | OwnContribution)[]
+  contributions: (CommunityContribution | OwnContribution)[]
 }
 
 /**
@@ -65,10 +62,8 @@ type Answer = {
  */
 export class ContributionList implements m.ClassComponent<ContributionListAttrs> {
   #community = false
-  #answer?: Answer
-  // the variables of the list shown, as text: other ones ask anew
-  #asked?: string
-  #question = 0
+  // the page shown, with its search and its group: other ones ask anew
+  #list = new Resource<Answer>(() => this.#ask())
   #page = 1
   // the groups of the filter, asked with the list until they are here
   #groups?: CreationGroup[]
@@ -85,9 +80,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
   oninit({ attrs }: m.Vnode<ContributionListAttrs>) {
     this.#community = Boolean(attrs.community)
     if (CONFIG.AUTO_POLL_INTERVAL) {
-      this.#stopPolling = repeatWhileVisible(CONFIG.AUTO_POLL_INTERVAL, () =>
-        this.#load(true).then(() => m.redraw()),
-      )
+      this.#stopPolling = repeatWhileVisible(CONFIG.AUTO_POLL_INTERVAL, () => this.#load())
     }
   }
 
@@ -98,62 +91,34 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
 
   get #variables() {
     return {
-      pagination: { currentPage: this.#page, pageSize: PAGE_SIZE, order: 'DESC' },
-      filter: { query: this.#query || null, creationGroup: this.#group },
+      currentPage: this.#page,
+      pageSize: PAGE_SIZE,
+      ...(this.#query && { query: this.#query }),
+      ...(this.#group !== null && { creationGroup: this.#group }),
     }
   }
 
-  // the poll's question in the background: it draws once it is answered
-  async #load(background = false) {
-    const variables = this.#variables
-    const asked = JSON.stringify(variables)
-    if (asked !== this.#asked) {
-      this.#asked = asked
-      this.#answer = undefined
-    }
-    // the answer to the newest question only
-    const question = ++this.#question
-    const withGroups = this.#groups ? {} : { withGroups: true }
-    let answer: Answer | undefined
-    // TODO: make response format of listAllContributions and listContributions identical to reduce branchinge here,
-    // maybe even make one function, with parameter for all/own
-    if (this.#community) {
-      const all = await request(
-        listAllContributions,
-        { ...variables, ...withGroups },
-        listAllContributionsSchema,
-        { background },
-      )
-      if (all.success) {
-        const d = all.value.listAllContributions
-        answer = {
-          count: d.contributionCount,
-          windowMonths: d.windowMonths,
-          rows: d.contributionList,
-        }
-        this.#groups = all.value.communityCreationGroups
-      } else {
-        this.#groups = undefined
-      }
-    } else {
-      const own = await request(
-        listContributions,
-        { ...variables, ...withGroups },
-        listContributionsSchema,
-        { background },
-      )
-      if (own.success) {
-        const d = own.value.listContributions
-        answer = { count: d.contributionCount, rows: d.contributionList }
-        this.#groups = own.value.myContributionCreationGroups
-      } else {
-        this.#groups = undefined
-      }
-    }
-    // a failed turn keeps what is shown: the next asks again
-    if (question === this.#question && answer) {
-      this.#answer = answer
-    }
+  // asked by `#list` at once with the variables it is given, which are `#variables`; the groups
+  // of the filter go along until they are here
+  async #ask() {
+    const query = { ...this.#variables, ...(!this.#groups && { withGroups: true }) }
+    const answer = this.#community
+      ? await restRequest(
+          (headers) => restClient.api.contributions.community.get({ headers, query }),
+          communityContributionsSchema,
+        )
+      : await restRequest(
+          (headers) => restClient.api.contributions.own.get({ headers, query }),
+          ownContributionsSchema,
+        )
+    // a failed turn asks for the groups again with the next
+    this.#groups = answer.success ? (answer.value.groups ?? this.#groups) : undefined
+    return answer
+  }
+
+  // the current list now, not an answer of minutes ago
+  #load() {
+    return this.#list.ensureLoaded(0, this.#variables)
   }
 
   #localOf(contribution: OwnContribution) {
@@ -183,7 +148,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
   // once the list is here, the row the address names comes into view
   onupdate() {
     const hash = window.location.hash
-    if (hash && hash !== this.#scrolledTo && this.#answer) {
+    if (hash && hash !== this.#scrolledTo && this.#list.value) {
       this.#scrolledTo = hash
       document.querySelector(hash)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
@@ -272,10 +237,8 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
 
   view({ attrs: { page, onedit } }: m.Vnode<ContributionListAttrs>) {
     this.#page = page
-    if (JSON.stringify(this.#variables) !== this.#asked) {
-      this.#load()
-    }
-    const answer = this.#answer
+    this.#list.ensureLoaded(undefined, this.#variables)
+    const answer = this.#list.value
     const filtered = Boolean(this.#query || this.#group)
     const pages = Math.ceil((answer?.count ?? 0) / PAGE_SIZE)
     return [
@@ -321,7 +284,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
           },
         }),
       ),
-      answer && answer.rows.length === 0
+      answer && answer.contributions.length === 0
         ? m(
             '.page-text',
             m(
@@ -337,7 +300,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
           )
         : m(
             this.#community ? '.contribution-list-all' : '.contribution-list',
-            answer?.rows.map((contribution) =>
+            answer?.contributions.map((contribution) =>
               m(
                 '.mb-3',
                 { key: contribution.id },

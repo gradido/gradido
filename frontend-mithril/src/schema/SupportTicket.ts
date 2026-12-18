@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
+import { communityFactsResultSchema, supportTicketsResultSchema } from 'shared/browser'
 import * as v from 'valibot'
 import { dateSchema, threadMessageSchema } from './Contribution'
-import { creationGroupSchema } from './CreationGroup'
 
 export const supportTicketStatusSchema = v.picklist(['OPEN', 'IN_PROGRESS', 'CLOSED', 'DELETED'])
 
@@ -18,15 +18,16 @@ export const supportTicketSchema = v.object({
 
 export type SupportTicket = v.InferOutput<typeof supportTicketSchema>
 
-export const listSupportTicketsSchema = v.object({
-  listSupportTickets: v.object({ count: v.number(), tickets: v.array(supportTicketSchema) }),
+/** The answer of GET /api/support-tickets. */
+export const supportTicketsSchema = v.object({
+  ...supportTicketsResultSchema.entries,
+  tickets: v.array(supportTicketSchema),
 })
 
-export type SupportTicketPage = v.InferOutput<typeof listSupportTicketsSchema>['listSupportTickets']
+export type SupportTicketPage = v.InferOutput<typeof supportTicketsSchema>
 
-export const listSupportTicketMessagesSchema = v.object({
-  listSupportTicketMessages: v.array(threadMessageSchema),
-})
+/** The answer of GET /api/support-tickets/:id/messages. */
+export const supportTicketMessagesSchema = v.array(threadMessageSchema)
 
 export const createSupportTicketSchema = v.object({
   createSupportTicket: v.object({ id: v.number() }),
@@ -36,23 +37,7 @@ export const createSupportTicketMessageSchema = v.object({
   createSupportTicketMessage: threadMessageSchema,
 })
 
-/**
- * The answer to `communityFacts`: every group, and who administers and moderates the
- * community, by alias, with the groups each looks after.
- */
-export const communityFactsSchema = v.object({
-  creationGroups: v.array(creationGroupSchema),
-  searchAdminUsers: v.object({
-    userList: v.array(
-      v.object({
-        alias: v.string(),
-        role: v.string(),
-        visibleCreationGroups: v.array(v.string()),
-        seesAllCreationGroups: v.boolean(),
-        seesUntagged: v.boolean(),
-      }),
-    ),
-  }),
-})
+/** The answer of GET /api/community-facts. */
+export { communityFactsResultSchema as communityFactsSchema }
 
-export type Staff = v.InferOutput<typeof communityFactsSchema>['searchAdminUsers']['userList']
+export type Staff = v.InferOutput<typeof communityFactsResultSchema>['staff']

@@ -94,39 +94,142 @@ const schemaObjections = async (
     .map(({ path, message }) => `${path ? path.join('.') : 'variables'}: ${message}`)
 }
 
+/** A GraphQL field a REST route is answered from: recorded under `field`, answered by `answeredBy`. */
+type RestField = { field: string; answeredBy?: string; variables?: Variables }
+
+// the page and the filter of a list of contributions, as the GraphQL field takes them
+function contributionsVariables(query: URLSearchParams): Variables {
+  return {
+    pagination: {
+      currentPage: Number(query.get('currentPage')),
+      pageSize: Number(query.get('pageSize')),
+      order: 'DESC',
+    },
+    filter: { query: query.get('query'), creationGroup: query.get('creationGroup') },
+  }
+}
+
+type ContributionList = { contributionCount: number; contributionList: unknown[] }
+
 /**
  * The backend's REST routes the Mithril wallet asks (shared/src/api), each answered from the
- * answer of the GraphQL field the old wallet asks for the same: one answer serves both wallets.
- * Recorded under `field`, with the variables the GraphQL field would have had. `null` from `body`
- * is a 404.
+ * answers of the GraphQL fields the old wallet asks for the same: one answer serves both wallets.
+ * Each field is recorded on its own, with the variables it would have had. `body` builds the
+ * route's answer from the fields' answers, by field; `null` is a 404.
  */
 const REST_ROUTES: {
   path: RegExp
-  field: string
-  answeredBy: string
-  variables: (match: RegExpMatchArray) => Variables
-  body: (value: unknown) => unknown
+  fields: (match: RegExpMatchArray, query: URLSearchParams) => RestField[]
+  body: (values: Record<string, unknown>) => unknown
 }[] = [
   {
     path: /\/api\/balance$/,
-    field: 'balance',
-    answeredBy: 'balance',
-    variables: () => ({}),
-    body: (value) => ({ balance: (value as { balance: string }).balance }),
+    fields: () => [{ field: 'balance' }],
+    body: ({ balance }) => ({ balance: (balance as { balance: string }).balance }),
   },
   {
     path: /\/api\/gdt-balance$/,
-    field: 'gdtBalance',
-    answeredBy: 'balance',
-    variables: () => ({}),
-    body: (value) => ({ balanceGDT: (value as { balanceGDT: number | null }).balanceGDT }),
+    fields: () => [{ field: 'gdtBalance', answeredBy: 'balance' }],
+    body: ({ gdtBalance }) => ({
+      balanceGDT: (gdtBalance as { balanceGDT: number | null }).balanceGDT,
+    }),
   },
   {
     path: /\/api\/project-branding-banner\/([^/]+)$/,
-    field: 'projectBrandingBanner',
-    answeredBy: 'projectBrandingBanner',
-    variables: (match) => ({ project: decodeURIComponent(match[1]) }),
-    body: (value) => (value === null ? null : { logoUrl: value }),
+    fields: (match) => [
+      { field: 'projectBrandingBanner', variables: { project: decodeURIComponent(match[1]) } },
+    ],
+    body: ({ projectBrandingBanner }) =>
+      projectBrandingBanner === null ? null : { logoUrl: projectBrandingBanner },
+  },
+  {
+    path: /\/api\/contributions\/own$/,
+    fields: (_match, query) => [
+      ...(query.get('withGroups') === 'true' ? [{ field: 'myContributionCreationGroups' }] : []),
+      { field: 'listContributions', variables: contributionsVariables(query) },
+    ],
+    body: ({ listContributions, myContributionCreationGroups }) => {
+      const list = listContributions as ContributionList
+      return {
+        count: list.contributionCount,
+        contributions: list.contributionList,
+        groups: myContributionCreationGroups,
+      }
+    },
+  },
+  {
+    path: /\/api\/contributions\/community$/,
+    fields: (_match, query) => [
+      ...(query.get('withGroups') === 'true' ? [{ field: 'communityCreationGroups' }] : []),
+      { field: 'listAllContributions', variables: contributionsVariables(query) },
+    ],
+    body: ({ listAllContributions, communityCreationGroups }) => {
+      const list = listAllContributions as ContributionList & { windowMonths: number }
+      return {
+        count: list.contributionCount,
+        windowMonths: list.windowMonths,
+        contributions: list.contributionList,
+        groups: communityCreationGroups,
+      }
+    },
+  },
+  {
+    path: /\/api\/contributions\/in-progress-count$/,
+    fields: () => [{ field: 'countContributionsInProgress' }],
+    body: ({ countContributionsInProgress }) => ({ count: countContributionsInProgress }),
+  },
+  {
+    path: /\/api\/open-creations$/,
+    fields: () => [{ field: 'openCreations' }],
+    body: ({ openCreations }) => openCreations,
+  },
+  {
+    path: /\/api\/contribution-form$/,
+    fields: () => [
+      { field: 'openCreations' },
+      { field: 'creationGroups' },
+      { field: 'suggestedCreationGroup' },
+    ],
+    body: (values) => values,
+  },
+  {
+    path: /\/api\/creation-group-choice$/,
+    fields: () => [{ field: 'creationGroups' }, { field: 'suggestedCreationGroup' }],
+    body: (values) => values,
+  },
+  {
+    path: /\/api\/community-facts$/,
+    fields: () => [
+      { field: 'creationGroups' },
+      {
+        field: 'searchAdminUsers',
+        variables: { pageSize: 100, currentPage: 1, order: 'ASC' },
+      },
+    ],
+    body: ({ creationGroups, searchAdminUsers }) => ({
+      creationGroups,
+      staff: (searchAdminUsers as { userList: unknown[] }).userList,
+    }),
+  },
+  {
+    path: /\/api\/support-tickets$/,
+    fields: (_match, query) => [
+      {
+        field: 'listSupportTickets',
+        variables: {
+          currentPage: Number(query.get('currentPage')),
+          pageSize: Number(query.get('pageSize')),
+        },
+      },
+    ],
+    body: ({ listSupportTickets }) => listSupportTickets,
+  },
+  {
+    path: /\/api\/support-tickets\/(\d+)\/messages$/,
+    fields: (match) => [
+      { field: 'listSupportTicketMessages', variables: { supportTicketId: Number(match[1]) } },
+    ],
+    body: ({ listSupportTicketMessages }) => listSupportTicketMessages,
   },
 ]
 
@@ -195,24 +298,30 @@ const mockGraphql = async (page: Page) => {
   await page.route(
     (url) => REST_ROUTES.some(({ path }) => path.test(url.pathname)),
     async (route) => {
-      const { pathname } = new URL(route.request().url())
+      const { pathname, searchParams } = new URL(route.request().url())
       const rest = REST_ROUTES.find(({ path }) => path.test(pathname))
       const match = rest && pathname.match(rest.path)
       if (!rest || !match) {
         return route.fallback()
       }
-      const variables = rest.variables(match)
-      sent.push({ field: rest.field, variables })
-      if (!(rest.answeredBy in answers)) {
-        unanswered.push(rest.field)
-        return route.fulfill({ status: 500, body: `not mocked: ${rest.answeredBy}` })
+      const fields = rest.fields(match, searchParams)
+      for (const { field, variables = {} } of fields) {
+        sent.push({ field, variables })
       }
-      const answer = answers[rest.answeredBy]
-      const value = typeof answer === 'function' ? await answer(variables) : answer
-      if (value instanceof Failure) {
-        return route.fulfill({ status: 500, body: value.message })
+      const values: Record<string, unknown> = {}
+      for (const { field, answeredBy = field, variables = {} } of fields) {
+        if (!(answeredBy in answers)) {
+          unanswered.push(field)
+          return route.fulfill({ status: 500, body: `not mocked: ${answeredBy}` })
+        }
+        const answer = answers[answeredBy]
+        const value = typeof answer === 'function' ? await answer(variables) : answer
+        if (value instanceof Failure) {
+          return route.fulfill({ status: 500, body: value.message })
+        }
+        values[field] = value
       }
-      const body = rest.body(value)
+      const body = rest.body(values)
       return body === null
         ? route.fulfill({ status: 404, body: 'Not Found' })
         : route.fulfill({ json: body })

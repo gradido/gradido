@@ -614,8 +614,10 @@ test('leaves the member where they went, where they left the page before the ans
   await expect(page.locator('.support-form')).toBeVisible()
   const answered =
     held() &&
-    page.waitForResponse((response) =>
-      (response.request().postData() ?? '').includes('countContributionsInProgress'),
+    page.waitForResponse(
+      (response) =>
+        response.url().includes('/api/contributions/in-progress-count') ||
+        (response.request().postData() ?? '').includes('countContributionsInProgress'),
     )
   answer(1)
   await answered

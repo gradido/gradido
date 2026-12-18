@@ -1,15 +1,15 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
+import { contributionsInProgressResultSchema } from 'shared/browser'
 import { ContributionForm } from '@/components/contributions/ContributionForm'
 import { ContributionList } from '@/components/contributions/ContributionList'
 import { SegmentedNav } from '@/components/layout/dashboard/SegmentedNav'
 import { icon, writeIcon } from '@/components/ui/icon'
 import { toastInfo } from '@/components/ui/Toasts'
 import { type ContributionDraft, contributionDraft } from '@/data/Contribution.logic'
-import { request } from '@/graphql/client'
-import { countContributionsInProgress } from '@/graphql/contributions'
 import { t } from '@/i18n'
-import { countContributionsInProgressSchema, type OwnContribution } from '@/schema'
+import { restClient, restRequest } from '@/rest/client'
+import type { OwnContribution } from '@/schema'
 import personSharp from '~icons/ion/person-sharp'
 import peopleGroup from '~icons/mdi/people-group'
 
@@ -32,8 +32,11 @@ export class Contributions implements m.ClassComponent<ContributionsAttrs> {
 
   oninit() {
     // a slow answer still leads there, from any tab of the page: the question back is to be seen
-    request(countContributionsInProgress, {}, countContributionsInProgressSchema).then((answer) => {
-      if (this.#left || !answer.success || answer.value.countContributionsInProgress === 0) {
+    restRequest(
+      (headers) => restClient.api.contributions['in-progress-count'].get({ headers }),
+      contributionsInProgressResultSchema,
+    ).then((answer) => {
+      if (this.#left || !answer.success || answer.value.count === 0) {
         return
       }
       if (m.route.param('tab') !== 'own-contributions') {
