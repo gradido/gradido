@@ -11,8 +11,11 @@ import {
   drizzleDb,
   supportTicketMessagesTable,
   supportTicketsTable,
+  userContactsTable,
 } from 'database'
+import { eq } from 'drizzle-orm'
 import { gql } from 'graphql-tag'
+import { OptInType } from 'shared'
 import { encode } from '@/auth/JWT'
 import { CONFIG } from '@/config'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
@@ -204,5 +207,41 @@ describe('the routes the wallet only reads answer as the GraphQL queries', () =>
     } finally {
       await dbUserUpdateField(bibi.id, 'creationAllowed', true)
     }
+  })
+})
+
+describe('the link of a mail to set a password answers as the GraphQL query, signed in or not', () => {
+  const optIn = async (code: string) => {
+    const [graphQL, answer] = await Promise.all([
+      query({
+        query: gql`query ($optIn: String!) { queryOptIn(optIn: $optIn) }`,
+        variables: { optIn: code },
+      }),
+      fetch(`${origin}/api/opt-in/${code}`),
+    ])
+    return { graphQL, status: answer.status, body: await answer.text() }
+  }
+
+  it('takes a code that still sets a password', async () => {
+    // a mail to set a new password just sent
+    await drizzleDb()
+      .update(userContactsTable)
+      .set({
+        emailVerificationCode: 4711n,
+        emailOptInTypeId: OptInType.EMAIL_OPT_IN_RESET_PASSWORD,
+        updatedAt: new Date(),
+      })
+      .where(eq(userContactsTable.userId, bibi.id))
+    const { graphQL, status, body } = await optIn('4711')
+    expect(graphQL.data).toEqual({ queryOptIn: true })
+    expect(status).toBe(200)
+    expect(JSON.parse(body)).toEqual({ valid: true })
+  })
+
+  it('refuses a code nobody has, with the text of the GraphQL error', async () => {
+    const { graphQL, status, body } = await optIn('123')
+    expect(graphQL.errors?.[0].message).toBeDefined()
+    expect(status).toBe(404)
+    expect(body).toBe(graphQL.errors?.[0].message)
   })
 })

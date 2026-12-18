@@ -1,6 +1,6 @@
 import Elysia, { status } from 'elysia'
 import * as v from 'valibot'
-import { AuthError, Result } from '../errorTypes'
+import { AuthError, Result, VoidResult } from '../errorTypes'
 import {
   BalanceResult,
   balanceResultSchema,
@@ -21,8 +21,11 @@ import {
   GdtBalanceResult,
   gdtBalanceResultSchema,
   OpenCreationsResult,
+  OptInParameter,
   OwnContributionsResult,
   openCreationsResultSchema,
+  optInParameterSchema,
+  optInResultSchema,
   ownContributionsResultSchema,
   ProjectBrandingBannerParameter,
   ProjectBrandingBannerResult,
@@ -54,6 +57,8 @@ type ApiCalls<Member> = {
   projectBrandingBanner: (
     params: ProjectBrandingBannerParameter,
   ) => Promise<ProjectBrandingBannerResult | null>
+  /** Whether the code of a mailed link still sets a password; refused with the text to show. */
+  optIn: (params: OptInParameter) => Promise<VoidResult>
   /**
    * The check of a route that needs `rights`, made once where the route is defined: it throws for
    * a right it cannot check. It passes a member whose role holds every right.
@@ -107,6 +112,19 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
         {
           params: projectBrandingBannerParameterSchema,
           response: { 200: projectBrandingBannerResultSchema, 404: v.string() },
+        },
+      )
+      // The link of a mail to set a password, asked before its form is shown: public.
+      .get(
+        '/opt-in/:code',
+        async ({ params, set }) => {
+          noStore(set)
+          const checked = await call.optIn(params)
+          return checked.success ? { valid: true as const } : status(404, checked.error.message)
+        },
+        {
+          params: optInParameterSchema,
+          response: { 200: optInResultSchema, 404: v.string() },
         },
       )
       // The rights of a route, as `@Authorized([...])` gives them to a resolver: `{ rights: [...] }`.

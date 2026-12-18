@@ -17,7 +17,7 @@ const { session } = await import('@/data/Session')
 
 const NOW = 1760000000000
 const schema = v.object({ balance: v.pipe(v.string(), v.transform(Number)) })
-const answered = (data: unknown, status = 200, error: unknown = null) =>
+const answered = (data: unknown, status = 200, error: { value: unknown } | null = null) =>
   Promise.resolve({ data, error, status })
 
 /** A tab in which `gradidoID` is signed in. */
@@ -48,9 +48,19 @@ describe('restRequest', () => {
     expect(redraw).not.toHaveBeenCalled()
   })
 
-  it('returns a status other than 2xx as a failure', async () => {
-    const answer = await restRequest(() => answered(null, 401, { value: 'Unauthorized' }), schema)
-    expect(answer).toEqual({ success: false, error: new Error('the server answered 401') })
+  it("returns a refusal as a failure with the route's text, a server's failure with its status", async () => {
+    const refused = await restRequest(() => answered(null, 404, { value: 'unknown code' }), schema)
+    expect(refused).toEqual({ success: false, error: new Error('unknown code') })
+    const invalid = await restRequest(
+      () => answered(null, 422, { value: { type: 'validation' } }),
+      schema,
+    )
+    expect(invalid).toEqual({ success: false, error: new Error('the server answered 422') })
+    const failed = await restRequest(
+      () => answered(null, 500, { value: 'Internal Server Error' }),
+      schema,
+    )
+    expect(failed).toEqual({ success: false, error: new Error('the server answered 500') })
   })
 
   it('ends the session where the server takes its token for none', async () => {

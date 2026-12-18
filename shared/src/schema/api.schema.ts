@@ -165,6 +165,13 @@ export const communityFactsResultSchema = v.object({
 })
 export type CommunityFactsResult = v.InferOutput<typeof communityFactsResultSchema>
 
+/** The code of a mailed link, as its address carries it: checked by the server, not here. */
+export const optInParameterSchema = v.object({ code: v.string() })
+export type OptInParameter = v.InferOutput<typeof optInParameterSchema>
+
+/** A code that still sets a password; any other is refused with a text, 404. */
+export const optInResultSchema = v.object({ valid: v.literal(true) })
+
 /** How many accounts the community has: its own, not deleted. */
 export const communityStatisticsResultSchema = v.object({ totalUsers: v.number() })
 export type CommunityStatisticsResult = v.InferOutput<typeof communityStatisticsResultSchema>

@@ -14,6 +14,8 @@ const routes = (
   const app = apiRoutes({
     version: () => ({ commit: 'dev', source: 'unknown' }),
     projectBrandingBanner: async () => null,
+    optIn: async ({ code }) =>
+      code === '123' ? { success: true } : { success: false, error: new Error('unknown code') },
     authGuard: (rights) => {
       authGuardCalls.push(rights)
       return async (token, renewToken) => {
@@ -136,6 +138,15 @@ describe('the routes the wallet only reads', () => {
     expect((await get('/open-creations?timezoneOffset=9999')).status).toBe(422)
     expect((await get('/support-tickets?currentPage=1&pageSize=26')).status).toBe(422)
     expect(callArguments).toEqual([])
+  })
+
+  it('answer a code of a link that still sets a password, else refuse it with the text', async () => {
+    const { get } = routes({ member: 42 })
+    const valid = await get('/opt-in/123')
+    expect(await valid.json()).toEqual({ valid: true })
+    const refused = await get('/opt-in/0ld')
+    expect(refused.status).toBe(404)
+    expect(await refused.text()).toBe('unknown code')
   })
 
   it('are kept by no browser', async () => {

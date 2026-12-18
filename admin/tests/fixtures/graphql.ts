@@ -125,7 +125,17 @@ const REST_ROUTES: {
   path: RegExp
   fields: (match: RegExpMatchArray, query: URLSearchParams) => RestField[]
   body: (values: Record<string, unknown>) => unknown
+  // the status a Failure answers with, its message the text: 500 where the route refuses nothing
+  refusal?: number
 }[] = [
+  {
+    path: /\/api\/opt-in\/([^/]+)$/,
+    fields: (match) => [
+      { field: 'queryOptIn', variables: { optIn: decodeURIComponent(match[1]) } },
+    ],
+    body: () => ({ valid: true }),
+    refusal: 404,
+  },
   {
     path: /\/api\/balance$/,
     fields: () => [{ field: 'balance' }],
@@ -326,7 +336,7 @@ const mockGraphql = async (page: Page) => {
         const answer = answers[answeredBy]
         const value = typeof answer === 'function' ? await answer(variables) : answer
         if (value instanceof Failure) {
-          return route.fulfill({ status: 500, body: value.message })
+          return route.fulfill({ status: rest.refusal ?? 500, body: value.message })
         }
         values[field] = value
       }

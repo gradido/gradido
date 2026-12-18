@@ -1,5 +1,6 @@
 import { usersRepro } from 'database'
 import { apiRoutes as apiRoutesConstruct } from 'shared'
+import { checkOptInCode } from '@/graphql/resolver/UserResolver'
 import { getOpenCreations } from '@/graphql/resolver/util/creations'
 import { authGuard } from './authGuard'
 import { balance } from './balance'
@@ -14,6 +15,7 @@ import { version } from './version'
 export const apiRoutes = apiRoutesConstruct({
   version,
   projectBrandingBanner,
+  optIn: ({ code }) => checkOptInCode(code),
   authGuard,
   balance,
   gdtBalance,
