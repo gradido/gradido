@@ -3,7 +3,7 @@ import { ContributionType } from '@enum/ContributionType'
 import { cleanDB, testEnvironment } from '@test/helpers'
 import {
   AppDatabase,
-  type CreationGroupRef,
+  type CreationGroupSelect,
   Contribution as DbContribution,
   ContributionCreationGroup as DbContributionCreationGroup,
   dbInsertCreationGroup,
@@ -38,7 +38,7 @@ afterAll(async () => {
   await db.destroy()
 })
 
-async function makeGroup(tag: string): Promise<CreationGroupRef> {
+async function makeGroup(tag: string): Promise<Pick<CreationGroupSelect, 'id' | 'tag' | 'name'>> {
   const result = await dbInsertCreationGroup({ tag, name: tag })
   if (!result.success) {
     throw result.error
@@ -79,7 +79,9 @@ const expectReallyDeleted = async (contribution: DbContribution): Promise<void> 
   expect(await DbContribution.findOne({ where: { id: contribution.id } })).toBeNull()
 }
 
-const linkedContributionIds = async (group: CreationGroupRef): Promise<number[]> => {
+const linkedContributionIds = async (
+  group: Pick<CreationGroupSelect, 'id' | 'tag' | 'name'>,
+): Promise<number[]> => {
   const links = await DbContributionCreationGroup.find({ where: { creationGroupId: group.id } })
   return links.map((link) => link.contributionId).sort((a, b) => a - b)
 }

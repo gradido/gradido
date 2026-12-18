@@ -184,7 +184,7 @@ export const saveModeratorScope = async (userId: number, scope: string[]): Promi
   const realTags = normalised.filter((token) => !token.startsWith('*'))
   let stored = normalised
   if (realTags.length > 0) {
-    // The database decides which spellings mean the same group -- see resolveCreationGroups.
+    // creationGroupTagKey decides which spellings mean the same group -- see resolveCreationGroups.
     const known = await resolveCreationGroups(realTags)
     const unknown = realTags.filter((tag) => !known.has(tag))
     if (unknown.length > 0) {
@@ -194,7 +194,7 @@ export const saveModeratorScope = async (userId: number, scope: string[]): Promi
     // rename both compare these strings exactly.
     //
     // ⚠️ And collapse again afterwards. The Set above ran on what the caller typed and is
-    // case-sensitive, while creation_groups.tag is utf8mb4_unicode_ci -- so "feuerwehr" and
+    // case-sensitive, while creationGroupTagKey is not -- so "feuerwehr" and
     // "Feuerwehr" both survive it and then fold into the same canonical spelling here. Left
     // alone, the scope would carry the same group twice: harmless to the predicate, but the
     // admin lists it twice and it is stored that way for good.

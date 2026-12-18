@@ -181,7 +181,7 @@ export async function fileContributions(
     filed.push(
       await createUserContribution(
         user,
-        { amount: entry.amount, memo: entry.memo, contributionDate, creationGroups: [] },
+        { amount: entry.amount, memo: entry.memo, contributionDate, creationGroupIds: [] },
         clientTimezoneOffset,
         true,
       ),

@@ -1,4 +1,10 @@
-import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
+import {
+  ApolloServerTestClient,
+  cleanDB,
+  creationGroupIdsOf,
+  resetToken,
+  testEnvironment,
+} from '@test/helpers'
 import {
   AppDatabase,
   creationGroupsTable,
@@ -14,8 +20,8 @@ import { createContribution, login } from '@/seeds/graphql/mutations'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import {
   COMMUNITY_WINDOW_MONTHS,
-  creationGroupsInCommunityWindow,
-  creationGroupsInUserContributions,
+  creationGroupIdsInCommunityWindow,
+  creationGroupIdsInUserContributions,
   loadAllContributions,
   loadUserContributions,
 } from './util/contributions'
@@ -79,8 +85,9 @@ beforeAll(async () => {
   await drizzleDb()
     .insert(creationGroupsTable)
     .values([
-      { tag: 'windowlive', name: 'Live group' },
-      { tag: 'windowquiet', name: 'Quiet group' },
+      { tag: 'windowlive', tagKey: 'windowlive', name: 'Live group' },
+      { tag: 'windowquiet', tagKey: 'windowquiet', name: 'Quiet group' },
+      { tag: 'windowunfiled', tagKey: 'windowunfiled', name: 'Unfiled group' },
     ])
 
   member = await userFactoryDrizzle(bibiBloxberg)
@@ -97,7 +104,12 @@ beforeAll(async () => {
   ] as Array<[string, string[]]>) {
     await mutate({
       mutation: createContribution,
-      variables: { amount: '100', memo, contributionDate: new Date().toString(), creationGroups },
+      variables: {
+        amount: '100',
+        memo,
+        contributionDate: new Date().toString(),
+        creationGroupIds: await creationGroupIdsOf(creationGroups),
+      },
     })
   }
   resetToken()
@@ -175,22 +187,20 @@ describe('the submitter keeps everything', () => {
 
 describe('groups offered by the community filter', () => {
   it('offers a group that has something inside the window', async () => {
-    expect(await creationGroupsInCommunityWindow(['windowlive', 'windowquiet'])).toContain(
-      'windowlive',
-    )
+    const [live] = await creationGroupIdsOf(['windowlive'])
+    expect(await creationGroupIdsInCommunityWindow()).toContain(live)
   })
 
   it('drops a group that has gone quiet', async () => {
-    expect(await creationGroupsInCommunityWindow(['windowlive', 'windowquiet'])).not.toContain(
-      'windowquiet',
-    )
+    const [quiet] = await creationGroupIdsOf(['windowquiet'])
+    expect(await creationGroupIdsInCommunityWindow()).not.toContain(quiet)
   })
 
   it('leaves the canonical list alone, so a quiet group stays choosable when submitting', async () => {
     // A group missing from the submission field could never be woken up again — nobody
     // could file a contribution for it.
     const canonical = await dbSelectCreationGroups()
-    expect(canonical.map((tag) => tag.tag)).toEqual(['windowlive', 'windowquiet'])
+    expect(canonical.map((tag) => tag.tag)).toEqual(['windowlive', 'windowquiet', 'windowunfiled'])
   })
 })
 
@@ -198,14 +208,14 @@ describe('groups offered by "my contributions"', () => {
   it('is not windowed: keeps a group whose only contribution has gone quiet', async () => {
     // Unlike the community filter (which drops "windowquiet"), the submitter's own list is
     // not windowed, so a group still holding one of their older contributions stays offered.
-    expect(
-      await creationGroupsInUserContributions(member.id, ['windowlive', 'windowquiet']),
-    ).toEqual(expect.arrayContaining(['windowlive', 'windowquiet']))
+    const offered = await creationGroupIdsInUserContributions(member.id)
+    for (const id of await creationGroupIdsOf(['windowlive', 'windowquiet'])) {
+      expect(offered).toContain(id)
+    }
   })
 
   it('drops a group the submitter has no contribution in', async () => {
-    expect(
-      await creationGroupsInUserContributions(member.id, ['windowlive', 'unfiledgroup']),
-    ).not.toContain('unfiledgroup')
+    const [unfiled] = await creationGroupIdsOf(['windowunfiled'])
+    expect(await creationGroupIdsInUserContributions(member.id)).not.toContain(unfiled)
   })
 })

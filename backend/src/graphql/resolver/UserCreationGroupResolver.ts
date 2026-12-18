@@ -1,9 +1,9 @@
 import { HandledGroupsInput } from '@input/HandledGroupsInput'
 import { suggestCreationGroupForUser } from 'core'
 import {
-  dbSelectCreationGroupIdsIn,
-  dbSelectCreationGroupsByIds,
   dbUpdateUserRoleHandledGroups,
+  findCreationGroupById,
+  findCreationGroupsByIds,
 } from 'database'
 import { getLogger } from 'log4js'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
@@ -51,8 +51,8 @@ export class UserCreationGroupResolver {
     const user = getUser(context)
     const suggestedCreationGroupId = await suggestCreationGroupForUser(user.id)
     if (suggestedCreationGroupId) {
-      const findGroups = await dbSelectCreationGroupsByIds([suggestedCreationGroupId])
-      return findGroups[0] ? new CreationGroup(findGroups[0]) : null
+      const group = await findCreationGroupById(suggestedCreationGroupId)
+      return group ? new CreationGroup(group) : null
     }
     return null
   }
@@ -60,11 +60,13 @@ export class UserCreationGroupResolver {
   @Authorized([RIGHTS.MANAGE_OWN_CREATION_GROUPS])
   @Mutation(() => [CreationGroup])
   async setMyCreationGroups(
-    @Arg('tags', () => [String]) tags: string[],
+    @Arg('creationGroupIds', () => [Int]) creationGroupIds: number[],
     @Ctx() context: Context,
   ): Promise<CreationGroup[]> {
     const user = getUser(context)
-    return (await saveUserCreationGroups(user.id, tags)).map((tag) => new CreationGroup(tag))
+    return (await saveUserCreationGroups(user.id, creationGroupIds)).map(
+      (group) => new CreationGroup(group),
+    )
   }
 
   @Authorized([RIGHTS.MANAGE_USER_CREATION_GROUPS])
@@ -77,9 +79,11 @@ export class UserCreationGroupResolver {
   @Mutation(() => [CreationGroup])
   async setUserCreationGroups(
     @Arg('userId', () => Int) userId: number,
-    @Arg('tags', () => [String]) tags: string[],
+    @Arg('creationGroupIds', () => [Int]) creationGroupIds: number[],
   ): Promise<CreationGroup[]> {
-    return (await saveUserCreationGroups(userId, tags)).map((tag) => new CreationGroup(tag))
+    return (await saveUserCreationGroups(userId, creationGroupIds)).map(
+      (group) => new CreationGroup(group),
+    )
   }
 
   // --- Moderator visibility scope (stored on user_roles; enforced in findContributions) ---
@@ -155,7 +159,7 @@ export class UserCreationGroupResolver {
       throw new LogError(support.error.message, user.id)
     }
     const named = [...new Set([...creation.value.groupIds, ...support.value.groupIds])]
-    const known = await dbSelectCreationGroupIdsIn(named)
+    const known = (await findCreationGroupsByIds(named)).map(({ id }) => id)
     if (known.length !== named.length) {
       const unknown = named.filter((id) => !known.includes(id))
       throw new LogError('Unknown creation group(s)', unknown.join(', '))

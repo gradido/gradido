@@ -1,4 +1,10 @@
-import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
+import {
+  ApolloServerTestClient,
+  cleanDB,
+  creationGroupIdsOf,
+  resetToken,
+  testEnvironment,
+} from '@test/helpers'
 import { AppDatabase, DbUser, dbInsertCreationGroup } from 'database'
 import { getLogger as originalGetLogger } from 'log4js'
 import { Order } from '@/graphql/enum/Order'
@@ -35,7 +41,7 @@ const PAGINATED = { currentPage: 1, pageSize: 50, order: Order.DESC }
 
 const memosFor = async (filter: {
   query?: string | null
-  creationGroup?: string | null
+  creationGroupId?: number | null
 }): Promise<string[]> => {
   const [contributions] = await loadAllContributions(PAGINATED, filter)
   return contributions.map((contribution) => contribution.memo)
@@ -61,7 +67,12 @@ beforeAll(async () => {
   ] as Array<[string, string[]]>) {
     await mutate({
       mutation: createContribution,
-      variables: { amount: '100', memo, contributionDate: new Date().toString(), creationGroups },
+      variables: {
+        amount: '100',
+        memo,
+        contributionDate: new Date().toString(),
+        creationGroupIds: await creationGroupIdsOf(creationGroups),
+      },
     })
   }
   resetToken()
@@ -109,7 +120,9 @@ describe('wallet contribution search', () => {
   })
 
   it('filters by group', async () => {
-    const memos = await memosFor({ creationGroup: 'walletfiltergroup' })
+    const memos = await memosFor({
+      creationGroupId: (await creationGroupIdsOf(['walletfiltergroup']))[0],
+    })
     expect(memos).toContain(TAGGED)
     expect(memos).not.toContain(PLAIN)
   })

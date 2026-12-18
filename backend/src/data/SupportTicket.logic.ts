@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import type { DbUser, SupportTicketMessageType, SupportTicketStatus } from 'database'
-import { DomainError } from 'shared'
+import { creationGroupTagKey, DomainError } from 'shared'
 import { handledGroupsTakeIn } from './HandledCreationGroups.logic'
 import type { HandledCreationGroups } from './HandledCreationGroups.schema'
 
@@ -130,9 +130,8 @@ export interface SupportTicketMailCandidate {
 /** The most moderators one request mails (SUA-018, point 3). */
 export const SUPPORT_TICKET_MAIL_RECIPIENTS_MAX = 20
 
-/** A scope's tag against a request's group, ignoring case and accents as the column's collation does. */
-const sameTag = (a: string, b: string): boolean =>
-  a.localeCompare(b, undefined, { sensitivity: 'base' }) === 0
+/** A scope's tag against a request's group, by creationGroupTagKey as the list compares them. */
+const sameTag = (a: string, b: string): boolean => creationGroupTagKey(a) === creationGroupTagKey(b)
 
 /**
  * Who hears of a request by mail -- a new one, or one handed on to `group` (null: no group): a

@@ -81,6 +81,7 @@ describe('adminSupportTicketsPageSchema', () => {
       pageSize: 25,
       query: '',
       creationGroup: '',
+      creationGroupId: null,
       hideResubmission: false,
       onlyResubmission: false,
       ...input,
@@ -105,6 +106,12 @@ describe('adminSupportTicketsPageSchema', () => {
     expect(page({ statuses: ['OPEN'], query: 'bibi garten', creationGroup: '*grouped' })).toBe(true)
     expect(page({ statuses: ['OPEN'], query: 5 })).toBe(false)
     expect(page({ statuses: ['OPEN'], creationGroup: null })).toBe(false)
+  })
+
+  it('takes one group by its positive id, and no token the filter does not know', async () => {
+    expect(page({ statuses: ['OPEN'], creationGroupId: 7 })).toBe(true)
+    expect(page({ statuses: ['OPEN'], creationGroupId: 0 })).toBe(false)
+    expect(page({ statuses: ['OPEN'], creationGroup: 'garden' })).toBe(false)
   })
 })
 

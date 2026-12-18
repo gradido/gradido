@@ -33,7 +33,7 @@ const createLogger = () =>
  */
 export const createUserContribution = async (
   user: DbUser,
-  { amount, memo, contributionDate, creationGroups }: ContributionArgs,
+  { amount, memo, contributionDate, creationGroupIds }: ContributionArgs,
   clientTimezoneOffset: number,
   /** Part of the member's first creation (ES-002): the window files through here and marks its bundle. */
   firstCreation = false,
@@ -47,7 +47,7 @@ export const createUserContribution = async (
 
   // Group functions: resolved before the row exists, so a lookup that fails leaves no
   // half-written contribution behind.
-  const canonicalGroups = await resolveContributionCreationGroups(creationGroups ?? [])
+  const groups = await resolveContributionCreationGroups(creationGroupIds ?? [])
 
   const contribution = DbContribution.create()
   contribution.userId = user.id
@@ -68,7 +68,7 @@ export const createUserContribution = async (
 
   logger.trace('contribution to save', contribution)
   await DbContribution.save(contribution)
-  await linkContributionCreationGroups(contribution.id, canonicalGroups)
+  await linkContributionCreationGroups(contribution.id, groups)
   await dbInsertEvent({
     type: EventType.CONTRIBUTION_CREATE,
     affectedUserId: user.id,

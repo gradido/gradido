@@ -64,10 +64,11 @@ let query: ApolloServerTestClient['query']
 let bibi: DbUser
 let bob: DbUser
 let peter: DbUser
+let gardenId: number
 
 const createSupportTicket = gql`
-  mutation ($text: String!, $creationGroupTag: String) {
-    createSupportTicket(text: $text, creationGroupTag: $creationGroupTag) {
+  mutation ($text: String!, $creationGroupId: Int) {
+    createSupportTicket(text: $text, creationGroupId: $creationGroupId) {
       id
       text
       status
@@ -125,11 +126,11 @@ const loginAs = async (email: string): Promise<void> => {
   expect(errors).toBeUndefined()
 }
 
-const file = (text: string, creationGroupTag: string | null = null): Promise<any> =>
-  mutate({ mutation: createSupportTicket, variables: { text, creationGroupTag } })
+const file = (text: string, creationGroupId: number | null = null): Promise<any> =>
+  mutate({ mutation: createSupportTicket, variables: { text, creationGroupId } })
 
-const fileOk = async (text: string, creationGroupTag: string | null = null): Promise<number> => {
-  const res = await file(text, creationGroupTag)
+const fileOk = async (text: string, creationGroupId: number | null = null): Promise<number> => {
+  const res = await file(text, creationGroupId)
   expect(res.errors).toBeUndefined()
   return res.data.createSupportTicket.id
 }
@@ -174,7 +175,10 @@ beforeAll(async () => {
   bibi = await userFactoryDrizzle(bibiBloxberg)
   bob = await userFactoryDrizzle(bobBaumeister)
   peter = await userFactoryDrizzle(peterLustig)
-  await drizzleDb().insert(creationGroupsTable).values({ tag: 'garden', name: 'Garten' })
+  const [garden] = await drizzleDb()
+    .insert(creationGroupsTable)
+    .values({ tag: 'garden', tagKey: 'garden', name: 'Garten' })
+  gardenId = garden.insertId
 })
 
 afterAll(async () => {
@@ -216,7 +220,7 @@ describe('SupportTicketResolver', () => {
 
     it('mails the moderation once the request is filed: who asked, its number and group, no word of it', async () => {
       await loginAs('bibi@bloxberg.de')
-      const id = await fileOk('Wie giesse ich den Garten?', 'garden')
+      const id = await fileOk('Wie giesse ich den Garten?', gardenId)
       await mailsSent()
       expect(mail.mock.calls).toEqual([
         [
@@ -256,7 +260,7 @@ describe('SupportTicketResolver', () => {
     afterEach(clearTickets)
 
     it('files a request in a group, and finds it in the list', async () => {
-      const res = await file('  Wie schöpfe ich im Garten?  ', 'garden')
+      const res = await file('  Wie schöpfe ich im Garten?  ', gardenId)
       expect(res.data.createSupportTicket).toMatchObject({
         text: 'Wie schöpfe ich im Garten?',
         status: 'OPEN',
@@ -286,7 +290,7 @@ describe('SupportTicketResolver', () => {
     })
 
     it('refuses a group the community does not have, with nothing filed', async () => {
-      await expect(file('Wie schöpfe ich?', 'imkerei')).resolves.toEqual(
+      await expect(file('Wie schöpfe ich?', gardenId + 1000)).resolves.toEqual(
         refusedWith('SUPPORT_TICKET_UNKNOWN_GROUP'),
       )
       expect(await drizzleDb().select().from(supportTicketsTable)).toEqual([])
@@ -509,7 +513,7 @@ describe('SupportTicketResolver', () => {
 
     it('files no new request, and says so', async () => {
       await dbUpdateHomeCommunity({ supportTicketsActive: false })
-      await expect(file('Geht das noch?', 'garden')).resolves.toEqual(
+      await expect(file('Geht das noch?', gardenId)).resolves.toEqual(
         refusedWith('SUPPORT_TICKETS_OFF'),
       )
       expect(await drizzleDb().select().from(supportTicketsTable)).toEqual([])
@@ -704,10 +708,10 @@ describe('SupportTicketResolver', () => {
 
     it('gets nothing of the words a member writes, also where a write is refused', async () => {
       clearLogs()
-      const id = await fileOk('Geheimnis: meine Tochter heisst Ramona', 'garden')
+      const id = await fileOk('Geheimnis: meine Tochter heisst Ramona', gardenId)
       await write(id, 'Ramona fragt auch')
       await thread(id)
-      await file('Ramona im falschen Garten', 'imkerei')
+      await file('Ramona im falschen Garten', gardenId + 1000)
       await write(id + 1000, 'Ramona nirgends')
       const lines: string[] = []
       const stdout = jest.spyOn(process.stdout, 'write').mockImplementation((line) => {

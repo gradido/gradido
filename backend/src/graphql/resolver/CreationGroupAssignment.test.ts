@@ -1,5 +1,11 @@
 import { RoleNames } from '@enum/RoleNames'
-import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
+import {
+  ApolloServerTestClient,
+  cleanDB,
+  creationGroupIdsOf,
+  resetToken,
+  testEnvironment,
+} from '@test/helpers'
 import {
   AppDatabase,
   Contribution as DbContribution,
@@ -77,7 +83,12 @@ const loginAs = async (email: string): Promise<void> => {
 const submit = async (memo: string, creationGroups: string[]): Promise<void> => {
   const { errors } = await mutate({
     mutation: createContribution,
-    variables: { amount: '100', memo, contributionDate: new Date().toString(), creationGroups },
+    variables: {
+      amount: '100',
+      memo,
+      contributionDate: new Date().toString(),
+      creationGroupIds: await creationGroupIdsOf(creationGroups),
+    },
   })
   if (errors) {
     throw new Error(`could not create fixture "${memo}": ${JSON.stringify(errors)}`)
@@ -91,7 +102,12 @@ const listMemos = async (creationGroup?: string): Promise<string[]> => {
     },
   } = await query({
     query: adminListContributions,
-    variables: { paginated: { pageSize: 100 }, filter: creationGroup ? { creationGroup } : {} },
+    variables: {
+      paginated: { pageSize: 100 },
+      filter: creationGroup
+        ? { creationGroupId: (await creationGroupIdsOf([creationGroup]))[0] }
+        : {},
+    },
   })
   return contributionList.map((contribution: { memo: string }) => contribution.memo)
 }
@@ -202,16 +218,18 @@ describe('only the group field puts a contribution into a group', () => {
     expect(await groupsShownFor(WRITTEN_BY_MODERATOR)).toEqual([])
   })
 
-  // A moderator moving a contribution onto a tag that no longer exists -- an admin page
-  // still holding the list from before a rename -- used to empty its group and report
-  // success, taking it out of every group queue at once. Now it refuses, and the
-  // contribution keeps the group it had.
+  // A moderator moving a contribution onto a group that does not exist used to empty its
+  // group and report success, taking it out of every group queue at once. Now it refuses, and
+  // the contribution keeps the group it had.
   it('refuses to move a contribution onto a group that does not exist', async () => {
     await loginAs('peter@lustig.de')
     const contribution = await DbContribution.findOneOrFail({ where: { memo: ASSIGNED_MUSIC } })
     const { errors } = await mutate({
       mutation: assignContributionCreationGroups,
-      variables: { contributionId: contribution.id, tags: ['muusic'] },
+      variables: {
+        contributionId: contribution.id,
+        creationGroupIds: [(await creationGroupIdsOf(['music']))[0] + 1000],
+      },
     })
     expect(errors?.[0]?.message).toContain('Unknown creation group(s)')
     expect(await groupsShownFor(ASSIGNED_MUSIC)).toEqual(['music'])

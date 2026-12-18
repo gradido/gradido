@@ -2,7 +2,8 @@ import { RoleNames } from '@enum/RoleNames'
 import { cleanDB, testEnvironment } from '@test/helpers'
 import {
   AppDatabase,
-  type CreationGroupRef,
+  CREATION_GROUPS_CHANGED_CHANNEL,
+  type CreationGroupSelect,
   dbInsertCreationGroup,
   dbInsertUserRoles,
   dbSelectCreationGroupById,
@@ -40,7 +41,10 @@ const reload = async (id: number) => {
   return group
 }
 
-async function makeTag(tag: string, name: string | null): Promise<CreationGroupRef> {
+async function makeTag(
+  tag: string,
+  name: string | null,
+): Promise<Pick<CreationGroupSelect, 'id' | 'tag' | 'name'>> {
   const result = await dbInsertCreationGroup({ tag, name })
   if (!result.success) {
     throw result.error
@@ -86,6 +90,20 @@ describe('editCreationGroup', () => {
 
     const untouched = await dbSelectUserRole(900002)
     expect(parseModeratorScope(untouched?.visibleCreationGroups ?? null)).toEqual(['music'])
+  })
+
+  // The edit runs in a transaction, so the cached list is forgotten by the resolver itself.
+  it('shows the new slug and name in the list of all groups at once', async () => {
+    const tag = await makeTag('cached', 'Cached')
+    // the cache keeps the groups only once Redis has confirmed the subscription
+    await db.subscribe(CREATION_GROUPS_CHANGED_CHANNEL, () => undefined)
+    await resolver.creationGroups()
+    await resolver.creationGroups()
+
+    await resolver.editCreationGroup(tag.id, 'cached-renamed', 'Renamed')
+
+    const listed = (await resolver.creationGroups()).find(({ id }) => id === tag.id)
+    expect(listed).toMatchObject({ tag: 'cached-renamed', name: 'Renamed' })
   })
 
   it('rejects a slug rename that collides with an existing tag', async () => {
@@ -153,11 +171,11 @@ describe('creation groups with capitals and accented letters', () => {
     expect(reloaded.tag).toBe('Öffentlichkeitsarbeit')
   })
 
-  // ⚠️ A group must not clash with ITSELF. The lookup runs on a utf8mb4_unicode_ci column
-  // and is therefore case- and accent-insensitive, so searching for the new spelling
-  // returns the very group being renamed. Without an id check that reads as "already
-  // exists" -- which made every purely cosmetic respelling impossible, and blocked the one
-  // way to reach memos carrying a misspelling: rename the group onto it, adopt, rename back.
+  // ⚠️ A group must not clash with ITSELF. The lookup goes by tag_key, which ignores case,
+  // so searching for a new capitalisation returns the very group being renamed. Without an
+  // id check that reads as "already exists" -- which made every cosmetic respelling
+  // impossible, and blocked the one way to reach memos carrying a misspelling: rename the
+  // group onto it, adopt, rename back.
   describe('respelling a group as itself', () => {
     it('allows dropping an umlaut from its own slug', async () => {
       const tag = await makeTag('Mönchengladbach', 'Mönchengladbach')
@@ -229,9 +247,9 @@ describe('reserved slugs', () => {
 })
 
 describe('addCreationGroup', () => {
-  it('refuses a tag that is taken, also in another spelling, and leaves the group as it was', async () => {
+  it('refuses a tag that is taken, also in other case, and leaves the group as it was', async () => {
     const taken = await makeTag('Löschzug', 'Löschzug')
-    for (const spelling of ['Löschzug', 'loschzug']) {
+    for (const spelling of ['Löschzug', 'LÖSCHZUG']) {
       await expect(resolver.addCreationGroup(spelling, 'Duplicate')).rejects.toThrow(
         'Creation group already exists',
       )
