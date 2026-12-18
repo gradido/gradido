@@ -205,7 +205,7 @@ Always weigh performance and readability together — neither is traded away sil
 
 ## Migrations
 
-- Data migrations write in batches of 500 rows wherever possible.
+- A data migration that loads rows into JS, changes them there and writes them back does so in batches of 500 rows. A table that stays small by its nature (`creation_groups`, rows an admin creates by hand) may be written in one statement.
 - Import as little as possible. A migration must keep doing exactly what it did when it was written, so it carries a frozen copy of the rules it applies instead of importing helpers that keep evolving (see `0116`). Import only what cannot reasonably be rebuilt in plain TypeScript or SQL — `0102` needs the decay calculation from `shared-native`, `0116` the transliteration tables.
 
 # Error handling
@@ -312,6 +312,7 @@ Compact and readable beats visibly thorough. Volume is expensive three times ove
 
   Where none of the three fits, or it is not clear which does, inline.
 - **A comment describes the code as it is, not how it came to be.** It says what the code does and why it does it this way now. What it used to do, what was removed, which bug led to a line, who changed it -- that is history, and history is in git (`git log`, `git blame`). Not `// not m.Attributes any more: its index signature hid that busy was gone`. Where a comparison with an alternative explains the decision, name the alternative as it stands today, not as a former state. And no comment for what a TypeScript or Mithril developer knows anyway (that a type without an index signature rejects an unknown attribute): such a comment explains the language, not this code.
+- **A top-level function is declared with `function`**, not as `const name = () =>` or `const name = async () =>`: the keyword tells at a glance that a function is defined here. Callbacks written inline stay arrow functions.
 - **Read it back as the other person.** The question is not whether the code is thorough but whether a TypeScript developer sees in one pass what it does. Three dense lines that carry the whole decision beat ten that carry it in pieces.
 
 # Judgement calls
