@@ -80,6 +80,7 @@ namespace gradido::user {
             connection.finish();
             return answer;
         }
+        answer.lastTransaction = true;
         db::integerOf(row[1], lastId);
         // TODO: remove after make balance column not null in db
         if (row[2].is_null || !db::integerOf(row[2], total)) {

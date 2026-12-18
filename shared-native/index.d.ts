@@ -917,8 +917,11 @@ export class NativeDatabase {
 /** The reads of database's NativeUserRepository; see UserRepository for what they answer. */
 export class NativeUserQueries {
   constructor(db: NativeDatabase)
-  /** balance in gdd units (GradidoUnit's bigint), rounded to the cent; linkCount: the open links held back */
-  balanceAt(userId: number, timeMs: number): Promise<{ balance: bigint; linkCount: number }>
+  /** balance in gdd units (GradidoUnit's bigint), rounded to the cent; linkCount: the open links held back; lastTransaction: whether the member has a booking up to timeMs */
+  balanceAt(
+    userId: number,
+    timeMs: number,
+  ): Promise<{ balance: bigint; linkCount: number; lastTransaction: boolean }>
   /** null where no member of this community has the gradido id */
   /** @param gradidoId - the 16 bytes of the uuid */
   roleByGradidoId(

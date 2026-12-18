@@ -53,6 +53,7 @@ namespace gradido {
                 Napi::Object answer = Napi::Object::New(env);
                 answer.Set("balance", Napi::BigInt::New(env, mBalance.balance));
                 answer.Set("linkCount", Napi::Number::New(env, mBalance.linkCount));
+                answer.Set("lastTransaction", Napi::Boolean::New(env, mBalance.lastTransaction));
                 return answer;
             }
 

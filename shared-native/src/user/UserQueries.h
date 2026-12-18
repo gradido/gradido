@@ -21,12 +21,14 @@ namespace gradido::user {
         grdd_unit balance = 0;
         // the open links held back from the balance
         uint32_t linkCount = 0;
+        // whether the member has a booking up to the time asked for
+        bool lastTransaction = false;
     };
 
     /**
      * UserRepository.balanceAt: the last booking up to @p timeMs decayed to @p timeMs, less what
      * the member's links open at @p timeMs hold back, to the cent, and how many links that are.
-     * 0 and 0 without a booking by then.
+     * 0, 0 and no lastTransaction without a booking by then.
      */
     Balance balanceAt(db::Connection& connection, uint32_t userId, int64_t timeMs);
 

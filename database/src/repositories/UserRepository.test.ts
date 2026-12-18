@@ -92,12 +92,16 @@ describe.each([
     ['with an open link', () => peter],
     ['without links', () => bob],
   ])('answers 0 for a member without bookings, %s', async (_, member) => {
-    expect(await make().balanceAt(member().id, time)).toMatchObject({ linkCount: 0 })
+    expect(await make().balanceAt(member().id, time)).toMatchObject({
+      linkCount: 0,
+      lastTransaction: false,
+    })
     expect((await make().balanceAt(member().id, time)).balance.toString()).toBe('0')
   })
 
   it('answers the last booking decayed, less the open link, to the cent', async () => {
-    const { balance, linkCount } = await make().balanceAt(bibi.id, time)
+    const { balance, linkCount, lastTransaction } = await make().balanceAt(bibi.id, time)
+    expect(lastTransaction).toBe(true)
     expect(balance.toString()).not.toBe('0')
     expect(balance.toString()).toBe((await reference.balanceAt(bibi.id, time)).balance.toString())
     expect(linkCount).toBe(1)
@@ -107,7 +111,8 @@ describe.each([
     // bibi's only booking: before it there is no balance, whatever links there are
     const booked = (await dbFindLastTransactionBalance(bibi.id))!.balanceDate
     const before = new Date(booked.getTime() - 60_000)
-    const { balance, linkCount } = await make().balanceAt(bibi.id, before)
+    const { balance, linkCount, lastTransaction } = await make().balanceAt(bibi.id, before)
+    expect(lastTransaction).toBe(false)
     expect(balance.toString()).toBe('0')
     expect(linkCount).toBe(0)
   })

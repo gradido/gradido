@@ -36,7 +36,7 @@ import {
   dbSelectTransactionPictureHeads,
   dbSelectTransactionPictureImageForMember,
   dbSelectTransactionReactions,
-  dbSelectTransactionsByUserId,
+  dbSelectTransactionsByUserIdLegacy,
   Transaction as dbTransaction,
   TransactionLink as dbTransactionLink,
   User as dbUser,
@@ -443,7 +443,7 @@ export class TransactionResolver {
     // find transactions
     // first page can contain 26 due to virtual decay transaction
     const offset = (currentPage - 1) * pageSize
-    const [userTransactions, userTransactionsCount] = await dbSelectTransactionsByUserId(
+    const [userTransactions, userTransactionsCount] = await dbSelectTransactionsByUserIdLegacy(
       user.id,
       pageSize,
       offset,

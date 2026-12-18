@@ -1,5 +1,6 @@
 import {
   and,
+  asc,
   count,
   desc,
   eq,
@@ -16,7 +17,7 @@ import {
 import { unionAll } from 'drizzle-orm/mysql-core'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { ContactOrigin, GradidoUnit, isAliasEraName, Order, Result, Uuid, VoidResult } from 'shared'
-import { In } from 'typeorm'
+import { In, Or } from 'typeorm'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
 import { TransactionTypeId } from '../enum'
@@ -347,7 +348,7 @@ const mergeSamePerson = (rows: ContactRow[]): ContactRow[] => {
  * same result. Renamed for the `db…` rule because this delivery touched it (the way
  * `dbGetUserById` was); `getLastTransaction` above is untouched and keeps its name.
  */
-export const dbSelectTransactionsByUserId = async (
+export const dbSelectTransactionsByUserIdLegacy = async (
   userId: number,
   limit: number,
   offset: number,
@@ -368,6 +369,39 @@ export const dbSelectTransactionsByUserId = async (
     skip: offset,
     take: limit,
   })
+}
+
+export function dbSelectTransactionsByUserId(
+  userId: number,
+  limit: number,
+  offset: number,
+  order: Order,
+  counterparty?: BookingCounterparty,
+): Promise<TransactionSelect[]> {
+  const drizzleOrder = order === Order.ASC ? asc : desc
+  return drizzleDb().select().from(transactionsTable).where(and(
+    eq(transactionsTable.userId, userId),
+    counterparty ? and(
+      inArray(transactionsTable.typeId, COUNTERPARTY_TYPES),
+      eq(transactionsTable.linkedUserGradidoId, counterparty.gradidoId),
+      eq(transactionsTable.linkedUserCommunityUuid, counterparty.communityUuid)
+    ) : undefined
+  )).orderBy(drizzleOrder(transactionsTable.balanceDate), drizzleOrder(transactionsTable.id))
+    .offset(offset).limit(limit)  
+} 
+
+export async function dbCountTransactionsByUserId(
+  userId: number, counterparty?: BookingCounterparty,
+): Promise<number> {  
+  const [row] = await drizzleDb().select({ count: count() }).from(transactionsTable).where(and(
+    eq(transactionsTable.userId, userId),
+    counterparty ? and(
+      inArray(transactionsTable.typeId, COUNTERPARTY_TYPES),
+      eq(transactionsTable.linkedUserGradidoId, counterparty.gradidoId),
+      eq(transactionsTable.linkedUserCommunityUuid, counterparty.communityUuid)
+    ) : undefined
+  ))
+  return row.count
 }
 
 const TransactionNotFound = (where: string) => new DBNotFoundError('transactions', where)

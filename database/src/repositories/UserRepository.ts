@@ -29,18 +29,18 @@ export class UserRepository {
     userId: number,
     time: Date,
     tx?: DrizzleTransaction,
-  ): Promise<{ balance: GradidoUnit; linkCount: number }> {
+  ): Promise<{ balance: GradidoUnit; linkCount: number; lastTransaction: boolean }> {
     const rows = await dbSelectLastBalanceAndOpenLinkHolds(userId, time, tx)
-    const lastTransaction = rows.find((row) => Number(row.kind) === 0)
-    if (!lastTransaction) {
-      return { balance: new GradidoUnit(0n), linkCount: 0 }
+    const lastTransactionEntry = rows.find((row) => Number(row.kind) === 0)
+    if (!lastTransactionEntry) {
+      return { balance: new GradidoUnit(0n), linkCount: 0, lastTransaction: false }
     }
-    const lastTransactionBalance = lastTransaction.value
+    const lastTransactionBalance = lastTransactionEntry.value
     // TODO: remove after make balance column not null in db
     if (!lastTransactionBalance) {
-      throw new Error(`transaction ${lastTransaction.id} has no balance`)
+      throw new Error(`transaction ${lastTransactionEntry.id} has no balance`)
     }
-    let balance = lastTransactionBalance.calculateDecay(lastTransaction.date, time).balance
+    let balance = lastTransactionBalance.calculateDecay(lastTransactionEntry.date, time).balance
     for (const link of rows) {
       if (Number(link.kind) === 0) {
         continue
@@ -51,7 +51,11 @@ export class UserRepository {
       // link.value = holdAvailableAmount
       balance = balance.subtract(link.value.decayed(link.date, time))
     }
-    return { balance: balance.toDecimalPlaces(2), linkCount: rows.length - 1 }
+    return {
+      balance: balance.toDecimalPlaces(2),
+      linkCount: rows.length - 1,
+      lastTransaction: true,
+    }
   }
 
   /**
@@ -81,13 +85,16 @@ export class NativeUserRepository extends UserRepository {
     userId: number,
     time: Date,
     tx?: DrizzleTransaction,
-  ): Promise<{ balance: GradidoUnit; linkCount: number }> {
+  ): Promise<{ balance: GradidoUnit; linkCount: number; lastTransaction: boolean }> {
     // a transaction of drizzle's runs on a connection the native side cannot join
     if (tx) {
       return super.balanceAt(userId, time, tx)
     }
-    const { balance, linkCount } = await this.native.balanceAt(userId, time.getTime())
-    return { balance: new GradidoUnit(balance), linkCount }
+    const { balance, linkCount, lastTransaction } = await this.native.balanceAt(
+      userId,
+      time.getTime(),
+    )
+    return { balance: new GradidoUnit(balance), linkCount, lastTransaction }
   }
 
   override userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {
