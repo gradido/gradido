@@ -138,7 +138,12 @@ describe.each([
     ['with a role row', () => peter, 'ADMIN'],
   ])('answers the member %s with their role', async (_, member, role) => {
     const { id, gradidoID } = member()
-    expect(await make().userRoleByGradidoId(gradidoID)).toEqual({ id, role, supportDuty: false })
+    expect(await make().userRoleByGradidoId(gradidoID)).toEqual({
+      id,
+      role,
+      supportDuty: false,
+      creationAllowed: true,
+    })
   })
 
   it('answers null for a gradido id no member has', async () => {

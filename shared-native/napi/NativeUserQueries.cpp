@@ -80,6 +80,7 @@ namespace gradido {
                 answer.Set("id", Napi::Number::New(env, mMember.id));
                 answer.Set("role", mMember.hasRole ? Napi::String::New(env, mMember.role) : env.Null());
                 answer.Set("supportDuty", Napi::Boolean::New(env, mMember.supportDuty));
+                answer.Set("creationAllowed", Napi::Boolean::New(env, mMember.creationAllowed));
                 return answer;
             }
 

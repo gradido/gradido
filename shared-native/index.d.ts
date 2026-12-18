@@ -923,7 +923,12 @@ export class NativeUserQueries {
   /** @param gradidoId - the 16 bytes of the uuid */
   roleByGradidoId(
     gradidoId: Uint8Array,
-  ): Promise<{ id: number; role: string | null; supportDuty: boolean } | null>
+  ): Promise<{
+    id: number
+    role: string | null
+    supportDuty: boolean
+    creationAllowed: boolean
+  } | null>
   /**
    * The home member with the gradido id, not deleted: every column of the users row, with
    * `emailContact` (the address in force) and `role` (null without one), keyed and typed as

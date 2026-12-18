@@ -327,6 +327,7 @@ export async function dbFindUserRoleByGradidoId(
         id: usersTable.id,
         role: userRolesTable.role,
         supportDuty: userRolesTable.supportDuty,
+        creationAllowed: usersTable.creationAllowed,
       })
       .from(usersTable)
       .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
@@ -340,7 +341,7 @@ export async function dbFindUserRoleByGradidoId(
       .limit(1)
   }, tx).execute({ gradidoId })
   if (row) {
-    return { id: row.id, role: row.role, supportDuty: row.supportDuty ?? false }
+    return { ...row, supportDuty: row.supportDuty ?? false }
   }
   return null
 }

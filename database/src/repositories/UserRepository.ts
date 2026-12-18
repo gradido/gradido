@@ -10,6 +10,8 @@ export type MemberRole = {
   id: number
   role: string | null
   supportDuty: boolean
+  /** false for a project account: it creates nothing (RESTRICTED_FOR_PROJECT_ACCOUNT) */
+  creationAllowed: boolean
 }
 
 /**
@@ -55,8 +57,8 @@ export class UserRepository {
   }
 
   /**
-   * The member of this community with the gradido id and their role row (role null without one):
-   * what an auth check needs. Null where no member of this community has the id.
+   * The member of this community with the gradido id, their role row (role null without one) and
+   * whether they may create: what an auth check needs. Null where no member of this community has the id.
    */
   async userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {
     return dbFindUserRoleByGradidoId(gradidoId)
