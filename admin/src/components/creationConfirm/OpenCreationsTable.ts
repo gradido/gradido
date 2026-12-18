@@ -15,6 +15,7 @@ import {
   rowTone,
 } from '@/data/Contribution.logic'
 import type { ListedContribution } from '@/data/Contribution.schema'
+import type { NumberedCreationGroup } from '@/data/CreationGroup.schema'
 import { isTheModerator } from '@/data/Member.logic'
 import { d, t } from '@/i18n'
 import { adminStore } from '@/store/admin.store'
@@ -52,11 +53,11 @@ interface Attrs {
   phone: boolean
   /** whether this tab offers Crea to this moderator */
   showCrea: boolean
-  groups: { tag: string; name: string | null }[]
+  groups: NumberedCreationGroup[]
   ondecide: (contribution: ListedContribution, decision: Decision) => void
   onsearch: (email: string) => void
-  /** moves a contribution to the groups `tags`; whether the server took it */
-  onassign: (contributionId: number, tags: string[]) => Promise<boolean>
+  /** moves a contribution to the groups `creationGroupIds`; whether the server took it */
+  onassign: (contributionId: number, creationGroupIds: number[]) => Promise<boolean>
   /** whether the list hides what waits for a resubmission */
   hideResubmission: boolean
   /** the list anew, after a change an open row cannot take in place */
@@ -68,7 +69,7 @@ interface Attrs {
   class?: string
 }
 
-type GroupChange = { contribution: ListedContribution; tag: string; from: string; to: string }
+type GroupChange = { contribution: ListedContribution; value: string; from: string; to: string }
 
 const LIST_AVATAR_SIZE = 48
 
@@ -159,23 +160,24 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
       { value: '', text: t('contribution.noGroup') },
       ...groups.map(creationGroupOption),
     ]
-    const groupOf = (contribution: ListedContribution) => contribution.creationGroups[0]?.tag ?? ''
-    const groupLabel = (tag: string) =>
-      groupOptions.find((option) => option.value === tag)?.text ?? tag
+    const groupOf = (contribution: ListedContribution) =>
+      String(contribution.creationGroups[0]?.id ?? '')
+    const groupLabel = (value: string) =>
+      groupOptions.find((option) => option.value === value)?.text ?? value
 
-    const pickGroup = (contribution: ListedContribution, tag: string) => {
-      if (tag === groupOf(contribution)) {
+    const pickGroup = (contribution: ListedContribution, value: string) => {
+      if (value === groupOf(contribution)) {
         return
       }
-      this.picked.set(contribution.id, tag)
+      this.picked.set(contribution.id, value)
       this.change = {
         contribution,
-        tag,
+        value,
         // every group it has: saving replaces them all, and the question says what goes
         from: contribution.creationGroups.length
-          ? contribution.creationGroups.map((group) => groupLabel(group.tag)).join(', ')
+          ? creationGroupLabels(contribution.creationGroups)
           : groupLabel(''),
-        to: groupLabel(tag),
+        to: groupLabel(value),
       }
     }
     const dropChange = () => {
@@ -185,9 +187,9 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
       this.change = null
     }
     // The pick stays on screen until the new list comes, so that it does not flick back and forth.
-    const confirmChange = async ({ contribution, tag }: GroupChange) => {
+    const confirmChange = async ({ contribution, value }: GroupChange) => {
       this.change = null
-      if (!(await attrs.onassign(contribution.id, tag ? [tag] : []))) {
+      if (!(await attrs.onassign(contribution.id, value ? [Number(value)] : []))) {
         this.picked.delete(contribution.id)
       }
     }
@@ -257,7 +259,7 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
             size: 'sm',
             class: 'group-select',
             label: t('contribution.changeGroup'),
-            onchange: (tag: string) => pickGroup(contribution, tag),
+            onchange: (value: string) => pickGroup(contribution, value),
           })
         : m(
             '.fw-bold',

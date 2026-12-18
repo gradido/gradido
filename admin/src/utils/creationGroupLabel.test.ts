@@ -33,12 +33,10 @@ describe('creationGroupLabels', () => {
 })
 
 describe('creationGroupOption', () => {
-  // ⚠️ The value is the TAG, never the id. The whole feature keys on the canonical tag
-  // string, so an option carrying an id would fail only once someone picks it.
-  it('offers the tag as the value and the name as the text', () => {
+  it('offers the id as the value and the name as the text', () => {
     const group = { id: 7, tag: 'music', name: 'Musik' }
     expect(creationGroupOption(group)).toEqual({
-      value: 'music',
+      value: '7',
       text: 'Musik',
     })
   })

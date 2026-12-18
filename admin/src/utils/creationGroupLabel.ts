@@ -22,9 +22,8 @@ export const creationGroupLabel = (creationGroup: CreationGroup) =>
 export const creationGroupLabels = (creationGroups: CreationGroup[] | null | undefined) =>
   (creationGroups ?? []).map(creationGroupLabel).join(', ')
 
-// The shape the BFormSelect / ThemedSelect options want. The value is the tag, never the id:
-// the whole feature keys on the canonical tag string.
-export const creationGroupOption = (creationGroup: CreationGroup) => ({
-  value: creationGroup.tag,
+// The shape the ThemedSelect options want. The value is the id, as the select takes only strings.
+export const creationGroupOption = (creationGroup: CreationGroup & { id: number }) => ({
+  value: String(creationGroup.id),
   text: creationGroupLabel(creationGroup),
 })

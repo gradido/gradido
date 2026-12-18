@@ -33,6 +33,7 @@ import { UserQuery } from '@/components/UserQuery'
 import { WaitingNote } from '@/components/WaitingNote'
 import { CONFIG } from '@/config'
 import {
+  creationGroupFilterArguments,
   creationGroupFilterOptions,
   HANDLED_FILTER,
   isOpen,
@@ -266,7 +267,7 @@ export class CreationConfirm implements ClassComponent {
       statusFilter: open && this.waiting ? WAITING_STATES[this.waiting] : TABS[tab].states,
       query: this.query,
       hideResubmission: open && this.hideResubmission && !onlyResubmission,
-      creationGroup: this.group,
+      ...creationGroupFilterArguments(this.group),
       ...(onlyResubmission ? { onlyResubmission } : {}),
     }
   }
@@ -398,8 +399,11 @@ export class CreationConfirm implements ClassComponent {
     toastSuccess(t(DECISIONS[decision].done))
   }
 
-  private async assign(contributionId: number, tags: string[]) {
-    const answer = await graphqlRequest(assignContributionCreationGroups, { contributionId, tags })
+  private async assign(contributionId: number, creationGroupIds: number[]) {
+    const answer = await graphqlRequest(assignContributionCreationGroups, {
+      contributionId,
+      creationGroupIds,
+    })
     if (!answer.success) {
       toastError(answer.error.message)
       return false
@@ -590,7 +594,8 @@ export class CreationConfirm implements ClassComponent {
           this.query = email
           this.searchAnew()
         },
-        onassign: (contributionId: number, tags: string[]) => this.assign(contributionId, tags),
+        onassign: (contributionId: number, creationGroupIds: number[]) =>
+          this.assign(contributionId, creationGroupIds),
         hideResubmission: this.filterOf(this.tab).hideResubmission,
         // the text changed, or a resubmission hides the contribution: the list as it is now, and
         // beside another tab the number at "Offen" -- a search may no longer find it

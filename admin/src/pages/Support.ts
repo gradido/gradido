@@ -26,7 +26,11 @@ import { ThemedSelect } from '@/components/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/Toasts'
 import { UserQuery } from '@/components/UserQuery'
 import { WaitingNote } from '@/components/WaitingNote'
-import { creationGroupFilterOptions, HANDLED_FILTER } from '@/data/Contribution.logic'
+import {
+  creationGroupFilterArguments,
+  creationGroupFilterOptions,
+  HANDLED_FILTER,
+} from '@/data/Contribution.logic'
 import {
   creationGroupsAndHandledSupportSchema,
   type NumberedCreationGroup,
@@ -349,7 +353,7 @@ export class Support implements ClassComponent {
     return {
       statuses: open && this.waiting ? WAITING_STATES[this.waiting] : TABS[tab].states,
       query: this.query,
-      creationGroup: this.group,
+      ...creationGroupFilterArguments(this.group),
       // the resubmissions are hidden on the open tab only
       hideResubmission: open && this.hideResubmission && !onlyResubmission,
       ...(onlyResubmission ? { onlyResubmission } : {}),
@@ -404,14 +408,14 @@ export class Support implements ClassComponent {
   }
 
   /**
-   * Hands a request on to the group `tag`, '' for none (K4), without a mail; whether the server
-   * took it. Then the page as it is now: by the moderator's groups the request may have left the
-   * list.
+   * Hands a request on to the group `creationGroupId`, null for none (K4), without a mail; whether
+   * the server took it. Then the page as it is now: by the moderator's groups the request may have
+   * left the list.
    */
-  private async reassign(ticket: ListedSupportTicket, tag: string) {
+  private async reassign(ticket: ListedSupportTicket, creationGroupId: number | null) {
     const answer = await graphqlRequest(adminReassignSupportTicket, {
       supportTicketId: ticket.id,
-      creationGroupTag: tag,
+      creationGroupId,
     })
     if (answer.success) {
       toastSuccess(t('support.reassigned'))
@@ -557,7 +561,8 @@ export class Support implements ClassComponent {
           this.searchAnew()
         },
         groups: this.groups,
-        onassign: (ticket: ListedSupportTicket, tag: string) => this.reassign(ticket, tag),
+        onassign: (ticket: ListedSupportTicket, creationGroupId: number | null) =>
+          this.reassign(ticket, creationGroupId),
         onwritten: () => this.written(),
       }),
       // on a phone `‹`, three numbers and `›`; at the desk five places with the ellipses, and « »

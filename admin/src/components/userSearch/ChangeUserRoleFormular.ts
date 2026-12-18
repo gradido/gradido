@@ -3,9 +3,12 @@
 import m, { type ClassComponent, type Vnode } from 'mithril'
 import * as v from 'valibot'
 import { ConfirmModal } from '@/components/bootstrap/ConfirmModal'
-import { type Option, ThemedSelect } from '@/components/ThemedSelect'
+import { ThemedSelect } from '@/components/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/Toasts'
-import { creationGroupNameSchema } from '@/data/CreationGroup.schema'
+import {
+  type NumberedCreationGroup,
+  numberedCreationGroupSchema,
+} from '@/data/CreationGroup.schema'
 import { isTheModerator } from '@/data/Member.logic'
 import type { SearchedMember } from '@/data/SearchedMember.schema'
 import { graphqlRequest } from '@/graphql/client'
@@ -21,7 +24,7 @@ import { setUserRole } from '@/graphql/setUserRole'
 import { adminSetSupportDuty } from '@/graphql/supportTickets.graphql'
 import { t } from '@/i18n'
 import { adminStore } from '@/store/admin.store'
-import { creationGroupOption } from '@/utils/creationGroupLabel'
+import { creationGroupLabel, creationGroupOption } from '@/utils/creationGroupLabel'
 // after ThemedSelect's sheet: the width of `role-select` wins over its full width
 import '@/components/ChangeUserRoleFormular.css'
 
@@ -37,7 +40,7 @@ const ROLES = [
   ['ADMIN', 'userRole.selectRoles.admin'],
 ] as const
 
-const groupsSchema = v.array(creationGroupNameSchema)
+const groupsSchema = v.array(numberedCreationGroupSchema)
 const scopeSchema = v.array(v.string())
 
 /**
@@ -49,8 +52,9 @@ export class ChangeUserRoleFormular implements ClassComponent<Attrs> {
   private role = 'USER'
   private selected = 'USER'
   private asking = false
-  private groups: Option[] = []
-  private mainTag = ''
+  private groups: NumberedCreationGroup[] = []
+  // the id of the main group as the dropdown takes it, '' for none
+  private mainGroupId = ''
   private scope: string[] = []
   private creationAllowed = true
   // one switch at a time: an older answer must not win over a newer flip
@@ -93,10 +97,10 @@ export class ChangeUserRoleFormular implements ClassComponent<Attrs> {
       graphqlRequest<{ userCreationGroups: unknown }>(userCreationGroups, { userId }),
     ])
     if (all.success) {
-      this.groups = v.parse(groupsSchema, all.value.creationGroups).map(creationGroupOption)
+      this.groups = v.parse(groupsSchema, all.value.creationGroups)
     }
     if (theirs.success) {
-      this.mainTag = v.parse(groupsSchema, theirs.value.userCreationGroups)[0]?.tag ?? ''
+      this.mainGroupId = String(v.parse(groupsSchema, theirs.value.userCreationGroups)[0]?.id ?? '')
     }
   }
 
@@ -141,17 +145,19 @@ export class ChangeUserRoleFormular implements ClassComponent<Attrs> {
     toastSuccess(t('userRole.successfullyChangedTo', { role: t(text) }))
   }
 
-  private async saveMainTag(userId: number, tag: string) {
-    this.mainTag = tag
+  private async saveMainGroup(userId: number, groupId: string) {
+    this.mainGroupId = groupId
     const answer = await graphqlRequest<{ setUserCreationGroups: unknown }>(setUserCreationGroups, {
       userId,
-      tags: tag ? [tag] : [],
+      creationGroupIds: groupId ? [Number(groupId)] : [],
     })
     if (!answer.success) {
       toastError(answer.error.message)
       return
     }
-    this.mainTag = v.parse(groupsSchema, answer.value.setUserCreationGroups)[0]?.tag ?? ''
+    this.mainGroupId = String(
+      v.parse(groupsSchema, answer.value.setUserCreationGroups)[0]?.id ?? '',
+    )
     toastSuccess(t('userRole.savedCreationGroups'))
   }
 
@@ -263,9 +269,12 @@ export class ChangeUserRoleFormular implements ClassComponent<Attrs> {
         m(ThemedSelect, {
           class: 'role-select',
           'data-test': 'user-main-tag',
-          value: this.mainTag,
-          options: [{ value: '', text: t('userRole.creationGroups.none') }, ...this.groups],
-          onchange: (tag: string) => this.saveMainTag(userId, tag),
+          value: this.mainGroupId,
+          options: [
+            { value: '', text: t('userRole.creationGroups.none') },
+            ...this.groups.map(creationGroupOption),
+          ],
+          onchange: (groupId: string) => this.saveMainGroup(userId, groupId),
         }),
         m('small.d-block.text-muted.mt-1', t('userRole.creationGroups.help')),
       ]),
@@ -290,7 +299,10 @@ export class ChangeUserRoleFormular implements ClassComponent<Attrs> {
               [
                 { value: '*all', text: t('userRole.scope.all') },
                 { value: '*untagged', text: t('userRole.scope.untagged') },
-                ...this.groups,
+                ...this.groups.map((group) => ({
+                  value: group.tag,
+                  text: creationGroupLabel(group),
+                })),
               ].map(({ value, text }) =>
                 m('option', { value, selected: this.scope.includes(value) }, text),
               ),
