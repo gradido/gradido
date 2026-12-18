@@ -1161,8 +1161,8 @@ test('filters by group from the first page, and opens on all the moderator sees'
     de.creationGroupFilter.all,
     de.creationGroupFilter.grouped,
     de.creationGroupFilter.untagged,
-    'Garten',
     '#kueche',
+    'Garten',
     // below a divider, a way and no choice (MG2)
     de.creationGroupFilter.chooseMine,
   ])
@@ -1254,8 +1254,8 @@ test('opens on "Meine Gruppen" for whoever chose, and offers their groups alone 
   await row(page, 0).locator('.group-select .dropdown-toggle').click()
   await expect(row(page, 0).locator('.group-select .dropdown-item')).toHaveText([
     de.contribution.noGroup,
-    'Garten',
     '#kueche',
+    'Garten',
   ])
 })
 
@@ -1277,8 +1277,8 @@ test('follows the column "Support" alone, whatever the column "Schöpfung" holds
     de.creationGroupFilter.all,
     de.creationGroupFilter.grouped,
     de.creationGroupFilter.untagged,
-    'Garten',
     '#kueche',
+    'Garten',
     de.creationGroupFilter.chooseMine,
   ])
   expect(graphql.sentFor('handledSupportGroups')).toHaveLength(1)
@@ -1302,8 +1302,8 @@ test('opens on everything, without "Meine Gruppen", where the support is switche
     de.creationGroupFilter.all,
     de.creationGroupFilter.grouped,
     de.creationGroupFilter.untagged,
-    'Garten',
     '#kueche',
+    'Garten',
     de.creationGroupFilter.editMine,
   ])
 

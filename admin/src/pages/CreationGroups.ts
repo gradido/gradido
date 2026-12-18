@@ -21,6 +21,7 @@ import {
 } from '@/graphql/creationGroups.graphql'
 import { d, t } from '@/i18n'
 import classes from '@/pages/CreationGroups.module.css'
+import { creationGroupsByLabel } from '@/utils/creationGroupLabel'
 
 type Adoption = {
   group: CreationGroup
@@ -65,10 +66,10 @@ export class CreationGroups implements ClassComponent {
       toastError(answer.error.message)
       return
     }
-    this.groups = v.parse(
-      v.object({ creationGroups: v.array(creationGroupSchema) }),
-      answer.value,
-    ).creationGroups
+    this.groups = creationGroupsByLabel(
+      v.parse(v.object({ creationGroups: v.array(creationGroupSchema) }), answer.value)
+        .creationGroups,
+    )
   }
 
   private async create() {

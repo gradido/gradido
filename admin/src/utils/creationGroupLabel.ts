@@ -14,16 +14,29 @@
 //
 // The one place that does NOT use this is the adoption dialog's title (CreationGroups.tsx): it
 // writes the same form by hand and prints the tag separately on the two lines below.
+import { currentLocale } from '@/i18n'
+
 export type CreationGroup = { name?: string | null; tag: string }
 
 export const creationGroupLabel = (creationGroup: CreationGroup) =>
   creationGroup.name || `#${creationGroup.tag}`
 
 export const creationGroupLabels = (creationGroups: CreationGroup[] | null | undefined) =>
-  (creationGroups ?? []).map(creationGroupLabel).join(', ')
+  creationGroupsByLabel(creationGroups ?? [])
+    .map(creationGroupLabel)
+    .join(', ')
+
+// The order the admin shows groups in: by label, in the language shown.
+export function creationGroupsByLabel<Group extends CreationGroup>(creationGroups: Group[]) {
+  return [...creationGroups].sort((a, b) =>
+    creationGroupLabel(a).localeCompare(creationGroupLabel(b), currentLocale()),
+  )
+}
 
 // The shape the ThemedSelect options want. The value is the id, as the select takes only strings.
-export const creationGroupOption = (creationGroup: CreationGroup & { id: number }) => ({
-  value: String(creationGroup.id),
-  text: creationGroupLabel(creationGroup),
-})
+export function creationGroupOption(creationGroup: CreationGroup & { id: number }) {
+  return {
+    value: String(creationGroup.id),
+    text: creationGroupLabel(creationGroup),
+  }
+}

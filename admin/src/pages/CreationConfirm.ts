@@ -64,6 +64,7 @@ import {
   askingOpenCreations,
   askOpenCreations,
 } from '@/store/openCreations.store'
+import { creationGroupsByLabel } from '@/utils/creationGroupLabel'
 import { keepLastSearch, keepLastTab, lastSearch, lastTab } from '@/utils/lastSearch'
 import { isPhone } from '@/viewport'
 import bellIcon from '~icons/bi/bell-fill'
@@ -211,7 +212,7 @@ export class CreationConfirm implements ClassComponent {
           creationGroupsAndHandledSchema,
           answer.value,
         )
-        this.groups = creationGroups
+        this.groups = creationGroupsByLabel(creationGroups)
         keepHandledCreationGroups(of, handledCreationGroups, choiceAsked)
         // "" is offered with a choice only, to whoever may choose. Picked while the page still knew
         // one that was cleared on another device, the same list is called by the row that now means

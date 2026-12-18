@@ -117,10 +117,10 @@ export const memoComment = (contribution: ListedContribution) =>
  * scoped to groups: all of theirs, the ungrouped where the scope covers them, and each of theirs;
  * scoped to no group, the ungrouped alone.
  */
-export const groupFilterOptions = (
+export function groupFilterOptions(
   moderator: Pick<Moderator, 'seesAllCreationGroups' | 'visibleCreationGroups' | 'seesUntagged'>,
   groups: NumberedCreationGroup[],
-): Option[] => {
+): Option[] {
   const untagged = { value: '*untagged', text: t('creationGroupFilter.untagged') }
   const grouped = { value: '*grouped', text: t('creationGroupFilter.grouped') }
   if (moderator.seesAllCreationGroups) {
@@ -156,12 +156,12 @@ export const groupFilterOptions = (
  * knows the choice (another device): the first list is right. The answer changes the words, and
  * whether "(mit und ohne Gruppe)" is "" or HANDLED_FILTER (CreationConfirm follows that).
  */
-export const creationGroupFilterOptions = (
+export function creationGroupFilterOptions(
   moderator: Pick<Moderator, 'seesAllCreationGroups' | 'visibleCreationGroups' | 'seesUntagged'>,
   groups: NumberedCreationGroup[],
   chosen: HandledCreationGroups | null,
   off = false,
-): Option[] => {
+): Option[] {
   if (!moderator.seesAllCreationGroups) {
     const options = groupFilterOptions(moderator, groups)
     return moderator.seesUntagged && moderator.visibleCreationGroups.length > 0

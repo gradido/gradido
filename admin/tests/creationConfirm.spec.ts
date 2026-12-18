@@ -21,7 +21,7 @@ const KEPT = 'gradido-admin-last-search'
 
 // What the page asks for. Without an order the server sorts DESC as well: the old admin leaves
 // it out from the second request on, so it is compared as the server reads it.
-const question = (
+function question(
   statusFilter: string[],
   // the page opens on "Meine Gruppen" for whoever sees every group, as the moderator here (MG1)
   {
@@ -32,19 +32,21 @@ const question = (
     currentPage = 1,
     onlyResubmission = false,
   } = {},
-) => ({
-  filter: {
-    statusFilter,
-    query,
-    hideResubmission,
-    creationGroup,
-    // a single group: sent only where one is chosen
-    ...(creationGroupId ? { creationGroupId } : {}),
-    // asked for only by the start page's line of the resubmissions
-    ...(onlyResubmission ? { onlyResubmission } : {}),
-  },
-  paginated: { currentPage, pageSize: 25, order: 'DESC' },
-})
+) {
+  return {
+    filter: {
+      statusFilter,
+      query,
+      hideResubmission,
+      creationGroup,
+      // a single group: sent only where one is chosen
+      ...(creationGroupId ? { creationGroupId } : {}),
+      // asked for only by the start page's line of the resubmissions
+      ...(onlyResubmission ? { onlyResubmission } : {}),
+    },
+    paginated: { currentPage, pageSize: 25, order: 'DESC' },
+  }
+}
 const listQuestions = (graphql: Sent) =>
   graphql.sentFor('adminListContributions').map(({ variables }) => {
     const paginated = variables.paginated as Variables | undefined
@@ -416,8 +418,8 @@ test('filters by group from the first page', async ({ page, graphql }) => {
     de.creationGroupFilter.all,
     de.creationGroupFilter.grouped,
     de.creationGroupFilter.untagged,
-    'Garten',
     '#kueche',
+    'Garten',
     // below a divider, a way and no choice (MG1)
     de.creationGroupFilter.chooseMine,
   ])
@@ -448,8 +450,8 @@ test('opens on everything, without "Meine Gruppen", where the creations are swit
     de.creationGroupFilter.all,
     de.creationGroupFilter.grouped,
     de.creationGroupFilter.untagged,
-    'Garten',
     '#kueche',
+    'Garten',
     de.creationGroupFilter.editMine,
   ])
 })
@@ -497,7 +499,7 @@ test('leads from the filter to "Meine Gruppen", and leaves the filter as it is',
 // The number at "Schöpfung" counts one thing (MG1): the open ones in "Meine Gruppen", the
 // resubmissions hidden -- what the start page counts --, whatever list the page shows. The number at
 // "Offen" counts the list (Bernd, 26.11.2026): here 2 in "Garten", 3 with its resubmissions.
-const counted = (variables: Variables) => {
+function counted(variables: Variables) {
   const filter = variables.filter as Variables
   const shown = filter.hideResubmission === false
   return filter.creationGroupId === 1 ? (shown ? 3 : 2) : shown ? 75 : 60

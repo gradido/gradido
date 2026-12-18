@@ -53,6 +53,7 @@ import {
 } from '@/store/admin.store'
 import { askMemberAvatars } from '@/store/memberAvatars.store'
 import { askOpenSupportTickets } from '@/store/openSupportTickets.store'
+import { creationGroupsByLabel } from '@/utils/creationGroupLabel'
 import { isPhone } from '@/viewport'
 import bellIcon from '~icons/bi/bell-fill'
 import checkIcon from '~icons/bi/check'
@@ -211,7 +212,7 @@ export class Support implements ClassComponent {
           creationGroupsAndHandledSupportSchema,
           answer.value,
         )
-        this.groups = creationGroups
+        this.groups = creationGroupsByLabel(creationGroups)
         keepHandledSupportGroups(of, handledSupportGroups, choiceAsked)
         // "" is offered beside a choice only, to whoever may choose. Picked while the page still
         // knew one that was cleared on another device, the same list is called by the row that now

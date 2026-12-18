@@ -24,7 +24,11 @@ import { setUserRole } from '@/graphql/setUserRole'
 import { adminSetSupportDuty } from '@/graphql/supportTickets.graphql'
 import { t } from '@/i18n'
 import { adminStore } from '@/store/admin.store'
-import { creationGroupLabel, creationGroupOption } from '@/utils/creationGroupLabel'
+import {
+  creationGroupLabel,
+  creationGroupOption,
+  creationGroupsByLabel,
+} from '@/utils/creationGroupLabel'
 // after ThemedSelect's sheet: the width of `role-select` wins over its full width
 import '@/components/ChangeUserRoleFormular.css'
 
@@ -97,7 +101,7 @@ export class ChangeUserRoleFormular implements ClassComponent<Attrs> {
       graphqlRequest<{ userCreationGroups: unknown }>(userCreationGroups, { userId }),
     ])
     if (all.success) {
-      this.groups = v.parse(groupsSchema, all.value.creationGroups)
+      this.groups = creationGroupsByLabel(v.parse(groupsSchema, all.value.creationGroups))
     }
     if (theirs.success) {
       this.mainGroupId = String(v.parse(groupsSchema, theirs.value.userCreationGroups)[0]?.id ?? '')
