@@ -18,7 +18,7 @@ import {
   listAllContributions,
 } from '@/graphql/contributions.graphql'
 import { creationGroupFilter } from '@/utils/creationGroupFilter'
-import { creationGroupLabel } from '@/utils/creationGroupLabel'
+import { creationGroupLabel, sortedByCreationGroupLabel } from '@/utils/creationGroupLabel'
 
 /** The community's contributions of the last months, a page at a time, with search and filter. */
 export const ContributionListAll = defineComponent({
@@ -26,7 +26,7 @@ export const ContributionListAll = defineComponent({
   setup(_, { expose }) {
     const route = useRoute()
     const router = useRouter()
-    const { t } = useI18n()
+    const { t, locale } = useI18n()
 
     // constants
     const pollInterval = CONFIG.AUTO_POLL_INTERVAL || undefined
@@ -78,12 +78,13 @@ export const ContributionListAll = defineComponent({
       { value: null, text: t('contribution.filter.all') },
       { value: '*grouped', text: t('contribution.filter.grouped') },
       { value: '*untagged', text: t('contribution.filter.noGroup') },
-      ...(creationGroupsResult.value?.communityCreationGroups ?? []).map(
-        (group: CreationGroup & { id: number }) => ({
-          value: group.id,
-          text: creationGroupLabel(group),
-        }),
-      ),
+      ...sortedByCreationGroupLabel<CreationGroup & { id: number }>(
+        creationGroupsResult.value?.communityCreationGroups ?? [],
+        locale.value,
+      ).map((group) => ({
+        value: group.id,
+        text: creationGroupLabel(group),
+      })),
     ])
 
     const { result, loading } = useQuery(

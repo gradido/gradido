@@ -54,10 +54,10 @@ export const ContributionListItem = defineComponent({
   setup(props, { emit, expose }) {
     // Group functions: the contribution's group takes the place of the old, unhelpful
     // "contribution text" heading. Several groups are listed one after another.
-    const groupLabel = computed(() => creationGroupLabels(props.creationGroups))
+    const groupLabel = computed(() => creationGroupLabels(props.creationGroups, locale.value))
 
     const { toastError, toastSuccess } = useAppToast()
-    const { t, d } = useI18n()
+    const { t, d, locale } = useI18n()
     const { GDD } = useFilters()
     const { getVariant, getIcon } = useContributionStatus()
 

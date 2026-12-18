@@ -1,3 +1,4 @@
+// AI-GENERATED — not an architecture reference
 import { describe, expect, it } from 'vitest'
 import { creationGroupFilter } from './creationGroupFilter'
 

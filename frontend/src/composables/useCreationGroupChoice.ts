@@ -6,7 +6,7 @@ import {
   creationGroups as creationGroupsQuery,
   suggestedCreationGroup as suggestedCreationGroupQuery,
 } from '@/graphql/contributions.graphql'
-import { creationGroupLabel } from '@/utils/creationGroupLabel'
+import { creationGroupLabel, sortedByCreationGroupLabel } from '@/utils/creationGroupLabel'
 
 type CreationGroup = { id: number; tag: string; name: string | null }
 
@@ -19,11 +19,8 @@ type CreationGroup = { id: number; tag: string; name: string | null }
  * `suggest` is false where nothing is to be pre-filled (a contribution being edited): then the
  * suggestion is not even asked for.
  */
-export const useCreationGroupChoice = ({
-  initial = null as number | null,
-  suggest = true,
-} = {}) => {
-  const { t } = useI18n()
+export function useCreationGroupChoice({ initial = null as number | null, suggest = true } = {}) {
+  const { t, locale } = useI18n()
   const { result: creationGroupsResult } = useQuery(creationGroupsQuery)
   // Asked of the server every time, never taken from the cache. Submitting swaps a form out for
   // its success screen, so coming back mounts a fresh one -- and a cached answer would be the one
@@ -43,7 +40,7 @@ export const useCreationGroupChoice = ({
 
   const options = computed(() => [
     { value: null, text: t('contribution.creationGroup.none') },
-    ...groups.value.map((creationGroup) => ({
+    ...sortedByCreationGroupLabel(groups.value, locale.value).map((creationGroup) => ({
       value: creationGroup.id,
       text: creationGroupLabel(creationGroup),
     })),

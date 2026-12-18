@@ -23,7 +23,7 @@ describe('staffSections', () => {
     expect(sections.groups[0].moderators).toEqual([])
   })
 
-  it('lists a moderator under each group they look after, with Crea or without', () => {
+  it('lists a moderator under each group they look after, with Crea or without, the groups by label', () => {
     const sections = staffSections(
       [
         member('mona', 'MODERATOR', { visibleCreationGroups: ['garten', 'chor'] }),
@@ -31,9 +31,14 @@ describe('staffSections', () => {
       ],
       [GARDEN, CHOIR],
     )
-    expect(sections.groups.map(({ moderators }) => moderators.map((one) => one.alias))).toEqual([
-      ['mona'],
-      ['kim', 'mona'],
+    expect(
+      sections.groups.map(({ group, moderators }) => [
+        group.tag,
+        moderators.map((one) => one.alias),
+      ]),
+    ).toEqual([
+      ['chor', ['kim', 'mona']],
+      ['garten', ['mona']],
     ])
   })
 

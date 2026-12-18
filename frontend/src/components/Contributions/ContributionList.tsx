@@ -21,7 +21,7 @@ import {
   listContributions,
 } from '@/graphql/contributions.graphql'
 import { creationGroupFilter } from '@/utils/creationGroupFilter'
-import { creationGroupLabel } from '@/utils/creationGroupLabel'
+import { creationGroupLabel, sortedByCreationGroupLabel } from '@/utils/creationGroupLabel'
 
 /** The member's own contributions, a page at a time, with search and group filter. */
 export const ContributionList = defineComponent({
@@ -32,7 +32,7 @@ export const ContributionList = defineComponent({
     const router = useRouter()
 
     // composables
-    const { t } = useI18n()
+    const { t, locale } = useI18n()
     const { client: apolloClient } = useApolloClient()
 
     // constants
@@ -82,12 +82,13 @@ export const ContributionList = defineComponent({
       { value: null, text: t('contribution.filter.all') },
       { value: '*grouped', text: t('contribution.filter.grouped') },
       { value: '*untagged', text: t('contribution.filter.noGroup') },
-      ...(creationGroupsResult.value?.myContributionCreationGroups ?? []).map(
-        (group: CreationGroup & { id: number }) => ({
-          value: group.id,
-          text: creationGroupLabel(group),
-        }),
-      ),
+      ...sortedByCreationGroupLabel<CreationGroup & { id: number }>(
+        creationGroupsResult.value?.myContributionCreationGroups ?? [],
+        locale.value,
+      ).map((group) => ({
+        value: group.id,
+        text: creationGroupLabel(group),
+      })),
     ])
 
     // queries

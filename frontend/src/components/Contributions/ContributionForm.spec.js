@@ -9,6 +9,7 @@ vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key) => key,
     d: (date) => date,
+    locale: { value: 'en' },
   }),
 }))
 

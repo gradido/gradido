@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import CONFIG from '@frontend/config'
 import { creationGroupFilter } from '@frontend/utils/creationGroupFilter'
-import { creationGroupLabel } from '@frontend/utils/creationGroupLabel'
+import { creationGroupLabel, sortedByCreationGroupLabel } from '@frontend/utils/creationGroupLabel'
 import m from 'mithril'
 import { MESSAGE_MAX_CHARS } from 'shared/browser'
 import { repeatWhileVisible } from '@/browser/timer'
@@ -18,7 +18,7 @@ import {
   listAllContributions,
   listContributions,
 } from '@/graphql/contributions'
-import { t } from '@/i18n'
+import { locale, t } from '@/i18n'
 import {
   type CommunityContribution,
   type ContributionStatus,
@@ -311,7 +311,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
             { value: null, text: t('contribution.filter.all') },
             { value: '*grouped', text: t('contribution.filter.grouped') },
             { value: '*untagged', text: t('contribution.filter.noGroup') },
-            ...(this.#groups ?? []).map((group) => ({
+            ...sortedByCreationGroupLabel(this.#groups ?? [], locale).map((group) => ({
               value: group.id,
               text: creationGroupLabel(group),
             })),

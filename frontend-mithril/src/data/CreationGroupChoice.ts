@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
-import { creationGroupLabel } from '@frontend/utils/creationGroupLabel'
-import { t } from '@/i18n'
+import { creationGroupLabel, sortedByCreationGroupLabel } from '@frontend/utils/creationGroupLabel'
+import { locale, t } from '@/i18n'
 import type { CreationGroup } from '@/schema'
 
 /**
@@ -27,7 +27,10 @@ export class CreationGroupChoice {
   get options() {
     return [
       { value: null, text: t('contribution.creationGroup.none') },
-      ...this.groups.map((group) => ({ value: group.id, text: creationGroupLabel(group) })),
+      ...sortedByCreationGroupLabel(this.groups, locale).map((group) => ({
+        value: group.id,
+        text: creationGroupLabel(group),
+      })),
     ]
   }
 
