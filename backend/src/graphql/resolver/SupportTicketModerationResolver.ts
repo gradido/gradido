@@ -75,11 +75,11 @@ import {
  * role (MG2, its own column since MG2b); or one group by its id. For whoever has no choice
  * `*handled` is any group, nothing beyond the scope.
  */
-const groupFilterOf = (
+function groupFilterOf(
   creationGroup: string,
   creationGroupId: number | null,
   role: Parameters<typeof handledSupportGroupsOfRole>[0],
-): SupportTicketFilter['group'] => {
+): SupportTicketFilter['group'] {
   if (creationGroupId !== null) {
     return { groupIds: [creationGroupId], untagged: false, off: false }
   }

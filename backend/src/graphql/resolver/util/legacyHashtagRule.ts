@@ -14,9 +14,9 @@
 //
 // Accent variants are deliberately not adopted: comparison is lower-cased but NOT
 // accent-folded, so "#Alesund" does not become the group "ålesund". It never displayed as
-// one. Note this differs from the database, where creation_groups.tag is utf8mb4_unicode_ci and
-// therefore accent-insensitive. The JS rule governs here, because the JS rule is what was
-// on screen.
+// one. The groups' own rule (creationGroupTagKey) agrees on case and accents, but also takes a
+// decomposed letter for the composed one, which the display never did. The display rule governs
+// here, because it is what was on screen.
 
 // A token ends at the first character that is not a letter, digit, '_' or '-'. That is what
 // keeps "#feuerwehrfest" from counting as "feuerwehr".

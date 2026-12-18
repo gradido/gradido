@@ -8,6 +8,7 @@ import {
   dbUpdateCreationGroup,
   dbUpdateUserRoleVisibleCreationGroups,
   drizzleDb,
+  findCreationGroupById,
   getCreationGroups,
   invalidateCreationGroups,
 } from 'database'
@@ -30,7 +31,7 @@ import { adoptLegacyHashtags, countLegacyHashtags } from './util/legacyHashtagAd
 // -- '*' opens the reserved tokens '*all' and '*untagged', which the moderator scope and
 // the group filter read as "everything" and "no group". A real group carrying one of those
 // names would quietly take over that meaning.
-const normaliseTag = (tag: string): string => {
+function normaliseTag(tag: string): string {
   const normalised = tag.trim().replace(/^#+/, '').normalize('NFC')
   if (normalised.length === 0 || /\s/.test(normalised) || normalised.startsWith('*')) {
     throw new LogError('Invalid creation group', tag)
@@ -170,7 +171,7 @@ export class CreationGroupResolver {
   @Authorized([RIGHTS.ADOPT_LEGACY_HASHTAGS])
   @Query(() => LegacyHashtagCounts)
   async legacyHashtagCounts(@Arg('id', () => Int) id: number): Promise<LegacyHashtagCounts> {
-    const entry = await dbSelectCreationGroupById(id)
+    const entry = await findCreationGroupById(id)
     if (!entry) {
       throw new LogError('Creation group not found', id)
     }

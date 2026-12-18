@@ -148,11 +148,11 @@ export interface SupportTicketScope {
  *
  * Closed in itself, a subquery on the groups: it leans on no join of the query it stands in.
  */
-export const supportTicketsInScope = ({
+export function supportTicketsInScope({
   tags,
   seesAllCreationGroups,
   seesUntagged,
-}: SupportTicketScope): SQL | undefined => {
+}: SupportTicketScope): SQL | undefined {
   if (seesAllCreationGroups) {
     return undefined
   }
@@ -238,7 +238,7 @@ const inHandledGroups = ({ groupIds, untagged, off }: SupportTicketHandledGroups
       )
 
 /** The group of the filter, at the column. */
-const inFilterGroup = (group: SupportTicketFilter['group']) => {
+function inFilterGroup(group: SupportTicketFilter['group']) {
   if (group === 'GROUPED') {
     return isNotNull(supportTicketsTable.creationGroupId)
   }

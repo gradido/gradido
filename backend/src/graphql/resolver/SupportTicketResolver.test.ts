@@ -126,10 +126,11 @@ const loginAs = async (email: string): Promise<void> => {
   expect(errors).toBeUndefined()
 }
 
-const file = (text: string, creationGroupId: number | null = null): Promise<any> =>
-  mutate({ mutation: createSupportTicket, variables: { text, creationGroupId } })
+function file(text: string, creationGroupId: number | null = null): Promise<any> {
+  return mutate({ mutation: createSupportTicket, variables: { text, creationGroupId } })
+}
 
-const fileOk = async (text: string, creationGroupId: number | null = null): Promise<number> => {
+async function fileOk(text: string, creationGroupId: number | null = null): Promise<number> {
   const res = await file(text, creationGroupId)
   expect(res.errors).toBeUndefined()
   return res.data.createSupportTicket.id

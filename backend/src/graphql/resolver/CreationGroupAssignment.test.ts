@@ -80,7 +80,7 @@ const loginAs = async (email: string): Promise<void> => {
 
 // Fail loudly when a fixture does not get created — a silently missing contribution turns
 // every assertion below into a puzzle about the wrong thing.
-const submit = async (memo: string, creationGroups: string[]): Promise<void> => {
+async function submit(memo: string, creationGroups: string[]): Promise<void> {
   const { errors } = await mutate({
     mutation: createContribution,
     variables: {
@@ -95,7 +95,7 @@ const submit = async (memo: string, creationGroups: string[]): Promise<void> => 
   }
 }
 
-const listMemos = async (creationGroup?: string): Promise<string[]> => {
+async function listMemos(creationGroup?: string): Promise<string[]> {
   const {
     data: {
       adminListContributions: { contributionList },
@@ -218,9 +218,8 @@ describe('only the group field puts a contribution into a group', () => {
     expect(await groupsShownFor(WRITTEN_BY_MODERATOR)).toEqual([])
   })
 
-  // A moderator moving a contribution onto a group that does not exist used to empty its
-  // group and report success, taking it out of every group queue at once. Now it refuses, and
-  // the contribution keeps the group it had.
+  // A move onto a group that does not exist is refused, and the contribution keeps the group it
+  // had: emptying its groups would take it out of every group queue at once.
   it('refuses to move a contribution onto a group that does not exist', async () => {
     await loginAs('peter@lustig.de')
     const contribution = await DbContribution.findOneOrFail({ where: { memo: ASSIGNED_MUSIC } })

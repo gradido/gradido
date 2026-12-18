@@ -39,10 +39,10 @@ const PLAIN = 'wallet filter test about the garden'
 const TAGGED = 'wallet filter test about the choir'
 const PAGINATED = { currentPage: 1, pageSize: 50, order: Order.DESC }
 
-const memosFor = async (filter: {
+async function memosFor(filter: {
   query?: string | null
   creationGroupId?: number | null
-}): Promise<string[]> => {
+}): Promise<string[]> {
   const [contributions] = await loadAllContributions(PAGINATED, filter)
   return contributions.map((contribution) => contribution.memo)
 }

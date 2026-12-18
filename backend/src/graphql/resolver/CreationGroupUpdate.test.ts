@@ -173,9 +173,8 @@ describe('creation groups with capitals and accented letters', () => {
 
   // ⚠️ A group must not clash with ITSELF. The lookup goes by tag_key, which ignores case,
   // so searching for a new capitalisation returns the very group being renamed. Without an
-  // id check that reads as "already exists" -- which made every cosmetic respelling
-  // impossible, and blocked the one way to reach memos carrying a misspelling: rename the
-  // group onto it, adopt, rename back.
+  // id check that reads as "already exists", and a cosmetic respelling is refused, as is the
+  // one way to reach memos carrying a misspelling: rename the group onto it, adopt, rename back.
   describe('respelling a group as itself', () => {
     it('allows dropping an umlaut from its own slug', async () => {
       const tag = await makeTag('Mönchengladbach', 'Mönchengladbach')

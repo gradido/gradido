@@ -161,7 +161,7 @@ export const loadModeratorScope = async (userId: number): Promise<string[]> => {
   return parseModeratorScope(role?.visibleCreationGroups ?? null) ?? []
 }
 
-export const saveModeratorScope = async (userId: number, scope: string[]): Promise<string[]> => {
+export async function saveModeratorScope(userId: number, scope: string[]): Promise<string[]> {
   const seen = new Set<string>()
   const normalised: string[] = []
   for (const raw of scope) {
@@ -190,8 +190,8 @@ export const saveModeratorScope = async (userId: number, scope: string[]): Promi
     if (unknown.length > 0) {
       throw new LogError('Unknown creation group(s)', unknown.join(', '))
     }
-    // Store the canonical spelling, not what the caller typed: the predicate and the
-    // rename both compare these strings exactly.
+    // Store the canonical spelling, not what the caller typed: the rename compares these
+    // strings exactly.
     //
     // ⚠️ And collapse again afterwards. The Set above ran on what the caller typed and is
     // case-sensitive, while creationGroupTagKey is not -- so "feuerwehr" and

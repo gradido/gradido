@@ -31,13 +31,13 @@ const createLogger = () =>
  * is not the logged-in person can file one too. `createContribution` passes the logged-in
  * user and is the only caller today.
  */
-export const createUserContribution = async (
+export async function createUserContribution(
   user: DbUser,
   { amount, memo, contributionDate, creationGroupIds }: ContributionArgs,
   clientTimezoneOffset: number,
   /** Part of the member's first creation (ES-002): the window files through here and marks its bundle. */
   firstCreation = false,
-): Promise<DbContribution> => {
+): Promise<DbContribution> {
   const creations = await contributionsRepro().openCreationSums(user.id, clientTimezoneOffset)
   const logger = createLogger()
   logger.addContext('user', user.id)

@@ -129,7 +129,7 @@ export const createTestClient = (server: ApolloServer<any>): ApolloServerTestCli
   return { query: test, mutate: test }
 }
 
-export const cleanDB = async () => {
+export async function cleanDB() {
   // Every table except `migrations`, in one statement that reads the table list itself - a
   // table with or without a TypeORM entity, and one added tomorrow, alike.
   await dbDeleteAllRowsExceptMigrations()
@@ -143,7 +143,7 @@ export const cleanDB = async () => {
 
 // The ids of the creation groups with these tags, in this order: the API takes ids, a test
 // reads better with tags. A tag without a group throws, so a typo cannot pass as "no group".
-export const creationGroupIdsOf = async (tags: string[]): Promise<number[]> => {
+export async function creationGroupIdsOf(tags: string[]): Promise<number[]> {
   const groups = await dbSelectCreationGroups()
   return tags.map((tag) => {
     const group = groups.find((candidate) => candidate.tag === tag)

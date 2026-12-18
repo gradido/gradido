@@ -15,10 +15,10 @@ export const loadUserCreationGroups = (userId: number): Promise<CreationGroupSel
 // Replace a user's personal list with the given groups, in this order (first = main group).
 // Every id must be a group; an unknown one is rejected. Duplicates are collapsed, the first
 // place wins.
-export const saveUserCreationGroups = async (
+export async function saveUserCreationGroups(
   userId: number,
   creationGroupIds: number[],
-): Promise<CreationGroupSelect[]> => {
+): Promise<CreationGroupSelect[]> {
   const ordered = [...new Set(creationGroupIds)]
   const known = new Set((await findCreationGroupsByIds(ordered)).map(({ id }) => id))
   const unknown = ordered.filter((id) => !known.has(id))

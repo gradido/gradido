@@ -200,7 +200,11 @@ describe('groups offered by the community filter', () => {
     // A group missing from the submission field could never be woken up again — nobody
     // could file a contribution for it.
     const canonical = await dbSelectCreationGroups()
-    expect(canonical.map((tag) => tag.tag)).toEqual(['windowlive', 'windowquiet', 'windowunfiled'])
+    expect(canonical.map((tag) => tag.tag).sort()).toEqual([
+      'windowlive',
+      'windowquiet',
+      'windowunfiled',
+    ])
   })
 })
 

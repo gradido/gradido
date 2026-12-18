@@ -28,7 +28,7 @@ const creationGroupsCache = new CachedValue(
 )
 
 /**
- * Every group of the community, by tag, cached. Invalidated by dbInsertCreationGroup and
+ * Every group of the community, in no particular order (the clients sort by what they show), cached. Invalidated by dbInsertCreationGroup and
  * dbUpdateCreationGroup, in any process; a write that bypasses both is seen once the cache has
  * timed out (DEFAULT_CACHE_TIMEOUT_MS). All callers share the list and its rows: do not change them.
  */
@@ -71,9 +71,17 @@ export async function dbSelectCreationGroupByTag(tag: string): Promise<CreationG
   return group ?? null
 }
 
-/** Every group of the community, by tag, as in the database right now, bypassing the cache. */
+/** The groups whose tags are the same as these by creationGroupTagKey, from the database. */
+export async function dbSelectCreationGroupsByTags(tags: string[]): Promise<CreationGroupSelect[]> {
+  return drizzleDb()
+    .select()
+    .from(creationGroupsTable)
+    .where(inArray(creationGroupsTable.tagKey, tags.map(creationGroupTagKey)))
+}
+
+/** Every group of the community, as in the database right now, bypassing the cache. */
 export async function dbSelectCreationGroups(): Promise<CreationGroupSelect[]> {
-  return drizzleDb().select().from(creationGroupsTable).orderBy(asc(creationGroupsTable.tag))
+  return drizzleDb().select().from(creationGroupsTable)
 }
 
 export async function dbSelectCreationGroupById(id: number): Promise<CreationGroupSelect | null> {

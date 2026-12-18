@@ -1,3 +1,4 @@
+// AI-GENERATED — not an architecture reference
 /**
  * The form in which two tags are the same group: case does not count, accents do ("Bär" is not
  * "Bar"). NFC after lowering, as lowering can decompose a letter, and a tag typed on macOS arrives

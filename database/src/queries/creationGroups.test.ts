@@ -10,6 +10,7 @@ import {
   dbInsertCreationGroup,
   dbReplaceUserCreationGroups,
   dbSelectCreationGroupByTag,
+  dbSelectCreationGroupsByTags,
   dbSelectUserCreationGroups,
   dbUpdateCreationGroup,
   findCreationGroupById,
@@ -60,6 +61,13 @@ describe('creationGroups query test', () => {
   it('answers null for a tag the community has no group for', async () => {
     expect(await dbSelectCreationGroupByTag('Imkerei')).toBeNull()
   })
+
+  it('finds several groups by their tags in one go, and leaves out a tag without a group', async () => {
+    const found = await dbSelectCreationGroupsByTags(['BIENEN', 'gemeinschaftsgarten', 'Imkerei'])
+    expect(found.map(({ id }) => id).sort((a, b) => a - b)).toEqual(
+      [beesId, gardenId].sort((a, b) => a - b),
+    )
+  })
 })
 
 describe('which tags are the same group', () => {
@@ -90,11 +98,13 @@ describe('the cache', () => {
     await getCreationGroups()
   })
 
-  it('answers every group by tag, and asks the database only once', async () => {
-    const tags = (await getCreationGroups()).map(({ tag }) => tag)
-    // the sorting collation calls "Bar" and "Bär" equal, so their order is open
-    expect(tags.slice(0, 2).sort()).toEqual(['Bar', 'Bär'])
-    expect(tags.slice(2)).toEqual(['Bienen', 'Gemeinschaftsgarten'])
+  it('answers every group, and asks the database only once', async () => {
+    expect((await getCreationGroups()).map(({ tag }) => tag).sort()).toEqual([
+      'Bar',
+      'Bienen',
+      'Bär',
+      'Gemeinschaftsgarten',
+    ])
     const asked = spyOn(appDB, 'getDrizzleDataSource')
     try {
       await getCreationGroups()

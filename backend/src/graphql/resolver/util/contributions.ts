@@ -53,10 +53,10 @@ const applyCommunityWindow = (queryBuilder: SelectQueryBuilder<DbContribution>):
 // never a person. The community list does not carry the submitter at all (see
 // loadAllContributions), so there is nothing here to search people by — neither by name
 // nor, as always, by e-mail address.
-const applyWalletFilter = (
+function applyWalletFilter(
   queryBuilder: SelectQueryBuilder<DbContribution>,
   filter: ContributionFilterArgs | null | undefined,
-): void => {
+): void {
   if (!filter) {
     return
   }
@@ -163,9 +163,9 @@ export const loadAllContributions = async (
 // ⚠️ This is for the wallet's filters alone. The submission field must go on offering EVERY
 // group — a group dropped from there could never be woken up again, because nobody could
 // file a contribution for it.
-const creationGroupIdsWithContributions = async (
+async function creationGroupIdsWithContributions(
   narrow: (queryBuilder: SelectQueryBuilder<DbContribution>) => void,
-): Promise<Set<number>> => {
+): Promise<Set<number>> {
   const queryBuilder = DbContribution.createQueryBuilder('Contribution')
     .select('cgt.creation_group_id', 'id')
     .distinct(true)
@@ -176,7 +176,7 @@ const creationGroupIdsWithContributions = async (
 }
 
 // The groups the community list currently has something to show for, within its window.
-export const creationGroupIdsInCommunityWindow = async (): Promise<Set<number>> => {
+export async function creationGroupIdsInCommunityWindow(): Promise<Set<number>> {
   const windowStart = communityWindowStart()
   return creationGroupIdsWithContributions((queryBuilder) => {
     queryBuilder.andWhere(COMMUNITY_WINDOW_SQL, { communityWindowStart: windowStart })
@@ -186,7 +186,7 @@ export const creationGroupIdsInCommunityWindow = async (): Promise<Set<number>> 
 // The groups the submitter's own "my contributions" list has something to show for: scoped
 // to the user and NOT windowed, and it counts their deleted contributions too, because that
 // list shows them (loadUserContributions loads withDeleted).
-export const creationGroupIdsInUserContributions = async (userId: number): Promise<Set<number>> => {
+export async function creationGroupIdsInUserContributions(userId: number): Promise<Set<number>> {
   return creationGroupIdsWithContributions((queryBuilder) => {
     queryBuilder.withDeleted().andWhere('Contribution.userId = :userId', { userId })
   })

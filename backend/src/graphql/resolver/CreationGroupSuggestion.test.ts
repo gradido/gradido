@@ -46,7 +46,7 @@ let mutate: ApolloServerTestClient['mutate']
 let db: AppDatabase
 let testEnv: Awaited<ReturnType<typeof testEnvironment>>
 
-const submit = async (memo: string, creationGroups?: string[]): Promise<void> => {
+async function submit(memo: string, creationGroups?: string[]): Promise<void> {
   await mutate({
     mutation: createContribution,
     variables: {

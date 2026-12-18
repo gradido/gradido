@@ -115,7 +115,7 @@ const loginAs = async (email: string): Promise<void> => {
 }
 
 // A token ('', '*handled', …) as it is, a group's tag as its id.
-const memosFor = async (creationGroup: string): Promise<string[]> => {
+async function memosFor(creationGroup: string): Promise<string[]> {
   const filter =
     creationGroup === '' || creationGroup.startsWith('*')
       ? { creationGroup }

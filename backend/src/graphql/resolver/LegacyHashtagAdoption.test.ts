@@ -79,9 +79,9 @@ const expectReallyDeleted = async (contribution: DbContribution): Promise<void> 
   expect(await DbContribution.findOne({ where: { id: contribution.id } })).toBeNull()
 }
 
-const linkedContributionIds = async (
+async function linkedContributionIds(
   group: Pick<CreationGroupSelect, 'id' | 'tag' | 'name'>,
-): Promise<number[]> => {
+): Promise<number[]> {
   const links = await DbContributionCreationGroup.find({ where: { creationGroupId: group.id } })
   return links.map((link) => link.contributionId).sort((a, b) => a - b)
 }

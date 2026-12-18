@@ -16,10 +16,10 @@ import { LogError } from '@/server/LogError'
 // the field only offers real groups, and a member is not the right person to stop over a stale
 // option. Where a MODERATOR moves a contribution, it is true -- dropping the id there would
 // empty the group, report success, and take the contribution out of every group queue at once.
-export const resolveContributionCreationGroups = async (
+export async function resolveContributionCreationGroups(
   creationGroupIds: number[],
   { strict = false }: { strict?: boolean } = {},
-): Promise<CreationGroupSelect[]> => {
+): Promise<CreationGroupSelect[]> {
   const wanted = [...new Set(creationGroupIds)]
   const groups = await findCreationGroupsByIds(wanted)
   if (strict && groups.length !== wanted.length) {
@@ -38,10 +38,10 @@ export const resolveContributionCreationGroups = async (
 //
 // ⚠️ Whoever calls this instead of setContributionCreationGroups also owes the
 // creation_groups_set_at stamp; on a fresh row that belongs on the entity, before the insert.
-export const linkContributionCreationGroups = async (
+export async function linkContributionCreationGroups(
   contributionId: number,
   groups: Pick<CreationGroupSelect, 'id'>[],
-): Promise<void> => {
+): Promise<void> {
   if (groups.length === 0) {
     return
   }
@@ -60,11 +60,11 @@ export const linkContributionCreationGroups = async (
 // This also stamps creation_groups_set_at, including when the group is set to "none". That stamp
 // is what separates "deliberately no group" from "never said anything", which is the only
 // thing the submission pre-fill needs to know.
-export const setContributionCreationGroups = async (
+export async function setContributionCreationGroups(
   contributionId: number,
   creationGroupIds: number[],
   { strict = false }: { strict?: boolean } = {},
-): Promise<void> => {
+): Promise<void> {
   const groups = await resolveContributionCreationGroups(creationGroupIds, { strict })
   await DbContributionCreationGroup.delete({ contributionId })
   await DbContribution.update({ id: contributionId }, { creationGroupsSetAt: new Date() })
