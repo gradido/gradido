@@ -14,10 +14,10 @@ export type GreetingOfLink<Greeting> = { linkUserId: number; greeting: Greeting 
  * The member of THIS server who sent a booking, by id -- or null where no member here did.
  *
  * - A SEND row belongs to its sender: `userId`.
- * - A RECEIVE row names its sender in `linkedUserId` where the sender is a member here
- *   (executeTransaction). A booking received from another community has none: federation
- *   writes that row without it (voteForSendCoins, settlePendingReceiveTransaction), and no
- *   request of another server can fill the column.
+ * - A RECEIVE row names its sender in `linkedUserId`, and the sender is a member here where
+ *   that id is one of `membersHere` -- the counterparties of the page whose `users` rows are
+ *   not `foreign`. A booking received from another community names the sender's `foreign`
+ *   row there, or none where none could be filed (prepareSendCoins).
  * - Every other kind of booking -- a creation, the virtual rows of the list -- has no sender
  *   in this sense.
  *
@@ -25,12 +25,17 @@ export type GreetingOfLink<Greeting> = { linkUserId: number; greeting: Greeting 
  * afar is what the other server's request names as its community -- not something this server
  * knows. A row that names this very community there is a row from afar all the same.
  */
-export const senderIdOf = (booking: BookingLinkColumns): number | null => {
+export const senderIdOf = (
+  booking: BookingLinkColumns,
+  membersHere: ReadonlySet<number>,
+): number | null => {
   switch (booking.typeId as TransactionTypeId) {
     case TransactionTypeId.SEND:
       return booking.userId ?? null
     case TransactionTypeId.RECEIVE:
-      return booking.linkedUserId ?? null
+      return booking.linkedUserId != null && membersHere.has(booking.linkedUserId)
+        ? booking.linkedUserId
+        : null
     default:
       return null
   }
@@ -51,17 +56,27 @@ export const senderIdOf = (booking: BookingLinkColumns): number | null => {
  * numbers in one field. A creation has no transaction link, and answers null here whatever
  * its row carries.
  */
-export const greetingLinkIdOf = (booking: BookingLinkColumns): number | null =>
-  booking.transactionLinkId && senderIdOf(booking) !== null ? booking.transactionLinkId : null
+export const greetingLinkIdOf = (
+  booking: BookingLinkColumns,
+  membersHere: ReadonlySet<number>,
+): number | null =>
+  booking.transactionLinkId && senderIdOf(booking, membersHere) !== null
+    ? booking.transactionLinkId
+    : null
 
 /**
  * The ids of the transaction links a page of bookings may have a greeting from, each once.
  * Empty where no booking of the page came from a link of this server -- and then the
  * greetings' table is asked nothing (dbSelectThankYouGreetingsByLinkIds).
  */
-export const greetingLinkIdsOf = (bookings: BookingLinkColumns[]): number[] => [
+export const greetingLinkIdsOf = (
+  bookings: BookingLinkColumns[],
+  membersHere: ReadonlySet<number>,
+): number[] => [
   ...new Set(
-    bookings.map((booking) => greetingLinkIdOf(booking)).filter((id): id is number => id !== null),
+    bookings
+      .map((booking) => greetingLinkIdOf(booking, membersHere))
+      .filter((id): id is number => id !== null),
   ),
 ]
 
@@ -82,12 +97,13 @@ export const greetingLinkIdsOf = (bookings: BookingLinkColumns[]): number[] => [
  */
 export const greetingOfBooking = <Greeting>(
   booking: BookingLinkColumns,
+  membersHere: ReadonlySet<number>,
   greetings: ReadonlyMap<number, GreetingOfLink<Greeting>>,
 ): Greeting | null => {
-  const linkId = greetingLinkIdOf(booking)
+  const linkId = greetingLinkIdOf(booking, membersHere)
   if (linkId === null) {
     return null
   }
   const ofLink = greetings.get(linkId)
-  return ofLink && ofLink.linkUserId === senderIdOf(booking) ? ofLink.greeting : null
+  return ofLink && ofLink.linkUserId === senderIdOf(booking, membersHere) ? ofLink.greeting : null
 }
