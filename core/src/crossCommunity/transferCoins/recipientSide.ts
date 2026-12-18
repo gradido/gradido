@@ -5,7 +5,6 @@ import {
   dbFindUserContact,
   dbInsertPendingTransaction,
   dbRemovePendingTransaction,
-  dbUpsertForeignUser,
   getHomeCommunityDrizzle,
   TransactionTypeId,
   UserSelect,
@@ -17,7 +16,7 @@ import * as v from 'valibot'
 import { memberAvatarDateForTransfer } from '../../apis'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../config/const'
 import { sendTransactionReceivedEmail } from '../../emails'
-import { calculateRecipientBalance, storeForeignUserAvatarDate } from '../../logic'
+import { calculateRecipientBalance, storeForeignUser } from '../../logic'
 import { ApiClientCompleted } from '../ApiClient'
 import {
   CrossGroupTransaction,
@@ -94,14 +93,10 @@ export async function prepareSendCoins({
       // transaction is written. Null when the recipient has nothing members may see;
       // memberAvatarDateForTransfer answers null for a failed read as well.
       memberAvatarDateForTransfer(recipientUser.id),
-      // Filed before the pending row, so that the booking names the sender by their row. Their
-      // picture date comes with the settle. Where another row of their community still holds
-      // the alias, none is filed: the pair alone names them.
-      dbUpsertForeignUser(tx.sender),
+      // Filed with their picture date before the pending row, so that the booking names the
+      // sender by their row. Where none can be filed, the pair alone names them.
+      storeForeignUser(tx.sender),
     ])
-    if (!storedSender.success) {
-      logger.warn(`couldn't upsert foreign user: ${storedSender.error.message}`)
-    }
 
     const pendingTx = mapToPendingTx(
       tx,
@@ -181,9 +176,6 @@ export async function settleSendCoins({
     logger.warn(result.error.message)
     return status('Internal Server Error')
   }
-  // the sender's row was filed at prepareSendCoins; their picture date travels with the settle
-  await storeForeignUserAvatarDate(tx.sender)
-
   return status('OK')
 }
 

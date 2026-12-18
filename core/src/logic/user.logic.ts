@@ -106,7 +106,7 @@ export async function calculateRecipientBalance(
  * pair came with a request or an answer verified with that community's key. A failed write is
  * logged, not raised: the picture date is no reason to fail what it came with.
  */
-export async function storeForeignUserAvatarDate(foreignUser: UserPublicInfo): Promise<void> {
+async function storeForeignUserAvatarDate(foreignUser: UserPublicInfo): Promise<void> {
   try {
     await dbUpsertForeignMemberAvatarDates([
       v.parse(foreignMemberAvatarDateSelectSchema, { ...foreignUser, checkedAt: new Date() }),

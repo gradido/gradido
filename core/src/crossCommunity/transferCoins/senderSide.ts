@@ -58,9 +58,10 @@ export async function processXComCompleteTransaction(
     logger.warn('X-Community sendCoins disabled per configuration!')
     throw new Error(genericTransactionFailedMessage)
   }
-  const recipientCom = await dbFindAuthenticatedForeignCommunityByIdentifier(
-    recipientCommunityIdentifier,
-  )
+  const [recipientCom, avatarUpdatedAt] = await Promise.all([
+    dbFindAuthenticatedForeignCommunityByIdentifier(recipientCommunityIdentifier),
+    dbFindMemberAvatarTimestamp(sender.id),
+  ])
   if (!recipientCom) {
     logger.warn(
       `to less or to many recipient community found for identifier: ${recipientCommunityIdentifier}`,
@@ -76,7 +77,9 @@ export async function processXComCompleteTransaction(
 
   try {
     const tx = v.parse(crossGroupTransactionSchema, {
-      sender,
+      // with the sender's picture date, so that the recipient's server files the sender whole
+      // before its pending row. Null when the sender has nothing members may see.
+      sender: { ...sender, avatarUpdatedAt },
       recipient: { communityUuid: recipientCom.communityUuid, identifier: recipientIdentifier },
       balanceDate,
       amount,
@@ -94,7 +97,6 @@ export async function processXComCompleteTransaction(
       throw new Error(genericTransactionFailedMessage)
     }
     const { recipientUser: foreignUser, recipientId } = pendingResult.value
-    tx.sender.avatarUpdatedAt = await dbFindMemberAvatarTimestamp(sender.id)
     const committingResult = await processXComCommittingSendCoins(client, tx, foreignUser)
     if (!committingResult.success) {
       if (committingResult.error.type === CrossCommunityErrorType.notFound) {
@@ -107,9 +109,15 @@ export async function processXComCompleteTransaction(
       throw new Error(genericTransactionFailedMessage)
     }
     if (transactionLink != null) {
-      // after successful x-com-tx per link store the link as redeemed
-      if (recipientId !== null) {
-        await storeLinkAsRedeemed(transactionLink, recipientId, balanceDate)
+      // after successful x-com-tx per link store the link as redeemed. The link is paid: a row
+      // that could not be filed before the commit is tried once more, so as not to leave it open.
+      let redeemerId = recipientId
+      if (redeemerId === null) {
+        const retried = await storeForeignUser(foreignUser)
+        redeemerId = retried.success ? retried.value : null
+      }
+      if (redeemerId !== null) {
+        await storeLinkAsRedeemed(transactionLink, redeemerId, balanceDate)
       } else {
         const m = `couldn't mark transaction link: ${transactionLink.id} as redeemed because of missing foreign user id`
         logger.error(m)
@@ -259,10 +267,6 @@ async function processXComCommittingSendCoins(
       return pendingTxResult
     }
 
-    // The sender's picture date travels with the settle, not with the vote: the recipient's
-    // server stores the booking and the sender's mirror row when it settles. Null when the
-    // sender has nothing members may see; memberAvatarDateForTransfer answers null for a
-    // failed read as well.
     const acknowledge = await client.settleSendCoins(tx)
     if (!acknowledge.error) {
       // settle the pending transaction on receiver-side was successfull, so now settle the sender side

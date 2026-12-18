@@ -447,7 +447,7 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
   }
   const avatarUpdatedAt = '2026-09-15T06:00:00.000Z'
   let insertSpy: ReturnType<typeof spyOn<typeof database, 'dbInsertPendingTransaction'>>
-  let upsertSpy: ReturnType<typeof spyOn<typeof database, 'dbUpsertForeignUser'>>
+  let storeSpy: ReturnType<typeof spyOn<typeof logic, 'storeForeignUser'>>
   // the pending transaction is written, the balance and the picture date are read elsewhere
   beforeEach(() => {
     userSpy.mockResolvedValue(recipient as never)
@@ -455,13 +455,10 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
       success: true,
       value: 1,
     })
-    upsertSpy = spyOn(database, 'dbUpsertForeignUser').mockResolvedValue({
-      success: true,
-      value: 31,
-    })
+    storeSpy = spyOn(logic, 'storeForeignUser').mockResolvedValue({ success: true, value: 31 })
     spies.push(
       insertSpy,
-      upsertSpy,
+      storeSpy,
       spyOn(database, 'countOpenPendingTransactions').mockResolvedValue(0),
       spyOn(logic, 'calculateRecipientBalance').mockResolvedValue({
         balance: tx.amount,
@@ -474,16 +471,13 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
 
   it('names the sender by the row filed for them, or by the pair alone where none could be', async () => {
     expect((await app.handle(await sendSealed(sender, wire(), prepareUrl))).status).toBe(200)
-    expect(upsertSpy.mock.calls[0][0]).toMatchObject({ gradidoId: tx.sender.gradidoId })
+    expect(storeSpy.mock.calls[0][0]).toMatchObject({ gradidoId: tx.sender.gradidoId })
     expect(insertSpy.mock.calls[0][0]).toMatchObject({
       linkedUserId: 31,
       linkedUserGradidoId: tx.sender.gradidoId,
     })
 
-    upsertSpy.mockResolvedValue({
-      success: false,
-      error: new database.DBDuplicateEntryError('users', 'alias', tx.sender.alias),
-    })
+    storeSpy.mockResolvedValue({ success: false })
     expect((await app.handle(await sendSealed(sender, wire(), prepareUrl))).status).toBe(200)
     expect(insertSpy.mock.calls[1][0]).toMatchObject({
       linkedUserId: null,
@@ -566,6 +560,7 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
           decay: { decay: GradidoUnit.fromGradidoCent(0n), start: null },
         },
       } as never),
+      spyOn(database, 'dbFindMemberAvatarTimestamp').mockResolvedValue(null),
     )
     // client and server share this process, each of them is its own home community while it works
     fetchSpy.mockImplementation((async (request: Request) => {
