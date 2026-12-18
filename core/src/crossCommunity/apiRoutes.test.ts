@@ -465,7 +465,7 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
         lastTransactionId: null,
         decay: { decay: GradidoUnit.fromGradidoCent(0n), start: null },
       } as never),
-      spyOn(apis, 'memberAvatarDateForTransfer').mockResolvedValue(avatarUpdatedAt),
+      spyOn(apis, 'getUserAvatarDateCatched').mockResolvedValue(avatarUpdatedAt),
     )
   })
 
