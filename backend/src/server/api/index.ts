@@ -1,8 +1,13 @@
 import { apiRoutes as apiRoutesConstruct } from 'shared'
+import { getOpenCreations } from '@/graphql/resolver/util/creations'
 import { authGuard } from './authGuard'
 import { balance } from './balance'
+import { communityFacts } from './community'
+import { communityContributions, contributionsInProgress, ownContributions } from './contributions'
+import { contributionForm, creationGroupChoice } from './creations'
 import { gdtBalance } from './gdtBalance'
 import { projectBrandingBanner } from './projectBranding'
+import { supportTicketMessages, supportTickets } from './supportTickets'
 import { version } from './version'
 
 export const apiRoutes = apiRoutesConstruct({
@@ -11,4 +16,13 @@ export const apiRoutes = apiRoutesConstruct({
   authGuard,
   balance,
   gdtBalance,
+  ownContributions,
+  communityContributions,
+  contributionsInProgress,
+  openCreations: ({ id }, { timezoneOffset }) => getOpenCreations(id, timezoneOffset),
+  contributionForm,
+  creationGroupChoice,
+  communityFacts,
+  supportTickets,
+  supportTicketMessages,
 })

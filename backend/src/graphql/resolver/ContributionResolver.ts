@@ -77,6 +77,64 @@ export const CREATION_GROUPS_EDITABLE_STATUS: string[] = [
   ContributionStatus.IN_PROGRESS,
 ]
 
+/**
+ * A page of the member's own contributions, those a moderator asked back first, with their
+ * threads without the moderators' notes: the GraphQL query `listContributions` and
+ * GET /api/contributions/own answer with it.
+ */
+export async function ownContributionsPage(
+  userId: number,
+  pagination: Paginated,
+  filter?: ContributionFilterArgs | null,
+): Promise<ContributionListResult> {
+  const [dbContributions, count] = await loadUserContributions(userId, pagination, filter)
+
+  // show contributions in progress first
+  const inProgressContributions = dbContributions.filter(
+    (contribution) => contribution.contributionStatus === ContributionStatus.IN_PROGRESS,
+  )
+  const notInProgressContributions = dbContributions.filter(
+    (contribution) => contribution.contributionStatus !== ContributionStatus.IN_PROGRESS,
+  )
+
+  const result = new ContributionListResult(
+    count,
+    [...inProgressContributions, ...notInProgressContributions].map((contribution) => {
+      // filter out moderator messages for this call
+      contribution.messages = contribution.messages?.filter(
+        (message) =>
+          (message.type as ContributionMessageType) !== ContributionMessageType.MODERATOR,
+      )
+      return contribution
+    }),
+  )
+  await attachContributionCreationGroups(result.contributionList)
+  // ⛔ HERE, and not only in listContributionMessages: this list is what the wallet's
+  // contribution page really reads -- the thread arrives embedded in the contribution, and
+  // the other one is called by nothing. A picture date put only there would have been
+  // written, tested and shipped without a single screen ever reading it.
+  await attachMessageAvatarDates(result.contributionList.flatMap((item) => item.messages ?? []))
+  return result
+}
+
+/**
+ * A page of the community's contributions of the months it shows, never with a name: the GraphQL
+ * query `listAllContributions` and GET /api/contributions/community answer with it.
+ */
+export async function communityContributionsPage(
+  pagination: Paginated,
+  filter?: ContributionFilterArgs | null,
+): Promise<CommunityContributionListResult> {
+  const [dbContributions, count] = await loadAllContributions(pagination, filter)
+  const result = new CommunityContributionListResult(
+    count,
+    dbContributions,
+    COMMUNITY_WINDOW_MONTHS,
+  )
+  await attachContributionCreationGroups(result.contributionList)
+  return result
+}
+
 @Resolver(() => Contribution)
 export class ContributionResolver {
   @Authorized([RIGHTS.ADMIN_LIST_CONTRIBUTIONS])
@@ -188,35 +246,7 @@ export class ContributionResolver {
     @Arg('filter', () => ContributionFilterArgs, { nullable: true })
     filter?: ContributionFilterArgs | null,
   ): Promise<ContributionListResult> {
-    const user = getUser(context)
-    const [dbContributions, count] = await loadUserContributions(user.id, pagination, filter)
-
-    // show contributions in progress first
-    const inProgressContributions = dbContributions.filter(
-      (contribution) => contribution.contributionStatus === ContributionStatus.IN_PROGRESS,
-    )
-    const notInProgressContributions = dbContributions.filter(
-      (contribution) => contribution.contributionStatus !== ContributionStatus.IN_PROGRESS,
-    )
-
-    const result = new ContributionListResult(
-      count,
-      [...inProgressContributions, ...notInProgressContributions].map((contribution) => {
-        // filter out moderator messages for this call
-        contribution.messages = contribution.messages?.filter(
-          (message) =>
-            (message.type as ContributionMessageType) !== ContributionMessageType.MODERATOR,
-        )
-        return contribution
-      }),
-    )
-    await attachContributionCreationGroups(result.contributionList)
-    // ⛔ HERE, and not only in listContributionMessages: this is the query the wallet's
-    // contribution page really uses -- the thread arrives embedded in the contribution, and
-    // the other one is called by nothing. A picture date put only there would have been
-    // written, tested and shipped without a single screen ever reading it.
-    await attachMessageAvatarDates(result.contributionList.flatMap((item) => item.messages ?? []))
-    return result
+    return ownContributionsPage(getUser(context).id, pagination, filter)
   }
 
   /**
@@ -246,14 +276,7 @@ export class ContributionResolver {
     @Arg('filter', () => ContributionFilterArgs, { nullable: true })
     filter?: ContributionFilterArgs | null,
   ): Promise<CommunityContributionListResult> {
-    const [dbContributions, count] = await loadAllContributions(pagination, filter)
-    const result = new CommunityContributionListResult(
-      count,
-      dbContributions,
-      COMMUNITY_WINDOW_MONTHS,
-    )
-    await attachContributionCreationGroups(result.contributionList)
-    return result
+    return communityContributionsPage(pagination, filter)
   }
 
   @Authorized([RIGHTS.UPDATE_CONTRIBUTION])

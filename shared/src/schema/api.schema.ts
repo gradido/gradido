@@ -1,5 +1,5 @@
 import * as v from 'valibot'
-import { decimalStringSchema } from './base.schema'
+import { decimalStringSchema, jsonTextSchema, positiveIntegerTextSchema } from './base.schema'
 import { projectBrandingSchema } from './projectBranding.schema'
 
 // The parameters and answers of the backend's REST routes (shared/src/api): the backend checks
@@ -30,3 +30,167 @@ export type BalanceResult = v.InferOutput<typeof balanceResultSchema>
 // null: GDT is off, or the GDT server could not be asked -- no amount, not 0
 export const gdtBalanceResultSchema = v.object({ balanceGDT: v.nullable(v.number()) })
 export type GdtBalanceResult = v.InferOutput<typeof gdtBalanceResultSchema>
+
+export const creationGroupResultSchema = v.object({
+  id: v.number(),
+  tag: v.string(),
+  name: v.nullable(v.string()),
+})
+export type CreationGroupResult = v.InferOutput<typeof creationGroupResultSchema>
+
+/**
+ * A message of a thread, a contribution's or a support request's: the author by alias, the colour
+ * of their circle and their uuid pair, each null where the message has no author.
+ */
+export const threadMessageResultSchema = v.object({
+  id: v.number(),
+  message: v.string(),
+  createdAt: jsonTextSchema,
+  type: v.string(),
+  userAlias: v.nullable(v.string()),
+  userAvatarColorIndex: v.nullable(v.number()),
+  userGradidoID: v.nullable(jsonTextSchema),
+  userCommunityUuid: v.nullable(jsonTextSchema),
+})
+
+const communityContributionEntries = {
+  id: v.number(),
+  amount: jsonTextSchema,
+  memo: v.string(),
+  creationGroups: v.array(v.object({ tag: v.string(), name: v.nullable(v.string()) })),
+  contributionDate: jsonTextSchema,
+  contributionStatus: v.string(),
+  updatedBy: v.nullable(v.number()),
+}
+
+/** One of the community's contributions: never with a name. */
+export const communityContributionResultSchema = v.object(communityContributionEntries)
+
+/** One of the member's own contributions, with its thread; `moderatorId`: who took it on. */
+export const ownContributionResultSchema = v.object({
+  ...communityContributionEntries,
+  messagesCount: v.number(),
+  // none where the server loaded no thread
+  messages: v.nullable(v.array(threadMessageResultSchema)),
+  moderatorId: v.nullable(v.number()),
+})
+
+/**
+ * A page of a list of contributions, with its search and its group; with `withGroups` the groups
+ * its filter offers, asked once with the first page.
+ */
+export const contributionsParameterSchema = v.object({
+  currentPage: positiveIntegerTextSchema,
+  pageSize: positiveIntegerTextSchema,
+  query: v.optional(v.string()),
+  creationGroup: v.optional(v.string()),
+  // a boolean, as the client sends it, and as text, as the query string carries it
+  withGroups: v.optional(
+    v.pipe(
+      v.union([v.boolean(), v.picklist(['true', 'false'])]),
+      v.transform((on) => on === true || on === 'true'),
+    ),
+  ),
+})
+export type ContributionsParameter = v.InferOutput<typeof contributionsParameterSchema>
+
+export const ownContributionsResultSchema = v.object({
+  count: v.number(),
+  contributions: v.array(ownContributionResultSchema),
+  groups: v.optional(v.array(creationGroupResultSchema)),
+})
+export type OwnContributionsResult = v.InferOutput<typeof ownContributionsResultSchema>
+
+/** The community's list, of the last `windowMonths` months. */
+export const communityContributionsResultSchema = v.object({
+  count: v.number(),
+  windowMonths: v.number(),
+  contributions: v.array(communityContributionResultSchema),
+  groups: v.optional(v.array(creationGroupResultSchema)),
+})
+export type CommunityContributionsResult = v.InferOutput<typeof communityContributionsResultSchema>
+
+/** How many of the member's contributions wait for their answer: a moderator asked back. */
+export const contributionsInProgressResultSchema = v.object({ count: v.number() })
+export type ContributionsInProgressResult = v.InferOutput<
+  typeof contributionsInProgressResultSchema
+>
+
+/** The device's offset to UTC in minutes, as `Date.getTimezoneOffset` gives it. */
+export const timezoneParameterSchema = v.object({
+  timezoneOffset: v.pipe(
+    v.union([v.number(), v.string()]),
+    v.transform(Number),
+    v.integer(),
+    v.minValue(-27 * 60),
+    v.maxValue(27 * 60),
+  ),
+})
+export type TimezoneParameter = v.InferOutput<typeof timezoneParameterSchema>
+
+/** What may still be created in one month (`month` from 0), from the oldest month to this one. */
+export const openCreationsResultSchema = v.array(
+  v.object({ year: v.number(), month: v.number(), amount: jsonTextSchema }),
+)
+export type OpenCreationsResult = v.InferOutput<typeof openCreationsResultSchema>
+
+/** Every group, and the one a group field starts with: the member's last choice, or none. */
+export const creationGroupChoiceResultSchema = v.object({
+  creationGroups: v.array(creationGroupResultSchema),
+  suggestedCreationGroup: v.nullable(creationGroupResultSchema),
+})
+export type CreationGroupChoiceResult = v.InferOutput<typeof creationGroupChoiceResultSchema>
+
+/** The form of a new contribution: what is open, and its group field. */
+export const contributionFormResultSchema = v.object({
+  openCreations: openCreationsResultSchema,
+  ...creationGroupChoiceResultSchema.entries,
+})
+export type ContributionFormResult = v.InferOutput<typeof contributionFormResultSchema>
+
+/** Every group, and who administers and moderates the community, by alias, with their groups. */
+export const communityFactsResultSchema = v.object({
+  creationGroups: v.array(creationGroupResultSchema),
+  staff: v.array(
+    v.object({
+      alias: v.string(),
+      role: v.string(),
+      visibleCreationGroups: v.array(v.string()),
+      seesAllCreationGroups: v.boolean(),
+      seesUntagged: v.boolean(),
+    }),
+  ),
+})
+export type CommunityFactsResult = v.InferOutput<typeof communityFactsResultSchema>
+
+/** The longest page of requests: the PAGE_SIZE of the wallet's list and of the admin's. */
+export const SUPPORT_TICKETS_PAGE_SIZE_MAX = 25
+
+/** A page of the member's own requests. */
+export const supportTicketsPageSchema = v.object({
+  currentPage: positiveIntegerTextSchema,
+  pageSize: v.pipe(positiveIntegerTextSchema, v.maxValue(SUPPORT_TICKETS_PAGE_SIZE_MAX)),
+})
+export type SupportTicketsPage = v.InferOutput<typeof supportTicketsPageSchema>
+
+export const supportTicketsResultSchema = v.object({
+  count: v.number(),
+  tickets: v.array(
+    v.object({
+      id: v.number(),
+      text: v.string(),
+      status: v.picklist(['OPEN', 'IN_PROGRESS', 'CLOSED', 'DELETED']),
+      creationGroupTag: v.nullable(v.string()),
+      creationGroupName: v.nullable(v.string()),
+      createdAt: jsonTextSchema,
+    }),
+  ),
+})
+export type SupportTicketsResult = v.InferOutput<typeof supportTicketsResultSchema>
+
+export const supportTicketParameterSchema = v.object({ id: positiveIntegerTextSchema })
+export type SupportTicketParameter = v.InferOutput<typeof supportTicketParameterSchema>
+
+/** The thread of one of the member's own requests, the oldest message first. */
+export const supportTicketMessagesResultSchema = v.array(threadMessageResultSchema)
+export type SupportTicketMessagesResult = v.InferOutput<typeof supportTicketMessagesResultSchema>

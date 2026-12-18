@@ -108,6 +108,27 @@ export const nonNegativeIntegerSchema = v.pipe(v.number(), v.integer(), v.minVal
 export const integerSchema = v.pipe(v.number(), v.integer())
 // integer > 0
 export const positiveIntegerSchema = v.pipe(v.number(), v.integer(), v.gtValue(0))
+// integer > 0, also as the text of a query string carries it
+export const positiveIntegerTextSchema = v.pipe(
+  v.union([v.number(), v.string()]),
+  v.transform(Number),
+  positiveIntegerSchema,
+)
+
+/**
+ * What JSON writes as a text: a string, or an object that writes itself as one (`toJSON`: a Date,
+ * a GradidoUnit, a Uuid). For the answer of a REST route: the server hands over its own objects.
+ */
+export const jsonTextSchema = v.union([
+  v.string(),
+  v.custom<{ toJSON(): string }>(
+    (value) =>
+      typeof value === 'object' &&
+      value !== null &&
+      'toJSON' in value &&
+      typeof value.toJSON === 'function',
+  ),
+])
 
 // whatever `new Date()` makes a date of: a Date, a timestamp, a date string
 export const dateSchema = v.pipe(

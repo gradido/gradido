@@ -149,7 +149,7 @@ import { acceptAvatarRenditions } from './util/acceptAvatarRenditions'
 import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlayground'
 import { resolveCommunityUuid } from './util/communities'
 import { compareGmsRelevantUserSettings } from './util/compareGmsRelevantUserSettings'
-import { getFullUserCreation, getUserCreations } from './util/creations'
+import { getFullUserCreation, getUserCreationsLegacy } from './util/creations'
 import { mayKnowFindable } from './util/findableOnMap'
 import { getKlicktippState } from './util/getKlicktippState'
 import { Location2Point, Point2Location } from './util/Location2Point'
@@ -1506,7 +1506,7 @@ export class UserResolver {
       }
     }
 
-    const creations = await getUserCreations(
+    const creations = await getUserCreationsLegacy(
       users.map((u) => u.id),
       clientTimezoneOffset,
     )

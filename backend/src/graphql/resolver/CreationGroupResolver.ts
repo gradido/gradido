@@ -39,6 +39,31 @@ const normaliseTag = (tag: string): string => {
 // Group functions: the canonical, admin-managed list of valid creation groups.
 // Tags are stored WITHOUT the leading '#'. This list feeds submission autocomplete,
 // the personal per-user tag lists and the moderator visibility scope.
+/**
+ * The groups the community's list has something to show for, those its filter offers: the GraphQL
+ * query `communityCreationGroups` and GET /api/contributions/community answer with them.
+ */
+export async function creationGroupsOfCommunityList(): Promise<CreationGroup[]> {
+  const tags = await dbSelectCreationGroups()
+  const visible = new Set(await creationGroupsInCommunityWindow(tags.map((tag) => tag.tag)))
+  return tags.filter((tag) => visible.has(tag.tag)).map((tag) => new CreationGroup(tag))
+}
+
+/**
+ * The groups the member's own list has something to show for, those its filter offers: the
+ * GraphQL query `myContributionCreationGroups` and GET /api/contributions/own answer with them.
+ */
+export async function creationGroupsOfOwnList(userId: number): Promise<CreationGroup[]> {
+  const tags = await dbSelectCreationGroups()
+  const present = new Set(
+    await creationGroupsInUserContributions(
+      userId,
+      tags.map((tag) => tag.tag),
+    ),
+  )
+  return tags.filter((tag) => present.has(tag.tag)).map((tag) => new CreationGroup(tag))
+}
+
 @Resolver(() => CreationGroup)
 export class CreationGroupResolver {
   @Authorized([RIGHTS.LIST_CREATION_GROUPS])
@@ -59,9 +84,7 @@ export class CreationGroupResolver {
   @Authorized([RIGHTS.LIST_CREATION_GROUPS])
   @Query(() => [CreationGroup])
   async communityCreationGroups(): Promise<CreationGroup[]> {
-    const tags = await dbSelectCreationGroups()
-    const visible = new Set(await creationGroupsInCommunityWindow(tags.map((tag) => tag.tag)))
-    return tags.filter((tag) => visible.has(tag.tag)).map((tag) => new CreationGroup(tag))
+    return creationGroupsOfCommunityList()
   }
 
   // The groups the caller's own "my contributions" list has something to show for. Like
@@ -73,15 +96,7 @@ export class CreationGroupResolver {
   @Authorized([RIGHTS.LIST_CREATION_GROUPS])
   @Query(() => [CreationGroup])
   async myContributionCreationGroups(@Ctx() context: Context): Promise<CreationGroup[]> {
-    const user = getUser(context)
-    const tags = await dbSelectCreationGroups()
-    const present = new Set(
-      await creationGroupsInUserContributions(
-        user.id,
-        tags.map((tag) => tag.tag),
-      ),
-    )
-    return tags.filter((tag) => present.has(tag.tag)).map((tag) => new CreationGroup(tag))
+    return creationGroupsOfOwnList(getUser(context).id)
   }
 
   @Authorized([RIGHTS.MANAGE_CREATION_GROUPS])

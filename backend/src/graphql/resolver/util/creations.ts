@@ -36,7 +36,7 @@ export const validateContribution = (
   }
 }
 
-export const getUserCreations = async (
+export const getUserCreationsLegacy = async (
   ids: number[],
   timezoneOffset: number,
   includePending = true,
@@ -106,7 +106,7 @@ export const getUserCreation = async (
   includePending = true,
 ): Promise<GradidoUnit[]> => {
   logger.trace('getUserCreation', id, includePending, timezoneOffset)
-  const creations = await getUserCreations([id], timezoneOffset, includePending)
+  const creations = await getUserCreationsLegacy([id], timezoneOffset, includePending)
   logger.trace('getUserCreation  creations=', creations)
   return creations[0] ? creations[0].creations : getFullUserCreation()
 }

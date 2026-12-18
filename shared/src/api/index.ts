@@ -4,12 +4,38 @@ import { AuthError, Result } from '../errorTypes'
 import {
   BalanceResult,
   balanceResultSchema,
+  CommunityContributionsResult,
+  CommunityFactsResult,
+  ContributionFormResult,
+  ContributionsInProgressResult,
+  ContributionsParameter,
+  CreationGroupChoiceResult,
+  communityContributionsResultSchema,
+  communityFactsResultSchema,
+  contributionFormResultSchema,
+  contributionsInProgressResultSchema,
+  contributionsParameterSchema,
+  creationGroupChoiceResultSchema,
   GdtBalanceResult,
   gdtBalanceResultSchema,
+  OpenCreationsResult,
+  OwnContributionsResult,
+  openCreationsResultSchema,
+  ownContributionsResultSchema,
   ProjectBrandingBannerParameter,
   ProjectBrandingBannerResult,
   projectBrandingBannerParameterSchema,
   projectBrandingBannerResultSchema,
+  SupportTicketMessagesResult,
+  SupportTicketParameter,
+  SupportTicketsPage,
+  SupportTicketsResult,
+  supportTicketMessagesResultSchema,
+  supportTicketParameterSchema,
+  supportTicketsPageSchema,
+  supportTicketsResultSchema,
+  TimezoneParameter,
+  timezoneParameterSchema,
   VersionResult,
   versionSchema,
 } from '../schema/api.schema'
@@ -35,6 +61,31 @@ type ApiCalls<Member> = {
   balance: (member: Member) => Promise<BalanceResult>
   /** The member's GDT sum, asked of the GDT server. */
   gdtBalance: (member: Member) => Promise<GdtBalanceResult>
+  /** A page of the member's own contributions, those a moderator asked back first. */
+  ownContributions: (
+    member: Member,
+    query: ContributionsParameter,
+  ) => Promise<OwnContributionsResult>
+  /** A page of the community's contributions of the months it shows. */
+  communityContributions: (
+    member: Member,
+    query: ContributionsParameter,
+  ) => Promise<CommunityContributionsResult>
+  contributionsInProgress: (member: Member) => Promise<ContributionsInProgressResult>
+  openCreations: (member: Member, query: TimezoneParameter) => Promise<OpenCreationsResult>
+  contributionForm: (member: Member, query: TimezoneParameter) => Promise<ContributionFormResult>
+  creationGroupChoice: (member: Member) => Promise<CreationGroupChoiceResult>
+  communityFacts: () => Promise<CommunityFactsResult>
+  supportTickets: (member: Member, query: SupportTicketsPage) => Promise<SupportTicketsResult>
+  supportTicketMessages: (
+    member: Member,
+    params: SupportTicketParameter,
+  ) => Promise<SupportTicketMessagesResult>
+}
+
+// what the wallet only reads, asked again and again: never kept by the browser or on the way
+function noStore(set: { headers: Record<string, unknown> }) {
+  set.headers['cache-control'] = 'no-store'
 }
 
 // `Member` is what `authGuard` passes to the routes: the wallet's type of the routes does not need it
@@ -106,6 +157,112 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
         {
           rights: { rights: ['GDT_BALANCE'] },
           response: { 200: gdtBalanceResultSchema, 401: v.string() },
+        },
+      )
+      // The pages "Schöpfen" and "Support" read: every GET, so the token is checked, not renewed.
+      .get(
+        '/contributions/own',
+        ({ member, query, set }) => {
+          noStore(set)
+          return call.ownContributions(member, query)
+        },
+        {
+          rights: ['LIST_CONTRIBUTIONS', 'LIST_CREATION_GROUPS'],
+          query: contributionsParameterSchema,
+          response: { 200: ownContributionsResultSchema, 401: v.string() },
+        },
+      )
+      .get(
+        '/contributions/community',
+        ({ member, query, set }) => {
+          noStore(set)
+          return call.communityContributions(member, query)
+        },
+        {
+          rights: ['LIST_ALL_CONTRIBUTIONS', 'LIST_CREATION_GROUPS'],
+          query: contributionsParameterSchema,
+          response: { 200: communityContributionsResultSchema, 401: v.string() },
+        },
+      )
+      .get(
+        '/contributions/in-progress-count',
+        ({ member, set }) => {
+          noStore(set)
+          return call.contributionsInProgress(member)
+        },
+        {
+          rights: ['LIST_CONTRIBUTIONS'],
+          response: { 200: contributionsInProgressResultSchema, 401: v.string() },
+        },
+      )
+      .get(
+        '/open-creations',
+        ({ member, query, set }) => {
+          noStore(set)
+          return call.openCreations(member, query)
+        },
+        {
+          rights: ['OPEN_CREATIONS'],
+          query: timezoneParameterSchema,
+          response: { 200: openCreationsResultSchema, 401: v.string() },
+        },
+      )
+      .get(
+        '/contribution-form',
+        ({ member, query, set }) => {
+          noStore(set)
+          return call.contributionForm(member, query)
+        },
+        {
+          rights: ['OPEN_CREATIONS', 'LIST_CREATION_GROUPS', 'MANAGE_OWN_CREATION_GROUPS'],
+          query: timezoneParameterSchema,
+          response: { 200: contributionFormResultSchema, 401: v.string() },
+        },
+      )
+      .get(
+        '/creation-group-choice',
+        ({ member, set }) => {
+          noStore(set)
+          return call.creationGroupChoice(member)
+        },
+        {
+          rights: ['LIST_CREATION_GROUPS', 'MANAGE_OWN_CREATION_GROUPS'],
+          response: { 200: creationGroupChoiceResultSchema, 401: v.string() },
+        },
+      )
+      .get(
+        '/community-facts',
+        ({ set }) => {
+          noStore(set)
+          return call.communityFacts()
+        },
+        {
+          rights: ['LIST_CREATION_GROUPS', 'SEARCH_ADMIN_USERS'],
+          response: { 200: communityFactsResultSchema, 401: v.string() },
+        },
+      )
+      .get(
+        '/support-tickets',
+        ({ member, query, set }) => {
+          noStore(set)
+          return call.supportTickets(member, query)
+        },
+        {
+          rights: ['USE_SUPPORT_TICKETS'],
+          query: supportTicketsPageSchema,
+          response: { 200: supportTicketsResultSchema, 401: v.string() },
+        },
+      )
+      .get(
+        '/support-tickets/:id/messages',
+        ({ member, params, set }) => {
+          noStore(set)
+          return call.supportTicketMessages(member, params)
+        },
+        {
+          rights: ['USE_SUPPORT_TICKETS'],
+          params: supportTicketParameterSchema,
+          response: { 200: supportTicketMessagesResultSchema, 401: v.string() },
         },
       )
   )
