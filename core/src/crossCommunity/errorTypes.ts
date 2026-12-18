@@ -30,6 +30,7 @@ export enum CrossCommunityErrorType {
   notFound,
   unknown,
   invalidTransactionOrder,
+  transactionLinkNotOpen,
 }
 
 export class CrossCommunityError extends DomainError {

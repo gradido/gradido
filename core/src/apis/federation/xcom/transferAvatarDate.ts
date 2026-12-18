@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { dbFindMemberAvatarTimestamps, dbUpsertForeignMemberAvatarDates } from 'database'
+import { dbFindMemberAvatarTimestamp, dbUpsertForeignMemberAvatarDates } from 'database'
 import { getLogger } from 'log4js'
 import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../../config/const'
@@ -53,13 +53,9 @@ export const readTransferAvatarDate = (value: unknown, now = new Date()): Date |
  *
  * A failing read is logged and answers null; the transfer then goes out without a date.
  */
-export async function memberAvatarDateForTransfer(
-  userId: number,
-  deps = { readDates: dbFindMemberAvatarTimestamps },
-): Promise<string | null> {
+export async function getUserAvatarDateCatched(userId: number): Promise<Date | null> {
   try {
-    const dates = await deps.readDates([userId])
-    return dates.get(userId)?.toISOString() ?? null
+    return dbFindMemberAvatarTimestamp(userId)
   } catch (err) {
     logger.warn('picture date for a transfer not read', err)
     return null

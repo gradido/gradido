@@ -1,12 +1,12 @@
 // AI-GENERATED — not an architecture reference
-import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import * as database from 'database'
 import { GradidoUnit, Uuid } from 'shared'
 import { CONFIG } from '../../config'
 import * as emails from '../../emails'
 import * as logic from '../../logic'
-import * as transactionLinkLogic from '../../logic/transactionLink.logic'
 import { ApiClientCache } from '../ApiClientCache'
+import { CrossCommunityError, CrossCommunityErrorType } from '../errorTypes'
 import * as bothSides from './bothSides'
 import { processXComCompleteTransaction } from './senderSide'
 
@@ -24,7 +24,11 @@ const sender = {
   language: 'de',
   emailContact: { email: 'bibi@example.org' },
 }
-const link = { id: 3, validUntil: new Date(Date.now() + 86_400_000) }
+const link = {
+  id: 3,
+  code: 'a1f9c2d41b7e19981fa0d001',
+  validUntil: new Date(Date.now() + 86_400_000),
+}
 const client = {
   communityUuid: PEER,
   prepareSendCoins: async () => ({
@@ -37,36 +41,50 @@ const client = {
   }),
   settleSendCoins: async () => ({ error: null }),
   emailTransactionReceived: async () => ({ status: 200 }),
+  revertSendCoins: mock(async () => true),
+  revertSettledSendCoins: mock(async () => true),
 }
 
 let spies: { mockRestore: () => void }[] = []
 let storeSpy: ReturnType<typeof spyOn<typeof logic, 'storeForeignUser'>>
-let redeemSpy: ReturnType<typeof spyOn<typeof transactionLinkLogic, 'storeLinkAsRedeemed'>>
+let mapSpy: ReturnType<typeof spyOn<typeof bothSides, 'mapToPendingTx'>>
+let insertSpy: ReturnType<typeof spyOn<typeof database, 'dbInsertPendingTransaction'>>
+let settleSpy: ReturnType<typeof spyOn<typeof bothSides, 'settlePendingTransaction'>>
+let removeLargeSpy: ReturnType<typeof spyOn<typeof logic, 'removeLargeThankYouGreetingPicture'>>
 const enabled = CONFIG.FEDERATION_XCOM_SENDCOINS_ENABLED
 
 beforeEach(() => {
   CONFIG.FEDERATION_XCOM_SENDCOINS_ENABLED = true
+  client.revertSendCoins.mockClear()
+  client.revertSettledSendCoins.mockClear()
   storeSpy = spyOn(logic, 'storeForeignUser').mockResolvedValue({ success: true, value: 31 })
-  redeemSpy = spyOn(transactionLinkLogic, 'storeLinkAsRedeemed').mockResolvedValue(
-    undefined as never,
-  )
+  mapSpy = spyOn(bothSides, 'mapToPendingTx').mockReturnValue({} as never)
+  insertSpy = spyOn(database, 'dbInsertPendingTransaction').mockResolvedValue({
+    success: true,
+    value: 1,
+  })
+  settleSpy = spyOn(bothSides, 'settlePendingTransaction').mockResolvedValue({
+    success: true,
+    value: 5,
+  })
+  removeLargeSpy = spyOn(logic, 'removeLargeThankYouGreetingPicture').mockResolvedValue(false)
   spies = [
     storeSpy,
-    redeemSpy,
+    mapSpy,
+    insertSpy,
+    settleSpy,
+    removeLargeSpy,
     spyOn(database, 'dbFindAuthenticatedForeignCommunityByIdentifier').mockResolvedValue({
       communityUuid: PEER,
       name: 'peer',
     } as never),
     spyOn(database, 'dbFindMemberAvatarTimestamp').mockResolvedValue(null),
     spyOn(database, 'countOpenPendingTransactions').mockResolvedValue(0),
-    spyOn(database, 'dbInsertPendingTransaction').mockResolvedValue({ success: true, value: 1 }),
     spyOn(logic, 'calculateSenderBalance').mockResolvedValue({ success: true, value: {} } as never),
-    spyOn(bothSides, 'mapToPendingTx').mockReturnValue({} as never),
     spyOn(bothSides, 'findPendingTransaction').mockResolvedValue({
       success: true,
       value: {},
     } as never),
-    spyOn(bothSides, 'settlePendingTransaction').mockResolvedValue({ success: true, value: 5 }),
     spyOn(emails, 'sendTransactionLinkRedeemedEmail').mockResolvedValue(undefined as never),
     spyOn(ApiClientCache.getInstance(), 'get').mockReturnValue(client as never),
   ]
@@ -89,25 +107,29 @@ const payOutLink = () =>
   )
 
 describe('processXComCompleteTransaction with a link', () => {
-  it('marks the link redeemed by the row filed before the commit', async () => {
+  it('names the recipient by their row on the pending row, which settles the link with it', async () => {
     expect(await payOutLink()).toBe(true)
-    expect(storeSpy).toHaveBeenCalledTimes(1)
-    expect(redeemSpy.mock.calls[0].slice(0, 2)).toEqual([link, 31])
+    // the fifth argument is the linked user's id: settlePendingTransaction redeems the link by it
+    expect(mapSpy.mock.calls[0][4]).toBe(31)
+    expect(settleSpy).toHaveBeenCalledTimes(1)
+    expect(removeLargeSpy).toHaveBeenCalledWith(link.code)
   })
 
-  it('files the row once more after the commit where it could not be filed before', async () => {
-    storeSpy
-      .mockResolvedValueOnce({ success: false })
-      .mockResolvedValueOnce({ success: true, value: 32 })
-    expect(await payOutLink()).toBe(true)
-    expect(storeSpy).toHaveBeenCalledTimes(2)
-    expect(redeemSpy.mock.calls[0].slice(0, 2)).toEqual([link, 32])
-  })
-
-  it('leaves the link open where the row still cannot be filed', async () => {
+  it('pays nothing out where no row of the recipient could be filed', async () => {
     storeSpy.mockResolvedValue({ success: false })
-    expect(await payOutLink()).toBe(true)
-    expect(storeSpy).toHaveBeenCalledTimes(2)
-    expect(redeemSpy).not.toHaveBeenCalled()
+    await expect(payOutLink()).rejects.toThrow('Transaction failed!')
+    expect(insertSpy).not.toHaveBeenCalled()
+    expect(client.revertSendCoins).toHaveBeenCalled()
+    expect(settleSpy).not.toHaveBeenCalled()
+  })
+
+  it('reverts the other side where the link could not be settled with the booking', async () => {
+    settleSpy.mockResolvedValue({
+      success: false,
+      error: new CrossCommunityError(CrossCommunityErrorType.transactionLinkNotOpen, 'gone'),
+    })
+    await expect(payOutLink()).rejects.toThrow('Transaction failed!')
+    expect(client.revertSettledSendCoins).toHaveBeenCalled()
+    expect(removeLargeSpy).not.toHaveBeenCalled()
   })
 })

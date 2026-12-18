@@ -2,7 +2,6 @@ import {
   countOpenPendingTransactions,
   DbUser,
   dbFindAuthenticatedForeignCommunityByIdentifier,
-  dbFindMemberAvatarTimestamp,
   dbInsertPendingTransaction,
   TransactionLinksSelect,
 } from 'database'
@@ -20,12 +19,16 @@ import {
 } from 'shared'
 import { MonotonicTimer } from 'shared-native'
 import * as v from 'valibot'
+import { getUserAvatarDateCatched } from '../../apis'
 import { CONFIG as CONFIG_CORE } from '../../config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../config/const'
 import { sendTransactionLinkRedeemedEmail } from '../../emails'
 import { TransactionTypeId } from '../../graphql/enum/TransactionTypeId'
-import { calculateSenderBalance, storeForeignUser } from '../../logic'
-import { storeLinkAsRedeemed } from '../../logic/transactionLink.logic'
+import {
+  calculateSenderBalance,
+  removeLargeThankYouGreetingPicture,
+  storeForeignUser,
+} from '../../logic'
 import { ApiClient } from '../ApiClient'
 import { ApiClientCache } from '../ApiClientCache'
 import { CrossCommunityError, CrossCommunityErrorType, xcomError } from '../errorTypes'
@@ -60,7 +63,7 @@ export async function processXComCompleteTransaction(
   }
   const [recipientCom, avatarUpdatedAt] = await Promise.all([
     dbFindAuthenticatedForeignCommunityByIdentifier(recipientCommunityIdentifier),
-    dbFindMemberAvatarTimestamp(sender.id),
+    getUserAvatarDateCatched(sender.id),
   ])
   if (!recipientCom) {
     logger.warn(
@@ -96,7 +99,7 @@ export async function processXComCompleteTransaction(
       }
       throw new Error(genericTransactionFailedMessage)
     }
-    const { recipientUser: foreignUser, recipientId } = pendingResult.value
+    const foreignUser = pendingResult.value
     const committingResult = await processXComCommittingSendCoins(client, tx, foreignUser)
     if (!committingResult.success) {
       if (committingResult.error.type === CrossCommunityErrorType.notFound) {
@@ -109,19 +112,9 @@ export async function processXComCompleteTransaction(
       throw new Error(genericTransactionFailedMessage)
     }
     if (transactionLink != null) {
-      // after successful x-com-tx per link store the link as redeemed. The link is paid: a row
-      // that could not be filed before the commit is tried once more, so as not to leave it open.
-      let redeemerId = recipientId
-      if (redeemerId === null) {
-        const retried = await storeForeignUser(foreignUser)
-        redeemerId = retried.success ? retried.value : null
-      }
-      if (redeemerId !== null) {
-        await storeLinkAsRedeemed(transactionLink, redeemerId, balanceDate)
-      } else {
-        const m = `couldn't mark transaction link: ${transactionLink.id} as redeemed because of missing foreign user id`
-        logger.error(m)
-      }
+      // Redeemed with the booking (settlePendingTransaction). The thank-you is accepted: the large
+      // rendition of the greeting's own picture has served the page the link opened as.
+      await removeLargeThankYouGreetingPicture(transactionLink.code)
       await sendTransactionLinkRedeemedEmail({
         firstName: sender.firstName!,
         lastName: sender.lastName!,
@@ -158,9 +151,7 @@ async function processXComPendingSendCoins(
   userId: number,
   // the link paid out: what it holds of the balance is set free by the payment
   transactionLink?: TransactionLinksSelect,
-): Promise<
-  Result<{ recipientUser: UserPublicInfo; recipientId: number | null }, CrossCommunityError>
-> {
+): Promise<Result<UserPublicInfo, CrossCommunityError>> {
   const { sender, recipient, balanceDate, amount } = txData
   // TODO: add timeout to be not blocked by started and never stopped cross group transactions
   if (
@@ -214,6 +205,10 @@ async function processXComPendingSendCoins(
   const recipientId = storedRecipient.success ? storedRecipient.value : null
   // writing the pending transaction on receiver-side was successfull, so now write the sender side
   try {
+    // a link is paid out only to a row it can be marked redeemed by (settlePendingTransaction)
+    if (transactionLink && recipientId === null) {
+      throw new Error(`no row for the recipient of transaction link ${transactionLink.id}`)
+    }
     const insertResult = await dbInsertPendingTransaction(
       mapToPendingTx(
         txData,
@@ -241,7 +236,7 @@ async function processXComPendingSendCoins(
       JSON.stringify(err, null, 2)
     return xcomError(CrossCommunityErrorType.foreignRevertSendCoinFailed, m)
   }
-  return { success: true, value: { recipientUser, recipientId } }
+  return { success: true, value: recipientUser }
 }
 
 async function processXComCommittingSendCoins(
