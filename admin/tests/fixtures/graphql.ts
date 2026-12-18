@@ -105,7 +105,11 @@ function contributionsVariables(query: URLSearchParams): Variables {
       pageSize: Number(query.get('pageSize')),
       order: 'DESC',
     },
-    filter: { query: query.get('query'), creationGroup: query.get('creationGroup') },
+    filter: {
+      query: query.get('query'),
+      creationGroup: query.get('creationGroup'),
+      creationGroupId: query.has('creationGroupId') ? Number(query.get('creationGroupId')) : null,
+    },
   }
 }
 

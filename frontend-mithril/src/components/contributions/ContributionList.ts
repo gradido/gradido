@@ -49,6 +49,9 @@ export type ContributionListAttrs = {
 // what it said then (`listed`)
 type Local = { listed: string; status?: ContributionStatus; added: ThreadMessage[] }
 
+// all, a token of the server's filter, or a group by its id
+type GroupFilter = '*grouped' | '*untagged' | number | null
+
 type Answer = {
   count: number
   windowMonths?: number
@@ -69,7 +72,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
   #groups?: CreationGroup[]
   #typed = ''
   #query = ''
-  #group: string | number | null = null
+  #group: GroupFilter = null
   #searchTimer?: ReturnType<typeof setTimeout>
   #stopPolling?: () => void
   #openThread?: number
@@ -267,7 +270,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
             }, SEARCH_PAUSE_MS)
           },
         }),
-        m(ThemedSelect<string | number | null>, {
+        m(ThemedSelect<GroupFilter>, {
           class: 'contribution-filter-group',
           label: t('contribution.filter.byGroup'),
           value: this.#group,

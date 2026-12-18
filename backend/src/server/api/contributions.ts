@@ -16,10 +16,20 @@ import {
 } from '@/graphql/resolver/CreationGroupResolver'
 
 // the page and the filter as the GraphQL queries take them: the wallet asks the newest first
-function pageOf({ currentPage, pageSize, query, creationGroup }: ContributionsParameter) {
+function pageOf({
+  currentPage,
+  pageSize,
+  query,
+  creationGroup,
+  creationGroupId,
+}: ContributionsParameter) {
   return {
     pagination: { currentPage, pageSize, order: Order.DESC },
-    filter: { query: query ?? null, creationGroup: creationGroup ?? null },
+    filter: {
+      query: query ?? null,
+      creationGroup: creationGroup ?? null,
+      creationGroupId: creationGroupId ?? null,
+    },
   }
 }
 

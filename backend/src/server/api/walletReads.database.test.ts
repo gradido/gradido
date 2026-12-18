@@ -5,8 +5,8 @@ import { ApolloServerTestClient, cleanDB, testEnvironmentWithApp } from '@test/h
 import { listenOnFreePort } from '@test/listenOnFreePort'
 import {
   AppDatabase,
-  creationGroupsTable,
   DbUser,
+  dbInsertCreationGroup,
   dbUserUpdateField,
   drizzleDb,
   supportTicketMessagesTable,
@@ -34,6 +34,7 @@ let origin: string
 let bibi: DbUser
 let peter: DbUser
 let ticketId: number
+let gardenId: number
 
 const group = 'id tag name'
 const message = `id message createdAt type userAlias userAvatarColorIndex userGradidoID userCommunityUuid`
@@ -62,7 +63,11 @@ beforeAll(async () => {
   await cleanDB()
   peter = await userFactoryDrizzle(peterLustig)
   bibi = await userFactoryDrizzle(bibiBloxberg)
-  await drizzleDb().insert(creationGroupsTable).values({ tag: 'garden', name: 'Garten' })
+  const garden = await dbInsertCreationGroup({ tag: 'garden', name: 'Garten' })
+  if (!garden.success) {
+    throw garden.error
+  }
+  gardenId = garden.value
   await mutate({ mutation: login, variables: { email: 'bibi@bloxberg.de', password: 'Aa12345_' } })
   const filed = await mutate({
     mutation: createContribution,
@@ -70,7 +75,7 @@ beforeAll(async () => {
       amount: '40',
       memo: 'Beete im Gemeinschaftsgarten gejätet',
       contributionDate: new Date().toString(),
-      creationGroups: ['garden'],
+      creationGroupIds: [gardenId],
     },
   })
   expect(filed.errors).toBeUndefined()
@@ -116,13 +121,13 @@ describe('the routes the wallet only reads answer as the GraphQL queries', () =>
       communityCreationGroups { ${group} }
       listAllContributions(
         pagination: { currentPage: 1, pageSize: 25, order: DESC }
-        filter: { creationGroup: "garden" }
+        filter: { creationGroupId: ${gardenId} }
       ) { contributionCount windowMonths contributionList { ${contribution} } }
     }`)
     expect(listAllContributions.contributionCount).toBe(1)
     expect(
       await rest(
-        '/contributions/community?currentPage=1&pageSize=25&creationGroup=garden&withGroups=true',
+        `/contributions/community?currentPage=1&pageSize=25&creationGroupId=${gardenId}&withGroups=true`,
       ),
     ).toEqual({
       count: listAllContributions.contributionCount,

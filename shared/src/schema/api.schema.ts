@@ -76,14 +76,16 @@ export const ownContributionResultSchema = v.object({
 })
 
 /**
- * A page of a list of contributions, with its search and its group; with `withGroups` the groups
+ * A page of a list of contributions, with its search and its group, a token or an id; with `withGroups` the groups
  * its filter offers, asked once with the first page.
  */
 export const contributionsParameterSchema = v.object({
   currentPage: positiveIntegerTextSchema,
   pageSize: positiveIntegerTextSchema,
   query: v.optional(v.string()),
-  creationGroup: v.optional(v.string()),
+  // the filter's tokens of findContributions: in a group, in none
+  creationGroup: v.optional(v.picklist(['*grouped', '*untagged'])),
+  creationGroupId: v.optional(positiveIntegerTextSchema),
   // a boolean, as the client sends it, and as text, as the query string carries it
   withGroups: v.optional(
     v.pipe(
