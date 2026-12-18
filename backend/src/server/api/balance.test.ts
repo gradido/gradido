@@ -2,7 +2,7 @@ import { Server } from 'node:http'
 import { AddressInfo } from 'node:net'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironmentWithApp } from '@test/helpers'
 import { listenOnFreePort } from '@test/listenOnFreePort'
-import { AppDatabase, creationFactory, DbUser } from 'database'
+import { AppDatabase, creationFactory, DbUser, dbUserUpdateField } from 'database'
 import { gql } from 'graphql-tag'
 import { AuthErrorType, JwtPayloadSubject } from 'shared'
 import { encode, verifyOrRenew } from '@/auth/JWT'
@@ -149,6 +149,21 @@ describe('authGuard', () => {
     }
     expect(passed.value.member.gradidoId).toEqual(bibi.gradidoId)
     expect(passed.value.renewedToken).toBeUndefined()
+  })
+
+  it('refuses a project account a right that creates as Forbidden, and lets a member through', async () => {
+    const checkOpenCreations = authGuard([RIGHTS.OPEN_CREATIONS])
+    expect((await checkOpenCreations(encode(bibi.gradidoId), false)).success).toBe(true)
+    await dbUserUpdateField(bibi.id, 'creationAllowed', false)
+    try {
+      expect(await errorTypeOf(checkOpenCreations(encode(bibi.gradidoId), false))).toBe(
+        AuthErrorType.Forbidden,
+      )
+      // a right that creates nothing stays
+      expect((await authGuard([RIGHTS.BALANCE])(encode(bibi.gradidoId), false)).success).toBe(true)
+    } finally {
+      await dbUserUpdateField(bibi.id, 'creationAllowed', true)
+    }
   })
 
   it('refuses at definition a right it cannot check the restrictions of', () => {

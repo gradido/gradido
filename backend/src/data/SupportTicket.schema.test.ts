@@ -5,7 +5,6 @@ import {
   adminSupportTicketsPageSchema,
   supportTicketMessageSchema,
   supportTicketResubmissionSchema,
-  supportTicketsPageSchema,
   supportTicketTextSchema,
 } from './SupportTicket.schema'
 
@@ -54,23 +53,6 @@ describe('supportTicketMessageSchema', () => {
   it('takes as many characters as a chat message, no more', () => {
     expect(message(BLOSSOM.repeat(MESSAGE_MAX_CHARS)).success).toBe(true)
     expect(message('x'.repeat(MESSAGE_MAX_CHARS + 1)).success).toBe(false)
-  })
-})
-
-describe('supportTicketsPageSchema', () => {
-  it('takes a page from the first on, of at most 25 requests', () => {
-    expect(v.safeParse(supportTicketsPageSchema, { currentPage: 1, pageSize: 25 }).success).toBe(
-      true,
-    )
-    expect(v.safeParse(supportTicketsPageSchema, { currentPage: 0, pageSize: 25 }).success).toBe(
-      false,
-    )
-    expect(v.safeParse(supportTicketsPageSchema, { currentPage: 1, pageSize: 26 }).success).toBe(
-      false,
-    )
-    expect(v.safeParse(supportTicketsPageSchema, { currentPage: 1, pageSize: 0 }).success).toBe(
-      false,
-    )
   })
 })
 

@@ -19,7 +19,7 @@ The codebase is mid-transition from an old to a new architecture. Both coexist. 
 | Concern | Old | New |
 | --- | --- | --- |
 | ORM | TypeORM (`database/src/entity`, active record) | Drizzle ORM (`database/src/schemas/drizzle.schema.ts`) |
-| Queries | scattered across resolvers/services | centralized in `database/src/queries/[tableName].ts` |
+| Queries | scattered across resolvers/services | centralized in `database/src/queries/[tableName].ts`; a query with a native path in its repository (`database/src/repositories/`) |
 | API | type-graphql + Apollo (GraphQL) | ElysiaJS where it fits better; GraphQL stays where it earns its place |
 | Validation | single-purpose validation functions | valibot schemas in `*.schema.ts` |
 | Logic placement | inline in TypeScript resolvers | `interactions/` for complex use cases, `data/*.logic.ts` for simple logic (see below) |
@@ -108,6 +108,7 @@ Turbo and `bun run` automatically invoke the correct test runner defined in the 
 - Moving code means moving it: every importer is changed in the same step and the old file is deleted. No re-exporting stub "for the existing callers" -- it is a dead file the next reader has to follow. Backend's Jest resolves `core` through its build, so after moving something into `core`, `bunx turbo build --filter=core` before running backend tests.
 - Naming: DB tables and columns are `snake_case`; the TypeScript representation is `camelCase`. A table `user_contacts` maps to the schema export `userContactsTable` and the query file `database/src/queries/userContacts.ts`. Existing singular file names (e.g. `queries/user.ts` for `users`) are legacy — new files follow the table name.
 - Queries: every DB access lives in `database/src/queries/[tableName].ts` — never inline in a resolver, service, or interaction. Co-located tests are `[tableName].test.ts`.
+- A query with a native path (C++ in `shared-native`, used with `EXPERIMENTAL_NATIVE_DB`) lives in its repository instead (`database/src/repositories/[Name]Repository.ts`): the Drizzle version as the method of the repository class, the native one as its override in `Native[Name]Repository`. Callers reach it through the repository (`usersRepro()`), and its test runs both versions in `[Name]Repository.test.ts`.
 - **A query belongs to the table it selects `from`**, regardless of what it joins or returns. `from users join transactions` is a user query. Specialized projections have no table of their own, so the return type cannot decide this — `from` can, and it is mechanically checkable.
 - Naming inside query files: `db…` for functions that execute (`dbInsertDltTransaction`, `dbSelect…`), `…Query` for builders that are returned for a caller to run (`dltTransactionContributionJoinsQuery`).
 - Return types, no hard rule — readability decides. Where a type already exists that describes the shape (an object, or later a valibot schema) and is used in more than one place, name it explicitly so the return type is visible at the call site. Infer it (`typeof someTable.$inferSelect`, `Awaited<ReturnType<typeof someJoinsQuery>>[number]`) where spelling it out would mean inventing a type that exists for no other reason — as with the join projections in `queries/dltTransactions.ts`, which are one-off shapes complex enough that a hand-written copy would only drift from the query.

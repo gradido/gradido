@@ -3,6 +3,7 @@ import { SupportTicketResubmission, SupportTicketStatus } from 'database'
 import {
   messageSchemaWithMessages,
   positiveIntegerSchema,
+  supportTicketsPageSchema,
   supportTicketTextSchemaWithMessages,
 } from 'shared'
 import * as v from 'valibot'
@@ -11,7 +12,6 @@ import {
   HANDLED_FILTER,
   UNTAGGED_FILTER,
 } from '@/graphql/resolver/util/findContributions'
-import { SUPPORT_TICKETS_PAGE_SIZE_MAX } from './SupportTicket.logic'
 
 // ⛔ The messages quote nothing of what was sent: a message can end up in the error log.
 const TEXT_REFUSED = 'Support request: the text is too short or too long'
@@ -52,12 +52,6 @@ export const supportTicketResubmissionSchema = v.pipe(
   ),
   v.transform((moment): SupportTicketResubmission => (moment === undefined ? 'keep' : moment)),
 )
-
-/** A page of the member's own requests. */
-export const supportTicketsPageSchema = v.object({
-  currentPage: positiveIntegerSchema,
-  pageSize: v.pipe(positiveIntegerSchema, v.maxValue(SUPPORT_TICKETS_PAGE_SIZE_MAX)),
-})
 
 /**
  * A page of the moderation's list: the states of a tab -- never none --, the page, the search as

@@ -69,11 +69,28 @@ namespace gradido {
                 answer.Set("id", Napi::Number::New(env, mMember.id));
                 answer.Set("role", mMember.hasRole ? Napi::String::New(env, mMember.role) : env.Null());
                 answer.Set("supportDuty", Napi::Boolean::New(env, mMember.supportDuty));
+                answer.Set("creationAllowed", Napi::Boolean::New(env, mMember.creationAllowed));
                 return answer;
             }
 
             Uuid mGradidoId;
             user::MemberRole mMember;
+        };
+
+        class CountUsersRead : public DatabaseRead {
+        public:
+            CountUsersRead(Napi::Env env, NativeDatabase& database, const char* where, bool withDeleted)
+                : DatabaseRead(env, database, where), mWithDeleted(withDeleted)
+            {
+            }
+
+        private:
+            void read(db::Connection& connection) override { mUsers = user::countUsers(connection, mWithDeleted); }
+
+            Napi::Value answer(Napi::Env env) override { return Napi::Number::New(env, mUsers); }
+
+            bool mWithDeleted;
+            uint32_t mUsers = 0;
         };
 
         class FullUserByGradidoIdRead : public DatabaseRead {
@@ -114,6 +131,7 @@ namespace gradido {
             InstanceMethod("balanceAt", &NativeUserQueries::BalanceAt),
             InstanceMethod("roleByGradidoId", &NativeUserQueries::RoleByGradidoId),
             InstanceMethod("fullUserByGradidoId", &NativeUserQueries::FullUserByGradidoId),
+            InstanceMethod("countUsers", &NativeUserQueries::CountUsers),
         }));
         return exports;
     }
@@ -161,6 +179,18 @@ namespace gradido {
             return env.Undefined();
         }
         return (new FullUserByGradidoIdRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, gradidoId))->start();
+    }
+
+    Napi::Value NativeUserQueries::CountUsers(const Napi::CallbackInfo& info)
+    {
+        constexpr const char* where = "NativeUserQueries.countUsers";
+        Napi::Env env = info.Env();
+        if (!info[0].IsBoolean()) {
+            throwTypeError(env, where, "Expected withDeleted to be a boolean");
+            return env.Undefined();
+        }
+        return (new CountUsersRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, info[0].As<Napi::Boolean>().Value()))
+            ->start();
     }
 
 } // namespace gradido

@@ -30,6 +30,19 @@ import { loadUserCreationGroups, saveUserCreationGroups } from './util/userCreat
 // What the queries of "Meine Gruppen" answer where no choice counts.
 const NO_CHOICE = { groupIds: [], untagged: false, off: false }
 
+/**
+ * The group a group field starts with: the GraphQL query `suggestedCreationGroup` and
+ * GET /api/creation-group-choice answer with it.
+ */
+export async function suggestedCreationGroupOf(userId: number): Promise<CreationGroup | null> {
+  const suggestedCreationGroupId = await suggestCreationGroupForUser(userId)
+  if (suggestedCreationGroupId) {
+    const group = await findCreationGroupById(suggestedCreationGroupId)
+    return group ? new CreationGroup(group) : null
+  }
+  return null
+}
+
 // Group functions: a user's personal creation-group list. Users manage their own
 // list (first tag = main tag, pre-filled on submission); moderators may edit any user's
 // list — healing a forgotten/misspelled tag at the source, not just on one contribution.
@@ -48,13 +61,7 @@ export class UserCreationGroupResolver {
   @Authorized([RIGHTS.MANAGE_OWN_CREATION_GROUPS])
   @Query(() => CreationGroup, { nullable: true })
   async suggestedCreationGroup(@Ctx() context: Context): Promise<CreationGroup | null> {
-    const user = getUser(context)
-    const suggestedCreationGroupId = await suggestCreationGroupForUser(user.id)
-    if (suggestedCreationGroupId) {
-      const group = await findCreationGroupById(suggestedCreationGroupId)
-      return group ? new CreationGroup(group) : null
-    }
-    return null
+    return suggestedCreationGroupOf(getUser(context).id)
   }
 
   @Authorized([RIGHTS.MANAGE_OWN_CREATION_GROUPS])

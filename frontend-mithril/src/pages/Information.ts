@@ -4,9 +4,8 @@ import { creationGroupLabel } from '@frontend/utils/creationGroupLabel'
 import m from 'mithril'
 import { toastError } from '@/components/ui/Toasts'
 import { staffSections } from '@/data/Staff.logic'
-import { request } from '@/graphql/client'
-import { communityFacts } from '@/graphql/supportTickets'
 import { t } from '@/i18n'
+import { restClient, restRequest } from '@/rest/client'
 import { type CreationGroup, communityFactsSchema, type Staff } from '@/schema'
 
 /** The community's page of facts: its address, who administers and moderates it, its support. */
@@ -15,11 +14,14 @@ export class Information implements m.ClassComponent {
   #groups: CreationGroup[] = []
 
   oninit() {
-    request(communityFacts, {}, communityFactsSchema).then((answer) => {
+    restRequest(
+      (headers) => restClient.api['community-facts'].get({ headers }),
+      communityFactsSchema,
+    ).then((answer) => {
       if (!answer.success) {
         return toastError(answer.error.message)
       }
-      this.#staff = answer.value.searchAdminUsers.userList
+      this.#staff = answer.value.staff
       this.#groups = answer.value.creationGroups
     })
   }

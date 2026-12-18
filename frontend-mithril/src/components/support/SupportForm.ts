@@ -10,9 +10,9 @@ import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { CreationGroupChoice } from '@/data/CreationGroupChoice'
 import { supportTicketRefusal } from '@/data/SupportTicket.logic'
 import { request } from '@/graphql/client'
-import { creationGroupChoice } from '@/graphql/creationGroups'
 import { createSupportTicket } from '@/graphql/supportTickets'
 import { t } from '@/i18n'
+import { restClient, restRequest } from '@/rest/client'
 import {
   createSupportTicketSchema,
   creationGroupChoiceSchema,
@@ -27,7 +27,10 @@ export class SupportForm implements m.ClassComponent {
   #group = new CreationGroupChoice()
 
   oninit() {
-    request(creationGroupChoice, {}, creationGroupChoiceSchema).then((answer) => {
+    restRequest(
+      (headers) => restClient.api['creation-group-choice'].get({ headers }),
+      creationGroupChoiceSchema,
+    ).then((answer) => {
       if (answer.success) {
         this.#group.take(answer.value)
       }

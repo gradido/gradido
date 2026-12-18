@@ -193,7 +193,10 @@ test.describe('the name the system built', () => {
 
   test('is left open by closing the window', async ({ page, graphql }) => {
     await enterWallet(page, graphql, 'overview', ASKS_FOR_THE_NAME, named)
-    await expect(nameWindow(page)).toBeVisible()
+    // a window takes Escape once the focus is in it: the old wallet's only after its fade
+    await expect
+      .poll(() => nameWindow(page).evaluate((window) => window.contains(document.activeElement)))
+      .toBe(true)
     await page.keyboard.press('Escape')
     await expect(nameWindow(page)).toBeHidden()
     expect(graphql.sentFor('adoptAlias')).toHaveLength(0)

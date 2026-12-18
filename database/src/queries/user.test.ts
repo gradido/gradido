@@ -36,7 +36,6 @@ import {
   aliasExists,
   dbClearGmsRegistration,
   dbCountUnconfirmedVouchedAccounts,
-  dbCountUsers,
   dbCountUsersDeleted,
   dbCountUsersDeletedByWeek,
   dbCountUsersFindable,
@@ -1801,8 +1800,9 @@ describe('user.queries', () => {
   })
 
   // The counts of the admin's start page: this community's own accounts, never a row the
-  // federation stores for a member of another community.
-  describe('dbCountUsers and dbCountUsersDeleted', () => {
+  // federation stores for a member of another community. The accounts in force:
+  // UserRepository.countUsers.
+  describe('dbCountUsersDeleted', () => {
     const now = Date.now()
     const daysAgo = (days: number): Date => new Date(now - days * 24 * 60 * 60 * 1000)
     const PEER = Uuid.parse('66666666-6666-4666-8666-666666666666')
@@ -1827,10 +1827,6 @@ describe('user.queries', () => {
         throw gone.error
       }
       await dbUserUpdateField(gone.value, 'deletedAt', daysAgo(1))
-    })
-
-    it('counts the accounts of this community that are not deleted', async () => {
-      expect(await dbCountUsers()).toBe(2)
     })
 
     it('counts the deleted accounts of this community, once from each moment on', async () => {

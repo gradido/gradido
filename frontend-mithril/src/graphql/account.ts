@@ -37,12 +37,6 @@ export const forgotPassword = gql`
   }
 `
 
-export const queryOptIn = gql`
-  query ($optIn: String!) {
-    queryOptIn(optIn: $optIn)
-  }
-`
-
 export const setPassword = gql`
   mutation ($code: String!, $password: String!) {
     setPassword(code: $code, password: $password)

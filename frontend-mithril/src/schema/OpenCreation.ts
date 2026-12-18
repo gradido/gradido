@@ -11,8 +11,5 @@ export const openCreationSchema = v.object({
 
 export type OpenCreation = v.InferOutput<typeof openCreationSchema>
 
-/** The answer to `graphql/openCreations.ts`: the months from the oldest to the current one. */
-export const openCreationsSchema = v.pipe(
-  v.object({ openCreations: v.array(openCreationSchema) }),
-  v.transform(({ openCreations }) => openCreations),
-)
+/** The answer of GET /api/open-creations: the months from the oldest to the current one. */
+export const openCreationsSchema = v.array(openCreationSchema)

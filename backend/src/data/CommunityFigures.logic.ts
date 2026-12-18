@@ -18,12 +18,12 @@ import {
   dbCountTransactionPassOns,
   dbCountTransactionReactions,
   dbCountTransactionsWithPicture,
-  dbCountUsers,
   dbCountUsersDeleted,
   dbCountUsersFindable,
   dbCountUsersWithHome,
   EventType,
   TransactionTypeId,
+  usersRepro,
 } from 'database'
 import { mapMemberCount } from '@/apis/gms/mapMemberCount'
 import { countInTurns, ENTRY_KINDS } from './FigureCounts.logic'
@@ -162,7 +162,7 @@ const FIGURES: Figures[] = [
     ),
   ],
   inEveryColumn('accountsDeleted', dbCountUsersDeleted),
-  asStock('accountsTotal', dbCountUsers),
+  asStock('accountsTotal', () => usersRepro().countUsers()),
   inEveryColumn('firstCreationsDone', firstCreationMembersOf(EventType.FIRST_CREATION_DONE)),
   inEveryColumn('firstCreationsSkipped', firstCreationMembersOf(EventType.FIRST_CREATION_SKIP)),
   // The step into the review, not what is in review today: a review that was settled since

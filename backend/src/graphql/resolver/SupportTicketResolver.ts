@@ -21,7 +21,7 @@ import {
   SupportTicketStatus,
 } from 'database'
 import { getLogger } from 'log4js'
-import { avatarColorIndex, SUPPORT_TICKETS_PER_DAY_MAX } from 'shared'
+import { avatarColorIndex, SUPPORT_TICKETS_PER_DAY_MAX, supportTicketsPageSchema } from 'shared'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import * as v from 'valibot'
 import { RIGHTS } from '@/auth/RIGHTS'
@@ -38,11 +38,7 @@ import {
   supportTicketGroupName,
   supportTicketsWindowStart,
 } from '@/data/SupportTicket.logic'
-import {
-  supportTicketMessageSchema,
-  supportTicketsPageSchema,
-  supportTicketTextSchema,
-} from '@/data/SupportTicket.schema'
+import { supportTicketMessageSchema, supportTicketTextSchema } from '@/data/SupportTicket.schema'
 import { memberWriter } from '@/interactions/writeSupportTicketMessage/Member.role'
 import { writeSupportTicketMessage } from '@/interactions/writeSupportTicketMessage/WriteSupportTicketMessage.context'
 import { Context, getUser, getUserLegacy } from '@/server/context'
@@ -73,6 +69,20 @@ const messageOf = (
   userCommunityUuid: row.authorCommunityUuid ?? null,
   userAvatarUpdatedAt: avatarUpdatedAt,
 })
+
+/**
+ * The thread of one of the member's own requests, the oldest message first, with the dates of the
+ * authors' pictures, in one query for the thread: the GraphQL query `listSupportTicketMessages`
+ * and GET /api/support-tickets/:id/messages answer with it. None where the request is not theirs.
+ */
+export async function supportTicketMessagesOf(
+  supportTicketId: number,
+  memberId: number,
+): Promise<SupportTicketMessage[]> {
+  const dialog = await dbSelectSupportTicketDialogOfOwner(supportTicketId, memberId)
+  const dates = await dbFindMemberAvatarTimestamps([...new Set(dialog.map((row) => row.authorId))])
+  return dialog.map((row) => messageOf(row, dates.get(row.authorId) ?? null))
+}
 
 /**
  * Files the request, unless the member filed SUPPORT_TICKETS_PER_DAY_MAX in the 24 hours before:
@@ -241,13 +251,9 @@ export class SupportTicketResolver {
   ): Promise<SupportTicketMessage[]> {
     const member = getUser(context)
     countSupportTicketRead(context)
-    return fromDatabase(SUPPORT_TICKET_NOT_READ, async () => {
-      const dialog = await dbSelectSupportTicketDialogOfOwner(supportTicketId, member.id)
-      const dates = await dbFindMemberAvatarTimestamps([
-        ...new Set(dialog.map((row) => row.authorId)),
-      ])
-      return dialog.map((row) => messageOf(row, dates.get(row.authorId) ?? null))
-    })
+    return fromDatabase(SUPPORT_TICKET_NOT_READ, () =>
+      supportTicketMessagesOf(supportTicketId, member.id),
+    )
   }
 
   /**

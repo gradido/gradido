@@ -1,15 +1,19 @@
+import { and, count, eq, sql } from 'drizzle-orm'
 import { GradidoUnit, Uuid } from 'shared'
 import { NativeUserQueries } from 'shared-native'
 import * as v from 'valibot'
-import { DrizzleTransaction } from '../AppDatabase'
+import { DrizzleTransaction, prepared } from '../AppDatabase'
 import { DbFullUser, fullUserSchema } from '../data'
 import { dbSelectLastBalanceAndOpenLinkHolds } from '../queries'
 import { dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
+import { usersTable } from '../schemas/drizzle.schema'
 
 export type MemberRole = {
   id: number
   role: string | null
   supportDuty: boolean
+  /** false for a project account: it creates nothing (RESTRICTED_FOR_PROJECT_ACCOUNT) */
+  creationAllowed: boolean
 }
 
 /**
@@ -55,8 +59,8 @@ export class UserRepository {
   }
 
   /**
-   * The member of this community with the gradido id and their role row (role null without one):
-   * what an auth check needs. Null where no member of this community has the id.
+   * The member of this community with the gradido id, their role row (role null without one) and
+   * whether they may create: what an auth check needs. Null where no member of this community has the id.
    */
   async userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {
     return dbFindUserRoleByGradidoId(gradidoId)
@@ -68,6 +72,27 @@ export class UserRepository {
    */
   findFullUserByGradidoId(gradidoId: Uuid): Promise<DbFullUser | null> {
     return dbFindFullUserByGradidoId(gradidoId)
+  }
+
+  /**
+   * How many accounts this community has: its own, with `withDeleted` the deleted ones too. A row
+   * the federation stores for a member of another community is nobody's account here.
+   */
+  async countUsers(withDeleted = false): Promise<number> {
+    const [row] = await prepared((tx) => {
+      const withDeleted = sql.placeholder('withDeleted')
+      return tx
+        .select({ accounts: count() })
+        .from(usersTable)
+        .where(
+          and(
+            eq(usersTable.foreign, false),
+            // decided in SQL: the query is prepared once for both values
+            sql`(${withDeleted} or ${usersTable.deletedAt} is null)`,
+          ),
+        )
+    }).execute({ withDeleted })
+    return row?.accounts ?? 0
   }
 }
 
@@ -98,5 +123,9 @@ export class NativeUserRepository extends UserRepository {
     // the native side builds the row as drizzle does; UserRepository.test.ts holds the two together
     const user = await this.native.fullUserByGradidoId(gradidoId.bytes)
     return user ? v.parse(fullUserSchema, user) : null
+  }
+
+  override countUsers(withDeleted = false): Promise<number> {
+    return this.native.countUsers(withDeleted)
   }
 }

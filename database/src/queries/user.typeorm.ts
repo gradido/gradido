@@ -96,15 +96,6 @@ export async function dbFindUserByIdLegacy(
 }
 
 /**
- * Number of members; `withDeleted` counts soft-deleted accounts too.
- * Moved from `backend/src/graphql/resolver/StatisticsResolver.ts`.
- * `Legacy`: `dbCountUsers` in `./user` is a Drizzle count.
- */
-export async function dbCountUsersLegacy(options: { withDeleted?: boolean } = {}): Promise<number> {
-  return DbUser.count({ withDeleted: options.withDeleted ?? false })
-}
-
-/**
  * Every member that is not deleted, with their address.
  * Moved from `backend/src/util/klicktipp.ts`.
  */

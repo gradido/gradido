@@ -18,16 +18,16 @@ import {
 } from '@/data/Contribution.logic'
 import { CreationGroupChoice } from '@/data/CreationGroupChoice'
 import { request } from '@/graphql/client'
-import { createContribution, newContribution, updateContribution } from '@/graphql/contributions'
-import { openCreations } from '@/graphql/openCreations'
+import { createContribution, updateContribution } from '@/graphql/contributions'
 import { d, t } from '@/i18n'
+import { restClient, restRequest } from '@/rest/client'
 import {
   amountSchema,
   type CommunityContribution,
   contributionDateSchema,
+  contributionFormSchema,
   contributionMemoSchema,
   createContributionSchema,
-  newContributionSchema,
   type OpenCreation,
   openCreationsSchema,
   updateContributionSchema,
@@ -72,7 +72,14 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
 
   // the form of a new contribution: what is open, and its group field, in one question
   async #loadNew() {
-    const answer = await request(newContribution, {}, newContributionSchema)
+    const answer = await restRequest(
+      (headers) =>
+        restClient.api['contribution-form'].get({
+          headers,
+          query: { timezoneOffset: new Date().getTimezoneOffset() },
+        }),
+      contributionFormSchema,
+    )
     if (!answer.success) {
       return toastError(answer.error.message)
     }
@@ -82,7 +89,14 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
   }
 
   async #loadOpen(contribution?: CommunityContribution) {
-    const answer = await request(openCreations, {}, openCreationsSchema)
+    const answer = await restRequest(
+      (headers) =>
+        restClient.api['open-creations'].get({
+          headers,
+          query: { timezoneOffset: new Date().getTimezoneOffset() },
+        }),
+      openCreationsSchema,
+    )
     if (!answer.success) {
       return toastError(answer.error.message)
     }

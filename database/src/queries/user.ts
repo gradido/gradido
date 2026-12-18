@@ -327,6 +327,7 @@ export async function dbFindUserRoleByGradidoId(
         id: usersTable.id,
         role: userRolesTable.role,
         supportDuty: userRolesTable.supportDuty,
+        creationAllowed: usersTable.creationAllowed,
       })
       .from(usersTable)
       .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
@@ -340,7 +341,7 @@ export async function dbFindUserRoleByGradidoId(
       .limit(1)
   }, tx).execute({ gradidoId })
   if (row) {
-    return { id: row.id, role: row.role, supportDuty: row.supportDuty ?? false }
+    return { ...row, supportDuty: row.supportDuty ?? false }
   }
   return null
 }
@@ -1373,15 +1374,6 @@ export async function dbSelectReferralContactsByUserId(
 // The figures of the admin's start page (CommunityFiguresResolver): sums, never who. An account
 // is one of this community's own: a row the federation stores for a member of another community
 // (`foreign`) is nobody's account here.
-
-/** How many accounts this community has: its own, not deleted. */
-export async function dbCountUsers(): Promise<number> {
-  const [row] = await drizzleDb()
-    .select({ accounts: count() })
-    .from(usersTable)
-    .where(and(eq(usersTable.foreign, false), isNull(usersTable.deletedAt)))
-  return row?.accounts ?? 0
-}
 
 /**
  * How many of this community's accounts were deleted, from each moment on -- one number per
