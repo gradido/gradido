@@ -1,19 +1,20 @@
 // AI-GENERATED — not an architecture reference
 
-import { beforeEach, describe, expect, it, mock } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
+import * as database from 'database'
 import { Uuid } from 'shared'
 import { getLogger } from '../../../../../config-schema/test/testSetup.bun'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../../config/const'
 import {
-  memberAvatarDateForTransfer,
+  getUserAvatarDateCatched,
   readTransferAvatarDate,
   storeForeignMemberAvatarDate,
 } from './transferAvatarDate'
 
 // ⛔ No mock.module('database') here: Bun cannot restore a module mock, and two test files of
 // this package already replace that module (validation/user.test.ts).
-// The functions take their queries as a last parameter instead. The real queries behind the
-// defaults run against a database in the federation tests (SendCoinsResolver.test.ts).
+// storeForeignMemberAvatarDate takes its query as a last parameter instead, the read of
+// getUserAvatarDateCatched is replaced with spyOn.
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.federation.xcom.transferAvatarDate`)
 
@@ -66,21 +67,29 @@ describe('readTransferAvatarDate', () => {
   })
 })
 
-describe('memberAvatarDateForTransfer', () => {
-  it('takes the date of a member who may be shown and null for one who may not', async () => {
-    const shown = { readDates: async () => new Map([[7, new Date(PICTURE_DATE)]]) }
-    const notShown = { readDates: async () => new Map<number, Date>() }
+describe('getUserAvatarDateCatched', () => {
+  // ⛔ spyOn, not mock.module: see above.
+  let readSpy: ReturnType<typeof spyOn<typeof database, 'dbFindMemberAvatarTimestamp'>>
+  beforeEach(() => {
+    readSpy = spyOn(database, 'dbFindMemberAvatarTimestamp')
+  })
+  afterEach(() => {
+    readSpy.mockRestore()
+  })
 
-    expect(await memberAvatarDateForTransfer(7, shown)).toBe(PICTURE_DATE)
-    expect(await memberAvatarDateForTransfer(7, notShown)).toBeNull()
+  it('takes the date of a member who may be shown and null for one who may not', async () => {
+    readSpy.mockResolvedValueOnce(new Date(PICTURE_DATE)).mockResolvedValueOnce(null)
+
+    expect(await getUserAvatarDateCatched(7)).toEqual(new Date(PICTURE_DATE))
+    expect(await getUserAvatarDateCatched(7)).toBeNull()
+    expect(readSpy).toHaveBeenCalledWith(7)
   })
 
   it('sends the transfer without a date when the read fails', async () => {
     logger.warn.mockClear()
+    readSpy.mockImplementation(failingWith('database gone'))
 
-    expect(
-      await memberAvatarDateForTransfer(7, { readDates: failingWith('database gone') }),
-    ).toBeNull()
+    expect(await getUserAvatarDateCatched(7)).toBeNull()
     expect(logger.warn).toHaveBeenCalledWith(
       'picture date for a transfer not read',
       expect.any(Error),
