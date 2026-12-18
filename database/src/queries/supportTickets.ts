@@ -18,6 +18,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { creationGroupTagKey } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import {
   creationGroupsTable,
@@ -138,7 +139,8 @@ export interface SupportTicketScope {
 /**
  * The condition that keeps a moderator to their scope (SUA-005), one for the list, its count and
  * the check of a single request, so that what a moderator sees and what they reach cannot differ.
- * None where they see everything; else the requests of a group with one of their tags, and with
+ * None where they see everything; else the requests of a group with one of their tags (compared by
+ * creationGroupTagKey), and with
  * `seesUntagged` those of no group besides.
  *
  * ⛔ A scope of no tag and no "untagged" reaches nothing -- stricter on purpose than the
@@ -156,7 +158,7 @@ export const supportTicketsInScope = ({
   }
   const inGroups =
     tags.length > 0
-      ? sql`${supportTicketsTable.creationGroupId} in (select ${creationGroupsTable.id} from ${creationGroupsTable} where ${inArray(creationGroupsTable.tag, tags)})`
+      ? sql`${supportTicketsTable.creationGroupId} in (select ${creationGroupsTable.id} from ${creationGroupsTable} where ${inArray(creationGroupsTable.tagKey, tags.map(creationGroupTagKey))})`
       : undefined
   const untagged = seesUntagged ? isNull(supportTicketsTable.creationGroupId) : undefined
   return or(inGroups, untagged) ?? sql`false`
@@ -183,7 +185,7 @@ export interface SupportTicketHandledGroups {
  */
 export interface SupportTicketFilter {
   words: string[]
-  group: 'GROUPED' | 'UNGROUPED' | { tag: string } | SupportTicketHandledGroups | null
+  group: 'GROUPED' | 'UNGROUPED' | SupportTicketHandledGroups | null
   hideResubmissionsAfter: Date | null
   onlyResubmissionsAfter?: Date | null
 }
@@ -235,7 +237,7 @@ const inHandledGroups = ({ groupIds, untagged, off }: SupportTicketHandledGroups
         untagged ? isNull(supportTicketsTable.creationGroupId) : undefined,
       )
 
-/** The group of the filter, at the column; a tag in a subquery closed in itself, as the scope. */
+/** The group of the filter, at the column. */
 const inFilterGroup = (group: SupportTicketFilter['group']) => {
   if (group === 'GROUPED') {
     return isNotNull(supportTicketsTable.creationGroupId)
@@ -243,12 +245,7 @@ const inFilterGroup = (group: SupportTicketFilter['group']) => {
   if (group === 'UNGROUPED') {
     return isNull(supportTicketsTable.creationGroupId)
   }
-  if (group && 'groupIds' in group) {
-    return inHandledGroups(group)
-  }
-  return group
-    ? sql`${supportTicketsTable.creationGroupId} in (select ${creationGroupsTable.id} from ${creationGroupsTable} where ${eq(creationGroupsTable.tag, group.tag)})`
-    : undefined
+  return group ? inHandledGroups(group) : undefined
 }
 
 /**

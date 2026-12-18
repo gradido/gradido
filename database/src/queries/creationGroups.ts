@@ -1,8 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { asc, eq, inArray } from 'drizzle-orm'
-import { MySql2Database } from 'drizzle-orm/mysql2'
-import { Result } from 'shared'
-import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
+import { CachedValue, creationGroupTagKey, Result } from 'shared'
+import { AppDatabase, DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { DBDuplicateEntryError, DBInsertFailed, isDuplicateEntry } from '../errorTypes'
 import {
   CreationGroupInsert,
@@ -11,47 +10,68 @@ import {
   userCreationGroupsTable,
 } from '../schemas/drizzle.schema'
 
-/** A creation group as a member's request names it (SUA-015): its row number, tag and name. */
-export type CreationGroupRef = {
-  id: number
-  tag: string
-  name: string | null
-}
-export type CreationGroupWithoutDates = Omit<CreationGroupSelect, 'createdAt' | 'updatedAt'>
+export type CreationGroupWithoutDates = Omit<
+  CreationGroupSelect,
+  'createdAt' | 'updatedAt' | 'tagKey'
+>
+
+/** Announces a change of the creation groups, see `AppDatabase.publish()`. */
+export const CREATION_GROUPS_CHANGED_CHANNEL = 'creation_groups_changed'
+
+const creationGroupsCache = new CachedValue(
+  async () => {
+    const list = await dbSelectCreationGroups()
+    return { list, byId: new Map(list.map((group) => [group.id, group])) }
+  },
+  // a getter, because AppDatabase and the queries import each other
+  { shared: { channel: CREATION_GROUPS_CHANGED_CHANNEL, pubSub: () => AppDatabase.getInstance() } },
+)
 
 /**
- * The group with this tag, or null where the community has none. The column compares without
- * regard to case, as its unique key does; the answer carries the tag as it is stored.
+ * Every group of the community, by tag, cached. Invalidated by dbInsertCreationGroup and
+ * dbUpdateCreationGroup, in any process; a write that bypasses both is seen once the cache has
+ * timed out (DEFAULT_CACHE_TIMEOUT_MS). All callers share the list and its rows: do not change them.
  */
-export async function dbSelectCreationGroupByTag(tag: string): Promise<CreationGroupRef | null> {
+export async function getCreationGroups(): Promise<CreationGroupSelect[]> {
+  return (await creationGroupsCache.get()).list
+}
+
+/**
+ * The group with this row number, from the cache. A group the cache does not know is asked of the
+ * database: added in another process whose announcement got lost. A known one is never stale in
+ * what identifies it, as ids do not change and groups are not deleted.
+ */
+export async function findCreationGroupById(id: number): Promise<CreationGroupSelect | null> {
+  return (await creationGroupsCache.get()).byId.get(id) ?? dbSelectCreationGroupById(id)
+}
+
+/** The groups with these row numbers, in no particular order. Only those the cache lacks are asked. */
+export async function findCreationGroupsByIds(ids: number[]): Promise<CreationGroupSelect[]> {
+  const { byId } = await creationGroupsCache.get()
+  const found = ids.flatMap((id) => byId.get(id) ?? [])
+  const missing = ids.filter((id) => !byId.has(id))
+  return missing.length === 0 ? found : [...found, ...(await dbSelectCreationGroupsByIds(missing))]
+}
+
+/** For whoever called dbUpdateCreationGroup in a transaction: to be called once it is committed. */
+export function invalidateCreationGroups(): void {
+  creationGroupsCache.invalidateEverywhere()
+}
+
+/**
+ * The group whose tag is the same as this one by creationGroupTagKey (case does not count, accents
+ * do), from the database. For whoever writes and must not decide on a stale copy.
+ */
+export async function dbSelectCreationGroupByTag(tag: string): Promise<CreationGroupSelect | null> {
   const [group] = await drizzleDb()
-    .select({
-      id: creationGroupsTable.id,
-      tag: creationGroupsTable.tag,
-      name: creationGroupsTable.name,
-    })
+    .select()
     .from(creationGroupsTable)
-    .where(eq(creationGroupsTable.tag, tag))
+    .where(eq(creationGroupsTable.tagKey, creationGroupTagKey(tag)))
     .limit(1)
   return group ?? null
 }
 
-/**
- * Which of these row numbers the community has a group for ("Meine Gruppen", MG1: a choice may name
- * only groups there are). An empty list asks nothing.
- */
-export async function dbSelectCreationGroupIdsIn(ids: number[]): Promise<number[]> {
-  if (ids.length === 0) {
-    return []
-  }
-  const rows = await drizzleDb()
-    .select({ id: creationGroupsTable.id })
-    .from(creationGroupsTable)
-    .where(inArray(creationGroupsTable.id, ids))
-  return rows.map(({ id }) => id)
-}
-
-/** Every group of the community, by tag. */
+/** Every group of the community, by tag, as in the database right now, bypassing the cache. */
 export async function dbSelectCreationGroups(): Promise<CreationGroupSelect[]> {
   return drizzleDb().select().from(creationGroupsTable).orderBy(asc(creationGroupsTable.tag))
 }
@@ -65,40 +85,27 @@ export async function dbSelectCreationGroupById(id: number): Promise<CreationGro
   return group ?? null
 }
 
-/** The groups with these row numbers, in no particular order. An empty list asks nothing. */
-export async function dbSelectCreationGroupsByIds(ids: number[]): Promise<CreationGroupSelect[]> {
-  if (ids.length === 0) {
-    return []
-  }
+async function dbSelectCreationGroupsByIds(ids: number[]): Promise<CreationGroupSelect[]> {
   return drizzleDb().select().from(creationGroupsTable).where(inArray(creationGroupsTable.id, ids))
 }
 
 /**
- * The groups with these tags, compared without regard to case or accents as the column does.
- * An empty list asks nothing.
+ * Adds a group and answers its row number. A tag already taken by creationGroupTagKey (case does not
+ * count, accents do) is a DBDuplicateEntryError.
  */
-export async function dbSelectCreationGroupsByTags(tags: string[]): Promise<CreationGroupSelect[]> {
-  if (tags.length === 0) {
-    return []
-  }
-  return drizzleDb()
-    .select()
-    .from(creationGroupsTable)
-    .where(inArray(creationGroupsTable.tag, tags))
-}
-
-/** Adds a group and answers its row number; a tag already taken (without regard to case or accents) is a DBDuplicateEntryError. */
 export async function dbInsertCreationGroup(
-  values: CreationGroupInsert,
+  values: Omit<CreationGroupInsert, 'tagKey'>,
 ): Promise<Result<number, DBInsertFailed<CreationGroupInsert> | DBDuplicateEntryError>> {
+  const row = { ...values, tagKey: creationGroupTagKey(values.tag) }
   try {
-    const [result] = await drizzleDb().insert(creationGroupsTable).values(values)
+    const [result] = await drizzleDb().insert(creationGroupsTable).values(row)
     if (result && result.affectedRows === 1) {
+      creationGroupsCache.invalidateEverywhere()
       return { success: true, value: result.insertId }
     }
     return {
       success: false,
-      error: new DBInsertFailed<CreationGroupInsert>('creation_groups', values),
+      error: new DBInsertFailed<CreationGroupInsert>('creation_groups', row),
     }
   } catch (error) {
     if (isDuplicateEntry(error)) {
@@ -111,19 +118,29 @@ export async function dbInsertCreationGroup(
   }
 }
 
-/** Changes the given columns of one group. Nothing given writes nothing. */
+/**
+ * Changes the given columns of one group. Nothing given writes nothing.
+ * With `tx` the cache is left alone, as a read before the commit would cache the old row again:
+ * the caller calls invalidateCreationGroups() after the commit.
+ */
 export async function dbUpdateCreationGroup(
   id: number,
   values: Pick<
     Partial<CreationGroupInsert>,
     'tag' | 'name' | 'hashtagsAdoptedAt' | 'hashtagsAdoptedCount'
   >,
-  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+  tx?: DrizzleTransaction,
 ): Promise<void> {
   if (Object.keys(values).length === 0) {
     return
   }
-  await tx.update(creationGroupsTable).set(values).where(eq(creationGroupsTable.id, id))
+  await (tx ?? drizzleDb())
+    .update(creationGroupsTable)
+    .set(values.tag === undefined ? values : { ...values, tagKey: creationGroupTagKey(values.tag) })
+    .where(eq(creationGroupsTable.id, id))
+  if (!tx) {
+    creationGroupsCache.invalidateEverywhere()
+  }
 }
 
 /** A member's personal list, as the group rows, in list order (the first is the main group). */
