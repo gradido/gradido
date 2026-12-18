@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { dbFindMemberAvatarTimestamps, dbUpsertForeignMemberAvatarDates } from 'database'
+import { dbFindMemberAvatarTimestamp, dbUpsertForeignMemberAvatarDates } from 'database'
 import { getLogger } from 'log4js'
 import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../../config/const'
@@ -14,7 +14,7 @@ export const TRANSFER_AVATAR_DATE_MAX_AHEAD_MS = 24 * 60 * 60 * 1000
 /**
  * A picture date as another server wrote it. It arrives as parsed JSON, so this checks what
  * came: a string exactly as `toISOString()` writes it (`2026-09-15T06:00:00.000Z`, the form both
- * senders use -- memberAvatars answeringSide and memberAvatarDateForTransfer), not before
+ * senders use -- memberAvatars answeringSide and getUserAvatarDateCatched), not before
  * TRANSFER_AVATAR_DATE_EARLIEST and at most TRANSFER_AVATAR_DATE_MAX_AHEAD_MS after `now`.
  * Anything else is null -- a missing field, null, a number, an object, text that is no date, the
  * year 1 or 9999.
@@ -46,20 +46,17 @@ export const readTransferAvatarDate = (value: unknown, now = new Date()): Date |
 }
 
 /**
- * When `userId`, a member of this community, last changed the picture members may see -- as an
- * ISO string for a transfer payload, or null. The rule is in the query
- * (dbFindMemberAvatarTimestamps, mayBeShownToMembers: switch on, not deleted, not foreign), so a
- * member who switched the picture off travels as null, like one without a picture.
+ * When `userId`, a member of this community, last changed the picture members may see, or null.
+ * The rule is in the query (dbFindMemberAvatarTimestamp, mayBeShownToMembers: switch on, not
+ * deleted, not foreign), so a member who switched the picture off travels as null, like one
+ * without a picture.
  *
  * A failing read is logged and answers null; the transfer then goes out without a date.
  */
-export async function memberAvatarDateForTransfer(
-  userId: number,
-  deps = { readDates: dbFindMemberAvatarTimestamps },
-): Promise<string | null> {
+export async function getUserAvatarDateCatched(userId: number): Promise<Date | null> {
   try {
-    const dates = await deps.readDates([userId])
-    return dates.get(userId)?.toISOString() ?? null
+    // awaited here, or a failing read would pass the catch below
+    return await dbFindMemberAvatarTimestamp(userId)
   } catch (err) {
     logger.warn('picture date for a transfer not read', err)
     return null

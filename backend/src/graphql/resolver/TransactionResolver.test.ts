@@ -803,6 +803,13 @@ describe('send coins', () => {
             expect(rowWith(far, OTTO).linkedUser.avatarUpdatedAt).toBe(OTTOS_PICTURE.toISOString())
           })
 
+          it('names their community, by the pair and by the stored row', () => {
+            expect([
+              rowWith(far, ANNA).linkedUser.communityName,
+              rowWith(far, OTTO).linkedUser.communityName,
+            ]).toEqual([foreignCom.name, foreignCom.name])
+          })
+
           it('carries null for a member their community reported no date for', () => {
             // The fixture proves itself: the row is there, only its date is not.
             expect(rowWith(far, NOBODY)).toBeDefined()
