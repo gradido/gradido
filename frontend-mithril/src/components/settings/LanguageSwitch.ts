@@ -10,12 +10,14 @@ import check from '~icons/bi/check'
 import globe from '~icons/bi/globe2'
 import classes from './LanguageSwitch.module.css'
 
+export type LanguageSwitchAttrs = { class?: string }
+
 /**
  * The language shown, and the menu to choose another from (`Dropdown`, with the keyboard of a
  * menu button). A choice is kept on this device; with a member signed in it is saved to the
  * account as well, without one the next sign-in saves it (`preLoginLanguage`).
  */
-export class LanguageSwitch implements m.ClassComponent<{ class?: string }> {
+export class LanguageSwitch implements m.ClassComponent<LanguageSwitchAttrs> {
   async #choose(language: Language) {
     // Asked for even where it is shown: it takes the place of a choice still on its way.
     const shown = locale
@@ -31,7 +33,7 @@ export class LanguageSwitch implements m.ClassComponent<{ class?: string }> {
     await session.updateLanguage(language)
   }
 
-  view({ attrs }: m.Vnode<{ class?: string }>) {
+  view({ attrs }: m.Vnode<LanguageSwitchAttrs>) {
     // the language shown first, the others by their own names
     const languages = (Object.keys(LANGUAGES) as Language[]).sort((a, b) =>
       a === locale ? -1 : b === locale ? 1 : LANGUAGES[a].name.localeCompare(LANGUAGES[b].name),

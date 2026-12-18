@@ -3,8 +3,9 @@ import m from 'mithril'
 import { locale, t } from '@/i18n'
 import classes from './ContentFooter.module.css'
 
-const link = (href: string, text: string) =>
-  m('li.nav-item', m('a.nav-link.c-grey', { href, target: '_blank', rel: 'noopener' }, text))
+function link(href: string, text: string) {
+  return m('li.nav-item', m('a.nav-link.c-grey', { href, target: '_blank', rel: 'noopener' }, text))
+}
 
 /** Under every page for members: the version, and the community's links. */
 export class ContentFooter implements m.ClassComponent {

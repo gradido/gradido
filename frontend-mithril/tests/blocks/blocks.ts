@@ -42,6 +42,7 @@ let asking = false
 
 let sent: v.InferOutput<typeof sendSchema>[] = []
 let answer: (() => void) | undefined
+let cancelled = 0
 
 const BLOCKS: Record<string, m.Component> = {
   // What was sent is shown as JSON; the answer comes when the spec presses "answer".
@@ -58,12 +59,16 @@ const BLOCKS: Record<string, m.Component> = {
               answer = resolve
             })
           },
+          oncancel: () => {
+            cancelled++
+          },
         },
         m(Field, { label: 'Memo', name: 'memo', schema: sendSchema.entries.memo }),
         m(AmountRow),
       ),
       m('button', { type: 'button', 'data-test': 'answer', onclick: () => answer?.() }, 'answer'),
       m('pre', { 'data-test': 'sent' }, JSON.stringify(sent)),
+      m('pre', { 'data-test': 'cancelled' }, String(cancelled)),
     ],
   },
   pagination: {

@@ -6,6 +6,7 @@ import {
   dbGetLastTransactionIdForUser,
   dbInsertTransaction,
   dbRemoveTransaction,
+  dbTransactionLinkRedeemed,
   dbUpdatePendingTransactionState,
   drizzleDb,
   PendingTransactionInsert,
@@ -13,6 +14,7 @@ import {
   TransactionSelect,
   TransactionTypeId,
 } from 'database'
+import { TransactionRollbackError } from 'drizzle-orm'
 import { Logger } from 'log4js'
 import { Mutex } from 'redis-semaphore'
 import {
@@ -31,6 +33,8 @@ export function mapToPendingTx(
   userBalance: UserBalance,
   recipientUserPublic: UserPublicInfo,
   userId: number,
+  // the counterparty's row here, where one could be filed; the pair names them either way
+  linkedUserId: number | null,
   typeId: TransactionTypeId.SEND | TransactionTypeId.RECEIVE,
 ): PendingTransactionInsert {
   const pendingTx = {
@@ -40,6 +44,7 @@ export function mapToPendingTx(
     decayStart: userBalance.decay.start,
     decayCalculationType: DecayCalculationType.NATIVE_C_FIXED_FACTOR_INTEGER,
     userId,
+    linkedUserId,
     memo: tx.memo,
     previous: userBalance.lastTransactionId,
     state: PendingTransactionState.NEW,
@@ -143,41 +148,64 @@ export async function settlePendingTransaction(
   // acquire lock
   const mutex = new Mutex(AppDatabase.getInstance().getRedisClient(), 'TRANSACTIONS_LOCK')
   await mutex.acquire()
-  const result = await drizzleDb().transaction(
-    async (tx) => {
-      // ensure that no other pendingTx with the same sender or recipient exists
-      if (
-        (await countOpenPendingTransactions(
-          [pendingTx.linkedUserGradidoId, pendingTx.linkedUserGradidoId],
-          PendingTransactionState.NEW,
-          tx,
-        )) > 1
-      ) {
-        const m = `There exist still more ongoing 'Pending-Transactions'.`
-        return xcomError(CrossCommunityErrorType.previousUserTxNotFinished, m)
-      }
-      // make sure there wasn't slipped a transaction in between our draft and now
-      const lastTransactionId = await dbGetLastTransactionIdForUser(pendingTx.userId, tx)
-      if (lastTransactionId !== null && lastTransactionId !== pendingTx.previous) {
-        const m = `lastTransationId=${lastTransactionId} != pendingTx.previous=${pendingTx.previous}`
-        return xcomError(CrossCommunityErrorType.invalidTransactionOrder, m)
-      }
-      // remove id from pending tx, the rest can be simply copied over as transaction
-      const { id, ...derivedTx } = pendingTx
-      const insertResult = await dbInsertTransaction({ ...derivedTx, seen }, tx)
-      if (!insertResult.success) {
-        const m = `Couldn't insert pending tx: ${id} as transaction`
-        return xcomError(CrossCommunityErrorType.insertTxFailed, m)
-      }
-      await dbUpdatePendingTransactionState(pendingTx.id, PendingTransactionState.SETTLED, tx)
-      return insertResult
-    },
-    {
-      isolationLevel: 'repeatable read',
-    },
-  )
-  await mutex.release()
-  return result
+  try {
+    return await drizzleDb().transaction(
+      async (tx) => {
+        // ensure that no other pendingTx with the same sender or recipient exists
+        if (
+          (await countOpenPendingTransactions(
+            [pendingTx.linkedUserGradidoId, pendingTx.linkedUserGradidoId],
+            PendingTransactionState.NEW,
+            tx,
+          )) > 1
+        ) {
+          const m = `There exist still more ongoing 'Pending-Transactions'.`
+          return xcomError(CrossCommunityErrorType.previousUserTxNotFinished, m)
+        }
+        // make sure there wasn't slipped a transaction in between our draft and now
+        const lastTransactionId = await dbGetLastTransactionIdForUser(pendingTx.userId, tx)
+        if (lastTransactionId !== null && lastTransactionId !== pendingTx.previous) {
+          const m = `lastTransationId=${lastTransactionId} != pendingTx.previous=${pendingTx.previous}`
+          return xcomError(CrossCommunityErrorType.invalidTransactionOrder, m)
+        }
+        // remove id from pending tx, the rest can be simply copied over as transaction
+        const { id, ...derivedTx } = pendingTx
+        const insertResult = await dbInsertTransaction({ ...derivedTx, seen }, tx)
+        if (!insertResult.success) {
+          const m = `Couldn't insert pending tx: ${id} as transaction`
+          return xcomError(CrossCommunityErrorType.insertTxFailed, m)
+        }
+        // A link paid out to another community is redeemed together with the booking, by the
+        // recipient's row and only while it is still open -- or the booking does not happen.
+        if (pendingTx.typeId === TransactionTypeId.SEND && pendingTx.transactionLinkId) {
+          const redeemed =
+            pendingTx.linkedUserId !== null &&
+            (await dbTransactionLinkRedeemed(
+              pendingTx.transactionLinkId,
+              pendingTx.linkedUserId,
+              pendingTx.balanceDate,
+              tx,
+            )) === 1
+          if (!redeemed) {
+            tx.rollback()
+          }
+        }
+        await dbUpdatePendingTransactionState(pendingTx.id, PendingTransactionState.SETTLED, tx)
+        return insertResult
+      },
+      {
+        isolationLevel: 'repeatable read',
+      },
+    )
+  } catch (err) {
+    if (err instanceof TransactionRollbackError) {
+      const m = `transaction link ${pendingTx.transactionLinkId} is no longer open, or has no recipient row`
+      return xcomError(CrossCommunityErrorType.transactionLinkNotOpen, m)
+    }
+    throw err
+  } finally {
+    await mutex.release()
+  }
 }
 
 export async function revertSettledTransaction(

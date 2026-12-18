@@ -11,11 +11,13 @@ import { SessionStateType, session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { t } from '@/i18n'
 import { ConfirmEmail } from '@/pages/ConfirmEmail'
+import { Contributions } from '@/pages/Contributions'
 import { ContributionsInfo } from '@/pages/ContributionsInfo'
 import { EmailChange } from '@/pages/EmailChange'
 import { MatchingInfo } from '@/pages/MatchingInfo'
 import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
+import { Support } from '@/pages/Support'
 import { SupportInfo } from '@/pages/SupportInfo'
 import { authWayAttrsSchema } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
@@ -126,6 +128,8 @@ async function authGuard() {
 
 type TabAttrs = {
   tab: string
+  /** the page of the tab's list, from 1 */
+  page?: string
 }
 
 const contributionsResolver: m.RouteResolver<TabAttrs> = {
@@ -136,7 +140,7 @@ const contributionsResolver: m.RouteResolver<TabAttrs> = {
       m.route.set('/overview')
     }
   },
-  render: ({ attrs: { tab } }) =>
+  render: ({ attrs: { tab, page } }) =>
     m(
       DashboardLayout,
       {
@@ -144,17 +148,17 @@ const contributionsResolver: m.RouteResolver<TabAttrs> = {
         aside: m(ContributionsInfo, { tab }),
         asideOnPhone: true,
       },
-      m(notPortedYet),
+      m(Contributions, { tab, page }),
     ),
 }
 
 const supportResolver: m.RouteResolver<TabAttrs> = {
   onmatch: authGuard,
-  render: ({ attrs: { tab } }) =>
+  render: ({ attrs: { tab, page } }) =>
     m(
       DashboardLayout,
       { title: t('pageTitle.support'), aside: m(SupportInfo, { tab }) },
-      m(notPortedYet),
+      m(Support, { tab, page }),
     ),
 }
 

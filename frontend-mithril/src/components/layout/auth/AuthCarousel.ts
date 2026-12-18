@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import './AuthCarousel.css'
 import m from 'mithril'
+import { BASE_PATH } from '@/browser/basePath'
 import { repeatWhileVisible } from '@/browser/timer'
 import { t } from '@/i18n'
 
@@ -122,7 +123,7 @@ export class AuthCarousel implements m.ClassComponent {
                 },
               },
               m('img.d-block.w-100', {
-                src: this.#fetched.has(index) ? `/img/template/${picture}` : undefined,
+                src: this.#fetched.has(index) ? `${BASE_PATH}/img/template/${picture}` : undefined,
                 alt: '',
                 onload: () => {
                   // nothing to do: Mithril draws anew after its handler, and the two move

@@ -8,7 +8,7 @@ import { t } from '@/i18n'
 import copyIcon from '~icons/bi/copy'
 import classes from './GradidoAddressCopy.module.css'
 
-type Attrs = {
+export type GradidoAddressCopyAttrs = {
   /** the user name of a member, or their Gradido ID */
   alias: string
 }
@@ -17,8 +17,8 @@ type Attrs = {
  * The Gradido address of a member (`host/u/name`), shown without its scheme and copied with
  * it: without one a phone does not offer to open it.
  */
-export class GradidoAddressCopy implements m.ClassComponent<Attrs> {
-  view({ attrs: { alias } }: m.Vnode<Attrs>) {
+export class GradidoAddressCopy implements m.ClassComponent<GradidoAddressCopyAttrs> {
+  view({ attrs: { alias } }: m.Vnode<GradidoAddressCopyAttrs>) {
     const link = new URL(`/u/${encodeURIComponent(alias)}`, CONFIG.COMMUNITY_URL)
     return m(
       'button.copy-clipboard-button',

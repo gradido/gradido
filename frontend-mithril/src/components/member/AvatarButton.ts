@@ -8,12 +8,14 @@ import camera from '~icons/bi/camera-fill'
 import classes from './AvatarButton.module.css'
 import { MemberAvatar } from './MemberAvatar'
 
+export type AvatarButtonAttrs = { member: Member }
+
 /**
  * The member's own face in the navbar, with the camera that offers to set or change it.
  * shortcut: the face does nothing yet; setting a picture comes with step 10
  */
-export class AvatarButton implements m.ClassComponent<{ member: Member }> {
-  view({ attrs: { member } }: m.Vnode<{ member: Member }>) {
+export class AvatarButton implements m.ClassComponent<AvatarButtonAttrs> {
+  view({ attrs: { member } }: m.Vnode<AvatarButtonAttrs>) {
     const lettering = avatarLettering(member)
     return m(
       '.vue3-avatar',

@@ -13,7 +13,7 @@ import { status } from 'elysia'
 import { getLogger } from 'log4js'
 import { PendingTransactionState } from 'shared'
 import * as v from 'valibot'
-import { memberAvatarDateForTransfer } from '../../apis'
+import { getUserAvatarDateCatched } from '../../apis'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../config/const'
 import { sendTransactionReceivedEmail } from '../../emails'
 import { calculateRecipientBalance, storeForeignUser } from '../../logic'
@@ -87,12 +87,15 @@ export async function prepareSendCoins({
       return status('Service Unavailable')
     }
 
-    const [receiveBalance, avatarUpdatedAt] = await Promise.all([
+    const [receiveBalance, avatarUpdatedAt, storedSender] = await Promise.all([
       calculateRecipientBalance(recipientUser.id, tx.amount, tx.balanceDate),
       // The recipient's picture date for the sender's lists, read before the pending
       // transaction is written. Null when the recipient has nothing members may see;
-      // memberAvatarDateForTransfer answers null for a failed read as well.
-      memberAvatarDateForTransfer(recipientUser.id),
+      // getUserAvatarDateCatched answers null for a failed read as well.
+      getUserAvatarDateCatched(recipientUser.id),
+      // Filed with their picture date before the pending row, so that the booking names the
+      // sender by their row. Where none can be filed, the pair alone names them.
+      storeForeignUser(tx.sender),
     ])
 
     const pendingTx = mapToPendingTx(
@@ -100,6 +103,7 @@ export async function prepareSendCoins({
       receiveBalance,
       recipientUser,
       recipientUser.id,
+      storedSender.success ? storedSender.value : null,
       TransactionTypeId.RECEIVE,
     )
     await dbInsertPendingTransaction(pendingTx)
@@ -172,9 +176,6 @@ export async function settleSendCoins({
     logger.warn(result.error.message)
     return status('Internal Server Error')
   }
-  // after successful x-com-tx store the recipient as foreign user
-  await storeForeignUser(tx.sender)
-
   return status('OK')
 }
 

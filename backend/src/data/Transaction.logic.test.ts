@@ -14,6 +14,9 @@ import {
 const BIBI = 11
 const PETER = 22
 const BOB = 33
+// The `foreign` row of a member of another community.
+const ANNA = 44
+const MEMBERS_HERE: ReadonlySet<number> = new Set([BIBI, PETER, BOB])
 
 /** Bibi's side of the booking: she sent. */
 const sent = (overrides: Partial<BookingLinkColumns> = {}): BookingLinkColumns => ({
@@ -34,26 +37,29 @@ const received = (overrides: Partial<BookingLinkColumns> = {}): BookingLinkColum
 })
 
 /**
- * A booking received from another community, as federation writes it: no linked user, and the
- * number its row carries is the one the OTHER server gave its link.
+ * A booking received from another community: the sender's `foreign` row, and the number the
+ * row carries is the one the OTHER server gave its link.
  */
 const fromAfar = (overrides: Partial<BookingLinkColumns> = {}): BookingLinkColumns =>
-  received({ linkedUserId: null, ...overrides })
+  received({ linkedUserId: ANNA, ...overrides })
 
 describe('senderIdOf', () => {
   it('is the owner of a booking sent', () => {
-    expect(senderIdOf(sent())).toBe(BIBI)
+    expect(senderIdOf(sent(), MEMBERS_HERE)).toBe(BIBI)
     // Across the border the recipient is no member here; the sender still is.
-    expect(senderIdOf(sent({ linkedUserId: null }))).toBe(BIBI)
+    expect(senderIdOf(sent({ linkedUserId: null }), MEMBERS_HERE)).toBe(BIBI)
   })
 
   it('is the linked member of a booking received within the community', () => {
-    expect(senderIdOf(received())).toBe(BIBI)
+    expect(senderIdOf(received(), MEMBERS_HERE)).toBe(BIBI)
   })
 
-  it.each([[null], [undefined]])('is nobody for a booking received from afar (%s)', (linked) => {
-    expect(senderIdOf(received({ linkedUserId: linked }))).toBeNull()
-  })
+  it.each([[null], [undefined], [ANNA]])(
+    'is nobody for a booking received from afar (%s)',
+    (linked) => {
+      expect(senderIdOf(received({ linkedUserId: linked }), MEMBERS_HERE)).toBeNull()
+    },
+  )
 
   it('is nobody for a creation and for the virtual rows of the list', () => {
     for (const typeId of [
@@ -61,21 +67,21 @@ describe('senderIdOf', () => {
       TransactionTypeId.DECAY,
       TransactionTypeId.LINK_SUMMARY,
     ]) {
-      expect(senderIdOf(sent({ typeId }))).toBeNull()
-      expect(senderIdOf(received({ typeId }))).toBeNull()
+      expect(senderIdOf(sent({ typeId }), MEMBERS_HERE)).toBeNull()
+      expect(senderIdOf(received({ typeId }), MEMBERS_HERE)).toBeNull()
     }
   })
 })
 
 describe('greetingLinkIdOf', () => {
   it('is the link of a booking received within the community', () => {
-    expect(greetingLinkIdOf(received())).toBe(7)
+    expect(greetingLinkIdOf(received(), MEMBERS_HERE)).toBe(7)
   })
 
   it('is the link of a booking sent, within the community and across the border', () => {
-    expect(greetingLinkIdOf(sent())).toBe(7)
+    expect(greetingLinkIdOf(sent(), MEMBERS_HERE)).toBe(7)
     // The link is the sender's own, on this server, wherever it was redeemed.
-    expect(greetingLinkIdOf(sent({ linkedUserId: null }))).toBe(7)
+    expect(greetingLinkIdOf(sent({ linkedUserId: null }), MEMBERS_HERE)).toBe(7)
   })
 
   /**
@@ -83,8 +89,8 @@ describe('greetingLinkIdOf', () => {
    * number is somebody else's link -- and its greeting somebody else's words.
    */
   it('is none for a booking received from another community, whatever number it carries', () => {
-    expect(greetingLinkIdOf(fromAfar())).toBeNull()
-    expect(greetingLinkIdOf(fromAfar({ linkedUserId: undefined }))).toBeNull()
+    expect(greetingLinkIdOf(fromAfar(), MEMBERS_HERE)).toBeNull()
+    expect(greetingLinkIdOf(fromAfar({ linkedUserId: undefined }), MEMBERS_HERE)).toBeNull()
   })
 
   /**
@@ -92,45 +98,55 @@ describe('greetingLinkIdOf', () => {
    * It has no transaction link; even a row that carried the number would have none here.
    */
   it('is none for a creation, even where its row carries a number', () => {
-    expect(greetingLinkIdOf(received({ typeId: TransactionTypeId.CREATION }))).toBeNull()
-    expect(greetingLinkIdOf(sent({ typeId: TransactionTypeId.CREATION }))).toBeNull()
+    expect(
+      greetingLinkIdOf(received({ typeId: TransactionTypeId.CREATION }), MEMBERS_HERE),
+    ).toBeNull()
+    expect(greetingLinkIdOf(sent({ typeId: TransactionTypeId.CREATION }), MEMBERS_HERE)).toBeNull()
   })
 
   it('is none for the virtual rows of the list', () => {
-    expect(greetingLinkIdOf(sent({ typeId: TransactionTypeId.DECAY }))).toBeNull()
-    expect(greetingLinkIdOf(sent({ typeId: TransactionTypeId.LINK_SUMMARY }))).toBeNull()
+    expect(greetingLinkIdOf(sent({ typeId: TransactionTypeId.DECAY }), MEMBERS_HERE)).toBeNull()
+    expect(
+      greetingLinkIdOf(sent({ typeId: TransactionTypeId.LINK_SUMMARY }), MEMBERS_HERE),
+    ).toBeNull()
   })
 
   it.each([[null], [undefined], [0]])('is none for a booking without a link (%s)', (id) => {
-    expect(greetingLinkIdOf(received({ transactionLinkId: id }))).toBeNull()
-    expect(greetingLinkIdOf(sent({ transactionLinkId: id }))).toBeNull()
+    expect(greetingLinkIdOf(received({ transactionLinkId: id }), MEMBERS_HERE)).toBeNull()
+    expect(greetingLinkIdOf(sent({ transactionLinkId: id }), MEMBERS_HERE)).toBeNull()
   })
 })
 
 describe('greetingLinkIdsOf', () => {
   it('names every link of the page once, and only those a greeting can hang on', () => {
     expect(
-      greetingLinkIdsOf([
-        received({ transactionLinkId: 7 }),
-        sent({ transactionLinkId: 9 }),
-        // The same link twice on a page: one member, both rows.
-        sent({ transactionLinkId: 7 }),
-        received({ transactionLinkId: null }),
-        received({ typeId: TransactionTypeId.CREATION, transactionLinkId: 11 }),
-        fromAfar({ transactionLinkId: 13 }),
-      ]),
+      greetingLinkIdsOf(
+        [
+          received({ transactionLinkId: 7 }),
+          sent({ transactionLinkId: 9 }),
+          // The same link twice on a page: one member, both rows.
+          sent({ transactionLinkId: 7 }),
+          received({ transactionLinkId: null }),
+          received({ typeId: TransactionTypeId.CREATION, transactionLinkId: 11 }),
+          fromAfar({ transactionLinkId: 13 }),
+        ],
+        MEMBERS_HERE,
+      ),
     ).toEqual([7, 9])
   })
 
   it('is empty for a page without a booking made from a link', () => {
     expect(
-      greetingLinkIdsOf([
-        received({ transactionLinkId: null }),
-        received({ typeId: TransactionTypeId.CREATION, transactionLinkId: null }),
-        fromAfar({ transactionLinkId: 13 }),
-      ]),
+      greetingLinkIdsOf(
+        [
+          received({ transactionLinkId: null }),
+          received({ typeId: TransactionTypeId.CREATION, transactionLinkId: null }),
+          fromAfar({ transactionLinkId: 13 }),
+        ],
+        MEMBERS_HERE,
+      ),
     ).toEqual([])
-    expect(greetingLinkIdsOf([])).toEqual([])
+    expect(greetingLinkIdsOf([], MEMBERS_HERE)).toEqual([])
   })
 })
 
@@ -144,19 +160,21 @@ describe('greetingOfBooking', () => {
   ])
 
   it('is the greeting of the link on the sender’s side and on the recipient’s', () => {
-    expect(greetingOfBooking(sent(), greetings)).toBe(GREETING)
-    expect(greetingOfBooking(received(), greetings)).toBe(GREETING)
+    expect(greetingOfBooking(sent(), MEMBERS_HERE, greetings)).toBe(GREETING)
+    expect(greetingOfBooking(received(), MEMBERS_HERE, greetings)).toBe(GREETING)
   })
 
   it('is the sender’s own greeting where the link was accepted in another community', () => {
-    expect(greetingOfBooking(sent({ linkedUserId: null }), greetings)).toBe(GREETING)
+    expect(greetingOfBooking(sent({ linkedUserId: null }), MEMBERS_HERE, greetings)).toBe(GREETING)
   })
 
   it('is none where the link has no greeting, and none without a link', () => {
-    expect(greetingOfBooking(sent({ transactionLinkId: 8 }), greetings)).toBeNull()
-    expect(greetingOfBooking(received({ transactionLinkId: 8 }), greetings)).toBeNull()
-    expect(greetingOfBooking(sent({ transactionLinkId: null }), greetings)).toBeNull()
-    expect(greetingOfBooking(sent(), new Map())).toBeNull()
+    expect(greetingOfBooking(sent({ transactionLinkId: 8 }), MEMBERS_HERE, greetings)).toBeNull()
+    expect(
+      greetingOfBooking(received({ transactionLinkId: 8 }), MEMBERS_HERE, greetings),
+    ).toBeNull()
+    expect(greetingOfBooking(sent({ transactionLinkId: null }), MEMBERS_HERE, greetings)).toBeNull()
+    expect(greetingOfBooking(sent(), MEMBERS_HERE, new Map())).toBeNull()
   })
 
   /**
@@ -165,12 +183,14 @@ describe('greetingOfBooking', () => {
    * hers to read.
    */
   it('is none on a booking sent with somebody else’s link', () => {
-    expect(greetingOfBooking(sent({ transactionLinkId: 9 }), greetings)).toBeNull()
+    expect(greetingOfBooking(sent({ transactionLinkId: 9 }), MEMBERS_HERE, greetings)).toBeNull()
   })
 
   it('is none on a booking received from a member who did not make the link', () => {
     // Peter received from Bibi; the row carries the number of Bob's link.
-    expect(greetingOfBooking(received({ transactionLinkId: 9 }), greetings)).toBeNull()
+    expect(
+      greetingOfBooking(received({ transactionLinkId: 9 }), MEMBERS_HERE, greetings),
+    ).toBeNull()
   })
 
   /**
@@ -179,8 +199,13 @@ describe('greetingOfBooking', () => {
    * of its rows: whether a row gets a greeting is decided for the row.
    */
   it('is none on a booking received from another community, whatever the page holds', () => {
-    expect(greetingOfBooking(fromAfar(), greetings)).toBeNull()
-    expect(greetingOfBooking(fromAfar({ transactionLinkId: 9 }), greetings)).toBeNull()
+    expect(greetingOfBooking(fromAfar(), MEMBERS_HERE, greetings)).toBeNull()
+    expect(
+      greetingOfBooking(fromAfar({ transactionLinkId: 9 }), MEMBERS_HERE, greetings),
+    ).toBeNull()
+    // Not even where the link here names the very row the booking names: no member here.
+    const ofAnna = new Map([[13, { linkUserId: ANNA, greeting: GREETING }]])
+    expect(greetingOfBooking(fromAfar({ transactionLinkId: 13 }), MEMBERS_HERE, ofAnna)).toBeNull()
   })
 
   it('is none on a creation and on the virtual rows, whatever their row carries', () => {
@@ -189,8 +214,8 @@ describe('greetingOfBooking', () => {
       TransactionTypeId.DECAY,
       TransactionTypeId.LINK_SUMMARY,
     ]) {
-      expect(greetingOfBooking(sent({ typeId }), greetings)).toBeNull()
-      expect(greetingOfBooking(received({ typeId }), greetings)).toBeNull()
+      expect(greetingOfBooking(sent({ typeId }), MEMBERS_HERE, greetings)).toBeNull()
+      expect(greetingOfBooking(received({ typeId }), MEMBERS_HERE, greetings)).toBeNull()
     }
   })
 })

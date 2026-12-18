@@ -21,7 +21,7 @@ import {
   supportTicketTextSchemaWithMessages,
 } from 'shared/browser'
 import * as v from 'valibot'
-import { locale, t } from '@/i18n'
+import { d, locale, t } from '@/i18n'
 
 // The rules of the wallet's form fields, for the schema of a form (`components/ui/form/Form.ts`). A
 // rule's sentence is a function: it is said in the language shown when the value is checked. The
@@ -62,15 +62,48 @@ export function amountSchema(max: number, of: keyof typeof AMOUNT_TEXTS = 'amoun
 }
 
 // a memo, a message and a support request share their sentences: those texts say "message"
-const textMessages = (min: number, max: number) => ({
-  required: t('form.validation.memo.required'),
-  tooShort: t('form.validation.memo.min', { min }),
-  tooLong: t('form.validation.memo.max', { max }),
-})
+function textMessages(min: number, max: number) {
+  return {
+    required: t('form.validation.memo.required'),
+    tooShort: t('form.validation.memo.min', { min }),
+    tooLong: t('form.validation.memo.max', { max }),
+  }
+}
 
 /** What a transaction is for: shared's `memoSchemaWithMessages`. */
 export function memoSchema() {
   return memoSchemaWithMessages(textMessages(MEMO_MIN_CHARS, MEMO_MAX_CHARS))
+}
+
+/** What a contribution is for: a memo, its sentences saying "description of the activity". */
+export function contributionMemoSchema() {
+  return memoSchemaWithMessages({
+    required: t('form.validation.contributionMemo.required'),
+    tooShort: t('form.validation.contributionMemo.min', { min: MEMO_MIN_CHARS }),
+    tooLong: t('form.validation.contributionMemo.max', { max: MEMO_MAX_CHARS }),
+  })
+}
+
+/** A day as a date input holds it, at its local midnight: `new Date(day)` is UTC's. */
+function localDay(day: string) {
+  return new Date(`${day}T00:00`)
+}
+
+/** The day of a contribution as a date input holds it (`2026-11-20`), from `min` to `max`. */
+export function contributionDateSchema(min: string, max: string) {
+  return v.pipe(
+    v.string(),
+    v.nonEmpty(() => t('form.validation.contributionDate.required')),
+    // ISO days compare as text
+    v.check(
+      (day) => day >= min,
+      () => t('form.validation.contributionDate.min', { min: d(localDay(min), 'short') }),
+    ),
+    v.check(
+      (day) => day <= max,
+      () => t('form.validation.contributionDate.max', { max: d(localDay(max), 'short') }),
+    ),
+  )
 }
 
 /** A message to a contribution or in a conversation: shared's `messageSchemaWithMessages`. */

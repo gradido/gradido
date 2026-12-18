@@ -2,63 +2,32 @@ import {
   type CreationGroupSelect,
   dbReplaceUserCreationGroups,
   dbSelectUserCreationGroups,
+  findCreationGroupsByIds,
 } from 'database'
 import { LogError } from '@/server/LogError'
-import { resolveCreationGroups } from './resolveCreationGroups'
 
 // Group functions: a user's personal creation-group list. The entry with the
-// lowest sort order is the user's main tag (pre-filled on submission). Returned as the
-// canonical CreationGroup rows, in list order.
+// lowest sort order is the user's main group (pre-filled on submission). Returned as the
+// CreationGroup rows, in list order.
 export const loadUserCreationGroups = (userId: number): Promise<CreationGroupSelect[]> =>
   dbSelectUserCreationGroups(userId)
 
-// Replace a user's personal list with the given ordered tags (first = main tag). Tags
-// must exist in the canonical creation_groups list; unknown tags are rejected. Duplicates are
-// collapsed and order is preserved.
-export const saveUserCreationGroups = async (
+// Replace a user's personal list with the given groups, in this order (first = main group).
+// Every id must be a group; an unknown one is rejected. Duplicates are collapsed, the first
+// place wins.
+export async function saveUserCreationGroups(
   userId: number,
-  tags: string[],
-): Promise<CreationGroupSelect[]> => {
-  const seen = new Set<string>()
-  const normalised: string[] = []
-  for (const raw of tags) {
-    const tag = raw.trim().replace(/^#+/, '')
-    if (tag.length === 0 || /\s/.test(tag)) {
-      throw new LogError('Invalid creation group', raw)
-    }
-    if (!seen.has(tag)) {
-      seen.add(tag)
-      normalised.push(tag)
-    }
-  }
-  // The database decides which spellings mean the same group -- see resolveCreationGroups.
-  const byTag = await resolveCreationGroups(normalised)
-  const unknown = normalised.filter((tag) => !byTag.has(tag))
+  creationGroupIds: number[],
+): Promise<CreationGroupSelect[]> {
+  const ordered = [...new Set(creationGroupIds)]
+  const known = new Set((await findCreationGroupsByIds(ordered)).map(({ id }) => id))
+  const unknown = ordered.filter((id) => !known.has(id))
   if (unknown.length > 0) {
     throw new LogError('Unknown creation group(s)', unknown.join(', '))
   }
-  // ⚠️ Collapsed on the CANONICAL id, not on the typed spelling. The Set above is
-  // case-sensitive while the database is not, so "firefighter" and "Firefighter" both survive
-  // it and then resolve to the same row. Building a link for each would put two rows with the
-  // same (user_id, creation_group_id) into one insert, and uniq_user_creation_group would
-  // answer with a raw driver error -- in front of the member, for something the code should
-  // simply have folded together. The first spelling wins, so the order the member typed is
-  // preserved, and that order matters: the lowest one is their main group.
-  const placed = new Set<number>()
-  for (const tag of normalised) {
-    const canon = byTag.get(tag)
-    if (!canon) {
-      throw new LogError('Unknown creation group', tag)
-    }
-    if (placed.has(canon.id)) {
-      continue
-    }
-    placed.add(canon.id)
-  }
-
   // ⚠️ One transaction, because this is a REPLACEMENT and the delete alone is destructive.
   // Committed separately, a failing save would leave the member with no list at all -- and
   // two calls arriving together could interleave into a mixed one.
-  await dbReplaceUserCreationGroups(userId, [...placed])
+  await dbReplaceUserCreationGroups(userId, ordered)
   return loadUserCreationGroups(userId)
 }

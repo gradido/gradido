@@ -11,7 +11,6 @@ import {
 } from '@test/helpers'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
-  getFirstDayOfPreviousNMonth,
   sendContributionConfirmedEmail,
   sendContributionDeletedEmail,
   sendContributionDeniedEmail,
@@ -29,7 +28,7 @@ import {
 } from 'database'
 import { GraphQLError } from 'graphql'
 import { getLogger as originalGetLogger } from 'log4js'
-import { GradidoUnit, OptInType } from 'shared'
+import { GradidoUnit, getFirstDayOfPreviousNMonth, OptInType } from 'shared'
 import { Equal, IsNull, Not } from 'typeorm'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'

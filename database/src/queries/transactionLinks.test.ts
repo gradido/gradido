@@ -14,6 +14,7 @@ import {
   dbInsertThankYouGreeting,
   dbInsertThankYouGreetingPicture,
   dbInsertTransactionLinks,
+  dbTransactionLinkRedeemed,
   drizzleDb,
   peterLustig,
   TransactionLinkInterface,
@@ -266,6 +267,43 @@ describe('dbFindOpenTransactionLinkWithCreatorByCode', () => {
   it('finds no redeemed link', async () => {
     await DbTransactionLink.update(link.id, { redeemedAt: new Date(), redeemedBy: bibi.id })
     expect(await dbFindOpenTransactionLinkWithCreatorByCode(link.code)).toBeNull()
+  })
+})
+
+// Marking a link paid out: only an open one, so that a link redeemed or deleted meanwhile
+// stops the booking it would go with (settlePendingTransaction).
+describe('dbTransactionLinkRedeemed', () => {
+  let bibi: DbUser
+  let link: Awaited<ReturnType<typeof transactionLinkFactory>>
+  const at = new Date('2026-12-18T10:00:00.000Z')
+
+  beforeEach(async () => {
+    await dbDeleteAllRowsExceptMigrations()
+    await createCommunity(false)
+    bibi = await userFactory(bibiBloxberg)
+    link = await transactionLinkFactory(
+      { email: bibi.emailContact.email, amount: 10, memo: 'for a newcomer' },
+      bibi.id,
+    )
+  })
+
+  it('marks an open link redeemed by the member and when', async () => {
+    expect(await dbTransactionLinkRedeemed(link.id, 31, at)).toBe(1)
+    expect(await DbTransactionLink.findOneBy({ id: link.id })).toMatchObject({
+      redeemedBy: 31,
+      redeemedAt: at,
+    })
+  })
+
+  it('leaves a link alone that was redeemed meanwhile', async () => {
+    await DbTransactionLink.update(link.id, { redeemedAt: new Date(), redeemedBy: bibi.id })
+    expect(await dbTransactionLinkRedeemed(link.id, 31, at)).toBe(0)
+    expect((await DbTransactionLink.findOneBy({ id: link.id }))?.redeemedBy).toBe(bibi.id)
+  })
+
+  it('leaves a deleted link alone', async () => {
+    await DbTransactionLink.update(link.id, { deletedAt: new Date() })
+    expect(await dbTransactionLinkRedeemed(link.id, 31, at)).toBe(0)
   })
 })
 

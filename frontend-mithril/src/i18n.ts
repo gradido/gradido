@@ -54,7 +54,7 @@ export async function setLocale(language: string) {
   return true
 }
 
-function textOf(all: Texts, key: string) {
+export function textOf(all: Texts, key: string) {
   let found: string | Texts | undefined = all
   for (const part of key.split('.')) {
     found = typeof found === 'object' ? found[part] : undefined

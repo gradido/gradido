@@ -1,0 +1,292 @@
+// AI-GENERATED — not an architecture reference
+// "Support": writing a request, the member's own requests with their threads, and what the
+// community says of itself.
+import type { Page } from '@playwright/test'
+import { expect, Failure, test } from './fixtures/graphql'
+import { sameElementPicture } from './fixtures/picture'
+import { bibi } from './fixtures/session'
+import { text } from './fixtures/texts'
+import { enterWallet } from './fixtures/wallet'
+
+const MONA = {
+  userAlias: 'mona',
+  userAvatarColorIndex: 3,
+  userGradidoID: '3c4d5e6f-7081-4a92-8b3c-4d5e6f708192',
+  userCommunityUuid: 'f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
+  userAvatarUpdatedAt: null,
+}
+// named: the old wallet's cache keeps a message by its type and id, and hands one without a type
+// out empty
+const message = (id: number, words: string, more = {}) => ({
+  __typename: 'SupportTicketMessage',
+  id,
+  message: words,
+  createdAt: '2026-11-21T09:30:00.000Z',
+  type: 'DIALOG',
+  ...MONA,
+  ...more,
+})
+const ticket = (id: number, more = {}) => ({
+  __typename: 'SupportTicket',
+  id,
+  text: 'Wie lade ich ein Bild hoch?\nEs klappt nicht.',
+  status: 'OPEN',
+  createdAt: '2026-11-20T08:00:00.000Z',
+  creationGroupTag: 'garten',
+  creationGroupName: 'Gemeinschaftsgarten',
+  ...more,
+})
+const tickets = (rows: ReturnType<typeof ticket>[], count = rows.length) => ({
+  listSupportTickets: { count, tickets: rows },
+})
+const GARDEN = { id: 1, tag: 'garten', name: 'Gemeinschaftsgarten' }
+const PAGE = {
+  creationGroups: [GARDEN],
+  suggestedCreationGroup: null,
+  ...tickets([]),
+  communityCreationGroups: [],
+}
+
+const page_ = (page: Page) => page.locator('.support-page')
+// on a phone the header with the wallet's address lies over the page: the port differs
+const address = (page: Page) => page.getByTestId('gradido-address-host')
+const words = (page: Page) => page_(page).locator('[name="text"]')
+const send = (page: Page) => page_(page).getByTestId('support-send')
+const row = (page: Page, id: number) => page.locator(`#supportTicket-${id}`)
+
+test.beforeEach(({ page }) => page.clock.install({ time: new Date('2026-11-27T10:00:00Z') }))
+
+test.describe('writing', () => {
+  test('says who reads the request, and sends nothing before there are a few words', async ({
+    page,
+    graphql,
+  }, info) => {
+    await enterWallet(page, graphql, 'support/write', PAGE)
+    await expect(page_(page).locator('#support-creation-group-group')).toContainText(
+      text('support.readBy.none'),
+    )
+    await words(page).fill('Hilf')
+    await expect(send(page)).toBeDisabled()
+    await sameElementPicture(page_(page), info, 'support-write', [address(page)])
+  })
+
+  test('files the request in the group chosen, and leads to the own requests', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(page, graphql, 'support/write', {
+      ...PAGE,
+      suggestedCreationGroup: GARDEN,
+      createSupportTicket: ticket(4),
+    })
+    await expect(page_(page).locator('#support-creation-group-group')).toContainText(
+      text('support.readBy.group', { group: 'Gemeinschaftsgarten' }),
+    )
+    await words(page).fill('Wie lade ich ein Bild hoch?')
+    graphql.answer(tickets([ticket(4)]))
+    await send(page).click()
+    await expect(page.getByText(text('support.sent'))).toBeVisible()
+    await expect(page).toHaveURL(/\/support\/my-requests$/)
+    expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
+      { text: 'Wie lade ich ein Bild hoch?', creationGroupId: 1 },
+    ])
+    await expect(row(page, 4)).toBeVisible()
+  })
+
+  test('words a refusal, and keeps the words', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, 'support/write', {
+      ...PAGE,
+      createSupportTicket: new Failure('SUPPORT_TICKETS_PER_DAY_REACHED'),
+    })
+    await words(page).fill('Wie lade ich ein Bild hoch?')
+    await send(page).click()
+    await expect(page.getByText(text('support.perDayReached', { max: 10 }))).toBeVisible()
+    await expect(words(page)).toHaveValue('Wie lade ich ein Bild hoch?')
+  })
+
+  test('empties the words with "Abbrechen"', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, 'support/write', PAGE)
+    await words(page).fill('Wie lade ich ein Bild hoch?')
+    await page_(page)
+      .getByRole('button', { name: text('form.cancel') })
+      .click()
+    await expect(words(page)).toHaveValue('')
+  })
+})
+
+test.describe('the own requests', () => {
+  const MINE = 'support/my-requests'
+
+  test('show number, date, group and words, and ask back in red', async ({
+    page,
+    graphql,
+  }, info) => {
+    await enterWallet(page, graphql, MINE, {
+      ...PAGE,
+      ...tickets([
+        ticket(3, { status: 'IN_PROGRESS' }),
+        ticket(2, { status: 'CLOSED', creationGroupTag: null, creationGroupName: null }),
+        ticket(1, { status: 'DELETED' }),
+      ]),
+    })
+    await expect(row(page, 3).getByTestId('support-ticket-number')).toHaveText(
+      text('support.number', { number: 3 }),
+    )
+    await expect(row(page, 3).getByTestId('support-answer-question')).toContainText(
+      text('support.answerQuestion'),
+    )
+    await expect(row(page, 2)).toContainText(text('contribution.creationGroup.none'))
+    await expect(row(page, 2).getByTestId('support-ticket-done')).toHaveCount(0)
+    await expect(row(page, 1).getByTestId('support-ticket-chat')).toHaveCount(0)
+    await sameElementPicture(page_(page), info, 'support-my-requests', [address(page)])
+  })
+
+  test('say so where there are none', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, MINE, PAGE)
+    await expect(page_(page).getByTestId('support-no-requests')).toHaveText(
+      text('support.noRequests'),
+    )
+  })
+
+  test('say so where they could not be read', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, MINE, {
+      ...PAGE,
+      listSupportTickets: new Failure('kaputt'),
+    })
+    await expect(page_(page).getByTestId('support-list-failed')).toHaveText(text('support.failed'))
+  })
+
+  test('open the thread when asked, and take the member reply', async ({ page, graphql }, info) => {
+    const thread = [
+      message(1, 'Welches Bild?'),
+      message(2, '\nGemeinschaftsgarten', { type: 'REASSIGNED' }),
+    ]
+    const reply = message(3, 'Mein Profilbild.', { userAlias: 'bibi', userAvatarColorIndex: null })
+    await enterWallet(
+      page,
+      graphql,
+      MINE,
+      {
+        ...PAGE,
+        ...tickets([ticket(3, { status: 'IN_PROGRESS' })]),
+        // the thread as the server holds it: with the reply, once it is written
+        listSupportTicketMessages: () => thread,
+        createSupportTicketMessage: () => {
+          thread.push(reply)
+          return reply
+        },
+      },
+      bibi({ alias: 'bibi' }),
+    )
+    expect(graphql.sentFor('listSupportTicketMessages')).toHaveLength(0)
+    await row(page, 3).getByTestId('support-ticket-chat').click()
+    const shown = row(page, 3).locator('.contribution-messages-list')
+    await expect(shown.getByTestId('moderator')).toHaveText(text('community.moderator'))
+    await expect(shown.getByTestId('reassigned-by')).toHaveText(
+      text('support.reassignedBy', { name: 'mona' }),
+    )
+    await expect(shown.getByTestId('reassigned-from-to')).toHaveText(
+      text('support.reassignedFromTo', {
+        from: text('contribution.creationGroup.none'),
+        to: 'Gemeinschaftsgarten',
+      }),
+    )
+    await sameElementPicture(row(page, 3), info, 'support-thread', [address(page)])
+    await shown.locator('textarea').fill('Mein Profilbild.')
+    await shown.getByRole('button', { name: text('form.reply') }).click()
+    await expect(shown).toContainText('Mein Profilbild.')
+    expect(graphql.sentFor('createSupportTicketMessage').map((sent) => sent.variables)).toEqual([
+      { supportTicketId: 3, message: 'Mein Profilbild.' },
+    ])
+  })
+
+  test('are closed with "Erledigt, danke"', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, MINE, {
+      ...PAGE,
+      ...tickets([ticket(3)]),
+      closeSupportTicket: true,
+    })
+    await row(page, 3).getByTestId('support-ticket-done').click()
+    await expect(page.getByText(text('support.closed'))).toBeVisible()
+    await expect(row(page, 3).getByTestId('support-ticket-done')).toHaveCount(0)
+    expect(graphql.sentFor('closeSupportTicket').map((sent) => sent.variables)).toEqual([
+      { supportTicketId: 3 },
+    ])
+  })
+
+  test('are turned page by page', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, MINE, { ...PAGE, ...tickets([ticket(3)], 30) })
+    await page_(page).getByRole('menuitem', { name: '2' }).click()
+    await expect(page).toHaveURL(/\/support\/my-requests\/2$/)
+    await expect
+      .poll(() => graphql.sentFor('listSupportTickets').at(-1)?.variables)
+      .toEqual({ currentPage: 2, pageSize: 25 })
+  })
+})
+
+test.describe('the information', () => {
+  const STAFF = {
+    searchAdminUsers: {
+      userCount: 4,
+      userList: [
+        {
+          alias: 'zora',
+          role: 'ADMIN',
+          visibleCreationGroups: [],
+          seesAllCreationGroups: true,
+          seesUntagged: true,
+        },
+        {
+          alias: 'anna',
+          role: 'ADMIN',
+          visibleCreationGroups: [],
+          seesAllCreationGroups: true,
+          seesUntagged: true,
+        },
+        {
+          alias: 'mona',
+          role: 'MODERATOR',
+          visibleCreationGroups: ['garten'],
+          seesAllCreationGroups: false,
+          seesUntagged: true,
+        },
+        {
+          alias: 'kim',
+          role: 'MODERATOR_AI',
+          visibleCreationGroups: [],
+          seesAllCreationGroups: true,
+          seesUntagged: true,
+        },
+      ],
+    },
+    creationGroups: [GARDEN, { id: 2, tag: 'chor', name: null }],
+  }
+
+  test('names the community, who administers and moderates it, and its support', async ({
+    page,
+    graphql,
+  }, info) => {
+    await enterWallet(page, graphql, 'support/information', { ...PAGE, ...STAFF })
+    const facts = page_(page).locator('.info-statistic')
+    await expect(facts.locator('ul').first()).toHaveText(['anna', 'zora'].join(''))
+    await expect(facts).toContainText('#chor')
+    await expect(facts).toContainText(text('community.noModerators'))
+    await expect(facts).toContainText(text('community.moderatorsUntagged'))
+    await expect(facts).toContainText(text('community.moderatorsAllGroups'))
+    // the community's address names the wallet's port as well
+    await sameElementPicture(page_(page), info, 'support-information', [
+      address(page),
+      facts.locator('a').first(),
+    ])
+  })
+
+  test('is where its old address leads', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, 'information', { ...PAGE, ...STAFF })
+    await expect(page).toHaveURL(/\/support\/information$/)
+  })
+})
+
+test('leads an unknown tab to writing', async ({ page, graphql }) => {
+  await enterWallet(page, graphql, 'support/whatever', PAGE)
+  await expect(page).toHaveURL(/\/support\/write$/)
+})

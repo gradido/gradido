@@ -48,7 +48,7 @@ function compileSass(file: string, watch: (read: string) => void) {
   return compiled.css
 }
 
-export default defineConfig(({ command }) => {
+export default defineConfig(({ command, isPreview }) => {
   // both read by the config of the old wallet (../frontend/src/config) before it parses the environment
   process.env.FRONTEND_HOSTING = command === 'serve' ? 'nodejs' : 'nginx'
   if (existsSync('../.git')) {
@@ -67,7 +67,8 @@ export default defineConfig(({ command }) => {
   return {
     // Built for /mithril, next to the old wallet on the same host until the switch
     // (deployment/bare_metal/nginx); the specs build for the root with --base /.
-    base: command === 'build' ? '/mithril/' : '/',
+    // `vite preview` serves the build: its command is 'serve' as well
+    base: command === 'build' || isPreview ? '/mithril/' : '/',
     // favicon, fonts, manifest and pictures: the old wallet's, served from where they lie
     publicDir: path.join(frontend, 'public'),
     server: {
@@ -115,8 +116,8 @@ export default defineConfig(({ command }) => {
         COMMUNITY_NAME: CONFIG.COMMUNITY_NAME,
         COMMUNITY_REGISTER_PATH: null,
         COMMUNITY_REGISTER_URL: null,
-        COMMUNITY_DESCRIPTION: null,
-        COMMUNITY_SUPPORT_MAIL: null,
+        COMMUNITY_DESCRIPTION: CONFIG.COMMUNITY_DESCRIPTION,
+        COMMUNITY_SUPPORT_MAIL: CONFIG.COMMUNITY_SUPPORT_MAIL,
         COMMUNITY_LOCATION: CONFIG.COMMUNITY_LOCATION,
         MAP_TILES_URL: CONFIG.MAP_TILES_URL,
         MAP_ASSETS_URL: CONFIG.MAP_ASSETS_URL,
@@ -161,6 +162,10 @@ export default defineConfig(({ command }) => {
       transformer: 'lightningcss' as const,
     },
     build: {
+      // Private class members (`#x`) natively: Vite's default (Safari 14) rewrites each into
+      // helper calls, 16 kB more. No browser is lost: `Array.prototype.at()` (Modal.ts) already
+      // needs Safari 15.4 and Chrome 92.
+      target: ['es2022', 'chrome92', 'edge92', 'firefox90', 'safari15.4'],
       outDir: path.resolve(__dirname, './build'),
       cssMinify: 'lightningcss' as const,
       sourcemap: CONFIG.DEBUG,

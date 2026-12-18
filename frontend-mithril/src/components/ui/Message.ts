@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 
-type Attrs = m.Attributes & {
+export type MessageAttrs = m.Attributes & {
   headline: string
   subtitle: string
   /** With both, a button that leads on to the page `linkTo`. */
@@ -14,10 +14,10 @@ type Attrs = m.Attributes & {
  * What a page says in place of its form once that is done with: that it worked, or why not,
  * and where to go on. Every other attribute goes to the block (`data-test`).
  */
-export class Message implements m.ClassComponent<Attrs> {
+export class Message implements m.ClassComponent<MessageAttrs> {
   view({
     attrs: { headline, subtitle, buttonText, linkTo, linkToParams, ...block },
-  }: m.Vnode<Attrs>) {
+  }: m.Vnode<MessageAttrs>) {
     return m(
       'div',
       block,

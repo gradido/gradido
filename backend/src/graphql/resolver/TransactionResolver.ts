@@ -500,6 +500,11 @@ export class TransactionResolver {
       relations: ['emailContact'],
     })
     const involvedUsers = involvedDbUsers.map((u) => new User(u))
+    // Who of the page's counterparties is a member here, read off the rows just fetched
+    // (`foreign`): a booking may name a member of another community by their row as well.
+    const membersHere: ReadonlySet<number> = new Set(
+      involvedUsers.filter((involved) => !involved.foreign).map((involved) => involved.id),
+    )
 
     // When each of these members last changed the picture other members may see. One
     // query for the whole list, right here where the list already exists -- a field
@@ -632,7 +637,9 @@ export class TransactionResolver {
      * Transaction.logic: the model's `linkId` holds two kinds of number, and the number on a
      * row does not prove the greeting is that booking's -- the link has to be its sender's.
      */
-    const greetings = await dbSelectThankYouGreetingsByLinkIds(greetingLinkIdsOf(userTransactions))
+    const greetings = await dbSelectThankYouGreetingsByLinkIds(
+      greetingLinkIdsOf(userTransactions, membersHere),
+    )
 
     /**
      * The pictures members sent with the transfers on this page, fetched once for all of them,
@@ -652,15 +659,8 @@ export class TransactionResolver {
      * The reactions to the transfers on this page (migration 0159), fetched once for all of
      * them, as the pictures above -- for the member's own RECEIVE rows and for what their SEND
      * rows name. A page without a transfer between two members of this server asks the table
-     * nothing.
+     * nothing. Which booking gets which reaction is the rule of TransactionReaction.logic.
      *
-     * Who of the page's counterparties is a member here is read off the rows fetched above
-     * (`foreign`), and which booking gets which reaction is the rule of TransactionReaction.logic.
-     */
-    const membersHere: ReadonlySet<number> = new Set(
-      involvedUsers.filter((involved) => !involved.foreign).map((involved) => involved.id),
-    )
-    /**
      * Whether the member answered the thank-yous on this page (F E-046): when they last wrote to
      * and last sent to each giver, asked for all givers at once -- side by side with the
      * reactions, as none of the three waits for another (this list is the busiest screen in the
@@ -733,7 +733,7 @@ export class TransactionResolver {
         userTransaction.thankYouCardId
           ? (cardLabels.get(userTransaction.thankYouCardId) ?? null)
           : null
-      const greetingRow = greetingOfBooking(userTransaction, greetings)
+      const greetingRow = greetingOfBooking(userTransaction, membersHere, greetings)
       const pictureId = transactionPictureIdOf(userTransaction)
       const pictureHead = pictureId === null ? undefined : pictureHeads.get(pictureId)
       transactions.push(

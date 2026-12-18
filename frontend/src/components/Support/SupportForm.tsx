@@ -70,7 +70,7 @@ export const SupportForm = defineComponent({
       try {
         await createSupportTicketMutation({
           text: text.value,
-          creationGroupTag: selected.value || null,
+          creationGroupId: selected.value,
         })
         toastSuccess(t('support.sent'))
         text.value = ''
@@ -125,7 +125,7 @@ export const SupportForm = defineComponent({
                 modelValue={selected.value}
                 options={options.value}
                 data-test='support-creation-group'
-                onUpdate:modelValue={(value: string) => {
+                onUpdate:modelValue={(value: number | null) => {
                   selected.value = value
                 }}
               />

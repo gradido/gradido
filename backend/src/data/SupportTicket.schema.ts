@@ -6,6 +6,11 @@ import {
   supportTicketTextSchemaWithMessages,
 } from 'shared'
 import * as v from 'valibot'
+import {
+  GROUPED_FILTER,
+  HANDLED_FILTER,
+  UNTAGGED_FILTER,
+} from '@/graphql/resolver/util/findContributions'
 import { SUPPORT_TICKETS_PAGE_SIZE_MAX } from './SupportTicket.logic'
 
 // ⛔ The messages quote nothing of what was sent: a message can end up in the error log.
@@ -63,7 +68,8 @@ export const adminSupportTicketsPageSchema = v.object({
   statuses: v.pipe(v.array(v.enum(SupportTicketStatus)), v.nonEmpty()),
   ...supportTicketsPageSchema.entries,
   query: v.string(),
-  creationGroup: v.string(),
+  creationGroup: v.picklist(['', GROUPED_FILTER, UNTAGGED_FILTER, HANDLED_FILTER]),
+  creationGroupId: v.nullable(positiveIntegerSchema),
   hideResubmission: v.boolean(),
   onlyResubmission: v.boolean(),
 })

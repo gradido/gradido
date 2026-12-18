@@ -84,8 +84,8 @@ mutation setHandledGroups($creation: HandledGroupsInput!, $support: HandledGroup
   }
 }
 
-mutation setUserCreationGroups($userId: Int!, $tags: [String!]!) {
-  setUserCreationGroups(userId: $userId, tags: $tags) {
+mutation setUserCreationGroups($userId: Int!, $creationGroupIds: [Int!]!) {
+  setUserCreationGroups(userId: $userId, creationGroupIds: $creationGroupIds) {
     id
     tag
     name
@@ -135,6 +135,6 @@ mutation adoptLegacyHashtags($id: Int!, $includeLoose: Boolean!) {
 
 # Move a contribution to another group (or to none). Only while it is still open;
 # the backend refuses once it is confirmed, denied or deleted.
-mutation assignContributionCreationGroups($contributionId: Int!, $tags: [String!]!) {
-  assignContributionCreationGroups(contributionId: $contributionId, tags: $tags)
+mutation assignContributionCreationGroups($contributionId: Int!, $creationGroupIds: [Int!]!) {
+  assignContributionCreationGroups(contributionId: $contributionId, creationGroupIds: $creationGroupIds)
 }

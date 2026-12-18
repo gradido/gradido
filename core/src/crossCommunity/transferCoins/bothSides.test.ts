@@ -56,9 +56,10 @@ const sameAmount = (a: GradidoUnit | null, b: GradidoUnit) => a !== null && a.co
 
 describe('mapToPendingTx', () => {
   it('writes the SEND row from the sender with the recipient linked, the amount leaving', () => {
-    const row = mapToPendingTx(tx, balance, recipientUser, 5, TransactionTypeId.SEND)
+    const row = mapToPendingTx(tx, balance, recipientUser, 5, 31, TransactionTypeId.SEND)
     expect(row).toMatchObject({
       userId: 5,
+      linkedUserId: 31,
       userCommunityUuid: HOME,
       userGradidoId: tx.sender.gradidoId,
       userName: 'bibi',
@@ -78,9 +79,10 @@ describe('mapToPendingTx', () => {
   })
 
   it('writes the RECEIVE row from the recipient with the sender linked, the amount arriving', () => {
-    const row = mapToPendingTx(tx, balance, recipientUser, 9, TransactionTypeId.RECEIVE)
+    const row = mapToPendingTx(tx, balance, recipientUser, 9, null, TransactionTypeId.RECEIVE)
     expect(row).toMatchObject({
       userId: 9,
+      linkedUserId: null,
       userCommunityUuid: PEER,
       userGradidoId: recipientUser.gradidoId,
       userName: 'peter',
@@ -98,7 +100,7 @@ describe('findPendingTransaction', () => {
   const written = (typeId: TransactionTypeId.SEND | TransactionTypeId.RECEIVE) =>
     ({
       id: 42,
-      ...mapToPendingTx(tx, balance, recipientUser, 5, typeId),
+      ...mapToPendingTx(tx, balance, recipientUser, 5, null, typeId),
     }) as PendingTransactionSelect
 
   beforeEach(() => {

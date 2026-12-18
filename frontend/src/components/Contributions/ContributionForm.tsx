@@ -34,7 +34,7 @@ export type ContributionFormModel = {
   memo: string
   hours?: number | string
   amount: number | string
-  creationGroups?: string[]
+  creationGroupIds?: number[]
   [field: string]: unknown
 }
 
@@ -70,7 +70,7 @@ export const ContributionForm = defineComponent({
     // Optional / non-blocking. Not pre-filled where a contribution is edited, where the field is
     // hidden (`!form.id`) -- asking there would cost a query whose answer is thrown away.
     const { selected: selectedCreationGroup, options: creationGroupSelectOptions } =
-      useCreationGroupChoice({ initial: form.creationGroups?.[0] ?? '', suggest: !form.id })
+      useCreationGroupChoice({ initial: form.creationGroupIds?.[0] ?? null, suggest: !form.id })
 
     const now = ref(new Date()) // checked every minute, updated if day, month or year changed
     const disableSmartValidState = ref(false)
@@ -201,7 +201,8 @@ export const ContributionForm = defineComponent({
 
     const submit = () => {
       submitted.value = true
-      form.creationGroups = selectedCreationGroup.value ? [selectedCreationGroup.value] : []
+      form.creationGroupIds =
+        selectedCreationGroup.value === null ? [] : [selectedCreationGroup.value]
       emit('upsert-contribution', toRaw(form))
     }
     // The parent sends what `submit` handed up; when that fails, the button is freed again for a
@@ -269,7 +270,7 @@ export const ContributionForm = defineComponent({
                       modelValue={selectedCreationGroup.value}
                       options={creationGroupSelectOptions.value}
                       data-test='contribution-creation-group'
-                      onUpdate:modelValue={(value: string) => {
+                      onUpdate:modelValue={(value: number | null) => {
                         selectedCreationGroup.value = value
                       }}
                     />

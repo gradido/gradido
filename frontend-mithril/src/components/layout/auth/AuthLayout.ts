@@ -4,6 +4,7 @@ import typeSign from '@frontend/../public/img/svg/type.svg?raw'
 import CONFIG from '@frontend/config'
 import { avatarLettering } from '@frontend/utils/avatarLettering'
 import m from 'mithril'
+import { BASE_PATH } from '@/browser/basePath'
 import { isPhone } from '@/browser/viewport'
 import { MemberAvatar } from '@/components/member/MemberAvatar'
 import { icon } from '@/components/ui/icon'
@@ -92,7 +93,9 @@ export class AuthLayout implements m.ClassComponent {
     // the sign-in form would stand under their face.
     const signedIn = session.getSessionStateType() !== SessionStateType.None
     // dark mode has a light logo of its own
-    const logo = theme.dark ? '/img/brand/gradido-logo-white.png' : '/img/brand/gradido-logo.png'
+    const logo = theme.dark
+      ? `${BASE_PATH}/img/brand/gradido-logo-white.png`
+      : `${BASE_PATH}/img/brand/gradido-logo.png`
     // A guarantor code in a Gradido address (`/u/<name>?guarantor=`) names nobody by itself:
     // the name goes along, as the page's own button sends it.
     const shown = m.route.param()
@@ -118,7 +121,7 @@ export class AuthLayout implements m.ClassComponent {
                 m('img.position-absolute.p-2', { src: logo, width: '200', alt: 'Gradido' }),
                 // the blob the logo stands on says nothing
                 m('img', {
-                  src: '/img/template/gradido_background_header.png',
+                  src: `${BASE_PATH}/img/template/gradido_background_header.png`,
                   width: '230',
                   alt: '',
                 }),
@@ -192,7 +195,10 @@ export class AuthLayout implements m.ClassComponent {
         m(
           'span.b-avatar.text-bg-secondary.rounded-circle',
           { style: { width: '6rem', height: '6rem' } },
-          m('span.b-avatar-img', m('img', { src: '/img/brand/gradido_coin_128x128.png', alt: '' })),
+          m(
+            'span.b-avatar-img',
+            m('img', { src: `${BASE_PATH}/img/brand/gradido_coin_128x128.png`, alt: '' }),
+          ),
         ),
       ),
     )

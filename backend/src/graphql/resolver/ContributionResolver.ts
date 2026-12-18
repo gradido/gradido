@@ -23,6 +23,7 @@ import {
 } from 'core'
 import {
   AppDatabase,
+  contributionsRepro,
   Contribution as DbContribution,
   dbCountContributionsInProgressByUserId,
   dbFindMemberAvatarTimestamps,
@@ -56,7 +57,7 @@ import {
   loadUserContributions,
 } from './util/contributions'
 import { createUserContribution } from './util/createUserContribution'
-import { getOpenCreations, getUserCreation, validateContribution } from './util/creations'
+import { getOpenCreations, validateContribution } from './util/creations'
 import { extractGraphQLFieldPaths, extractGraphQLFields } from './util/extractGraphQLFields'
 import { findContributions, HANDLED_FILTER } from './util/findContributions'
 import {
@@ -124,7 +125,7 @@ export class ContributionResolver {
   @Mutation(() => Boolean)
   async assignContributionCreationGroups(
     @Arg('contributionId', () => Int) contributionId: number,
-    @Arg('tags', () => [String]) tags: string[],
+    @Arg('creationGroupIds', () => [Int]) creationGroupIds: number[],
     @Ctx() context: Context,
   ): Promise<boolean> {
     await assertContributionInModeratorScope(contributionId, getUser(context).role)
@@ -141,9 +142,9 @@ export class ContributionResolver {
         contribution.contributionStatus,
       )
     }
-    // strict: a moderator moving a contribution onto a tag that does not exist would
+    // strict: a moderator moving a contribution onto a group that does not exist would
     // otherwise empty its group and still report success.
-    await setContributionCreationGroups(contribution.id, tags, { strict: true })
+    await setContributionCreationGroups(contribution.id, creationGroupIds, { strict: true })
     return true
   }
 
@@ -323,7 +324,10 @@ export class ContributionResolver {
 
     const moderator = getUser(context)
     logger.trace('moderator: ', moderator.id)
-    const creations = await getUserCreation(emailContact.userId, clientTimezoneOffset)
+    const creations = await contributionsRepro().openCreationSums(
+      emailContact.userId,
+      clientTimezoneOffset,
+    )
     logger.trace('creations:', creations)
     const creationDateObj = new Date(creationDate)
     logger.trace('creationDateObj:', creationDateObj)
@@ -354,7 +358,7 @@ export class ContributionResolver {
       amountGdd4: amount,
     })
 
-    return getUserCreation(emailContact.userId, clientTimezoneOffset)
+    return contributionsRepro().openCreationSums(emailContact.userId, clientTimezoneOffset)
   }
 
   @Authorized([RIGHTS.ADMIN_UPDATE_CONTRIBUTION])

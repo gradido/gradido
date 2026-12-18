@@ -1,33 +1,23 @@
-import { type CreationGroupRef, dbSelectCreationGroupByTag } from 'database'
+import { type CreationGroupSelect, dbSelectCreationGroupsByTags } from 'database'
+import { creationGroupTagKey } from 'shared'
 
-// Resolve typed spellings to canonical creation-group rows, letting the DATABASE decide what
-// counts as the same spelling.
+// Resolve typed spellings to the creation-group rows, for the moderator scope, which stores tags.
+// Which spellings are the same group decides creationGroupTagKey. From the database, not the
+// cache: the scope stores the tag found here, and a stale one would stay stored after a rename.
 //
-// ⚠️ This is why it does not do one `In([...])` for the whole list and match up the result
-// in JavaScript: `creation_groups.tag` is utf8mb4_unicode_ci, which is case- AND
-// accent-insensitive, and nothing in JavaScript models that faithfully. `toLowerCase()` gets
-// the case half and silently fails the other one -- with the group stored as "Grünwald", an
-// input of "Grunwald" comes back from the database as a match and is then rejected by the
-// JavaScript map as an unknown group. The member is told a group does not exist that the
-// database just handed over.
-//
-// The price is one lookup per input instead of one for the list. That is affordable here:
-// these lists hold a handful of groups, both callers are deliberate write actions rather
-// than page renders, and the lookups run together. In exchange there is exactly one
-// authority on what "the same group" means, instead of a JavaScript approximation of it.
-//
-// Returns a map from the spelling as GIVEN to the canonical row, so a caller can keep the
-// order it was handed and still write the canonical identity.
-export const resolveCreationGroups = async (
+// Returns a map from the spelling as GIVEN to the row, so a caller can keep the order it was
+// handed and still write the stored spelling.
+export async function resolveCreationGroups(
   tags: string[],
-): Promise<Map<string, CreationGroupRef>> => {
-  const found = await Promise.all(
-    tags.map(async (tag) => [tag, await dbSelectCreationGroupByTag(tag)] as const),
+): Promise<Map<string, CreationGroupSelect>> {
+  const byKey = new Map(
+    (await dbSelectCreationGroupsByTags(tags)).map((group) => [group.tagKey, group]),
   )
-  const resolved = new Map<string, CreationGroupRef>()
-  for (const [tag, row] of found) {
-    if (row) {
-      resolved.set(tag, row)
+  const resolved = new Map<string, CreationGroupSelect>()
+  for (const tag of tags) {
+    const group = byKey.get(creationGroupTagKey(tag))
+    if (group) {
+      resolved.set(tag, group)
     }
   }
   return resolved

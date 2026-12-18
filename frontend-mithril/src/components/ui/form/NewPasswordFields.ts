@@ -5,18 +5,18 @@ import { t } from '@/i18n'
 import type { newPasswordSchema } from '@/schema/Form'
 import { PasswordField } from './PasswordField'
 
+export type NewPasswordFieldsAttrs = { schema: ReturnType<typeof newPasswordSchema> }
+
 /**
  * The password an account is given, typed twice: `newPassword` with every rule a password
  * keeps, and `newPasswordRepeat`, which has to say the same. The browser offers to make one
  * up, and puts no saved one in. `schema` is the entry of the form's own schema
  * (`newPasswordSchema`): field and form check with one and the same.
  */
-export class NewPasswordFields
-  implements m.ClassComponent<{ schema: ReturnType<typeof newPasswordSchema> }>
-{
+export class NewPasswordFields implements m.ClassComponent<NewPasswordFieldsAttrs> {
   #typed = ''
 
-  view({ attrs: { schema } }: m.CVnode<{ schema: ReturnType<typeof newPasswordSchema> }>) {
+  view({ attrs: { schema } }: m.CVnode<NewPasswordFieldsAttrs>) {
     const repeatLabel = t('form.passwordRepeat')
     const repeatSchema = v.pipe(
       v.string(),

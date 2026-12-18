@@ -6,9 +6,9 @@ import {
   creationGroups as creationGroupsQuery,
   suggestedCreationGroup as suggestedCreationGroupQuery,
 } from '@/graphql/contributions.graphql'
-import { creationGroupLabel } from '@/utils/creationGroupLabel'
+import { creationGroupLabel, sortedByCreationGroupLabel } from '@/utils/creationGroupLabel'
 
-type CreationGroup = { tag: string; name: string | null }
+type CreationGroup = { id: number; tag: string; name: string | null }
 
 /**
  * The creation-group field, as the contribution form and the support form both have it. Options
@@ -19,8 +19,8 @@ type CreationGroup = { tag: string; name: string | null }
  * `suggest` is false where nothing is to be pre-filled (a contribution being edited): then the
  * suggestion is not even asked for.
  */
-export const useCreationGroupChoice = ({ initial = '', suggest = true } = {}) => {
-  const { t } = useI18n()
+export function useCreationGroupChoice({ initial = null as number | null, suggest = true } = {}) {
+  const { t, locale } = useI18n()
   const { result: creationGroupsResult } = useQuery(creationGroupsQuery)
   // Asked of the server every time, never taken from the cache. Submitting swaps a form out for
   // its success screen, so coming back mounts a fresh one -- and a cached answer would be the one
@@ -34,28 +34,28 @@ export const useCreationGroupChoice = ({ initial = '', suggest = true } = {}) =>
     { fetchPolicy: 'no-cache', enabled: suggest },
   )
 
-  const selected = ref<string>(initial)
+  const selected = ref<number | null>(initial)
 
   const groups = computed<CreationGroup[]>(() => creationGroupsResult.value?.creationGroups ?? [])
 
   const options = computed(() => [
-    { value: '', text: t('contribution.creationGroup.none') },
-    ...groups.value.map((creationGroup) => ({
-      value: creationGroup.tag,
+    { value: null, text: t('contribution.creationGroup.none') },
+    ...sortedByCreationGroupLabel(groups.value, locale.value).map((creationGroup) => ({
+      value: creationGroup.id,
       text: creationGroupLabel(creationGroup),
     })),
   ])
 
   /** How the chosen group is named; '' for "(no group)". */
   const selectedLabel = computed(() => {
-    const group = groups.value.find((creationGroup) => creationGroup.tag === selected.value)
+    const group = groups.value.find((creationGroup) => creationGroup.id === selected.value)
     return group ? creationGroupLabel(group) : ''
   })
 
   watch(
-    () => suggestedCreationGroupResult.value?.suggestedCreationGroup?.tag ?? '',
-    (suggestion: string) => {
-      if (suggest && suggestion && !selected.value) {
+    () => suggestedCreationGroupResult.value?.suggestedCreationGroup?.id ?? null,
+    (suggestion: number | null) => {
+      if (suggest && suggestion !== null && selected.value === null) {
         selected.value = suggestion
       }
     },

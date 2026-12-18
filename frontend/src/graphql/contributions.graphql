@@ -120,8 +120,8 @@ query suggestedCreationGroup {
   }
 }
 
-mutation createContribution ($amount: GradidoUnit!, $memo: String!, $contributionDate: String!, $creationGroups: [String!]) {
-  createContribution(amount: $amount, memo: $memo, contributionDate: $contributionDate, creationGroups: $creationGroups)  {
+mutation createContribution ($amount: GradidoUnit!, $memo: String!, $contributionDate: String!, $creationGroupIds: [Int!]) {
+  createContribution(amount: $amount, memo: $memo, contributionDate: $contributionDate, creationGroupIds: $creationGroupIds)  {
     id
   }
 }

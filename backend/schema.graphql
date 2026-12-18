@@ -61,7 +61,7 @@ type Query {
   spaces(limit: Int! = 20, page: Int! = 1): SpaceList!
   showFriends: ShowFriends!
   communityStatistics: CommunityStatistics!
-  adminListSupportTickets(onlyResubmission: Boolean! = false, hideResubmission: Boolean! = false, creationGroup: String! = "", query: String! = "", pageSize: Int!, currentPage: Int!, statuses: [SupportTicketStatus!]!): AdminSupportTicketList!
+  adminListSupportTickets(onlyResubmission: Boolean! = false, hideResubmission: Boolean! = false, creationGroupId: Int = null, creationGroup: String! = "", query: String! = "", pageSize: Int!, currentPage: Int!, statuses: [SupportTicketStatus!]!): AdminSupportTicketList!
   adminListSupportTicketMessages(supportTicketId: Int!): [AdminSupportTicketMessage!]!
   adminCountOpenSupportTickets: AdminOpenSupportTickets!
   supportTicketsMenu: SupportTicketsMenu
@@ -683,6 +683,7 @@ type ContributionListResult {
 input ContributionFilterArgs {
   query: String = null
   creationGroup: String = null
+  creationGroupId: Int = null
 }
 
 input Paginated {
@@ -704,6 +705,7 @@ input SearchContributionsFilterArgs {
   hideResubmission: Boolean
   onlyResubmission: Boolean
   creationGroup: String = null
+  creationGroupId: Int = null
 }
 
 """Name of the Type of the Contribution Status"""
@@ -1146,10 +1148,10 @@ type Mutation {
   updateContributionLink(id: Int!, amount: GradidoUnit!, name: String!, memo: String!, cycle: String!, validFrom: String, validTo: String, maxAmountPerMonth: GradidoUnit, maxPerCycle: Int!): ContributionLink!
   createContributionMessage(contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
   adminCreateContributionMessage(contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
-  createContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroups: [String!] = []): UnconfirmedContribution!
-  assignContributionCreationGroups(tags: [String!]!, contributionId: Int!): Boolean!
+  createContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!] = []): UnconfirmedContribution!
+  assignContributionCreationGroups(creationGroupIds: [Int!]!, contributionId: Int!): Boolean!
   deleteContribution(id: Int!): Boolean!
-  updateContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroups: [String!] = [], contributionId: Int!): UnconfirmedContribution!
+  updateContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!] = [], contributionId: Int!): UnconfirmedContribution!
   adminCreateContribution(email: String!, amount: GradidoUnit!, memo: String!, creationDate: String!): [GradidoUnit!]!
   adminUpdateContribution(id: Int!, amount: GradidoUnit, memo: String, creationDate: String, resubmissionAt: String): AdminUpdateContribution!
   adminDeleteContribution(id: Int!): Boolean!
@@ -1200,8 +1202,8 @@ type Mutation {
   adminDeleteSupportTicket(supportTicketId: Int!): Boolean!
   adminSetSupportTicketsActive(active: Boolean!): Boolean!
   adminSetSupportDuty(supportDuty: Boolean!, userId: Int!): Boolean!
-  adminReassignSupportTicket(creationGroupTag: String!, supportTicketId: Int!): Boolean!
-  createSupportTicket(creationGroupTag: String, text: String!): SupportTicket!
+  adminReassignSupportTicket(creationGroupId: Int = null, supportTicketId: Int!): Boolean!
+  createSupportTicket(creationGroupId: Int = null, text: String!): SupportTicket!
   createSupportTicketMessage(message: String!, supportTicketId: Int!): SupportTicketMessage!
   closeSupportTicket(supportTicketId: Int!): Boolean!
   createThankYouCardPayment(code: String!, amount: GradidoUnit!, memo: String!): ThankYouCardPayment!
@@ -1213,8 +1215,8 @@ type Mutation {
   blockThankYouCard(cardId: Int!): ThankYouCard!
   unblockThankYouCard(cardId: Int!): ThankYouCard!
   setTransactionReaction(transactionId: Int!, emoji: String): String
-  setMyCreationGroups(tags: [String!]!): [CreationGroup!]!
-  setUserCreationGroups(tags: [String!]!, userId: Int!): [CreationGroup!]!
+  setMyCreationGroups(creationGroupIds: [Int!]!): [CreationGroup!]!
+  setUserCreationGroups(creationGroupIds: [Int!]!, userId: Int!): [CreationGroup!]!
   setModeratorCreationGroupScope(scope: [String!]!, userId: Int!): [String!]!
   setHandledGroups(support: HandledGroupsInput!, creation: HandledGroupsInput!): HandledGroups!
   setUserNote(about: UserNoteSubjectInput!, note: String!): Boolean!

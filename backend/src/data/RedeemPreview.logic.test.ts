@@ -134,7 +134,7 @@ describe('redeemPreviewOf', () => {
 
     it.each([
       ['accepted', { redeemedAt: BEFORE, redeemedBy: 815 }],
-      // storeLinkAsRedeemed and executeTransaction write the two together; either alone
+      // settlePendingTransaction and executeTransaction write the two together; either alone
       // closes the link all the same, as it does for the picture.
       ['accepted, by what `redeemedBy` alone says', { redeemedBy: 815 }],
       ['accepted, by what `redeemedAt` alone says', { redeemedAt: BEFORE }],

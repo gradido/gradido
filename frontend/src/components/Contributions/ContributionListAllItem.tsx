@@ -37,12 +37,12 @@ export const ContributionListAllItem = defineComponent({
     creationGroups: { type: Array as PropType<CreationGroup[]>, default: () => [] },
   },
   setup(props) {
-    const { t, d } = useI18n()
+    const { t, d, locale } = useI18n()
     const { GDD } = useFilters()
 
     // Group functions: the contribution's group takes the place of the old, unhelpful
     // "contribution text" heading. Several groups are listed one after another.
-    const groupLabel = computed(() => creationGroupLabels(props.creationGroups))
+    const groupLabel = computed(() => creationGroupLabels(props.creationGroups, locale.value))
 
     const { getVariant, getIcon } = useContributionStatus()
     const variant = computed(() => getVariant(props.contributionStatus))

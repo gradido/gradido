@@ -9,6 +9,7 @@ vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     t: (key) => key,
     d: (date) => date,
+    locale: { value: 'en' },
   }),
 }))
 
@@ -211,10 +212,12 @@ describe('ContributionForm', () => {
   // The group field is pre-filled with what the member last said themselves — derived in
   // the backend from their own history, so there is no stored "main group" to go stale.
   describe('group pre-fill', () => {
-    const withSuggestion = (tag) => {
+    const withSuggestion = (id) => {
       vi.mocked(useQuery).mockImplementation((query) => {
         if (query === suggestedCreationGroup) {
-          return { result: ref(tag ? { suggestedCreationGroup: { id: 1, tag, name: null } } : {}) }
+          return {
+            result: ref(id ? { suggestedCreationGroup: { id, tag: 'feuerwehr', name: null } } : {}),
+          }
         }
         return { result: ref(undefined) }
       })
@@ -227,8 +230,8 @@ describe('ContributionForm', () => {
       })
 
     it('pre-fills the suggested group', () => {
-      withSuggestion('feuerwehr')
-      expect(mountWith().vm.selectedCreationGroup).toBe('feuerwehr')
+      withSuggestion(1)
+      expect(mountWith().vm.selectedCreationGroup).toBe(1)
     })
 
     it('asks the server for the suggestion instead of trusting the cache', () => {
@@ -237,7 +240,7 @@ describe('ContributionForm', () => {
       // answer from BEFORE the submission — which is what put the old group back after
       // someone had just switched to "no group". Only the policy can be asserted here;
       // a component test has no Apollo cache to go stale.
-      withSuggestion('feuerwehr')
+      withSuggestion(1)
       mountWith()
       expect(useQuery).toHaveBeenCalledWith(
         suggestedCreationGroup,
@@ -250,18 +253,18 @@ describe('ContributionForm', () => {
       // Also the deliberate "no group" case: the backend answers with nothing, and the
       // field must not fall back to some earlier group.
       withSuggestion(null)
-      expect(mountWith().vm.selectedCreationGroup).toBe('')
+      expect(mountWith().vm.selectedCreationGroup).toBe(null)
     })
 
     it('does not overwrite a group that is already chosen', () => {
-      withSuggestion('feuerwehr')
-      expect(mountWith({ creationGroups: ['chor'] }).vm.selectedCreationGroup).toBe('chor')
+      withSuggestion(1)
+      expect(mountWith({ creationGroupIds: [2] }).vm.selectedCreationGroup).toBe(2)
     })
 
     it('does not pre-fill when an existing contribution is edited', () => {
       // Editing must not silently move a contribution into another group.
-      withSuggestion('feuerwehr')
-      expect(mountWith({ id: '123' }).vm.selectedCreationGroup).toBe('')
+      withSuggestion(1)
+      expect(mountWith({ id: '123' }).vm.selectedCreationGroup).toBe(null)
     })
   })
 })

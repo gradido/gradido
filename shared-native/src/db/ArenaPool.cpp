@@ -1,4 +1,3 @@
-// AI-GENERATED — not an architecture reference
 #include "db/ArenaPool.h"
 
 #include "db/Connection.h"

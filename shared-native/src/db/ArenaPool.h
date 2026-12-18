@@ -1,4 +1,3 @@
-// AI-GENERATED — not an architecture reference
 #pragma once
 
 #include "arnm/graded_arena_pool.h"

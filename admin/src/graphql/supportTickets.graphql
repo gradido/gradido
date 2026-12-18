@@ -3,7 +3,7 @@
 # The support requests of a tab, a page of them, with the member in the shape the creation page's
 # rows have -- without the address, which stands beside the member (userEmail): User.emailContact
 # asks the database again where no address is in force, and fails there for the whole page. A
-# search and a group narrow them (K4): '' is none, and any group; and on the open tab what waits
+# search and a group narrow them (K4): '' or a token, or a single group by its id; and on the open tab what waits
 # for a resubmission still to come is hidden -- or, opened from the start page's line of the
 # resubmissions, alone listed (`onlyResubmission`, sent only then).
 query adminListSupportTickets(
@@ -12,6 +12,7 @@ query adminListSupportTickets(
   $pageSize: Int!
   $query: String!
   $creationGroup: String!
+  $creationGroupId: Int
   $hideResubmission: Boolean!
   $onlyResubmission: Boolean
 ) {
@@ -21,6 +22,7 @@ query adminListSupportTickets(
     pageSize: $pageSize
     query: $query
     creationGroup: $creationGroup
+    creationGroupId: $creationGroupId
     hideResubmission: $hideResubmission
     onlyResubmission: $onlyResubmission
   ) {
@@ -67,6 +69,7 @@ query adminListSupportTicketsCount(
   $pageSize: Int!
   $query: String!
   $creationGroup: String!
+  $creationGroupId: Int
   $hideResubmission: Boolean!
   $onlyResubmission: Boolean
 ) {
@@ -76,6 +79,7 @@ query adminListSupportTicketsCount(
     pageSize: $pageSize
     query: $query
     creationGroup: $creationGroup
+    creationGroupId: $creationGroupId
     hideResubmission: $hideResubmission
     onlyResubmission: $onlyResubmission
   ) {
@@ -153,10 +157,10 @@ mutation adminDeleteSupportTicket($supportTicketId: Int!) {
   adminDeleteSupportTicket(supportTicketId: $supportTicketId)
 }
 
-# Hands a request on to another group, or to none ('', K4): the thread gets a line the member
+# Hands a request on to another group, or to none (null, K4): the thread gets a line the member
 # reads too. The page reads only that it went through; the list is asked for anew.
-mutation adminReassignSupportTicket($supportTicketId: Int!, $creationGroupTag: String!) {
-  adminReassignSupportTicket(supportTicketId: $supportTicketId, creationGroupTag: $creationGroupTag)
+mutation adminReassignSupportTicket($supportTicketId: Int!, $creationGroupId: Int) {
+  adminReassignSupportTicket(supportTicketId: $supportTicketId, creationGroupId: $creationGroupId)
 }
 
 # Whether members file new support requests (K5, SUA-019), read as the wallet's menu reads it: a
