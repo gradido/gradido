@@ -119,6 +119,8 @@ export const remoteUserFromBooking = async (
   const remoteUser = new User(dbRemoteUser)
   if (dbRemoteUser === null) {
     logger.debug(`no dbRemoteUser found, init from ${origin}`)
+    // a member of another community: their community's name, not ours (UserResolver.communityName)
+    remoteUser.foreign = true
     if (ref.linkedUserCommunityUuid !== null) {
       remoteUser.communityUuid = ref.linkedUserCommunityUuid
     }
