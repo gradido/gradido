@@ -93,7 +93,7 @@ export async function processXComCompleteTransaction(
       }
       throw new Error(genericTransactionFailedMessage)
     }
-    const foreignUser = pendingResult.value
+    const { recipientUser: foreignUser, recipientId } = pendingResult.value
     tx.sender.avatarUpdatedAt = await dbFindMemberAvatarTimestamp(sender.id)
     const committingResult = await processXComCommittingSendCoins(client, tx, foreignUser)
     if (!committingResult.success) {
@@ -106,13 +106,10 @@ export async function processXComCompleteTransaction(
       }
       throw new Error(genericTransactionFailedMessage)
     }
-    // after successful x-com-tx store the recipient as foreign user
-    const foreignUserStoreResult = await storeForeignUser(foreignUser)
-
     if (transactionLink != null) {
       // after successful x-com-tx per link store the link as redeemed
-      if (foreignUserStoreResult.success) {
-        await storeLinkAsRedeemed(transactionLink, foreignUserStoreResult.value, balanceDate)
+      if (recipientId !== null) {
+        await storeLinkAsRedeemed(transactionLink, recipientId, balanceDate)
       } else {
         const m = `couldn't mark transaction link: ${transactionLink.id} as redeemed because of missing foreign user id`
         logger.error(m)
@@ -153,7 +150,9 @@ async function processXComPendingSendCoins(
   userId: number,
   // the link paid out: what it holds of the balance is set free by the payment
   transactionLink?: TransactionLinksSelect,
-): Promise<Result<UserPublicInfo, CrossCommunityError>> {
+): Promise<
+  Result<{ recipientUser: UserPublicInfo; recipientId: number | null }, CrossCommunityError>
+> {
   const { sender, recipient, balanceDate, amount } = txData
   // TODO: add timeout to be not blocked by started and never stopped cross group transactions
   if (
@@ -201,10 +200,21 @@ async function processXComPendingSendCoins(
     const m = `recipient user community uuid: ${recipientUser.communityUuid} and recipient community uuid: ${client.communityUuid} not match`
     return xcomError(CrossCommunityErrorType.unknown, m)
   }
+  // Filed before the pending row, so that the booking names the recipient by their row. Where
+  // another row of their community still holds the alias, none is filed: the pair alone names them.
+  const storedRecipient = await storeForeignUser(recipientUser)
+  const recipientId = storedRecipient.success ? storedRecipient.value : null
   // writing the pending transaction on receiver-side was successfull, so now write the sender side
   try {
     const insertResult = await dbInsertPendingTransaction(
-      mapToPendingTx(txData, senderBalance.value, recipientUser, userId, TransactionTypeId.SEND),
+      mapToPendingTx(
+        txData,
+        senderBalance.value,
+        recipientUser,
+        userId,
+        recipientId,
+        TransactionTypeId.SEND,
+      ),
     )
     if (!insertResult.success) {
       throw insertResult
@@ -223,7 +233,7 @@ async function processXComPendingSendCoins(
       JSON.stringify(err, null, 2)
     return xcomError(CrossCommunityErrorType.foreignRevertSendCoinFailed, m)
   }
-  return { success: true, value: recipientUser }
+  return { success: true, value: { recipientUser, recipientId } }
 }
 
 async function processXComCommittingSendCoins(

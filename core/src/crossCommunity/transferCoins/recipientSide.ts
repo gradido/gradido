@@ -5,6 +5,7 @@ import {
   dbFindUserContact,
   dbInsertPendingTransaction,
   dbRemovePendingTransaction,
+  dbUpsertForeignUser,
   getHomeCommunityDrizzle,
   TransactionTypeId,
   UserSelect,
@@ -16,7 +17,7 @@ import * as v from 'valibot'
 import { memberAvatarDateForTransfer } from '../../apis'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../config/const'
 import { sendTransactionReceivedEmail } from '../../emails'
-import { calculateRecipientBalance, storeForeignUser } from '../../logic'
+import { calculateRecipientBalance, storeForeignUserAvatarDate } from '../../logic'
 import { ApiClientCompleted } from '../ApiClient'
 import {
   CrossGroupTransaction,
@@ -87,19 +88,27 @@ export async function prepareSendCoins({
       return status('Service Unavailable')
     }
 
-    const [receiveBalance, avatarUpdatedAt] = await Promise.all([
+    const [receiveBalance, avatarUpdatedAt, storedSender] = await Promise.all([
       calculateRecipientBalance(recipientUser.id, tx.amount, tx.balanceDate),
       // The recipient's picture date for the sender's lists, read before the pending
       // transaction is written. Null when the recipient has nothing members may see;
       // memberAvatarDateForTransfer answers null for a failed read as well.
       memberAvatarDateForTransfer(recipientUser.id),
+      // Filed before the pending row, so that the booking names the sender by their row. Their
+      // picture date comes with the settle. Where another row of their community still holds
+      // the alias, none is filed: the pair alone names them.
+      dbUpsertForeignUser(tx.sender),
     ])
+    if (!storedSender.success) {
+      logger.warn(`couldn't upsert foreign user: ${storedSender.error.message}`)
+    }
 
     const pendingTx = mapToPendingTx(
       tx,
       receiveBalance,
       recipientUser,
       recipientUser.id,
+      storedSender.success ? storedSender.value : null,
       TransactionTypeId.RECEIVE,
     )
     await dbInsertPendingTransaction(pendingTx)
@@ -172,8 +181,8 @@ export async function settleSendCoins({
     logger.warn(result.error.message)
     return status('Internal Server Error')
   }
-  // after successful x-com-tx store the recipient as foreign user
-  await storeForeignUser(tx.sender)
+  // the sender's row was filed at prepareSendCoins; their picture date travels with the settle
+  await storeForeignUserAvatarDate(tx.sender)
 
   return status('OK')
 }

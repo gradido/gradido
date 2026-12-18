@@ -446,10 +446,22 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
     communityUuid: home.communityUuid,
   }
   const avatarUpdatedAt = '2026-09-15T06:00:00.000Z'
+  let insertSpy: ReturnType<typeof spyOn<typeof database, 'dbInsertPendingTransaction'>>
+  let upsertSpy: ReturnType<typeof spyOn<typeof database, 'dbUpsertForeignUser'>>
   // the pending transaction is written, the balance and the picture date are read elsewhere
   beforeEach(() => {
     userSpy.mockResolvedValue(recipient as never)
+    insertSpy = spyOn(database, 'dbInsertPendingTransaction').mockResolvedValue({
+      success: true,
+      value: 1,
+    })
+    upsertSpy = spyOn(database, 'dbUpsertForeignUser').mockResolvedValue({
+      success: true,
+      value: 31,
+    })
     spies.push(
+      insertSpy,
+      upsertSpy,
       spyOn(database, 'countOpenPendingTransactions').mockResolvedValue(0),
       spyOn(logic, 'calculateRecipientBalance').mockResolvedValue({
         balance: tx.amount,
@@ -457,8 +469,26 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
         decay: { decay: GradidoUnit.fromGradidoCent(0n), start: null },
       } as never),
       spyOn(apis, 'memberAvatarDateForTransfer').mockResolvedValue(avatarUpdatedAt),
-      spyOn(database, 'dbInsertPendingTransaction').mockResolvedValue({ success: true, value: 1 }),
     )
+  })
+
+  it('names the sender by the row filed for them, or by the pair alone where none could be', async () => {
+    expect((await app.handle(await sendSealed(sender, wire(), prepareUrl))).status).toBe(200)
+    expect(upsertSpy.mock.calls[0][0]).toMatchObject({ gradidoId: tx.sender.gradidoId })
+    expect(insertSpy.mock.calls[0][0]).toMatchObject({
+      linkedUserId: 31,
+      linkedUserGradidoId: tx.sender.gradidoId,
+    })
+
+    upsertSpy.mockResolvedValue({
+      success: false,
+      error: new database.DBDuplicateEntryError('users', 'alias', tx.sender.alias),
+    })
+    expect((await app.handle(await sendSealed(sender, wire(), prepareUrl))).status).toBe(200)
+    expect(insertSpy.mock.calls[1][0]).toMatchObject({
+      linkedUserId: null,
+      linkedUserGradidoId: tx.sender.gradidoId,
+    })
   })
 
   it("answers the recipient's public info sealed for the sender, and nothing else of the row", async () => {

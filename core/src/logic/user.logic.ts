@@ -101,20 +101,28 @@ export async function calculateRecipientBalance(
   return { balance, lastTransactionId: lastTransaction.id, decay }
 }
 
+/**
+ * The picture date another community sent with one of its members, filed under their pair. The
+ * pair came with a request or an answer verified with that community's key. A failed write is
+ * logged, not raised: the picture date is no reason to fail what it came with.
+ */
+export async function storeForeignUserAvatarDate(foreignUser: UserPublicInfo): Promise<void> {
+  try {
+    await dbUpsertForeignMemberAvatarDates([
+      v.parse(foreignMemberAvatarDateSelectSchema, { ...foreignUser, checkedAt: new Date() }),
+    ])
+  } catch (err) {
+    logger.warn('picture date of a member of another community not stored', err)
+  }
+}
+
 export async function storeForeignUser(
   foreignUser: UserPublicInfo,
 ): Promise<ResultNoError<number>> {
   try {
-    const [existingUserResult, _] = await Promise.all([
+    const [existingUserResult] = await Promise.all([
       dbUpsertForeignUser(foreignUser),
-      // The recipient's picture date came with the answer to the vote, and that answer was
-      // verified with recipientCom's JWT key (processXComPendingSendCoins) -- so the date is
-      // filed under recipientCom's uuid, with the id the mirror row was just stored or found
-      // under. storeForeignMemberAvatarDate logs a failed write and returns; an answer without
-      // the field (a recipient server that does not send it) writes nothing.
-      dbUpsertForeignMemberAvatarDates([
-        v.parse(foreignMemberAvatarDateSelectSchema, { ...foreignUser, checkedAt: new Date() }),
-      ]),
+      storeForeignUserAvatarDate(foreignUser),
     ])
     if (!existingUserResult.success) {
       // warn instead of error, because input data came from outside

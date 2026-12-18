@@ -31,6 +31,8 @@ export function mapToPendingTx(
   userBalance: UserBalance,
   recipientUserPublic: UserPublicInfo,
   userId: number,
+  // the counterparty's row here, where one could be filed; the pair names them either way
+  linkedUserId: number | null,
   typeId: TransactionTypeId.SEND | TransactionTypeId.RECEIVE,
 ): PendingTransactionInsert {
   const pendingTx = {
@@ -40,6 +42,7 @@ export function mapToPendingTx(
     decayStart: userBalance.decay.start,
     decayCalculationType: DecayCalculationType.NATIVE_C_FIXED_FACTOR_INTEGER,
     userId,
+    linkedUserId,
     memo: tx.memo,
     previous: userBalance.lastTransactionId,
     state: PendingTransactionState.NEW,
