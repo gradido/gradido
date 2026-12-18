@@ -10,6 +10,7 @@ import {
   dbInsertCreationGroup,
   dbReplaceUserCreationGroups,
   dbSelectCreationGroupByTag,
+  dbSelectCreationGroups,
   dbSelectCreationGroupsByTags,
   dbSelectUserCreationGroups,
   dbUpdateCreationGroup,
@@ -84,7 +85,8 @@ describe('which tags are the same group', () => {
   })
 
   it('takes a decomposed letter as the composed one', async () => {
-    const result = await dbInsertCreationGroup({ tag: 'Bär'.normalize('NFD') })
+    expect((await dbInsertCreationGroup({ tag: 'Kärnten' })).success).toBe(true)
+    const result = await dbInsertCreationGroup({ tag: 'Kärnten'.normalize('NFD') })
     expect(!result.success && result.error).toBeInstanceOf(DBDuplicateEntryError)
   })
 })
@@ -99,12 +101,8 @@ describe('the cache', () => {
   })
 
   it('answers every group, and asks the database only once', async () => {
-    expect((await getCreationGroups()).map(({ tag }) => tag).sort()).toEqual([
-      'Bar',
-      'Bienen',
-      'Bär',
-      'Gemeinschaftsgarten',
-    ])
+    const byId = (groups: { id: number }[]) => groups.map(({ id }) => id).sort((a, b) => a - b)
+    expect(byId(await getCreationGroups())).toEqual(byId(await dbSelectCreationGroups()))
     const asked = spyOn(appDB, 'getDrizzleDataSource')
     try {
       await getCreationGroups()
@@ -158,6 +156,7 @@ describe('the cache', () => {
   })
 
   it('keeps the old row during a transaction, and knows the new one once told of the commit', async () => {
+    await dbUpdateCreationGroup(beesId, { name: 'Imkerei' })
     await drizzleDb().transaction(async (tx) => {
       await dbUpdateCreationGroup(beesId, { name: 'Bienenhaus' }, tx)
       expect(await beesName()).toBe('Imkerei')

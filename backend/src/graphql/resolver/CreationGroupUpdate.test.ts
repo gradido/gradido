@@ -118,7 +118,7 @@ describe('editCreationGroup', () => {
   })
 
   // ⚠️ The rename and the scope migration now share one transaction, and they have to:
-  // the scope predicate compares the tag EXACTLY, so a scope left on the old spelling
+  // the scope predicate compares by tag_key, so a scope left on the old spelling
   // matches nothing -- an affected moderator sees an empty list and every action on their
   // own contributions refused, with nothing on screen to say why. And repeating the edit
   // cannot repair it: a second call with the same tag stops at the "unchanged" check, so the
