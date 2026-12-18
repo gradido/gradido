@@ -1,10 +1,12 @@
+import { and, count, eq, sql } from 'drizzle-orm'
 import { GradidoUnit, Uuid } from 'shared'
 import { NativeUserQueries } from 'shared-native'
 import * as v from 'valibot'
-import { DrizzleTransaction } from '../AppDatabase'
+import { DrizzleTransaction, prepared } from '../AppDatabase'
 import { DbFullUser, fullUserSchema } from '../data'
 import { dbSelectLastBalanceAndOpenLinkHolds } from '../queries'
-import { dbCountUsers, dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
+import { dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
+import { usersTable } from '../schemas/drizzle.schema'
 
 export type MemberRole = {
   id: number
@@ -72,9 +74,25 @@ export class UserRepository {
     return dbFindFullUserByGradidoId(gradidoId)
   }
 
-  /** How many accounts this community has: its own, not deleted. */
-  countUsers(): Promise<number> {
-    return dbCountUsers()
+  /**
+   * How many accounts this community has: its own, with `withDeleted` the deleted ones too. A row
+   * the federation stores for a member of another community is nobody's account here.
+   */
+  async countUsers(withDeleted = false): Promise<number> {
+    const [row] = await prepared((tx) => {
+      const withDeleted = sql.placeholder('withDeleted')
+      return tx
+        .select({ accounts: count() })
+        .from(usersTable)
+        .where(
+          and(
+            eq(usersTable.foreign, false),
+            // decided in SQL: the query is prepared once for both values
+            sql`(${withDeleted} or ${usersTable.deletedAt} is null)`,
+          ),
+        )
+    }).execute({ withDeleted })
+    return row?.accounts ?? 0
   }
 }
 
@@ -107,7 +125,7 @@ export class NativeUserRepository extends UserRepository {
     return user ? v.parse(fullUserSchema, user) : null
   }
 
-  override countUsers(): Promise<number> {
-    return this.native.countUsers()
+  override countUsers(withDeleted = false): Promise<number> {
+    return this.native.countUsers(withDeleted)
   }
 }

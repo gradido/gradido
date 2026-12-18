@@ -23,8 +23,8 @@ export class StatisticsResolver {
   // the community's own accounts: a row the federation stores for a member of another community
   // counts in none of the three
   @FieldResolver(() => Number)
-  async allUsers(): Promise<number> {
-    return (await this.totalUsers()) + (await this.deletedUsers())
+  allUsers(): Promise<number> {
+    return usersRepro().countUsers(true)
   }
 
   @FieldResolver()

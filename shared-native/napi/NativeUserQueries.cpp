@@ -79,16 +79,17 @@ namespace gradido {
 
         class CountUsersRead : public DatabaseRead {
         public:
-            CountUsersRead(Napi::Env env, NativeDatabase& database, const char* where)
-                : DatabaseRead(env, database, where)
+            CountUsersRead(Napi::Env env, NativeDatabase& database, const char* where, bool withDeleted)
+                : DatabaseRead(env, database, where), mWithDeleted(withDeleted)
             {
             }
 
         private:
-            void read(db::Connection& connection) override { mUsers = user::countUsers(connection); }
+            void read(db::Connection& connection) override { mUsers = user::countUsers(connection, mWithDeleted); }
 
             Napi::Value answer(Napi::Env env) override { return Napi::Number::New(env, mUsers); }
 
+            bool mWithDeleted;
             uint32_t mUsers = 0;
         };
 
@@ -182,7 +183,14 @@ namespace gradido {
 
     Napi::Value NativeUserQueries::CountUsers(const Napi::CallbackInfo& info)
     {
-        return (new CountUsersRead(info.Env(), *NativeDatabase::Unwrap(mDatabase.Value()), "NativeUserQueries.countUsers"))->start();
+        constexpr const char* where = "NativeUserQueries.countUsers";
+        Napi::Env env = info.Env();
+        if (!info[0].IsBoolean()) {
+            throwTypeError(env, where, "Expected withDeleted to be a boolean");
+            return env.Undefined();
+        }
+        return (new CountUsersRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, info[0].As<Napi::Boolean>().Value()))
+            ->start();
     }
 
 } // namespace gradido

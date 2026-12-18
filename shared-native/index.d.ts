@@ -934,8 +934,8 @@ export class NativeUserQueries {
    * Null for anybody else.
    */
   fullUserByGradidoId(gradidoId: Uint8Array): Promise<Record<string, unknown> | null>
-  /** how many accounts this community has: its own, not deleted */
-  countUsers(): Promise<number>
+  /** how many accounts this community has: its own, with `withDeleted` the deleted ones too */
+  countUsers(withDeleted: boolean): Promise<number>
 }
 
 /** The reads of database's NativeContributionRepository. */

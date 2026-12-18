@@ -1375,17 +1375,6 @@ export async function dbSelectReferralContactsByUserId(
 // is one of this community's own: a row the federation stores for a member of another community
 // (`foreign`) is nobody's account here.
 
-/** How many accounts this community has: its own, not deleted. */
-export async function dbCountUsers(): Promise<number> {
-  const [row] = await prepared((tx) =>
-    tx
-      .select({ accounts: count() })
-      .from(usersTable)
-      .where(and(eq(usersTable.foreign, false), isNull(usersTable.deletedAt))),
-  ).execute()
-  return row?.accounts ?? 0
-}
-
 /**
  * How many of this community's accounts were deleted, from each moment on -- one number per
  * moment, in the order given; `null` counts every deleted account. One statement for all of them.
