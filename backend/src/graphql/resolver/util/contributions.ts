@@ -53,10 +53,10 @@ const applyCommunityWindow = (queryBuilder: SelectQueryBuilder<DbContribution>):
 // never a person. The community list does not carry the submitter at all (see
 // loadAllContributions), so there is nothing here to search people by — neither by name
 // nor, as always, by e-mail address.
-const applyWalletFilter = (
+function applyWalletFilter(
   queryBuilder: SelectQueryBuilder<DbContribution>,
   filter: ContributionFilterArgs | null | undefined,
-): void => {
+): void {
   if (!filter) {
     return
   }
@@ -64,8 +64,8 @@ const applyWalletFilter = (
   if (query) {
     queryBuilder.andWhere('Contribution.memo LIKE :walletQuery', { walletQuery: `%${query}%` })
   }
-  if (filter.creationGroup) {
-    const groupPredicate = buildCreationGroupPredicate(filter.creationGroup)
+  const groupPredicate = buildCreationGroupPredicate(filter)
+  if (groupPredicate) {
     queryBuilder.andWhere(groupPredicate.sql, groupPredicate.params)
   }
 }
@@ -163,34 +163,22 @@ export const loadAllContributions = async (
 // ⚠️ This is for the wallet's filters alone. The submission field must go on offering EVERY
 // group — a group dropped from there could never be woken up again, because nobody could
 // file a contribution for it.
-const creationGroupsWithContributions = async (
-  tags: string[],
+async function creationGroupIdsWithContributions(
   narrow: (queryBuilder: SelectQueryBuilder<DbContribution>) => void,
-): Promise<string[]> => {
-  if (tags.length === 0) {
-    return []
-  }
+): Promise<Set<number>> {
   const queryBuilder = DbContribution.createQueryBuilder('Contribution')
-    .select('gt.tag', 'tag')
+    .select('cgt.creation_group_id', 'id')
     .distinct(true)
     .innerJoin('contribution_creation_groups', 'cgt', 'cgt.contribution_id = Contribution.id')
-    .innerJoin('creation_groups', 'gt', 'gt.id = cgt.creation_group_id')
   narrow(queryBuilder)
-  const rows: Array<{ tag: string }> = await queryBuilder.getRawMany()
-  const present = new Set(rows.map((row) => row.tag))
-  // Narrowed to the caller's list here rather than in SQL. Both callers hand in the WHOLE
-  // canonical list, so an "IN (every group there is)" could never exclude a row -- the inner
-  // join already reaches creation_groups and nothing else -- while the parameter it ships
-  // grows with every group ever created. This line also covers the one thing that predicate
-  // could not: a group added between the caller reading its list and this query running.
-  // Returned in the order the canonical list came in, so the dropdown keeps its sorting.
-  return tags.filter((tag) => present.has(tag))
+  const rows: Array<{ id: number }> = await queryBuilder.getRawMany()
+  return new Set(rows.map((row) => Number(row.id)))
 }
 
 // The groups the community list currently has something to show for, within its window.
-export const creationGroupsInCommunityWindow = async (tags: string[]): Promise<string[]> => {
+export async function creationGroupIdsInCommunityWindow(): Promise<Set<number>> {
   const windowStart = communityWindowStart()
-  return creationGroupsWithContributions(tags, (queryBuilder) => {
+  return creationGroupIdsWithContributions((queryBuilder) => {
     queryBuilder.andWhere(COMMUNITY_WINDOW_SQL, { communityWindowStart: windowStart })
   })
 }
@@ -198,11 +186,8 @@ export const creationGroupsInCommunityWindow = async (tags: string[]): Promise<s
 // The groups the submitter's own "my contributions" list has something to show for: scoped
 // to the user and NOT windowed, and it counts their deleted contributions too, because that
 // list shows them (loadUserContributions loads withDeleted).
-export const creationGroupsInUserContributions = async (
-  userId: number,
-  tags: string[],
-): Promise<string[]> => {
-  return creationGroupsWithContributions(tags, (queryBuilder) => {
+export async function creationGroupIdsInUserContributions(userId: number): Promise<Set<number>> {
+  return creationGroupIdsWithContributions((queryBuilder) => {
     queryBuilder.withDeleted().andWhere('Contribution.userId = :userId', { userId })
   })
 }

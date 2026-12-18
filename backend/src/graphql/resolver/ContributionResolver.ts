@@ -125,7 +125,7 @@ export class ContributionResolver {
   @Mutation(() => Boolean)
   async assignContributionCreationGroups(
     @Arg('contributionId', () => Int) contributionId: number,
-    @Arg('tags', () => [String]) tags: string[],
+    @Arg('creationGroupIds', () => [Int]) creationGroupIds: number[],
     @Ctx() context: Context,
   ): Promise<boolean> {
     await assertContributionInModeratorScope(contributionId, getUser(context).role)
@@ -142,9 +142,9 @@ export class ContributionResolver {
         contribution.contributionStatus,
       )
     }
-    // strict: a moderator moving a contribution onto a tag that does not exist would
+    // strict: a moderator moving a contribution onto a group that does not exist would
     // otherwise empty its group and still report success.
-    await setContributionCreationGroups(contribution.id, tags, { strict: true })
+    await setContributionCreationGroups(contribution.id, creationGroupIds, { strict: true })
     return true
   }
 

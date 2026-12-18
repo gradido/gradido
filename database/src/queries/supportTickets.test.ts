@@ -62,7 +62,9 @@ beforeAll(async () => {
   await createCommunity(false)
   bibi = await userFactoryDrizzle(bibiBloxberg)
   peter = await userFactoryDrizzle(peterLustig)
-  const [garden] = await db.insert(creationGroupsTable).values({ tag: 'garden', name: 'Garten' })
+  const [garden] = await db
+    .insert(creationGroupsTable)
+    .values({ tag: 'garden', tagKey: 'garden', name: 'Garten' })
   gardenId = garden.insertId
 })
 afterAll(async () => {
@@ -288,7 +290,9 @@ describe('supportTickets query test, the moderation side', () => {
     db.update(supportTicketsTable).set(set).where(eq(supportTicketsTable.id, id))
 
   beforeAll(async () => {
-    const [choir] = await db.insert(creationGroupsTable).values({ tag: 'choir', name: 'Chor' })
+    const [choir] = await db
+      .insert(creationGroupsTable)
+      .values({ tag: 'choir', tagKey: 'choir', name: 'Chor' })
     choirId = choir.insertId
   })
 
@@ -439,15 +443,16 @@ describe('supportTickets query test, the moderation side', () => {
       expect(await found({ words: ['StephenH'] })).toEqual([])
     })
 
-    it('narrows to some group, to none, and to the group of a tag', async () => {
+    it('narrows to some group, to none, and to one group', async () => {
       const inGarden = await file(bibi.id, 'in the garden', MORNING, gardenId)
       const inChoir = await file(bibi.id, 'in the choir', MORNING, choirId)
       const ungrouped = await file(bibi.id, 'no group', MORNING)
       expect(await found({ group: null })).toEqual([ungrouped, inChoir, inGarden])
       expect(await found({ group: 'GROUPED' })).toEqual([inChoir, inGarden])
       expect(await found({ group: 'UNGROUPED' })).toEqual([ungrouped])
-      expect(await found({ group: { tag: 'garden' } })).toEqual([inGarden])
-      expect(await found({ group: { tag: 'nobody-moderates-this' } })).toEqual([])
+      expect(await found({ group: { groupIds: [gardenId], untagged: false, off: false } })).toEqual(
+        [inGarden],
+      )
       // and together with words
       expect(await found({ group: 'GROUPED', words: ['choir'] })).toEqual([inChoir])
     })
@@ -486,8 +491,8 @@ describe('supportTickets query test, the moderation side', () => {
         { words: ['Bibi'] },
         { group: 'GROUPED' },
         { group: 'UNGROUPED' },
-        { group: { tag: 'garden' } },
-        { group: { tag: 'choir' } },
+        { group: { groupIds: [gardenId], untagged: false, off: false } },
+        { group: { groupIds: [choirId], untagged: false, off: false } },
         { group: { groupIds: [choirId], untagged: true, off: false } },
         { group: { groupIds: [gardenId, choirId], untagged: false } },
       ]

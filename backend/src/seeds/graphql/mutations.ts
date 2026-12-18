@@ -245,8 +245,8 @@ export const adminCreateContribution = gql`
 `
 
 export const assignContributionCreationGroups = gql`
-  mutation ($contributionId: Int!, $tags: [String!]!) {
-    assignContributionCreationGroups(contributionId: $contributionId, tags: $tags)
+  mutation ($contributionId: Int!, $creationGroupIds: [Int!]!) {
+    assignContributionCreationGroups(contributionId: $contributionId, creationGroupIds: $creationGroupIds)
   }
 `
 
@@ -377,13 +377,13 @@ export const createContribution = gql`
     $amount: GradidoUnit!
     $memo: String!
     $contributionDate: String!
-    $creationGroups: [String!]
+    $creationGroupIds: [Int!]
   ) {
     createContribution(
       amount: $amount
       memo: $memo
       contributionDate: $contributionDate
-      creationGroups: $creationGroups
+      creationGroupIds: $creationGroupIds
     ) {
       id
       amount

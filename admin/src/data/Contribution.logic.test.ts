@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { setLocale } from '@/i18n'
 import {
+  creationGroupFilterArguments,
   creationGroupFilterOptions,
   detailsState,
   groupFilterOptions,
@@ -164,8 +165,8 @@ describe('offersBulkResubmission', () => {
 
 describe('groupFilterOptions', () => {
   const groups = [
-    { tag: 'garten', name: 'Garten' },
-    { tag: 'kueche', name: null },
+    { id: 1, tag: 'garten', name: 'Garten' },
+    { id: 2, tag: 'kueche', name: null },
   ]
 
   it('offers whoever sees every group everything, and each group', () => {
@@ -174,8 +175,8 @@ describe('groupFilterOptions', () => {
       '',
       '*grouped',
       '*untagged',
-      'garten',
-      'kueche',
+      '1',
+      '2',
     ])
   })
 
@@ -183,11 +184,11 @@ describe('groupFilterOptions', () => {
     const scoped = { seesAllCreationGroups: false, visibleCreationGroups: ['kueche'] }
     expect(groupFilterOptions({ ...scoped, seesUntagged: false }, groups)).toEqual([
       { value: '*grouped', text: '(alle Gruppen)' },
-      { value: 'kueche', text: '#kueche' },
+      { value: '2', text: '#kueche' },
     ])
     expect(
       groupFilterOptions({ ...scoped, seesUntagged: true }, groups).map((option) => option.value),
-    ).toEqual(['*grouped', '*untagged', 'kueche'])
+    ).toEqual(['*grouped', '*untagged', '2'])
   })
 
   it('offers a moderator scoped to no group the ungrouped alone', () => {
@@ -217,8 +218,8 @@ describe('creationGroupFilterOptions', () => {
       { value: '', text: '(mit und ohne Gruppe)' },
       { value: '*grouped', text: '(alle Gruppen)' },
       { value: '*untagged', text: '(ohne Gruppe)' },
-      { value: 'kueche', text: '#kueche' },
-      { value: 'potsdam', text: 'Potsdam' },
+      { value: '2', text: '#kueche' },
+      { value: '3', text: 'Potsdam' },
     ])
   })
 
@@ -228,9 +229,9 @@ describe('creationGroupFilterOptions', () => {
       { value: '*handled', text: '(mit und ohne Gruppe)' },
       { value: '*grouped', text: '(alle Gruppen)' },
       { value: '*untagged', text: '(ohne Gruppe)' },
-      { value: 'garten', text: 'Garten' },
-      { value: 'kueche', text: '#kueche' },
-      { value: 'potsdam', text: 'Potsdam' },
+      { value: '1', text: 'Garten' },
+      { value: '2', text: '#kueche' },
+      { value: '3', text: 'Potsdam' },
     ])
   })
 
@@ -241,9 +242,9 @@ describe('creationGroupFilterOptions', () => {
       { value: '', text: '(mit und ohne Gruppe)' },
       { value: '*grouped', text: '(alle Gruppen)' },
       { value: '*untagged', text: '(ohne Gruppe)' },
-      { value: 'garten', text: 'Garten' },
-      { value: 'kueche', text: '#kueche' },
-      { value: 'potsdam', text: 'Potsdam' },
+      { value: '1', text: 'Garten' },
+      { value: '2', text: '#kueche' },
+      { value: '3', text: 'Potsdam' },
     ])
   })
 
@@ -252,13 +253,8 @@ describe('creationGroupFilterOptions', () => {
   // begins on everything they see, "", what the start page counts for them (01.12.2026, the
   // support's since SUA-026).
   it.each([
-    [
-      'groups and the contributions of none',
-      ['kueche'],
-      true,
-      ['', '*grouped', '*untagged', 'kueche'],
-    ],
-    ['groups alone', ['kueche'], false, ['*grouped', 'kueche']],
+    ['groups and the contributions of none', ['kueche'], true, ['', '*grouped', '*untagged', '2']],
+    ['groups alone', ['kueche'], false, ['*grouped', '2']],
     ['the contributions of no group alone', [], true, ['*untagged']],
     ['nothing', [], false, ['*untagged']],
   ])(
@@ -283,5 +279,13 @@ describe('creationGroupFilterOptions', () => {
       null,
     )
     expect(first).toEqual({ value: '', text: '(mit und ohne Gruppe)' })
+  })
+})
+
+describe('creationGroupFilterArguments', () => {
+  it('sends a token as it is, and a single group by its id', () => {
+    expect(creationGroupFilterArguments('')).toEqual({ creationGroup: '' })
+    expect(creationGroupFilterArguments('*handled')).toEqual({ creationGroup: '*handled' })
+    expect(creationGroupFilterArguments('2')).toEqual({ creationGroup: '', creationGroupId: 2 })
   })
 })

@@ -1,7 +1,7 @@
 import { Paginated } from '@arg/Paginated'
 import { SearchContributionsFilterArgs } from '@arg/SearchContributionsFilterArgs'
 import { AppDatabase, Contribution as DbContribution } from 'database'
-import { searchWords } from 'shared'
+import { creationGroupTagKey, searchWords } from 'shared'
 import { Brackets, In, IsNull, LessThanOrEqual, Like, MoreThan, SelectQueryBuilder } from 'typeorm'
 
 import type { HandledCreationGroups } from '@/data/HandledCreationGroups.schema'
@@ -39,10 +39,14 @@ function joinRelationsRecursive(
 // Both this and UNTAGGED_SQL are served by idx_ccg_contribution_id, so they stay cheap on a
 // large table. That is the point of reading links only: the previous version compared the
 // memo against every group with a leading-wildcard LIKE, which no index can help with.
-const tagMatchSql = (key: string): string =>
-  `EXISTS (SELECT 1 FROM contribution_creation_groups cgt ` +
-  `INNER JOIN creation_groups gt ON gt.id = cgt.creation_group_id ` +
-  `WHERE cgt.contribution_id = Contribution.id AND gt.tag = :${key})`
+// The parameter is the tag's creationGroupTagKey.
+function tagMatchSql(key: string): string {
+  return (
+    `EXISTS (SELECT 1 FROM contribution_creation_groups cgt ` +
+    `INNER JOIN creation_groups gt ON gt.id = cgt.creation_group_id ` +
+    `WHERE cgt.contribution_id = Contribution.id AND gt.tag_key = :${key})`
+  )
+}
 
 // The one token that stands for "belongs to no group". Used by the moderator scope and by
 // the group filter, so both mean exactly the same set of contributions.
@@ -85,9 +89,9 @@ export const parseModeratorScope = (raw: string | null | undefined): string[] | 
 // Build the SQL predicate for a moderator scope, or null when the scope imposes no
 // restriction ('*all', or nothing selectable at all). Shared by the contribution list and
 // the per-contribution action guard, so the two can never drift apart.
-export const buildModeratorScopePredicate = (
+export function buildModeratorScopePredicate(
   moderatorScope: string[],
-): { sql: string; params: Record<string, string> } | null => {
+): { sql: string; params: Record<string, string> } | null {
   if (moderatorScope.includes('*all')) {
     return null
   }
@@ -101,7 +105,7 @@ export const buildModeratorScopePredicate = (
   realTags.forEach((tag, index) => {
     const key = `scopeTag${index}`
     parts.push(tagMatchSql(key))
-    params[key] = tag
+    params[key] = creationGroupTagKey(tag)
   })
   if (includeUntagged) {
     parts.push(UNTAGGED_SQL)
@@ -109,20 +113,34 @@ export const buildModeratorScopePredicate = (
   return { sql: `(${parts.join(' OR ')})`, params }
 }
 
-// A single group filter, as picked from the dropdown in the admin or in the wallet. Two
-// reserved tokens stand beside the real groups: '*untagged' selects the contributions no
-// group moderator is looking after, '*grouped' their complement. A real slug can never
-// collide with either: '*' is rejected when a group is created or renamed.
-export const buildCreationGroupPredicate = (
-  tag: string,
-): { sql: string; params: Record<string, string> } => {
-  if (tag === UNTAGGED_FILTER) {
+// A single group filter, as picked from the dropdown in the admin or in the wallet: one group by
+// its id, or one of two reserved tokens -- '*untagged' selects the contributions no group
+// moderator is looking after, '*grouped' their complement. Null where nothing is filtered.
+export function buildCreationGroupPredicate({
+  creationGroup,
+  creationGroupId,
+}: {
+  creationGroup?: string | null
+  creationGroupId?: number | null
+}): { sql: string; params: Record<string, number> } | null {
+  if (creationGroupId) {
+    return {
+      sql:
+        `EXISTS (SELECT 1 FROM contribution_creation_groups cgf ` +
+        `WHERE cgf.contribution_id = Contribution.id AND cgf.creation_group_id = :creationGroupFilterId)`,
+      params: { creationGroupFilterId: creationGroupId },
+    }
+  }
+  if (creationGroup === UNTAGGED_FILTER) {
     return { sql: UNTAGGED_SQL, params: {} }
   }
-  if (tag === GROUPED_FILTER) {
+  if (creationGroup === GROUPED_FILTER) {
     return { sql: `(NOT ${UNTAGGED_SQL})`, params: {} }
   }
-  return { sql: tagMatchSql('creationGroupFilter'), params: { creationGroupFilter: tag } }
+  if (creationGroup) {
+    throw new LogError('Unknown creation group filter', creationGroup)
+  }
+  return null
 }
 
 // The ticked groups, by their numbers, OR the contributions in no group where "no group" is
@@ -152,7 +170,7 @@ export const buildHandledPredicate = (
   }
 }
 
-export const findContributions = async (
+export async function findContributions(
   { pageSize, currentPage, order }: Paginated,
   filter: SearchContributionsFilterArgs,
   withDeleted = false,
@@ -161,7 +179,7 @@ export const findContributions = async (
   moderatorScope: string[] | null = null,
   // what HANDLED_FILTER stands for in this request, null for no restriction
   handled: HandledCreationGroups | null = null,
-): Promise<[DbContribution[], number]> => {
+): Promise<[DbContribution[], number]> {
   const connection = AppDatabase.getInstance()
   if (!connection.isConnected()) {
     throw new LogError('Cannot connect to db')
@@ -211,16 +229,17 @@ export const findContributions = async (
   // Creation-group filter from the admin UI (a single selected group). Separate from the
   // free-text `query` above, so both can be applied at the same time.
   //
-  // ⛔ "Meine Gruppen" before the general branch: that one would take '*handled' for a tag, find
-  // no group of that name, and "nothing ticked" would show nothing instead of everything.
+  // ⛔ "Meine Gruppen" before the general branch, which refuses a token it does not know.
   if (filter.creationGroup === HANDLED_FILTER) {
     if (handled) {
       const handledPredicate = buildHandledPredicate(handled)
       queryBuilder.andWhere(handledPredicate.sql, handledPredicate.params)
     }
-  } else if (filter.creationGroup) {
-    const groupPredicate = buildCreationGroupPredicate(filter.creationGroup)
-    queryBuilder.andWhere(groupPredicate.sql, groupPredicate.params)
+  } else {
+    const groupPredicate = buildCreationGroupPredicate(filter)
+    if (groupPredicate) {
+      queryBuilder.andWhere(groupPredicate.sql, groupPredicate.params)
+    }
   }
   // Hard moderator visibility scope: a group moderator only sees the contributions of the
   // tags they are authorised for. null / '*all' = no restriction (existing moderators keep

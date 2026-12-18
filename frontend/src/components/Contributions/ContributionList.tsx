@@ -20,7 +20,8 @@ import {
   myContributionCreationGroups as creationGroupsQuery,
   listContributions,
 } from '@/graphql/contributions.graphql'
-import { creationGroupLabel } from '@/utils/creationGroupLabel'
+import { creationGroupFilter } from '@/utils/creationGroupFilter'
+import { creationGroupLabel, sortedByCreationGroupLabel } from '@/utils/creationGroupLabel'
 
 /** The member's own contributions, a page at a time, with search and group filter. */
 export const ContributionList = defineComponent({
@@ -31,7 +32,7 @@ export const ContributionList = defineComponent({
     const router = useRouter()
 
     // composables
-    const { t } = useI18n()
+    const { t, locale } = useI18n()
     const { client: apolloClient } = useApolloClient()
 
     // constants
@@ -47,7 +48,7 @@ export const ContributionList = defineComponent({
     // one could end up on an empty page of a smaller result.
     const searchInput = ref('')
     const searchText = ref('')
-    const selectedGroup = ref<string | null>(null)
+    const selectedGroup = ref<string | number | null>(null)
     let searchTimer: ReturnType<typeof setTimeout> | undefined
 
     // The paginator reads the page from the route, not from this ref, so returning to the
@@ -77,16 +78,17 @@ export const ContributionList = defineComponent({
     const groupOptions = computed(() => [
       // Same three answers as the community tab: everything, everything that belongs to some
       // group, everything that belongs to none. The last two are reserved tokens the backend
-      // matches; a real slug can never be '*…', so they cannot collide.
+      // matches; a group goes by its id.
       { value: null, text: t('contribution.filter.all') },
       { value: '*grouped', text: t('contribution.filter.grouped') },
       { value: '*untagged', text: t('contribution.filter.noGroup') },
-      ...(creationGroupsResult.value?.myContributionCreationGroups ?? []).map(
-        (group: CreationGroup) => ({
-          value: group.tag,
-          text: creationGroupLabel(group),
-        }),
-      ),
+      ...sortedByCreationGroupLabel<CreationGroup & { id: number }>(
+        creationGroupsResult.value?.myContributionCreationGroups ?? [],
+        locale.value,
+      ).map((group) => ({
+        value: group.id,
+        text: creationGroupLabel(group),
+      })),
     ])
 
     // queries
@@ -100,7 +102,7 @@ export const ContributionList = defineComponent({
         },
         filter: {
           query: searchText.value || null,
-          creationGroup: selectedGroup.value,
+          ...creationGroupFilter(selectedGroup.value),
         },
       }),
       {
@@ -187,7 +189,7 @@ export const ContributionList = defineComponent({
             class='contribution-filter-group'
             options={groupOptions.value}
             aria-label={t('contribution.filter.byGroup')}
-            onUpdate:modelValue={(value: string | null) => {
+            onUpdate:modelValue={(value: string | number | null) => {
               selectedGroup.value = value
             }}
           />

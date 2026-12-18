@@ -1,4 +1,10 @@
-import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
+import {
+  ApolloServerTestClient,
+  cleanDB,
+  creationGroupIdsOf,
+  resetToken,
+  testEnvironment,
+} from '@test/helpers'
 import { suggestCreationGroupForUser } from 'core'
 import {
   AppDatabase,
@@ -40,14 +46,14 @@ let mutate: ApolloServerTestClient['mutate']
 let db: AppDatabase
 let testEnv: Awaited<ReturnType<typeof testEnvironment>>
 
-const submit = async (memo: string, creationGroups?: string[]): Promise<void> => {
+async function submit(memo: string, creationGroups?: string[]): Promise<void> {
   await mutate({
     mutation: createContribution,
     variables: {
       amount: '100',
       memo,
       contributionDate: new Date().toString(),
-      ...(creationGroups ? { creationGroups } : {}),
+      ...(creationGroups ? { creationGroupIds: await creationGroupIdsOf(creationGroups) } : {}),
     },
   })
 }
@@ -73,9 +79,9 @@ beforeAll(async () => {
   await drizzleDb()
     .insert(creationGroupsTable)
     .values([
-      { id: 1, tag: 'feuerwehr', name: 'Feuerwehr' },
-      { id: 2, tag: 'hexen', name: 'Hexen' },
-      { id: 3, tag: 'chor', name: 'Chor' },
+      { id: 1, tag: 'feuerwehr', tagKey: 'feuerwehr', name: 'Feuerwehr' },
+      { id: 2, tag: 'hexen', tagKey: 'hexen', name: 'Hexen' },
+      { id: 3, tag: 'chor', tagKey: 'chor', name: 'Chor' },
     ])
 })
 
@@ -116,7 +122,7 @@ describe('the member has said something themselves', () => {
     // The main tag is what makes this test bite. Without it, "stopped at the deliberate no
     // group" and "walked off the end and fell through" would both come out null, and the
     // assertion would pass either way.
-    await saveUserCreationGroups(member.id, ['chor'])
+    await saveUserCreationGroups(member.id, [3])
     await submit('suggestion: pre-field stock, says nothing')
     await asPreFieldStock('suggestion: pre-field stock, says nothing')
     expect(await suggestCreationGroupForUser(member.id)).toBeNull()
@@ -151,7 +157,7 @@ describe('the member said something once, long ago', () => {
   it('lets that old choice outrank a main tag a moderator entered', async () => {
     // Bernd's decision of 22.07.2026: the member's own choice wins. The entry only
     // reaches someone who has never said anything.
-    await saveUserCreationGroups(member.id, ['feuerwehr'])
+    await saveUserCreationGroups(member.id, [1])
     expect(await suggestCreationGroupForUser(member.id)).toBe(2)
   })
 })
@@ -170,7 +176,7 @@ describe('the member has never said anything', () => {
   it('falls back to the main tag a moderator entered', async () => {
     // The seeding case: the fire brigade signs ten people up, and their first
     // contribution lands in the right place.
-    await saveUserCreationGroups(member.id, ['feuerwehr', 'chor'])
+    await saveUserCreationGroups(member.id, [1, 3])
     expect(await suggestCreationGroupForUser(member.id)).toBe(1)
   })
 })
@@ -203,7 +209,7 @@ describe('a long-standing member whose whole history is silent', () => {
     // The second half of the same case, and the one that makes the first bite: silence
     // must not COUNT as a statement. If the newest silent contribution were treated as one,
     // this would come out null too.
-    await saveUserCreationGroups(member.id, ['chor'])
+    await saveUserCreationGroups(member.id, [3])
     expect(await suggestCreationGroupForUser(member.id)).toBe(3)
   })
 })

@@ -6,7 +6,7 @@ import type { Sign } from '@/components/ui/Legend'
 import { VariantIcon } from '@/components/ui/VariantIcon'
 import { formatGddForView } from '@/components/ui/viewHelper'
 import { CONTRIBUTION_SIGNS, hoursOf } from '@/data/Contribution.logic'
-import { d, t } from '@/i18n'
+import { d, locale, t } from '@/i18n'
 import type { CommunityContribution, ContributionStatus } from '@/schema'
 import arrowDownCircle from '~icons/bi/arrow-down-circle'
 import arrowUpCircle from '~icons/bi/arrow-up-circle'
@@ -113,7 +113,7 @@ export class ContributionRow implements m.ClassComponent<ContributionRowAttrs> {
               t('contribution.number', { number: contribution.id }),
             ),
             m('.small', d(contribution.contributionDate, 'short')),
-            groupLine(creationGroupLabels(contribution.creationGroups)),
+            groupLine(creationGroupLabels(contribution.creationGroups, locale)),
             m('.mb-3.text-break.word-break', contribution.memo),
             (contribution.updatedBy ?? 0) > 0 && m('.mt-2.mb-2.small', t('moderatorChangedMemo')),
             questioned &&

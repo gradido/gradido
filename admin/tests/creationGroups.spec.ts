@@ -41,9 +41,10 @@ test('lists the groups, and where their old hashtags stand', async ({ page }) =>
   await open(page)
 
   await expect(page.locator('.h2')).toHaveText(words.title)
-  await expect(row(page, 0)).toContainText(`Group 1#tag1${words.adoption.stateUnchecked}`)
+  // by label, not as the server sends them: "#tag2" before "Group 1"
   // a group without a name shows a dash for it
-  await expect(row(page, 1)).toContainText('—#tag2geprüft am 1.10.2026 — 3 übernommen')
+  await expect(row(page, 0)).toContainText('—#tag2geprüft am 1.10.2026 — 3 übernommen')
+  await expect(row(page, 1)).toContainText(`Group 1#tag1${words.adoption.stateUnchecked}`)
   await expect(row(page, 2)).toContainText('geprüft am 2.10.2026 — nichts gefunden')
 })
 
@@ -117,32 +118,32 @@ test.describe('a group renamed', () => {
     graphql.answer({ editCreationGroup: group(1, { name: 'Fire' }) })
     await open(page)
 
-    await row(page, 0).getByRole('button', { name: words.edit }).click()
+    await row(page, 1).getByRole('button', { name: words.edit }).click()
     const [name, tag] = [
-      row(page, 0).getByPlaceholder(words.name),
-      row(page, 0).getByPlaceholder(words.tag),
+      row(page, 1).getByPlaceholder(words.name),
+      row(page, 1).getByPlaceholder(words.tag),
     ]
     await expect(name).toHaveValue('Group 1')
     await expect(tag).toHaveValue('tag1')
     await name.fill(' ')
     await tag.fill(' fire ')
-    await row(page, 0).getByRole('button', { name: words.save }).click()
+    await row(page, 1).getByRole('button', { name: words.save }).click()
 
     await expect(page.getByRole('alert')).toContainText(words.updated)
     expect(asked(graphql, 'editCreationGroup')).toEqual([{ id: 1, tag: 'fire', name: null }])
-    await expect(row(page, 0).getByRole('button', { name: words.edit })).toBeVisible()
+    await expect(row(page, 1).getByRole('button', { name: words.edit })).toBeVisible()
     expect(graphql.sentFor('creationGroups')).toHaveLength(2)
   })
 
   test('is one at a time, and goes back unchanged on cancel', async ({ page, graphql }) => {
     await open(page)
 
-    await row(page, 0).getByRole('button', { name: words.edit }).click()
     await row(page, 1).getByRole('button', { name: words.edit }).click()
+    await row(page, 0).getByRole('button', { name: words.edit }).click()
     await expect(page.getByPlaceholder(words.tag)).toHaveCount(1)
-    await expect(row(page, 1).getByPlaceholder(words.tag)).toHaveValue('tag2')
+    await expect(row(page, 0).getByPlaceholder(words.tag)).toHaveValue('tag2')
 
-    await row(page, 1).getByRole('button', { name: words.cancel }).click()
+    await row(page, 0).getByRole('button', { name: words.cancel }).click()
     await expect(page.getByPlaceholder(words.tag)).toHaveCount(0)
     expect(graphql.sentFor('editCreationGroup')).toEqual([])
   })
@@ -151,11 +152,11 @@ test.describe('a group renamed', () => {
     graphql.answer({ editCreationGroup: new Failure('TAG_TAKEN') })
     await open(page)
 
-    await row(page, 0).getByRole('button', { name: words.edit }).click()
-    await row(page, 0).getByRole('button', { name: words.save }).click()
+    await row(page, 1).getByRole('button', { name: words.edit }).click()
+    await row(page, 1).getByRole('button', { name: words.save }).click()
 
     await expect(page.getByRole('alert')).toContainText('TAG_TAKEN')
-    await expect(row(page, 0).getByPlaceholder(words.tag)).toHaveValue('tag1')
+    await expect(row(page, 1).getByPlaceholder(words.tag)).toHaveValue('tag1')
   })
 })
 
@@ -175,7 +176,7 @@ test.describe('the old hashtags of a group', () => {
     })
     await open(page)
 
-    await check(page, 0)
+    await check(page, 1)
     await expect(dialog(page).locator('.modal-title')).toHaveText(
       'Alte Hashtags in Group 1 übernehmen',
     )
@@ -201,7 +202,7 @@ test.describe('the old hashtags of a group', () => {
     await open(page)
 
     // a group without a name is called by its tag
-    await check(page, 1)
+    await check(page, 0)
     await expect(dialog(page).locator('.modal-title')).toHaveText(
       'Alte Hashtags in #tag2 übernehmen',
     )
@@ -218,7 +219,7 @@ test.describe('the old hashtags of a group', () => {
     graphql.answer({ legacyHashtagCounts: { exact: 0, loose: 2 } })
     await open(page)
 
-    await check(page, 0)
+    await check(page, 1)
 
     await expect(dialog(page)).toContainText('0 ältere Beiträge schreiben #tag1 im Text.')
     await expect(dialog(page).getByRole('checkbox')).toBeChecked()
@@ -260,7 +261,7 @@ test.describe('the old hashtags of a group', () => {
     })
     await open(page)
 
-    await check(page, 0)
+    await check(page, 1)
     await dialog(page).locator('.modal-footer .btn-secondary').click()
     await expect(dialog(page)).toBeHidden()
     await check(page, 2)

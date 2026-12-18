@@ -122,7 +122,7 @@ test.describe('the role', () => {
     await expect(page.getByRole('alert')).toContainText(de.userRole.savedCreationGroups)
     await expect(mainTag.locator('.dropdown-toggle')).toHaveText('#bakery')
     expect(graphql.sentFor('setUserCreationGroups').map((sent) => sent.variables)).toEqual([
-      { userId: 1, tags: ['bakery'] },
+      { userId: 1, creationGroupIds: [2] },
     ])
   })
 
