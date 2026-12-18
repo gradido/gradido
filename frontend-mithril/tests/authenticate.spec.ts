@@ -47,6 +47,8 @@ test('signs in the member of a token the admin interface left, on a page for mem
   graphql.renewToken(BIBI_TOKEN)
   await page.addInitScript(handedOver, BIBI_TOKEN)
   await landAt(page, graphql, /\/transactions$/, () => page.goto('transactions'))
+  // the address is the page's from the start: the member named is what says the sign-in is done
+  await expect(page.getByTestId('navbar-item-username').first()).toContainText('Bibi Bloxberg')
   expect(graphql.sentFor('verifyLogin')).toHaveLength(1)
   // the token is kept: the admin interface stays signed in
   expect(await page.evaluate(() => localStorage.getItem('auth-token'))).not.toBeNull()
@@ -92,6 +94,7 @@ test('opens the page the address names, where the session has run out and the pa
   graphql.answer({ verifyLogin: new Failure('401 Unauthorized') })
   await page.addInitScript(handedOver, BIBI_TOKEN)
   // what the page itself asks is not this spec's
+  graphql.letGo(['queryTransactionLink'])
   await landAt(page, graphql, /\/redeem\/abc123$/, () =>
     page.goto(`authenticate?redirect=${encodeURIComponent('/redeem/abc123')}`),
   )

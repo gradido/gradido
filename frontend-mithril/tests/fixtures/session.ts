@@ -33,15 +33,8 @@ export async function signIn(
   await page.locator('form button[type="submit"]').click()
 }
 
-/**
- * Does `how` and waits for the page for members it leads to: waited for after `how`, so that
- * the address shown before it does not count. The old wallet's shell asks at once (the
- * balance, the chat's beat, …) and is told that nothing of it is mocked. None of that is what a
- * spec of the sign-in is about, so what was asked from the landing on is let go; what was
- * asked on the way there is kept for the fixture to report.
- */
-// what a wallet asks at once on landing, which a slow runner may send before the address is seen:
-// the Mithril wallet's frame (BalanceCards), the old wallet's shell and overview
+// what a wallet asks at once on landing: the Mithril wallet's frame (BalanceCards), the old
+// wallet's shell and overview
 const LANDING_ASKS = [
   'balance',
   'gdtBalance',
@@ -56,24 +49,23 @@ const LANDING_ASKS = [
   'moderationWaiting',
 ]
 
+/**
+ * Does `how` and waits for the page for members it leads to: waited for after `how`, so that
+ * the address shown before it does not count. The old wallet's shell asks at once (the
+ * balance, the chat's beat, …) and is told that nothing of it is mocked. None of that is what a
+ * spec of the sign-in is about, so it is let go whenever it is asked, before the address is seen
+ * or long after it; every other question is reported. Nothing here waits for the network to be
+ * quiet: a busy runner may draw the page later than any such wait.
+ */
 export async function landAt(
   page: Page,
   graphql: Graphql,
   address: RegExp,
   how: () => Promise<unknown>,
 ) {
+  graphql.letGo(LANDING_ASKS)
   await how()
   await page.waitForURL(address)
-  const { length: unanswered } = graphql.unanswered
-  const { length: objections } = graphql.objections
-  await page.waitForLoadState('networkidle')
-  // What a wallet asks on landing may come before the address is seen here: it is let go wherever
-  // it stands, the rest of the way there kept.
-  const onTheWay = graphql.unanswered
-    .slice(0, unanswered)
-    .filter((name) => !LANDING_ASKS.includes(name))
-  graphql.unanswered.splice(0, graphql.unanswered.length, ...onTheWay)
-  graphql.objections.length = objections
 }
 
 /** Signs in and waits for the page the sign-in leads to. */

@@ -264,6 +264,8 @@ const mockGraphql = async (page: Page) => {
   const answers: Record<string, Answer> = {}
   const sent: SentRequest[] = []
   const unanswered: string[] = []
+  // root fields a spec let go: answered with an error, but not reported
+  const letGo = new Set<string>()
   const objections: string[] = []
   // what the server sends with every answer to a member signed in: the token, renewed
   let token: string | undefined
@@ -285,7 +287,9 @@ const mockGraphql = async (page: Page) => {
     for (const field of fields) {
       sent.push({ field, variables })
       if (!(field in answers)) {
-        unanswered.push(field)
+        if (!letGo.has(field)) {
+          unanswered.push(field)
+        }
         errors.push({ message: `not mocked: ${field}`, path: [field] })
         continue
       }
@@ -330,7 +334,9 @@ const mockGraphql = async (page: Page) => {
       const values: Record<string, unknown> = {}
       for (const { field, answeredBy = field, variables = {} } of fields) {
         if (!(answeredBy in answers)) {
-          unanswered.push(field)
+          if (!letGo.has(field)) {
+            unanswered.push(field)
+          }
           return route.fulfill({ status: 500, body: `not mocked: ${answeredBy}` })
         }
         const answer = answers[answeredBy]
@@ -356,6 +362,12 @@ const mockGraphql = async (page: Page) => {
      */
     renewToken: (renewed: string) => {
       token = renewed
+    },
+    /** From here on these root fields are not reported where they have no answer. */
+    letGo: (fields: string[]) => {
+      for (const field of fields) {
+        letGo.add(field)
+      }
     },
     /** The requests sent so far. */
     sent: () => [...sent],
