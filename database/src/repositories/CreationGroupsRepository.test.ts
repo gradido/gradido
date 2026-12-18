@@ -54,9 +54,9 @@ beforeAll(async () => {
   await drizzleDb()
     .insert(creationGroupsTable)
     .values([
-      { id: HEXEN, tag: 'hexen', name: 'Hexen' },
-      { id: FEUERWEHR, tag: 'feuerwehr', name: 'Feuerwehr' },
-      { id: CHOR, tag: 'chor', name: 'Chor' },
+      { id: HEXEN, tag: 'hexen', tagKey: 'hexen', name: 'Hexen' },
+      { id: FEUERWEHR, tag: 'feuerwehr', tagKey: 'feuerwehr', name: 'Feuerwehr' },
+      { id: CHOR, tag: 'chor', tagKey: 'chor', name: 'Chor' },
     ])
   // 1: the older choice was filed last, then a contribution that says nothing
   await contribute(1, day(2), [CHOR])
@@ -67,8 +67,8 @@ beforeAll(async () => {
   await contribute(2, day(2), [], { creationGroupsSetAt: day(2) })
   // 3: says nothing at all
   await contribute(3, day(1), [])
-  // 4: several groups
-  await contribute(4, day(1), [HEXEN, FEUERWEHR], { creationGroupsSetAt: day(1) })
+  // 4: several groups, linked against the order of their ids and of their tags
+  await contribute(4, day(1), [FEUERWEHR, CHOR, HEXEN], { creationGroupsSetAt: day(1) })
   // 5: the newest one is deleted
   await contribute(5, day(1), [CHOR])
   await contribute(5, day(2), [HEXEN], { deletedAt: day(3) })
@@ -107,7 +107,7 @@ describe.each([
     ['null where the newest statement is "no group"', 2, null],
     ['undefined where no contribution made a statement', 3, undefined],
     ['undefined for a member without contributions', 4711, undefined],
-    ['the first by tag of several groups', 4, FEUERWEHR],
+    ['the first linked of several groups', 4, FEUERWEHR],
     ['the group of a deleted contribution', 5, HEXEN],
     ['the one filed last of two from the same second', 6, HEXEN],
   ])('answers %s', async (_, userId, expected) => {

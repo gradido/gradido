@@ -1,11 +1,6 @@
 import { and, asc, desc, eq, isNotNull, or, sql } from 'drizzle-orm'
 import { NativeCreationGroupsQueries } from 'shared-native'
-import {
-  contributionCreationGroupsTable,
-  contributionsTable,
-  creationGroupsTable,
-  prepared,
-} from '..'
+import { contributionCreationGroupsTable, contributionsTable, prepared } from '..'
 
 /**
  * What the services read about creation groups, at `AppDatabase.getInstance().creationGroups`.
@@ -16,25 +11,20 @@ export class CreationGroupsRepository {
    * The group of the member's newest contribution that made a statement about its group: linked to
    * one, or stamped creation_groups_set_at for "no group". Undefined where none did, null where
    * the newest statement is "no group". Deleted contributions count. One row, found over
-   * idx_contributions_user_created; a contribution in several groups answers the first by tag.
+   * idx_contributions_user_created; a contribution in several groups answers the one linked first.
    */
   async getNewestCreationGroupIdForUser(userId: number): Promise<number | null | undefined> {
     const [row] = await prepared((tx) => {
       const userId = sql.placeholder('userId')
-      // sorted by tag in here, for the one row found: in the outer ORDER BY the tag would make the
-      // server read and sort all of the member's contributions
-      const firstGroupByTag = tx
-        .select({ id: creationGroupsTable.id })
+      // the member links their choice when filing, a moderator or the adoption of hashtags later
+      const firstLinkedGroup = tx
+        .select({ id: contributionCreationGroupsTable.creationGroupId })
         .from(contributionCreationGroupsTable)
-        .innerJoin(
-          creationGroupsTable,
-          eq(creationGroupsTable.id, contributionCreationGroupsTable.creationGroupId),
-        )
         .where(eq(contributionCreationGroupsTable.contributionId, contributionsTable.id))
-        .orderBy(asc(creationGroupsTable.tag))
+        .orderBy(asc(contributionCreationGroupsTable.id))
         .limit(1)
       return tx
-        .select({ id: sql<number | null>`${firstGroupByTag}` })
+        .select({ id: sql<number | null>`${firstLinkedGroup}` })
         .from(contributionsTable)
         .leftJoin(
           contributionCreationGroupsTable,
