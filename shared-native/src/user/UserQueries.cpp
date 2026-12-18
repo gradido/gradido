@@ -14,6 +14,8 @@ namespace gradido::user {
             "SELECT u.id, r.role, r.support_duty, u.creation_allowed FROM users u"
             " LEFT JOIN user_roles r ON r.user_id = u.id"
             " WHERE u.gradido_id = ? AND u.`foreign` = 0 AND u.deleted_at IS NULL LIMIT 1");
+        // dbCountUsers
+        const db::Statement COUNT_USERS("SELECT COUNT(*) FROM users WHERE `foreign` = 0 AND deleted_at IS NULL");
         // dbSelectLastBalanceAndOpenLinkHolds: one statement, so booking and links see the same
         // committed state; the booking (kind 0) first. Every ? after the first user id is the time.
         const db::Statement LAST_BALANCE_AND_OPEN_LINK_HOLDS(
@@ -128,6 +130,18 @@ namespace gradido::user {
         member.creationAllowed = creationAllowed != 0;
         connection.finish();
         return member;
+    }
+
+    uint32_t countUsers(db::Connection& connection)
+    {
+        connection.execute(COUNT_USERS, nullptr);
+        db::Row row;
+        int64_t users = 0;
+        if (!connection.next(row) || !db::integerOf(row[0], users) || users < 0 || users > UINT32_MAX) {
+            throw Error("users: unexpected count");
+        }
+        connection.finish();
+        return static_cast<uint32_t>(users);
     }
 
     void fullUserByGradidoId(db::Connection& connection, const Uuid& gradidoId, FullUser& out)

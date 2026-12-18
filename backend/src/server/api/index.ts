@@ -1,3 +1,4 @@
+import { usersRepro } from 'database'
 import { apiRoutes as apiRoutesConstruct } from 'shared'
 import { getOpenCreations } from '@/graphql/resolver/util/creations'
 import { authGuard } from './authGuard'
@@ -23,6 +24,7 @@ export const apiRoutes = apiRoutesConstruct({
   contributionForm,
   creationGroupChoice,
   communityFacts,
+  communityStatistics: async () => ({ totalUsers: await usersRepro().countUsers() }),
   supportTickets,
   supportTicketMessages,
 })

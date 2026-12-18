@@ -41,6 +41,9 @@ namespace gradido::user {
     /** UserRepository.roleByGradidoId: the member of this community with the gradido id, their role row and whether they may create. */
     MemberRole roleByGradidoId(db::Connection& connection, const Uuid& gradidoId);
 
+    /** UserRepository.countUsers: how many accounts this community has, its own, not deleted. */
+    uint32_t countUsers(db::Connection& connection);
+
     // ---------- the full profile ----------
 
     /**

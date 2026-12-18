@@ -1377,10 +1377,12 @@ export async function dbSelectReferralContactsByUserId(
 
 /** How many accounts this community has: its own, not deleted. */
 export async function dbCountUsers(): Promise<number> {
-  const [row] = await drizzleDb()
-    .select({ accounts: count() })
-    .from(usersTable)
-    .where(and(eq(usersTable.foreign, false), isNull(usersTable.deletedAt)))
+  const [row] = await prepared((tx) =>
+    tx
+      .select({ accounts: count() })
+      .from(usersTable)
+      .where(and(eq(usersTable.foreign, false), isNull(usersTable.deletedAt))),
+  ).execute()
   return row?.accounts ?? 0
 }
 

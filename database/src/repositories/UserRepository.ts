@@ -4,7 +4,7 @@ import * as v from 'valibot'
 import { DrizzleTransaction } from '../AppDatabase'
 import { DbFullUser, fullUserSchema } from '../data'
 import { dbSelectLastBalanceAndOpenLinkHolds } from '../queries'
-import { dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
+import { dbCountUsers, dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
 
 export type MemberRole = {
   id: number
@@ -71,6 +71,11 @@ export class UserRepository {
   findFullUserByGradidoId(gradidoId: Uuid): Promise<DbFullUser | null> {
     return dbFindFullUserByGradidoId(gradidoId)
   }
+
+  /** How many accounts this community has: its own, not deleted. */
+  countUsers(): Promise<number> {
+    return dbCountUsers()
+  }
 }
 
 /** UserRepository with its reads in C++, on libuv's thread pool. */
@@ -100,5 +105,9 @@ export class NativeUserRepository extends UserRepository {
     // the native side builds the row as drizzle does; UserRepository.test.ts holds the two together
     const user = await this.native.fullUserByGradidoId(gradidoId.bytes)
     return user ? v.parse(fullUserSchema, user) : null
+  }
+
+  override countUsers(): Promise<number> {
+    return this.native.countUsers()
   }
 }

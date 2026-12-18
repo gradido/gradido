@@ -77,6 +77,21 @@ namespace gradido {
             user::MemberRole mMember;
         };
 
+        class CountUsersRead : public DatabaseRead {
+        public:
+            CountUsersRead(Napi::Env env, NativeDatabase& database, const char* where)
+                : DatabaseRead(env, database, where)
+            {
+            }
+
+        private:
+            void read(db::Connection& connection) override { mUsers = user::countUsers(connection); }
+
+            Napi::Value answer(Napi::Env env) override { return Napi::Number::New(env, mUsers); }
+
+            uint32_t mUsers = 0;
+        };
+
         class FullUserByGradidoIdRead : public DatabaseRead {
         public:
             FullUserByGradidoIdRead(Napi::Env env, NativeDatabase& database, const char* where, const Uuid& gradidoId)
@@ -115,6 +130,7 @@ namespace gradido {
             InstanceMethod("balanceAt", &NativeUserQueries::BalanceAt),
             InstanceMethod("roleByGradidoId", &NativeUserQueries::RoleByGradidoId),
             InstanceMethod("fullUserByGradidoId", &NativeUserQueries::FullUserByGradidoId),
+            InstanceMethod("countUsers", &NativeUserQueries::CountUsers),
         }));
         return exports;
     }
@@ -162,6 +178,11 @@ namespace gradido {
             return env.Undefined();
         }
         return (new FullUserByGradidoIdRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, gradidoId))->start();
+    }
+
+    Napi::Value NativeUserQueries::CountUsers(const Napi::CallbackInfo& info)
+    {
+        return (new CountUsersRead(info.Env(), *NativeDatabase::Unwrap(mDatabase.Value()), "NativeUserQueries.countUsers"))->start();
     }
 
 } // namespace gradido

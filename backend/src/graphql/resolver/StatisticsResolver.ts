@@ -2,8 +2,9 @@ import { CommunityStatistics, DynamicStatisticsFields } from '@model/CommunitySt
 import {
   AppDatabase,
   Transaction as DbTransaction,
-  dbCountUsersLegacy,
+  dbCountUsersDeleted,
   dbSelectLatestUserBalances,
+  usersRepro,
 } from 'database'
 import { GradidoUnit } from 'shared'
 import { Authorized, FieldResolver, Query, Resolver } from 'type-graphql'
@@ -19,19 +20,22 @@ export class StatisticsResolver {
     return new CommunityStatistics()
   }
 
+  // the community's own accounts: a row the federation stores for a member of another community
+  // counts in none of the three
   @FieldResolver(() => Number)
   async allUsers(): Promise<number> {
-    return await dbCountUsersLegacy({ withDeleted: true })
+    return (await this.totalUsers()) + (await this.deletedUsers())
   }
 
   @FieldResolver()
-  async totalUsers(): Promise<number> {
-    return await dbCountUsersLegacy()
+  totalUsers(): Promise<number> {
+    return usersRepro().countUsers()
   }
 
   @FieldResolver()
   async deletedUsers(): Promise<number> {
-    return (await this.allUsers()) - (await this.totalUsers())
+    const [deleted] = await dbCountUsersDeleted([null])
+    return deleted
   }
 
   @FieldResolver()

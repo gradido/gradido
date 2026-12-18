@@ -202,6 +202,11 @@ const REST_ROUTES: {
     body: (values) => values,
   },
   {
+    path: /\/api\/community-statistics$/,
+    fields: () => [{ field: 'communityStatistics' }],
+    body: ({ communityStatistics }) => communityStatistics,
+  },
+  {
     path: /\/api\/community-facts$/,
     fields: () => [
       { field: 'creationGroups' },

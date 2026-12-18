@@ -921,9 +921,7 @@ export class NativeUserQueries {
   balanceAt(userId: number, timeMs: number): Promise<{ balance: bigint; linkCount: number }>
   /** null where no member of this community has the gradido id */
   /** @param gradidoId - the 16 bytes of the uuid */
-  roleByGradidoId(
-    gradidoId: Uint8Array,
-  ): Promise<{
+  roleByGradidoId(gradidoId: Uint8Array): Promise<{
     id: number
     role: string | null
     supportDuty: boolean
@@ -936,6 +934,8 @@ export class NativeUserQueries {
    * Null for anybody else.
    */
   fullUserByGradidoId(gradidoId: Uint8Array): Promise<Record<string, unknown> | null>
+  /** how many accounts this community has: its own, not deleted */
+  countUsers(): Promise<number>
 }
 
 /** The reads of database's NativeContributionRepository. */

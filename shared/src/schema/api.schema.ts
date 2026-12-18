@@ -165,6 +165,10 @@ export const communityFactsResultSchema = v.object({
 })
 export type CommunityFactsResult = v.InferOutput<typeof communityFactsResultSchema>
 
+/** How many accounts the community has: its own, not deleted. */
+export const communityStatisticsResultSchema = v.object({ totalUsers: v.number() })
+export type CommunityStatisticsResult = v.InferOutput<typeof communityStatisticsResultSchema>
+
 /** The longest page of requests: the PAGE_SIZE of the wallet's list and of the admin's. */
 export const SUPPORT_TICKETS_PAGE_SIZE_MAX = 25
 

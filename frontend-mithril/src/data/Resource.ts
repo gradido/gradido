@@ -146,7 +146,6 @@ export const cards = new Resource((variables) =>
 )
 
 /** Where the member stands with the first creation: read by its window and the settings menu. */
-// TODO: move into member
 export const firstCreation = new Resource((variables) =>
   request(firstCreationStatus, variables, firstCreationStatusSchema),
 )

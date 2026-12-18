@@ -17,6 +17,7 @@ namespace gradido {
         Napi::Value BalanceAt(const Napi::CallbackInfo& info);
         Napi::Value RoleByGradidoId(const Napi::CallbackInfo& info);
         Napi::Value FullUserByGradidoId(const Napi::CallbackInfo& info);
+        Napi::Value CountUsers(const Napi::CallbackInfo& info);
 
         Napi::ObjectReference mDatabase;
     };

@@ -13,7 +13,6 @@ import {
 import * as v from 'valibot'
 import {
   backendMemberSchema,
-  communityStatisticsSchema,
   confirmEmailChangeSchema,
   createContributionMessageSchema,
   createContributionSchema,
@@ -61,7 +60,6 @@ import {
   createSupportTicketMessage,
 } from './supportTickets'
 import { thankYouCardSettings, thankYouCards } from './thankYouCard'
-import { communityStatistics } from './transactions'
 
 const server = buildSchema(
   readFileSync(new URL('../../../backend/schema.graphql', import.meta.url), 'utf8'),
@@ -102,7 +100,6 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   confirmEmailChange: [confirmEmailChange, confirmEmailChangeSchema],
   revokeEmailChange: [revokeEmailChange, booleanAnswer('revokeEmailChange')],
   updateUserInfos: [updateUserInfos, booleanAnswer('updateUserInfos')],
-  communityStatistics: [communityStatistics, communityStatisticsSchema],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,
     v.object({ authenticateHumhubAutoLogin: v.string() }),

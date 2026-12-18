@@ -3,9 +3,8 @@ import m from 'mithril'
 import { icon } from '@/components/ui/icon'
 import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { Resource } from '@/data/Resource'
-import { request } from '@/graphql/client'
-import { communityStatistics } from '@/graphql/transactions'
 import { t } from '@/i18n'
+import { restClient, restRequest } from '@/rest/client'
 import { CommunityStatistics, communityStatisticsSchema } from '@/schema/statistics'
 import people from '~icons/bi/people'
 
@@ -15,7 +14,10 @@ export class CommunityMember implements m.ClassComponent {
 
   constructor() {
     this.#memberCountResource = new Resource(() =>
-      request(communityStatistics, {}, communityStatisticsSchema),
+      restRequest(
+        (headers) => restClient.api['community-statistics'].get({ headers }),
+        communityStatisticsSchema,
+      ),
     )
   }
 
@@ -27,7 +29,7 @@ export class CommunityMember implements m.ClassComponent {
   }
 
   view() {
-    const memberCount = this.#memberCountResource.value?.communityStatistics.totalUsers
+    const memberCount = this.#memberCountResource.value?.totalUsers
     return m(
       '.community-member.mt-3.mt-lg-0.position-relative.flex-grow-1.d-flex.flex-column',
       m(

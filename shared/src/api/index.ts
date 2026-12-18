@@ -6,12 +6,14 @@ import {
   balanceResultSchema,
   CommunityContributionsResult,
   CommunityFactsResult,
+  CommunityStatisticsResult,
   ContributionFormResult,
   ContributionsInProgressResult,
   ContributionsParameter,
   CreationGroupChoiceResult,
   communityContributionsResultSchema,
   communityFactsResultSchema,
+  communityStatisticsResultSchema,
   contributionFormResultSchema,
   contributionsInProgressResultSchema,
   contributionsParameterSchema,
@@ -76,6 +78,7 @@ type ApiCalls<Member> = {
   contributionForm: (member: Member, query: TimezoneParameter) => Promise<ContributionFormResult>
   creationGroupChoice: (member: Member) => Promise<CreationGroupChoiceResult>
   communityFacts: () => Promise<CommunityFactsResult>
+  communityStatistics: () => Promise<CommunityStatisticsResult>
   supportTickets: (member: Member, query: SupportTicketsPage) => Promise<SupportTicketsResult>
   supportTicketMessages: (
     member: Member,
@@ -239,6 +242,17 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
         {
           rights: ['LIST_CREATION_GROUPS', 'SEARCH_ADMIN_USERS'],
           response: { 200: communityFactsResultSchema, 401: v.string() },
+        },
+      )
+      .get(
+        '/community-statistics',
+        ({ set }) => {
+          noStore(set)
+          return call.communityStatistics()
+        },
+        {
+          rights: ['COMMUNITY_STATISTICS'],
+          response: { 200: communityStatisticsResultSchema, 401: v.string() },
         },
       )
       .get(

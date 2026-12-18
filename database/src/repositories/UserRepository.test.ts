@@ -152,6 +152,19 @@ describe.each([
     ).toBeNull()
   })
 
+  it.each([
+    ['deleted', 'deletedAt', new Date(), null],
+    ['of another community', 'foreign', true, false],
+  ] as const)("counts the community's own accounts, not one %s", async (_, field, on, off) => {
+    expect(await make().countUsers()).toBe(3)
+    await dbUserUpdateField(bob.id, field, on)
+    try {
+      expect(await make().countUsers()).toBe(2)
+    } finally {
+      await dbUserUpdateField(bob.id, field, off)
+    }
+  })
+
   describe('findFullUserByGradidoId', () => {
     it('answers the member without a role row, with their address and position', async () => {
       await dbUserUpdateField(bibi.id, 'location', {

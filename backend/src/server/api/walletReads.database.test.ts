@@ -173,6 +173,12 @@ describe('the routes the wallet only reads answer as the GraphQL queries', () =>
     })
   })
 
+  it("the community's accounts: its own, not deleted", async () => {
+    const { communityStatistics } = await graphql('{ communityStatistics { totalUsers } }')
+    expect(communityStatistics.totalUsers).toBe(2)
+    expect(await rest('/community-statistics')).toEqual(communityStatistics)
+  })
+
   it('the own requests and the thread of one', async () => {
     const { listSupportTickets, listSupportTicketMessages } = await graphql(`{
       listSupportTickets(currentPage: 1, pageSize: 25) {
