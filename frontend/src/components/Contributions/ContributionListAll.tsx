@@ -17,6 +17,7 @@ import {
   communityCreationGroups as communityCreationGroupsQuery,
   listAllContributions,
 } from '@/graphql/contributions.graphql'
+import { creationGroupFilter } from '@/utils/creationGroupFilter'
 import { creationGroupLabel } from '@/utils/creationGroupLabel'
 
 /** The community's contributions of the last months, a page at a time, with search and filter. */
@@ -38,7 +39,7 @@ export const ContributionListAll = defineComponent({
     // to the first page, otherwise one could end up on an empty page of a smaller result.
     const searchInput = ref('')
     const searchText = ref('')
-    const selectedGroup = ref<string | null>(null)
+    const selectedGroup = ref<string | number | null>(null)
     let searchTimer: ReturnType<typeof setTimeout> | undefined
 
     // The paginator reads the page from the route, not from this ref, so returning to the
@@ -73,13 +74,13 @@ export const ContributionListAll = defineComponent({
     const groupOptions = computed(() => [
       // Three answers that cover the list exactly once: everything, everything that belongs
       // to some group, everything that belongs to none. The last two are reserved tokens the
-      // backend matches; a real slug can never be '*…', so they cannot collide.
+      // backend matches; a group goes by its id.
       { value: null, text: t('contribution.filter.all') },
       { value: '*grouped', text: t('contribution.filter.grouped') },
       { value: '*untagged', text: t('contribution.filter.noGroup') },
       ...(creationGroupsResult.value?.communityCreationGroups ?? []).map(
-        (group: CreationGroup) => ({
-          value: group.tag,
+        (group: CreationGroup & { id: number }) => ({
+          value: group.id,
           text: creationGroupLabel(group),
         }),
       ),
@@ -95,7 +96,7 @@ export const ContributionListAll = defineComponent({
         },
         filter: {
           query: searchText.value || null,
-          creationGroup: selectedGroup.value,
+          ...creationGroupFilter(selectedGroup.value),
         },
       }),
       {
@@ -143,7 +144,7 @@ export const ContributionListAll = defineComponent({
             class='contribution-filter-group'
             options={groupOptions.value}
             aria-label={t('contribution.filter.byGroup')}
-            onUpdate:modelValue={(value: string | null) => {
+            onUpdate:modelValue={(value: string | number | null) => {
               selectedGroup.value = value
             }}
           />

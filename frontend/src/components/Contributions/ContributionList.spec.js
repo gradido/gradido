@@ -244,13 +244,7 @@ describe('ContributionList', () => {
       const options = localWrapper.findComponent(SelectStub).props('options')
       // The real groups are asserted too: the three reserved answers alone would still
       // pass if the dropdown read the community-wide list instead of the member's own.
-      expect(options.map((option) => option.value)).toEqual([
-        null,
-        '*grouped',
-        '*untagged',
-        'choir',
-        'fire',
-      ])
+      expect(options.map((option) => option.value)).toEqual([null, '*grouped', '*untagged', 1, 2])
     })
 
     describe('pagination', () => {

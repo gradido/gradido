@@ -51,7 +51,7 @@ export class SupportForm implements m.ClassComponent {
             this.#sending = true
             const answer = await request(
               createSupportTicket,
-              { text, creationGroupTag: group.chosen || null },
+              { text, creationGroupId: group.chosen },
               createSupportTicketSchema,
             )
             this.#sending = false
@@ -73,11 +73,11 @@ export class SupportForm implements m.ClassComponent {
         m(
           'fieldset#support-creation-group-group.b-form-group.mb-4',
           m('legend.form-label.col-form-label.pt-0', t('contribution.creationGroup.label')),
-          m(ThemedSelect<string>, {
+          m(ThemedSelect<number | null>, {
             value: group.chosen,
             options: group.options,
-            onchange: (tag) => {
-              group.chosen = tag
+            onchange: (id) => {
+              group.chosen = id
             },
             'data-test': 'support-creation-group',
           }),

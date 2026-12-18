@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import CONFIG from '@frontend/config'
+import { creationGroupFilter } from '@frontend/utils/creationGroupFilter'
 import { creationGroupLabel } from '@frontend/utils/creationGroupLabel'
 import m from 'mithril'
 import { MESSAGE_MAX_CHARS } from 'shared/browser'
@@ -74,7 +75,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
   #groups?: CreationGroup[]
   #typed = ''
   #query = ''
-  #group: string | null = null
+  #group: string | number | null = null
   #searchTimer?: ReturnType<typeof setTimeout>
   #stopPolling?: () => void
   #openThread?: number
@@ -99,7 +100,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
   get #variables() {
     return {
       pagination: { currentPage: this.#page, pageSize: PAGE_SIZE, order: 'DESC' },
-      filter: { query: this.#query || null, creationGroup: this.#group },
+      filter: { query: this.#query || null, ...creationGroupFilter(this.#group) },
     }
   }
 
@@ -302,7 +303,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
             }, SEARCH_PAUSE_MS)
           },
         }),
-        m(ThemedSelect<string | null>, {
+        m(ThemedSelect<string | number | null>, {
           class: 'contribution-filter-group',
           label: t('contribution.filter.byGroup'),
           value: this.#group,
@@ -311,7 +312,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
             { value: '*grouped', text: t('contribution.filter.grouped') },
             { value: '*untagged', text: t('contribution.filter.noGroup') },
             ...(this.#groups ?? []).map((group) => ({
-              value: group.tag,
+              value: group.id,
               text: creationGroupLabel(group),
             })),
           ],

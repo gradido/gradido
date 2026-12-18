@@ -172,8 +172,8 @@ describe('ContributionListAll', () => {
       const options = localWrapper.findComponent(SelectStub).props('options')
       // The wallet shows the group name only; a group without a name falls back to its tag.
       expect(options.slice(3)).toEqual([
-        { value: 'choir', text: 'Choir' },
-        { value: 'fire', text: '#fire' },
+        { value: 1, text: 'Choir' },
+        { value: 2, text: '#fire' },
       ])
     })
 

@@ -110,13 +110,13 @@ export const createContribution = gql`
     $amount: GradidoUnit!
     $memo: String!
     $contributionDate: String!
-    $creationGroups: [String!]
+    $creationGroupIds: [Int!]
   ) {
     createContribution(
       amount: $amount
       memo: $memo
       contributionDate: $contributionDate
-      creationGroups: $creationGroups
+      creationGroupIds: $creationGroupIds
     ) {
       id
     }

@@ -10,8 +10,8 @@ import type { CreationGroup } from '@/schema'
  */
 export class CreationGroupChoice {
   groups: CreationGroup[] = []
-  /** the tag chosen, `''` for none */
-  chosen = ''
+  /** the id of the group chosen, null for none */
+  chosen: number | null = null
 
   take({
     creationGroups,
@@ -21,19 +21,19 @@ export class CreationGroupChoice {
     suggestedCreationGroup: CreationGroup | null
   }) {
     this.groups = creationGroups
-    this.chosen ||= suggestedCreationGroup?.tag ?? ''
+    this.chosen ??= suggestedCreationGroup?.id ?? null
   }
 
   get options() {
     return [
-      { value: '', text: t('contribution.creationGroup.none') },
-      ...this.groups.map((group) => ({ value: group.tag, text: creationGroupLabel(group) })),
+      { value: null, text: t('contribution.creationGroup.none') },
+      ...this.groups.map((group) => ({ value: group.id, text: creationGroupLabel(group) })),
     ]
   }
 
   /** the chosen group's name, `''` for none */
   get label() {
-    const group = this.groups.find((one) => one.tag === this.chosen)
+    const group = this.groups.find((one) => one.id === this.chosen)
     return group ? creationGroupLabel(group) : ''
   }
 }

@@ -50,8 +50,8 @@ export const listSupportTicketMessages = gql`
 `
 
 export const createSupportTicket = gql`
-  mutation ($text: String!, $creationGroupTag: String) {
-    createSupportTicket(text: $text, creationGroupTag: $creationGroupTag) {
+  mutation ($text: String!, $creationGroupId: Int) {
+    createSupportTicket(text: $text, creationGroupId: $creationGroupId) {
       id
     }
   }

@@ -40,8 +40,8 @@ query listSupportTicketMessages($supportTicketId: Int!) {
   }
 }
 
-mutation createSupportTicket($text: String!, $creationGroupTag: String) {
-  createSupportTicket(text: $text, creationGroupTag: $creationGroupTag) {
+mutation createSupportTicket($text: String!, $creationGroupId: Int) {
+  createSupportTicket(text: $text, creationGroupId: $creationGroupId) {
     ...supportTicketFields
   }
 }
