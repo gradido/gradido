@@ -88,7 +88,7 @@ test.describe('writing', () => {
     await expect(page.getByText(text('support.sent'))).toBeVisible()
     await expect(page).toHaveURL(/\/support\/my-requests$/)
     expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
-      { text: 'Wie lade ich ein Bild hoch?', creationGroupTag: 'garten' },
+      { text: 'Wie lade ich ein Bild hoch?', creationGroupId: 1 },
     ])
     await expect(row(page, 4)).toBeVisible()
   })

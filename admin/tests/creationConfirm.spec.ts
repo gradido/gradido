@@ -21,27 +21,32 @@ const KEPT = 'gradido-admin-last-search'
 
 // What the page asks for. Without an order the server sorts DESC as well: the old admin leaves
 // it out from the second request on, so it is compared as the server reads it.
-const question = (
+function question(
   statusFilter: string[],
   // the page opens on "Meine Gruppen" for whoever sees every group, as the moderator here (MG1)
   {
     query = '',
     hideResubmission = true,
     creationGroup = '*handled',
+    creationGroupId = 0,
     currentPage = 1,
     onlyResubmission = false,
   } = {},
-) => ({
-  filter: {
-    statusFilter,
-    query,
-    hideResubmission,
-    creationGroup,
-    // asked for only by the start page's line of the resubmissions
-    ...(onlyResubmission ? { onlyResubmission } : {}),
-  },
-  paginated: { currentPage, pageSize: 25, order: 'DESC' },
-})
+) {
+  return {
+    filter: {
+      statusFilter,
+      query,
+      hideResubmission,
+      creationGroup,
+      // a single group: sent only where one is chosen
+      ...(creationGroupId ? { creationGroupId } : {}),
+      // asked for only by the start page's line of the resubmissions
+      ...(onlyResubmission ? { onlyResubmission } : {}),
+    },
+    paginated: { currentPage, pageSize: 25, order: 'DESC' },
+  }
+}
 const listQuestions = (graphql: Sent) =>
   graphql.sentFor('adminListContributions').map(({ variables }) => {
     const paginated = variables.paginated as Variables | undefined
@@ -54,7 +59,7 @@ const contributions = [
     contributionStatus: 'IN_PROGRESS',
     lastMessageType: 'DIALOG',
     lastMessageByModerator: true,
-    creationGroups: [{ tag: 'garten', name: 'Garten' }],
+    creationGroups: [{ id: 1, tag: 'garten', name: 'Garten' }],
     moderatorId: 9,
     moderatorUserName: 'Mod Erator',
     updatedBy: 9,
@@ -199,7 +204,7 @@ test('shows the other states on their tabs, each from its first page', async ({
             closedAt: '2026-10-20T09:00:00.000Z',
             closedBy: 9,
             closedByUserName: 'Mod Erator',
-            creationGroups: [{ tag: 'kueche', name: null }],
+            creationGroups: [{ id: 2, tag: 'kueche', name: null }],
           }),
         ],
         60,
@@ -413,8 +418,8 @@ test('filters by group from the first page', async ({ page, graphql }) => {
     de.creationGroupFilter.all,
     de.creationGroupFilter.grouped,
     de.creationGroupFilter.untagged,
-    'Garten',
     '#kueche',
+    'Garten',
     // below a divider, a way and no choice (MG1)
     de.creationGroupFilter.chooseMine,
   ])
@@ -422,7 +427,7 @@ test('filters by group from the first page', async ({ page, graphql }) => {
 
   await expect
     .poll(() => listQuestions(graphql).at(-1))
-    .toEqual(question(OPEN, { creationGroup: 'garten' }))
+    .toEqual(question(OPEN, { creationGroup: '', creationGroupId: 1 }))
   await expect(groupFilter(page).locator('.dropdown-toggle')).toHaveText('Garten')
 })
 
@@ -445,8 +450,8 @@ test('opens on everything, without "Meine Gruppen", where the creations are swit
     de.creationGroupFilter.all,
     de.creationGroupFilter.grouped,
     de.creationGroupFilter.untagged,
-    'Garten',
     '#kueche',
+    'Garten',
     de.creationGroupFilter.editMine,
   ])
 })
@@ -494,10 +499,10 @@ test('leads from the filter to "Meine Gruppen", and leaves the filter as it is',
 // The number at "Schöpfung" counts one thing (MG1): the open ones in "Meine Gruppen", the
 // resubmissions hidden -- what the start page counts --, whatever list the page shows. The number at
 // "Offen" counts the list (Bernd, 26.11.2026): here 2 in "Garten", 3 with its resubmissions.
-const counted = (variables: Variables) => {
+function counted(variables: Variables) {
   const filter = variables.filter as Variables
   const shown = filter.hideResubmission === false
-  return filter.creationGroup === 'garten' ? (shown ? 3 : 2) : shown ? 75 : 60
+  return filter.creationGroupId === 1 ? (shown ? 3 : 2) : shown ? 75 : 60
 }
 const countedList = (variables: Variables) =>
   variables.paginated
@@ -538,7 +543,7 @@ test('counts both numbers anew after a decision on another list, in two question
       variables.paginated
         ? countedList(variables)
         : {
-            contributionCount: (variables.filter as Variables).creationGroup === 'garten' ? 1 : 59,
+            contributionCount: (variables.filter as Variables).creationGroupId === 1 ? 1 : 59,
           },
   })
   await row(page, 0).getByRole('button', { name: de.save, exact: true }).click()
@@ -551,7 +556,13 @@ test('counts both numbers anew after a decision on another list, in two question
     expect.arrayContaining([
       { filter: { statusFilter: OPEN, hideResubmission: true, creationGroup: '*handled' } },
       {
-        filter: { statusFilter: OPEN, query: '', hideResubmission: true, creationGroup: 'garten' },
+        filter: {
+          statusFilter: OPEN,
+          query: '',
+          hideResubmission: true,
+          creationGroup: '',
+          creationGroupId: 1,
+        },
       },
     ]),
   )
@@ -951,7 +962,7 @@ test('moves a contribution to another group once asked', async ({ page, graphql 
 
   await expect(page.getByRole('alert')).toContainText(de.contribution.changeGroupDone)
   expect(graphql.sentFor('assignContributionCreationGroups').map((sent) => sent.variables)).toEqual(
-    [{ contributionId: 2, tags: ['kueche'] }],
+    [{ contributionId: 2, creationGroupIds: [2] }],
   )
   // the list anew: whether the contribution is still in it is the server's to say
   await expect.poll(() => listQuestions(graphql)).toEqual([question(OPEN), question(OPEN)])

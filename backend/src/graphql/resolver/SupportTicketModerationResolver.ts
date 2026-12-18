@@ -11,7 +11,6 @@ import {
   dbFindUsersWithEmailContactByIds,
   dbInsertEvent,
   dbIsSupportTicketsActive,
-  dbSelectCreationGroupByTag,
   dbSelectNewestSupportTicketDialogs,
   dbSelectSupportTicketGroupInScope,
   dbSelectSupportTicketOwnerInScope,
@@ -21,6 +20,7 @@ import {
   dbUpdateSupportTicketOfModerator,
   dbUpdateUserRoleSupportDuty,
   EventType,
+  findCreationGroupById,
   findUserNamesByIds,
   SupportTicketFilter,
   SupportTicketThreadMessage,
@@ -72,15 +72,17 @@ import {
 /**
  * The group filter as the admin's choice sends it, the creation page's tokens (findContributions):
  * '' any group, `*grouped` some, `*untagged` none, `*handled` "Meine Gruppen" of the support of the
- * role (MG2, its own column since MG2b), else a group's tag.
- *
- * ⛔ `*handled` before the tag: taken for one, it would name no group, and every administrator's
- * support page would open empty. For whoever has no choice it is any group, nothing beyond the scope.
+ * role (MG2, its own column since MG2b); or one group by its id. For whoever has no choice
+ * `*handled` is any group, nothing beyond the scope.
  */
-const groupFilterOf = (
+function groupFilterOf(
   creationGroup: string,
+  creationGroupId: number | null,
   role: Parameters<typeof handledSupportGroupsOfRole>[0],
-): SupportTicketFilter['group'] => {
+): SupportTicketFilter['group'] {
+  if (creationGroupId !== null) {
+    return { groupIds: [creationGroupId], untagged: false, off: false }
+  }
   if (creationGroup === HANDLED_FILTER) {
     return handledSupportGroupsOfRole(role)
   }
@@ -90,7 +92,7 @@ const groupFilterOf = (
   if (creationGroup === UNTAGGED_FILTER) {
     return 'UNGROUPED'
   }
-  return creationGroup ? { tag: creationGroup } : null
+  return null
 }
 
 /** A message of the thread as the moderation reads it; the date of the author's picture beside it. */
@@ -143,13 +145,19 @@ export class SupportTicketModerationResolver {
   @Authorized([RIGHTS.MANAGE_SUPPORT_TICKETS])
   @Query(() => AdminSupportTicketList)
   async adminListSupportTickets(
-    @Arg('statuses', () => [SupportTicketStatus]) statuses: SupportTicketStatus[],
+    @Arg('statuses', () => [SupportTicketStatus])
+    statuses: SupportTicketStatus[],
     @Arg('currentPage', () => Int) currentPage: number,
     @Arg('pageSize', () => Int) pageSize: number,
     @Arg('query', () => String, { defaultValue: '' }) query: string,
-    @Arg('creationGroup', () => String, { defaultValue: '' }) creationGroup: string,
-    @Arg('hideResubmission', () => Boolean, { defaultValue: false }) hideResubmission: boolean,
-    @Arg('onlyResubmission', () => Boolean, { defaultValue: false }) onlyResubmission: boolean,
+    @Arg('creationGroup', () => String, { defaultValue: '' })
+    creationGroup: string,
+    @Arg('creationGroupId', () => Int, { nullable: true, defaultValue: null })
+    creationGroupId: number | null,
+    @Arg('hideResubmission', () => Boolean, { defaultValue: false })
+    hideResubmission: boolean,
+    @Arg('onlyResubmission', () => Boolean, { defaultValue: false })
+    onlyResubmission: boolean,
     @Ctx() context: Context,
   ): Promise<AdminSupportTicketList> {
     countSupportTicketRead(context)
@@ -159,6 +167,7 @@ export class SupportTicketModerationResolver {
       pageSize,
       query,
       creationGroup,
+      creationGroupId,
       hideResubmission,
       onlyResubmission,
     })
@@ -172,7 +181,11 @@ export class SupportTicketModerationResolver {
         scope,
         {
           words: searchWords(page.output.query),
-          group: groupFilterOf(page.output.creationGroup, getUser(context).role),
+          group: groupFilterOf(
+            page.output.creationGroup,
+            page.output.creationGroupId,
+            getUser(context).role,
+          ),
           hideResubmissionsAfter: page.output.hideResubmission ? new Date() : null,
           onlyResubmissionsAfter: page.output.onlyResubmission ? new Date() : null,
         },
@@ -490,8 +503,8 @@ export class SupportTicketModerationResolver {
   }
 
   /**
-   * Hands a request the moderator reaches on to another group, or to no group (`creationGroupTag`
-   * '', K4, SUA-018): an open one or one with a question back, never the moderator's own. The
+   * Hands a request the moderator reaches on to another group, or to no group (`creationGroupId`
+   * null, K4, SUA-018): an open one or one with a question back, never the moderator's own. The
    * target is not checked against the scope -- handing on is out of the own groups --, and the
    * request may leave the moderator's reach with it: nothing of it is answered, the page asks for
    * its list anew. The thread gets a line of its own kind with the two groups as they are named
@@ -503,7 +516,8 @@ export class SupportTicketModerationResolver {
   @Mutation(() => Boolean)
   async adminReassignSupportTicket(
     @Arg('supportTicketId', () => Int) supportTicketId: number,
-    @Arg('creationGroupTag', () => String) creationGroupTag: string,
+    @Arg('creationGroupId', () => Int, { nullable: true, defaultValue: null })
+    creationGroupId: number | null,
     @Ctx() context: Context,
   ): Promise<boolean> {
     countSupportTicketWrite(context)
@@ -514,10 +528,10 @@ export class SupportTicketModerationResolver {
     const [ticket, target] = await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
       Promise.all([
         dbSelectSupportTicketGroupInScope(supportTicketId, scope),
-        creationGroupTag ? dbSelectCreationGroupByTag(creationGroupTag) : null,
+        creationGroupId === null ? null : findCreationGroupById(creationGroupId),
       ]),
     )
-    // a closed or a deleted request is handed on as little as a missing one, whatever the tag: the
+    // a closed or a deleted request is handed on as little as a missing one, whatever the group: the
     // write holds to the open states again
     if (
       ticket === null ||
@@ -526,7 +540,7 @@ export class SupportTicketModerationResolver {
     ) {
       throw new LogError(SUPPORT_TICKET_NOT_FOUND, supportTicketId)
     }
-    if (creationGroupTag && target === null) {
+    if (creationGroupId !== null && target === null) {
       throw new LogError(SUPPORT_TICKET_UNKNOWN_GROUP, supportTicketId)
     }
     const to = target?.id ?? null

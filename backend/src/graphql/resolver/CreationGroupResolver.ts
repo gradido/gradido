@@ -4,11 +4,13 @@ import {
   dbInsertCreationGroup,
   dbSelectCreationGroupById,
   dbSelectCreationGroupByTag,
-  dbSelectCreationGroups,
   dbSelectUserRoleScopesContaining,
   dbUpdateCreationGroup,
   dbUpdateUserRoleVisibleCreationGroups,
   drizzleDb,
+  findCreationGroupById,
+  getCreationGroups,
+  invalidateCreationGroups,
 } from 'database'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
@@ -17,36 +19,36 @@ import { LegacyHashtagCounts } from '@/graphql/model/LegacyHashtagCounts'
 import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
-  creationGroupsInCommunityWindow,
-  creationGroupsInUserContributions,
+  creationGroupIdsInCommunityWindow,
+  creationGroupIdsInUserContributions,
 } from './util/contributions'
 import { parseModeratorScope } from './util/findContributions'
 import { adoptLegacyHashtags, countLegacyHashtags } from './util/legacyHashtagAdoption'
 
-// Normalise a slug into the form it is stored in: strip a leading '#' and trim. Rejected
+// Normalise a slug into the form it is stored in: strip a leading '#', trim, and compose its
+// letters (NFC), so two tags that look the same are the same bytes as well. Rejected
 // are the empty string, inner whitespace (the classic "# Gruppe" error) and a leading '*'
 // -- '*' opens the reserved tokens '*all' and '*untagged', which the moderator scope and
 // the group filter read as "everything" and "no group". A real group carrying one of those
 // names would quietly take over that meaning.
-const normaliseTag = (tag: string): string => {
-  const normalised = tag.trim().replace(/^#+/, '')
+function normaliseTag(tag: string): string {
+  const normalised = tag.trim().replace(/^#+/, '').normalize('NFC')
   if (normalised.length === 0 || /\s/.test(normalised) || normalised.startsWith('*')) {
     throw new LogError('Invalid creation group', tag)
   }
   return normalised
 }
 
-// Group functions: the canonical, admin-managed list of valid creation groups.
-// Tags are stored WITHOUT the leading '#'. This list feeds submission autocomplete,
-// the personal per-user tag lists and the moderator visibility scope.
 /**
  * The groups the community's list has something to show for, those its filter offers: the GraphQL
  * query `communityCreationGroups` and GET /api/contributions/community answer with them.
  */
 export async function creationGroupsOfCommunityList(): Promise<CreationGroup[]> {
-  const tags = await dbSelectCreationGroups()
-  const visible = new Set(await creationGroupsInCommunityWindow(tags.map((tag) => tag.tag)))
-  return tags.filter((tag) => visible.has(tag.tag)).map((tag) => new CreationGroup(tag))
+  const [groups, visible] = await Promise.all([
+    getCreationGroups(),
+    creationGroupIdsInCommunityWindow(),
+  ])
+  return groups.filter(({ id }) => visible.has(id)).map((group) => new CreationGroup(group))
 }
 
 /**
@@ -54,22 +56,22 @@ export async function creationGroupsOfCommunityList(): Promise<CreationGroup[]> 
  * GraphQL query `myContributionCreationGroups` and GET /api/contributions/own answer with them.
  */
 export async function creationGroupsOfOwnList(userId: number): Promise<CreationGroup[]> {
-  const tags = await dbSelectCreationGroups()
-  const present = new Set(
-    await creationGroupsInUserContributions(
-      userId,
-      tags.map((tag) => tag.tag),
-    ),
-  )
-  return tags.filter((tag) => present.has(tag.tag)).map((tag) => new CreationGroup(tag))
+  const [groups, present] = await Promise.all([
+    getCreationGroups(),
+    creationGroupIdsInUserContributions(userId),
+  ])
+  return groups.filter(({ id }) => present.has(id)).map((group) => new CreationGroup(group))
 }
 
+// Group functions: the canonical, admin-managed list of valid creation groups.
+// Tags are stored WITHOUT the leading '#'. This list feeds submission autocomplete,
+// the personal per-user tag lists and the moderator visibility scope.
 @Resolver(() => CreationGroup)
 export class CreationGroupResolver {
   @Authorized([RIGHTS.LIST_CREATION_GROUPS])
   @Query(() => [CreationGroup])
   async creationGroups(): Promise<CreationGroup[]> {
-    const tags = await dbSelectCreationGroups()
+    const tags = await getCreationGroups()
     return tags.map((tag) => new CreationGroup(tag))
   }
 
@@ -115,8 +117,8 @@ export class CreationGroupResolver {
         hashtagsAdoptedCount: null,
       })
     }
-    // The unique key decides, on the utf8mb4_unicode_ci column: "Feuerwehr" is taken by
-    // "feuerwehr" as well, and two admins adding the same group at once cannot both succeed.
+    // The unique key on tag_key decides: "Feuerwehr" is taken by "feuerwehr" as well, and two
+    // admins adding the same group at once cannot both succeed.
     if (result.error instanceof DBDuplicateEntryError) {
       throw new LogError('Creation group already exists', entry.tag)
     }
@@ -144,12 +146,10 @@ export class CreationGroupResolver {
     if (tag !== undefined && tag !== null) {
       const normalised = normaliseTag(tag)
       if (normalised !== entry.tag) {
-        // ⚠️ A group cannot clash with itself. The lookup runs on a utf8mb4_unicode_ci
-        // column, so it is case- AND accent-insensitive: searching for "Monchengladbach"
-        // returns the group already called "Mönchengladbach". Without the id check that
-        // read as "creation group already exists", which was both wrong and misleading -- it
-        // made every purely cosmetic respelling impossible ("feuerwehr" -> "Feuerwehr",
-        // "Munchen" -> "München").
+        // ⚠️ A group cannot clash with itself. The lookup compares by creationGroupTagKey, so
+        // searching for "Feuerwehr" returns the group already called "feuerwehr". Without the
+        // id check that read as "creation group already exists", which was both wrong and
+        // misleading -- it made every change of case impossible ("feuerwehr" -> "Feuerwehr").
         const clash = await dbSelectCreationGroupByTag(normalised)
         if (clash && clash.id !== entry.id) {
           throw new LogError('Creation group already exists', normalised)
@@ -177,6 +177,7 @@ export class CreationGroupResolver {
         await this.renameTagInModeratorScopes(renamedFrom, entry.tag, trx)
       }
     })
+    invalidateCreationGroups()
     return new CreationGroup(entry)
   }
 
@@ -185,7 +186,7 @@ export class CreationGroupResolver {
   @Authorized([RIGHTS.ADOPT_LEGACY_HASHTAGS])
   @Query(() => LegacyHashtagCounts)
   async legacyHashtagCounts(@Arg('id', () => Int) id: number): Promise<LegacyHashtagCounts> {
-    const entry = await dbSelectCreationGroupById(id)
+    const entry = await findCreationGroupById(id)
     if (!entry) {
       throw new LogError('Creation group not found', id)
     }

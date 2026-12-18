@@ -7,7 +7,7 @@ import { useAppToast } from '@/composables/useToast'
 import CONFIG from '@/config'
 import { creationGroups as creationGroupsQuery } from '@/graphql/contributions.graphql'
 import { listContributionLinks, searchAdminUsers } from '@/graphql/queries'
-import { creationGroupLabel } from '@/utils/creationGroupLabel'
+import { creationGroupLabel, sortedByCreationGroupLabel } from '@/utils/creationGroupLabel'
 
 /** A creation group as creationGroups lists it: the tag it is filed under, and its name. */
 type CreationGroup = { tag: string; name: string | null }
@@ -34,7 +34,7 @@ const byAlias = (a: AdminUser, b: AdminUser) =>
 export const InfoStatistic = defineComponent({
   name: 'InfoStatistic',
   setup() {
-    const { t } = useI18n()
+    const { t, locale } = useI18n()
     const { toastError } = useAppToast()
 
     const itemsAdminUser = ref<AdminUser[]>([])
@@ -68,7 +68,7 @@ export const InfoStatistic = defineComponent({
     // member can see whom to address. A moderator with several groups appears several times.
     const groupSections = computed(() => {
       const groups: CreationGroup[] = creationGroupsResult.value?.creationGroups ?? []
-      return groups.map((creationGroup) => ({
+      return sortedByCreationGroupLabel(groups, locale.value).map((creationGroup) => ({
         tag: creationGroup.tag,
         label: creationGroupLabel(creationGroup),
         moderators: moderators.value.filter((item) =>

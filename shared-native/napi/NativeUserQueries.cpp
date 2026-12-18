@@ -16,17 +16,6 @@
 namespace gradido {
 
     namespace {
-        // what JavaScript hands in as a time: Date.prototype.getTime()
-        bool readMillis(Napi::Env env, Napi::Value value, const char* where, int64_t& out)
-        {
-            if (!value.IsNumber()) {
-                throwTypeError(env, where, "Expected timeMs to be a number");
-                return false;
-            }
-            out = value.As<Napi::Number>().Int64Value();
-            return true;
-        }
-
         // a uuid as the Uuid of shared hands it in: its 16 bytes
         bool readUuid(Napi::Env env, Napi::Value value, const char* where, Uuid& out)
         {
@@ -142,16 +131,15 @@ namespace gradido {
     {
         constexpr const char* where = "NativeUserQueries.balanceAt";
         Napi::Env env = info.Env();
-        const int64_t userId = info[0].IsNumber() ? info[0].As<Napi::Number>().Int64Value() : 0;
-        if (userId < 1 || userId > UINT32_MAX) {
-            throwTypeError(env, where, "Expected userId to be a positive integer");
+        uint32_t userId = 0;
+        if (!readPositiveUint32(env, info[0], where, "userId", userId)) {
             return env.Undefined();
         }
         int64_t timeMs = 0;
-        if (!readMillis(env, info[1], where, timeMs)) {
+        if (!readMillis(env, info[1], where, "timeMs", timeMs)) {
             return env.Undefined();
         }
-        return (new BalanceAtRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, static_cast<uint32_t>(userId), timeMs))->start();
+        return (new BalanceAtRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, userId, timeMs))->start();
     }
 
     Napi::Value NativeUserQueries::RoleByGradidoId(const Napi::CallbackInfo& info)

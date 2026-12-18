@@ -104,7 +104,7 @@ test.describe('the form', () => {
         amount: '50.00',
         memo: 'Beete im Gemeinschaftsgarten gejätet',
         contributionDate: '2026-11-20',
-        creationGroups: ['garten'],
+        creationGroupIds: [1],
       },
     ])
     await sameElementPicture(page_(page), info, 'contribution-submitted', [address(page)])
@@ -517,7 +517,7 @@ test.describe('the own contributions', () => {
       .poll(() => graphql.sentFor('listContributions').at(-1)?.variables)
       .toMatchObject({
         pagination: { currentPage: 1, pageSize: 25, order: 'DESC' },
-        filter: { query: 'Beete', creationGroup: null },
+        filter: { query: 'Beete', creationGroup: null, creationGroupId: null },
       })
   })
 

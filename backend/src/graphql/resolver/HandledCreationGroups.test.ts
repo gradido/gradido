@@ -1,6 +1,12 @@
 // AI-GENERATED — not an architecture reference
 import { RoleNames } from '@enum/RoleNames'
-import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
+import {
+  ApolloServerTestClient,
+  cleanDB,
+  creationGroupIdsOf,
+  resetToken,
+  testEnvironment,
+} from '@test/helpers'
 import {
   AppDatabase,
   DbUser,
@@ -108,10 +114,15 @@ const loginAs = async (email: string): Promise<void> => {
   expect(errors).toBeUndefined()
 }
 
-const memosFor = async (creationGroup: string): Promise<string[]> => {
+// A token ('', '*handled', …) as it is, a group's tag as its id.
+async function memosFor(creationGroup: string): Promise<string[]> {
+  const filter =
+    creationGroup === '' || creationGroup.startsWith('*')
+      ? { creationGroup }
+      : { creationGroupId: (await creationGroupIdsOf([creationGroup]))[0] }
   const { data, errors } = await query({
     query: adminListContributions,
-    variables: { paginated: { pageSize: 100 }, filter: { creationGroup } },
+    variables: { paginated: { pageSize: 100 }, filter },
   })
   if (errors?.length) {
     throw new Error(`adminListContributions(creationGroup: ${creationGroup}): ${errors[0].message}`)
@@ -167,7 +178,12 @@ beforeAll(async () => {
   ] as Array<[string, string[]]>) {
     const { errors } = await mutate({
       mutation: createContribution,
-      variables: { amount: '100', memo, contributionDate: new Date().toString(), creationGroups },
+      variables: {
+        amount: '100',
+        memo,
+        contributionDate: new Date().toString(),
+        creationGroupIds: await creationGroupIdsOf(creationGroups),
+      },
     })
     expect(errors).toBeUndefined()
   }

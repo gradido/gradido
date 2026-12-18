@@ -1,53 +1,35 @@
 import {
-  type CreationGroupRef,
   type CreationGroupSelect,
   Contribution as DbContribution,
   ContributionCreationGroup as DbContributionCreationGroup,
-  dbSelectCreationGroupsByTags,
+  findCreationGroupsByIds,
 } from 'database'
 import { LogError } from '@/server/LogError'
 
-// Group functions: turn what the caller typed into the canonical CreationGroup rows.
+// Group functions: the CreationGroup rows behind the ids the caller sent.
 //
 // Kept apart from the writing on purpose, and that is what makes it safe to call first: a
-// rejected tag leaves the contribution exactly as it was, instead of stripping its groups on
+// rejected id leaves the contribution exactly as it was, instead of stripping its groups on
 // the way to the error.
 //
-// `strict` decides what happens to a tag that is not in the canonical list. On submission it
-// is false on purpose: the field only offers real groups, and a member is not the right
-// person to stop over a stale option. Where a MODERATOR moves a contribution, it is true --
-// dropping the tag there would empty the group, report success, and take the contribution
-// out of every group queue at once. That happened, and only a test caught it.
-export const resolveContributionCreationGroups = async (
-  tags: string[],
+// `strict` decides what happens to an id without a group. On submission it is false on purpose:
+// the field only offers real groups, and a member is not the right person to stop over a stale
+// option. Where a MODERATOR moves a contribution, it is true -- dropping the id there would
+// empty the group, report success, and take the contribution out of every group queue at once.
+export async function resolveContributionCreationGroups(
+  creationGroupIds: number[],
   { strict = false }: { strict?: boolean } = {},
-): Promise<CreationGroupSelect[]> => {
-  const seen = new Set<string>()
-  const normalised: string[] = []
-  for (const raw of tags) {
-    const tag = raw.trim().replace(/^#+/, '')
-    if (tag.length === 0 || /\s/.test(tag)) {
-      if (strict) {
-        throw new LogError('Invalid creation group', raw)
-      }
-      continue
-    }
-    if (!seen.has(tag)) {
-      seen.add(tag)
-      normalised.push(tag)
-    }
+): Promise<CreationGroupSelect[]> {
+  const wanted = [...new Set(creationGroupIds)]
+  const groups = await findCreationGroupsByIds(wanted)
+  if (strict && groups.length !== wanted.length) {
+    const known = new Set(groups.map(({ id }) => id))
+    throw new LogError(
+      'Unknown creation group(s)',
+      wanted.filter((id) => !known.has(id)).join(', '),
+    )
   }
-  const canonical = await dbSelectCreationGroupsByTags(normalised)
-  if (strict) {
-    // creation_groups.tag is utf8mb4_unicode_ci, so the lookup already matched regardless of
-    // case; compare on the folded spelling or an existing tag reads as unknown.
-    const known = new Set(canonical.map((entry) => entry.tag.toLowerCase()))
-    const unknown = normalised.filter((tag) => !known.has(tag.toLowerCase()))
-    if (unknown.length > 0) {
-      throw new LogError('Unknown creation group(s)', unknown.join(', '))
-    }
-  }
-  return canonical
+  return groups
 }
 
 // Link a contribution to the groups it belongs to. Writes only -- nothing is cleared first,
@@ -56,18 +38,18 @@ export const resolveContributionCreationGroups = async (
 //
 // ⚠️ Whoever calls this instead of setContributionCreationGroups also owes the
 // creation_groups_set_at stamp; on a fresh row that belongs on the entity, before the insert.
-export const linkContributionCreationGroups = async (
+export async function linkContributionCreationGroups(
   contributionId: number,
-  canonical: CreationGroupRef[],
-): Promise<void> => {
-  if (canonical.length === 0) {
+  groups: Pick<CreationGroupSelect, 'id'>[],
+): Promise<void> {
+  if (groups.length === 0) {
     return
   }
   await DbContributionCreationGroup.save(
-    canonical.map((canon) => {
+    groups.map((group) => {
       const link = DbContributionCreationGroup.create()
       link.contributionId = contributionId
-      link.creationGroupId = canon.id
+      link.creationGroupId = group.id
       return link
     }),
   )
@@ -78,13 +60,13 @@ export const linkContributionCreationGroups = async (
 // This also stamps creation_groups_set_at, including when the group is set to "none". That stamp
 // is what separates "deliberately no group" from "never said anything", which is the only
 // thing the submission pre-fill needs to know.
-export const setContributionCreationGroups = async (
+export async function setContributionCreationGroups(
   contributionId: number,
-  tags: string[],
+  creationGroupIds: number[],
   { strict = false }: { strict?: boolean } = {},
-): Promise<void> => {
-  const canonical = await resolveContributionCreationGroups(tags, { strict })
+): Promise<void> {
+  const groups = await resolveContributionCreationGroups(creationGroupIds, { strict })
   await DbContributionCreationGroup.delete({ contributionId })
   await DbContribution.update({ id: contributionId }, { creationGroupsSetAt: new Date() })
-  await linkContributionCreationGroups(contributionId, canonical)
+  await linkContributionCreationGroups(contributionId, groups)
 }

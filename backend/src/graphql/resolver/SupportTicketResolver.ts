@@ -11,11 +11,11 @@ import {
   dbInsertSupportTicket,
   dbIsSupportTicketsActive,
   dbLockUserRowDrizzle,
-  dbSelectCreationGroupByTag,
   dbSelectSupportTicketDialogOfOwner,
   dbSelectSupportTicketsOfUser,
   dbUpdateSupportTicketOfOwner,
   drizzleDb,
+  findCreationGroupById,
   SupportTicketDialogMessage,
   SupportTicketMessageType,
   SupportTicketStatus,
@@ -134,7 +134,8 @@ export class SupportTicketResolver {
   @Mutation(() => SupportTicket)
   async createSupportTicket(
     @Arg('text', () => String) text: string,
-    @Arg('creationGroupTag', () => String, { nullable: true }) creationGroupTag: string | null,
+    @Arg('creationGroupId', () => Int, { nullable: true, defaultValue: null })
+    creationGroupId: number | null,
     @Ctx() context: Context,
   ): Promise<SupportTicket> {
     const member = getUser(context)
@@ -146,12 +147,13 @@ export class SupportTicketResolver {
     if (!words.success) {
       throw new LogError(SUPPORT_TICKET_INVALID)
     }
-    const group = creationGroupTag
-      ? await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
-          dbSelectCreationGroupByTag(creationGroupTag),
-        )
-      : null
-    if (creationGroupTag && !group) {
+    const group =
+      creationGroupId === null
+        ? null
+        : await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
+            findCreationGroupById(creationGroupId),
+          )
+    if (creationGroupId !== null && !group) {
       throw new LogError(SUPPORT_TICKET_UNKNOWN_GROUP)
     }
     // Who hears of it, read before it is filed (never throws): what follows the filing without
@@ -220,7 +222,10 @@ export class SupportTicketResolver {
   ): Promise<SupportTicketList> {
     const member = getUser(context)
     countSupportTicketRead(context)
-    const page = v.safeParse(supportTicketsPageSchema, { currentPage, pageSize })
+    const page = v.safeParse(supportTicketsPageSchema, {
+      currentPage,
+      pageSize,
+    })
     if (!page.success) {
       throw new LogError(SUPPORT_TICKET_INVALID)
     }
@@ -306,7 +311,11 @@ export class SupportTicketResolver {
     countSupportTicketWrite(context)
     const closed = await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
       dbUpdateSupportTicketOfOwner(
-        { id: supportTicketId, userId: member.id, statusIn: MEMBER_CLOSES_FROM },
+        {
+          id: supportTicketId,
+          userId: member.id,
+          statusIn: MEMBER_CLOSES_FROM,
+        },
         {
           status: SupportTicketStatus.CLOSED,
           closedAt: new Date(),

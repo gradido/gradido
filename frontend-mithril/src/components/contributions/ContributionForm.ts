@@ -213,7 +213,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
             amount,
             memo,
             contributionDate,
-            creationGroups: this.#group?.chosen ? [this.#group.chosen] : [],
+            creationGroupIds: this.#group?.chosen ? [this.#group.chosen] : [],
           },
           createContributionSchema,
         )
@@ -237,11 +237,11 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       m(
         'fieldset#contribution-creation-group-group.b-form-group.mb-4',
         m('legend.form-label.col-form-label.pt-0', t('contribution.creationGroup.label')),
-        m(ThemedSelect<string>, {
+        m(ThemedSelect<number | null>, {
           value: group.chosen,
           options: group.options,
-          onchange: (tag) => {
-            group.chosen = tag
+          onchange: (id) => {
+            group.chosen = id
           },
           'data-test': 'contribution-creation-group',
         }),

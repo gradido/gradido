@@ -2,10 +2,16 @@
 import { SupportTicketResubmission, SupportTicketStatus } from 'database'
 import {
   messageSchemaWithMessages,
+  positiveIntegerSchema,
   supportTicketsPageSchema,
   supportTicketTextSchemaWithMessages,
 } from 'shared'
 import * as v from 'valibot'
+import {
+  GROUPED_FILTER,
+  HANDLED_FILTER,
+  UNTAGGED_FILTER,
+} from '@/graphql/resolver/util/findContributions'
 
 // ⛔ The messages quote nothing of what was sent: a message can end up in the error log.
 const TEXT_REFUSED = 'Support request: the text is too short or too long'
@@ -56,7 +62,8 @@ export const adminSupportTicketsPageSchema = v.object({
   statuses: v.pipe(v.array(v.enum(SupportTicketStatus)), v.nonEmpty()),
   ...supportTicketsPageSchema.entries,
   query: v.string(),
-  creationGroup: v.string(),
+  creationGroup: v.picklist(['', GROUPED_FILTER, UNTAGGED_FILTER, HANDLED_FILTER]),
+  creationGroupId: v.nullable(positiveIntegerSchema),
   hideResubmission: v.boolean(),
   onlyResubmission: v.boolean(),
 })

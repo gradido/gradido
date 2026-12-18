@@ -8,6 +8,7 @@ import { icon } from '@/components/icon'
 import { MemberAvatar } from '@/components/MemberAvatar'
 import { type Option, ThemedSelect } from '@/components/ThemedSelect'
 import type { DetailsState } from '@/data/Contribution.logic'
+import type { NumberedCreationGroup } from '@/data/CreationGroup.schema'
 import { isTheModerator } from '@/data/Member.logic'
 import { dayAndTime } from '@/data/MessageForm.logic'
 import {
@@ -54,15 +55,15 @@ interface Attrs {
   /** the magnifier of a row: the page searches for its member */
   onsearch: (search: string) => void
   /** the groups a request can be handed on to (K4); the list may come before them */
-  groups: { tag: string; name: string | null }[]
-  /** hands a request on to the group `tag`, '' for none; whether the server took it */
-  onassign: (ticket: ListedSupportTicket, tag: string) => Promise<boolean>
+  groups: NumberedCreationGroup[]
+  /** hands a request on to the group `creationGroupId`, null for none; whether the server took it */
+  onassign: (ticket: ListedSupportTicket, creationGroupId: number | null) => Promise<boolean>
   /** the form of an opened request wrote: the list and the count anew */
   onwritten: () => void
   class?: string
 }
 
-type GroupChange = { ticket: ListedSupportTicket; tag: string; from: string; to: string }
+type GroupChange = { ticket: ListedSupportTicket; value: string; from: string; to: string }
 
 const LIST_AVATAR_SIZE = 48
 
@@ -181,23 +182,39 @@ export class SupportTicketsTable implements ClassComponent<Attrs> {
       { value: '', text: t('contribution.noGroup') },
       ...groups.map(creationGroupOption),
     ]
-    const optionsFor = (ticket: ListedSupportTicket) =>
-      ticket.creationGroupTag === null ||
-      groupOptions.some((option) => option.value === ticket.creationGroupTag)
+    // A request names its group by tag: the dropdown's value is the id of the group of that tag,
+    // '#tag' while the groups have not come -- a value no other choice has, and never sent.
+    const ownValue = (ticket: ListedSupportTicket) => {
+      if (ticket.creationGroupTag === null) {
+        return ''
+      }
+      const own = groups.find(({ tag }) => tag === ticket.creationGroupTag)
+      return own ? String(own.id) : `#${ticket.creationGroupTag}`
+    }
+    const optionsFor = (ticket: ListedSupportTicket) => {
+      const own = ownValue(ticket)
+      return ticket.creationGroupTag === null || groupOptions.some((option) => option.value === own)
         ? groupOptions
         : [
             ...groupOptions,
-            creationGroupOption({ tag: ticket.creationGroupTag, name: ticket.creationGroupName }),
+            {
+              value: own,
+              text: creationGroupLabel({
+                tag: ticket.creationGroupTag,
+                name: ticket.creationGroupName,
+              }),
+            },
           ]
-    const pickGroup = (ticket: ListedSupportTicket, tag: string, options: Option[]) => {
-      const own = ticket.creationGroupTag ?? ''
-      if (tag === own || this.sending.has(ticket.id)) {
+    }
+    const pickGroup = (ticket: ListedSupportTicket, value: string, options: Option[]) => {
+      const own = ownValue(ticket)
+      if (value === own || this.sending.has(ticket.id)) {
         return
       }
-      const named = (value: string) =>
-        options.find((option) => option.value === value)?.text ?? value
-      this.picked.set(ticket.id, tag)
-      this.change = { ticket, tag, from: named(own), to: named(tag) }
+      const named = (optionValue: string) =>
+        options.find((option) => option.value === optionValue)?.text ?? optionValue
+      this.picked.set(ticket.id, value)
+      this.change = { ticket, value, from: named(own), to: named(value) }
     }
     const dropChange = () => {
       if (this.change) {
@@ -207,10 +224,10 @@ export class SupportTicketsTable implements ClassComponent<Attrs> {
     }
     // The question closes at once, so that a second click on its yes finds nothing; the pick stays
     // on screen until the new list comes, so that it does not flick back and forth.
-    const confirmChange = async ({ ticket, tag }: GroupChange) => {
+    const confirmChange = async ({ ticket, value }: GroupChange) => {
       this.change = null
       this.sending.add(ticket.id)
-      const taken = await attrs.onassign(ticket, tag)
+      const taken = await attrs.onassign(ticket, value ? Number(value) : null)
       this.sending.delete(ticket.id)
       if (!taken) {
         this.picked.delete(ticket.id)
@@ -227,13 +244,13 @@ export class SupportTicketsTable implements ClassComponent<Attrs> {
         'div',
         place,
         m(ThemedSelect, {
-          value: this.picked.get(ticket.id) ?? ticket.creationGroupTag ?? '',
+          value: this.picked.get(ticket.id) ?? ownValue(ticket),
           options,
           size: 'sm',
           class: 'group-select',
           'data-test': 'support-group-select',
           label: t('support.reassign'),
-          onchange: (tag: string) => pickGroup(ticket, tag, options),
+          onchange: (value: string) => pickGroup(ticket, value, options),
         }),
       )
     }

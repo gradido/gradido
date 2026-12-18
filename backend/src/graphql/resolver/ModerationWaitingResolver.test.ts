@@ -216,10 +216,10 @@ beforeAll(async () => {
   bob = await userFactoryDrizzle(bobBaumeister) // a member without a role
   const [a] = await drizzleDb()
     .insert(creationGroupsTable)
-    .values({ tag: 'waiting-a', name: 'Garten' })
+    .values({ tag: 'waiting-a', tagKey: 'waiting-a', name: 'Garten' })
   const [b] = await drizzleDb()
     .insert(creationGroupsTable)
-    .values({ tag: 'waiting-b', name: 'Chor' })
+    .values({ tag: 'waiting-b', tagKey: 'waiting-b', name: 'Chor' })
   groupA = a.insertId
   groupB = b.insertId
   // a moderator of group B who handles the support, with a choice of A in the row that does

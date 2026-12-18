@@ -1,4 +1,3 @@
-// AI-GENERATED — not an architecture reference
 #include "projectBranding/ProjectBrandingQueries.h"
 
 #ifdef HAVE_TRILOGY

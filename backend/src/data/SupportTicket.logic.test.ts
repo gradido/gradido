@@ -320,11 +320,11 @@ describe('supportTicketMailRecipients', () => {
     ])
   })
 
-  it('compares the tags without case and accents, as the list does in SQL', () => {
+  it('compares the tags by creationGroupTagKey, as the list does in SQL: case aside, accents count', () => {
     const cafe = moderator(16, groups(['Café']))
-    expect(ids(supportTicketMailRecipients([cafe], inGroup('cafe'), []))).toEqual([16])
-    expect(ids(supportTicketMailRecipients([cafe], inGroup('CAFE'), []))).toEqual([16])
-    expect(ids(supportTicketMailRecipients([cafe], inGroup('cafes'), []))).toEqual([])
+    expect(ids(supportTicketMailRecipients([cafe], inGroup('café'), []))).toEqual([16])
+    expect(ids(supportTicketMailRecipients([cafe], inGroup('CAFÉ'), []))).toEqual([16])
+    expect(ids(supportTicketMailRecipients([cafe], inGroup('cafe'), []))).toEqual([])
   })
 
   it('mails the administrators only where no moderator is left, whatever their scope', () => {

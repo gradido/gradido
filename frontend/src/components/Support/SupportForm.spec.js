@@ -43,7 +43,7 @@ vi.mock('@/composables/useToast', () => ({
 // The group field is the contribution form's (useCreationGroupChoice has its own spec there).
 vi.mock('@/composables/useCreationGroupChoice', async () => {
   const { ref } = await import('vue')
-  const choice = { selected: ref(''), options: ref([]), selectedLabel: ref('') }
+  const choice = { selected: ref(null), options: ref([]), selectedLabel: ref('') }
   return { useCreationGroupChoice: () => choice, __choice: choice }
 })
 vi.mock('@/components/Inputs/ValidatedInput', () => ({
@@ -67,7 +67,7 @@ const sendButton = (wrapper) => wrapper.find('[data-test="support-send"]')
 describe('SupportForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    __choice.selected.value = ''
+    __choice.selected.value = null
     __choice.selectedLabel.value = ''
     __store.supportTicketsActive = null
   })
@@ -75,7 +75,7 @@ describe('SupportForm', () => {
   it('says who reads the request, by the group chosen', async () => {
     const wrapper = mountForm()
     expect(wrapper.text()).toContain('support.readBy.none')
-    __choice.selected.value = 'garden'
+    __choice.selected.value = 3
     __choice.selectedLabel.value = 'Garten'
     await flushPromises()
     expect(wrapper.text()).toContain('support.readBy.group {"group":"Garten"}')
@@ -95,14 +95,14 @@ describe('SupportForm', () => {
 
   it('files the request in the group chosen, says so, and moves on', async () => {
     mockMutate.mockResolvedValue({ data: { createSupportTicket: { id: 12 } } })
-    __choice.selected.value = 'garden'
+    __choice.selected.value = 3
     const wrapper = mountForm()
     await wrapper.find('textarea').setValue('Wie schöpfe ich?')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(mockMutate).toHaveBeenCalledWith({
       text: 'Wie schöpfe ich?',
-      creationGroupTag: 'garden',
+      creationGroupId: 3,
     })
     expect(mockToastSuccess).toHaveBeenCalledWith('support.sent')
     expect(wrapper.emitted('sent')).toHaveLength(1)
@@ -131,7 +131,7 @@ describe('SupportForm', () => {
     await wrapper.find('textarea').setValue('Wie schöpfe ich?')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(mockMutate).toHaveBeenCalledWith({ text: 'Wie schöpfe ich?', creationGroupTag: null })
+    expect(mockMutate).toHaveBeenCalledWith({ text: 'Wie schöpfe ich?', creationGroupId: null })
   })
 
   it('words a refusal, and keeps the words', async () => {

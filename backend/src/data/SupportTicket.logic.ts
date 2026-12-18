@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import type { DbUser, SupportTicketMessageType, SupportTicketStatus } from 'database'
-import { DomainError } from 'shared'
+import { creationGroupTagKey, DomainError } from 'shared'
 import { handledGroupsTakeIn } from './HandledCreationGroups.logic'
 import type { HandledCreationGroups } from './HandledCreationGroups.schema'
 
@@ -127,10 +127,6 @@ export interface SupportTicketMailCandidate {
 /** The most moderators one request mails (SUA-018, point 3). */
 export const SUPPORT_TICKET_MAIL_RECIPIENTS_MAX = 20
 
-/** A scope's tag against a request's group, ignoring case and accents as the column's collation does. */
-const sameTag = (a: string, b: string): boolean =>
-  a.localeCompare(b, undefined, { sensitivity: 'base' }) === 0
-
 /**
  * Who hears of a request by mail -- a new one, or one handed on to `group` (null: no group): a
  * staircase (SUA-027), each step among those who find the request in their list
@@ -149,11 +145,11 @@ const sameTag = (a: string, b: string): boolean =>
  * gets nothing, and neither does anybody in `notFor` -- the asking member, who handed on: they fall
  * out first, so the request of a group's only moderator still reaches somebody.
  */
-export const supportTicketMailRecipients = <T extends SupportTicketMailCandidate>(
+export function supportTicketMailRecipients<T extends SupportTicketMailCandidate>(
   candidates: T[],
   group: { id: number; tag: string } | null,
   notFor: number[],
-): T[] => {
+): T[] {
   const left = candidates
     .filter(({ id, handlesSupportTickets }) => handlesSupportTickets && !notFor.includes(id))
     .sort((a, b) => a.id - b.id)
@@ -161,7 +157,9 @@ export const supportTicketMailRecipients = <T extends SupportTicketMailCandidate
     ({ isAdmin, seesAllCreationGroups, tags, seesUntagged }) =>
       !isAdmin &&
       !seesAllCreationGroups &&
-      (group === null ? seesUntagged : tags.some((tag) => sameTag(tag, group.tag))),
+      (group === null
+        ? seesUntagged
+        : tags.some((tag) => creationGroupTagKey(tag) === creationGroupTagKey(group.tag))),
   )
   const seeEverything = left.filter(
     ({ isAdmin, seesAllCreationGroups }) => !isAdmin && seesAllCreationGroups,
