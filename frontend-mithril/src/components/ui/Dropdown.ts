@@ -24,6 +24,25 @@ let lastId = 0
 // an entry of the menu: `menuitem`, `menuitemradio` or `menuitemcheckbox`
 const ENTRY = '[role^="menuitem"]'
 
+/** The top and bottom of what is seen at `element`: the window, less what its ancestors cut off. */
+function visibleRange(element: Element) {
+  let top = 0
+  let bottom = window.innerHeight
+  // not the body: its overflow is the window's
+  for (
+    let ancestor = element.parentElement;
+    ancestor && ancestor !== document.body;
+    ancestor = ancestor.parentElement
+  ) {
+    if (getComputedStyle(ancestor).overflowY !== 'visible') {
+      const edges = ancestor.getBoundingClientRect()
+      top = Math.max(top, edges.top)
+      bottom = Math.min(bottom, edges.bottom)
+    }
+  }
+  return { top, bottom }
+}
+
 /**
  * A menu button (WAI-ARIA); `children` are the entries of its menu:
  * `li[role=none] > button.dropdown-item[role=menuitem][tabindex=-1]`. An entry that cannot be
@@ -33,8 +52,8 @@ const ENTRY = '[role^="menuitem"]'
  * ↑ go round the entries, Home and End to the ends. It closes on a choice and on Escape, and
  * the focus goes back to the button; Tab closes it and goes on, and a click beside it closes
  * it and leaves the focus where the click put it. The menu
- * opens below the button, or above it where the window has more room there and the menu does
- * not fit below; it is never higher than the room it opens into.
+ * opens below the button, or above it where more room is seen there and the menu does not fit
+ * below; it is never higher than the room it opens into, also after a scroll or a resize.
  */
 export class Dropdown implements m.ClassComponent<DropdownAttrs> {
   readonly #id = `dropdown-${++lastId}`
@@ -47,6 +66,21 @@ export class Dropdown implements m.ClassComponent<DropdownAttrs> {
     this.#open = true
     this.#focusOnOpen = focus
     document.addEventListener('click', this.#closeBeside, true)
+    window.addEventListener('scroll', this.#placeAnew, true)
+    window.addEventListener('resize', this.#placeAnew)
+  }
+
+  #unlisten() {
+    document.removeEventListener('click', this.#closeBeside, true)
+    window.removeEventListener('scroll', this.#placeAnew, true)
+    window.removeEventListener('resize', this.#placeAnew)
+  }
+
+  // `onupdate` measures; the menu's own scrolling moves nothing
+  readonly #placeAnew = ({ target }: Event) => {
+    if (!(target instanceof Node && this.#dom?.contains(target))) {
+      m.redraw()
+    }
   }
 
   readonly #close = (focusButton = true) => {
@@ -54,7 +88,7 @@ export class Dropdown implements m.ClassComponent<DropdownAttrs> {
     if (focusButton) {
       document.getElementById(`${this.#id}-button`)?.focus()
     }
-    document.removeEventListener('click', this.#closeBeside, true)
+    this.#unlisten()
   }
 
   // a listener on the document, outside of Mithril's handlers: it redraws itself
@@ -78,16 +112,21 @@ export class Dropdown implements m.ClassComponent<DropdownAttrs> {
     if (!this.#open || !menu) {
       return
     }
+    // measured at its full height, which takes the scrolling away
+    const { scrollTop } = menu
     menu.style.maxHeight = ''
     const button = dom.getBoundingClientRect()
-    const below = window.innerHeight - button.bottom
-    const up = !attrs.noFlip && menu.offsetHeight > below && button.top > below
+    const visible = visibleRange(dom)
+    const below = visible.bottom - button.bottom
+    const above = button.top - visible.top
+    const up = !attrs.noFlip && menu.offsetHeight > below && above > below
     menu.style.top = up ? 'auto' : '100%'
     menu.style.bottom = up ? '100%' : 'auto'
     // a height of the menu's own stylesheet stays where the room is larger
-    const room = up ? button.top : below
+    const room = Math.max(up ? above : below, 0)
     const own = Number.parseFloat(getComputedStyle(menu).maxHeight)
     menu.style.maxHeight = `${Number.isNaN(own) ? room : Math.min(own, room)}px`
+    menu.scrollTop = scrollTop
     if (this.#focusOnOpen) {
       const entries = [...menu.querySelectorAll<HTMLElement>(ENTRY)]
       entries.at(this.#focusOnOpen === 'first' ? 0 : -1)?.focus()
@@ -96,7 +135,7 @@ export class Dropdown implements m.ClassComponent<DropdownAttrs> {
   }
 
   onremove() {
-    document.removeEventListener('click', this.#closeBeside, true)
+    this.#unlisten()
   }
 
   readonly #onkeydown = (
