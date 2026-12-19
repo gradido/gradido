@@ -5,6 +5,7 @@ import { repeatWhileVisible } from '@/browser/timer'
 import { isPhone } from '@/browser/viewport'
 import { PAGE_SIZE } from '@/components/contributions/ContributionList'
 import { Pagination } from '@/components/ui/Pagination'
+import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { Resource } from '@/data/Resource'
 import { t } from '@/i18n'
 import { restClient, restRequest } from '@/rest/client'
@@ -57,29 +58,35 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
       // a list that could not be read is no empty list; the next turn of the poll asks again
       !answer && this.#list.hasErrors()
         ? m('.page-text', { 'data-test': 'support-list-failed' }, t('support.failed'))
-        : answer?.tickets.length === 0
+        : !answer
           ? m(
-              '.page-text',
-              { 'data-test': 'support-no-requests' },
-              page === 1 ? t('support.noRequests') : t('contribution.noContributions.emptyPage'),
+              'div',
+              { 'aria-busy': 'true' },
+              m(Placeholder, { type: PlaceholderType.Row, resource: this.#list }),
             )
-          : m(
-              '.support-ticket-list',
-              answer?.tickets.map((ticket) =>
-                m(
-                  '.mb-3',
-                  { key: ticket.id, id: `supportTicket-${ticket.id}` },
-                  m(SupportTicketRow, {
-                    ticket,
-                    open: this.#open === ticket.id,
-                    ontoggle: () => {
-                      this.#open = this.#open === ticket.id ? undefined : ticket.id
-                    },
-                    onchanged: () => this.#load(),
-                  }),
+          : answer.tickets.length === 0
+            ? m(
+                '.page-text',
+                { 'data-test': 'support-no-requests' },
+                page === 1 ? t('support.noRequests') : t('contribution.noContributions.emptyPage'),
+              )
+            : m(
+                '.support-ticket-list',
+                answer.tickets.map((ticket) =>
+                  m(
+                    '.mb-3',
+                    { key: ticket.id, id: `supportTicket-${ticket.id}` },
+                    m(SupportTicketRow, {
+                      ticket,
+                      open: this.#open === ticket.id,
+                      ontoggle: () => {
+                        this.#open = this.#open === ticket.id ? undefined : ticket.id
+                      },
+                      onchanged: () => this.#load(),
+                    }),
+                  ),
                 ),
               ),
-            ),
       answer &&
         (pages > 1 || page > 1) &&
         m(Pagination, {

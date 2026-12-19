@@ -74,6 +74,32 @@ const groupField = (page: Page) => page_(page).locator('#contribution-creation-g
 test.beforeEach(({ page }) => page.clock.install({ time: new Date('2026-11-27T10:00:00Z') }))
 
 test.describe('the form', () => {
+  test('stands for itself until it is loaded, and asks again where it could not be', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet shows nothing meanwhile')
+    const held = Promise.withResolvers<unknown>()
+    // by the tab: a page is entered only once every answer is here
+    await enterWallet(page, graphql, 'contributions/own-contributions', {
+      ...PAGE,
+      suggestedCreationGroup: () => held.promise,
+    })
+    await page_(page).locator('a[href$="/contributions/contribute"]').click()
+    await expect(page_(page).locator('.tab-content [aria-busy="true"]')).toBeVisible()
+    await expect(field(page, 'memo')).toHaveCount(0)
+    held.resolve(new Failure('kaputt'))
+    await expect(page_(page)).toContainText(text('wait.failed'))
+    graphql.answer({ suggestedCreationGroup: { id: 1, ...GARDEN } })
+    // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
+    await page.clock.fastForward(1000)
+    await page_(page)
+      .getByRole('button', { name: text('wait.retry') })
+      .click()
+    await expect(groupField(page).locator('.themed-select-toggle')).toContainText(GARDEN.name)
+    await expect(field(page, 'memo')).toBeVisible()
+  })
+
   test('shows what is open in both months, and asks for a contribution', async ({
     page,
     graphql,
@@ -82,6 +108,50 @@ test.describe('the form', () => {
     await expect(submit(page)).toBeDisabled()
     await expect(field(page, 'amount')).toHaveValue('20')
     await sameElementPicture(page_(page), info, 'contribution-form', [address(page)])
+  })
+
+  test('lets the groups scroll in a low window, none of them out of sight', async ({
+    page,
+    graphql,
+  }) => {
+    const many = Array.from({ length: 14 }, (_, at) => ({
+      id: at + 1,
+      tag: `gruppe${at + 1}`,
+      name: `Gruppe ${at + 1}`,
+    }))
+    await enterWallet(page, graphql, 'contributions/contribute', { ...PAGE, creationGroups: many })
+    const toggle = groupField(page).locator('.themed-select-toggle')
+    const menu = groupField(page).locator('.dropdown-menu.show')
+    // how far the menu stands out of the window or of the form, which cuts it off
+    const outOfSight = () =>
+      menu.evaluate((element) => {
+        const { top, bottom } = element.getBoundingClientRect()
+        const form = element.closest('form')?.getBoundingClientRect()
+        return Math.round(
+          Math.max(
+            -top,
+            bottom - window.innerHeight,
+            (form?.top ?? 0) - top,
+            bottom - (form?.bottom ?? 0),
+            0,
+          ),
+        )
+      })
+    const scrolls = () => menu.evaluate((element) => element.scrollHeight > element.clientHeight)
+    await toggle.click()
+    await expect(menu).toBeVisible()
+    // low while the menu is open: the developer tools below the page
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 0, height: 400 })
+    for (const block of ['end', 'start'] as const) {
+      await toggle.evaluate(
+        (element, to) => element.scrollIntoView({ block: to, behavior: 'instant' }),
+        block,
+      )
+      await expect.poll(outOfSight).toBeLessThanOrEqual(1)
+      expect(await scrolls()).toBe(true)
+    }
+    await menu.locator('.dropdown-item', { hasText: 'Gruppe 14' }).click()
+    await expect(toggle).toHaveText('Gruppe 14')
   })
 
   test('reckons the amount from the hours, and files the contribution in its group', async ({
@@ -338,6 +408,20 @@ test.describe('the own contributions', () => {
     await sameElementPicture(page_(page), info, 'contributions-own', [address(page)])
   })
 
+  test('say so where they could not be read, and are asked again', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet shows no list')
+    await enterWallet(page, graphql, OWN, { ...PAGE, listContributions: new Failure('kaputt') })
+    await expect(page_(page)).toContainText(text('wait.failed'))
+    graphql.answer(list([contribution(3)]))
+    await page_(page)
+      .getByRole('button', { name: text('wait.retry') })
+      .click()
+    await expect(row(page, 3)).toBeVisible()
+  })
+
   test('say so where there are none', async ({ page, graphql }) => {
     await enterWallet(page, graphql, OWN, PAGE)
     await expect(page_(page).locator('.page-text')).toHaveText(
@@ -450,7 +534,6 @@ test.describe('the own contributions', () => {
     await row(page, 3).locator('.test-edit-contribution').click()
     await expect(submit(page)).toHaveText(text('form.change'))
     await expect(toggle).toBeDisabled()
-    await expect.poll(() => graphql.sentFor('creationGroups').length).toBe(2)
     held.resolve([
       { id: 1, ...GARDEN },
       { id: 2, ...CHOIR },

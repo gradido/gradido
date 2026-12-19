@@ -40,4 +40,5 @@ export const createSupportTicketMessageSchema = v.object({
 /** The answer of GET /api/community-facts. */
 export { communityFactsResultSchema as communityFactsSchema }
 
-export type Staff = v.InferOutput<typeof communityFactsResultSchema>['staff']
+export type CommunityFacts = v.InferOutput<typeof communityFactsResultSchema>
+export type Staff = CommunityFacts['staff']
