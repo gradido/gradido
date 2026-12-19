@@ -14,20 +14,77 @@ import { processXComCompleteTransaction } from './senderSide'
 
 const HOME = Uuid.parse('1c8d7e6f-5a4b-4c3d-9e2f-1a0b9c8d7e6f')
 const PEER = Uuid.parse('7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47')
-const sender = {
+const CREATED_AT = new Date('2026-01-01T00:00:00.000Z')
+const AMOUNT = GradidoUnit.fromString('20')
+const MEMO = 'Danke für die Suppe!'
+const sender: database.DbUser = {
   id: 7,
+  foreign: false,
   gradidoId: Uuid.parse('4f9c1b2e-6d3a-4e8f-9b1c-2a7d5e0f3c61'),
   communityUuid: HOME,
   alias: 'bibi',
+  emailId: 7,
   firstName: 'Bibi',
   lastName: 'Bloxberg',
+  gmsPublishName: 0,
+  humhubPublishName: 0,
+  deletedAt: null,
+  password: 0n,
+  passwordEncryptionType: 0,
+  createdAt: CREATED_AT,
   language: 'de',
-  emailContact: { email: 'bibi@example.org' },
+  referrerId: null,
+  contributionLinkId: null,
+  hideAmountGdd: false,
+  hideAmountGdt: false,
+  gmsAllowed: false,
+  location: null,
+  gmsPublishLocation: 1,
+  aboutMe: null,
+  avatarVisibleToMembers: true,
+  creationAllowed: true,
+  firstCreationStatus: null,
+  transfersInChat: true,
+  gmsRegistered: false,
+  gmsRegisteredAt: null,
+  humhubAllowed: false,
+  accountState: database.AccountState.ACTIVATED,
+  gender: null,
+  salutation: null,
+  creaSignature: null,
+  emailContact: {
+    id: 7,
+    type: 'EMAIL',
+    userId: 7,
+    email: 'bibi@example.org',
+    emailVerificationCode: null,
+    changeVetoCode: null,
+    emailOptInTypeId: 0,
+    emailResendCount: 0,
+    emailChecked: true,
+    gmsPublishEmail: false,
+    countryCode: null,
+    phone: null,
+    gmsPublishPhone: 0,
+    createdAt: CREATED_AT,
+    updatedAt: null,
+    deletedAt: null,
+  },
 }
-const link = {
+const link: database.TransactionLinksSelect = {
   id: 3,
+  userId: sender.id,
+  amountLegacy: null,
+  amount: AMOUNT,
+  holdAvailableAmountLegacy: null,
+  holdAvailableAmount: AMOUNT,
+  memo: MEMO,
   code: 'a1f9c2d41b7e19981fa0d001',
+  createdAt: CREATED_AT,
+  deletedAt: null,
   validUntil: new Date(Date.now() + 86_400_000),
+  redeemedAt: null,
+  redeemedBy: null,
 }
 const client = {
   communityUuid: PEER,
@@ -96,16 +153,9 @@ afterEach(() => {
   }
 })
 
-const send = (transactionLink?: typeof link) =>
-  processXComCompleteTransaction(
-    sender as never,
-    PEER,
-    'peter',
-    GradidoUnit.fromString('20'),
-    'Danke für die Suppe!',
-    transactionLink as never,
-  )
-const payOutLink = () => send(link)
+function send(transactionLink?: database.TransactionLinksSelect) {
+  return processXComCompleteTransaction(sender, PEER, 'peter', AMOUNT, MEMO, transactionLink)
+}
 
 describe('processXComCompleteTransaction without a link', () => {
   it('reverts the other side and books nothing where the recipient could not be stored', async () => {
@@ -136,7 +186,7 @@ describe('processXComCompleteTransaction without a link', () => {
 
 describe('processXComCompleteTransaction with a link', () => {
   it('names the recipient by their row on the pending row, which settles the link with it', async () => {
-    expect(await payOutLink()).toBe(true)
+    expect(await send(link)).toBe(true)
     // the fifth argument is the linked user's id: settlePendingTransaction redeems the link by it
     expect(mapSpy.mock.calls[0][4]).toBe(31)
     expect(settleSpy).toHaveBeenCalledTimes(1)
@@ -145,7 +195,7 @@ describe('processXComCompleteTransaction with a link', () => {
 
   it('pays nothing out where no row of the recipient could be filed', async () => {
     storeSpy.mockResolvedValue({ success: false, error: new Error('alias taken') })
-    await expect(payOutLink()).rejects.toThrow('Transaction failed!')
+    await expect(send(link)).rejects.toThrow('Transaction failed!')
     expect(insertSpy).not.toHaveBeenCalled()
     expect(client.revertSendCoins).toHaveBeenCalled()
     expect(settleSpy).not.toHaveBeenCalled()
@@ -156,7 +206,7 @@ describe('processXComCompleteTransaction with a link', () => {
       success: false,
       error: new CrossCommunityError(CrossCommunityErrorType.transactionLinkNotOpen, 'gone'),
     })
-    await expect(payOutLink()).rejects.toThrow('Transaction failed!')
+    await expect(send(link)).rejects.toThrow('Transaction failed!')
     expect(client.revertSettledSendCoins).toHaveBeenCalled()
     expect(removeLargeSpy).not.toHaveBeenCalled()
   })
