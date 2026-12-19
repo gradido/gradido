@@ -94,7 +94,9 @@ export async function calculateRecipientBalance(
 export async function storeForeignUser(foreignUser: UserPublicInfo): Promise<Result<number>> {
   const [storedUser] = await Promise.all([
     dbUpsertForeignUser(foreignUser),
-    dbUpsertForeignMemberAvatarDates([{ ...foreignUser, checkedAt: new Date() }]),
+    // null is a withdrawal and clears the stored date, a date left out says nothing about it
+    foreignUser.avatarUpdatedAt !== undefined &&
+      dbUpsertForeignMemberAvatarDates([{ ...foreignUser, checkedAt: new Date() }]),
   ])
   return storedUser
 }
