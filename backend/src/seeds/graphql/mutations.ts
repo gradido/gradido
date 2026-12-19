@@ -394,12 +394,19 @@ export const createContribution = gql`
 `
 
 export const updateContribution = gql`
-  mutation ($contributionId: Int!, $amount: GradidoUnit!, $memo: String!, $contributionDate: String!) {
+  mutation (
+    $contributionId: Int!
+    $amount: GradidoUnit!
+    $memo: String!
+    $contributionDate: String!
+    $creationGroupIds: [Int!]
+  ) {
     updateContribution(
       contributionId: $contributionId
       amount: $amount
       memo: $memo
       contributionDate: $contributionDate
+      creationGroupIds: $creationGroupIds
     ) {
       id
       amount

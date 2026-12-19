@@ -34,6 +34,8 @@ const part = (piece: MessagePart) => {
         m('br'),
         ` ${piece.amount === null ? piece.text : n(piece.amount, 'decimal')} GDD`,
       ])
+    case 'groups':
+      return m('span', [m('br'), ` ${piece.text || t('contribution.noGroup')}`])
     default:
       return m('span', piece.text)
   }
@@ -42,7 +44,7 @@ const part = (piece: MessagePart) => {
 /**
  * A message of the thread, leaning to the side of who wrote it: the moderation's to the right,
  * the member's to the left, all in one grey. A note and a change say what they are in their head;
- * a change's record shows the old date, text and amount. A support request's thread has one kind
+ * a change's record shows the old date, text, amount and groups. A support request's thread has one kind
  * more (K4): the line a handing on left, from which group to which.
  */
 export class ThreadMessageItem implements ClassComponent<Attrs> {

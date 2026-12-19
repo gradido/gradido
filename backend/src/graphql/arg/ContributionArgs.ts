@@ -20,8 +20,9 @@ export class ContributionArgs {
   @isValidDateString()
   contributionDate: string
 
-  // Group functions: the creation groups chosen on submission, by id; unknown ones are ignored.
-  // Optional and non-blocking.
-  @Field(() => [Int], { nullable: true, defaultValue: [] })
+  // Group functions: the creation groups chosen, by id; unknown ones are ignored. Optional and
+  // non-blocking. Not sent: on submission none, on a change the groups stay as they are -- a
+  // client that sends none would otherwise empty them; `[]` takes them away.
+  @Field(() => [Int], { nullable: true })
   creationGroupIds?: number[] | null
 }
