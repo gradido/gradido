@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
-import { fullUser } from '@test/fullUser'
+import { fullUser } from 'core/test/fullUser'
 import {
   ChatMessageReactionSelect,
   ChatMessageSelect,

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import * as database from 'database'
 import { GradidoUnit, Uuid } from 'shared'
+import { fullUser } from '../../../test/fullUser'
 import { CONFIG } from '../../config'
 import * as emails from '../../emails'
 import * as logic from '../../logic'
@@ -14,63 +15,16 @@ import { processXComCompleteTransaction } from './senderSide'
 
 const HOME = Uuid.parse('1c8d7e6f-5a4b-4c3d-9e2f-1a0b9c8d7e6f')
 const PEER = Uuid.parse('7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47')
-const CREATED_AT = new Date('2026-01-01T00:00:00.000Z')
 const AMOUNT = GradidoUnit.fromString('20')
 const MEMO = 'Danke für die Suppe!'
-const sender: database.DbUser = {
+const sender = fullUser({
   id: 7,
-  foreign: false,
   gradidoId: Uuid.parse('4f9c1b2e-6d3a-4e8f-9b1c-2a7d5e0f3c61'),
   communityUuid: HOME,
   alias: 'bibi',
-  emailId: 7,
   firstName: 'Bibi',
   lastName: 'Bloxberg',
-  gmsPublishName: 0,
-  humhubPublishName: 0,
-  deletedAt: null,
-  password: 0n,
-  passwordEncryptionType: 0,
-  createdAt: CREATED_AT,
-  language: 'de',
-  referrerId: null,
-  contributionLinkId: null,
-  hideAmountGdd: false,
-  hideAmountGdt: false,
-  gmsAllowed: false,
-  location: null,
-  gmsPublishLocation: 1,
-  aboutMe: null,
-  avatarVisibleToMembers: true,
-  creationAllowed: true,
-  firstCreationStatus: null,
-  transfersInChat: true,
-  gmsRegistered: false,
-  gmsRegisteredAt: null,
-  humhubAllowed: false,
-  accountState: database.AccountState.ACTIVATED,
-  gender: null,
-  salutation: null,
-  creaSignature: null,
-  emailContact: {
-    id: 7,
-    type: 'EMAIL',
-    userId: 7,
-    email: 'bibi@example.org',
-    emailVerificationCode: null,
-    changeVetoCode: null,
-    emailOptInTypeId: 0,
-    emailResendCount: 0,
-    emailChecked: true,
-    gmsPublishEmail: false,
-    countryCode: null,
-    phone: null,
-    gmsPublishPhone: 0,
-    createdAt: CREATED_AT,
-    updatedAt: null,
-    deletedAt: null,
-  },
-}
+})
 const link: database.TransactionLinksSelect = {
   id: 3,
   userId: sender.id,
@@ -80,7 +34,7 @@ const link: database.TransactionLinksSelect = {
   holdAvailableAmount: AMOUNT,
   memo: MEMO,
   code: 'a1f9c2d41b7e19981fa0d001',
-  createdAt: CREATED_AT,
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
   deletedAt: null,
   validUntil: new Date(Date.now() + 86_400_000),
   redeemedAt: null,

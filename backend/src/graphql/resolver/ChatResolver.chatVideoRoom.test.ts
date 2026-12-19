@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
-import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
+import { fullUser } from 'core/test/fullUser'
 import { ChatVideoServerSelect, dbInsertEvent, dbSelectChatVideoServers, EventType } from 'database'
 import { chatVideoServerPool } from '@/apis/jitsi/chatVideoServerPool'
 import { probeJitsiServer } from '@/apis/jitsi/jitsiProbe'
