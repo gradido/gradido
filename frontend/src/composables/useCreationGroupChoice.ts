@@ -18,8 +18,8 @@ type CreationGroup = { id: number; tag: string; name: string | null }
  *
  * `suggest` is false where nothing is to be pre-filled (a contribution being edited): then the
  * suggestion is not even asked for. `initialTag`: the group a contribution being edited is in,
- * chosen once the groups are known (`startedWith`), as its row names it; until then nothing can
- * be chosen (`pending`).
+ * chosen once the groups are known (`startedWith`), as its row names it. Until the suggestion or
+ * that group is here, or could not be read, nothing can be chosen and nothing sent (`pending`).
  */
 export function useCreationGroupChoice({
   initial = null as number | null,
@@ -39,7 +39,7 @@ export function useCreationGroupChoice({
   // switched to "no group". Note that cache-and-network would not do: it hands over the stale
   // value first, and by the time the real answer lands the field is filled, so the guard below
   // refuses to correct it.
-  const { result: suggestedCreationGroupResult } = useQuery(
+  const { result: suggestedCreationGroupResult, loading: suggestionLoading } = useQuery(
     suggestedCreationGroupQuery,
     {},
     { fetchPolicy: 'no-cache', enabled: suggest },
@@ -68,7 +68,9 @@ export function useCreationGroupChoice({
   )
   // a choice of "(no group)" made here could not be told from the field's start
   const pending = computed(
-    () => initialTag !== null && startedWith.value === null && creationGroupsLoading.value,
+    () =>
+      suggestionLoading.value ||
+      (initialTag !== null && startedWith.value === null && creationGroupsLoading.value),
   )
   // immediate: the groups may come from the cache, known before anything changes
   watch(

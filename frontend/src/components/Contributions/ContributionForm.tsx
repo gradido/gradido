@@ -162,7 +162,10 @@ export const ContributionForm = defineComponent({
       })
     })
 
-    const disabled = computed(() => !validationSchema.value.isValidSync(form) || submitted.value)
+    const disabled = computed(
+      () =>
+        !validationSchema.value.isValidSync(form) || submitted.value || creationGroupPending.value,
+    )
 
     // decide message if no open creation exists
     const noOpenCreation = computed(() => {
