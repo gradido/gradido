@@ -14,7 +14,7 @@ import { booleanAnswer } from '@/schema/Answer'
 import { BackendMember, Member, memberSchema, verifyLoginSchema } from '@/schema/Member'
 import { ownPathSchema } from '../schema/Path'
 import { DeviceStore, DeviceStoreBasicType } from '../store/DeviceStore'
-import { FULL_AUTH_TOKEN_VALID_BUFFER_MS } from './const'
+import { FULL_AUTH_TOKEN_VALID_BUFFER_MS, PARKED_AMOUNT_NAME } from './const'
 
 /** Where the wallet keeps its state in localStorage; the key of the old wallet. */
 const STATE_KEY = 'gradido-frontend'
@@ -509,6 +509,8 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     if (currentMemberId === askingMemberId) {
       this.#authToken.set(null)
       this.#liteToken.set(null)
+      // the sale at a till ends with who runs it
+      localStorage.removeItem(`${PARKED_AMOUNT_NAME}:${askingMemberId}`)
       this.#memberId = undefined
       location.assign(`${BASE_PATH}/login`)
     }

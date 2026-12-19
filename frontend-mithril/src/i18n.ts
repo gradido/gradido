@@ -119,6 +119,8 @@ export function d(date: Date, format: keyof typeof DATE_FORMATS) {
 const NUMBER_FORMATS = {
   decimal: { minimumFractionDigits: 2, maximumFractionDigits: 2 },
   ungroupedDecimal: { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false },
+  // a rate, not a sum
+  rate: { minimumFractionDigits: 4, maximumFractionDigits: 4 },
 } satisfies Record<string, Intl.NumberFormatOptions>
 
 /** `value` in the language shown: as it comes, or with two places (the sums of GDD). */

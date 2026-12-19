@@ -19,6 +19,8 @@ import { Sidebar } from './Sidebar'
 export type DashboardLayoutAttrs = {
   /** The heading over the page; none where the page needs the room. */
   title?: string
+  /** The page stands in the heading's place on the desk, level with the tools. */
+  atHeading?: true
   /** Navbar, heading and balance give their room to the page: everywhere, or on a phone. */
   bare?: true | 'phone'
   /** The menu of the settings stands in the place of the wallet's (on the desk). */
@@ -41,7 +43,7 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
   #menuOpenOn?: string
 
   view({
-    attrs: { title, bare, settingsMenu, aside, asideOnPhone },
+    attrs: { title, atHeading, bare, settingsMenu, aside, asideOnPhone },
     children,
   }: m.CVnode<DashboardLayoutAttrs>) {
     // another page shuts the drawer for good: coming back to the one it was opened on does not
@@ -140,7 +142,11 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
                   // the air under the cards; elsewhere the phone keeps the page close under its heading
                   m(
                     '.main-content',
-                    { class: carded ? 'mt-3' : 'mt-0 mt-lg-3' },
+                    {
+                      class: [carded ? 'mt-3' : 'mt-0 mt-lg-3', atHeading && 'content-at-heading']
+                        .filter(Boolean)
+                        .join(' '),
+                    },
                     // where the page begins, and gone where the page takes the whole screen
                     m(EmailConfirmationStrip, { class: chrome }),
                     children,

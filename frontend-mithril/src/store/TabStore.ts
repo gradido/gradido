@@ -60,3 +60,6 @@ export class TabStore<const TSchema extends v.GenericSchema> {
  * sign-in in this tab goes on to. The tab's own: a sign-in in another tab goes to the overview.
  */
 export const redirectPath = new TabStore('gradido-redirect-path', ownPathSchema)
+
+/** Whether the scanner was open in this tab before. */
+export const scannerOpened = new TabStore('gradido-scanner-opened', v.boolean())
