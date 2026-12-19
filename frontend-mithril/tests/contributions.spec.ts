@@ -30,6 +30,7 @@ const message = (id: number, words: string, more = {}) => ({
   ...more,
 })
 const GARDEN = { tag: 'garten', name: 'Gemeinschaftsgarten' }
+const CHOIR = { tag: 'chor', name: 'Chor' }
 const contribution = (id: number, more = {}) => ({
   id,
   amount: '40',
@@ -68,6 +69,7 @@ const address = (page: Page) => page.getByTestId('gradido-address-host')
 const field = (page: Page, name: string) => page_(page).locator(`[name="${name}"]`)
 const submit = (page: Page) => page_(page).getByTestId('button-submit')
 const row = (page: Page, id: number) => page.locator(`#contributionListItem-${id}`)
+const groupField = (page: Page) => page_(page).locator('#contribution-creation-group-group')
 
 test.beforeEach(({ page }) => page.clock.install({ time: new Date('2026-11-27T10:00:00Z') }))
 
@@ -357,8 +359,7 @@ test.describe('the own contributions', () => {
     await expect(field(page, 'memo')).toHaveValue('Beete im Gemeinschaftsgarten gejätet')
     await expect(field(page, 'hours')).toHaveValue('2.00')
     await expect(field(page, 'contributionDate')).toHaveValue('2026-11-20')
-    // the group stays as it is: the field is a new contribution's
-    await expect(page_(page).getByTestId('contribution-creation-group')).toHaveCount(0)
+    await expect(groupField(page).locator('.themed-select-toggle')).toContainText(GARDEN.name)
     await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet und gegossen')
     await expect(submit(page)).toHaveText(text('form.change'))
     await submit(page).click()
@@ -371,9 +372,64 @@ test.describe('the own contributions', () => {
         amount: '40',
         memo: 'Beete im Gemeinschaftsgarten gejätet und gegossen',
         contributionDate: '2026-11-20',
+        // its group untouched: not sent, it stays
       },
     ])
   })
+
+  // the old wallet has the groups in its cache then, before the form of the change is drawn
+  test('open one with its group, also after the form of a new one', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, 'contributions/contribute', {
+      ...PAGE,
+      ...list([contribution(3)]),
+      updateContribution: { id: 3 },
+    })
+    await expect(groupField(page).locator('.themed-select-toggle')).toContainText(
+      text('contribution.creationGroup.none'),
+    )
+    await page_(page).locator('a[href$="/contributions/own-contributions"]').click()
+    await row(page, 3).locator('.test-edit-contribution').click()
+    await expect(submit(page)).toHaveText(text('form.change'))
+    await expect(groupField(page).locator('.themed-select-toggle')).toContainText(GARDEN.name)
+    await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet und gegossen')
+    await submit(page).click()
+    await expect(page.getByText(text('contribution.updated'))).toBeVisible()
+    const [sent] = graphql.sentFor('updateContribution')
+    expect(sent.variables).not.toHaveProperty('creationGroupIds')
+  })
+
+  for (const [what, choice, creationGroupIds] of [
+    ['move one to another group', CHOIR.name, [2]],
+    ['take the group of one away', text('contribution.creationGroup.none'), []],
+  ] as const) {
+    test(what, async ({ page, graphql }) => {
+      await enterWallet(page, graphql, OWN, {
+        ...PAGE,
+        creationGroups: [
+          { id: 1, ...GARDEN },
+          { id: 2, ...CHOIR },
+        ],
+        ...list([contribution(3)]),
+        updateContribution: { id: 3 },
+      })
+      await row(page, 3).locator('.test-edit-contribution').click()
+      await expect(groupField(page).locator('.themed-select-toggle')).toContainText(GARDEN.name)
+      await groupField(page).locator('.themed-select-toggle').click()
+      await groupField(page).locator('.dropdown-item', { hasText: choice }).click()
+      await expect(groupField(page).locator('.themed-select-toggle')).toContainText(choice)
+      await submit(page).click()
+      await expect(page.getByText(text('contribution.updated'))).toBeVisible()
+      expect(graphql.sentFor('updateContribution').map((sent) => sent.variables)).toEqual([
+        {
+          contributionId: 3,
+          amount: '40',
+          memo: 'Beete im Gemeinschaftsgarten gejätet',
+          contributionDate: '2026-11-20',
+          creationGroupIds,
+        },
+      ])
+    })
+  }
 
   test('keep the change open, as typed, while the member looks at another tab', async ({
     page,
@@ -469,11 +525,22 @@ test.describe('the own contributions', () => {
 
   test('show what was changed, and who changed it', async ({ page, graphql }) => {
     const changed = contribution(3, {
-      messagesCount: 1,
+      messagesCount: 3,
       messages: [
         message(
           1,
           'Thu Nov 19 2026 00:00:00 GMT+0000 (Coordinated Universal Time)\n---\nBeete gejätet\n---\n20',
+          { type: 'HISTORY' },
+        ),
+        // since the group may change too, a record holds the groups it had, none too
+        message(
+          2,
+          'Thu Nov 19 2026 00:00:00 GMT+0000 (Coordinated Universal Time)\n---\nBeete gejätet\n---\n20\n---\n#chor',
+          { type: 'HISTORY' },
+        ),
+        message(
+          3,
+          'Thu Nov 19 2026 00:00:00 GMT+0000 (Coordinated Universal Time)\n---\nBeete gejätet\n---\n20\n---\n',
           { type: 'HISTORY' },
         ),
       ],
@@ -482,10 +549,15 @@ test.describe('the own contributions', () => {
     await row(page, 3).getByText(text('Chat'), { exact: true }).click()
     const thread = row(page, 3).locator('.contribution-messages-list')
     await expect(thread.getByTestId('moderator-name')).toHaveText(
-      `${text('community.moderator')} ${text('contribution.isEdited')}`,
+      new Array(3).fill(`${text('community.moderator')} ${text('contribution.isEdited')}`),
     )
     await expect(thread).toContainText(text('contribution.oldContribution'))
     await expect(thread).toContainText('Beete gejätet')
+    const records = thread.getByTestId('message')
+    await expect(records).toHaveCount(3)
+    await expect(records.nth(0)).not.toContainText(text('contribution.creationGroup.none'))
+    await expect(records.nth(1)).toContainText('#chor')
+    await expect(records.nth(2)).toContainText(text('contribution.creationGroup.none'))
   })
 
   test('lead to sending to the moderator who wrote', async ({ page, graphql }) => {

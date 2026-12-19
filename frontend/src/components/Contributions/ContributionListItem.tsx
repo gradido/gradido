@@ -198,6 +198,7 @@ export const ContributionListItem = defineComponent({
                         contributionDate: props.contributionDate,
                         memo: props.memo,
                         amount: props.amount,
+                        creationGroups: props.creationGroups,
                       })
                     }
                   >

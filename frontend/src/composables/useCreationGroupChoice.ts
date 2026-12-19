@@ -17,9 +17,14 @@ type CreationGroup = { id: number; tag: string; name: string | null }
  * last statement, derived in the backend, unless something is already chosen.
  *
  * `suggest` is false where nothing is to be pre-filled (a contribution being edited): then the
- * suggestion is not even asked for.
+ * suggestion is not even asked for. `initialTag`: the group a contribution being edited is in,
+ * chosen once the groups are known (`startedWith`), as its row names it.
  */
-export function useCreationGroupChoice({ initial = null as number | null, suggest = true } = {}) {
+export function useCreationGroupChoice({
+  initial = null as number | null,
+  initialTag = null as string | null,
+  suggest = true,
+} = {}) {
   const { t, locale } = useI18n()
   const { result: creationGroupsResult } = useQuery(creationGroupsQuery)
   // Asked of the server every time, never taken from the cache. Submitting swaps a form out for
@@ -52,6 +57,18 @@ export function useCreationGroupChoice({ initial = null as number | null, sugges
     return group ? creationGroupLabel(group) : ''
   })
 
+  const startedWith = computed(
+    () => groups.value.find((creationGroup) => creationGroup.tag === initialTag)?.id ?? initial,
+  )
+  // immediate: the groups may come from the cache, known before anything changes
+  watch(
+    startedWith,
+    (id) => {
+      selected.value = id
+    },
+    { immediate: true },
+  )
+
   watch(
     () => suggestedCreationGroupResult.value?.suggestedCreationGroup?.id ?? null,
     (suggestion: number | null) => {
@@ -62,5 +79,5 @@ export function useCreationGroupChoice({ initial = null as number | null, sugges
     { immediate: true },
   )
 
-  return { selected, options, selectedLabel }
+  return { selected, options, selectedLabel, startedWith }
 }
