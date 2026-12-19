@@ -110,6 +110,38 @@ test.describe('the form', () => {
     await sameElementPicture(page_(page), info, 'contribution-form', [address(page)])
   })
 
+  test('lets no group be chosen, and nothing be sent, before the suggestion is here', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('new'), 'the new form is drawn with its groups')
+    const held = Promise.withResolvers<unknown>()
+    // by the tab: a page is entered only once every answer is here
+    await enterWallet(page, graphql, 'contributions/own-contributions', {
+      ...PAGE,
+      suggestedCreationGroup: () => held.promise,
+      createContribution: { id: 12 },
+    })
+    await page_(page).locator('a[href$="/contributions/contribute"]').click()
+    const toggle = groupField(page).locator('.themed-select-toggle')
+    await field(page, 'contributionDate').fill('2026-11-20')
+    await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
+    await field(page, 'hours').fill('2')
+    await expect(field(page, 'amount')).toHaveValue('40.00')
+    await expect(toggle).toBeDisabled()
+    await expect(submit(page)).toBeDisabled()
+    held.resolve({ id: 1, ...GARDEN })
+    await expect(toggle).toContainText(GARDEN.name)
+    const none = text('contribution.creationGroup.none')
+    await toggle.click()
+    await groupField(page).locator('.dropdown-item', { hasText: none }).click()
+    await expect(toggle).toContainText(none)
+    await submit(page).click()
+    await expect(page_(page).getByTestId('success-message')).toBeVisible()
+    const [sent] = graphql.sentFor('createContribution')
+    expect(sent.variables).toHaveProperty('creationGroupIds', [])
+  })
+
   test('lets the groups scroll in a low window, none of them out of sight', async ({
     page,
     graphql,
@@ -416,6 +448,8 @@ test.describe('the own contributions', () => {
     await enterWallet(page, graphql, OWN, { ...PAGE, listContributions: new Failure('kaputt') })
     await expect(page_(page)).toContainText(text('wait.failed'))
     graphql.answer(list([contribution(3)]))
+    // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
+    await page.clock.fastForward(1000)
     await page_(page)
       .getByRole('button', { name: text('wait.retry') })
       .click()
