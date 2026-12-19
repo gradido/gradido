@@ -41,8 +41,8 @@ const client = {
   }),
   settleSendCoins: async () => ({ error: null }),
   emailTransactionReceived: async () => ({ status: 200 }),
-  revertSendCoins: mock(async () => true),
-  revertSettledSendCoins: mock(async () => true),
+  revertSendCoins: mock(async (): Promise<{ error: unknown }> => ({ error: null })),
+  revertSettledSendCoins: mock(async (): Promise<{ error: unknown }> => ({ error: null })),
 }
 
 let spies: { mockRestore: () => void }[] = []
@@ -96,15 +96,43 @@ afterEach(() => {
   }
 })
 
-const payOutLink = () =>
+const send = (transactionLink?: typeof link) =>
   processXComCompleteTransaction(
     sender as never,
     PEER,
     'peter',
     GradidoUnit.fromString('20'),
     'Danke für die Suppe!',
-    link as never,
+    transactionLink as never,
   )
+const payOutLink = () => send(link)
+
+describe('processXComCompleteTransaction without a link', () => {
+  it('reverts the other side and books nothing where the recipient could not be stored', async () => {
+    storeSpy.mockResolvedValue({ success: false, error: new Error('alias taken') })
+    await expect(send()).rejects.toThrow('Transaction failed!')
+    expect(insertSpy).not.toHaveBeenCalled()
+    expect(client.revertSendCoins).toHaveBeenCalledTimes(1)
+    expect(settleSpy).not.toHaveBeenCalled()
+  })
+
+  it('asks again for a revert the other side answered with an error', async () => {
+    storeSpy.mockResolvedValue({ success: false, error: new Error('alias taken') })
+    client.revertSendCoins.mockResolvedValueOnce({ error: { status: 500 } })
+    await expect(send()).rejects.toThrow('Transaction failed!')
+    expect(client.revertSendCoins).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks again for a revert of the settled booking the other side answered with an error', async () => {
+    settleSpy.mockResolvedValue({
+      success: false,
+      error: new CrossCommunityError(CrossCommunityErrorType.insertTxFailed, 'not booked'),
+    })
+    client.revertSettledSendCoins.mockResolvedValueOnce({ error: { status: 500 } })
+    await expect(send()).rejects.toThrow('Transaction failed!')
+    expect(client.revertSettledSendCoins).toHaveBeenCalledTimes(2)
+  })
+})
 
 describe('processXComCompleteTransaction with a link', () => {
   it('names the recipient by their row on the pending row, which settles the link with it', async () => {
@@ -116,7 +144,7 @@ describe('processXComCompleteTransaction with a link', () => {
   })
 
   it('pays nothing out where no row of the recipient could be filed', async () => {
-    storeSpy.mockResolvedValue({ success: false })
+    storeSpy.mockResolvedValue({ success: false, error: new Error('alias taken') })
     await expect(payOutLink()).rejects.toThrow('Transaction failed!')
     expect(insertSpy).not.toHaveBeenCalled()
     expect(client.revertSendCoins).toHaveBeenCalled()

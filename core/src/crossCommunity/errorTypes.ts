@@ -37,12 +37,13 @@ export class CrossCommunityError extends DomainError {
   public constructor(
     public readonly type: CrossCommunityErrorType,
     public readonly message: string,
+    public readonly cause?: unknown,
   ) {
     super(message)
   }
 }
 // short form for cross community error
-export const xcomError = (type: CrossCommunityErrorType, message: string) => ({
+export const xcomError = (type: CrossCommunityErrorType, message: string, cause?: unknown) => ({
   success: false as const,
-  error: new CrossCommunityError(type, message),
+  error: new CrossCommunityError(type, message, cause),
 })

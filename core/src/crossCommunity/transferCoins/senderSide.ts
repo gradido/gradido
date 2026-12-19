@@ -92,7 +92,7 @@ export async function processXComCompleteTransaction(
     const client = ApiClientCache.getInstance().get(recipientCom)
     const pendingResult = await processXComPendingSendCoins(client, tx, sender.id, transactionLink)
     if (!pendingResult.success) {
-      logger.warn(pendingResult.error.message)
+      logger.warn(pendingResult.error)
       // the other community has no such member: the wallet's sentence, as for a member of this one
       if (pendingResult.error.type === CrossCommunityErrorType.notFound) {
         throw new Error(`${RECIPIENT_NOT_FOUND}: ${recipientIdentifier}`)
@@ -103,10 +103,11 @@ export async function processXComCompleteTransaction(
     const committingResult = await processXComCommittingSendCoins(client, tx, foreignUser)
     if (!committingResult.success) {
       if (committingResult.error.type === CrossCommunityErrorType.notFound) {
-        logger.error(committingResult.error.message)
+        logger.error(committingResult.error)
       } else {
         logger.warn(
-          `${recipientCommunityIdentifier} refused our transaction for ${recipientIdentifier} because: ${committingResult.error.message}`,
+          `${recipientCommunityIdentifier} refused our transaction for ${recipientIdentifier} because:`,
+          committingResult.error,
         )
       }
       throw new Error(genericTransactionFailedMessage)
@@ -199,15 +200,14 @@ async function processXComPendingSendCoins(
     const m = `recipient user community uuid: ${recipientUser.communityUuid} and recipient community uuid: ${client.communityUuid} not match`
     return xcomError(CrossCommunityErrorType.unknown, m)
   }
-  // Filed before the pending row, so that the booking names the recipient by their row. Where
-  // another row of their community still holds the alias, none is filed: the pair alone names them.
-  const storedRecipient = await storeForeignUser(recipientUser)
-  const recipientId = storedRecipient.success ? storedRecipient.value : null
+
   // writing the pending transaction on receiver-side was successfull, so now write the sender side
   try {
-    // a link is paid out only to a row it can be marked redeemed by (settlePendingTransaction)
-    if (transactionLink && recipientId === null) {
-      throw new Error(`no row for the recipient of transaction link ${transactionLink.id}`)
+    // filed before the pending row, so that the booking names the recipient by their row
+    const storedRecipient = await storeForeignUser(recipientUser)
+
+    if (!storedRecipient.success) {
+      throw storedRecipient.error
     }
     const insertResult = await dbInsertPendingTransaction(
       mapToPendingTx(
@@ -215,26 +215,27 @@ async function processXComPendingSendCoins(
         senderBalance.value,
         recipientUser,
         userId,
-        recipientId,
+        storedRecipient.value,
         TransactionTypeId.SEND,
       ),
     )
     if (!insertResult.success) {
-      throw insertResult
+      throw insertResult.error
     }
   } catch (err) {
     // revert the existing pending transaction on receiver side
     let revertCount = 0
     do {
-      if (await client.revertSendCoins(v.parse(crossGroupTransactionWireSchema, txData))) {
-        const m = `Error in writing sender pending transaction: ${JSON.stringify(err, null, 2)}`
-        return xcomError(CrossCommunityErrorType.insertPendingTxFailed, m)
+      const reverted = await client.revertSendCoins(
+        v.parse(crossGroupTransactionWireSchema, txData),
+      )
+      if (!reverted.error) {
+        const m = 'Error in writing sender pending transaction'
+        return xcomError(CrossCommunityErrorType.insertPendingTxFailed, m, err)
       }
     } while (CONFIG_CORE.FEDERATION_XCOM_MAXREPEAT_REVERTSENDCOINS > revertCount++)
-    const m =
-      `Error in reverting receiver pending transaction even after revertCount=${revertCount}` +
-      JSON.stringify(err, null, 2)
-    return xcomError(CrossCommunityErrorType.foreignRevertSendCoinFailed, m)
+    const m = `Error in reverting receiver pending transaction even after revertCount=${revertCount}`
+    return xcomError(CrossCommunityErrorType.foreignRevertSendCoinFailed, m, err)
   }
   return { success: true, value: recipientUser }
 }
@@ -270,7 +271,8 @@ async function processXComCommittingSendCoins(
         // revert the existing pending transaction on receiver side
         let revertCount = 0
         do {
-          if (await client.revertSettledSendCoins(tx)) {
+          const reverted = await client.revertSettledSendCoins(tx)
+          if (!reverted.error) {
             // treat revertingSettledSendCoins as an error of the whole sendCoins-process
             return settleResult
           }
@@ -290,6 +292,6 @@ async function processXComCommittingSendCoins(
     const m = `settleSendCoins call failed with error: ${JSON.stringify(acknowledge.error)}`
     return xcomError(CrossCommunityErrorType.apiCallFailed, m)
   } catch (err) {
-    return xcomError(CrossCommunityErrorType.unknown, `Error: ${JSON.stringify(err, null, 2)}`)
+    return xcomError(CrossCommunityErrorType.unknown, 'Error in committing send coins', err)
   }
 }

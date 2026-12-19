@@ -3,25 +3,11 @@ import {
   dbFindLastTransactionBalance,
   dbUpsertForeignMemberAvatarDates,
   dbUpsertForeignUser,
-  foreignMemberAvatarDateSelectSchema,
   TransactionLinksSelect,
   User,
 } from 'database'
-import { getLogger } from 'log4js'
-import {
-  Decay,
-  GradidoUnit,
-  InsufficientBalance,
-  Result,
-  ResultNoError,
-  UserPublicInfo,
-  Uuid,
-} from 'shared'
-import * as v from 'valibot'
-import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
+import { Decay, GradidoUnit, InsufficientBalance, Result, UserPublicInfo, Uuid } from 'shared'
 import { transactionLinksDecayed } from './transactionLink.logic'
-
-const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.logic.user`)
 
 export type UserBalance = {
   balance: GradidoUnit
@@ -102,38 +88,15 @@ export async function calculateRecipientBalance(
 }
 
 /**
- * The picture date another community sent with one of its members, filed under their pair. The
- * pair came with a request or an answer verified with that community's key. A failed write is
- * logged, not raised: the picture date is no reason to fail what it came with.
+ * Files a member of another community with the picture date it sent. The data came with a request
+ * or an answer verified with that community's key. A failed write throws.
  */
-async function storeForeignUserAvatarDate(foreignUser: UserPublicInfo): Promise<void> {
-  try {
-    await dbUpsertForeignMemberAvatarDates([
-      v.parse(foreignMemberAvatarDateSelectSchema, { ...foreignUser, checkedAt: new Date() }),
-    ])
-  } catch (err) {
-    logger.warn('picture date of a member of another community not stored', err)
-  }
-}
-
-export async function storeForeignUser(
-  foreignUser: UserPublicInfo,
-): Promise<ResultNoError<number>> {
-  try {
-    const [existingUserResult] = await Promise.all([
-      dbUpsertForeignUser(foreignUser),
-      storeForeignUserAvatarDate(foreignUser),
-    ])
-    if (!existingUserResult.success) {
-      // warn instead of error, because input data came from outside
-      logger.warn(`couldn't upsert foreign user: ${existingUserResult.error.message}`)
-      return { success: false }
-    }
-    return { success: true, value: existingUserResult.value }
-  } catch (err) {
-    logger.error('error in storeForeignUser;', err)
-  }
-  return { success: false }
+export async function storeForeignUser(foreignUser: UserPublicInfo): Promise<Result<number>> {
+  const [storedUser] = await Promise.all([
+    dbUpsertForeignUser(foreignUser),
+    dbUpsertForeignMemberAvatarDates([{ ...foreignUser, checkedAt: new Date() }]),
+  ])
+  return storedUser
 }
 
 /**
