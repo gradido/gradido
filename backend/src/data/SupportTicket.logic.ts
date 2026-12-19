@@ -30,9 +30,6 @@ export const SUPPORT_TICKET_WRITES_MAX_PER_REQUEST = 1
  */
 export const SUPPORT_TICKET_READS_MAX_PER_REQUEST = 5
 
-/** The longest page of requests: the PAGE_SIZE of the wallet's list and of the admin's. */
-export const SUPPORT_TICKETS_PAGE_SIZE_MAX = 25
-
 /** The window SUPPORT_TICKETS_PER_DAY_MAX counts in: the 24 hours before `now`. */
 export const supportTicketsWindowStart = (now: Date): Date =>
   new Date(now.getTime() - 24 * 60 * 60 * 1000)

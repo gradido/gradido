@@ -38,7 +38,7 @@ export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
     })
   }
 
-  view({ attrs, children }: m.Vnode<PlaceholderAttrs>) {
+  view({ attrs, children }: m.CVnode<PlaceholderAttrs>) {
     const { resource } = attrs
     if (resource.isLoading()) {
       // early exit if a value already exists

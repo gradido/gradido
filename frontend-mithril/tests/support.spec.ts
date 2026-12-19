@@ -93,6 +93,64 @@ test.describe('writing', () => {
     await expect(row(page, 4)).toBeVisible()
   })
 
+  test('waits for the group, and is sent without one where it could not be read', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old form does not wait')
+    const held = Promise.withResolvers<unknown>()
+    // by the tab: a page is entered only once every answer is here
+    await enterWallet(page, graphql, 'support/my-requests', {
+      ...PAGE,
+      suggestedCreationGroup: () => held.promise,
+      createSupportTicket: ticket(4),
+    })
+    await page_(page).locator('a[href$="/support/write"]').click()
+    const group = page_(page).locator('#support-creation-group-group')
+    await words(page).fill('Wie lade ich ein Bild hoch?')
+    await expect(group).toHaveAttribute('aria-busy', 'true')
+    await expect(group.locator('.themed-select-toggle')).toHaveCount(0)
+    await expect(send(page)).toBeDisabled()
+    held.resolve(new Failure('kaputt'))
+    await expect(group).toContainText(text('wait.failed'))
+    await expect(send(page)).toBeEnabled()
+    graphql.answer({ suggestedCreationGroup: GARDEN })
+    // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
+    await page.clock.fastForward(1000)
+    await group.getByRole('button', { name: text('wait.retry') }).click()
+    await expect(group.locator('.themed-select-toggle')).toContainText('Gemeinschaftsgarten')
+    graphql.answer({ suggestedCreationGroup: new Failure('kaputt') })
+    await page.reload()
+    await expect(group).toContainText(text('wait.failed'))
+    await words(page).fill('Wie lade ich ein Bild hoch?')
+    graphql.answer(tickets([ticket(4)]))
+    await send(page).click()
+    await expect(page).toHaveURL(/\/support\/my-requests$/)
+    expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
+      { text: 'Wie lade ich ein Bild hoch?', creationGroupId: null },
+    ])
+  })
+
+  test('lets no group be chosen before the suggestion is here, and is sent where there is none', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('new'), 'the new form shows a placeholder')
+    const held = Promise.withResolvers<unknown>()
+    await enterWallet(page, graphql, 'support/my-requests', {
+      ...PAGE,
+      suggestedCreationGroup: () => held.promise,
+    })
+    await page_(page).locator('a[href$="/support/write"]').click()
+    const toggle = page_(page).locator('#support-creation-group-group .themed-select-toggle')
+    await words(page).fill('Wie lade ich ein Bild hoch?')
+    await expect(toggle).toBeDisabled()
+    await expect(send(page)).toBeDisabled()
+    held.resolve(new Failure('kaputt'))
+    await expect(toggle).toBeEnabled()
+    await expect(send(page)).toBeEnabled()
+  })
+
   test('words a refusal, and keeps the words', async ({ page, graphql }) => {
     await enterWallet(page, graphql, 'support/write', {
       ...PAGE,
@@ -148,12 +206,26 @@ test.describe('the own requests', () => {
     )
   })
 
-  test('say so where they could not be read', async ({ page, graphql }) => {
+  test('say so where they could not be read', async ({ page, graphql }, info) => {
     await enterWallet(page, graphql, MINE, {
       ...PAGE,
       listSupportTickets: new Failure('kaputt'),
     })
-    await expect(page_(page).getByTestId('support-list-failed')).toHaveText(text('support.failed'))
+    if (info.project.name.startsWith('old')) {
+      await expect(page_(page).getByTestId('support-list-failed')).toHaveText(
+        text('support.failed'),
+      )
+      return
+    }
+    await expect(page_(page)).toContainText(text('wait.failed'))
+    await expect(page_(page).locator('[aria-busy="true"]')).toHaveCount(0)
+    graphql.answer(tickets([ticket(3)]))
+    // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
+    await page.clock.fastForward(1000)
+    await page_(page)
+      .getByRole('button', { name: text('wait.retry') })
+      .click()
+    await expect(row(page, 3)).toBeVisible()
   })
 
   test('open the thread when asked, and take the member reply', async ({ page, graphql }, info) => {
@@ -261,6 +333,26 @@ test.describe('the information', () => {
     },
     creationGroups: [GARDEN, { id: 2, tag: 'chor', name: null }],
   }
+
+  test('keeps the way to the support where the rest could not be read', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old page says it in a toast')
+    await enterWallet(page, graphql, 'support/information', {
+      ...PAGE,
+      ...STAFF,
+      searchAdminUsers: new Failure('kaputt'),
+    })
+    const facts = page_(page).locator('.info-statistic')
+    await expect(facts).toContainText(text('wait.failed'))
+    await expect(facts.locator('a[href^="mailto:"]')).toBeVisible()
+    graphql.answer(STAFF)
+    // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
+    await page.clock.fastForward(1000)
+    await facts.getByRole('button', { name: text('wait.retry') }).click()
+    await expect(facts.locator('ul').first()).toHaveText('annazora')
+  })
 
   test('names the community, who administers and moderates it, and its support', async ({
     page,

@@ -33,8 +33,7 @@ export function mapToPendingTx(
   userBalance: UserBalance,
   recipientUserPublic: UserPublicInfo,
   userId: number,
-  // the counterparty's row here, where one could be filed; the pair names them either way
-  linkedUserId: number | null,
+  linkedUserId: number,
   typeId: TransactionTypeId.SEND | TransactionTypeId.RECEIVE,
 ): PendingTransactionInsert {
   const pendingTx = {

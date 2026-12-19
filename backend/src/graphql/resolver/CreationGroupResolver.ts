@@ -39,6 +39,30 @@ function normaliseTag(tag: string): string {
   return normalised
 }
 
+/**
+ * The groups the community's list has something to show for, those its filter offers: the GraphQL
+ * query `communityCreationGroups` and GET /api/contributions/community answer with them.
+ */
+export async function creationGroupsOfCommunityList(): Promise<CreationGroup[]> {
+  const [groups, visible] = await Promise.all([
+    getCreationGroups(),
+    creationGroupIdsInCommunityWindow(),
+  ])
+  return groups.filter(({ id }) => visible.has(id)).map((group) => new CreationGroup(group))
+}
+
+/**
+ * The groups the member's own list has something to show for, those its filter offers: the
+ * GraphQL query `myContributionCreationGroups` and GET /api/contributions/own answer with them.
+ */
+export async function creationGroupsOfOwnList(userId: number): Promise<CreationGroup[]> {
+  const [groups, present] = await Promise.all([
+    getCreationGroups(),
+    creationGroupIdsInUserContributions(userId),
+  ])
+  return groups.filter(({ id }) => present.has(id)).map((group) => new CreationGroup(group))
+}
+
 // Group functions: the canonical, admin-managed list of valid creation groups.
 // Tags are stored WITHOUT the leading '#'. This list feeds submission autocomplete,
 // the personal per-user tag lists and the moderator visibility scope.
@@ -62,11 +86,7 @@ export class CreationGroupResolver {
   @Authorized([RIGHTS.LIST_CREATION_GROUPS])
   @Query(() => [CreationGroup])
   async communityCreationGroups(): Promise<CreationGroup[]> {
-    const [groups, visible] = await Promise.all([
-      getCreationGroups(),
-      creationGroupIdsInCommunityWindow(),
-    ])
-    return groups.filter(({ id }) => visible.has(id)).map((group) => new CreationGroup(group))
+    return creationGroupsOfCommunityList()
   }
 
   // The groups the caller's own "my contributions" list has something to show for. Like
@@ -78,12 +98,7 @@ export class CreationGroupResolver {
   @Authorized([RIGHTS.LIST_CREATION_GROUPS])
   @Query(() => [CreationGroup])
   async myContributionCreationGroups(@Ctx() context: Context): Promise<CreationGroup[]> {
-    const user = getUser(context)
-    const [groups, present] = await Promise.all([
-      getCreationGroups(),
-      creationGroupIdsInUserContributions(user.id),
-    ])
-    return groups.filter(({ id }) => present.has(id)).map((group) => new CreationGroup(group))
+    return creationGroupsOfOwnList(getUser(context).id)
   }
 
   @Authorized([RIGHTS.MANAGE_CREATION_GROUPS])

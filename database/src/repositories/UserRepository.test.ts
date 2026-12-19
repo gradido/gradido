@@ -143,13 +143,43 @@ describe.each([
     ['with a role row', () => peter, 'ADMIN'],
   ])('answers the member %s with their role', async (_, member, role) => {
     const { id, gradidoID } = member()
-    expect(await make().userRoleByGradidoId(gradidoID)).toEqual({ id, role, supportDuty: false })
+    expect(await make().userRoleByGradidoId(gradidoID)).toEqual({
+      id,
+      role,
+      supportDuty: false,
+      creationAllowed: true,
+    })
   })
 
   it('answers null for a gradido id no member has', async () => {
     expect(
       await make().userRoleByGradidoId(Uuid.parse('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11')),
     ).toBeNull()
+  })
+
+  it.each([
+    ['deleted', 'deletedAt', new Date(), null],
+    ['of another community', 'foreign', true, false],
+  ] as const)("counts the community's own accounts, not one %s", async (_, field, on, off) => {
+    expect(await make().countUsers()).toBe(3)
+    await dbUserUpdateField(bob.id, field, on)
+    try {
+      expect(await make().countUsers()).toBe(2)
+    } finally {
+      await dbUserUpdateField(bob.id, field, off)
+    }
+  })
+
+  it("counts the community's deleted accounts as well where asked to, not one of another community", async () => {
+    await dbUserUpdateField(bob.id, 'deletedAt', new Date())
+    await dbUserUpdateField(peter.id, 'foreign', true)
+    try {
+      expect(await make().countUsers(true)).toBe(2)
+      expect(await make().countUsers()).toBe(1)
+    } finally {
+      await dbUserUpdateField(bob.id, 'deletedAt', null)
+      await dbUserUpdateField(peter.id, 'foreign', false)
+    }
   })
 
   describe('findFullUserByGradidoId', () => {

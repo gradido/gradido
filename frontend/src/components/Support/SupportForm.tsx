@@ -41,7 +41,7 @@ export const SupportForm = defineComponent({
     const { t } = useI18n()
     const { toastSuccess, toastError } = useAppToast()
     const store = useWalletStore()
-    const { selected, options, selectedLabel } = useCreationGroupChoice()
+    const { selected, options, selectedLabel, pending } = useCreationGroupChoice()
     const { mutate: createSupportTicketMutation } = useMutation(createSupportTicket)
 
     const text = ref('')
@@ -53,7 +53,8 @@ export const SupportForm = defineComponent({
     // new requests switched off (K5): the server would refuse a request, so nothing is sent
     const off = computed(() => store.supportTicketsActive === false)
     const disabled = computed(
-      () => off.value || sending.value || !supportTicketText.isValidSync(text.value),
+      () =>
+        off.value || sending.value || pending.value || !supportTicketText.isValidSync(text.value),
     )
     const readBy = computed(() =>
       selectedLabel.value
@@ -124,6 +125,7 @@ export const SupportForm = defineComponent({
               <ThemedSelect
                 modelValue={selected.value}
                 options={options.value}
+                disabled={pending.value}
                 data-test='support-creation-group'
                 onUpdate:modelValue={(value: number | null) => {
                   selected.value = value

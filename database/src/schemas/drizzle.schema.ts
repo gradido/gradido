@@ -1167,7 +1167,6 @@ export const foreignMemberAvatarDatesTable = mysqlTable(
 
 export type ForeignMemberAvatarDateSelect = typeof foreignMemberAvatarDatesTable.$inferSelect
 export type ForeignMemberAvatarDateInsert = typeof foreignMemberAvatarDatesTable.$inferInsert
-export const foreignMemberAvatarDateSelectSchema = createSelectSchema(foreignMemberAvatarDatesTable)
 
 // Paying with a printed card. Three tables, split along who owns what: the PIN and the
 // limits belong to the person, the code and the failure counter belong to the card, and

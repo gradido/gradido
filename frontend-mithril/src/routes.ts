@@ -8,7 +8,6 @@ import { DashboardLayout } from '@/components/layout/dashboard/DashboardLayout'
 import { authWay } from '@/data/AuthWayAttrs'
 import { projectBranding } from '@/data/Resource'
 import { SessionStateType, session } from '@/data/Session'
-import { request } from '@/graphql/client'
 import { t } from '@/i18n'
 import { ConfirmEmail } from '@/pages/ConfirmEmail'
 import { Contributions } from '@/pages/Contributions'
@@ -19,12 +18,11 @@ import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
 import { Support } from '@/pages/Support'
 import { SupportInfo } from '@/pages/SupportInfo'
-import { authWayAttrsSchema } from '@/schema'
-import { booleanAnswer } from '@/schema/Answer'
+import { restClient, restRequest } from '@/rest/client'
+import { authWayAttrsSchema, optInSchema } from '@/schema'
 import { redirectPath } from '@/store/TabStore'
 import { toastError } from './components/ui/Toasts'
 import { FORGOT_PASSWORD_LINK } from './data/const'
-import { queryOptIn } from './graphql/account'
 import { ForgotPassword } from './pages/ForgotPassword'
 import { Login, LoginAttrs } from './pages/Login'
 import { Register, RegisterAttrs } from './pages/Register'
@@ -81,10 +79,9 @@ async function validateOptInCode(attrs: ResetPasswordAttrs) {
   // would lead away from a page opened meanwhile (the way back, a link of the page before)
   const asked = location.href
   const banner = projectBanner(attrs)
-  const validOptInCode = await request(
-    queryOptIn,
-    { optIn: attrs.optin },
-    booleanAnswer('queryOptIn'),
+  const validOptInCode = await restRequest(
+    (headers) => restClient.api['opt-in']({ code: attrs.optin }).get({ headers }),
+    optInSchema,
   )
   if (!validOptInCode.success) {
     if (location.href === asked) {

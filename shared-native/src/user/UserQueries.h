@@ -37,10 +37,14 @@ namespace gradido::user {
         bool hasRole = false;
         std::string role;
         bool supportDuty = false;
+        bool creationAllowed = false;
     };
 
-    /** UserRepository.roleByGradidoId: the member of this community with the gradido id and their role row. */
+    /** UserRepository.roleByGradidoId: the member of this community with the gradido id, their role row and whether they may create. */
     MemberRole roleByGradidoId(db::Connection& connection, const Uuid& gradidoId);
+
+    /** UserRepository.countUsers: how many accounts this community has, its own, with @p withDeleted the deleted ones too. */
+    uint32_t countUsers(db::Connection& connection, bool withDeleted);
 
     // ---------- the full profile ----------
 

@@ -924,9 +924,12 @@ export class NativeUserQueries {
   ): Promise<{ balance: bigint; linkCount: number; lastTransaction: boolean }>
   /** null where no member of this community has the gradido id */
   /** @param gradidoId - the 16 bytes of the uuid */
-  roleByGradidoId(
-    gradidoId: Uint8Array,
-  ): Promise<{ id: number; role: string | null; supportDuty: boolean } | null>
+  roleByGradidoId(gradidoId: Uint8Array): Promise<{
+    id: number
+    role: string | null
+    supportDuty: boolean
+    creationAllowed: boolean
+  } | null>
   /**
    * The home member with the gradido id, not deleted: every column of the users row, with
    * `emailContact` (the address in force) and `role` (null without one), keyed and typed as
@@ -934,6 +937,8 @@ export class NativeUserQueries {
    * Null for anybody else.
    */
   fullUserByGradidoId(gradidoId: Uint8Array): Promise<Record<string, unknown> | null>
+  /** how many accounts this community has: its own, with `withDeleted` the deleted ones too */
+  countUsers(withDeleted: boolean): Promise<number>
 }
 
 /** The reads of database's NativeContributionRepository. */

@@ -91,19 +91,22 @@ export async function prepareSendCoins({
       calculateRecipientBalance(recipientUser.id, tx.amount, tx.balanceDate),
       // The recipient's picture date for the sender's lists, read before the pending
       // transaction is written. Null when the recipient has nothing members may see;
-      // getUserAvatarDateCatched answers null for a failed read as well.
+      // undefined, and so left out of the answer, where the read failed.
       getUserAvatarDateCatched(recipientUser.id),
       // Filed with their picture date before the pending row, so that the booking names the
-      // sender by their row. Where none can be filed, the pair alone names them.
+      // sender by their row.
       storeForeignUser(tx.sender),
     ])
+    if (!storedSender.success) {
+      throw storedSender.error
+    }
 
     const pendingTx = mapToPendingTx(
       tx,
       receiveBalance,
       recipientUser,
       recipientUser.id,
-      storedSender.success ? storedSender.value : null,
+      storedSender.value,
       TransactionTypeId.RECEIVE,
     )
     await dbInsertPendingTransaction(pendingTx)

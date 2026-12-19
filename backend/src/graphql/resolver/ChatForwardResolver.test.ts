@@ -1,6 +1,5 @@
 // AI-GENERATED — not an architecture reference
 
-import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
   readChatMemberMutedAt,
@@ -9,6 +8,7 @@ import {
   storeChatMessage,
   storeChatMessageImages,
 } from 'core'
+import { fullUser } from 'core/test/fullUser'
 import {
   ChatConversationMemberSelect,
   ChatConversationSelect,

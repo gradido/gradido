@@ -1148,10 +1148,10 @@ type Mutation {
   updateContributionLink(id: Int!, amount: GradidoUnit!, name: String!, memo: String!, cycle: String!, validFrom: String, validTo: String, maxAmountPerMonth: GradidoUnit, maxPerCycle: Int!): ContributionLink!
   createContributionMessage(contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
   adminCreateContributionMessage(contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
-  createContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!] = []): UnconfirmedContribution!
+  createContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!]): UnconfirmedContribution!
   assignContributionCreationGroups(creationGroupIds: [Int!]!, contributionId: Int!): Boolean!
   deleteContribution(id: Int!): Boolean!
-  updateContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!] = [], contributionId: Int!): UnconfirmedContribution!
+  updateContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!], contributionId: Int!): UnconfirmedContribution!
   adminCreateContribution(email: String!, amount: GradidoUnit!, memo: String!, creationDate: String!): [GradidoUnit!]!
   adminUpdateContribution(id: Int!, amount: GradidoUnit, memo: String, creationDate: String, resubmissionAt: String): AdminUpdateContribution!
   adminDeleteContribution(id: Int!): Boolean!

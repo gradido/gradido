@@ -5,10 +5,11 @@ import { repeatWhileVisible } from '@/browser/timer'
 import { isPhone } from '@/browser/viewport'
 import { PAGE_SIZE } from '@/components/contributions/ContributionList'
 import { Pagination } from '@/components/ui/Pagination'
-import { request } from '@/graphql/client'
-import { listSupportTickets } from '@/graphql/supportTickets'
+import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
+import { Resource } from '@/data/Resource'
 import { t } from '@/i18n'
-import { listSupportTicketsSchema, type SupportTicketPage } from '@/schema'
+import { restClient, restRequest } from '@/rest/client'
+import { type SupportTicketPage, supportTicketsSchema } from '@/schema'
 import { SupportTicketRow } from './SupportTicketRow'
 
 export type SupportTicketListAttrs = { page: number }
@@ -18,20 +19,24 @@ export type SupportTicketListAttrs = { page: number }
  * beat; one thread open at a time.
  */
 export class SupportTicketList implements m.ClassComponent<SupportTicketListAttrs> {
-  #answer?: SupportTicketPage
-  #failed = false
-  // the page shown: another one asks anew
-  #asked?: number
-  #question = 0
+  // the page shown, by its number: another page asks anew
+  #list = new Resource<SupportTicketPage>(({ currentPage }) =>
+    restRequest(
+      (headers) =>
+        restClient.api['support-tickets'].get({
+          headers,
+          query: { currentPage: Number(currentPage), pageSize: PAGE_SIZE },
+        }),
+      supportTicketsSchema,
+    ),
+  )
   #open?: number
   #stopPolling?: () => void
   #page = 1
 
   oninit() {
     if (CONFIG.AUTO_POLL_INTERVAL) {
-      this.#stopPolling = repeatWhileVisible(CONFIG.AUTO_POLL_INTERVAL, () =>
-        this.#load(true).then(() => m.redraw()),
-      )
+      this.#stopPolling = repeatWhileVisible(CONFIG.AUTO_POLL_INTERVAL, () => this.#load())
     }
   }
 
@@ -39,42 +44,25 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
     this.#stopPolling?.()
   }
 
-  // the poll's question in the background: it draws once it is answered
-  async #load(background = false) {
-    if (this.#asked !== this.#page) {
-      this.#asked = this.#page
-      this.#answer = undefined
-    }
-    // the answer to the newest question only
-    const question = ++this.#question
-    const answer = await request(
-      listSupportTickets,
-      { currentPage: this.#page, pageSize: PAGE_SIZE },
-      listSupportTicketsSchema,
-      { background },
-    )
-    if (question !== this.#question) {
-      return
-    }
-    // a failed turn keeps what is shown: the next asks again
-    this.#failed = !answer.success
-    if (answer.success) {
-      this.#answer = answer.value.listSupportTickets
-    }
+  // the current page now, not an answer of minutes ago
+  #load() {
+    return this.#list.ensureLoaded(0, { currentPage: this.#page })
   }
 
   view({ attrs: { page } }: m.Vnode<SupportTicketListAttrs>) {
     this.#page = page
-    if (this.#asked !== page) {
-      this.#load()
-    }
-    const answer = this.#answer
+    this.#list.ensureLoaded(undefined, { currentPage: page })
+    const answer = this.#list.value
     const pages = Math.ceil((answer?.count ?? 0) / PAGE_SIZE)
     return [
-      // a list that could not be read is no empty list; the next turn of the poll asks again
-      !answer && this.#failed
-        ? m('.page-text', { 'data-test': 'support-list-failed' }, t('support.failed'))
-        : answer?.tickets.length === 0
+      // a list that could not be read is no empty list
+      !answer
+        ? m(
+            'div',
+            { 'aria-busy': String(this.#list.isLoading()) },
+            m(Placeholder, { type: PlaceholderType.Row, resource: this.#list }),
+          )
+        : answer.tickets.length === 0
           ? m(
               '.page-text',
               { 'data-test': 'support-no-requests' },
@@ -82,7 +70,7 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
             )
           : m(
               '.support-ticket-list',
-              answer?.tickets.map((ticket) =>
+              answer.tickets.map((ticket) =>
                 m(
                   '.mb-3',
                   { key: ticket.id, id: `supportTicket-${ticket.id}` },

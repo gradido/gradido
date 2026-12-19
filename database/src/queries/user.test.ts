@@ -36,7 +36,6 @@ import {
   aliasExists,
   dbClearGmsRegistration,
   dbCountUnconfirmedVouchedAccounts,
-  dbCountUsers,
   dbCountUsersDeleted,
   dbCountUsersDeletedByWeek,
   dbCountUsersFindable,
@@ -738,6 +737,23 @@ describe('user.queries', () => {
       expect((await rowOf(TWICE)).alias).toBe('twiceAgain')
     })
 
+    // Every further transfer with the same member: nothing on the row changes.
+    it('hands back the id of a pair that is on file with the same alias', async () => {
+      const member = { communityUuid: PEER, gradidoId: Uuid.v4(), alias: 'unchanged' }
+      const first = await dbUpsertForeignUser(member)
+
+      expect(first).toEqual({ success: true, value: expect.any(Number) })
+      // somebody else in between: the id must be the member's, not the last one inserted
+      const other = await dbUpsertForeignUser({
+        communityUuid: PEER,
+        gradidoId: Uuid.v4(),
+        alias: 'inBetween',
+      })
+      expect(other).toEqual({ success: true, value: expect.any(Number) })
+      expect(other).not.toEqual(first)
+      expect(await dbUpsertForeignUser(member)).toEqual(first)
+    })
+
     // A member of this community is a programmer error on the caller's side, not a runtime case.
     it('never turns a member of this community into a foreign one', async () => {
       await expect(
@@ -765,7 +781,7 @@ describe('user.queries', () => {
       expect((await rowOf(RENAMED)).alias).toBe('annaFar')
     })
 
-    // A rename over there that this server has not seen yet: the old row still holds the name.
+    // An alias stays its member's for good: a community that sends it for another one broke the rule.
     it('keeps the alias a row had when another row of that community holds the new one', async () => {
       const holder = await dbUpsertForeignUser({
         communityUuid: PEER,
@@ -1801,8 +1817,9 @@ describe('user.queries', () => {
   })
 
   // The counts of the admin's start page: this community's own accounts, never a row the
-  // federation stores for a member of another community.
-  describe('dbCountUsers and dbCountUsersDeleted', () => {
+  // federation stores for a member of another community. The accounts in force:
+  // UserRepository.countUsers.
+  describe('dbCountUsersDeleted', () => {
     const now = Date.now()
     const daysAgo = (days: number): Date => new Date(now - days * 24 * 60 * 60 * 1000)
     const PEER = Uuid.parse('66666666-6666-4666-8666-666666666666')
@@ -1827,10 +1844,6 @@ describe('user.queries', () => {
         throw gone.error
       }
       await dbUserUpdateField(gone.value, 'deletedAt', daysAgo(1))
-    })
-
-    it('counts the accounts of this community that are not deleted', async () => {
-      expect(await dbCountUsers()).toBe(2)
     })
 
     it('counts the deleted accounts of this community, once from each moment on', async () => {

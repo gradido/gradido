@@ -24,10 +24,12 @@ import { Role } from '@/auth/Role'
  * reaches a resolver: with the rights of LITE_RIGHTS only, and a request of the member counts as a
  * use of it, one with `renewToken` false does not.
  *
- * Cheaper than isAuthorized on purpose: one query for the role. Not covered: the dlt-connector,
- * and the two deny-lists isAuthorized lays over the role, which need the address and the account
- * loaded -- a route asking for such a right fails when it is defined, as one with a right that
- * does not exist: the routes name theirs as text.
+ * Cheaper than isAuthorized on purpose: one query for the role, which also says whether the
+ * member may create (a project account may not: RESTRICTED_FOR_PROJECT_ACCOUNT, Forbidden). Not
+ * covered: the dlt-connector, and the deny-list of an address not confirmed in time
+ * (RESTRICTED_WHILE_UNCONFIRMED), which needs the address loaded -- a route asking for such a
+ * right fails when it is defined, as one with a right that does not exist: the routes name theirs
+ * as text.
  */
 export function authGuard(rightNames: string[]) {
   const unknown = rightNames.filter((rightName) => !rightsSet.has(rightName))
@@ -35,14 +37,11 @@ export function authGuard(rightNames: string[]) {
     throw new Error(`authGuard knows no right ${unknown.join(', ')}`)
   }
   const rights = rightNames as RIGHTS[]
-  const restricted = rights.filter(
-    (right) =>
-      RESTRICTED_WHILE_UNCONFIRMED.includes(right) ||
-      RESTRICTED_FOR_PROJECT_ACCOUNT.includes(right),
-  )
+  const restricted = rights.filter((right) => RESTRICTED_WHILE_UNCONFIRMED.includes(right))
   if (restricted.length) {
     throw new Error(`authGuard does not check the restrictions of ${restricted.join(', ')}`)
   }
+  const createsValue = rights.some((right) => RESTRICTED_FOR_PROJECT_ACCOUNT.includes(right))
   // TODO: different result type like revoked, invalid, wrong right
   return async (
     token: string | undefined,
@@ -90,7 +89,10 @@ export function authGuard(rightNames: string[]) {
       return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
     }
     const role = liteSession ? liteRole(roleOfHolder(member)) : roleOfHolder(member)
-    if (!rights.every((right) => role.hasRight(right))) {
+    if (
+      !rights.every((right) => role.hasRight(right)) ||
+      (createsValue && !member.creationAllowed)
+    ) {
       return { success: false, error: new AuthError(AuthErrorType.Forbidden) }
     }
     if (liteSession && renewToken && liteSessionNeedsTouch(liteSession.lastUsedAt, now)) {

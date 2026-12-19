@@ -1,6 +1,5 @@
 // AI-GENERATED — not an architecture reference
 import { inspect } from 'node:util'
-import { fullUser } from '@test/fullUser'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
   removeLargeThankYouGreetingPicture,
@@ -8,6 +7,7 @@ import {
   THANK_YOU_GREETING_LARGE_PICTURES_MAX_PER_REQUEST,
   THANK_YOU_GREETING_PICTURES_MAX_PER_REQUEST,
 } from 'core'
+import { fullUser } from 'core/test/fullUser'
 import {
   DBDuplicateEntryError,
   DBNotFoundError,

@@ -1,9 +1,9 @@
 // AI-GENERATED — not an architecture reference
 import { inspect } from 'node:util'
-import { fullUser } from '@test/fullUser'
 import { TEST_PICTURE_BASE64, TEST_PICTURE_SIZE } from '@test/helpers'
 import { getLogger } from 'config-schema/test/testSetup'
 import { processXComCompleteTransaction, transferTransaction } from 'core'
+import { fullUser } from 'core/test/fullUser'
 import {
   AppDatabase,
   countOpenPendingTransactions,

@@ -8,11 +8,11 @@ type FullUserInput = v.InferInput<typeof fullUserSchema>
  * address in force, checked by fullUserSchema. The test names who they are, the rest is a
  * confirmed member without a role.
  */
-export const fullUser = (
+export function fullUser(
   member: Pick<FullUserInput, 'id' | 'gradidoId' | 'communityUuid' | 'alias'> &
     Partial<Omit<FullUserInput, 'emailContact' | 'role'>>,
-): DbFullUser =>
-  v.parse(fullUserSchema, {
+): DbFullUser {
+  return v.parse(fullUserSchema, {
     foreign: false,
     emailId: member.id,
     firstName: null,
@@ -64,3 +64,4 @@ export const fullUser = (
     },
     role: null,
   })
+}

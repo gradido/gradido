@@ -116,6 +116,8 @@ test('asks for the balance anew where a member opens a page a minute later', asy
   await page.clock.install()
   await enterWallet(page, graphql, 'overview')
   const asked = () => graphql.sentFor('balance').length
+  // the card's first draw has asked: a busy runner may land before it does
+  await expect.poll(asked).toBeGreaterThan(0)
   const before = asked()
   // a link inside the wallet: no page loaded anew
   await cards(page).locator('a[href="/transactions"]').click()

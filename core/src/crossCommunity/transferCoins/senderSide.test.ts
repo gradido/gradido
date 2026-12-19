@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from 'bun:test'
 import * as database from 'database'
 import { GradidoUnit, Uuid } from 'shared'
+import { fullUser } from '../../../test/fullUser'
 import { CONFIG } from '../../config'
 import * as emails from '../../emails'
 import * as logic from '../../logic'
@@ -14,20 +15,30 @@ import { processXComCompleteTransaction } from './senderSide'
 
 const HOME = Uuid.parse('1c8d7e6f-5a4b-4c3d-9e2f-1a0b9c8d7e6f')
 const PEER = Uuid.parse('7a2e4c90-1b5d-4f3a-8c6e-0d9b3f2a1e47')
-const sender = {
+const AMOUNT = GradidoUnit.fromString('20')
+const MEMO = 'Danke für die Suppe!'
+const sender = fullUser({
   id: 7,
   gradidoId: Uuid.parse('4f9c1b2e-6d3a-4e8f-9b1c-2a7d5e0f3c61'),
   communityUuid: HOME,
   alias: 'bibi',
   firstName: 'Bibi',
   lastName: 'Bloxberg',
-  language: 'de',
-  emailContact: { email: 'bibi@example.org' },
-}
-const link = {
+})
+const link: database.TransactionLinksSelect = {
   id: 3,
+  userId: sender.id,
+  amountLegacy: null,
+  amount: AMOUNT,
+  holdAvailableAmountLegacy: null,
+  holdAvailableAmount: AMOUNT,
+  memo: MEMO,
   code: 'a1f9c2d41b7e19981fa0d001',
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  deletedAt: null,
   validUntil: new Date(Date.now() + 86_400_000),
+  redeemedAt: null,
+  redeemedBy: null,
 }
 const client = {
   communityUuid: PEER,
@@ -41,8 +52,8 @@ const client = {
   }),
   settleSendCoins: async () => ({ error: null }),
   emailTransactionReceived: async () => ({ status: 200 }),
-  revertSendCoins: mock(async () => true),
-  revertSettledSendCoins: mock(async () => true),
+  revertSendCoins: mock(async (): Promise<{ error: unknown }> => ({ error: null })),
+  revertSettledSendCoins: mock(async (): Promise<{ error: unknown }> => ({ error: null })),
 }
 
 let spies: { mockRestore: () => void }[] = []
@@ -96,19 +107,40 @@ afterEach(() => {
   }
 })
 
-const payOutLink = () =>
-  processXComCompleteTransaction(
-    sender as never,
-    PEER,
-    'peter',
-    GradidoUnit.fromString('20'),
-    'Danke für die Suppe!',
-    link as never,
-  )
+function send(transactionLink?: database.TransactionLinksSelect) {
+  return processXComCompleteTransaction(sender, PEER, 'peter', AMOUNT, MEMO, transactionLink)
+}
+
+describe('processXComCompleteTransaction without a link', () => {
+  it('reverts the other side and books nothing where the recipient could not be stored', async () => {
+    storeSpy.mockResolvedValue({ success: false, error: new Error('alias taken') })
+    await expect(send()).rejects.toThrow('Transaction failed!')
+    expect(insertSpy).not.toHaveBeenCalled()
+    expect(client.revertSendCoins).toHaveBeenCalledTimes(1)
+    expect(settleSpy).not.toHaveBeenCalled()
+  })
+
+  it('asks again for a revert the other side answered with an error', async () => {
+    storeSpy.mockResolvedValue({ success: false, error: new Error('alias taken') })
+    client.revertSendCoins.mockResolvedValueOnce({ error: { status: 500 } })
+    await expect(send()).rejects.toThrow('Transaction failed!')
+    expect(client.revertSendCoins).toHaveBeenCalledTimes(2)
+  })
+
+  it('asks again for a revert of the settled booking the other side answered with an error', async () => {
+    settleSpy.mockResolvedValue({
+      success: false,
+      error: new CrossCommunityError(CrossCommunityErrorType.insertTxFailed, 'not booked'),
+    })
+    client.revertSettledSendCoins.mockResolvedValueOnce({ error: { status: 500 } })
+    await expect(send()).rejects.toThrow('Transaction failed!')
+    expect(client.revertSettledSendCoins).toHaveBeenCalledTimes(2)
+  })
+})
 
 describe('processXComCompleteTransaction with a link', () => {
   it('names the recipient by their row on the pending row, which settles the link with it', async () => {
-    expect(await payOutLink()).toBe(true)
+    expect(await send(link)).toBe(true)
     // the fifth argument is the linked user's id: settlePendingTransaction redeems the link by it
     expect(mapSpy.mock.calls[0][4]).toBe(31)
     expect(settleSpy).toHaveBeenCalledTimes(1)
@@ -116,8 +148,8 @@ describe('processXComCompleteTransaction with a link', () => {
   })
 
   it('pays nothing out where no row of the recipient could be filed', async () => {
-    storeSpy.mockResolvedValue({ success: false })
-    await expect(payOutLink()).rejects.toThrow('Transaction failed!')
+    storeSpy.mockResolvedValue({ success: false, error: new Error('alias taken') })
+    await expect(send(link)).rejects.toThrow('Transaction failed!')
     expect(insertSpy).not.toHaveBeenCalled()
     expect(client.revertSendCoins).toHaveBeenCalled()
     expect(settleSpy).not.toHaveBeenCalled()
@@ -128,7 +160,7 @@ describe('processXComCompleteTransaction with a link', () => {
       success: false,
       error: new CrossCommunityError(CrossCommunityErrorType.transactionLinkNotOpen, 'gone'),
     })
-    await expect(payOutLink()).rejects.toThrow('Transaction failed!')
+    await expect(send(link)).rejects.toThrow('Transaction failed!')
     expect(client.revertSettledSendCoins).toHaveBeenCalled()
     expect(removeLargeSpy).not.toHaveBeenCalled()
   })

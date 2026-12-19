@@ -327,6 +327,7 @@ export async function dbFindUserRoleByGradidoId(
         id: usersTable.id,
         role: userRolesTable.role,
         supportDuty: userRolesTable.supportDuty,
+        creationAllowed: usersTable.creationAllowed,
       })
       .from(usersTable)
       .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
@@ -340,7 +341,7 @@ export async function dbFindUserRoleByGradidoId(
       .limit(1)
   }, tx).execute({ gradidoId })
   if (row) {
-    return { id: row.id, role: row.role, supportDuty: row.supportDuty ?? false }
+    return { ...row, supportDuty: row.supportDuty ?? false }
   }
   return null
 }
@@ -572,13 +573,10 @@ export async function dbSelectUsersByUuids(
  * (migration 0164) - and `dbUpdateForeignUserAlias` brings an existing row up to date.
  *
  * Hands back the id of the foreign row that holds the pair afterwards. A pair that is on file
- * already stays as it is (`uuid_key` turns the insert into a no-op, the alias included), so
- * two first messages arriving at once end up with one row. Nothing is filed, and DBInsertFailed
- * comes back, in two cases: a pair held by a member of THIS community is not turned into a
- * foreign one, and an alias another row of that community still holds (`alias_key`; that row
- * has not caught up with a rename over there) is not taken from it.
+ * already gets the alias sent, so two first messages arriving at once end up with one row.
+ * An alias another row of that community holds (`alias_key`) is not taken from it:
+ * DBDuplicateEntryError. An alias stays its member's for good, so that community broke the rule.
  */
-
 export async function dbUpsertForeignUser(
   member: UserPublicInfo,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
@@ -598,7 +596,11 @@ export async function dbUpsertForeignUser(
       .insert(usersTable)
       .values(row)
       .onDuplicateKeyUpdate({
-        set: { alias: sql`IF(gradido_id = VALUES(gradido_id), VALUES(alias), alias)` },
+        set: {
+          // without LAST_INSERT_ID the insert id is 0 where the alias did not change either
+          id: sql`IF(gradido_id = VALUES(gradido_id), LAST_INSERT_ID(id), id)`,
+          alias: sql`IF(gradido_id = VALUES(gradido_id), VALUES(alias), alias)`,
+        },
       })
       .$returningId()
     if (!rows[0]) {
@@ -621,9 +623,9 @@ export async function dbUpsertForeignUser(
  * transfer does (federation's `storeForeignUser`). Only a foreign row is written: the condition
  * names `foreign`, and a row of this community comes back as DBNotFoundError, unchanged.
  *
- * An alias another row of that community still holds (`alias_key` is alias + community; that
- * row has not caught up with a rename over there) comes back as DBDuplicateEntryError, and the
- * row keeps the alias it had. Writing the alias it has already is a success: mysql2 connects with
+ * An alias another row of that community holds (`alias_key` is alias + community) comes back as
+ * DBDuplicateEntryError, and the row keeps the alias it had. An alias stays its member's for good,
+ * so that community broke the rule. Writing the alias it has already is a success: mysql2 connects with
  * FOUND_ROWS, so `affectedRows` counts the matched row.
  */
 export async function dbUpdateForeignUserAlias(
@@ -1373,15 +1375,6 @@ export async function dbSelectReferralContactsByUserId(
 // The figures of the admin's start page (CommunityFiguresResolver): sums, never who. An account
 // is one of this community's own: a row the federation stores for a member of another community
 // (`foreign`) is nobody's account here.
-
-/** How many accounts this community has: its own, not deleted. */
-export async function dbCountUsers(): Promise<number> {
-  const [row] = await drizzleDb()
-    .select({ accounts: count() })
-    .from(usersTable)
-    .where(and(eq(usersTable.foreign, false), isNull(usersTable.deletedAt)))
-  return row?.accounts ?? 0
-}
 
 /**
  * How many of this community's accounts were deleted, from each moment on -- one number per

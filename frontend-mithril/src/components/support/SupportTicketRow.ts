@@ -17,17 +17,14 @@ import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { SUPPORT_TICKET_SIGNS } from '@/data/Contribution.logic'
 import { supportTicketRefusal } from '@/data/SupportTicket.logic'
 import { request } from '@/graphql/client'
-import {
-  closeSupportTicket,
-  createSupportTicketMessage,
-  listSupportTicketMessages,
-} from '@/graphql/supportTickets'
+import { closeSupportTicket, createSupportTicketMessage } from '@/graphql/supportTickets'
 import { d, t } from '@/i18n'
+import { restClient, restRequest } from '@/rest/client'
 import {
   createSupportTicketMessageSchema,
-  listSupportTicketMessagesSchema,
   type SupportTicket,
   type SupportTicketStatus,
+  supportTicketMessagesSchema,
   type ThreadMessage,
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
@@ -69,10 +66,9 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
 
   async #loadThread(id: number) {
     const question = ++this.#asked
-    const answer = await request(
-      listSupportTicketMessages,
-      { supportTicketId: id },
-      listSupportTicketMessagesSchema,
+    const answer = await restRequest(
+      (headers) => restClient.api['support-tickets']({ id }).messages.get({ headers }),
+      supportTicketMessagesSchema,
     )
     if (question !== this.#asked) {
       return
@@ -80,7 +76,7 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
     if (!answer.success) {
       return toastError(supportTicketRefusal(answer.error.message))
     }
-    this.#messages = answer.value.listSupportTicketMessages
+    this.#messages = answer.value
   }
 
   oninit({ attrs: { ticket, open } }: m.Vnode<SupportTicketRowAttrs>) {

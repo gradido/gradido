@@ -189,6 +189,8 @@ test('goes on to the page a short address leads to, with its query and hash', as
   page,
   graphql,
 }) => {
+  // what the page itself asks is not this spec's
+  graphql.letGo(['creationGroups', 'suggestedCreationGroup'])
   await page.goto('support?from=mail#some-anchor')
   await expect(page).toHaveURL(/\/login$/)
   await signInAndLandAt(page, graphql, /\/support\/write\?from=mail#some-anchor$/)

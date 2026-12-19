@@ -469,20 +469,19 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
     )
   })
 
-  it('names the sender by the row filed for them, or by the pair alone where none could be', async () => {
+  it('names the sender by the row filed for them', async () => {
     expect((await app.handle(await sendSealed(sender, wire(), prepareUrl))).status).toBe(200)
     expect(storeSpy.mock.calls[0][0]).toMatchObject({ gradidoId: tx.sender.gradidoId })
     expect(insertSpy.mock.calls[0][0]).toMatchObject({
       linkedUserId: 31,
       linkedUserGradidoId: tx.sender.gradidoId,
     })
+  })
 
-    storeSpy.mockResolvedValue({ success: false })
-    expect((await app.handle(await sendSealed(sender, wire(), prepareUrl))).status).toBe(200)
-    expect(insertSpy.mock.calls[1][0]).toMatchObject({
-      linkedUserId: null,
-      linkedUserGradidoId: tx.sender.gradidoId,
-    })
+  it('refuses the transaction where the sender could not be stored', async () => {
+    storeSpy.mockResolvedValue({ success: false, error: new Error('alias taken') })
+    expect((await app.handle(await sendSealed(sender, wire(), prepareUrl))).status).toBe(500)
+    expect(insertSpy).not.toHaveBeenCalled()
   })
 
   it("answers the recipient's public info sealed for the sender, and nothing else of the row", async () => {

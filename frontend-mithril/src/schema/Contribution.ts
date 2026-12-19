@@ -1,6 +1,11 @@
 // AI-GENERATED — not an architecture reference
+import {
+  communityContributionsResultSchema,
+  contributionFormResultSchema,
+  ownContributionsResultSchema,
+} from 'shared/browser'
 import * as v from 'valibot'
-import { creationGroupChoiceSchema, creationGroupSchema } from './CreationGroup'
+import { creationGroupChoiceSchema } from './CreationGroup'
 import { openCreationSchema } from './OpenCreation'
 import { gddSchema } from './Transaction'
 
@@ -62,29 +67,20 @@ export const ownContributionSchema = v.object({
 
 export type OwnContribution = v.InferOutput<typeof ownContributionSchema>
 
-export const listContributionsSchema = v.object({
-  myContributionCreationGroups: v.optional(v.array(creationGroupSchema)),
-  listContributions: v.object({
-    contributionCount: v.number(),
-    contributionList: v.array(ownContributionSchema),
-  }),
+/** The answer of GET /api/contributions/own. */
+export const ownContributionsSchema = v.object({
+  ...ownContributionsResultSchema.entries,
+  contributions: v.array(ownContributionSchema),
 })
 
 export const communityContributionSchema = v.object(contributionEntries)
 
 export type CommunityContribution = v.InferOutput<typeof communityContributionSchema>
 
-export const listAllContributionsSchema = v.object({
-  communityCreationGroups: v.optional(v.array(creationGroupSchema)),
-  listAllContributions: v.object({
-    contributionCount: v.number(),
-    windowMonths: v.number(),
-    contributionList: v.array(communityContributionSchema),
-  }),
-})
-
-export const countContributionsInProgressSchema = v.object({
-  countContributionsInProgress: v.number(),
+/** The answer of GET /api/contributions/community. */
+export const communityContributionsSchema = v.object({
+  ...communityContributionsResultSchema.entries,
+  contributions: v.array(communityContributionSchema),
 })
 
 export const createContributionSchema = v.object({
@@ -99,8 +95,9 @@ export const createContributionMessageSchema = v.object({
   createContributionMessage: threadMessageSchema,
 })
 
-/** The answer to `newContribution`: the months from the oldest to the current one, the groups. */
-export const newContributionSchema = v.object({
+/** The answer of GET /api/contribution-form: the months from the oldest to the current one, the groups. */
+export const contributionFormSchema = v.object({
+  ...contributionFormResultSchema.entries,
   ...creationGroupChoiceSchema.entries,
   openCreations: v.array(openCreationSchema),
 })

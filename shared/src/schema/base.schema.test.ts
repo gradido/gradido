@@ -8,7 +8,9 @@ import {
   blankAsNull,
   emailSchema,
   emailSchemaWithMessages,
+  jsonTextSchema,
   positiveIntegerSchema,
+  positiveIntegerTextSchema,
   uint32Schema,
   uint64StringSchema,
   urlSchema,
@@ -278,5 +280,33 @@ describe('urlSchema', () => {
   it('rejects a url of 256 bytes, also when it is shorter in characters', () => {
     expect(v.safeParse(urlSchema, base.padEnd(256, 'a')).success).toBe(false)
     expect(v.safeParse(urlSchema, base.padEnd(254, 'a') + 'ä').success).toBe(false)
+  })
+})
+
+describe('positiveIntegerTextSchema', () => {
+  it('takes a positive integer as number or as the text of a query string', () => {
+    expect(v.parse(positiveIntegerTextSchema, '3')).toBe(3)
+    expect(v.parse(positiveIntegerTextSchema, 3)).toBe(3)
+    for (const refused of ['0', '-1', '1.5', 'drei', '']) {
+      expect(v.safeParse(positiveIntegerTextSchema, refused).success).toBe(false)
+    }
+  })
+})
+
+describe('jsonTextSchema', () => {
+  it('takes what JSON writes as a text: a string, a Date, a Uuid', () => {
+    for (const taken of [
+      'Beete',
+      new Date('2026-11-20T00:00:00.000Z'),
+      Uuid.parse('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11'),
+    ]) {
+      expect(v.is(jsonTextSchema, taken)).toBe(true)
+    }
+  })
+
+  it('takes no number, no plain object and no null', () => {
+    for (const refused of [3, {}, null]) {
+      expect(v.safeParse(jsonTextSchema, refused).success).toBe(false)
+    }
   })
 })

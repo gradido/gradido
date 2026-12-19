@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
-import { fullUser } from '@test/fullUser'
 import { sendChatGroupMessageEmail } from 'core'
+import { fullUser } from 'core/test/fullUser'
 import {
   ChatConversationMemberRole,
   ChatConversationMemberSelect,

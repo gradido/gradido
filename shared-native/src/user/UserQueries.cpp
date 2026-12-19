@@ -11,9 +11,11 @@ namespace gradido::user {
 
         // dbFindUserRoleByGradidoId
         const db::Statement USER_ROLE(
-            "SELECT u.id, r.role, r.support_duty FROM users u"
+            "SELECT u.id, r.role, r.support_duty, u.creation_allowed FROM users u"
             " LEFT JOIN user_roles r ON r.user_id = u.id"
             " WHERE u.gradido_id = ? AND u.`foreign` = 0 AND u.deleted_at IS NULL LIMIT 1");
+        // dbCountUsers
+        const db::Statement COUNT_USERS("SELECT COUNT(*) FROM users WHERE `foreign` = 0 AND (? OR deleted_at IS NULL)");
         // dbSelectLastBalanceAndOpenLinkHolds: one statement, so booking and links see the same
         // committed state; the booking (kind 0) first. Every ? after the first user id is the time.
         const db::Statement LAST_BALANCE_AND_OPEN_LINK_HOLDS(
@@ -112,7 +114,7 @@ namespace gradido::user {
         if (!connection.next(row)) {
             return member;
         }
-        int64_t id = 0, supportDuty = 0;
+        int64_t id = 0, supportDuty = 0, creationAllowed = 0;
         if (!db::integerOf(row[0], id) || id <= 0 || id > UINT32_MAX) {
             throw Error("users: unexpected id");
         }
@@ -123,8 +125,26 @@ namespace gradido::user {
             member.role.assign(static_cast<const char*>(row[1].as.str.data), row[1].as.str.len);
         }
         member.supportDuty = !row[2].is_null && db::integerOf(row[2], supportDuty) && supportDuty != 0;
+        if (!db::integerOf(row[3], creationAllowed)) {
+            throw Error("users: unexpected creation_allowed");
+        }
+        member.creationAllowed = creationAllowed != 0;
         connection.finish();
         return member;
+    }
+
+    uint32_t countUsers(db::Connection& connection, bool withDeleted)
+    {
+        trilogy_binary_value_t bind;
+        db::bindInteger(bind, withDeleted ? 1 : 0);
+        connection.execute(COUNT_USERS, &bind);
+        db::Row row;
+        int64_t users = 0;
+        if (!connection.next(row) || !db::integerOf(row[0], users) || users < 0 || users > UINT32_MAX) {
+            throw Error("users: unexpected count");
+        }
+        connection.finish();
+        return static_cast<uint32_t>(users);
     }
 
     void fullUserByGradidoId(db::Connection& connection, const Uuid& gradidoId, FullUser& out)

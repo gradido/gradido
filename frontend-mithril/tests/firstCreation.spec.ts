@@ -80,6 +80,10 @@ test('opens the sentence in the box, asks for a few more words, and sends it who
     ...DUE,
     submitFirstCreation: done([sentence]),
   })
+  // the old wallet's window takes the focus only after its fade, from the box opened before
+  await expect
+    .poll(() => window(page).evaluate((element) => element.contains(document.activeElement)))
+    .toBe(true)
   await window(page).getByTestId('first-creation-stem-helpedSickPerson').click()
   await expect(box(page)).toHaveValue(PREFILL)
   await expect(box(page)).toBeFocused()

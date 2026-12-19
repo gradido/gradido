@@ -100,6 +100,7 @@ import {
   Uuid,
   uint64StringSchema,
   updateAllDefinedAndChanged,
+  VoidResult,
   XComRequestError,
 } from 'shared'
 import {
@@ -223,6 +224,63 @@ const holdsSettledAlias = (
   return owned.some(
     (row) => row.alias.toLowerCase() === current && aliasOriginIsSettled(row.origin),
   )
+}
+
+/**
+ * Whether the code of a mailed link still sets a password: refused with the text that goes out to
+ * whoever asks. The GraphQL query `queryOptIn` and GET /api/opt-in/:code ask it.
+ */
+export async function checkOptInCode(optIn: string): Promise<VoidResult> {
+  const logger = createLogger('queryOptIn')
+  logger.addContext('optIn', optIn.substring(0, 4))
+  logger.info(`queryOptIn...`)
+  // ⛔ The refusals below have to be ONE answer, and this message goes out to the
+  // caller - whoever asks must not learn which of them they hit, the way `setPassword`
+  // funnels its own cases into one sentence. The wording is the one TypeORM's lookup
+  // used to throw.
+  const unknownCode = () => ({
+    success: false as const,
+    error: new EntityNotFoundError('UserContact', { where: { emailVerificationCode: optIn } }),
+  })
+  // validate code - before BigInt(), which would throw on it
+  const validCode = v.safeParse(uint64StringSchema, optIn)
+  if (!validCode.success) {
+    return unknownCode()
+  }
+  // The same types `setPassword` takes: a change code answers nothing here - and it
+  // answers it exactly the way an unknown code does. Neither does a code `setPassword`
+  // would refuse anyway, or the form would appear only for the submit to fail.
+  const userContact = await dbFindUserContactByCodeAndTypes(BigInt(validCode.output), [
+    OptInType.EMAIL_OPT_IN_REGISTER,
+    OptInType.EMAIL_OPT_IN_RESET_PASSWORD,
+  ])
+  // ⛔ And the third place that has to ask the same thing. `userContact.user` is joined
+  // over `users.email_id`, so it is empty for a row that is no longer the member's
+  // address - and such a row keeps its verification code when the account moves on. Two
+  // paths already refuse it (`setPassword`, `AssistedRegistrationResolver.confirmEmail`);
+  // this one said "valid", the form appeared, and the submit button then refused. A dead
+  // end at the END of the road is worse than a refusal at its start, so it refuses here
+  // too - and exactly the way an unknown code is refused.
+  if (!userContact) {
+    return unknownCode()
+  }
+  if (!userContact.user) {
+    logger.warn('optIn belongs to an address the member has left behind')
+    return unknownCode()
+  }
+  logger.addContext('user', userContact.userId)
+  logger.debug('found optInCode', userContact.id)
+  // Code is only valid for `CONFIG.EMAIL_CODE_VALID_TIME` minutes
+  if (!isEmailVerificationCodeValid(userContact.updatedAt || userContact.createdAt)) {
+    return {
+      success: false,
+      error: new LogError(
+        `Email was sent more than ${printTimeDuration(CONFIG.EMAIL_CODE_VALID_TIME)} ago`,
+      ),
+    }
+  }
+  logger.info(`queryOptIn successful...`)
+  return { success: true }
 }
 
 @Resolver(() => User)
@@ -676,50 +734,10 @@ export class UserResolver {
   @Authorized([RIGHTS.QUERY_OPT_IN])
   @Query(() => Boolean)
   async queryOptIn(@Arg('optIn') optIn: string): Promise<boolean> {
-    const logger = createLogger('queryOptIn')
-    logger.addContext('optIn', optIn.substring(0, 4))
-    logger.info(`queryOptIn...`)
-    // ⛔ The refusals below have to be ONE answer, and this message goes out to the
-    // caller - whoever asks must not learn which of them they hit, the way `setPassword`
-    // funnels its own cases into one sentence. The wording is the one TypeORM's lookup
-    // used to throw.
-    const unknownCode = () =>
-      new EntityNotFoundError('UserContact', { where: { emailVerificationCode: optIn } })
-    // validate code - before BigInt(), which would throw on it
-    const validCode = v.safeParse(uint64StringSchema, optIn)
-    if (!validCode.success) {
-      throw unknownCode()
+    const checked = await checkOptInCode(optIn)
+    if (!checked.success) {
+      throw checked.error
     }
-    // The same types `setPassword` takes: a change code answers nothing here - and it
-    // answers it exactly the way an unknown code does. Neither does a code `setPassword`
-    // would refuse anyway, or the form would appear only for the submit to fail.
-    const userContact = await dbFindUserContactByCodeAndTypes(BigInt(validCode.output), [
-      OptInType.EMAIL_OPT_IN_REGISTER,
-      OptInType.EMAIL_OPT_IN_RESET_PASSWORD,
-    ])
-    // ⛔ And the third place that has to ask the same thing. `userContact.user` is joined
-    // over `users.email_id`, so it is empty for a row that is no longer the member's
-    // address - and such a row keeps its verification code when the account moves on. Two
-    // paths already refuse it (`setPassword`, `AssistedRegistrationResolver.confirmEmail`);
-    // this one said "valid", the form appeared, and the submit button then refused. A dead
-    // end at the END of the road is worse than a refusal at its start, so it refuses here
-    // too - and exactly the way an unknown code is refused.
-    if (!userContact) {
-      throw unknownCode()
-    }
-    if (!userContact.user) {
-      logger.warn('optIn belongs to an address the member has left behind')
-      throw unknownCode()
-    }
-    logger.addContext('user', userContact.userId)
-    logger.debug('found optInCode', userContact.id)
-    // Code is only valid for `CONFIG.EMAIL_CODE_VALID_TIME` minutes
-    if (!isEmailVerificationCodeValid(userContact.updatedAt || userContact.createdAt)) {
-      throw new LogError(
-        `Email was sent more than ${printTimeDuration(CONFIG.EMAIL_CODE_VALID_TIME)} ago`,
-      )
-    }
-    logger.info(`queryOptIn successful...`)
     return true
   }
 

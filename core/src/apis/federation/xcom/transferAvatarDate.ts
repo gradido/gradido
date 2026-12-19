@@ -51,15 +51,16 @@ export const readTransferAvatarDate = (value: unknown, now = new Date()): Date |
  * deleted, not foreign), so a member who switched the picture off travels as null, like one
  * without a picture.
  *
- * A failing read is logged and answers null; the transfer then goes out without a date.
+ * A failing read is logged and answers undefined: the transfer then goes out without a date, and
+ * the other community keeps the one it has. Null would tell it that the picture is gone.
  */
-export async function getUserAvatarDateCatched(userId: number): Promise<Date | null> {
+export async function getUserAvatarDateCatched(userId: number): Promise<Date | null | undefined> {
   try {
     // awaited here, or a failing read would pass the catch below
     return await dbFindMemberAvatarTimestamp(userId)
   } catch (err) {
     logger.warn('picture date for a transfer not read', err)
-    return null
+    return undefined
   }
 }
 
