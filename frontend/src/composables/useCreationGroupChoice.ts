@@ -18,7 +18,8 @@ type CreationGroup = { id: number; tag: string; name: string | null }
  *
  * `suggest` is false where nothing is to be pre-filled (a contribution being edited): then the
  * suggestion is not even asked for. `initialTag`: the group a contribution being edited is in,
- * chosen once the groups are known (`startedWith`), as its row names it.
+ * chosen once the groups are known (`startedWith`), as its row names it; until then nothing can
+ * be chosen (`pending`).
  */
 export function useCreationGroupChoice({
   initial = null as number | null,
@@ -27,7 +28,7 @@ export function useCreationGroupChoice({
 } = {}) {
   const { t, locale } = useI18n()
   // the cache first, then the server: a group made since the list was kept has to be offered
-  const { result: creationGroupsResult } = useQuery(
+  const { result: creationGroupsResult, loading: creationGroupsLoading } = useQuery(
     creationGroupsQuery,
     {},
     { fetchPolicy: 'cache-and-network' },
@@ -65,14 +66,15 @@ export function useCreationGroupChoice({
   const startedWith = computed(
     () => groups.value.find((creationGroup) => creationGroup.tag === initialTag)?.id ?? initial,
   )
-  // immediate: the groups may come from the cache, known before anything changes; where the group
-  // comes only with the server's list, a choice made until then stays
+  // a choice of "(no group)" made here could not be told from the field's start
+  const pending = computed(
+    () => initialTag !== null && startedWith.value === null && creationGroupsLoading.value,
+  )
+  // immediate: the groups may come from the cache, known before anything changes
   watch(
     startedWith,
-    (id, before = initial) => {
-      if (selected.value === before) {
-        selected.value = id
-      }
+    (id) => {
+      selected.value = id
     },
     { immediate: true },
   )
@@ -87,5 +89,5 @@ export function useCreationGroupChoice({
     { immediate: true },
   )
 
-  return { selected, options, selectedLabel, startedWith }
+  return { selected, options, selectedLabel, startedWith, pending }
 }

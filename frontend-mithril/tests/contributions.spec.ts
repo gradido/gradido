@@ -431,6 +431,34 @@ test.describe('the own contributions', () => {
     expect(sent.variables).toHaveProperty('creationGroupIds', [])
   })
 
+  test('let no group be chosen before the one it is in is known', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('new'), 'the new form is drawn with its groups')
+    await enterWallet(page, graphql, 'contributions/contribute', {
+      ...PAGE,
+      creationGroups: [{ id: 2, ...CHOIR }],
+      ...list([contribution(3)]),
+    })
+    const toggle = groupField(page).locator('.themed-select-toggle')
+    await toggle.click()
+    await expect(groupField(page).locator('.dropdown-item')).toHaveCount(2)
+    const held = Promise.withResolvers<unknown>()
+    graphql.answer({ creationGroups: () => held.promise })
+    await page_(page).locator('a[href$="/contributions/own-contributions"]').click()
+    await row(page, 3).locator('.test-edit-contribution').click()
+    await expect(submit(page)).toHaveText(text('form.change'))
+    await expect(toggle).toBeDisabled()
+    await expect.poll(() => graphql.sentFor('creationGroups').length).toBe(2)
+    held.resolve([
+      { id: 1, ...GARDEN },
+      { id: 2, ...CHOIR },
+    ])
+    await expect(toggle).toContainText(GARDEN.name)
+    await expect(toggle).toBeEnabled()
+  })
+
   for (const [what, choice, creationGroupIds] of [
     ['move one to another group', CHOIR.name, [2]],
     ['take the group of one away', text('contribution.creationGroup.none'), []],

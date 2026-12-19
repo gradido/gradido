@@ -75,6 +75,7 @@ export const ContributionForm = defineComponent({
       selected: selectedCreationGroup,
       options: creationGroupSelectOptions,
       startedWith: startedWithCreationGroup,
+      pending: creationGroupPending,
     } = useCreationGroupChoice({
       initial: form.creationGroupIds?.[0] ?? null,
       initialTag: form.creationGroups?.[0]?.tag ?? null,
@@ -283,6 +284,7 @@ export const ContributionForm = defineComponent({
                   <ThemedSelect
                     modelValue={selectedCreationGroup.value}
                     options={creationGroupSelectOptions.value}
+                    disabled={creationGroupPending.value}
                     data-test='contribution-creation-group'
                     onUpdate:modelValue={(value: number | null) => {
                       selectedCreationGroup.value = value
