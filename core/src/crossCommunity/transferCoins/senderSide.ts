@@ -81,7 +81,8 @@ export async function processXComCompleteTransaction(
   try {
     const tx = v.parse(crossGroupTransactionSchema, {
       // with the sender's picture date, so that the recipient's server files the sender whole
-      // before its pending row. Null when the sender has nothing members may see.
+      // before its pending row. Null when the sender has nothing members may see, left out where
+      // the read failed.
       sender: { ...sender, avatarUpdatedAt },
       recipient: { communityUuid: recipientCom.communityUuid, identifier: recipientIdentifier },
       balanceDate,

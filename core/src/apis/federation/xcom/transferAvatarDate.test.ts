@@ -89,7 +89,7 @@ describe('getUserAvatarDateCatched', () => {
     logger.warn.mockClear()
     readSpy.mockImplementation(failingWith('database gone'))
 
-    expect(await getUserAvatarDateCatched(7)).toBeNull()
+    expect(await getUserAvatarDateCatched(7)).toBeUndefined()
     expect(logger.warn).toHaveBeenCalledWith(
       'picture date for a transfer not read',
       expect.any(Error),
