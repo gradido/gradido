@@ -43,6 +43,17 @@ describe('restRequest', () => {
     expect(redraw).toHaveBeenCalledTimes(1)
   })
 
+  it('redraws once the result is ready, not once the answer is here', async () => {
+    const redrawsWhileReading: number[] = []
+    const read = v.pipe(
+      schema,
+      v.check(() => redrawsWhileReading.push(redraw.mock.calls.length) > 0),
+    )
+    await restRequest(() => answered({ balance: '1' }), read)
+    expect(redrawsWhileReading).toEqual([0])
+    expect(redraw).toHaveBeenCalledTimes(1)
+  })
+
   it('draws nothing for a question asked in the background', async () => {
     await restRequest(() => answered({ balance: '1' }), schema, { background: true })
     expect(redraw).not.toHaveBeenCalled()

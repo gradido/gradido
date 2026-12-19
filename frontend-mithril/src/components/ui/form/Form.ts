@@ -19,7 +19,8 @@ export type FromAttrs<TSchema extends v.GenericSchema> = m.Attributes & {
   onsubmit: (values: v.InferOutput<TSchema>) => unknown
   /**
    * The button that sends: `m(BusyButton, { class: 'btn-primary' }, t('form.send_now'))`. The form
-   * draws it after the fields, and makes it the one that submits, locks and waits.
+   * draws it after the fields, and makes it the one that submits, locks and waits. `disabled` at
+   * it locks it as well: what a field needs is still loading.
    */
   submitBusyButton: m.Vnode<BusyButtonAttrs, unknown>
   /**
@@ -138,7 +139,7 @@ export class Form<const TSchema extends v.GenericSchema>
           ...submitBusyButton.attrs,
           type: 'submit',
           busy: this.#sending,
-          disabled: !this.#valid,
+          disabled: !this.#valid || submitBusyButton.attrs.disabled,
         },
       },
     )

@@ -4,6 +4,7 @@ import {
   ContributionCreationGroup as DbContributionCreationGroup,
   findCreationGroupsByIds,
 } from 'database'
+import { EntityManager } from 'typeorm'
 import { LogError } from '@/server/LogError'
 
 // Group functions: the CreationGroup rows behind the ids the caller sent.
@@ -41,11 +42,12 @@ export async function resolveContributionCreationGroups(
 export async function linkContributionCreationGroups(
   contributionId: number,
   groups: Pick<CreationGroupSelect, 'id'>[],
+  manager: EntityManager = DbContributionCreationGroup.getRepository().manager,
 ): Promise<void> {
   if (groups.length === 0) {
     return
   }
-  await DbContributionCreationGroup.save(
+  await manager.save(
     groups.map((group) => {
       const link = DbContributionCreationGroup.create()
       link.contributionId = contributionId
@@ -66,7 +68,17 @@ export async function setContributionCreationGroups(
   { strict = false }: { strict?: boolean } = {},
 ): Promise<void> {
   const groups = await resolveContributionCreationGroups(creationGroupIds, { strict })
-  await DbContributionCreationGroup.delete({ contributionId })
-  await DbContribution.update({ id: contributionId }, { creationGroupsSetAt: new Date() })
-  await linkContributionCreationGroups(contributionId, groups)
+  await replaceContributionCreationGroups(contributionId, groups)
+}
+
+// setContributionCreationGroups with the groups resolved already, in `manager`'s transaction
+// where one is given.
+export async function replaceContributionCreationGroups(
+  contributionId: number,
+  groups: Pick<CreationGroupSelect, 'id'>[],
+  manager: EntityManager = DbContribution.getRepository().manager,
+): Promise<void> {
+  await manager.delete(DbContributionCreationGroup, { contributionId })
+  await manager.update(DbContribution, { id: contributionId }, { creationGroupsSetAt: new Date() })
+  await linkContributionCreationGroups(contributionId, groups, manager)
 }

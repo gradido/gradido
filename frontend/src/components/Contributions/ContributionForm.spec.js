@@ -27,7 +27,7 @@ vi.mock('vee-validate', () => ({
 }))
 
 vi.mock('@vue/apollo-composable', () => ({
-  useQuery: vi.fn(() => ({ result: { value: undefined } })),
+  useQuery: vi.fn(() => ({ result: { value: undefined }, loading: { value: false } })),
 }))
 
 const global = {
@@ -217,9 +217,10 @@ describe('ContributionForm', () => {
         if (query === suggestedCreationGroup) {
           return {
             result: ref(id ? { suggestedCreationGroup: { id, tag: 'feuerwehr', name: null } } : {}),
+            loading: ref(false),
           }
         }
-        return { result: ref(undefined) }
+        return { result: ref(undefined), loading: ref(false) }
       })
     }
 

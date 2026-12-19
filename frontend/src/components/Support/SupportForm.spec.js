@@ -43,7 +43,12 @@ vi.mock('@/composables/useToast', () => ({
 // The group field is the contribution form's (useCreationGroupChoice has its own spec there).
 vi.mock('@/composables/useCreationGroupChoice', async () => {
   const { ref } = await import('vue')
-  const choice = { selected: ref(null), options: ref([]), selectedLabel: ref('') }
+  const choice = {
+    selected: ref(null),
+    options: ref([]),
+    selectedLabel: ref(''),
+    pending: ref(false),
+  }
   return { useCreationGroupChoice: () => choice, __choice: choice }
 })
 vi.mock('@/components/Inputs/ValidatedInput', () => ({

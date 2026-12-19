@@ -37,44 +37,48 @@ export async function restRequest<const TSchema extends v.GenericSchema>(
   schema: TSchema,
   { background = false } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
-  const askingMemberId = session.getMember({ untilExpiry: true })?.gradidoID
-  const bearer = session.validToken()
-  let answer: RestAnswer
   try {
-    answer = await call(bearer ? { authorization: `Bearer ${bearer}` } : {})
-  } catch (error) {
-    return { success: false, error: new Error(String(error)) }
+    const askingMemberId = session.getMember({ untilExpiry: true })?.gradidoID
+    const bearer = session.validToken()
+    let answer: RestAnswer
+    try {
+      answer = await call(bearer ? { authorization: `Bearer ${bearer}` } : {})
+    } catch (error) {
+      return { success: false, error: new Error(String(error)) }
+    }
+    const currentMemberId = session.getMember({ untilExpiry: true })?.gradidoID
+    if (askingMemberId !== currentMemberId) {
+      return { success: false, error: new Error('logged in user changed or logged out') }
+    }
+    // a token renewed meanwhile, in another tab, is not the one rejected
+    if (bearer && (answer.status === 401 || answer.status === 440) && session.isKeptToken(bearer)) {
+      // revoke loads the page anew, at the sign-in: said there
+      toastErrorAfterReload(t('error.session-expired'))
+      session.revoke(bearer)
+    }
+    if (answer.error) {
+      // a refusal (4xx) in words of the route's: what the member is to be told
+      const refusal = answer.status < 500 && typeof answer.error.value === 'string'
+      return {
+        success: false,
+        error: new Error(
+          refusal ? String(answer.error.value) : `the server answered ${answer.status}`,
+        ),
+      }
+    }
+    const parsed = v.safeParse(schema, answer.data)
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: new Error(`the answer does not fit:\n${v.summarize(parsed.issues)}`),
+      }
+    }
+    return { success: true, value: parsed.output }
   } finally {
+    // once the result is ready, not once the answer is here: whoever waits for it takes it before
+    // the next frame, which draws it
     if (!background) {
       m.redraw()
     }
   }
-  const currentMemberId = session.getMember({ untilExpiry: true })?.gradidoID
-  if (askingMemberId !== currentMemberId) {
-    return { success: false, error: new Error('logged in user changed or logged out') }
-  }
-  // a token renewed meanwhile, in another tab, is not the one rejected
-  if (bearer && (answer.status === 401 || answer.status === 440) && session.isKeptToken(bearer)) {
-    // revoke loads the page anew, at the sign-in: said there
-    toastErrorAfterReload(t('error.session-expired'))
-    session.revoke(bearer)
-  }
-  if (answer.error) {
-    // a refusal (4xx) in words of the route's: what the member is to be told
-    const refusal = answer.status < 500 && typeof answer.error.value === 'string'
-    return {
-      success: false,
-      error: new Error(
-        refusal ? String(answer.error.value) : `the server answered ${answer.status}`,
-      ),
-    }
-  }
-  const parsed = v.safeParse(schema, answer.data)
-  if (!parsed.success) {
-    return {
-      success: false,
-      error: new Error(`the answer does not fit:\n${v.summarize(parsed.issues)}`),
-    }
-  }
-  return { success: true, value: parsed.output }
 }
