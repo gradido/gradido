@@ -12,10 +12,12 @@ export class CrossCommunityApiError extends DomainError {
 }
 
 // short form for cross community api error
-export const xcomApiError = (status: keyof StatusMap, message: string) => ({
-  success: false as const,
-  error: new CrossCommunityApiError(status, message),
-})
+export function xcomApiError(status: keyof StatusMap, message: string) {
+  return {
+    success: false as const,
+    error: new CrossCommunityApiError(status, message),
+  }
+}
 
 export enum CrossCommunityErrorType {
   previousUserTxNotFinished,
@@ -43,7 +45,9 @@ export class CrossCommunityError extends DomainError {
   }
 }
 // short form for cross community error
-export const xcomError = (type: CrossCommunityErrorType, message: string, cause?: unknown) => ({
-  success: false as const,
-  error: new CrossCommunityError(type, message, cause),
-})
+export function xcomError(type: CrossCommunityErrorType, message: string, cause?: unknown) {
+  return {
+    success: false as const,
+    error: new CrossCommunityError(type, message, cause),
+  }
+}

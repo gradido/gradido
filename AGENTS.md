@@ -293,12 +293,10 @@ Compact and readable beats visibly thorough. Volume is expensive three times ove
 
   ```ts
   // not this
-  const { alias, gradidoId, communityUuid, avatarUpdatedAt } = foreignUser
-  await dbUpsertForeignMemberAvatarDates([{ communityUuid, gradidoId, avatarUpdatedAt, checkedAt: new Date() }])
+  const { alias, gradidoId, communityUuid } = recipientUser
+  return { alias, gradidoId, communityUuid, avatarUpdatedAt }
   // this
-  await dbUpsertForeignMemberAvatarDates([
-    v.parse(foreignMemberAvatarDateSelectSchema, { ...foreignUser, checkedAt: new Date() }),
-  ])
+  return v.parse(userPublicInfoWireSchema, { ...recipientUser, avatarUpdatedAt })
   ```
 
 - **One decision per branch.** A `Result` is `success` or not: check it once, return early, go on with `value`. Do not add a branch for an error class only because the union names it; if the code cannot reach it, the branch is noise. Where the kind of failure does not change what happens next, do not branch on it to word a log -- log `error.message`.
