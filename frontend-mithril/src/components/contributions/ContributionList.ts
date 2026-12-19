@@ -8,6 +8,7 @@ import { isPhone } from '@/browser/viewport'
 import { Thread } from '@/components/thread/Thread'
 import { Collapse } from '@/components/ui/Collapse'
 import { Pagination } from '@/components/ui/Pagination'
+import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { Resource } from '@/data/Resource'
@@ -289,35 +290,42 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
           },
         }),
       ),
-      answer && answer.contributions.length === 0
+      // a turn of the poll that failed leaves the list as it stands
+      !answer
         ? m(
-            '.page-text',
-            m(
-              'div',
-              filtered
-                ? t('contribution.filter.noResults')
-                : page > 1
-                  ? t('contribution.noContributions.emptyPage')
-                  : this.#community
-                    ? t('contribution.noContributions.allContributions')
-                    : t('contribution.noContributions.myContributions'),
-            ),
+            'div',
+            { 'aria-busy': String(this.#list.isLoading()) },
+            m(Placeholder, { type: PlaceholderType.Row, resource: this.#list }),
           )
-        : m(
-            this.#community ? '.contribution-list-all' : '.contribution-list',
-            answer?.contributions.map((contribution) =>
+        : answer.contributions.length === 0
+          ? m(
+              '.page-text',
               m(
-                '.mb-3',
-                { key: contribution.id },
+                'div',
+                filtered
+                  ? t('contribution.filter.noResults')
+                  : page > 1
+                    ? t('contribution.noContributions.emptyPage')
+                    : this.#community
+                      ? t('contribution.noContributions.allContributions')
+                      : t('contribution.noContributions.myContributions'),
+              ),
+            )
+          : m(
+              this.#community ? '.contribution-list-all' : '.contribution-list',
+              answer.contributions.map((contribution) =>
                 m(
-                  `#contributionListItem-${contribution.id}`,
-                  this.#community
-                    ? m(ContributionRow, { contribution, community: true })
-                    : this.#ownRow(contribution as OwnContribution, page, onedit),
+                  '.mb-3',
+                  { key: contribution.id },
+                  m(
+                    `#contributionListItem-${contribution.id}`,
+                    this.#community
+                      ? m(ContributionRow, { contribution, community: true })
+                      : this.#ownRow(contribution as OwnContribution, page, onedit),
+                  ),
                 ),
               ),
             ),
-          ),
       answer &&
         (pages > 1 || page > 1) &&
         m(Pagination, {

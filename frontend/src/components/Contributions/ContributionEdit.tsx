@@ -16,6 +16,7 @@ export type ContributionEditItem = {
   contributionDate: string
   memo: string
   amount: string
+  creationGroups?: { tag: string }[]
 }
 
 /** The form opened on one of the member's own contributions, with what may still be created. */

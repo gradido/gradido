@@ -49,7 +49,10 @@ import { LogError } from '@/server/LogError'
 import { attachContributionCreationGroups } from './util/attachContributionCreationGroups'
 import { attachMessageAvatarDates } from './util/attachMessageAvatarDates'
 import { confirmContributionAs } from './util/confirmContributionAs'
-import { setContributionCreationGroups } from './util/contributionCreationGroups'
+import {
+  replaceContributionCreationGroups,
+  setContributionCreationGroups,
+} from './util/contributionCreationGroups'
 import {
   COMMUNITY_WINDOW_MONTHS,
   contributionFrontendLink,
@@ -293,11 +296,19 @@ export class ContributionResolver {
       contributionArgs,
       context,
     )
-    const { contribution, contributionMessage } = await updateUnconfirmedContributionContext.run()
+    const { contribution, contributionMessage, creationGroups } =
+      await updateUnconfirmedContributionContext.run()
     await db.getDataSource().transaction(async (transactionalEntityManager: EntityManager) => {
       await transactionalEntityManager.save(contribution)
       if (contributionMessage) {
         await transactionalEntityManager.save(contributionMessage)
+      }
+      if (creationGroups) {
+        await replaceContributionCreationGroups(
+          contribution.id,
+          creationGroups,
+          transactionalEntityManager,
+        )
       }
     })
     const user = getUser(context)

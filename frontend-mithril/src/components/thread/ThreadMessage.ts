@@ -21,7 +21,7 @@ export type ThreadMessageAttrs = { message: Message }
  * left, in the frame of a change.
  */
 export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
-  // the words of the message: links to click, bold runs, an older version's date and amount
+  // the words of the message: links to click, bold runs, an older version's date, amount and groups
   #body(message: Message, more = '') {
     return m(
       '.mt-1.message-body',
@@ -40,6 +40,8 @@ export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
               m('br'),
               ` ${part.amount === null ? `${part.text} GDD` : formatGddForView(part.amount)}`,
             )
+          case 'groups':
+            return m('span', m('br'), ` ${part.text || t('contribution.creationGroup.none')}`)
           default:
             return m('span', part.text)
         }

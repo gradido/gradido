@@ -5,9 +5,11 @@ import * as v from 'valibot'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
 import { Form } from '@/components/ui/form/Form'
+import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { CreationGroupChoice } from '@/data/CreationGroupChoice'
+import { Resource } from '@/data/Resource'
 import { supportTicketRefusal } from '@/data/SupportTicket.logic'
 import { request } from '@/graphql/client'
 import { createSupportTicket } from '@/graphql/supportTickets'
@@ -25,24 +27,28 @@ import {
  */
 export class SupportForm implements m.ClassComponent {
   #group = new CreationGroupChoice()
-
-  oninit() {
-    restRequest(
+  #groupChoice = new Resource(async () => {
+    const answer = await restRequest(
       (headers) => restClient.api['creation-group-choice'].get({ headers }),
       creationGroupChoiceSchema,
-    ).then((answer) => {
-      if (answer.success) {
-        this.#group.take(answer.value)
-      }
-    })
-  }
+    )
+    if (answer.success) {
+      this.#group.take(answer.value)
+    }
+    return answer
+  })
   #sending = false
   // "Abbrechen": the field drawn anew, empty
   #fieldKey = 0
 
+  oninit() {
+    this.#groupChoice.ensureLoaded()
+  }
+
   view() {
     const schema = v.object({ text: supportTicketTextSchema() })
     const group = this.#group
+    const loading = this.#groupChoice.isLoading()
     return m(
       '.support-form',
       m(
@@ -66,7 +72,8 @@ export class SupportForm implements m.ClassComponent {
           },
           submitBusyButton: m(
             BusyButton,
-            { class: 'btn-gradido', 'data-test': 'support-send' },
+            // not before the group is known; without one where its question failed
+            { class: 'btn-gradido', 'data-test': 'support-send', disabled: loading },
             t('support.send'),
           ),
           oncancel: () => {
@@ -75,21 +82,27 @@ export class SupportForm implements m.ClassComponent {
         },
         m(
           'fieldset#support-creation-group-group.b-form-group.mb-4',
+          { 'aria-busy': String(loading) },
           m('legend.form-label.col-form-label.pt-0', t('contribution.creationGroup.label')),
-          m(ThemedSelect<number | null>, {
-            value: group.chosen,
-            options: group.options,
-            onchange: (id) => {
-              group.chosen = id
-            },
-            'data-test': 'support-creation-group',
-          }),
           m(
-            'small.text-body-secondary.form-text',
-            group.label
-              ? t('support.readBy.group', { group: group.label })
-              : t('support.readBy.none'),
+            Placeholder,
+            { type: PlaceholderType.Block, height: '2.5rem', resource: this.#groupChoice },
+            m(ThemedSelect<number | null>, {
+              value: group.chosen,
+              options: group.options,
+              onchange: (id) => {
+                group.chosen = id
+              },
+              'data-test': 'support-creation-group',
+            }),
           ),
+          !loading &&
+            m(
+              'small.text-body-secondary.form-text',
+              group.label
+                ? t('support.readBy.group', { group: group.label })
+                : t('support.readBy.none'),
+            ),
         ),
         // a keyed fragment of its own: a key among unkeyed siblings is refused, and on the field
         // it would reach the textarea
