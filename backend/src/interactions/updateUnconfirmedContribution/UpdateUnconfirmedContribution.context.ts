@@ -1,9 +1,11 @@
 import { AdminUpdateContributionArgs } from '@arg/AdminUpdateContributionArgs'
 import { ContributionArgs } from '@arg/ContributionArgs'
-import { Contribution, ContributionMessage } from 'database'
+import { Contribution, ContributionMessage, CreationGroupSelect } from 'database'
 import { GradidoUnit } from 'shared'
 import { EntityManager, FindOneOptions, FindOptionsRelations } from 'typeorm'
 import { ContributionMessageArgs } from '@/graphql/arg/ContributionMessageArgs'
+import { CreationGroup } from '@/graphql/model/CreationGroup'
+import { attachContributionCreationGroups } from '@/graphql/resolver/util/attachContributionCreationGroups'
 import { Context, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
@@ -40,6 +42,8 @@ export class UpdateUnconfirmedContributionContext {
     availableCreationSums: GradidoUnit[]
     createdByUserChangedByModerator: boolean
     contributionChanged: boolean
+    /** the groups the member chose in the change; null where they stay */
+    creationGroups: CreationGroupSelect[] | null
   }> {
     let createdByUserChangedByModerator = false
     if (!this.context.role) {
@@ -60,11 +64,19 @@ export class UpdateUnconfirmedContributionContext {
 
     // choose correct role
     let unconfirmedContributionRole: AbstractUnconfirmedContributionRole | null = null
+    let userRole: UnconfirmedContributionUserRole | null = null
     if (this.input instanceof ContributionArgs) {
-      unconfirmedContributionRole = new UnconfirmedContributionUserRole(
+      const before: { id: number; creationGroups: CreationGroup[] } = {
+        id: contributionToUpdate.id,
+        creationGroups: [],
+      }
+      await attachContributionCreationGroups([before])
+      userRole = new UnconfirmedContributionUserRole(
         contributionToUpdate,
         this.input,
+        before.creationGroups,
       )
+      unconfirmedContributionRole = userRole
     } else if (this.input instanceof AdminUpdateContributionArgs) {
       unconfirmedContributionRole = new UnconfirmedContributionAdminRole(
         contributionToUpdate,
@@ -108,6 +120,7 @@ export class UpdateUnconfirmedContributionContext {
       availableCreationSums: unconfirmedContributionRole.getAvailableCreationSums(),
       createdByUserChangedByModerator,
       contributionChanged: unconfirmedContributionRole.isChanged(),
+      creationGroups: userRole?.getGroupsAfter() ?? null,
     }
   }
 

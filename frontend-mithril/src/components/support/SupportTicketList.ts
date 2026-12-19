@@ -5,6 +5,7 @@ import { repeatWhileVisible } from '@/browser/timer'
 import { isPhone } from '@/browser/viewport'
 import { PAGE_SIZE } from '@/components/contributions/ContributionList'
 import { Pagination } from '@/components/ui/Pagination'
+import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { Resource } from '@/data/Resource'
 import { t } from '@/i18n'
 import { restClient, restRequest } from '@/rest/client'
@@ -54,10 +55,14 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
     const answer = this.#list.value
     const pages = Math.ceil((answer?.count ?? 0) / PAGE_SIZE)
     return [
-      // a list that could not be read is no empty list; the next turn of the poll asks again
-      !answer && this.#list.hasErrors()
-        ? m('.page-text', { 'data-test': 'support-list-failed' }, t('support.failed'))
-        : answer?.tickets.length === 0
+      // a list that could not be read is no empty list
+      !answer
+        ? m(
+            'div',
+            { 'aria-busy': String(this.#list.isLoading()) },
+            m(Placeholder, { type: PlaceholderType.Row, resource: this.#list }),
+          )
+        : answer.tickets.length === 0
           ? m(
               '.page-text',
               { 'data-test': 'support-no-requests' },
@@ -65,7 +70,7 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
             )
           : m(
               '.support-ticket-list',
-              answer?.tickets.map((ticket) =>
+              answer.tickets.map((ticket) =>
                 m(
                   '.mb-3',
                   { key: ticket.id, id: `supportTicket-${ticket.id}` },

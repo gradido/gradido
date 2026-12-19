@@ -4,6 +4,7 @@ import * as v from 'valibot'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
 import { Form } from '@/components/ui/form/Form'
+import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import {
@@ -17,6 +18,7 @@ import {
   monthKey,
 } from '@/data/Contribution.logic'
 import { CreationGroupChoice } from '@/data/CreationGroupChoice'
+import { Resource } from '@/data/Resource'
 import { request } from '@/graphql/client'
 import { createContribution, updateContribution } from '@/graphql/contributions'
 import { d, t } from '@/i18n'
@@ -51,18 +53,21 @@ export type ContributionFormAttrs = {
 export class ContributionForm implements m.ClassComponent<ContributionFormAttrs> {
   // what may still be created: last month, this month
   #open?: [number, number]
-  // none for a change: it keeps the contribution's groups
   #group?: CreationGroupChoice
+  // a change: the group its contribution came with, sent again only where another is chosen,
+  // so a second one a moderator gave it stays
+  #groupBefore: number | null = null
   #submitted = false
   // a new form: its fields drawn anew
   #formKey = 0
 
+  // the contribution to change; none for a new one
+  #contribution?: CommunityContribution
+  #form = new Resource(() => this.#askForm(this.#contribution))
+
   oninit({ attrs: { contribution } }: m.Vnode<ContributionFormAttrs>) {
-    if (contribution) {
-      this.#loadOpen(contribution)
-    } else {
-      this.#loadNew()
-    }
+    this.#contribution = contribution
+    this.#form.ensureLoaded()
   }
 
   #reset(draft: ContributionDraft, contribution?: CommunityContribution) {
@@ -70,8 +75,8 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
     this.#formKey++
   }
 
-  // the form of a new contribution: what is open, and its group field, in one question
-  async #loadNew() {
+  // what is open, and the group field, in one question; a change starts with its own group
+  async #askForm(contribution?: CommunityContribution) {
     const answer = await restRequest(
       (headers) =>
         restClient.api['contribution-form'].get({
@@ -81,14 +86,20 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       contributionFormSchema,
     )
     if (!answer.success) {
-      return toastError(answer.error.message)
+      return answer
     }
     this.#group = new CreationGroupChoice()
     this.#group.take(answer.value)
-    this.#takeOpen(answer.value.openCreations)
+    if (contribution) {
+      const tag = contribution.creationGroups[0]?.tag
+      this.#groupBefore = answer.value.creationGroups.find((group) => group.tag === tag)?.id ?? null
+      this.#group.chosen = this.#groupBefore
+    }
+    this.#takeOpen(answer.value.openCreations, contribution)
+    return answer
   }
 
-  async #loadOpen(contribution?: CommunityContribution) {
+  async #loadOpen() {
     const answer = await restRequest(
       (headers) =>
         restClient.api['open-creations'].get({
@@ -100,7 +111,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
     if (!answer.success) {
       return toastError(answer.error.message)
     }
-    this.#takeOpen(answer.value, contribution)
+    this.#takeOpen(answer.value)
   }
 
   #takeOpen(months: OpenCreation[], contribution?: CommunityContribution) {
@@ -201,20 +212,24 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
     ondone: (() => void) | undefined,
   ) {
     const amount = this.#amountOf(hours, contribution)
+    const chosen = this.#group?.chosen ?? null
+    const creationGroupIds = chosen ? [chosen] : []
     const answer = contribution
       ? await request(
           updateContribution,
-          { contributionId: contribution.id, amount, memo, contributionDate },
+          {
+            contributionId: contribution.id,
+            amount,
+            memo,
+            contributionDate,
+            // not sent: the groups stay
+            creationGroupIds: chosen === this.#groupBefore ? undefined : creationGroupIds,
+          },
           updateContributionSchema,
         )
       : await request(
           createContribution,
-          {
-            amount,
-            memo,
-            contributionDate,
-            creationGroupIds: this.#group?.chosen ? [this.#group.chosen] : [],
-          },
+          { amount, memo, contributionDate, creationGroupIds },
           createContributionSchema,
         )
     if (!answer.success) {
@@ -229,7 +244,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
     await this.#loadOpen()
   }
 
-  // the group a new contribution goes to; none for a change
+  // the group the contribution goes to
   #groupField() {
     const group = this.#group
     return (
@@ -268,7 +283,11 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
 
   view({ attrs: { contribution, draft, ondone } }: m.Vnode<ContributionFormAttrs>) {
     if (!this.#open) {
-      return null
+      return m(
+        'div',
+        { 'aria-busy': String(this.#form.isLoading()) },
+        m(Placeholder, { type: PlaceholderType.Block, height: '20rem', resource: this.#form }),
+      )
     }
     const now = new Date()
     const [lastMonth, thisMonth] = this.#open

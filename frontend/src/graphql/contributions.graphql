@@ -130,13 +130,15 @@ mutation updateContribution (
   $contributionId: Int!,
   $amount: GradidoUnit!,
   $memo: String!,
-  $contributionDate: String!
+  $contributionDate: String!,
+  $creationGroupIds: [Int!]
 ) {
   updateContribution(
     contributionId: $contributionId,
     amount: $amount,
     memo: $memo,
-    contributionDate: $contributionDate
+    contributionDate: $contributionDate,
+    creationGroupIds: $creationGroupIds
   ) {
     id
   }
