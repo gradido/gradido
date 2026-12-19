@@ -398,6 +398,39 @@ test.describe('the own contributions', () => {
     expect(sent.variables).not.toHaveProperty('creationGroupIds')
   })
 
+  test('take the group of one away, also one made since the first form', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(page, graphql, 'contributions/contribute', {
+      ...PAGE,
+      creationGroups: [{ id: 2, ...CHOIR }],
+      ...list([contribution(3)]),
+      updateContribution: { id: 3 },
+    })
+    const toggle = groupField(page).locator('.themed-select-toggle')
+    await toggle.click()
+    await expect(groupField(page).locator('.dropdown-item')).toHaveCount(2)
+    graphql.answer({
+      creationGroups: [
+        { id: 1, ...GARDEN },
+        { id: 2, ...CHOIR },
+      ],
+    })
+    await page_(page).locator('a[href$="/contributions/own-contributions"]').click()
+    await row(page, 3).locator('.test-edit-contribution').click()
+    await expect(submit(page)).toHaveText(text('form.change'))
+    await expect(toggle).toContainText(GARDEN.name)
+    const none = text('contribution.creationGroup.none')
+    await toggle.click()
+    await groupField(page).locator('.dropdown-item', { hasText: none }).click()
+    await expect(toggle).toContainText(none)
+    await submit(page).click()
+    await expect(page.getByText(text('contribution.updated'))).toBeVisible()
+    const [sent] = graphql.sentFor('updateContribution')
+    expect(sent.variables).toHaveProperty('creationGroupIds', [])
+  })
+
   for (const [what, choice, creationGroupIds] of [
     ['move one to another group', CHOIR.name, [2]],
     ['take the group of one away', text('contribution.creationGroup.none'), []],

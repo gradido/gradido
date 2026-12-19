@@ -26,7 +26,12 @@ export function useCreationGroupChoice({
   suggest = true,
 } = {}) {
   const { t, locale } = useI18n()
-  const { result: creationGroupsResult } = useQuery(creationGroupsQuery)
+  // the cache first, then the server: a group made since the list was kept has to be offered
+  const { result: creationGroupsResult } = useQuery(
+    creationGroupsQuery,
+    {},
+    { fetchPolicy: 'cache-and-network' },
+  )
   // Asked of the server every time, never taken from the cache. Submitting swaps a form out for
   // its success screen, so coming back mounts a fresh one -- and a cached answer would be the one
   // from BEFORE the submission. That is what put the old group back after someone had just
@@ -60,11 +65,14 @@ export function useCreationGroupChoice({
   const startedWith = computed(
     () => groups.value.find((creationGroup) => creationGroup.tag === initialTag)?.id ?? initial,
   )
-  // immediate: the groups may come from the cache, known before anything changes
+  // immediate: the groups may come from the cache, known before anything changes; where the group
+  // comes only with the server's list, a choice made until then stays
   watch(
     startedWith,
-    (id) => {
-      selected.value = id
+    (id, before = initial) => {
+      if (selected.value === before) {
+        selected.value = id
+      }
     },
     { immediate: true },
   )
