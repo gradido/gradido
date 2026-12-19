@@ -57,6 +57,28 @@ describe('messageParts', () => {
     ])
   })
 
+  it('reads the groups behind the amount, none where the part is empty', () => {
+    const record =
+      'Thu Oct 01 2026 00:00:00 GMT+0000\n    ---\n    a\n---\nb\n    ---\n    7\n    ---\n    '
+    const date = {
+      type: 'date',
+      text: 'Thu Oct 01 2026 00:00:00 GMT+0000',
+      date: new Date('2026-10-01T00:00:00.000Z'),
+    }
+    expect(messageParts(`${record}#garden #kids`, 'HISTORY')).toEqual([
+      date,
+      { type: 'text', text: 'a\n---\nb' },
+      { type: 'amount', text: '7', amount: 7 },
+      { type: 'groups', text: '#garden #kids' },
+    ])
+    expect(messageParts(record, 'HISTORY')).toEqual([
+      date,
+      { type: 'text', text: 'a\n---\nb' },
+      { type: 'amount', text: '7', amount: 7 },
+      { type: 'groups', text: '' },
+    ])
+  })
+
   it('leaves a date or an amount of another form unread', () => {
     expect(messageParts('01/02/2024\n---\nx\n---\n0x10', 'HISTORY')).toEqual([
       { type: 'date', text: '01/02/2024', date: null },
