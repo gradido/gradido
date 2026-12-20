@@ -144,8 +144,9 @@ export function dbSelectLastBalanceAndOpenLinkHolds(
   time: Date,
   tx?: DrizzleTransaction,
 ) {
-  const nullable = (column: typeof transactionsTable.balance | typeof transactionsTable.amount) =>
-    sql`${column}`.mapWith(column) as SQL<GradidoUnit | null>
+  const nullable = (
+    column: typeof transactionsTable.balance | typeof transactionsTable.amount,
+  ): SQL<GradidoUnit | null> => sql`${column}`.mapWith(column)
   return prepared((tx) => {
     // the member's last booking up to `time` (kind 0) and the links of theirs open at `time` (kind 1)
     const userId = sql.placeholder('userId')
