@@ -21,6 +21,8 @@ describe('scanTarget', () => {
   it.each([
     ['https://markt.example.org/dk/abc?x=1', 'https://markt.example.org/dk/abc?x=1'],
     ['markt.example.org/u/bibi', 'https://markt.example.org/u/bibi'],
+    ['markt.example.org:8443/u/bibi', 'https://markt.example.org:8443/u/bibi'],
+    ['http://192.168.1.5:3000/u/bibi', 'http://192.168.1.5:3000/u/bibi'],
     ['https://community.gradido.net:8443/dk/abc', 'https://community.gradido.net:8443/dk/abc'],
     // the host the browser would go to, not the one it looks like
     [
@@ -29,6 +31,12 @@ describe('scanTarget', () => {
     ],
   ])('%s is of another', (text, href) => {
     expect(scanTarget(text, OWN_HOSTS)?.foreign?.href).toBe(href)
+  })
+
+  it('knows its own host by the port as well', () => {
+    const own = { kind: 'gradidoCard', path: '/u/bibi' } as const
+    expect(scanTarget('localhost:3000/u/bibi', ['localhost:3000'])).toEqual(own)
+    expect(scanTarget('http://localhost:3000/u/bibi', ['localhost:3000'])).toEqual(own)
   })
 
   it.each([

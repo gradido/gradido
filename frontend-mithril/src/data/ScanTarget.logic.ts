@@ -23,8 +23,9 @@ export function scanTarget(text: string, ownHosts: string[]): ScanTarget | undef
   }
   let url: URL
   try {
-    // typed by hand, an address comes without `https://`
-    url = new URL(/^[a-z][a-z\d+.-]*:/i.test(typed) ? typed : `https://${typed}`)
+    // typed by hand, an address comes without `https://`. Before a digit the colon is that of a
+    // port: `URL` would take the host of `localhost:3000` for a protocol
+    url = new URL(/^[a-z][a-z\d+.-]*:(?!\d)/i.test(typed) ? typed : `https://${typed}`)
   } catch {
     return undefined
   }
