@@ -36,6 +36,7 @@ import { ShowFriendsResolver } from './resolver/ShowFriendsResolver'
 import { StatisticsResolver } from './resolver/StatisticsResolver'
 import { SupportTicketModerationResolver } from './resolver/SupportTicketModerationResolver'
 import { SupportTicketResolver } from './resolver/SupportTicketResolver'
+import { ThanksArrivalResolver } from './resolver/ThanksArrivalResolver'
 import { ThankYouCardPaymentResolver } from './resolver/ThankYouCardPaymentResolver'
 import { ThankYouCardResolver } from './resolver/ThankYouCardResolver'
 import { TransactionLinkResolver } from './resolver/TransactionLinkResolver'
@@ -90,6 +91,7 @@ export const schema = (): Promise<GraphQLSchema> => {
       StatisticsResolver,
       SupportTicketResolver,
       SupportTicketModerationResolver,
+      ThanksArrivalResolver,
       ThankYouCardPaymentResolver,
       ThankYouCardResolver,
       TransactionLinkResolver,

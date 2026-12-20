@@ -432,7 +432,7 @@ describe('dbSelectDirectChatContactsByMember', () => {
   })
 })
 
-// What a booking list says a thank-you was answered with (F E-046): when the member last wrote to
+// What answers a thank-you besides a reaction and Gradido sent back (F E-046): when the member last wrote to
 // each partner. Members of their own, and the block takes away what it wrote: the blocks below
 // count conversations and messages.
 describe('dbSelectLastOwnDirectMessageAtByPartner', () => {

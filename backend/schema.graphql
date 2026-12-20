@@ -67,6 +67,7 @@ type Query {
   supportTicketsMenu: SupportTicketsMenu
   listSupportTickets(pageSize: Int!, currentPage: Int!): SupportTicketList!
   listSupportTicketMessages(supportTicketId: Int!): [SupportTicketMessage!]!
+  thanksArrivals: [ThanksArrival!]!
   thankYouCardPaymentTarget(code: String!): ThankYouCardPaymentTarget!
   thankYouCardSettings: ThankYouCardSettings
   thankYouCards: [ThankYouCard!]!
@@ -512,7 +513,6 @@ type Transaction {
   picture: TransactionPicture
   reaction: String
   canReact: Boolean!
-  answered: Boolean!
 }
 
 """Type of the transaction"""
@@ -983,6 +983,16 @@ type SupportTicketMessage {
   userGradidoID: String
   userCommunityUuid: String
   userAvatarUpdatedAt: DateTime
+}
+
+type ThanksArrival {
+  id: Int!
+  amount: GradidoUnit!
+  memo: String!
+  linkId: Int
+  linkedUser: User!
+  greeting: ThankYouGreeting
+  picture: TransactionPicture
 }
 
 type ThankYouCardPaymentTarget {

@@ -174,8 +174,8 @@ export async function dbSelectDirectChatContactsByMember(member: ChatMemberRef) 
  * When this member last wrote to each of these partners in their direct conversation: the
  * moment the member's own newest message arrived here (E-018) -- one entry per partner the
  * member has written to, each with the partner as it was handed in. A partner without a
- * conversation, or one the member never wrote to, has none. What a booking list says a
- * thank-you was answered with (F E-046, ThanksAnswer.logic in the backend).
+ * conversation, or one the member never wrote to, has none. What answers a thank-you besides
+ * a reaction and Gradido sent back (F E-046, ThanksArrivalResolver in the backend).
  *
  * The member's own messages only, and none marked deleted: what the partner wrote answers
  * nothing of the member's. Direct conversations only: a group is no conversation with one
