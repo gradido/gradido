@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 // The way in for somebody the admin interface hands over: it shares the wallet's origin, and
 // with it the token (`auth-token` in localStorage).
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { BIBI_TOKEN, bibi, landAt, signInAndLandAt } from './fixtures/session'
 import { text } from './fixtures/texts'
 
@@ -110,6 +110,7 @@ test('asks for the sign-in where no token was handed over, and goes on to the pa
   await page.goto(`authenticate?redirect=${encodeURIComponent('/transactions')}`)
   await expect(page).toHaveURL(/\/login$/)
   await signInAndLandAt(page, graphql, /\/transactions$/)
+  await settled(page)
   expect(graphql.sentFor('verifyLogin')).toHaveLength(0)
 })
 
@@ -147,7 +148,7 @@ test('leads nowhere where another page was opened while the token was asked abou
     .click()
   await expect(page).toHaveURL(/\/register$/)
   release?.()
-  await page.waitForTimeout(500)
+  await settled(page)
   await expect(page).toHaveURL(/\/register$/)
   // nor does the sign-in go on to the page left
   expect(await page.evaluate(() => sessionStorage.getItem('gradido-redirect-path'))).toBeNull()

@@ -89,8 +89,9 @@ describe('publicFetch', () => {
     // one socket, so one port on the client's side
     expect(new Set(socketPorts).size).toBe(1)
     // not in the agent of everything else, whose sockets went through no check
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(Object.keys(peerHttpAgent.freeSockets)).toContain(`localhost:${port}:`)
+    while (!(`localhost:${port}:` in peerHttpAgent.freeSockets)) {
+      await new Promise((resolve) => setTimeout(resolve, 1))
+    }
     expect(Object.keys(http.globalAgent.freeSockets)).toEqual([])
   })
 
@@ -163,8 +164,8 @@ describe('publicFetch', () => {
     const request = new Request(`http://localhost:${port}/`, { signal: AbortSignal.abort(reason) })
 
     await expect(publicFetch(request, allowAll)).rejects.toBe(reason)
-    // what a request sent would have needed to arrive
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(received).toEqual([])
+    // a request sent would have arrived before the next one
+    await (await publicFetch(new Request(`http://localhost:${port}/next`), allowAll)).text()
+    expect(received.map(({ url }) => url)).toEqual(['/next'])
   })
 })

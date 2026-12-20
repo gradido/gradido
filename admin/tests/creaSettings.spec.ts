@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
-import { type Answer, expect, Failure, test } from './fixtures/graphql'
+import { type Answer, expect, Failure, holdClock, settled, test } from './fixtures/graphql'
 import { signedInAnswers, signIn } from './fixtures/signIn'
 import { member, searchUsers } from './fixtures/users'
 
@@ -228,11 +228,13 @@ test.describe('the signer of first creations', () => {
         role: 'MODERATOR_AI',
       }),
     })
+    await page.clock.install()
     await open(page)
 
     // one letter searches nothing
     await query(page).fill('F')
-    await page.waitForTimeout(500)
+    await page.clock.runFor(500)
+    await settled(page)
     expect(graphql.sentFor('searchUsers')).toEqual([])
     await expect(page.getByText(words.signerNoMatch)).toHaveCount(0)
 
@@ -271,11 +273,15 @@ test.describe('the signer of first creations', () => {
   })
 
   test('is searched once for what is typed in one go', async ({ page, graphql }) => {
+    await page.clock.install()
     await open(page)
 
-    await query(page).pressSequentially('First', { delay: 50 })
+    // in one go for the page, however long a slow machine takes between two letters
+    await holdClock(page)
+    await query(page).pressSequentially('First')
+    await page.clock.resume()
     await expect(choice(page).locator('option')).toHaveCount(2)
-    await page.waitForTimeout(500)
+    await settled(page)
 
     expect(asked(graphql, 'searchUsers').map((sent) => sent.query)).toEqual(['First'])
   })
@@ -308,7 +314,7 @@ test.describe('the signer of first creations', () => {
     await expect(choice(page).locator('option')).toHaveText(['Other Last4 · MODERATOR'])
     held[0](searchUsers(FOUND))
 
-    await page.waitForTimeout(300)
+    await settled(page)
     await expect(choice(page).locator('option')).toHaveText(['Other Last4 · MODERATOR'])
   })
 

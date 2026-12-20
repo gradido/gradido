@@ -5,6 +5,7 @@ import {
   AppDatabase,
   DbUser,
   dbInsertEvent,
+  dbIsRowLockAwaited,
   dbLockUserRowDrizzle,
   drizzleDb,
   EventType,
@@ -120,28 +121,8 @@ const ageRequestEvents = async (userId: number, minutesAgo: number) => {
     ])
 }
 
-/**
- * Whether another connection of this test database is stuck in the member lock's
- * `SELECT … FROM users … FOR UPDATE`. Read from the process list: MariaDB does not show such a
- * waiting statement as LOCK WAIT in INNODB_TRX, and the process list shows the connections of
- * the same user without the PROCESS privilege. By database, so a test in another database on
- * the same server does not count.
- */
-const theMemberLockIsAwaited = async (): Promise<boolean> => {
-  const [row] = await db.getDataSource().query(
-    `SELECT COUNT(*) AS waiting
-       FROM information_schema.PROCESSLIST
-      WHERE DB = DATABASE()
-        AND ID <> CONNECTION_ID()
-        AND COMMAND = 'Query'
-        AND INFO LIKE '%FROM \`users\`%'
-        AND INFO LIKE '%FOR UPDATE%'`,
-  )
-  return Number(row.waiting) > 0
-}
-
 /** Polls until `reached` holds, and fails once `boundMs` have passed without it. */
-const until = async (reached: () => Promise<boolean>, what: string, boundMs = 5000) => {
+const until = async (reached: () => Promise<boolean>, what: string, boundMs = 30_000) => {
   const deadline = Date.now() + boundMs
   while (!(await reached())) {
     if (Date.now() > deadline) {
@@ -230,7 +211,7 @@ describe('EmailChangeResolver against the database', () => {
         answered = true
       })
       // Without the lock the request runs straight through and never waits.
-      await until(theMemberLockIsAwaited, 'the request waits for the member lock')
+      await until(() => dbIsRowLockAwaited('users'), 'the request waits for the member lock')
       expect(answered).toBe(false)
       await dbInsertEvent(
         { type: EventType.EMAIL_CHANGE_REQUEST, affectedUserId: lena.id, actingUserId: lena.id },

@@ -8,7 +8,7 @@ import {
   groups,
   listedContribution,
 } from './fixtures/contributions'
-import { type Answer, expect, Failure, test } from './fixtures/graphql'
+import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
 import { signedInAnswers, signIn, WALLET_NEWS_FIELDS } from './fixtures/signIn'
 
 type Variables = Record<string, unknown>
@@ -338,6 +338,7 @@ test.describe('with several open contributions of the member', () => {
     expect(
       await picks.evaluateAll((boxes) => boxes.map((box) => (box as HTMLInputElement).checked)),
     ).toEqual([true, true, false, true])
+    await settled(page)
     expect(graphql.sentFor('creaEvaluateBatch')).toEqual([])
 
     await dialog(page).getByRole('button', { name: de.crea.deselectAll }).click()

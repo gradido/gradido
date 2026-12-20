@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { memberDetailsAnswers } from './fixtures/memberDetails'
 import { signedInAnswers, signIn } from './fixtures/signIn'
 import { member, searchUsers } from './fixtures/users'
@@ -217,6 +217,7 @@ test('asks for nothing as the row opens on the form', async ({ page, graphql }) 
   await openRow(page)
   await expect(form(page)).toBeVisible()
 
+  await settled(page)
   expect(graphql.sentFor('adminOpenCreations')).toEqual([])
 })
 

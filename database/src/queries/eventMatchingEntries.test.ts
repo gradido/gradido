@@ -10,6 +10,7 @@ import {
   dbInsertEventMatchingEntry,
   dbTakeEventMatchingEntry,
 } from './eventMatchingEntries'
+import { dbIsRowLockAwaited } from './informationSchemaTables'
 import { dbInsertMatchingEntry } from './matchingEntries'
 
 // the rows by name, each a uuid of its own for the whole run
@@ -41,6 +42,13 @@ const entriesOf = (userId: number) =>
 /** Takes the entry noted for `userId`, in a transaction of its own that goes through. */
 const take = (userId: number) =>
   db.transaction((tx: DrizzleTransaction) => dbTakeEventMatchingEntry(userId, tx))
+
+/** Resolves once another transaction waits for the note this one holds. */
+const theOtherWaits = async () => {
+  while (!(await dbIsRowLockAwaited('event_matching_entries'))) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
+}
 
 class Undone extends Error {}
 /** Runs `work` in a transaction that is taken back afterwards. */
@@ -318,9 +326,9 @@ describe('eventMatchingEntries query test', () => {
           if (!taken) {
             return false
           }
-          // Held for a moment with the note taken and nothing written for good yet, so that
-          // the other one arrives while this one is under way.
-          await new Promise((resolve) => setTimeout(resolve, 150))
+          // Held with the note taken and nothing written for good yet, until the other one
+          // waits for it.
+          await theOtherWaits()
           await dbInsertMatchingEntry(
             {
               uuid: uuidOf(`event-entry-${n}`),
@@ -356,7 +364,7 @@ describe('eventMatchingEntries query test', () => {
         .transaction(async (tx: DrizzleTransaction) => {
           await dbTakeEventMatchingEntry(MAREN, tx)
           firstHoldsTheNote()
-          await new Promise((resolve) => setTimeout(resolve, 150))
+          await theOtherWaits()
           throw new Undone()
         })
         .catch((error) => {

@@ -73,3 +73,24 @@ export async function dbTruncateAllRowsExceptMigrations(): Promise<void> {
     `),
   )
 }
+
+/**
+ * Whether another connection to the current database waits in a `SELECT … FROM <table> … FOR
+ * UPDATE`. For the tests of a lock: they go on once the second one waits, not after a while.
+ *
+ * Read from the process list: MariaDB does not show such a waiting statement as LOCK WAIT in
+ * INNODB_TRX, and the process list shows the connections of the same user without the PROCESS
+ * privilege.
+ */
+export async function dbIsRowLockAwaited(table: string): Promise<boolean> {
+  const rows = await drizzleDb()
+    .select({ id: sql<number>`ID` })
+    .from(sql`information_schema.PROCESSLIST`)
+    .where(
+      sql`DB = DATABASE()
+        AND ID <> CONNECTION_ID()
+        AND COMMAND = 'Query'
+        AND INFO LIKE ${`%from \`${table}\`%for update%`}`,
+    )
+  return rows.length > 0
+}

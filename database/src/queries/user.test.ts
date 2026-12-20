@@ -30,7 +30,7 @@ import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
 import { stephenHawking } from '../seeds/users/stephen-hawking'
 import { dbInsertEvent } from './events'
-import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
+import { dbDeleteAllRowsExceptMigrations, dbIsRowLockAwaited } from './informationSchemaTables'
 import { getLastTransaction } from './transactions'
 import {
   aliasExists,
@@ -1617,7 +1617,9 @@ describe('user.queries', () => {
           await dbLockUserRowDrizzle(peter.id, tx)
           order.push('second holds')
         })
-        await pause(300)
+        while (!(await dbIsRowLockAwaited('users'))) {
+          await pause(10)
+        }
         expect(order).toEqual(['first holds'])
 
         release()
@@ -1667,7 +1669,9 @@ describe('user.queries', () => {
           },
           { isolationLevel: 'repeatable read' },
         )
-        await pause(200)
+        while (!(await dbIsRowLockAwaited('users'))) {
+          await pause(10)
+        }
         release()
 
         await first

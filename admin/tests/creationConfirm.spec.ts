@@ -10,7 +10,7 @@ import {
   threadAnswers,
   threadMessage,
 } from './fixtures/contributions'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 
 type Variables = Record<string, unknown>
@@ -524,6 +524,7 @@ test('keeps the number at "Schöpfung" while the tab counts what a group and the
   await expect(openNumber(page)).toHaveText('3')
 
   await expect(menuBadge(page)).toHaveText('60')
+  await settled(page)
   // nothing else counted: the list answers the number at its tab, the badges keep theirs
   expect(listQuestions(graphql).filter((sent) => !sent.paginated)).toEqual([])
 })
@@ -632,14 +633,8 @@ test('keeps the number of the search last typed, also where an earlier count ans
   await page.locator('.test-input-criteria').fill('garden')
   await expect(openNumber(page)).toHaveText('4')
 
-  const late = page.waitForResponse((response) =>
-    (response.request().postData() ?? '').includes('"query":"gar"'),
-  )
   held[0]({ contributionCount: 17 })
-  await late
-  // two frames: the late answer is read and drawn
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+  await settled(page)
   await expect(openNumber(page)).toHaveText('4')
 })
 
@@ -977,6 +972,7 @@ test('puts the group back where the move is called off or refused', async ({ pag
   await expect(shown).toHaveText('Garten')
   await dialog(page).getByRole('button', { name: de.overlay.cancel }).click()
   await expect(shown).toHaveText(de.contribution.noGroup)
+  await settled(page)
   expect(graphql.sentFor('assignContributionCreationGroups')).toEqual([])
 
   await pickGroup(page, 0, 'Garten')
@@ -1215,6 +1211,7 @@ test.describe('opened from a line of the start page', () => {
         (sent) =>
           !sent.paginated && (sent.filter as Variables).statusFilter?.toString() === 'PENDING',
       )
+    await settled(page)
     expect(counted()).toEqual([])
 
     await row(page, 0)

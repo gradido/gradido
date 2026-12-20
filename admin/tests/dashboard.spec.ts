@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import { Kind, type OperationDefinitionNode, parse, print } from 'graphql'
 import de from '../src/locales/de.json' with { type: 'json' }
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn, WALLET_NEWS_FIELDS } from './fixtures/signIn'
 import { serveWalletAssets } from './fixtures/walletAssets'
 
@@ -18,15 +18,6 @@ const counts = (
   allOpen: { contributionCount: allOpen },
   everythingOpen: { contributionCount: everythingOpen },
 })
-
-/** What an answer changed is drawn: two frames, for what must not show. */
-const drawn = (page: Page) =>
-  page.evaluate(
-    () =>
-      new Promise<void>((resolve) =>
-        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-      ),
-  )
 
 /** The documents the page posts to the server, as they went out. */
 const posted = (page: Page) => {
@@ -212,6 +203,7 @@ test('names nothing elsewhere without a choice, nor where nothing is open there'
   graphql.answer(counts(2, 1, 5, 6))
   await signIn(page, '/')
   await expect(page.getByTestId('open-creations')).toBeVisible()
+  await settled(page)
   await expect(page.getByTestId('open-elsewhere')).toHaveCount(0)
 
   graphql.answer({
@@ -220,6 +212,7 @@ test('names nothing elsewhere without a choice, nor where nothing is open there'
   })
   await page.reload()
   await expect(page.getByTestId('open-creations')).toBeVisible()
+  await settled(page)
   await expect(page.getByTestId('open-elsewhere')).toHaveCount(0)
 })
 
@@ -238,6 +231,7 @@ test('says nothing of the creations where they are switched off (MG5)', async ({
   await signIn(page, '')
   // drawn once the creations' answer is there, and below them
   await expect(page.getByTestId('open-support-tickets')).toHaveText(de.dashboard.supportOne)
+  await settled(page)
   await expect(page.getByTestId('open-creations')).toHaveCount(0)
   await expect(page.getByTestId('on-resubmission')).toHaveCount(0)
   await expect(page.getByTestId('open-elsewhere')).toHaveCount(0)
@@ -245,13 +239,9 @@ test('says nothing of the creations where they are switched off (MG5)', async ({
 
 test('says nothing of the support where it is switched off (MG5)', async ({ page, graphql }) => {
   graphql.answer({ ...counts(2, 1, 3), ...support(0, 0, 0, 4, 1, true) })
-  const counted = page.waitForResponse((response) =>
-    Boolean(response.request().postData()?.includes('adminCountOpenSupportTickets')),
-  )
   await signIn(page, '')
-  await (await counted).finished()
   await expect(page.getByTestId('open-creations')).toBeVisible()
-  await drawn(page)
+  await settled(page)
   await expect(page.getByTestId('open-support-tickets')).toHaveCount(0)
   await expect(page.getByTestId('support-open-elsewhere')).toHaveCount(0)
 })
@@ -297,6 +287,7 @@ test('reports failed counts, and shows none', async ({ page, graphql }) => {
 
   await expect(page.getByRole('alert')).toContainText('no database')
   await expect(page.getByText(de.dashboard.welcome)).toBeVisible()
+  await settled(page)
   await expect(page.getByTestId('open-creations')).toHaveCount(0)
 })
 
@@ -384,6 +375,7 @@ test('names the support requests on resubmission in a line of their own, not in 
   graphql.answer(support(3, 1, 0))
   await page.reload()
   await expect(page.getByTestId('open-support-tickets')).toBeVisible()
+  await settled(page)
   await expect(page.getByTestId('support-on-resubmission')).toHaveCount(0)
 })
 
@@ -433,6 +425,7 @@ test('names the support requests open in other groups, quietly and below the sup
   graphql.answer(support(3, 1, 0, 0, 2))
   await page.reload()
   await expect(page.getByTestId('open-support-tickets')).toBeVisible()
+  await settled(page)
   await expect(elsewhere).toHaveCount(0)
 })
 
@@ -504,6 +497,7 @@ test('says when the support count failed, and keeps the creation', async ({ page
   await expect(page.getByTestId('open-creations')).toHaveText(
     de.dashboard.today.replace('{n}', '3'),
   )
+  await settled(page)
   await expect(page.getByTestId('open-support-tickets')).toHaveCount(0)
   await expect(supportBadge(page)).toBeHidden()
 })
@@ -543,12 +537,14 @@ test.describe('the support, for an administrator or a moderator with the tick (K
       de.dashboard.today.replace('{n}', '3'),
     )
     await expect(page.locator('nav.navbar').getByRole('link', { name: de.creation })).toBeVisible()
+    await settled(page)
     await expect(supportLink(page)).toHaveCount(0)
     await expect(page.getByTestId('open-support-tickets')).toHaveCount(0)
     expect(graphql.sentFor('adminCountOpenSupportTickets')).toEqual([])
 
     await page.goto('support')
     await expect(page).toHaveURL(/\/admin\/not-found$/)
+    await settled(page)
     expect(graphql.sentFor('adminListSupportTickets')).toEqual([])
   })
 
@@ -578,6 +574,7 @@ test.describe('the support, for an administrator or a moderator with the tick (K
     await page.reload()
     await expect(page).toHaveURL(/\/admin\/$/)
     await expect(page.getByText(de.dashboard.welcome)).toBeVisible()
+    await settled(page)
     await expect(supportLink(page)).toHaveCount(0)
   })
 
@@ -596,6 +593,7 @@ test.describe('the support, for an administrator or a moderator with the tick (K
     await expect(page.getByTestId('open-creations')).toHaveText(
       de.dashboard.today.replace('{n}', '3'),
     )
+    await settled(page)
     await expect(supportLink(page)).toHaveCount(0)
     await expect(page.getByTestId('open-support-tickets')).toHaveCount(0)
     await expect(page.getByRole('alert')).toHaveCount(0)
@@ -606,6 +604,7 @@ test.describe('the support, for an administrator or a moderator with the tick (K
     await expect(page.getByTestId('open-creations')).toHaveText(
       de.dashboard.today.replace('{n}', '3'),
     )
+    await settled(page)
     await expect(supportLink(page)).toHaveCount(0)
     expect(graphql.sentFor('adminCountOpenSupportTickets')).toHaveLength(asked)
   })

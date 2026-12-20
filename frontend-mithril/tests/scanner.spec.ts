@@ -3,7 +3,7 @@
 // camera. The member's own code is the picture it reads.
 import type { Page } from '@playwright/test'
 import { BIBI } from '../test/member'
-import { expect, test } from './fixtures/graphql'
+import { expect, holdClock, settled, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
 import { text } from './fixtures/texts'
 import { enterWallet } from './fixtures/wallet'
@@ -14,7 +14,7 @@ declare global {
     codeInPicture?: string
     /** what the camera shows, for the detector the wallet brings itself */
     cameraPicture?: HTMLImageElement
-    camera: { track?: MediaStreamTrack; asked?: true }
+    camera: { track?: MediaStreamTrack; letIn?: () => void }
   }
 }
 
@@ -110,6 +110,7 @@ test('opens a code of this community at once, and lets go of the camera', async 
 })
 
 test('asks before it opens a code of another community', async ({ page, graphql }, info) => {
+  await page.clock.install()
   await withCamera(page)
   await enterWallet(page, graphql, 'scan')
   await holdIn(page, FOREIGN)
@@ -118,11 +119,13 @@ test('asks before it opens a code of another community', async ({ page, graphql 
   await sameElementPicture(page.locator('.scanner'), info, 'scanner-foreign', [
     page.locator('video'),
   ])
-  // "no", with the card still in the picture: it stays quiet for a moment
+  // "no", with the card still in the picture: it stays quiet for three seconds, counted on a
+  // clock that stands still meanwhile
+  await holdClock(page)
   await part(page, 'foreign-continue').click()
+  await page.clock.runFor(2_500)
   await expect(part(page, 'foreign')).toHaveCount(0)
-  await page.waitForTimeout(500)
-  await expect(part(page, 'foreign')).toHaveCount(0)
+  await page.clock.resume()
   await expect(part(page, 'foreign')).toBeVisible()
   await page.route('https://markt.example.org/**', (route) => route.fulfill({ body: 'market' }))
   await part(page, 'foreign-open').click()
@@ -147,6 +150,7 @@ test('lets go of the camera where the tab stays out of sight', async ({ page, gr
   await setHidden(page, true)
   await holdIn(page, FOREIGN)
   await page.clock.fastForward(20_000)
+  await settled(page)
   await expect(part(page, 'foreign')).toHaveCount(0)
   expect(await cameraState(page)).toBe('live')
   await holdIn(page)
@@ -164,24 +168,25 @@ test('lets go of a camera that comes after the page was left', async ({ page, gr
   await withCamera(page)
   await page.addInitScript(() => {
     const open = navigator.mediaDevices.getUserMedia
-    navigator.mediaDevices.getUserMedia = async (asked) => {
-      window.camera.asked = true
-      await new Promise((resolve) => setTimeout(resolve, 2000))
-      return open(asked)
-    }
+    navigator.mediaDevices.getUserMedia = (asked) =>
+      new Promise((resolve) => {
+        window.camera.letIn = () => resolve(open(asked))
+      })
   })
   await enterWallet(page, graphql, 'support/write')
   await page
     .getByTestId(/^(navbar|sidebar)-scanner$/)
     .filter({ visible: true })
     .click()
-  await expect.poll(() => page.evaluate(() => window.camera.asked)).toBe(true)
+  await expect.poll(() => page.evaluate(() => window.camera.letIn !== undefined)).toBe(true)
   await page.evaluate(() => history.back())
   await expect(page.locator('.scanner')).toHaveCount(0)
+  await page.evaluate(() => window.camera.letIn?.())
   await expect.poll(() => cameraState(page)).toBe('ended')
 })
 
 test('takes a code typed by hand, and reads none meanwhile', async ({ page, graphql }, info) => {
+  await page.clock.install()
   await withCamera(page)
   await enterWallet(page, graphql, 'scan')
   await part(page, 'manual-open').click()
@@ -193,7 +198,9 @@ test('takes a code typed by hand, and reads none meanwhile', async ({ page, grap
     part(page, 'manual-submit'),
   ])
   await holdIn(page, FOREIGN)
-  await page.waitForTimeout(500)
+  // several looks of the camera
+  await page.clock.runFor(500)
+  await settled(page)
   await expect(part(page, 'foreign')).toHaveCount(0)
   await holdIn(page)
   await typed.fill('Vielen Dank!')

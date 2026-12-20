@@ -10,7 +10,7 @@ import {
   threadAnswers,
   threadMessage,
 } from './fixtures/contributions'
-import { type Answer, expect, Failure, test } from './fixtures/graphql'
+import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 
 type Variables = Record<string, unknown>
@@ -141,7 +141,7 @@ test('shows no large picture of somebody shown before', async ({ page, graphql }
   held[0](large(ref1))
 
   // the answer for member 1 comes late, into the window of member 2
-  await page.waitForTimeout(300)
+  await settled(page)
   await expect(zoom.large(page)).toHaveAttribute('src', source(large(ref(2))))
   await expect(zoom.small(page)).toHaveAttribute('src', source(small(ref(2))))
 })
