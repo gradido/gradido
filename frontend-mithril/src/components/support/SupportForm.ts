@@ -82,7 +82,6 @@ export class SupportForm implements m.ClassComponent {
         },
         m(
           'fieldset#support-creation-group-group.b-form-group.mb-4',
-          { 'aria-busy': String(loading) },
           m('legend.form-label.col-form-label.pt-0', t('contribution.creationGroup.label')),
           m(
             Placeholder,

@@ -265,15 +265,27 @@ test('tells the page where the home is put', async ({ page, graphql }, info) => 
 test('a map that could not be fetched is asked for again', async ({ page, graphql }, info) => {
   test.skip(isOld(info), 'the old wallet shows an empty box')
   await page.clock.install()
-  await page.route('**/maplibre-*.js', (route) => route.abort())
+  let fail: (() => void) | undefined
+  const failed = new Promise<void>((resolve) => {
+    fail = resolve
+  })
+  await page.route('**/maplibre-*.js', async (route) => {
+    await failed
+    await route.abort()
+  })
   await page.goto('blocks/?map')
+  const waiting = page.locator('[aria-busy="true"]')
+  await expect(waiting).toBeVisible()
+  fail?.()
   const again = page.getByRole('button', { name: 'Nochmal versuchen' })
   await expect(again).toBeVisible()
+  await expect(waiting).toHaveCount(0)
   await page.unroute('**/maplibre-*.js')
   // a question that failed is not repeated in the first 128 ms (Resource)
   await page.clock.runFor(200)
   await again.click()
   await expect(house(page)).toBeVisible()
+  await expect(waiting).toHaveCount(0)
 })
 
 test('a device without WebGL 2 sets the home by its address', async ({ page, graphql }, info) => {

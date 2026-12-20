@@ -62,15 +62,11 @@ export class Information implements m.ClassComponent {
         m('hr'),
         facts
           ? this.#staffSections(facts)
-          : m(
-              'div',
-              { 'aria-busy': String(this.#facts.isLoading()) },
-              m(Placeholder, {
-                type: PlaceholderType.Block,
-                height: '12rem',
-                resource: this.#facts,
-              }),
-            ),
+          : m(Placeholder, {
+              type: PlaceholderType.Block,
+              height: '12rem',
+              resource: this.#facts,
+            }),
         m('hr'),
         m('.h3', t('contact')),
         m('a', { href: `mailto:${mail}` }, mail),

@@ -288,8 +288,8 @@ alike:
 - **An action gets no placeholder.** The button that was pressed (send, save) is locked and
   carries a small spinner until the answer is here. Placeholders are for content, spinners for
   something the member started.
-- The shimmer stands still under `prefers-reduced-motion`, and the region says `aria-busy`
-  while it waits.
+- The shimmer stands still under `prefers-reduced-motion`, and the placeholder says
+  `aria-busy` while it waits: nothing around it has to.
 
 `m(Placeholder, { type: PlaceholderType.Row, width?, height? })` (`components/ui/Placeholder.ts`) draws the shape,
 with the styles of the old `SkeletonLoaderElement` in a sheet of its own

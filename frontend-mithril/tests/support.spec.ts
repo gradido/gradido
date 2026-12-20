@@ -108,7 +108,7 @@ test.describe('writing', () => {
     await page_(page).locator('a[href$="/support/write"]').click()
     const group = page_(page).locator('#support-creation-group-group')
     await words(page).fill('Wie lade ich ein Bild hoch?')
-    await expect(group).toHaveAttribute('aria-busy', 'true')
+    await expect(group.locator('[aria-busy="true"]')).toBeVisible()
     await expect(group.locator('.themed-select-toggle')).toHaveCount(0)
     await expect(send(page)).toBeDisabled()
     held.resolve(new Failure('kaputt'))
