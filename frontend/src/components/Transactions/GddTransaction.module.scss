@@ -40,13 +40,10 @@
   user-select: none;
 }
 
-/* One's own: filled with the gold one's own reaction has in a conversation (ChatBubble). */
+/* One's own: the fine rim of gold one's own reaction has in a conversation (ChatBubble), drawn
+   inside so that it adds no size. */
 .gdd-transaction :global(.transaction-reaction.is-mine) {
-  background: rgb(197 141 56 / 38%);
-}
-
-:global(.dark-mode) .gdd-transaction :global(.transaction-reaction.is-mine) {
-  background: rgb(231 180 94 / 38%);
+  box-shadow: inset 0 0 0 1px var(--menu-icon, #a8732a);
 }
 
 /* The device's own coloured drawing, asked for by name (as ChatBubble has it). */
