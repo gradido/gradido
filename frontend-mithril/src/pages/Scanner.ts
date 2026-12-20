@@ -31,6 +31,12 @@ const FOREIGN_TITLE = {
   gradidoCard: () => t('scanner.foreign.gradido-card'),
 }
 
+const REFUSAL_TITLE = {
+  denied: () => t('scanner.denied.title'),
+  unavailable: () => t('scanner.unavailable.title'),
+  noDetector: () => t('wait.failed'),
+}
+
 const typedCodeSchema = v.object({
   code: v.pipe(
     v.string(),
@@ -101,6 +107,16 @@ export class Scanner implements m.ClassComponent {
     if (this.#camera) {
       this.#camera.paused = typing || foreign !== undefined
     }
+    if (typing) {
+      // who types the code needs no camera: opened again with the first look after it
+      this.#camera?.release()
+    }
+  }
+
+  /** The viewfinder comes back, and opens a camera of its own. */
+  #retry() {
+    this.#camera = undefined
+    this.#hold({})
   }
 
   #typedCode() {
@@ -175,11 +191,14 @@ export class Scanner implements m.ClassComponent {
     return m(
       '.scanner-denied',
       { 'data-test': 'scanner-denied' },
-      m(
-        '.scanner-denied-title',
-        refusal === 'denied' ? t('scanner.denied.title') : t('scanner.unavailable.title'),
-      ),
+      m('.scanner-denied-title', REFUSAL_TITLE[refusal]()),
       refusal === 'denied' && m('.scanner-denied-help', t('scanner.denied.help')),
+      refusal === 'noDetector' &&
+        m(
+          'button.btn.btn-gradido.w-100',
+          { type: 'button', 'data-test': 'scanner-retry', onclick: () => this.#retry() },
+          t('wait.retry'),
+        ),
       m(
         '.scanner-way-card',
         m(

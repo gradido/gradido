@@ -17,8 +17,11 @@ const RELEASE_HIDDEN_AFTER_MS = 30_000
  * go of the camera in `stop`, and where the page is out of sight for long.
  */
 export class QrCamera {
-  /** Why there is no picture: the member said no, or there is no camera to be had. */
-  refusal?: 'denied' | 'unavailable'
+  /**
+   * Why nothing is read: the member said no, there is no camera to be had, or the detector could
+   * not be loaded or never worked. It is final: another try is another `QrCamera`.
+   */
+  refusal?: 'denied' | 'unavailable' | 'noDetector'
   /** The picture goes on, its codes are not read. */
   paused = false
 
@@ -41,17 +44,18 @@ export class QrCamera {
     this.#stopLooking?.()
     document.removeEventListener('visibilitychange', this.#onvisibilitychange)
     clearTimeout(this.#releaseTimer)
-    this.#release()
+    this.release()
   }
 
   readonly #onvisibilitychange = () => {
     clearTimeout(this.#releaseTimer)
     if (document.hidden) {
-      this.#releaseTimer = setTimeout(() => this.#release(), RELEASE_HIDDEN_AFTER_MS)
+      this.#releaseTimer = setTimeout(() => this.release(), RELEASE_HIDDEN_AFTER_MS)
     }
   }
 
-  #release() {
+  /** Lets go of the camera: the next look, at once where it is not `paused`, opens it again. */
+  release() {
     // also one that is still asked for: stopped as it comes
     this.#camera?.then(
       (stream) => stream.getTracks().forEach((track) => track.stop()),
@@ -61,9 +65,10 @@ export class QrCamera {
     this.video.srcObject = null
   }
 
-  #refuse(refusal: 'denied' | 'unavailable') {
+  #refuse(refusal: NonNullable<QrCamera['refusal']>) {
     this.stop()
-    this.refusal = refusal
+    // the first one counts: camera and detector are asked for at once
+    this.refusal ??= refusal
     m.redraw()
   }
 
@@ -93,7 +98,10 @@ export class QrCamera {
 
   /** Puts the camera's picture into the video; gives the detector, none where there is no picture. */
   async #show(camera: Promise<MediaStream>) {
-    this.#detector ??= qrDetector(this.#failedLooks >= FAILED_LOOKS)
+    this.#detector ??= qrDetector(this.#failedLooks >= FAILED_LOOKS).catch((error) => {
+      this.#refuse('noDetector')
+      throw error
+    })
     try {
       const [stream, detector] = await Promise.all([camera, this.#detector])
       if (camera === this.#camera && this.video.srcObject !== stream) {
@@ -102,7 +110,7 @@ export class QrCamera {
       }
       return detector
     } catch (error) {
-      // a release ends what was under way: no refusal
+      // a release ends what was under way, and a detector that failed has refused already
       if (camera === this.#camera) {
         const denied = error instanceof DOMException && error.name === 'NotAllowedError'
         this.#refuse(denied ? 'denied' : 'unavailable')
@@ -121,7 +129,7 @@ export class QrCamera {
       if (this.#failedLooks === FAILED_LOOKS) {
         this.#detector = undefined
       } else if (this.#failedLooks === 2 * FAILED_LOOKS) {
-        this.#refuse('unavailable')
+        this.#refuse('noDetector')
       }
       return undefined
     }

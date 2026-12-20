@@ -181,7 +181,7 @@ test('lets go of a camera that comes after the page was left', async ({ page, gr
   await expect.poll(() => cameraState(page)).toBe('ended')
 })
 
-test('takes a code typed by hand, while the picture waits', async ({ page, graphql }, info) => {
+test('takes a code typed by hand, and reads none meanwhile', async ({ page, graphql }, info) => {
   await withCamera(page)
   await enterWallet(page, graphql, 'scan')
   await part(page, 'manual-open').click()
@@ -232,6 +232,37 @@ for (const [name, title] of [
     await expect(page).toHaveURL(/\/redeem\/f00ba1$/)
   })
 }
+
+test('lets go of the camera while a code is typed', async ({ page, graphql }, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet keeps the camera open')
+  await withCamera(page)
+  await enterWallet(page, graphql, 'scan')
+  await expect.poll(() => cameraState(page)).toBe('live')
+  await part(page, 'manual-open').click()
+  await expect.poll(() => cameraState(page)).toBe('ended')
+  // not for the question about the code typed either, only to scan on
+  await page.getByLabel(text('scanner.manual.label')).fill(FOREIGN)
+  await part(page, 'manual-submit').click()
+  await expect(part(page, 'foreign-host')).toHaveText('markt.example.org')
+  expect(await cameraState(page)).toBe('ended')
+  await part(page, 'foreign-continue').click()
+  await expect.poll(() => cameraState(page)).toBe('live')
+})
+
+test('loads its detector again where that failed', async ({ page, graphql }, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet says there is no camera')
+  await withCamera(page, 'none')
+  await page.route('**/*.wasm', (route) => route.abort())
+  await enterWallet(page, graphql, 'scan')
+  await expect(part(page, 'denied')).toContainText(text('wait.failed'))
+  await expect.poll(() => cameraState(page)).not.toBe('live')
+  await page.unroute('**/*.wasm')
+  const loaded = page.waitForResponse('**/*.wasm')
+  await part(page, 'retry').click()
+  expect((await loaded).ok()).toBe(true)
+  await expect(part(page, 'hint')).toBeVisible()
+  await expect.poll(() => cameraState(page)).toBe('live')
+})
 
 // With the detector the wallet brings: for browsers without one (Firefox, Safari), and for those
 // whose own never works.
