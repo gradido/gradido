@@ -9,6 +9,10 @@ function storage(stored: Map<string, string>) {
     setItem: (key: string, value: string) => stored.set(key, value),
     removeItem: (key: string) => stored.delete(key),
     clear: () => stored.clear(),
+    key: (index: number) => [...stored.keys()][index] ?? null,
+    get length() {
+      return stored.size
+    },
   }
 }
 const stored = new Map<string, string>()

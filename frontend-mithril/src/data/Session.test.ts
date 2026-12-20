@@ -131,6 +131,19 @@ describe('the session', () => {
     expect(location.assign).not.toHaveBeenCalled()
   })
 
+  // the admin interface shares the tokens, not the member, and signed Bob in
+  it("logout leaves another member's tokens alone that were there before it", async () => {
+    signIn()
+    const liteOfBob = JSON.stringify({ token: 'lite_bob', member: BOB })
+    otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BOB)))
+    otherTabStores('gradido-lite-token', liteOfBob)
+    await session.logout()
+    expect(request).not.toHaveBeenCalled()
+    expect(keptToken()?.token).toBe(tokenOf(BOB))
+    expect(localStorage.getItem('gradido-lite-token')).toBe(liteOfBob)
+    expect(location.assign).toHaveBeenCalledWith('/login')
+  })
+
   it('logout ends the session where the token was only renewed meanwhile', async () => {
     signIn()
     request.mockImplementationOnce(async () => {

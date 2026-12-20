@@ -134,6 +134,23 @@ test.describe('the name the system built', () => {
     ])
   })
 
+  test('is replaced in the QR code of the page below as well', async ({ page, graphql }) => {
+    await enterWallet(
+      page,
+      graphql,
+      'my-gradido-card',
+      { ...ASKS_FOR_THE_NAME, checkUsername: true, updateUserInfos: true },
+      named,
+    )
+    const code = page.getByTestId('own-code-picture')
+    const before = await code.getAttribute('src')
+    await nameWindow(page).getByTestId('alias-first-other').click()
+    await nameWindow(page).getByTestId('alias-first-input').fill('bibiblocksberg')
+    await nameWindow(page).getByTestId('alias-first-save').click()
+    await expect(nameWindow(page)).toBeHidden()
+    await expect(code).not.toHaveAttribute('src', before ?? '')
+  })
+
   test('is replaced by one that is free, and the window goes', async ({ page, graphql }, info) => {
     await enterWallet(
       page,

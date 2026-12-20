@@ -45,6 +45,15 @@
   }
 }
 
+/* The page in the heading's place (`atHeading`): lifted by the height of the heading's row and the
+   air under it -- two rows of 44px tools, the row's padding and this element's `mt-lg-3` -- so
+   that its top edge stands level with the tools. It follows the tools' rows and that padding. */
+@media (width >= 1025px) {
+  .main-page .main-content.content-at-heading {
+    margin-top: -116px !important;
+  }
+}
+
 /* Two columns of 44px, as on the phone. The margin lines the block up with the menu
    entries in the column below it -- it used to sit on the scanner alone, which was the
    same thing said in a place that could only ever hold one tool. */

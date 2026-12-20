@@ -58,6 +58,8 @@ export const sameElementPicture = async (
   await page.addStyleTag({ content: '.modal-backdrop { opacity: 1 !important }' })
   // measured once fonts and images are there: a late one moves what stands under it
   await loaded(page)
+  // from the top: where the page stood decides which end of an element higher than the window is seen
+  await page.evaluate(() => scrollTo(0, 0))
   await element.scrollIntoViewIfNeeded()
   // a window still sliding in: the old wallet's picture would take the end of the slide in the
   // place measured at its start

@@ -1,0 +1,205 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* Every colour is a role of the two palettes below: the calculator follows the light and dark mode
+   like every other page. */
+.calculator {
+  /* surfaces and text */
+  --calc-surface: #fff;
+  --calc-ink: #383838;
+  --calc-fiat: #5a5f66;
+  --calc-muted: #6c757d;
+  --calc-accent: #047006;
+
+  /* the keypad */
+  --calc-grid: #dee2e6;
+  --calc-digit: #eef0f3;
+  --calc-key-ink: #26282c;
+  --calc-key-hover: #e2e5ea;
+
+  /* The keys that are no digits, told apart by hue: blue closes a sum, green joins one, red
+     takes away. Saturated, with white text: they are found without looking. */
+  --calc-accent-ink: #fff;
+
+  /* an ink of their own under the pointer: `.key:hover` would put dark ink on them */
+  --calc-accent-ink-hover: #fff;
+  --calc-result: #3b46a8;
+  --calc-result-hover: #333da0;
+  --calc-operator: #2f7a12;
+  --calc-operator-hover: #29690f;
+  --calc-delete: #9d2b33;
+  --calc-delete-hover: #8c242b;
+
+  max-width: 480px;
+  margin: 0 auto;
+  color: var(--calc-ink);
+  background-color: var(--calc-surface);
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+/* the colours of the standalone Gradido calculator */
+.dark-mode .calculator {
+  --calc-surface: rgb(40 40 40);
+  --calc-ink: rgb(255 253 253);
+  --calc-fiat: rgb(220 216 216);
+  --calc-muted: rgb(150 150 150);
+  --calc-accent: rgb(132 174 116);
+  --calc-grid: rgb(60 60 60);
+  --calc-digit: rgb(20 22 18);
+  --calc-key-ink: rgb(198 190 190);
+  --calc-key-hover: rgb(30 30 30);
+
+  --calc-accent-ink: rgb(198 190 190);
+
+  --calc-accent-ink-hover: rgb(255 253 253);
+  --calc-result: rgb(9 5 64);
+  --calc-result-hover: rgb(10 5 76);
+  --calc-operator: rgb(27 80 7);
+  --calc-operator-hover: rgb(33 98 10);
+  --calc-delete: rgb(12 1 2);
+  --calc-delete-hover: rgb(30 4 8);
+}
+
+.calculator .calculator-display {
+  min-height: 84px;
+  padding: 0 20px 8px;
+  font-size: 56px;
+  line-height: 1.1;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.calculator .calculator-display-long {
+  font-size: 30px;
+}
+
+.calculator .calculator-share {
+  display: block;
+  width: 100%;
+  padding: 2px 20px 6px;
+  font-size: 14px;
+  text-align: right;
+  color: var(--calc-accent);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+/* Tall enough for the full set of lines, so the keypad does not jump when "=" fills it --
+   at a counter a key that moves under the finger is worse than empty space. */
+.calculator .calculator-sub {
+  min-height: 108px;
+  padding: 0 20px 10px;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.calculator .calculator-sub-fiat {
+  font-size: 19px;
+  color: var(--calc-fiat);
+}
+
+.calculator .calculator-sub-gdd {
+  font-size: 27px;
+  color: var(--calc-ink);
+}
+
+/* 44px to the thumb like every other control on this page -- the icon stays small, the
+   negative margin keeps the grown box from pushing the sum lines apart. */
+.calculator .calculator-copy {
+  width: 44px;
+  height: 44px;
+  margin: -12px -8px;
+  padding: 0;
+  font-size: 15px;
+  vertical-align: middle;
+  color: inherit;
+  opacity: 0.5;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.calculator .calculator-copy:hover {
+  opacity: 1;
+}
+
+.calculator .calculator-sub-note {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--calc-muted);
+}
+
+.calculator .calculator-keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background-color: var(--calc-grid);
+}
+
+.calculator .key {
+  min-height: 62px;
+  font-size: 30px;
+  color: var(--calc-key-ink);
+  background-color: var(--calc-digit);
+  border: none;
+  cursor: pointer;
+}
+
+.calculator .key:hover {
+  color: var(--calc-ink);
+  background-color: var(--calc-key-hover);
+}
+
+.calculator .key-result {
+  color: var(--calc-accent-ink);
+  background-color: var(--calc-result);
+}
+
+.calculator .key-result:hover {
+  color: var(--calc-accent-ink-hover);
+  background-color: var(--calc-result-hover);
+}
+
+.calculator .key-operator {
+  color: var(--calc-accent-ink);
+  background-color: var(--calc-operator);
+}
+
+.calculator .key-operator:hover {
+  color: var(--calc-accent-ink-hover);
+  background-color: var(--calc-operator-hover);
+}
+
+.calculator .key-delete {
+  color: var(--calc-accent-ink);
+  background-color: var(--calc-delete);
+}
+
+.calculator .key-delete:hover {
+  color: var(--calc-accent-ink-hover);
+  background-color: var(--calc-delete-hover);
+}
+
+.calculator .key-dankbar {
+  font-size: 18px;
+  line-height: 1.15;
+}
+
+/* Not a button: the space the DankBar key leaves, in the digits' colour, unreachable. */
+.calculator .key-blank {
+  min-height: 62px;
+  background-color: var(--calc-digit);
+  pointer-events: none;
+}
+
+.calculator .calculator-card {
+  padding: 14px 20px 18px;
+}
+
+.calculator .calculator-parked {
+  font-size: 17px;
+  text-align: center;
+}

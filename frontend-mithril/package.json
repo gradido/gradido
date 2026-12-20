@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "postbuild": "uname | grep -q Linux && find build -type f -regex '.*\\.\\(html\\|js\\|css\\|svg\\|json\\)' -exec gzip -9 -k {} + || echo 'Skip precompress on non-Linux'",
+    "postbuild": "uname | grep -q Linux && find build -type f -regex '.*\\.\\(html\\|js\\|css\\|svg\\|json\\|wasm\\)' -exec gzip -9 -k {} + || echo 'Skip precompress on non-Linux'",
     "start": "vite preview",
     "test": "bun test --isolate src",
     "test:compare": "playwright test",
@@ -24,7 +24,9 @@
     "graphql": "16.14.2",
     "graphql-tag": "^2.12.6",
     "mithril": "^2.2.15",
-    "valibot": "1.1.0"
+    "qrcanvas": "^3.1.2",
+    "valibot": "1.1.0",
+    "zxing-qr-wasm": "https://github.com/gradido/zxing-qr-wasm/releases/download/v0.1.0/zxing-qr-wasm-0.1.0.tgz"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.15",
