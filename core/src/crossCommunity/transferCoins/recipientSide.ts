@@ -164,7 +164,7 @@ export async function settleSendCoins({
     tx.memo,
   )
 
-  if (!pendingTx || !pendingTx.amount || tx.amount.comparedTo(pendingTx.amount) !== 0n) {
+  if (!pendingTx || tx.amount.comparedTo(pendingTx.amount) !== 0n) {
     if (logger.isDebugEnabled()) {
       logger.debug(`didn't find a pending Tx with:`, mapTxToLog(tx))
     }
@@ -199,7 +199,7 @@ export async function revertSettledSendCoins({
     tx.memo,
   )
 
-  if (!pendingTx || !pendingTx.amount || tx.amount.comparedTo(pendingTx.amount) !== 0n) {
+  if (!pendingTx || tx.amount.comparedTo(pendingTx.amount) !== 0n) {
     if (logger.isDebugEnabled()) {
       logger.debug(`didn't find a pending Tx with:`, mapTxToLog(tx))
     }

@@ -1136,6 +1136,8 @@ describe('dbCountAndSumTransactionsOfType', () => {
         userGradidoId: user.gradidoID,
         userCommunityUuid: user.communityUuid,
         amount: new GradidoUnit(gddCent),
+        balance: new GradidoUnit(0n),
+        decay: new GradidoUnit(0n),
         memo: 'figures',
         balanceDate: daysAgo(days),
       })
@@ -1191,6 +1193,8 @@ describe('dbCountAndSumTransactionsOfTypeByWeek', () => {
         userGradidoId: user.gradidoID,
         userCommunityUuid: user.communityUuid,
         amount: new GradidoUnit(gddCent),
+        balance: new GradidoUnit(0n),
+        decay: new GradidoUnit(0n),
         memo: 'figures by week',
         balanceDate: new Date(moment),
       })
@@ -1390,6 +1394,8 @@ const bookForFigures = (
       userGradidoId: user.gradidoID,
       userCommunityUuid: user.communityUuid,
       amount: new GradidoUnit(typeId === TransactionTypeId.SEND ? -10000n : 10000n),
+      balance: new GradidoUnit(0n),
+      decay: new GradidoUnit(0n),
       memo: 'figures of the thanks',
       balanceDate,
       transactionPictureId,
@@ -1522,6 +1528,10 @@ describe('writing and reading single bookings', () => {
   const booking = (memo: string, balanceDate: Date) => ({
     memo,
     balanceDate,
+    typeId: TransactionTypeId.CREATION,
+    amount: new GradidoUnit(0n),
+    balance: new GradidoUnit(0n),
+    decay: new GradidoUnit(0n),
     userId: USER_ID,
     userGradidoId: Uuid.v4(),
   })

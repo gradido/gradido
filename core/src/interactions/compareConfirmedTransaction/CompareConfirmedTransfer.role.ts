@@ -24,9 +24,6 @@ export class CompareConfirmedTransferRole extends AbstractCompareConfirmedRole {
     dltUser: DltUser,
     user: DbUser,
   ): Promise<VoidResult<CompareError>> {
-    if (!dbTx.amount) {
-      throw new CompareError(`Empty amount on tx with id: ${dbTx.id}`)
-    }
     let amount = dbTx.amount
     if (amount.isNegative()) {
       amount = dbTx.amount.negated()
@@ -52,10 +49,6 @@ export class CompareConfirmedTransferRole extends AbstractCompareConfirmedRole {
     }
 
     if (this.sync) {
-      if (!dbTx.balance) {
-        throw new CompareError('Missing balance for Transaction or LinkedTransaction')
-      }
-
       const newTxBalance = dbTx.balance.subtract(txBalanceDiff)
       await dbUpdateBalanceAndDate({
         id: dbTx.id,
@@ -96,7 +89,7 @@ export class CompareConfirmedTransferRole extends AbstractCompareConfirmedRole {
         success: false,
         error: new CompareError(
           'Db transaction wrong type',
-          tx.typeId?.toString() || 'undefined',
+          tx.typeId.toString(),
           `${TransactionTypeId.SEND} or ${TransactionTypeId.RECEIVE}`,
         ),
       }
@@ -110,7 +103,7 @@ export class CompareConfirmedTransferRole extends AbstractCompareConfirmedRole {
         success: false,
         error: new CompareError(
           'Db linked transaction wrong type',
-          linkedTx.typeId?.toString() || 'undefined',
+          linkedTx.typeId.toString(),
           `${TransactionTypeId.SEND} or ${TransactionTypeId.RECEIVE}`,
         ),
       }
@@ -169,12 +162,6 @@ export class CompareConfirmedTransferRole extends AbstractCompareConfirmedRole {
           `dlt cannot found account balance for ${dltRecipientUser.publicKey}`,
         ),
       }
-    }
-    if (!tx.balance) {
-      throw new CompareError(`Missing balance on db transaction with id: ${tx.id}`)
-    }
-    if (!linkedTx.balance) {
-      throw new CompareError(`Missing balance on db transaction with id: ${linkedTx.id}`)
     }
     const dbTxAccountBalance = new TemporalGradidoUnit(
       tx.balance.subtract(sumHoldAvailableDecayedAmount),

@@ -38,10 +38,10 @@ export async function transferGradidos(
       balanceDate,
       await dbSelectLastTransaction(sendUser.id, tx),
     )
-    if ((send.balance as GradidoUnit).isNegative()) {
+    if (send.balance.isNegative()) {
       throw new Error(
         `${sender.name} cannot send ${amount.toString(2)} GDD on ${balanceDate.toISOString()}: ` +
-          `the balance would be ${(send.balance as GradidoUnit).toString(2)}`,
+          `the balance would be ${send.balance.toString(2)}`,
       )
     }
     const receive = bookingRow(
@@ -69,7 +69,7 @@ export type SeedTransfer = TransactionInsert & { id: number; linkedTransactionId
 /** What a booking builds on: the last one of its member. */
 export interface LastBooking {
   id: number
-  balance: GradidoUnit | null
+  balance: GradidoUnit
   balanceDate: Date
 }
 
@@ -89,8 +89,7 @@ export function bookingRow(
   let newBalance = new GradidoUnit(0n)
   let decay: Decay | null = null
   if (lastBooking) {
-    // the column is nullable, a booking of these factories always has a balance
-    decay = lastBooking.balance!.calculateDecay(lastBooking.balanceDate, balanceDate)
+    decay = lastBooking.balance.calculateDecay(lastBooking.balanceDate, balanceDate)
     newBalance = decay.balance
   }
   const row: TransactionInsert = {
