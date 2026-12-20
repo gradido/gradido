@@ -1,0 +1,49 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* What lies on the map is white with dark marks, like MapLibre's own buttons, whichever theme
+   the wallet is in. */
+.home-map {
+  --surface: #fff;
+  --border: rgb(0 0 0 / 20%);
+
+  position: relative;
+  color: #212529;
+  /* MapLibre's, for the search beside its buttons */
+  font:
+    12px/20px Helvetica Neue,
+    Arial,
+    Helvetica,
+    sans-serif;
+
+  /* under the zoom buttons: 10 px, the buttons' 64, 10 px */
+  & .address-search {
+    position: absolute;
+    top: 84px;
+    left: 10px;
+    z-index: 2;
+  }
+
+  /* MapLibre's zoom buttons in a size for fingers: 34 px with the rim. Two classes: its own
+     styles arrive after these. */
+  & .maplibregl-ctrl-group {
+    border: 2px solid var(--border);
+    background-clip: padding-box;
+    box-shadow: none;
+
+    & button {
+      width: 30px;
+      height: 30px;
+    }
+  }
+
+  & .own-home {
+    color: #c69130;
+    filter: drop-shadow(0 1px 1px rgb(0 0 0 / 50%));
+
+    & svg {
+      display: block;
+      width: 34px;
+      height: 34px;
+    }
+  }
+}

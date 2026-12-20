@@ -10,6 +10,7 @@ import { Pagination } from '../../src/components/ui/Pagination'
 import { Tabs } from '../../src/components/ui/Tabs'
 import { ThemedSelect } from '../../src/components/ui/ThemedSelect'
 import { setLocale } from '../../src/i18n'
+import { HomeMap } from '../../src/map/HomeMap'
 import { amountSchema } from '../../src/schema'
 
 const sendSchema = v.object({
@@ -39,6 +40,7 @@ let sentAmounts: number[] = []
 let colour = 'red'
 let tab = 0
 let asking = false
+let home = { lat: 49.28, lng: 9.69 }
 
 let sent: v.InferOutput<typeof sendSchema>[] = []
 let answer: (() => void) | undefined
@@ -165,6 +167,24 @@ const BLOCKS: Record<string, m.Component> = {
           !asking && m('button', { type: 'button', onclick: () => (asking = true) }, 'goes'),
         ]),
       ]),
+  },
+  // as the matching's home tab is to draw it (step 19), in the wallet's styles
+  map: {
+    oninit: () => import('../../src/styles/gradido.scss'),
+    view: () => [
+      m(
+        'div',
+        { 'data-test': 'position-control' },
+        m(HomeMap, {
+          defaultPosition: home,
+          height: '320px',
+          onchange: (position) => {
+            home = position
+          },
+        }),
+      ),
+      m('pre', { 'data-test': 'home' }, JSON.stringify(home)),
+    ],
   },
   confirm: {
     view: () => [

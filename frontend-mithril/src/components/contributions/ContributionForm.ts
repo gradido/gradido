@@ -283,11 +283,11 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
 
   view({ attrs: { contribution, draft, ondone } }: m.Vnode<ContributionFormAttrs>) {
     if (!this.#open) {
-      return m(
-        'div',
-        { 'aria-busy': String(this.#form.isLoading()) },
-        m(Placeholder, { type: PlaceholderType.Block, height: '20rem', resource: this.#form }),
-      )
+      return m(Placeholder, {
+        type: PlaceholderType.Block,
+        height: '20rem',
+        resource: this.#form,
+      })
     }
     const now = new Date()
     const [lastMonth, thisMonth] = this.#open

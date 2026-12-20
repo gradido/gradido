@@ -30,7 +30,7 @@ export type PlaceholderAttrs = {
  */
 export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
   #shape({ width, height }: { width?: string; height?: string } = {}, more = '') {
-    // nothing to read: the region that waits says `aria-busy`
+    // nothing to read: what is around it says `aria-busy`
     return m('div', {
       class: `${classes.shape} ${more}`,
       style: { width, height },
@@ -45,14 +45,18 @@ export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
       if (resource.value) {
         return children
       }
+      const busy = { 'aria-busy': 'true' }
       // TODO: does Line work correctly?
       if (attrs.type === PlaceholderType.Line || attrs.type === PlaceholderType.Block) {
-        return this.#shape(attrs)
+        return m('div', busy, this.#shape(attrs))
       }
-      const lines = m('div', { class: classes.lines }, [this.#shape(), this.#shape()])
+      const lines = [this.#shape(), this.#shape()]
       return attrs.type === PlaceholderType.PictureRow
-        ? m('div', { class: classes.row }, [this.#shape({}, classes.picture), lines])
-        : lines
+        ? m('div', { class: classes.row, ...busy }, [
+            this.#shape({}, classes.picture),
+            m('div', { class: classes.lines }, lines),
+          ])
+        : m('div', busy, lines)
     } else if (resource.hasErrors()) {
       return m(
         'span.small.text-muted',
