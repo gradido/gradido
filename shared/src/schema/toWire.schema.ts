@@ -1,7 +1,5 @@
-import { communityNameSchema } from 'config-schema'
 import * as v from 'valibot'
 import { Duration } from '../data'
-import { TransactionTypeId } from '../enum'
 import {
   dateSchema,
   dateStringSchema,
@@ -15,12 +13,12 @@ import { memoSchemaWithMessages } from './transaction.schema'
 import { aliasSchema } from './user.schema'
 
 export const durationSchema = v.pipe(
-  v.union([v.instance(Duration), v.bigint()]),
-  v.transform((value) => {
+  v.union([positiveIntegerSchema, v.instance(Duration)]),
+  v.transform<number | Duration, Duration>((value) => {
     if (value instanceof Duration) {
       return value
     }
-    return new Duration(value)
+    return Duration.seconds(value)
   }),
 )
 
@@ -52,9 +50,9 @@ export const userViewWireSchema = v.object({
 
 export const decayViewSchema = v.object({
   decay: gddAmountSchema,
-  start: v.undefinedable(dateSchema),
-  end: v.undefinedable(dateSchema),
-  duration: v.undefinedable(durationSchema),
+  start: v.nullable(dateSchema),
+  end: v.nullable(dateSchema),
+  duration: v.nullable(durationSchema),
 })
 
 export const decayViewWireSchema = v.object({
@@ -82,7 +80,7 @@ export const transactionViewSchema = v.object({
   amount: gddAmountSchema,
   balance: gddAmountSchema,
   balanceDate: dateSchema,
-  previousBalance: gddAmountSchema,
+  previousBalance: v.nullable(gddAmountSchema),
   decay: decayViewSchema,
   memo: memoSchemaWithMessages(),
   linkedUser: userViewSchema,
@@ -105,7 +103,7 @@ export const transactionViewWireSchema = v.object({
   amount: gddAmountStringSchema,
   balance: gddAmountStringSchema,
   balanceDate: dateStringSchema,
-  previousBalance: gddAmountStringSchema,
+  previousBalance: v.undefinedable(gddAmountStringSchema),
   decay: decayViewWireSchema,
   linkedUser: userViewWireSchema,
 })

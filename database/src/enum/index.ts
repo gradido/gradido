@@ -1,4 +1,3 @@
-export * from 'shared/src/enum/TransactionTypeId'
 export * from './AccountState'
 export * from './AliasOrigin'
 export * from './CommunityUniqueKey'

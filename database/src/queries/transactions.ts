@@ -16,11 +16,19 @@ import {
 } from 'drizzle-orm'
 import { unionAll } from 'drizzle-orm/mysql-core'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { ContactOrigin, GradidoUnit, isAliasEraName, Order, Result, Uuid, VoidResult } from 'shared'
+import {
+  ContactOrigin,
+  GradidoUnit,
+  isAliasEraName,
+  Order,
+  Result,
+  TransactionTypeId,
+  Uuid,
+  VoidResult,
+} from 'shared'
 import { In } from 'typeorm'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
-import { TransactionTypeId } from '../enum'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
 import {
   TransactionInsert,

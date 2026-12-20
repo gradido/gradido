@@ -1,8 +1,33 @@
-import { and, asc, desc, eq, getColumns, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
-import { GradidoUnit, getCreationDates, MAX_CREATION_AMOUNT, Order, TransactionView, TransactionTypeId } from 'shared'
-import { NativeTransactionQueries } from 'shared-native'
-import { BookingCounterparty, communitiesTable, contributionsTable, COUNTERPARTY_TYPES, drizzleDb, foreignMemberAvatarDatesTable, prepared, thankYouCardsTable, ThankYouGreetingPictureRendition, thankYouGreetingPicturesTable, thankYouGreetingsTable, transactionLinksTable, transactionPicturesTable, transactionReactionsTable, transactionsTable, userAvatarsTable, usersTable } from '..'
+import { and, asc, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/mysql-core'
+import {
+  GradidoUnit,
+  getCreationDates,
+  MAX_CREATION_AMOUNT,
+  Order,
+  TransactionTypeId,
+  TransactionView,
+  transactionViewSchema,
+} from 'shared'
+import {
+  BookingCounterparty,
+  COUNTERPARTY_TYPES,
+  contributionsTable,
+  drizzleDb,
+  foreignMemberAvatarDatesTable,
+  prepared,
+  ThankYouGreetingPictureRendition,
+  thankYouCardsTable,
+  thankYouGreetingPicturesTable,
+  thankYouGreetingsTable,
+  transactionLinksTable,
+  transactionPicturesTable,
+  transactionReactionsTable,
+  transactionsTable,
+  userAvatarsTable,
+  usersTable,
+} from '..'
+import * as v from 'valibot'
 
 export class TransactionRepository {
   /**
@@ -18,10 +43,10 @@ export class TransactionRepository {
   ): Promise<TransactionView[]> {
     const drizzleOrder = order === Order.ASC ? asc : desc
     const previousTransactionsTable = alias(transactionsTable, 'previous')
-    return await drizzleDb()
+    const rows = await drizzleDb()
       .select({
         id: transactionsTable.id,
-        typeId: sql<number>`IF(${transactionsTable.typeId}, ${transactionsTable.typeId}, 0)`,
+        typeId: transactionsTable.typeId,
         amount: transactionsTable.amount,
         balance: transactionsTable.balance,
         balanceDate: transactionsTable.balanceDate,
@@ -59,7 +84,7 @@ export class TransactionRepository {
         },
         picture: {
           motif: transactionPicturesTable.motif,
-          hasPicture: sql<boolean>`${transactionsTable.transactionPictureId} IS NOT NULL`
+          hasPicture: sql<boolean>`${transactionsTable.transactionPictureId} IS NOT NULL`,
         },
         reaction: transactionReactionsTable.emoji,
         // change, after reaction can go over to another community
@@ -108,16 +133,25 @@ export class TransactionRepository {
         transactionLinksTable,
         eq(transactionsTable.transactionLinkId, transactionLinksTable.id),
       )
-      .leftJoin(thankYouGreetingsTable, eq(transactionLinksTable.code, thankYouGreetingsTable.transactionLinkCode))
+      .leftJoin(
+        thankYouGreetingsTable,
+        eq(transactionLinksTable.code, thankYouGreetingsTable.transactionLinkCode),
+      )
       .leftJoin(
         thankYouGreetingPicturesTable,
         and(
           eq(transactionLinksTable.code, thankYouGreetingPicturesTable.transactionLinkCode),
           eq(thankYouGreetingPicturesTable.rendition, ThankYouGreetingPictureRendition.SMALL),
         ),
-    )
-      .leftJoin(transactionPicturesTable, eq(transactionsTable.transactionPictureId, transactionPicturesTable.id))
-      .leftJoin(transactionReactionsTable, eq(transactionsTable.id, transactionReactionsTable.transactionId))
+      )
+      .leftJoin(
+        transactionPicturesTable,
+        eq(transactionsTable.transactionPictureId, transactionPicturesTable.id),
+      )
+      .leftJoin(
+        transactionReactionsTable,
+        eq(transactionsTable.id, transactionReactionsTable.transactionId),
+      )
       .where(
         and(
           eq(transactionsTable.userId, userId),
@@ -132,7 +166,8 @@ export class TransactionRepository {
       )
       .orderBy(drizzleOrder(transactionsTable.balanceDate), drizzleOrder(transactionsTable.id))
       .offset(offset)
-      .limit(limit)  
+      .limit(limit)
+    return v.parse(v.array(transactionViewSchema), rows)
   }
 
   /** openCreationSums for several members at once. Every id asked for is in the answer. */

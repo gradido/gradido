@@ -1,8 +1,8 @@
 // AI-GENERATED — not an architecture reference
-import { fullName, GradidoUnit } from 'shared'
+import { fullName, GradidoUnit, TransactionTypeId } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../../AppDatabase'
 import { User } from '../../entity'
-import { ContributionStatus, ContributionType, TransactionTypeId } from '../../enum'
+import { ContributionStatus, ContributionType } from '../../enum'
 import { dbInsertContributions } from '../../queries/contributions'
 import { dbInsertTransactions, dbSelectLastTransaction } from '../../queries/transactions'
 import { dbFindUserByEmail } from '../../queries/user'

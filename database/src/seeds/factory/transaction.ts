@@ -1,7 +1,6 @@
-import { Decay, GradidoUnit, Uuid } from 'shared'
+import { Decay, GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { drizzleDb } from '../../AppDatabase'
 import { User } from '../../entity'
-import { TransactionTypeId } from '../../enum'
 import {
   dbInsertTransactions,
   dbSelectLastTransaction,

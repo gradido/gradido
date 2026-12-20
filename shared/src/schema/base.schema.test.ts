@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 import { createSecretKey, generateKeyPairSync } from 'node:crypto'
 import { v4 as npmUuidv4 } from 'uuid'
 import * as v from 'valibot'
-import { Duration } from '../data/Duration'
 import { Uuid } from '../data/Uuid'
 import {
   blankAsNull,

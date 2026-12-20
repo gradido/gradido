@@ -1,6 +1,5 @@
-import { GradidoUnit, PendingTransactionState } from 'shared'
+import { GradidoUnit, PendingTransactionState, TransactionTypeId } from 'shared'
 import { User as DbUser } from '../..'
-import { TransactionTypeId } from '../../enum'
 import { dbInsertPendingTransaction } from '../../queries/pendingTransactions'
 
 export async function pendingTransactionFactory(
