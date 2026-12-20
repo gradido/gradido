@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import './OwnCodeView.css'
 import m from 'mithril'
+import { BASE_PATH } from '@/browser/basePath'
 import { qrCodePicture } from '@/browser/qrCode'
 import { ToolHead } from '@/components/layout/dashboard/ToolHead'
 
@@ -15,25 +16,21 @@ export type OwnCodeViewAttrs = {
  * for stands below it, as children.
  */
 export class OwnCodeView implements m.ClassComponent<OwnCodeViewAttrs> {
-  #picture?: string
-
-  async oninit({ attrs: { link } }: m.Vnode<OwnCodeViewAttrs>) {
-    this.#picture = await qrCodePicture(link)
-    m.redraw()
-  }
-
-  view({ attrs: { title }, children }: m.Vnode<OwnCodeViewAttrs>) {
+  view({ attrs: { title, link }, children }: m.Vnode<OwnCodeViewAttrs>) {
     return m(
       '.own-code-view',
       m(ToolHead, { title }),
       m(
         '.own-code-body',
-        this.#picture &&
+        m(
+          '.own-code-frame',
           m('img.own-code-picture', {
-            src: this.#picture,
+            src: qrCodePicture(link),
             alt: title,
             'data-test': 'own-code-picture',
           }),
+          m('img.own-code-coin', { src: `${BASE_PATH}/img/gdd-coin.png`, alt: '' }),
+        ),
         children,
       ),
     )
