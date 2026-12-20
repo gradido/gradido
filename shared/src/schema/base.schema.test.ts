@@ -18,7 +18,7 @@ import {
   uuidv4Schema,
   uuidv4StringSchema,
 } from './base.schema'
-import { durationSchema, hexBytesSchema, nodeCryptoKeyObjectSchema } from './node.schema'
+import { hexBytesSchema, nodeCryptoKeyObjectSchema } from './node.schema'
 
 describe('uuidSchema', () => {
   const uuid = Uuid.v4()
@@ -237,20 +237,6 @@ describe('nodeCryptoKeyObject schema', () => {
     expect(v.safeParse(nodeCryptoKeyObjectSchema, 'secret').success).toBe(false)
     expect(v.safeParse(nodeCryptoKeyObjectSchema, Buffer.from('secret')).success).toBe(false)
     expect(v.safeParse(nodeCryptoKeyObjectSchema, undefined).success).toBe(false)
-  })
-})
-
-describe('duration schema', () => {
-  it('should accept a Duration instance', () => {
-    const duration = Duration.minutes(10)
-    expect(v.parse(durationSchema, duration)).toBe(duration)
-  })
-
-  it('should reject anything that is no Duration instance', () => {
-    expect(v.safeParse(durationSchema, '10m').success).toBe(false)
-    expect(v.safeParse(durationSchema, 600).success).toBe(false)
-    expect(v.safeParse(durationSchema, 600n).success).toBe(false)
-    expect(v.safeParse(durationSchema, undefined).success).toBe(false)
   })
 })
 

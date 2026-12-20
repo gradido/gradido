@@ -1,3 +1,4 @@
+// TODO: use Strings for frontend
 export enum TransactionTypeId {
   CREATION = 1,
   SEND = 2,

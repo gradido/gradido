@@ -10,7 +10,14 @@ import { Uuid } from '../data/Uuid'
  * out (`v.parse(wireSchema, data)`, Elysia's response check), and JSON.stringify writes it as text.
  */
 export const uuidSchema = v.pipe(
-  v.union([v.string(), v.instance(Uint8Array), v.custom<Uuid>((value) => value instanceof Uuid, 'Invalid uuid')], 'Invalid uuid'),
+  v.union(
+    [
+      v.string(),
+      v.instance(Uint8Array),
+      v.custom<Uuid>((value) => value instanceof Uuid, 'Invalid uuid'),
+    ],
+    'Invalid uuid',
+  ),
   v.rawTransform(({ dataset, addIssue, NEVER }) => {
     const value = dataset.value
     const uuid =

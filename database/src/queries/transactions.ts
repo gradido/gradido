@@ -17,7 +17,7 @@ import {
 import { unionAll } from 'drizzle-orm/mysql-core'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { ContactOrigin, GradidoUnit, isAliasEraName, Order, Result, Uuid, VoidResult } from 'shared'
-import { In, Or } from 'typeorm'
+import { In } from 'typeorm'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
 import { TransactionTypeId } from '../enum'
@@ -200,7 +200,7 @@ export async function dbRemoveTransaction(
  * yet carries the confirming moderator's id in `linked_user_id` (ContributionResolver), which
  * is why every list that names a counterparty restricts the type with this constant.
  */
-const COUNTERPARTY_TYPES = [TransactionTypeId.SEND, TransactionTypeId.RECEIVE]
+export const COUNTERPARTY_TYPES = [TransactionTypeId.SEND, TransactionTypeId.RECEIVE]
 
 /**
  * Who a booking list is narrowed to: ONE other member, by their pair. Every booking with a
@@ -379,28 +379,45 @@ export function dbSelectTransactionsByUserId(
   counterparty?: BookingCounterparty,
 ): Promise<TransactionSelect[]> {
   const drizzleOrder = order === Order.ASC ? asc : desc
-  return drizzleDb().select().from(transactionsTable).where(and(
-    eq(transactionsTable.userId, userId),
-    counterparty ? and(
-      inArray(transactionsTable.typeId, COUNTERPARTY_TYPES),
-      eq(transactionsTable.linkedUserGradidoId, counterparty.gradidoId),
-      eq(transactionsTable.linkedUserCommunityUuid, counterparty.communityUuid)
-    ) : undefined
-  )).orderBy(drizzleOrder(transactionsTable.balanceDate), drizzleOrder(transactionsTable.id))
-    .offset(offset).limit(limit)  
-} 
+  return drizzleDb()
+    .select()
+    .from(transactionsTable)
+    .where(
+      and(
+        eq(transactionsTable.userId, userId),
+        counterparty
+          ? and(
+              inArray(transactionsTable.typeId, COUNTERPARTY_TYPES),
+              eq(transactionsTable.linkedUserGradidoId, counterparty.gradidoId),
+              eq(transactionsTable.linkedUserCommunityUuid, counterparty.communityUuid),
+            )
+          : undefined,
+      ),
+    )
+    .orderBy(drizzleOrder(transactionsTable.balanceDate), drizzleOrder(transactionsTable.id))
+    .offset(offset)
+    .limit(limit)
+}
 
 export async function dbCountTransactionsByUserId(
-  userId: number, counterparty?: BookingCounterparty,
-): Promise<number> {  
-  const [row] = await drizzleDb().select({ count: count() }).from(transactionsTable).where(and(
-    eq(transactionsTable.userId, userId),
-    counterparty ? and(
-      inArray(transactionsTable.typeId, COUNTERPARTY_TYPES),
-      eq(transactionsTable.linkedUserGradidoId, counterparty.gradidoId),
-      eq(transactionsTable.linkedUserCommunityUuid, counterparty.communityUuid)
-    ) : undefined
-  ))
+  userId: number,
+  counterparty?: BookingCounterparty,
+): Promise<number> {
+  const [row] = await drizzleDb()
+    .select({ count: count() })
+    .from(transactionsTable)
+    .where(
+      and(
+        eq(transactionsTable.userId, userId),
+        counterparty
+          ? and(
+              inArray(transactionsTable.typeId, COUNTERPARTY_TYPES),
+              eq(transactionsTable.linkedUserGradidoId, counterparty.gradidoId),
+              eq(transactionsTable.linkedUserCommunityUuid, counterparty.communityUuid),
+            )
+          : undefined,
+      ),
+    )
   return row.count
 }
 
