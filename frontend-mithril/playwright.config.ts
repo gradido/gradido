@@ -19,6 +19,7 @@ const PORTED_TO_MITHRIL: string[] = [
   'firstLogin.spec.ts',
   'login.spec.ts',
   'mailLinks.spec.ts',
+  'map.spec.ts',
   'password.spec.ts',
   'publicPages.spec.ts',
   'register.spec.ts',
@@ -49,6 +50,10 @@ const environment = (port: number) => ({
   GMS_ACTIVE: 'true',
   MATCHING_ACTIVE: 'true',
   HUMHUB_ACTIVE: 'true',
+  // answered by the spec of the map
+  GMS_DASHBOARD_URL: `http://localhost:${port}/dashboard/`,
+  MAP_TILES_URL: `http://localhost:${port}/tiles/planet.pmtiles`,
+  MAP_ASSETS_URL: `http://localhost:${port}/tiles`,
   // no request on a clock: a spec that wants one asks for it
   AUTO_POLL_INTERVAL_SECONDS: '0',
 })
