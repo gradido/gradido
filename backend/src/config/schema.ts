@@ -15,6 +15,7 @@ import {
   GDT_ACTIVE,
   GDT_API_URL,
   GMS_ACTIVE,
+  GMS_DASHBOARD_URL,
   HUMHUB_ACTIVE,
   HUMHUB_API_URL,
   httpsUrlSchema,
@@ -215,10 +216,7 @@ const environment = v.object({
     v.pipe(httpUrlSchema, v.description('The API URL for the GMS service')),
     'http://localhost:4044/',
   ),
-  GMS_DASHBOARD_URL: v.optional(
-    v.pipe(httpUrlSchema, v.description('The URL for the GMS dashboard')),
-    'http://localhost:8080/',
-  ),
+  GMS_DASHBOARD_URL: v.optional(GMS_DASHBOARD_URL, 'http://localhost:8080/'),
   GMS_USER_SEARCH_FRONTEND_ROUTE: v.optional(
     v.pipe(
       v.string(),
