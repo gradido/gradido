@@ -464,31 +464,34 @@
 /* The reactions at the left end of the foot line, everything else of the line at its right end
    (`margin-right: auto`). Not words of the message: marking its text takes none of them along.
 
-   They are higher than the line's words, so a bubble with reactions is about 10 px higher than
-   one without: the emoji keeps air around it in its pill (Bernd, 20.12.2026, with the size of the
-   pills in other messengers beside it). Below, a little of them hangs into the bubble's padding.
-   Where they are more than the widest bubble holds in a line, they break into a second one. */
+   They are higher than the line's words, so a bubble with reactions is about 11 px higher than
+   one without: the emoji keeps air around it in its pill, and the pill keeps air to the bubble's
+   lower edge (Bernd, 20.12.2026). Where they are more than the widest bubble holds in a line, they
+   break into a second one. */
 .chat-bubble-reactions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.3rem;
-  margin: 0.1rem auto -0.175rem 0;
+  margin: 0.1rem auto 0.1rem 0;
   padding-right: 0.35rem;
   user-select: none;
 }
 
-/* The hour and what stands with it at the foot of the reactions, not at half their height. */
+/* The hour and what stands with it at half the height of the reactions -- of their last row, where
+   they are more than one: the room below is the reactions' own 0.1rem and half of what a pill
+   (1.5rem) is higher than the line (0.98rem). */
 .chat-bubble-reactions ~ * {
   align-self: flex-end;
+  margin-bottom: 0.36rem;
 }
 
 .chat-bubble-reaction {
   display: inline-flex;
   align-items: center;
-  gap: 0.375rem;
-  height: 2.4em;
-  padding: 0 0.625rem;
-  border-radius: 1.2em;
+  gap: 0.3rem;
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  border-radius: 0.75rem;
   background: rgb(60 70 90 / 8%);
   line-height: 1;
 }
@@ -497,32 +500,25 @@
   background: rgb(255 255 255 / 9%);
 }
 
-/* One's own: the pill filled with gold, without a rim. It differs from the others in lightness
-   too, not in the hue alone. The number in it has a colour of its own: the line's is too faint
-   on the gold. */
+/* One's own: a fine rim in the gold of the menus' signs, which changes with the mode, drawn inside
+   so that it adds no size. On the same ground as the others: on a ground of gold the finer emoji
+   could not be made out, least of all in the light mode (Bernd, 20.12.2026). */
 .chat-bubble-reaction.is-mine {
-  background: rgb(197 141 56 / 38%);
-  color: #333b4d;
+  box-shadow: inset 0 0 0 1px var(--menu-icon, #a8732a);
 }
 
-:global(.dark-mode) .chat-bubble-reaction.is-mine {
-  background: rgb(231 180 94 / 38%);
-  color: #fff;
-}
-
-/* The device's own coloured drawing, asked for by name (as EmojiPicker has it): 1.5em of the
-   line's 0.7rem, a little larger than an emoji among the message's words. In a colour without
-   transparency: an emoji is drawn as faint as the colour it stands in, and the line's lets a
-   quarter through in the light mode. */
+/* The device's own coloured drawing, asked for by name (as EmojiPicker has it), a little larger
+   than an emoji among the message's words. In a colour without transparency: an emoji is drawn as
+   faint as the colour it stands in, and the line's lets a quarter through in the light mode. */
 .chat-bubble-reaction-emoji {
   color: var(--bs-body-color);
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
-  font-size: 1.5em;
+  font-size: 0.9375rem;
   line-height: 1;
 }
 
 .chat-bubble-reaction-count {
-  font-size: 0.8125rem;
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
