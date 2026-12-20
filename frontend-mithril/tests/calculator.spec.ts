@@ -200,12 +200,16 @@ test.describe('the settings', () => {
 })
 
 test.describe('with a thank-you card', () => {
+  const park = async (page: Page) => {
+    await part(page, 'park').click()
+    // the address changes before the page does: gone back too early, the calculator never left
+    await expect(page.locator('.scanner')).toBeVisible()
+  }
   const enter = async (page: Page, graphql: Parameters<typeof enterWallet>[1]) => {
     await setUp(page, { percent: 50 })
     await enterWallet(page, graphql, 'calculator')
     await press(page, '30=')
-    await part(page, 'park').click()
-    await expect(page).toHaveURL(/\/scan$/)
+    await park(page)
   }
 
   test('keeps the amount and leads to the scanner, and the whole sum is there on the way back', async ({
@@ -245,8 +249,7 @@ test.describe('with a thank-you card', () => {
     await expect(display(page)).toBeEmpty()
 
     await press(page, '30=')
-    await part(page, 'park').click()
-    await expect(page).toHaveURL(/\/scan$/)
+    await park(page)
     await page.goBack()
     await expect(part(page, 'parked')).toBeVisible()
     // the camera of the phone opens the card's page in a tab of its own
