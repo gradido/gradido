@@ -74,23 +74,31 @@ export async function dbTruncateAllRowsExceptMigrations(): Promise<void> {
   )
 }
 
+// InnoDB answers from a cache that it renews only after 100 ms without a read: asked more often,
+// it goes on showing the state of the first answer
+const LOCK_VIEW_PAUSE_MS = 250
+const LOCK_AWAITED_WITHIN_MS = 20_000
+
 /**
- * Whether another connection to the current database waits in a `SELECT … FROM <table> … FOR
- * UPDATE`. For the tests of a lock: they go on once the second one waits, not after a while.
+ * Resolves once a transaction waits for a row lock on `table` that another one holds, and throws
+ * where none does within 20 seconds. For the tests of a lock: they go on once the second one
+ * waits, not after a while.
  *
- * Read from the process list: MariaDB does not show such a waiting statement as LOCK WAIT in
- * INNODB_TRX, and the process list shows the connections of the same user without the PROCESS
- * privilege.
+ * INNODB_LOCKS holds only locks that are waited for and those in their way, so any row of the
+ * table is the proof. Reading it takes the PROCESS privilege.
  */
-export async function dbIsRowLockAwaited(table: string): Promise<boolean> {
-  const rows = await drizzleDb()
-    .select({ id: sql<number>`ID` })
-    .from(sql`information_schema.PROCESSLIST`)
-    .where(
-      sql`DB = DATABASE()
-        AND ID <> CONNECTION_ID()
-        AND COMMAND = 'Query'
-        AND INFO LIKE ${`%from \`${table}\`%for update%`}`,
-    )
-  return rows.length > 0
+export async function dbWaitUntilRowLockAwaited(table: string): Promise<void> {
+  const deadline = Date.now() + LOCK_AWAITED_WITHIN_MS
+  while (Date.now() < deadline) {
+    // before the first look as well: the cache may still show the wait of the test before
+    await new Promise((resolve) => setTimeout(resolve, LOCK_VIEW_PAUSE_MS))
+    const locks = await drizzleDb()
+      .select({ id: sql<string>`lock_id` })
+      .from(sql`information_schema.INNODB_LOCKS`)
+      .where(sql`lock_table = CONCAT('\`', DATABASE(), '\`.\`', ${table}, '\`')`)
+    if (locks.length > 0) {
+      return
+    }
+  }
+  throw new Error(`no transaction waits for a row lock on ${table}`)
 }

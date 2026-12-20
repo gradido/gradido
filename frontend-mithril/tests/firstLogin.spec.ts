@@ -71,6 +71,7 @@ test.describe('the name the system built', () => {
     graphql,
   }, info) => {
     test.skip(info.project.name.startsWith('old'), 'the old wallet asks, and is told it is taken')
+    await page.clock.install()
     await enterWallet(
       page,
       graphql,
@@ -84,6 +85,8 @@ test.describe('the name the system built', () => {
       text('settings.username.first-invalid'),
     )
     await expect(nameWindow(page).getByTestId('alias-first-save')).toBeDisabled()
+    // past the pause after which a name is asked about
+    await page.clock.runFor(500)
     await settled(page)
     expect(graphql.sentFor('checkUsername')).toHaveLength(0)
   })

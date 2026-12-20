@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { peerHttpAgent } from '../apis/ConnectionAgents'
@@ -163,9 +163,12 @@ describe('publicFetch', () => {
     const reason = new Error('given up before')
     const request = new Request(`http://localhost:${port}/`, { signal: AbortSignal.abort(reason) })
 
-    await expect(publicFetch(request, allowAll)).rejects.toBe(reason)
-    // a request sent would have arrived before the next one
-    await (await publicFetch(new Request(`http://localhost:${port}/next`), allowAll)).text()
-    expect(received.map(({ url }) => url)).toEqual(['/next'])
+    const send = spyOn(http, 'request')
+    try {
+      await expect(publicFetch(request, allowAll)).rejects.toBe(reason)
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      send.mockRestore()
+    }
   })
 })

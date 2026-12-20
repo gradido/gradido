@@ -5,8 +5,8 @@ import {
   AppDatabase,
   DbUser,
   dbInsertEvent,
-  dbIsRowLockAwaited,
   dbLockUserRowDrizzle,
+  dbWaitUntilRowLockAwaited,
   drizzleDb,
   EventType,
   userContactsTable,
@@ -121,17 +121,6 @@ const ageRequestEvents = async (userId: number, minutesAgo: number) => {
     ])
 }
 
-/** Polls until `reached` holds, and fails once `boundMs` have passed without it. */
-const until = async (reached: () => Promise<boolean>, what: string, boundMs = 30_000) => {
-  const deadline = Date.now() + boundMs
-  while (!(await reached())) {
-    if (Date.now() > deadline) {
-      throw new Error(`not reached within ${boundMs} ms: ${what}`)
-    }
-    await new Promise((resolve) => setTimeout(resolve, 20))
-  }
-}
-
 /** Only `updated_at`: it alone drives expiry, and `created_at` orders the history. */
 const ageContactRow = async (id: number, hoursAgo: number) => {
   const then = new Date(Date.now() - hoursAgo * 60 * 60 * 1000)
@@ -211,7 +200,7 @@ describe('EmailChangeResolver against the database', () => {
         answered = true
       })
       // Without the lock the request runs straight through and never waits.
-      await until(() => dbIsRowLockAwaited('users'), 'the request waits for the member lock')
+      await dbWaitUntilRowLockAwaited('users')
       expect(answered).toBe(false)
       await dbInsertEvent(
         { type: EventType.EMAIL_CHANGE_REQUEST, affectedUserId: lena.id, actingUserId: lena.id },

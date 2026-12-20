@@ -469,6 +469,7 @@ test('asks every fifteen seconds while in sight, and at once when it comes back'
   // out of sight it rests
   await setHidden(page, true)
   await page.clock.runFor(60000)
+  await settled(page)
   expect(graphql.sentFor('walletChat')).toHaveLength(2)
 
   // back in sight it asks at once

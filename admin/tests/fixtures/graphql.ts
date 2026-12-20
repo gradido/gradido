@@ -421,10 +421,10 @@ const countOpenRequests = () => {
 }
 
 /**
- * Waits until the app has dealt with the answer to every request it sent, and has drawn: what it
- * does because of them, or of the click before, is done or will not come. For what must not
- * happen, which a wait of some milliseconds shows only on a fast machine. Not while an answer is
- * held back or page.clock is paused: it would wait for them.
+ * Waits until the app has dealt with the answer to every request it sent, and has drawn. For what
+ * must not happen because of an answer, or directly because of a click. It knows nothing of
+ * timers: for what comes after a pause, move page.clock past the pause first. Not while an answer
+ * is held back or page.clock is paused: it would wait for them.
  */
 export const settled = (page: Page) =>
   page.evaluate(async () => {

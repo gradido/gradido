@@ -11,12 +11,27 @@ describe('fakeVerifyPassword', () => {
     jest.restoreAllMocks()
   })
 
-  it('takes the time a real verification takes and resolves', async () => {
+  it('answers only after the time a real verification takes', async () => {
     const idle = AppContext.getInstance().getPasswordHashingStats()
     jest
       .spyOn(AppContext.prototype, 'getPasswordHashingStats')
       .mockReturnValue({ ...idle, expectedWaitMs: 150, averageDurationMs: 50 })
-    await expect(fakeVerifyPassword()).resolves.toBeUndefined()
+    let release!: () => void
+    jest.mocked(delay).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        release = resolve
+      }),
+    )
+    let answered = false
+    const verification = fakeVerifyPassword().then(() => {
+      answered = true
+    })
+    // without the wait it would have answered by now
+    await new Promise(setImmediate)
+    expect(answered).toBe(false)
+    release()
+    await verification
+
     expect(delay).toHaveBeenCalledTimes(1)
     const [waitedMs] = jest.mocked(delay).mock.calls[0]
     // a tenth of scatter either way
