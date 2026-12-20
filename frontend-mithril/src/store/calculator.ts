@@ -1,6 +1,5 @@
 import * as v from 'valibot'
 import { calculationSchema } from '@/data/Calculator.logic'
-import { PARKED_AMOUNT_NAME } from '@/data/const'
 import { DeviceStoreBasicType } from './DeviceStore'
 import { MemberStore } from './MemberStore'
 
@@ -27,7 +26,7 @@ export const calculatorPrefs = new MemberStore(
  * the phone's own camera opens the card's page in another tab. The payment takes it (removes it).
  */
 export const parkedAmount = new MemberStore(
-  PARKED_AMOUNT_NAME,
+  'calculator-parked-amount',
   v.fallback(
     v.nullable(
       v.object({
@@ -44,6 +43,8 @@ export const parkedAmount = new MemberStore(
     null,
   ),
   DeviceStoreBasicType.Object,
+  // the sale at a till ends with who runs it
+  { removeOnLogout: true },
 )
 
 // time for the way through the phone's camera, and still the same sale

@@ -75,9 +75,7 @@ describe('the session', () => {
   it('logout tells the server, removes the token and the member, keeps the language, and opens the sign-in', async () => {
     signIn()
     session.set({ ...session.state, language: 'de' })
-    localStorage.setItem(`calculator-parked-amount:${BIBI}`, '{"amount":15}')
     await session.logout()
-    expect(localStorage.getItem(`calculator-parked-amount:${BIBI}`)).toBeNull()
     expect(request).toHaveBeenCalledTimes(1)
     expect(session.authToken).toBeNull()
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()

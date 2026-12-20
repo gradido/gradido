@@ -14,7 +14,7 @@ import { booleanAnswer } from '@/schema/Answer'
 import { BackendMember, Member, memberSchema, verifyLoginSchema } from '@/schema/Member'
 import { ownPathSchema } from '../schema/Path'
 import { DeviceStore, DeviceStoreBasicType } from '../store/DeviceStore'
-import { FULL_AUTH_TOKEN_VALID_BUFFER_MS, PARKED_AMOUNT_NAME } from './const'
+import { FULL_AUTH_TOKEN_VALID_BUFFER_MS } from './const'
 
 /** Where the wallet keeps its state in localStorage; the key of the old wallet. */
 const STATE_KEY = 'gradido-frontend'
@@ -194,6 +194,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   #authToken: AuthToken
   #liteToken = new DeviceStore(LITE_TOKEN_KEY, liteTokenSchema, DeviceStoreBasicType.Object)
   #memberId: Uuidv4String | undefined
+  readonly #namesRemovedOnLogout = new Set<string>()
 
   constructor() {
     super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
@@ -489,6 +490,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * Send logout request to backend, for logout event
    */
   async logout() {
+    this.#removeMemberValues()
     const askingMemberId = this.getMember({ untilExpiry: true })?.gradidoID
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
     if (this.validToken()) {
@@ -509,14 +511,13 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     if (currentMemberId === askingMemberId) {
       this.#authToken.set(null)
       this.#liteToken.set(null)
-      // the sale at a till ends with who runs it
-      localStorage.removeItem(`${PARKED_AMOUNT_NAME}:${askingMemberId}`)
       this.#memberId = undefined
       location.assign(`${BASE_PATH}/login`)
     }
   }
 
   revoke(token = session.validToken(), leaveTo = `${BASE_PATH}/login`) {
+    this.#removeMemberValues()
     this.set(v.parse(sessionStateSchema, { ...this.state, member: null }))
     this.#memberId = undefined
     if (token === this.#authToken.state?.token) {
@@ -525,6 +526,31 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       this.#liteToken.set(null)
     }
     location.assign(leaveTo)
+  }
+
+  /** What a `MemberStore` of this name keeps for a member goes when they sign out. */
+  removeOnLogout(name: string) {
+    this.#namesRemovedOnLogout.add(name)
+  }
+
+  // by the member of the state, not `getMember()`: that one is nobody once the token has expired
+  #removeMemberValues() {
+    const { member } = this.state
+    if (!member) {
+      return
+    }
+    // all keys first: removing one moves the others up
+    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+    for (const key of keys) {
+      if (!key) {
+        continue
+      }
+      // as `MemberStore` builds it: `<name>:<gradidoID>`, key parts may follow
+      const [name, gradidoID] = key.split(':') ?? []
+      if (gradidoID === member.gradidoID && this.#namesRemovedOnLogout.has(name)) {
+        localStorage.removeItem(key)
+      }
+    }
   }
 
   getSessionStateType(): SessionStateType {
