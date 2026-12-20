@@ -2,7 +2,7 @@
 import './Calculator.css'
 import { decimalSeparatorFor } from '@frontend/utils/numberFormat'
 import m from 'mithril'
-import { CalculatorSound, type CalculatorSoundName } from '@/browser/calculatorSound'
+import { type CalculatorSoundName, calculatorSound } from '@/browser/calculatorSound'
 import { copyText } from '@/browser/clipboard'
 import { repeatWhileVisible } from '@/browser/timer'
 import {
@@ -41,7 +41,6 @@ export class Calculator implements m.ClassComponent {
   #parked = freshParkedAmount() !== undefined
   #parkFailed = false
   #window?: CalculatorSettingsAttrs['part']
-  #sound = new CalculatorSound()
   #stopWatching?: () => void
 
   oncreate() {
@@ -60,7 +59,6 @@ export class Calculator implements m.ClassComponent {
 
   onremove() {
     this.#stopWatching?.()
-    this.#sound.close()
   }
 
   get #prefs() {
@@ -77,7 +75,7 @@ export class Calculator implements m.ClassComponent {
 
   #play(sound: CalculatorSoundName) {
     if (this.#prefs.sound) {
-      this.#sound.play(sound)
+      calculatorSound.play(sound)
     }
   }
 

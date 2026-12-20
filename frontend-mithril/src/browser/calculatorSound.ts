@@ -11,26 +11,34 @@ const TONES = {
 const WARNING_STARTS = [0, 0.17, 0.34]
 const WARNING_SECONDS = 0.45
 
-/** The tones of the calculator's keys. `close` gives the audio back, for `onremove`. */
-export class CalculatorSound {
+// longer than between two keys: waking up the audio may delay the first tone
+const SLEEP_AFTER_MS = 10_000
+
+/**
+ * The tones of the calculator's keys. One for the life of the tab: an `AudioContext` carries any
+ * number of tones, and is made with the first, as a browser allows it only after a key is pressed.
+ * It sleeps while no key is pressed.
+ */
+class CalculatorSound {
   #context?: AudioContext
+  #sleepTimer?: Timer
   #warnedAt = Number.NEGATIVE_INFINITY
 
   play(name: CalculatorSoundName) {
     try {
       this.#context ??= new AudioContext()
       const context = this.#context
-      if (context.state !== 'running') {
-        // asleep until a key is pressed; where it stays so, the calculator is silent
-        context.resume().catch(() => undefined)
-      }
+      // does nothing where it is awake; where it does not wake up, the calculator is silent
+      context.resume().catch(() => undefined)
+      clearTimeout(this.#sleepTimer)
+      this.#sleepTimer = setTimeout(() => context.suspend().catch(() => undefined), SLEEP_AFTER_MS)
       const now = context.currentTime
       if (name !== 'warn') {
-        tone(context, name, now)
+        this.#tone(context, name, now)
       } else if (now - this.#warnedAt >= WARNING_SECONDS) {
         this.#warnedAt = now
         for (const start of WARNING_STARTS) {
-          tone(context, name, now + start)
+          this.#tone(context, name, now + start)
         }
       }
     } catch {
@@ -38,24 +46,20 @@ export class CalculatorSound {
     }
   }
 
-  close() {
-    const context = this.#context
-    // the tone of the key that led away is heard to its end
-    setTimeout(() => context?.close(), 400)
+  #tone(context: AudioContext, name: CalculatorSoundName, at: number) {
+    const { from, to, seconds } = TONES[name]
+    const oscillator = context.createOscillator()
+    oscillator.frequency.setValueAtTime(from, at)
+    oscillator.frequency.exponentialRampToValueAtTime(to, at + 0.08)
+    // swells and fades: a tone cut off clicks. An exponential ramp does not reach 0
+    const gain = context.createGain()
+    gain.gain.setValueAtTime(0.0001, at)
+    gain.gain.exponentialRampToValueAtTime(0.09, at + 0.01)
+    gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds)
+    oscillator.connect(gain).connect(context.destination)
+    oscillator.start(at)
+    oscillator.stop(at + seconds)
   }
 }
 
-function tone(context: AudioContext, name: CalculatorSoundName, at: number) {
-  const { from, to, seconds } = TONES[name]
-  const oscillator = context.createOscillator()
-  oscillator.frequency.setValueAtTime(from, at)
-  oscillator.frequency.exponentialRampToValueAtTime(to, at + 0.08)
-  // swells and fades: a tone cut off clicks. An exponential ramp does not reach 0
-  const gain = context.createGain()
-  gain.gain.setValueAtTime(0.0001, at)
-  gain.gain.exponentialRampToValueAtTime(0.09, at + 0.01)
-  gain.gain.exponentialRampToValueAtTime(0.0001, at + seconds)
-  oscillator.connect(gain).connect(context.destination)
-  oscillator.start(at)
-  oscillator.stop(at + seconds)
-}
+export const calculatorSound = new CalculatorSound()
