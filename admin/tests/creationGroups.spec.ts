@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { signedInAnswers, signIn } from './fixtures/signIn'
 
 type Variables = Record<string, unknown>
@@ -270,7 +270,7 @@ test.describe('the old hashtags of a group', () => {
     // the search of the window closed fails late: it closes nothing, and says nothing
     held[0](new Failure('timeout'))
 
-    await page.waitForTimeout(300)
+    await settled(page)
     await expect(page.getByRole('alert')).toHaveCount(0)
     await expect(okButton(page)).toHaveText('5 übernehmen')
     await okButton(page).click()

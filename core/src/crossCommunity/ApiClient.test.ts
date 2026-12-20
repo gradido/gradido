@@ -5,6 +5,7 @@ import { Elysia } from 'elysia'
 import { appendSignature } from 'http-message-sig'
 import {
   AppContext,
+  FEDERATION_REQUEST_TIMEOUT_MS,
   GradidoUnit,
   InvalidResponseSignatureError,
   signatureNonceSchema,
@@ -193,7 +194,7 @@ describe('ApiClient.getCommunityInfos', () => {
     ).getCommunityInfos(exchangeId)
     expect(data).toBeNull()
     expect((error?.value as DOMException | undefined)?.name).toBe('TimeoutError')
-    expect(performance.now() - started).toBeLessThan(1000)
+    expect(performance.now() - started).toBeLessThan(FEDERATION_REQUEST_TIMEOUT_MS)
   })
 })
 

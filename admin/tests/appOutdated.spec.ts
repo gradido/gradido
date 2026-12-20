@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import de from '../src/locales/de.json' with { type: 'json' }
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { signedInAnswers, signIn } from './fixtures/signIn'
 import { serveWalletAssets } from './fixtures/walletAssets'
 
@@ -47,6 +47,7 @@ test('offers a reload where the server no longer takes what this version asks', 
     bar.getByRole('button', { name: de.appOutdated.reload }).click(),
   ])
   await expect(page.getByText(de.dashboard.welcome)).toBeVisible()
+  await settled(page)
   await expect(bar).toHaveCount(0)
 })
 

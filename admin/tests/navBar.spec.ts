@@ -5,7 +5,7 @@ import de from '../src/locales/de.json' with { type: 'json' }
 import en from '../src/locales/en.json' with { type: 'json' }
 import { appBadge, appBadges, recordAppBadge } from './fixtures/appBadge'
 import { listContributionLinks } from './fixtures/contributionLinks'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, holdClock, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn, tokenFor } from './fixtures/signIn'
 import { serveWalletAssets } from './fixtures/walletAssets'
 
@@ -140,6 +140,7 @@ test('counts the open creations', async ({ page }) => {
   await signIn(page, '/contribution-links')
   // signed in: the sign-in saves the state itself, and would overwrite what is written below
   await expect(creation).toBeVisible()
+  await settled(page)
   await expect(creation.locator('.badge')).toBeHidden()
 
   // as the admin keeps them from the last time
@@ -273,6 +274,8 @@ test('signs out after a while where the server does not answer', async ({ page }
     // no answer
   })
   await page.getByTestId('navbar-account').getByRole('button').click()
+  await expect(page.getByTestId('navbar-logout')).toBeVisible()
+  await holdClock(page)
   await page.getByTestId('navbar-logout').click()
   await page.clock.runFor(4900)
   await expect(page).not.toHaveURL(/\/login$/)
@@ -441,7 +444,7 @@ test('carries no number while nothing waits in the wallet', async ({ page, graph
 
   // asked and answered with nothing waiting
   await expect.poll(() => graphql.sentFor('walletChat').length).toBe(1)
-  await page.waitForTimeout(250)
+  await settled(page)
   await expect(account.getByRole('button', { name: 'Peter Lustig', exact: true })).toBeVisible()
   await expect(news(page)).toHaveCount(0)
   await account.getByRole('button').click()
@@ -466,12 +469,14 @@ test('asks every fifteen seconds while in sight, and at once when it comes back'
   // out of sight it rests
   await setHidden(page, true)
   await page.clock.runFor(60000)
+  await settled(page)
   expect(graphql.sentFor('walletChat')).toHaveLength(2)
 
   // back in sight it asks at once
   graphql.answer({ walletContributions: 0 })
   await setHidden(page, false)
   await expect.poll(() => graphql.sentFor('walletChat').length).toBe(3)
+  await settled(page)
   await expect(news(page)).toHaveCount(0)
 })
 
@@ -484,6 +489,7 @@ test('asks nothing while the admin opens out of sight, and at once in sight', as
   })
   await signIn(page, '/contribution-links')
   await expect(page.getByTestId('navbar-account')).toBeVisible()
+  await settled(page)
   expect(graphql.sentFor('walletChat')).toHaveLength(0)
 
   await setHidden(page, false)
@@ -540,7 +546,7 @@ test('goes quiet when the moderator signs out in another window', async ({ page,
   const asked = graphql.sentFor('walletChat').length
   for (let step = 0; step < 4; step++) {
     await page.clock.runFor(15000)
-    await page.waitForTimeout(250)
+    await settled(page)
   }
   expect(graphql.sentFor('walletChat')).toHaveLength(asked)
 })
@@ -562,12 +568,11 @@ for (const [kind, message] of [
     await signIn(page, '/contribution-links')
     await expect.poll(() => graphql.sentFor('walletChat').length).toBe(1)
 
-    // the server would answer now: a bar that went on would ask, and its question needs a moment
-    // of real time to reach the test's server after each step of the clock
+    // the server would answer now: a bar that went on would ask
     graphql.answer({ walletChat: { unreadConversations: 3 } })
     for (let step = 0; step < 4; step++) {
       await page.clock.runFor(15000)
-      await page.waitForTimeout(250)
+      await settled(page)
     }
     expect(graphql.sentFor('walletChat')).toHaveLength(1)
     await expect(news(page)).toHaveCount(0)
@@ -619,6 +624,7 @@ test('leaves the support off the icon where the bar does not show it (K6)', asyn
   await signIn(page, '/contribution-links', withoutSupport)
 
   await expect(creationNumber(page)).toHaveText('2')
+  await settled(page)
   await expect(
     page.locator('nav.navbar').getByRole('link', { name: de.navbar.support }),
   ).toHaveCount(0)
@@ -631,7 +637,7 @@ test('puts nothing on the icon from a tab', async ({ page, graphql }) => {
   await signIn(page, '/contribution-links')
 
   await expect(creationNumber(page)).toHaveText('3')
-  await page.waitForTimeout(250)
+  await settled(page)
   expect(await appBadges(page)).toEqual([])
 })
 
@@ -648,7 +654,7 @@ test('asks once a minute while the installed app is out of sight, and the icon f
   await setHidden(page, true)
   graphql.answer(groupsOpen(2, 0))
   await page.clock.runFor(30000)
-  await page.waitForTimeout(250)
+  await settled(page)
   expect(graphql.sentFor('groupsOpen')).toHaveLength(1)
   await page.clock.runFor(30000)
   await expect.poll(() => graphql.sentFor('groupsOpen').length).toBe(2)
@@ -668,6 +674,7 @@ test('the numbers at "Schöpfung" and "Support" follow what arrives, without a p
   graphql.answer(groupsOpen(4, 0))
   await page.clock.runFor(15000)
   await expect(creationNumber(page)).toHaveText('4')
+  await settled(page)
   await expect(supportNumber(page)).toHaveCount(0)
 })
 
@@ -705,7 +712,7 @@ test('takes the number off the icon when the session ends, and leaves the page a
   await expect.poll(() => appBadge(page)).toBe(0)
   // a redraw puts nothing back
   await page.getByTestId('navbar-account').getByRole('button').click()
-  await page.waitForTimeout(250)
+  await settled(page)
   expect(await appBadge(page)).toBe(0)
   await expect(creationNumber(page)).toHaveText('2')
   await expect(page).toHaveURL(/\/admin\/contribution-links$/)
@@ -834,13 +841,13 @@ test('takes the number off the icon once the long-lived sign-in ends too, and st
   await expect.poll(() => appBadge(page)).toBe(0)
   for (let step = 0; step < 3; step++) {
     await page.clock.runFor(15000)
-    await page.waitForTimeout(250)
+    await settled(page)
   }
   // nor does coming back into sight ask, nor a redraw put the number back
   await setHidden(page, true)
   await setHidden(page, false)
   await page.getByTestId('navbar-account').getByRole('button').click()
-  await page.waitForTimeout(250)
+  await settled(page)
   expect(await appBadge(page)).toBe(0)
   expect(asked.map(({ token }) => token)).toEqual([session, LITE, LITE])
   await expect(page).toHaveURL(/\/admin\/contribution-links$/)
@@ -862,7 +869,7 @@ test('takes no long-lived sign-in of another member', async ({ page }) => {
   await page.clock.runFor(15000)
   await expect.poll(() => appBadge(page)).toBe(0)
   await page.clock.runFor(15000)
-  await page.waitForTimeout(250)
+  await settled(page)
   expect(asked.map(({ token }) => token)).toEqual([session, session])
 })
 
@@ -953,12 +960,8 @@ test('keeps nothing of an answer that comes after a sign-out in another window',
   })
   await expect.poll(() => appBadge(page)).toBe(0)
 
-  const answered = page.waitForResponse((response) =>
-    String(response.request().postData()).includes('moderatorWalletNews'),
-  )
   held[0]({ creations: 4, supportTickets: 3 })
-  await answered
-  await page.waitForTimeout(250)
+  await settled(page)
   expect((await adminStorage(page))['gradido-admin']).toBeUndefined()
   expect(await appBadge(page)).toBe(0)
 })
