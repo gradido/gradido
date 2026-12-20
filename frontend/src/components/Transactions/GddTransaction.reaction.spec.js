@@ -645,10 +645,18 @@ describe('GddTransaction, the reaction to a transfer', () => {
       expect(css).toContain('display: inline-flex')
     })
 
-    it('draws one’s own with the rim inside, in the gold of the menus’ signs', () => {
-      const css = rule('.transaction-reaction.is-mine')
-
-      expect(css).toContain('box-shadow: inset 0 0 0 1.5px var(--menu-icon')
+    it('fills one’s own with the gold it has in a conversation', () => {
+      const bubble = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), '../Chat/ChatBubble.module.scss'),
+        'utf8',
+      )
+      const golds = (css, selector) =>
+        [...css.matchAll(new RegExp(`${selector}[^{]*\\{\\s*background: ([^;]+);`, 'g'))].map(
+          ([, gold]) => gold,
+        )
+      const here = golds(source, 'transaction-reaction\\.is-mine')
+      expect(here).toHaveLength(2)
+      expect(here).toEqual(golds(bubble, 'chat-bubble-reaction\\.is-mine'))
     })
 
     it('holds the choice to the width of the forty-eight, on the menus’ own ground', () => {
