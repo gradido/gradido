@@ -509,8 +509,14 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     const currentMemberId = this.getMember({ untilExpiry: true })?.gradidoID
     if (currentMemberId === askingMemberId) {
       this.#removeMemberValues()
-      this.#authToken.set(null)
-      this.#liteToken.set(null)
+      // Not those of somebody the admin interface signed in before: it shares the tokens, not the
+      // member. Where no member is kept, a token nobody signed in with is put away.
+      const { member } = this.state
+      for (const store of [this.#authToken, this.#liteToken]) {
+        if (!member || this.#isTokenMember(store.state, member)) {
+          store.set(null)
+        }
+      }
       this.#memberId = undefined
       location.assign(`${BASE_PATH}/login`)
     }
