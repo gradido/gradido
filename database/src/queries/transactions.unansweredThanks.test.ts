@@ -1,13 +1,19 @@
 // AI-GENERATED — not an architecture reference
 // All of the runner's functions from here: a file that imports from bun:test gets none as globals.
-import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { eq, inArray } from 'drizzle-orm'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { clearDatabase } from '../../migration/clear'
 import { User as DbUser } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { TransactionTypeId } from '../enum'
-import { transactionsTable, usersTable } from '../schemas'
+import {
+  chatConversationMembersTable,
+  chatConversationsTable,
+  chatMessagesTable,
+  transactionsTable,
+  usersTable,
+} from '../schemas'
 import { createCommunity } from '../seeds/community'
 import { createTransaction, transferGradidos } from '../seeds/factory/transaction'
 import { userFactory } from '../seeds/factory/user'
@@ -15,6 +21,8 @@ import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
 import { bobBaumeister } from '../seeds/users/bob-baumeister'
 import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
+import { dbEnsureDirectChatConversation } from './chatConversations'
+import { dbInsertChatMessage } from './chatMessages'
 import { dbDeleteTransactionReaction, dbUpsertTransactionReaction } from './transactionReactions'
 import { dbSelectUnansweredThanks } from './transactions'
 
@@ -31,8 +39,11 @@ let peter: DbUser
 let raeuber: DbUser
 let bob: DbUser
 
+const pairOf = (user: DbUser) => ({ communityUuid: user.communityUuid, gradidoId: user.gradidoID })
+const unansweredOf = (user: DbUser, since = day(1), limit = 10) =>
+  dbSelectUnansweredThanks({ id: user.id, ...pairOf(user) }, since, limit)
 const memosOf = async (user: DbUser, since = day(1), limit = 10) =>
-  (await dbSelectUnansweredThanks(user.id, since, limit)).map((thanks) => thanks.memo)
+  (await unansweredOf(user, since, limit)).map((thanks) => thanks.memo)
 
 beforeAll(async () => {
   await appDB.init()
@@ -84,11 +95,11 @@ describe('dbSelectUnansweredThanks', () => {
     expect(await memosOf(bibi)).toEqual(['cake', 'jam', 'hat'])
   })
 
-  it('names the giver by id and pair', async () => {
-    const [cake] = await dbSelectUnansweredThanks(bibi.id, day(1), 1)
+  it('names the giver', async () => {
+    const [cake] = await unansweredOf(bibi, day(1), 1)
     expect(cake.linkedUserId).toBe(bob.id)
-    expect(cake.giver.communityUuid.equals(bob.communityUuid)).toBe(true)
     expect(cake.giver.gradidoId.equals(bob.gradidoID)).toBe(true)
+    expect(cake.giver.alias).toBe(bob.alias)
   })
 
   // Räuber has a creation and a sending; Peter sent "jam" after he received "and back".
@@ -107,7 +118,7 @@ describe('dbSelectUnansweredThanks', () => {
   })
 
   it('leaves out one with a reaction, until it is taken back', async () => {
-    const [cake] = await dbSelectUnansweredThanks(bibi.id, day(1), 1)
+    const [cake] = await unansweredOf(bibi, day(1), 1)
     await dbUpsertTransactionReaction(cake.id, '👍')
     expect(await memosOf(bibi)).toEqual(['jam', 'hat'])
     await dbDeleteTransactionReaction(cake.id)
@@ -120,5 +131,90 @@ describe('dbSelectUnansweredThanks', () => {
     await setForeign(true)
     expect(await memosOf(bibi)).toEqual(['cake', 'jam'])
     await setForeign(false)
+  })
+
+  describe('with messages', () => {
+    const write = async (conversationId: number, from: DbUser, at: Date) => {
+      const stored = await dbInsertChatMessage({
+        messageUuid: Uuid.v4(),
+        conversationId,
+        senderCommunityUuid: from.communityUuid,
+        senderGradidoId: from.gradidoID,
+        subject: null,
+        body: 'a message',
+        notify: 'none',
+        deliveryState: 'delivered',
+        createdAt: at,
+      })
+      if (!stored.success) {
+        throw new Error('fixture: the message was not filed')
+      }
+      return stored.value.id
+    }
+    const writeTo = async (from: DbUser, to: DbUser, at: Date) =>
+      write((await dbEnsureDirectChatConversation(pairOf(from), pairOf(to))).id, from, at)
+
+    afterEach(async () => {
+      await drizzleDb().delete(chatMessagesTable)
+      await drizzleDb().delete(chatConversationMembersTable)
+      await drizzleDb().delete(chatConversationsTable)
+    })
+
+    it('leaves out what she wrote to the giver after, not what came at that moment or later', async () => {
+      await writeTo(bibi, bob, day(6))
+      expect(await memosOf(bibi)).toEqual(['cake', 'jam', 'hat'])
+      await writeTo(bibi, bob, day(6, 1))
+      expect(await memosOf(bibi)).toEqual(['jam', 'hat'])
+      await writeTo(bibi, peter, day(3))
+      expect(await memosOf(bibi)).toEqual(['jam', 'hat'])
+    })
+
+    it('takes neither a message of the giver nor one between others as her answer', async () => {
+      await writeTo(bob, bibi, day(8))
+      await writeTo(peter, bob, day(8))
+      expect(await memosOf(bibi)).toEqual(['cake', 'jam', 'hat'])
+    })
+
+    it('finds her message behind later ones of the giver', async () => {
+      await writeTo(bibi, bob, day(7))
+      await writeTo(bob, bibi, day(8))
+      expect(await memosOf(bibi)).toEqual(['jam', 'hat'])
+    })
+
+    it('counts no message marked deleted', async () => {
+      const id = await writeTo(bibi, bob, day(7))
+      await drizzleDb()
+        .update(chatMessagesTable)
+        .set({ deletedAt: day(8) })
+        .where(eq(chatMessagesTable.id, id))
+      expect(await memosOf(bibi)).toEqual(['cake', 'jam', 'hat'])
+    })
+
+    it('takes no message in a group with the giver, and lists a thank-you once for it', async () => {
+      const conversationUuid = Uuid.v4()
+      await drizzleDb().insert(chatConversationsTable).values({
+        conversationUuid,
+        kind: 'group',
+        homeCommunityUuid: bibi.communityUuid,
+        title: 'Choir',
+        createdByCommunityUuid: bibi.communityUuid,
+        createdByGradidoId: bibi.gradidoID,
+      })
+      const [group] = await drizzleDb()
+        .select()
+        .from(chatConversationsTable)
+        .where(eq(chatConversationsTable.conversationUuid, conversationUuid))
+      await drizzleDb()
+        .insert(chatConversationMembersTable)
+        .values([bibi, bob].map((user) => ({ conversationId: group.id, ...pairOf(user) })))
+      await write(group.id, bibi, day(8))
+      expect(await memosOf(bibi)).toEqual(['cake', 'jam', 'hat'])
+    })
+
+    // The limit counts what is unanswered: an answered one takes no place from an older one.
+    it('fills the limit with older ones where the newest are answered', async () => {
+      await writeTo(bibi, bob, day(7))
+      expect(await memosOf(bibi, day(1), 2)).toEqual(['jam', 'hat'])
+    })
   })
 })

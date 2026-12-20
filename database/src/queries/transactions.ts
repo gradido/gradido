@@ -23,6 +23,9 @@ import { Transaction as DbTransaction } from '../entity'
 import { TransactionTypeId } from '../enum'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
 import {
+  chatConversationMembersTable,
+  chatConversationsTable,
+  chatMessagesTable,
   TransactionInsert,
   TransactionSelect,
   transactionLinksTable,
@@ -1129,19 +1132,60 @@ export async function dbSelectUnreadReceivedTransfers(
 }
 
 /**
- * The thank-yous a member received since `since` and has neither reacted to nor answered with
- * Gradido of their own, newest first, at most `limit`: RECEIVE bookings from a member of this
- * server (the giver's `users` row is not `foreign` -- the ones a member may react to), each with
- * the giver's pair. Whether the member wrote to the giver since is not asked here
- * (dbSelectLastOwnDirectMessageAtByPartner).
+ * The thank-yous a member received since `since` and has not answered, newest first, at most
+ * `limit`: RECEIVE bookings from a member of this server (the giver's `users` row is not `foreign`
+ * -- the ones a member may react to), each with its giver, a deleted one too. An answer (F E-046)
+ * is a reaction, or after the thank-you came: Gradido sent to the giver, or a message of the member's own in the
+ * direct conversation of the two, not marked deleted.
  *
  * ⛔ A sending through a link (`transaction_link_id`) is no answer: it is booked when the other
  * person redeems the link, whenever the link was made.
+ *
+ * ⚠️ The conversation is joined, and its newest own message read backwards by id: looked up inside
+ * the subquery it is searched anew for every message, and a plain NOT EXISTS on the messages reads
+ * the whole conversation of a thank-you not answered yet.
  */
-export async function dbSelectUnansweredThanks(userId: number, since: Date, limit: number) {
+export async function dbSelectUnansweredThanks(
+  member: ChatMemberRef & { id: number },
+  since: Date,
+  limit: number,
+) {
   return prepared((tx) => {
     const userId = sql.placeholder('userId')
+    const communityUuid = sql.placeholder('communityUuid')
+    const gradidoId = sql.placeholder('gradidoId')
     const sentBack = aliasedTable(transactionsTable, 'sent_back')
+    const own = aliasedTable(chatConversationMembersTable, 'own_membership')
+    const givers = aliasedTable(chatConversationMembersTable, 'giver_membership')
+    const direct = aliasedTable(chatConversationsTable, 'direct_conversation')
+    const directConversationId = tx
+      .select({ id: direct.id })
+      .from(givers)
+      .innerJoin(own, eq(own.conversationId, givers.conversationId))
+      .innerJoin(direct, eq(direct.id, givers.conversationId))
+      .where(
+        and(
+          eq(givers.communityUuid, usersTable.communityUuid),
+          eq(givers.gradidoId, usersTable.gradidoId),
+          eq(own.communityUuid, communityUuid),
+          eq(own.gradidoId, gradidoId),
+          eq(direct.kind, 'direct'),
+        ),
+      )
+      .limit(1)
+    const lastOwnMessageAt = tx
+      .select({ createdAt: chatMessagesTable.createdAt })
+      .from(chatMessagesTable)
+      .where(
+        and(
+          eq(chatMessagesTable.conversationId, chatConversationsTable.id),
+          eq(chatMessagesTable.senderCommunityUuid, communityUuid),
+          eq(chatMessagesTable.senderGradidoId, gradidoId),
+          isNull(chatMessagesTable.deletedAt),
+        ),
+      )
+      .orderBy(desc(chatMessagesTable.id))
+      .limit(1)
     return tx
       .select({
         id: transactionsTable.id,
@@ -1153,10 +1197,17 @@ export async function dbSelectUnansweredThanks(userId: number, since: Date, limi
         amount: transactionsTable.amount,
         memo: transactionsTable.memo,
         balanceDate: transactionsTable.balanceDate,
-        giver: { communityUuid: usersTable.communityUuid, gradidoId: usersTable.gradidoId },
+        giver: {
+          communityUuid: usersTable.communityUuid,
+          gradidoId: usersTable.gradidoId,
+          alias: usersTable.alias,
+          firstName: usersTable.firstName,
+          lastName: usersTable.lastName,
+        },
       })
       .from(transactionsTable)
       .innerJoin(usersTable, eq(usersTable.id, transactionsTable.linkedUserId))
+      .leftJoin(chatConversationsTable, eq(chatConversationsTable.id, sql`${directConversationId}`))
       .where(
         and(
           eq(transactionsTable.userId, userId),
@@ -1183,11 +1234,18 @@ export async function dbSelectUnansweredThanks(userId: number, since: Date, limi
                 ),
               ),
           ),
+          sql`coalesce(${lastOwnMessageAt} <= ${transactionsTable.balanceDate}, true)`,
         ),
       )
       .orderBy(desc(transactionsTable.balanceDate), desc(transactionsTable.id))
       .limit(sql.placeholder('limit'))
-  }).execute({ userId, since, limit })
+  }).execute({
+    userId: member.id,
+    communityUuid: member.communityUuid,
+    gradidoId: member.gradidoId,
+    since,
+    limit,
+  })
 }
 
 export type UnansweredThanks = Awaited<ReturnType<typeof dbSelectUnansweredThanks>>[number]

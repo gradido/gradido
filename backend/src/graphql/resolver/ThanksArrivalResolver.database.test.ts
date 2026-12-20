@@ -20,7 +20,7 @@ import { peterLustig } from '@/seeds/users/peter-lustig'
 /**
  * The unanswered thank-yous through the whole server and against a database: Peter thanks Bibi, and
  * a thank-you is gone once she wrote him a message. The single rules are held in
- * ThanksArrivalResolver.test.ts, the queries in `database`.
+ * database/src/queries/transactions.unansweredThanks.test.ts.
  */
 CONFIG.DLT_ACTIVE = false
 

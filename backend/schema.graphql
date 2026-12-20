@@ -990,9 +990,17 @@ type ThanksArrival {
   amount: GradidoUnit!
   memo: String!
   linkId: Int
-  linkedUser: User!
+  linkedUser: ThanksGiver!
   greeting: ThankYouGreeting
   picture: TransactionPicture
+}
+
+type ThanksGiver {
+  communityUuid: String!
+  gradidoID: String!
+  alias: String!
+  avatarColorIndex: Int!
+  avatarUpdatedAt: DateTime
 }
 
 type ThankYouCardPaymentTarget {
