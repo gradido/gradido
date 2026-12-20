@@ -40,7 +40,7 @@ export class UserRepository {
       return { balance: new GradidoUnit(0n), linkCount: 0 }
     }
     const lastTransactionBalance = lastTransaction.value
-    // TODO: remove after make balance column not null in db
+    // never null on a booking: the type is that of the links' holds in the same statement
     if (!lastTransactionBalance) {
       throw new Error(`transaction ${lastTransaction.id} has no balance`)
     }

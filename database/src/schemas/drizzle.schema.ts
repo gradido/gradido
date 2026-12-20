@@ -579,25 +579,25 @@ export const pendingTransactionsTable = mysqlTable('pending_transactions', {
   id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
   state: int({ unsigned: true }).notNull(),
   previous: int({ unsigned: true }).default(sql`NULL`),
-  typeId: int('type_id', { unsigned: true }).default(sql`NULL`),
+  typeId: int('type_id', { unsigned: true }).notNull(),
   transactionLinkId: int('transaction_link_id', { unsigned: true }).default(sql`NULL`),
   amountLegacy: decimal('amount_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
     sql`NULL`,
   ),
-  amount: customGradidoUnit('amount_gdd4').default(sql`NULL`),
+  amount: customGradidoUnit('amount_gdd4').notNull(),
   balanceLegacy: decimal('balance_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
     sql`NULL`,
   ),
-  balance: customGradidoUnit('balance_gdd4').default(sql`NULL`),
+  balance: customGradidoUnit('balance_gdd4').notNull(),
   balanceDate: datetime('balance_date', { mode: 'date', fsp: 3 })
     .default(sql`current_timestamp(3)`)
     .notNull(),
   decayLegacy: decimal('decay_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
     sql`NULL`,
   ),
-  decay: customGradidoUnit('decay_gdd4').default(sql`NULL`),
+  decay: customGradidoUnit('decay_gdd4').notNull(),
   decayStart: datetime('decay_start', { mode: 'date', fsp: 3 }).default(sql`NULL`),
-  decayCalculationType: int('decay_calculation_type', { unsigned: true }).default(0),
+  decayCalculationType: int('decay_calculation_type', { unsigned: true }).default(0).notNull(),
   memo: varchar({ length: 512 }).notNull(),
   creationDate: datetime('creation_date', { mode: 'date', fsp: 3 }).default(sql`NULL`),
   userId: int('user_id', { unsigned: true }).notNull(),
@@ -640,7 +640,7 @@ export const transactionsTable = mysqlTable(
   {
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
     previous: int({ unsigned: true }).default(sql`NULL`),
-    typeId: int('type_id', { unsigned: true }).default(sql`NULL`),
+    typeId: int('type_id', { unsigned: true }).notNull(),
     transactionLinkId: int('transaction_link_id', { unsigned: true }).default(sql`NULL`),
     thankYouCardId: int('thank_you_card_id', { unsigned: true }).default(sql`NULL`),
     // The picture sent with a transfer (`transaction_pictures`, migration 0154), on both rows.
@@ -648,20 +648,20 @@ export const transactionsTable = mysqlTable(
     amountLegacy: decimal('amount_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
       sql`NULL`,
     ),
-    amount: customGradidoUnit('amount_gdd4').default(sql`NULL`),
+    amount: customGradidoUnit('amount_gdd4').notNull(),
     balanceLegacy: decimal('balance_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
       sql`NULL`,
     ),
-    balance: customGradidoUnit('balance_gdd4').default(sql`NULL`),
+    balance: customGradidoUnit('balance_gdd4').notNull(),
     balanceDate: datetime('balance_date', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)
       .notNull(),
     decayLegacy: decimal('decay_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
       sql`NULL`,
     ),
-    decay: customGradidoUnit('decay_gdd4').default(sql`NULL`),
+    decay: customGradidoUnit('decay_gdd4').notNull(),
     decayStart: datetime('decay_start', { mode: 'date', fsp: 3 }).default(sql`NULL`),
-    decayCalculationType: int('decay_calculation_type', { unsigned: true }).default(0),
+    decayCalculationType: int('decay_calculation_type', { unsigned: true }).default(0).notNull(),
     memo: varchar({ length: 512 }).notNull(),
     creationDate: datetime('creation_date', { mode: 'date', fsp: 3 }).default(sql`NULL`),
     userId: int('user_id', { unsigned: true }).notNull(),

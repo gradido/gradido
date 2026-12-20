@@ -65,7 +65,6 @@ export class StatisticsResolver {
         .createQueryBuilder()
         .select('SUM(transaction.decay) AS totalGradidoDecayed')
         .from(DbTransaction, 'transaction')
-        .where('transaction.decay IS NOT NULL')
         .getRawOne()
       // A sum of no rows is NULL: without a booking nothing has decayed yet.
       return GradidoUnit.fromGradidoCent(BigInt(totalGradidoDecayed ?? 0))
@@ -86,12 +85,10 @@ export class StatisticsResolver {
     const activeUsers = lastUserTransactions.length
 
     lastUserTransactions.forEach(({ balance, balanceDate }) => {
-      if (balance) {
-        const decay = balance.calculateDecay(new Date(balanceDate), receivedCallDate)
-        if (decay) {
-          totalGradidoAvailable = totalGradidoAvailable.add(decay.balance)
-          totalGradidoUnbookedDecayed = totalGradidoUnbookedDecayed.add(decay.decay)
-        }
+      const decay = balance.calculateDecay(new Date(balanceDate), receivedCallDate)
+      if (decay) {
+        totalGradidoAvailable = totalGradidoAvailable.add(decay.balance)
+        totalGradidoUnbookedDecayed = totalGradidoUnbookedDecayed.add(decay.decay)
       }
     })
 

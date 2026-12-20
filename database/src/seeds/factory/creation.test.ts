@@ -67,7 +67,7 @@ describe('buildSeedCreationRows', () => {
     expect(first.previous).toBeNull()
     expect(first.balance).toEqual(GradidoUnit.fromNumber(100))
     expect(second.previous).toBe(first.id)
-    const decay = (first.balance as GradidoUnit).calculateDecay(
+    const decay = first.balance.calculateDecay(
       first.balanceDate as Date,
       second.balanceDate as Date,
     )
@@ -97,7 +97,7 @@ describe('buildSeedCreationRows', () => {
     const [second] = secondBatch.transactions
     expect(second.id).toBe((first.id as number) + 1)
     expect(second.previous).toBe(first.id)
-    const decay = (first.balance as GradidoUnit).calculateDecay(
+    const decay = first.balance.calculateDecay(
       first.balanceDate as Date,
       second.balanceDate as Date,
     )

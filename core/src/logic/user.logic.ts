@@ -30,10 +30,6 @@ export async function calculateSenderBalance(
       error: new InsufficientBalance(userId, GradidoUnit.fromGradidoCent(0n), amount),
     }
   }
-  // TODO: remove after make balance column not null in db
-  if (!lastTransaction.balance) {
-    throw new Error('Empty balance in transaction')
-  }
   const decay = lastTransaction.balance.calculateDecay(lastTransaction.balanceDate, time)
 
   // If we want to redeem a link we need to make sure that the link amount is not considered as blocked
@@ -75,10 +71,6 @@ export async function calculateRecipientBalance(
         duration: null,
       },
     }
-  }
-  // TODO: remove after make balance column not null in db
-  if (!lastTransaction.balance) {
-    throw new Error('Empty balance in transaction')
   }
   const decay = lastTransaction.balance.calculateDecay(lastTransaction.balanceDate, time)
 

@@ -144,6 +144,9 @@ export function dbSelectLastBalanceAndOpenLinkHolds(
   time: Date,
   tx?: DrizzleTransaction,
 ) {
+  const nullable = (
+    column: typeof transactionsTable.balance | typeof transactionsTable.amount,
+  ): SQL<GradidoUnit | null> => sql`${column}`.mapWith(column)
   return prepared((tx) => {
     // the member's last booking up to `time` (kind 0) and the links of theirs open at `time` (kind 1)
     const userId = sql.placeholder('userId')
@@ -153,8 +156,9 @@ export function dbSelectLastBalanceAndOpenLinkHolds(
         .select({
           kind: sql<number>`0`.as('kind'),
           id: transactionsTable.id,
-          value: transactionsTable.balance,
-          amount: transactionsTable.amount,
+          // Nullable like the link's columns below: a union has one type for both.
+          value: nullable(transactionsTable.balance),
+          amount: nullable(transactionsTable.amount),
           date: transactionsTable.balanceDate,
         })
         .from(transactionsTable)
@@ -389,10 +393,9 @@ export interface ReceivedTransfer {
   senderUserId: number | null
   /**
    * The amount and the memo of the transfer, as the mail about a reaction tells the sender
-   * which thank-you is meant. The amount is null only on a row this server never booked
-   * itself: every transfer is written with its amount (executeTransaction).
+   * which thank-you is meant.
    */
-  amount: GradidoUnit | null
+  amount: GradidoUnit
   memo: string
 }
 
@@ -455,12 +458,8 @@ export interface BookingLine {
   id: number
   /** SEND where the member gave, RECEIVE where they were given. */
   typeId: TransactionTypeId
-  /**
-   * The Gradido it moved, as the member's own row carries them: negative on a SEND. Null only where
-   * the row has no amount in the column of ten thousandths, which a booking of this kind always has
-   * since the column came -- the line then names no amount rather than a wrong one.
-   */
-  amount: GradidoUnit | null
+  /** The Gradido it moved, as the member's own row carries them: negative on a SEND. */
+  amount: GradidoUnit
   memo: string
   balanceDate: Date
 }
@@ -499,8 +498,7 @@ export async function dbSelectBookingLinesOfUser(
         inArray(transactionsTable.typeId, COUNTERPARTY_TYPES),
       ),
     )
-  // The where clause leaves only SEND and RECEIVE rows: the column's type is what makes it
-  // nullable.
+  // The where clause leaves only SEND and RECEIVE rows: the column's type is a plain number.
   return rows.map((row) => ({
     id: row.id,
     typeId: row.typeId as TransactionTypeId,
