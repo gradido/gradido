@@ -91,6 +91,16 @@ it('splits a sum by the share and the purchasing power, to the cent', () => {
   expect(paymentOf(0.01, { percent: 10, factor: 1 }).gdd).toBe(0)
 })
 
+it('loses and adds no cent where a sum does not split evenly', () => {
+  expect(paymentOf(0.05, { percent: 50, factor: 1 })).toEqual({ fiat: 0.03, gdd: 0.02 })
+  for (let cents = 1; cents <= 2000; cents++) {
+    for (const percent of [0, 1, 33, 50, 67, 99, 100]) {
+      const { fiat, gdd } = paymentOf(cents / 100, { percent, factor: 1 })
+      expect(Math.round(fiat * 100) + Math.round(gdd * 100)).toBe(cents)
+    }
+  }
+})
+
 it('lets a DankBar decay by the day of the year', () => {
   expect(dankBarInGdd(new Date(2026, 0, 1, 23))).toBe(1)
   expect(dankBarInGdd(new Date(2026, 0, 2))).toBe(0.998098)

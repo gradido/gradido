@@ -100,8 +100,9 @@ export function formatExpression(expression: string, locale: string) {
  * at `factor` of the currency to one Gradido. In whole cents, as both are shown and handed over.
  */
 export function paymentOf(total: number, { percent, factor }: { percent: number; factor: number }) {
-  const fiat = (total * (100 - percent)) / 100
-  return { fiat: toCents(fiat), gdd: toCents((total - fiat) / factor) }
+  const fiat = toCents((total * (100 - percent)) / 100)
+  // of what is left in whole cents: each rounded for itself, 0.05 would become 0.03 and 0.03
+  return { fiat, gdd: toCents((total - fiat) / factor) }
 }
 
 function toCents(value: number) {
