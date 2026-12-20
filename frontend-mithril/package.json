@@ -19,11 +19,14 @@
   },
   "dependencies": {
     "@elysia/eden": "1.4.10",
+    "@protomaps/basemaps": "5.7.2",
     "bootstrap": "^5.3.3",
     "clipboard-polyfill": "^4.0.0-rc1",
     "graphql": "16.14.2",
     "graphql-tag": "^2.12.6",
+    "maplibre-gl": "6.10.0",
     "mithril": "^2.2.15",
+    "pmtiles": "^4.5.0",
     "qrcanvas": "^3.1.2",
     "valibot": "1.1.0",
     "zxing-qr-wasm": "https://github.com/gradido/zxing-qr-wasm/releases/download/v0.1.0/zxing-qr-wasm-0.1.0.tgz"

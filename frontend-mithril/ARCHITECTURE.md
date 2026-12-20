@@ -90,6 +90,7 @@ src/
   store/               state that outlives a page (Session.ts, …); Resource.ts and DeviceStore.ts, what it is built with
   browser/             what wraps a facility of the browser and knows nothing of Gradido's data
   components/          what a page is built of, by kind and by field (below)
+  map/                 the maps, whole: components, MapLibre, the address search and its schema
   pages/               one file per route
   styles/              the global styles: Bootstrap and the template, in Sass
 tests/                 Playwright specs and fixtures
@@ -109,6 +110,10 @@ tests/                 Playwright specs and fixtures
 - `browser/` holds what wraps a facility of the browser: `timer.ts` (`repeatWhileVisible`, and
   any timer with other properties beside it), `viewport.ts`, `clipboard.ts`, and
   `newVersion.ts` (the reload on a stale chunk, the check for a new version).
+- `map/` is cut by its subject, not by kind: a subject gets a folder of its own here when it has
+  its own library, its own data and its own components, which mean nothing without each other.
+  `maplibre.ts` is fetched with the first map; the files outside of what it imports take only
+  types from `maplibre-gl`. What stands on a map is a class on MapLibre's (`HomeMarker`).
 - A file of functions is named after what they have in common (`timer.ts`), not after one of
   them: a second function of the kind goes into the same file, and its name says how it differs.
   No file for a single function where a group is in sight.
