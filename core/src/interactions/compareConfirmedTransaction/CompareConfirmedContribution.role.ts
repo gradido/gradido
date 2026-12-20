@@ -39,7 +39,7 @@ export class CompareConfirmedContributionRole extends AbstractCompareConfirmedRo
         success: false,
         error: new CompareError(
           'DB transaction wrong type',
-          tx.typeId?.toString() || 'undefined',
+          tx.typeId.toString(),
           TransactionTypeId[TransactionTypeId.CREATION],
         ),
       }
@@ -89,9 +89,6 @@ export class CompareConfirmedContributionRole extends AbstractCompareConfirmedRo
       return { success: false, error: new CompareError('Dlt balance is missing') }
     }
     const dbAccountBalance = tx.balance
-    if (!dbAccountBalance) {
-      return { success: false, error: new CompareError('Db balance is missing') }
-    }
     const dbAvailableAccountBalance = new TemporalGradidoUnit(
       dbAccountBalance.subtract(sumHoldAvailableDecayedAmount),
       dbAccountBalanceDate,

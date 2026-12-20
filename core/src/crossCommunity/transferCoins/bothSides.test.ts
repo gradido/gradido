@@ -73,9 +73,9 @@ describe('mapToPendingTx', () => {
       previous: 7,
       decayStart: balance.decay.start,
     })
-    expect(sameAmount(row.amount!, GradidoUnit.fromNumber(-12.5))).toBe(true)
-    expect(sameAmount(row.balance!, balance.balance)).toBe(true)
-    expect(sameAmount(row.decay!, balance.decay.decay)).toBe(true)
+    expect(sameAmount(row.amount, GradidoUnit.fromNumber(-12.5))).toBe(true)
+    expect(sameAmount(row.balance, balance.balance)).toBe(true)
+    expect(sameAmount(row.decay, balance.decay.decay)).toBe(true)
   })
 
   it('writes the RECEIVE row from the recipient with the sender linked, the amount arriving', () => {
@@ -91,7 +91,7 @@ describe('mapToPendingTx', () => {
       linkedUserName: 'bibi',
       typeId: TransactionTypeId.RECEIVE,
     })
-    expect(sameAmount(row.amount!, GradidoUnit.fromNumber(12.5))).toBe(true)
+    expect(sameAmount(row.amount, GradidoUnit.fromNumber(12.5))).toBe(true)
   })
 })
 

@@ -67,9 +67,7 @@ export async function chatMessagePreviews(
 
 /**
  * The lines of these bookings of `userId`'s (E-083), keyed by the booking's id: its memo, the
- * Gradido it moved without their sign, and whether `userId` gave them. One query for all of them.
- * A row without an amount has no line: it would name a wrong one.
- */
+ * Gradido it moved without their sign, and whether `userId` gave them. One query for all of them. */
 export async function bookingPreviews(
   userId: number,
   ids: number[],
@@ -77,9 +75,6 @@ export async function bookingPreviews(
   const lines = await dbSelectBookingLinesOfUser(userId, ids)
   const previews = new Map<number, ChatPreview>()
   for (const line of lines) {
-    if (line.amount === null) {
-      continue
-    }
     previews.set(
       line.id,
       new ChatPreview({

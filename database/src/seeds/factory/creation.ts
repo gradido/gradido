@@ -203,7 +203,7 @@ export function buildSeedCreationRows(
       rows.transactions.push({ ...booking, id: transactionId })
       state.lastBookings.set(user.id, {
         id: transactionId,
-        balance: booking.balance as GradidoUnit,
+        balance: booking.balance,
         balanceDate,
       })
       confirmContribution(contribution, balanceDate, moderator, transactionId)
