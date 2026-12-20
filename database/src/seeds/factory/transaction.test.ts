@@ -106,7 +106,7 @@ describe('transferGradidos', () => {
     expect(row.userId).toBe(bibi.id)
     expect(row.previous).toBe(firstSend.id)
     expect(row.previous).not.toBe(firstReceive.id)
-    const decay = (send.balance as GradidoUnit).calculateDecay(FIRST_DATE, LATER_DATE)
+    const decay = send.balance.calculateDecay(FIRST_DATE, LATER_DATE)
     expect(row.decay).toEqual(decay.decay)
     expect(row.decayStart).toEqual(decay.start)
     expect(row.balance).toEqual(decay.balance.add(AMOUNT))

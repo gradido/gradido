@@ -11,6 +11,7 @@ const PORTED_TO_MITHRIL: string[] = [
   'auth.spec.ts',
   'authenticate.spec.ts',
   'balance.spec.ts',
+  'calculator.spec.ts',
   'columns.spec.ts',
   'contributions.spec.ts',
   'emailConfirmation.spec.ts',
@@ -21,6 +22,7 @@ const PORTED_TO_MITHRIL: string[] = [
   'password.spec.ts',
   'publicPages.spec.ts',
   'register.spec.ts',
+  'scanner.spec.ts',
   'session.spec.ts',
   'shell.spec.ts',
   'support.spec.ts',
@@ -51,9 +53,12 @@ const environment = (port: number) => ({
   AUTO_POLL_INTERVAL_SECONDS: '0',
 })
 
-// The Mithril wallet is tested as it ships: built, and served as files. Built anew for every run,
-// so that no run tests an older state.
+// Both wallets are tested as they ship: built, and served as files. Built anew for every run, so
+// that no run tests an older state. A dev server hands out every module by itself: on two cores
+// the old wallet took 15 s for one page.
 const BUILT = 'test-build'
+// seen from frontend/
+const OLD_BUILT = '../frontend-mithril/test-build-old'
 
 // Specs of a building block on its own, on a page built beside the wallet (tests/blocks): they
 // have nothing to say about the old wallet, and run against the Mithril wallet from the start.
@@ -129,11 +134,14 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // not `bun run dev`: that watches the styles as well; `test:compare` has compiled them
-      command: `bunx vite --port ${OLD_PORT} --strictPort`,
+      // not `bun run build`: that packs for nginx as well. The styles `test:compare` has compiled
+      command: [
+        `bunx vite build --outDir ${OLD_BUILT} --emptyOutDir`,
+        `bunx vite preview --outDir ${OLD_BUILT} --port ${OLD_PORT} --strictPort`,
+      ].join(' && '),
       cwd: '../frontend',
       url: `http://localhost:${OLD_PORT}/`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       env: environment(OLD_PORT),
     },
     {

@@ -2,7 +2,7 @@
 // The way to the admin interface, for a moderator: from the menu, and back to the page of the
 // admin interface that sent them here (`?admin=`).
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures/graphql'
+import { expect, settled, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
@@ -62,6 +62,7 @@ test('shows the way back to the admin interface to nobody but a moderator', asyn
 }) => {
   await enterWallet(page, graphql, 'transactions?admin=%2Fcreation-confirm')
   await expect(page.locator('.main-page')).toBeVisible()
+  await settled(page)
   await expect(page.getByTestId('admin-way-back')).toHaveCount(0)
 })
 
@@ -71,5 +72,6 @@ test('takes no address of another site for a page of the admin interface', async
 }) => {
   await enterWallet(page, graphql, 'transactions?admin=%2F%2Fevil.example', {}, moderator)
   await expect(page.locator('.main-page')).toBeVisible()
+  await settled(page)
   await expect(page.getByTestId('admin-way-back')).toHaveCount(0)
 })

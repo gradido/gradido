@@ -2,7 +2,7 @@
 // "Schöpfen": the form of a contribution, the member's own contributions with their threads, and
 // the community's.
 import type { Page } from '@playwright/test'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
@@ -638,6 +638,7 @@ test.describe('the own contributions', () => {
     })
     page.once('dialog', (dialog) => dialog.dismiss())
     await row(page, 3).locator('.test-delete-contribution').click()
+    await settled(page)
     expect(graphql.sentFor('deleteContribution')).toHaveLength(0)
     page.once('dialog', (dialog) => dialog.accept())
     await row(page, 3).locator('.test-delete-contribution').click()
@@ -838,7 +839,6 @@ async function slowQuestionBack(page: Page, graphql: Parameters<typeof enterWall
   return {
     goTo,
     // the old wallet answers the count from its cache: then nothing is held
-    held: () => count !== undefined,
     answer: (questions: number) => count?.(questions),
   }
 }
@@ -859,22 +859,12 @@ test('leaves the member where they went, where they left the page before the ans
   page,
   graphql,
 }) => {
-  const { goTo, held, answer } = await slowQuestionBack(page, graphql)
+  const { goTo, answer } = await slowQuestionBack(page, graphql)
   await goTo('/support/write')
   await expect(page.locator('.support-form')).toBeVisible()
-  const answered =
-    held() &&
-    page.waitForResponse(
-      (response) =>
-        response.url().includes('/api/contributions/in-progress-count') ||
-        (response.request().postData() ?? '').includes('countContributionsInProgress'),
-    )
   answer(1)
-  await answered
-  // what the answer would set off: Mithril's route and toast follow within two frames
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  )
+  // the route and the toast it would set off
+  await settled(page)
   expect(new URL(page.url()).pathname).toMatch(/\/support\/write$/)
   await expect(page.getByText(text('contribution.alert.answerQuestionToast'))).toHaveCount(0)
 })

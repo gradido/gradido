@@ -9,13 +9,16 @@ import { authWay } from '@/data/AuthWayAttrs'
 import { projectBranding } from '@/data/Resource'
 import { SessionStateType, session } from '@/data/Session'
 import { t } from '@/i18n'
+import { Calculator } from '@/pages/Calculator'
 import { ConfirmEmail } from '@/pages/ConfirmEmail'
 import { Contributions } from '@/pages/Contributions'
 import { ContributionsInfo } from '@/pages/ContributionsInfo'
 import { EmailChange } from '@/pages/EmailChange'
 import { MatchingInfo } from '@/pages/MatchingInfo'
+import { MyGradidoCard } from '@/pages/MyGradidoCard'
 import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
+import { Scanner } from '@/pages/Scanner'
 import { Support } from '@/pages/Support'
 import { SupportInfo } from '@/pages/SupportInfo'
 import { restClient, restRequest } from '@/rest/client'
@@ -302,17 +305,20 @@ export const routes: m.RouteDefs = {
   // the tools held out to somebody else: on a phone the page needs the whole width
   '/calculator': {
     onmatch: authGuard,
-    render: () => m(DashboardLayout, { bare: 'phone' }, m(notPortedYet)),
+    render: () => m(DashboardLayout, { bare: 'phone', atHeading: true }, m(Calculator)),
   },
   '/scan': {
     onmatch: authGuard,
-    render: () =>
-      m(DashboardLayout, { title: t('pageTitle.scanner'), bare: 'phone' }, m(notPortedYet)),
+    render: () => m(DashboardLayout, { title: t('pageTitle.scanner'), bare: 'phone' }, m(Scanner)),
   },
   '/my-gradido-card': {
     onmatch: authGuard,
     render: () =>
-      m(DashboardLayout, { title: t('pageTitle.my-gradido-card'), bare: 'phone' }, m(notPortedYet)),
+      m(
+        DashboardLayout,
+        { title: t('pageTitle.my-gradido-card'), bare: 'phone' },
+        m(MyGradidoCard),
+      ),
   },
   '/my-thank-you-card': {
     onmatch: authGuard,

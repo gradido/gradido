@@ -993,9 +993,9 @@ describe('ChatBubble, the reactions to a message', () => {
   })
 
   /**
-   * ⛔ What keeps a first reaction from moving the thread: the stylesheet, and only it. jsdom
-   * lays nothing out, so the rules are read from the source with the comments taken out; the
-   * heights themselves are measured in the built wallet (measure-reactions.mjs).
+   * How the reactions look is the stylesheet's, and only its. jsdom lays nothing out, so the rules
+   * are read from the source with the comments taken out; the heights themselves are measured in
+   * the built wallet.
    */
   describe('the stylesheet of the foot line', () => {
     const source = readFileSync(
@@ -1009,22 +1009,35 @@ describe('ChatBubble, the reactions to a message', () => {
         new RegExp(`\\n${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*\\{([^}]*)\\}`),
       )?.[1] ?? ''
 
-    // The line is 0.7rem at the bubble's line height of 1.4. A reaction is drawn higher than
-    // that, and counts as exactly that: what is over, its margins take back.
-    it('lets a reaction take as much of the line’s height as the line has, and no more', () => {
+    // Bernd, 20.12.2026: the emoji had 0.2 px to the rim around it.
+    it('keeps air around the emoji in its pill, and below the pill', () => {
+      const height = Number(rule('.chat-bubble-reaction').match(/\n\s*height:\s*([\d.]+)rem;/)[1])
+      const emoji = Number(rule('.chat-bubble-reaction-emoji').match(/font-size:\s*([\d.]+)rem/)[1])
+      expect(emoji / height).toBeLessThanOrEqual(0.65)
+      const below = rule('.chat-bubble-reactions').match(/margin:\s*\S+ auto (\S+)rem 0;/)[1]
+      expect(Number(below)).toBeGreaterThan(0)
+    })
+
+    // The signs are 0.85rem, the hour 0.7rem at a line height of 1.4: each of them as high as the
+    // hour, they stand at half the height of the reactions' last row.
+    it('stands the hour and the signs at half the height of the reactions', () => {
       expect(rule('.chat-bubble-meta')).toMatch(/font-size:\s*0\.7rem/)
       expect(rule('.chat-bubble')).toMatch(/line-height:\s*1\.4/)
-      const one = rule('.chat-bubble-reaction')
-      const height = Number(one.match(/\n\s*height:\s*([\d.]+)em;/)[1])
-      const [, above, sides, below] = one.match(/margin:\s*(-[\d.]+)em\s+(\S+)\s+(-[\d.]+)em;/)
-      expect(sides).toBe('0')
-      expect(height + Number(above) + Number(below)).toBeCloseTo(1.4, 10)
-      expect(one).toMatch(/line-height:\s*1;/)
-      expect(one).not.toMatch(/border:/)
-      expect(rule('.chat-bubble-reaction-emoji')).toMatch(/line-height:\s*1;/)
-      // The emoji fits into what is drawn.
-      const emoji = Number(rule('.chat-bubble-reaction-emoji').match(/font-size:\s*([\d.]+)em/)[1])
-      expect(emoji).toBeLessThan(height)
+      const line = 0.7 * 1.4
+      const signs = rule('.chat-bubble-mailed,\n.chat-bubble-receipt')
+      expect(signs).toMatch(/align-items:\s*center/)
+      expect(Number(signs.match(/\n\s*height:\s*([\d.]+)rem/)[1])).toBeCloseTo(line, 10)
+
+      const beside = rule('.chat-bubble-reactions ~ *')
+      expect(beside).toMatch(/align-self:\s*flex-end/)
+      const pill = Number(rule('.chat-bubble-reaction').match(/\n\s*height:\s*([\d.]+)rem;/)[1])
+      const below = Number(
+        rule('.chat-bubble-reactions').match(/margin:\s*\S+ auto (\S+)rem 0;/)[1],
+      )
+      expect(Number(beside.match(/margin-bottom:\s*([\d.]+)rem/)[1])).toBeCloseTo(
+        below + (pill - line) / 2,
+        10,
+      )
     })
 
     // ⛔ Measured at 320 px in a group: with the reactions beside it the hour gave way and broke
@@ -1050,21 +1063,24 @@ describe('ChatBubble, the reactions to a message', () => {
       expect(rule('.chat-bubble-reactions')).toMatch(/user-select:\s*none/)
     })
 
-    it('draws one’s own rim inside, so that it adds no size', () => {
-      expect(rule('.chat-bubble-reaction.is-mine')).toMatch(/box-shadow:\s*inset/)
-      expect(rule('.chat-bubble-reaction.is-mine')).not.toMatch(/border|padding|height/)
-    })
-
-    // ⛔ The rim is all that tells the eye which reaction is one's own: in the gold that changes
-    // with the mode. The plain gold came to 2.6 : 1 on the light bubbles (measured 11.10.2026).
-    it('draws that rim in the gold of the menus’ signs, which can be told from every bubble', () => {
-      expect(rule('.chat-bubble-reaction.is-mine')).toContain('var(--menu-icon, #a8732a)')
-      expect(rule('.chat-bubble-reaction.is-mine')).not.toContain('--gold')
+    // ⛔ Not on a ground of its own: on gold the finer emoji could not be made out (Bernd,
+    // 20.12.2026). The rim in the gold that changes with the mode: the plain gold came to 2.6 : 1
+    // on the light bubbles (measured 11.10.2026).
+    it('tells one’s own by a rim inside, in the gold of the menus’ signs, and by nothing else', () => {
+      const own = rule('.chat-bubble-reaction.is-mine')
+      expect(own).toMatch(/box-shadow:\s*inset 0 0 0 1px var\(--menu-icon, #a8732a\)/)
+      expect(own).not.toMatch(/background|border|padding|height/)
+      expect(source).not.toMatch(/dark-mode\) \.chat-bubble-reaction\.is-mine/)
     })
 
     it('stands them at the left end of the line, and lets many break into a second one', () => {
-      expect(rule('.chat-bubble-reactions')).toMatch(/margin-right:\s*auto/)
+      expect(rule('.chat-bubble-reactions')).toMatch(/margin:\s*\S+ auto /)
       expect(rule('.chat-bubble-reactions')).toMatch(/flex-wrap:\s*wrap/)
+    })
+
+    // The line's own colour is translucent in the light mode, and an emoji takes that on.
+    it('draws every emoji at full strength, one’s own and the others’', () => {
+      expect(rule('.chat-bubble-reaction-emoji')).toMatch(/\n\s*color:\s*var\(--bs-body-color\)/)
     })
 
     it('draws the emoji in the device’s own coloured font', () => {

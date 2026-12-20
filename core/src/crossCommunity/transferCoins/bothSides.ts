@@ -79,11 +79,6 @@ function isPendingTransactionIdentical(
   pendingTx: PendingTransactionSelect,
   tx: TransactionSelect,
 ): boolean {
-  // TODO: Update table schema to habe balance and amount NOT NULL
-  if (!tx.balance || !pendingTx.balance || !tx.amount || !pendingTx.amount) {
-    throw new Error('Expected values not set')
-  }
-
   return (
     tx.balance.comparedTo(pendingTx.balance) === 0n &&
     tx.balanceDate.getTime() === pendingTx.balanceDate.getTime() &&
@@ -126,7 +121,7 @@ export async function findPendingTransaction(
   )
 
   const txAmount = transactionTypeId === TransactionTypeId.SEND ? tx.amount.negated() : tx.amount
-  if (!pendingTx || !pendingTx.amount || txAmount.comparedTo(pendingTx.amount) !== 0n) {
+  if (!pendingTx || txAmount.comparedTo(pendingTx.amount) !== 0n) {
     if (logger.isDebugEnabled()) {
       logger.debug(`didn't find a pending Tx with:`, mapTxToLog(tx), recipientUser)
     }

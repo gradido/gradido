@@ -900,7 +900,7 @@ export async function dbSelectForeignMemberGradidoIds(communityUuid: Uuid): Prom
  * with both balances in the sums. Production had one such member.
  */
 export async function dbSelectLatestUserBalances(): Promise<
-  { balance: GradidoUnit | null; balanceDate: Date }[]
+  { balance: GradidoUnit; balanceDate: Date }[]
 > {
   const latest = aliasedTable(transactionsTable, 't')
   return drizzleDb()

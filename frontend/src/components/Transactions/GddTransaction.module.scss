@@ -40,10 +40,10 @@
   user-select: none;
 }
 
-/* One's own: the rim of gold one's own reaction has in a conversation, drawn inside so that it
-   adds no size -- the gold of the menus' signs, which changes with the mode. */
+/* One's own: the fine rim of gold one's own reaction has in a conversation (ChatBubble), drawn
+   inside so that it adds no size. */
 .gdd-transaction :global(.transaction-reaction.is-mine) {
-  box-shadow: inset 0 0 0 1.5px var(--menu-icon, #a8732a);
+  box-shadow: inset 0 0 0 1px var(--menu-icon, #a8732a);
 }
 
 /* The device's own coloured drawing, asked for by name (as ChatBubble has it). */

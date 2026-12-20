@@ -17,6 +17,8 @@ export type FieldAttrs<TSchema extends v.GenericSchema<string, unknown>> = m.Att
    * is typed -- which may fit later, where the schema changes (a new bound) without a key
    */
   oninput?: (value: v.InferOutput<TSchema> | undefined, typed: string) => void
+  /** what is to stand in the field instead of what was typed, at every key */
+  corrected?: (typed: string) => string
   /** words of more than a line: a `<textarea>` with its `rows` */
   textarea?: boolean
 }
@@ -67,6 +69,7 @@ export abstract class TypedField<
     id: string,
     feedbackId: string,
     typed: (parsed: v.SafeParseResult<TSchema>) => void,
+    corrected = (value: string) => value,
   ) {
     return {
       id,
@@ -74,7 +77,7 @@ export abstract class TypedField<
       'aria-invalid': String(this.state === 'invalid'),
       'aria-describedby': feedbackId,
       oninput: (event: InputEvent & { target: HTMLInputElement }) => {
-        this.typed = event.target.value
+        this.typed = corrected(event.target.value)
         // at once: Enter may come before the next draw
         typed(this.check(schema))
       },
@@ -107,7 +110,7 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
   }
 
   view({
-    attrs: { label, schema, oninput, textarea, 'data-test': dataTest, ...input },
+    attrs: { label, schema, oninput, corrected, textarea, 'data-test': dataTest, ...input },
   }: m.Vnode<FieldAttrs<TSchema>>) {
     const parsed = this.check(schema)
     const state = this.state
@@ -121,8 +124,12 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
         m('label.form-label.d-block', { for: id }, label),
         m(textarea ? 'textarea.form-control' : 'input.form-control', {
           ...input,
-          ...this.inputAttrs(schema, id, feedbackId, (now) =>
-            oninput?.(now.success ? now.output : undefined, this.typed),
+          ...this.inputAttrs(
+            schema,
+            id,
+            feedbackId,
+            (now) => oninput?.(now.success ? now.output : undefined, this.typed),
+            corrected,
           ),
           class: [this.stateClass, input.class].join(' '),
           // the template's height of a field would override `rows`; as bootstrap-vue-next drew it

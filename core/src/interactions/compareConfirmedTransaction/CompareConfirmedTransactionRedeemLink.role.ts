@@ -90,7 +90,7 @@ export class CompareConfirmedTransactionRedeemLinkRole extends CompareConfirmedT
     result = this.isIdenticalGdd(
       'amount',
       transactionLink.amount,
-      tx.amount?.isNegative() ? tx.amount?.negated() : tx.amount,
+      tx.amount.isNegative() ? tx.amount.negated() : tx.amount,
     )
     if (!result.success) {
       return result

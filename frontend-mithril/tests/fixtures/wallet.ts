@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import type { Page } from '@playwright/test'
-import type { test } from './graphql'
+import { settled, type test } from './graphql'
 import { bibi, signIn } from './session'
 
 type Graphql = Parameters<Parameters<typeof test>[2]>[0]['graphql']
@@ -120,5 +120,7 @@ export async function enterWallet(
   if (address !== 'overview') {
     await page.goto(address)
   }
-  await page.waitForLoadState('networkidle')
+  // the frame is there once the page is drawn, and the page has asked for what it shows
+  await page.getByTestId('navbar-item-username').first().waitFor({ state: 'attached' })
+  await settled(page)
 }

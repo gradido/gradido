@@ -80,6 +80,8 @@ const book = async (
       userGradidoId: user.gradidoID,
       userCommunityUuid: user.communityUuid,
       amount: new GradidoUnit(gddCent),
+      balance: new GradidoUnit(0n),
+      decay: new GradidoUnit(0n),
       memo: 'Danke',
       balanceDate: daysAgo(days),
       transactionPictureId,

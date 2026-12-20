@@ -1,0 +1,45 @@
+/* AI-GENERATED — not an architecture reference */
+.tool-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+/* Small to the eye, 44px to the thumb: pressed at a counter, with one hand. */
+.tool-head button {
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 4px 8px;
+  font-size: 24px;
+  color: var(--bs-secondary-color);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.tool-head button:hover {
+  color: var(--bs-body-color);
+}
+
+.tool-head .tool-title {
+  width: 100%;
+  margin-top: -4px;
+  padding: 0 8px 8px;
+  text-align: center;
+}
+
+/* Where the layout draws the menu (LG_BREAKPOINT_PX, not Bootstrap's 992) and the page's
+   heading, arrow and title would say both twice. */
+@media (width >= 1025px) {
+  .tool-head {
+    justify-content: flex-end;
+  }
+
+  .tool-head.tool-head-titled,
+  .tool-head .tool-back {
+    display: none;
+  }
+}

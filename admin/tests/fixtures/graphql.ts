@@ -378,7 +378,80 @@ const mockGraphql = async (page: Page) => {
   }
 }
 
+declare global {
+  interface Window {
+    /** the app's requests it has not dealt with yet, its own fetch and m.request alike */
+    openRequests: number
+  }
+}
+
+/** Runs in the page before the app, and keeps `openRequests`. */
+const countOpenRequests = () => {
+  window.openRequests = 0
+  // In a task of its own: after everything the app does with the answer at once. Not setTimeout,
+  // which page.clock stops.
+  const dealtWith = () => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      window.openRequests--
+      port1.close()
+    }
+    port2.postMessage(null)
+  }
+  const counted = <T>(answer: Promise<T>) => {
+    window.openRequests++
+    answer.then(dealtWith, dealtWith)
+    return answer
+  }
+  window.fetch = new Proxy(window.fetch, {
+    apply: (fetch, _self, request) => counted(Reflect.apply(fetch, window, request)),
+  })
+  for (const read of ['json', 'text'] as const) {
+    const body = Response.prototype[read]
+    Response.prototype[read] = function () {
+      return counted(body.call(this))
+    }
+  }
+  const { send } = XMLHttpRequest.prototype
+  XMLHttpRequest.prototype.send = function (body) {
+    window.openRequests++
+    this.addEventListener('loadend', dealtWith)
+    send.call(this, body)
+  }
+}
+
+/**
+ * Waits until the app has dealt with the answer to every request it sent, and has drawn. For what
+ * must not happen because of an answer, or directly because of a click. It knows nothing of
+ * timers: for what comes after a pause, move page.clock past the pause first. Nor of an import, as
+ * of a language's texts: wait for what shows that it is done first. Not while an answer is held
+ * back or page.clock is paused: it would wait for them.
+ */
+export const settled = (page: Page) =>
+  page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame)
+    do {
+      while (window.openRequests > 0) {
+        await frame()
+      }
+      // the app draws in the next one, and may ask for more
+      await frame()
+    } while (window.openRequests > 0)
+  })
+
+/**
+ * Stops the clock page.clock.install() set going: from here on only runFor moves it, however long
+ * the machine takes between two steps. For what is told apart by the seconds it comes after.
+ */
+export const holdClock = (page: Page) =>
+  // pauseAt takes no time already past: asked again where the machine was slower than the half second
+  expect(async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 500))).toPass()
+
 export const test = base.extend<{ graphql: Awaited<ReturnType<typeof mockGraphql>> }>({
+  page: async ({ page }, use) => {
+    await page.addInitScript(countOpenRequests)
+    await use(page)
+  },
   graphql: async ({ page }, use) => {
     const graphql = await mockGraphql(page)
     await use(graphql)
