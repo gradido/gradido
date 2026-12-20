@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
 import { listContributionLinks } from './fixtures/contributionLinks'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 
 // Einstellungen → Support (K5, SUA-019): whether members may file new requests, for administrators
@@ -67,6 +67,7 @@ test('asks before switching off and names all requests still open, the waiting o
   await expect(dialog(page)).toContainText(de.support.switch.confirmOpen.replace('{open}', '8'))
   // still on while asked
   await expect(box(page)).toBeChecked()
+  await settled(page)
   expect(asked(graphql, 'adminSetSupportTicketsActive')).toEqual([])
   await dialog(page).getByRole('button', { name: de.support.switch.confirmYes }).click()
   await expect(box(page)).not.toBeChecked()
@@ -171,6 +172,7 @@ test('stays on where the administrator says no, and where the switch is refused'
   await dialog(page).getByRole('button', { name: de.overlay.cancel }).click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(box(page)).toBeChecked()
+  await settled(page)
   expect(asked(graphql, 'adminSetSupportTicketsActive')).toEqual([])
   await box(page).click()
   await dialog(page).getByRole('button', { name: de.support.switch.confirmYes }).click()
@@ -191,6 +193,7 @@ test('sends a moderator to not found', async ({ page, graphql }) => {
   graphql.answer(signedInAnswers(asModerator))
   await signIn(page, '/support-settings', asModerator)
   await expect(page).toHaveURL(/\/admin\/not-found$/)
+  await settled(page)
   expect(asked(graphql, 'adminSetSupportTicketsActive')).toEqual([])
 })
 

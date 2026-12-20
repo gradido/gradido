@@ -2,7 +2,7 @@
 // The way to a new password: asking for the mail, and the page its link opens. That page is
 // also where a new account gets its first password (`/checkEmail`).
 import type { Page } from '@playwright/test'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { samePicture } from './fixtures/picture'
 import { text } from './fixtures/texts'
 
@@ -193,7 +193,7 @@ test('leads nowhere where another page was opened while the link was asked for',
     .click()
   await expect(page).toHaveURL(/\/register$/)
   release?.()
-  await page.waitForTimeout(500)
+  await settled(page)
   await expect(page).toHaveURL(/\/register$/)
   await expect(page.locator(toast)).toHaveCount(0)
 })

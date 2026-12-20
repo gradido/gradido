@@ -1007,22 +1007,19 @@ describe('FirstCreationResolver', () => {
   describe('two tabs, one Save each', () => {
     it('refuses the second while the first is still with the model', async () => {
       // Bob is a moderator but not the signer, so he may run his own first creation.
-      let release: (value: unknown) => void = () => undefined
-      firstCreationLines.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            release = resolve
-          }),
-      )
+      const { promise: answered, resolve: release } = Promise.withResolvers<unknown>()
+      const { promise: asked, resolve: modelAsked } = Promise.withResolvers<void>()
+      firstCreationLines.mockImplementationOnce(() => {
+        modelAsked()
+        return answered
+      })
       await loginAs('bob@baumeister.de')
       const first = mutate({
         mutation: submitFirstCreation,
         variables: { entries: [{ catalogKey: 'helpedAtHome', text: 'gebaut habe' }] },
       })
-      // Wait until the first request holds the lock and sits in the model call.
-      for (let i = 0; i < 200 && firstCreationLines.mock.calls.length === 0; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 25))
-      }
+      // Wait until the first request holds the lock and sits in the model call, or ended without it.
+      await Promise.race([asked, first])
       expect(firstCreationLines).toHaveBeenCalledTimes(1)
       const second = await mutate({
         mutation: submitFirstCreation,

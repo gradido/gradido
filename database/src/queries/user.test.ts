@@ -30,7 +30,10 @@ import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
 import { stephenHawking } from '../seeds/users/stephen-hawking'
 import { dbInsertEvent } from './events'
-import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
+import {
+  dbDeleteAllRowsExceptMigrations,
+  dbWaitUntilRowLockAwaited,
+} from './informationSchemaTables'
 import { getLastTransaction } from './transactions'
 import {
   aliasExists,
@@ -1617,10 +1620,14 @@ describe('user.queries', () => {
           await dbLockUserRowDrizzle(peter.id, tx)
           order.push('second holds')
         })
-        await pause(300)
-        expect(order).toEqual(['first holds'])
-
-        release()
+        try {
+          await dbWaitUntilRowLockAwaited('users')
+          expect(order).toEqual(['first holds'])
+        } finally {
+          // also where the wait fails: the transactions end with this test
+          release()
+          await Promise.allSettled([first, second])
+        }
         await Promise.all([first, second])
         expect(order).toEqual(['first holds', 'first ends', 'second holds'])
       })
@@ -1667,8 +1674,12 @@ describe('user.queries', () => {
           },
           { isolationLevel: 'repeatable read' },
         )
-        await pause(200)
-        release()
+        try {
+          await dbWaitUntilRowLockAwaited('users')
+        } finally {
+          release()
+          await Promise.allSettled([first, second])
+        }
 
         await first
         expect(await second).toBe(before + 1)

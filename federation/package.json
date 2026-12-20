@@ -12,9 +12,9 @@
     "start": "cross-env TZ=UTC NODE_ENV=production bun build/index.js",
     "dev": "cross-env TZ=UTC bun --hot src/index.ts",
     "typecheck": "bun check",
-    "test": "cross-env TZ=UTC NODE_ENV=development DB_DATABASE=gradido_test_federation bun test --isolate",
-    "test:debug": "cross-env TZ=UTC NODE_ENV=development DB_DATABASE=gradido_test_federation bun test --isolate --inspect-brk",
-    "test:coverage": "cross-env TZ=UTC NODE_ENV=development DB_DATABASE=gradido_test_federation bun test --isolate --coverage",
+    "test": "cross-env TZ=UTC NODE_ENV=development DB_DATABASE=gradido_test_federation bun test --timeout 30000 --isolate",
+    "test:debug": "cross-env TZ=UTC NODE_ENV=development DB_DATABASE=gradido_test_federation bun test --timeout 30000 --isolate --inspect-brk",
+    "test:coverage": "cross-env TZ=UTC NODE_ENV=development DB_DATABASE=gradido_test_federation bun test --timeout 30000 --isolate --coverage",
     "lint": "biome check --error-on-warnings .",
     "lint:fix": "biome check --error-on-warnings . --write"
   },

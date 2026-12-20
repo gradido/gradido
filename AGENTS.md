@@ -161,7 +161,7 @@ A real database belongs in two places only: the query tests in `database`, and t
 - **What the database decides:** locks and transactions — a request that has to wait for a lock and see what was written meanwhile, a refusal that must not roll back what it released —, columns the database fills itself (`ON UPDATE`), constraints.
 - **Drift:** a mock that no longer matches the real signature, a URL built differently than the server routes it, a cache returning a stale object.
 
-Reference: `backend/src/graphql/resolver/EmailChangeResolver.database.test.ts`. A lock is tested by holding it, not by firing two requests at once and hoping they overlap: the test takes the lock in its own transaction, starts the request, waits with a bound until the process list shows the request's locking statement waiting (not a fixed delay: that proves nothing and slides on a slow machine; MariaDB does not show such a wait as `LOCK WAIT` in `INNODB_TRX`), writes what the request must see, commits, and only then awaits the request — awaiting it inside the transaction deadlocks until the lock wait timeout.
+Reference: `backend/src/graphql/resolver/EmailChangeResolver.database.test.ts`. A lock is tested by holding it, not by firing two requests at once and hoping they overlap: the test takes the lock in its own transaction, starts the request, waits with `dbWaitUntilRowLockAwaited` until InnoDB shows the request waiting for the lock (not a fixed delay: that proves nothing and slides on a slow machine; not a poll of one's own either: InnoDB's lock views are cached, and stay as they are while they are read more often than every 100 ms), writes what the request must see, commits, and only then awaits the request — awaiting it inside the transaction deadlocks until the lock wait timeout.
 
 Existing resolver tests that run every branch through Apollo against the database are the old style. When one is touched, its branches move into unit tests and a few runs stay behind as the integration test.
 
@@ -177,6 +177,19 @@ Existing resolver tests that run every branch through Apollo against the databas
 - Bun keeps a module mock for the rest of the process. A workspace whose Bun tests mock modules runs `bun test --isolate` so each file gets a fresh module registry. Without it, a mock leaks into every later file.
 - No `testEnvironment()`/`cleanDB()`: a unit test in `backend` runs in the parallel run, where the database is unreachable — which proves it does not need one.
 - Fake timers: plain `jest.useFakeTimers()`. No query runs, so the mysql2 problem above does not arise. Do not import `test/helpers.ts` into a unit test: it pulls in `database`, the server and Apollo.
+
+## Tests do not know how fast the machine is
+
+A test waits for an event, never for an assumed duration, and never assumes an order of requests the app does not guarantee. A CI runner is many times slower than a developer's machine, and a race that never shows there fails here.
+
+- **No `waitForTimeout`, `sleep` or `networkidle` to wait for something.** Wait for what the test is about: a visible effect, the request, a promise the mock resolves when it is called. A loop that polls has no count of attempts sized for a fast machine; the test's own timeout is its bound.
+- **What must not happen needs a point in time after which it would have happened.** `toHaveCount(0)` or `toEqual([])` right after a click passes before anything could show. In the Playwright specs `settled(page)` (`admin/tests/fixtures/graphql.ts`) is that point for what follows from an answer or directly from the click: every request sent is answered, and the app has drawn. It knows nothing of timers: what comes after a pause needs the clock moved past that pause first (`page.clock.runFor`, as for the signer search in `admin/tests/creaSettings.spec.ts`), or an event that comes later still. Nor does it see other work that is no request of the app, such as the import of a language's texts, which `authenticate` in the admin awaits after the answer to `verifyLogin`: what depends on such work is checked after an event that shows it is done (the page it leads to, a text in that language). Elsewhere send something after it that is sure to arrive later, and wait for that (`database/src/AppDatabase.test.ts`). The test has to fail without the code it guards.
+- **A mocked answer changes in reaction to the request that changes it**, inside the answer function of the mutation, not at a moment the test believes the app has already asked.
+- **Where seconds decide, the clock is the test's:** fake timers, or `page.clock` with `runFor`. `page.clock.install()` alone lets the time run on; where a few seconds more would change the outcome, stop it with `holdClock(page)`.
+- **A lock is waited for at the database** (`dbWaitUntilRowLockAwaited`), see above.
+- **A fixed time is right only as the bound of a failure**, generous, or where more time cannot change the result (two rows that need different timestamps).
+
+To try it: `taskset -c 0,1 bunx playwright test --workers=6` runs a Playwright suite on two cores with too many browsers.
 
 ## Mocking calls inside the same module
 

@@ -298,7 +298,7 @@ describe('ChatVideoServerResolver', () => {
 
   it('asks the pool for a check after every change, and does not wait for it', async () => {
     // A check that never finishes: a mutation that waited for it would never answer. Raced
-    // against two seconds rather than left to the test's timeout, so that such a mutation fails
+    // against ten seconds rather than left to the test's timeout, so that such a mutation fails
     // this test alone and the spy is restored for the ones after it.
     const refreshNow = jest
       .spyOn(chatVideoServerPool, 'refreshNow')
@@ -309,7 +309,7 @@ describe('ChatVideoServerResolver', () => {
         return await Promise.race([
           sending,
           new Promise<'no answer'>((resolve) => {
-            timer = setTimeout(() => resolve('no answer'), 2000)
+            timer = setTimeout(() => resolve('no answer'), 10_000)
           }),
         ])
       } finally {

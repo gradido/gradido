@@ -171,13 +171,9 @@ describe('community.queries', () => {
         .getRedisClient()
         .publish(AppDatabase.getInstance().redisChannel(HOME_COMMUNITY_CHANGED_CHANNEL), '')
       // the message of another process arrives asynchronously
-      for (let attempt = 0; attempt < 50; attempt++) {
-        if ((await getHomeCommunityDrizzle()).name === 'changed elsewhere') {
-          break
-        }
+      while ((await getHomeCommunityDrizzle()).name !== 'changed elsewhere') {
         await new Promise((resolve) => setTimeout(resolve, 20))
       }
-      expect((await getHomeCommunityDrizzle()).name).toBe('changed elsewhere')
     })
     it('invalidates the cached home community', async () => {
       await createCommunity(false)

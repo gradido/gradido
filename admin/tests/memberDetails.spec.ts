@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { creationGroups, memberDetailsAnswers } from './fixtures/memberDetails'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 import { member, searchUsers } from './fixtures/users'
@@ -38,6 +38,7 @@ test('asks for what a tab shows only once it is opened', async ({ page, graphql 
   await signIn(page, '/user')
   await row(page, 0).locator('td').first().click()
   await expect(details(page)).toBeVisible()
+  await settled(page)
   expect(graphql.sentFor('creationGroups')).toEqual([])
   await details(page).getByRole('tab', { name: de.userRole.tabTitle }).click()
 

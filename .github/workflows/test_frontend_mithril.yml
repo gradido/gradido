@@ -102,8 +102,8 @@ jobs:
         working-directory: frontend-mithril
         run: bunx playwright install-deps chromium firefox webkit
 
-      # The old wallet is the reference, on its way out, and runs on its dev server: the retry is
-      # allowed to pass there. First, because it takes the pictures the Mithril wallet is held to.
+      # The old wallet is the reference, and on its way out: the retry is allowed to pass there.
+      # First, because it takes the pictures the Mithril wallet is held to.
       - name: Frontend Mithril | Playwright against the old wallet
         id: old
         working-directory: frontend-mithril

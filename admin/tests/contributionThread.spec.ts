@@ -10,7 +10,7 @@ import {
   threadAnswers,
   threadMessage,
 } from './fixtures/contributions'
-import { type Answer, expect, Failure, test } from './fixtures/graphql'
+import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 
 // a resubmission of contribution 1: 15:30 where the browser sits (Europe/Berlin)
@@ -293,6 +293,7 @@ test("takes a colleague's resubmission back with a note on their question", asyn
     adminCreateContributionMessage: { ...createdMessage, type: 'MODERATOR' },
   })
   await openRow(page)
+  await settled(page)
   await expect(page.getByTestId('note-wakes-resubmission')).toHaveCount(0)
 
   await formTab(page, de.moderator.notice).click()
