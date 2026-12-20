@@ -490,7 +490,6 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * Send logout request to backend, for logout event
    */
   async logout() {
-    this.#removeMemberValues()
     const askingMemberId = this.getMember({ untilExpiry: true })?.gradidoID
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
     if (this.validToken()) {
@@ -509,6 +508,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     // reloads for it, AuthTokenStore)
     const currentMemberId = this.getMember({ untilExpiry: true })?.gradidoID
     if (currentMemberId === askingMemberId) {
+      this.#removeMemberValues()
       this.#authToken.set(null)
       this.#liteToken.set(null)
       this.#memberId = undefined
