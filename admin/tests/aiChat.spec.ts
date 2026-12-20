@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
 import { chatMessage, resumedChat } from './fixtures/aiChat'
 import { contributionList, groups, listedContribution } from './fixtures/contributions'
-import { type Answer, expect, Failure, test } from './fixtures/graphql'
+import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 
 type Variables = Record<string, unknown>
@@ -102,6 +102,7 @@ test('sends with Ctrl+Enter, not with Enter, and goes on in the conversation', a
 
   await chatField(page).fill('Please judge')
   await chatField(page).press('Enter')
+  await settled(page)
   expect(graphql.sentFor('sendMessage')).toEqual([])
   await chatField(page).press('Control+Enter')
 
@@ -132,6 +133,7 @@ test('sends with the button and Cmd+Enter, and stays in the conversation an erro
   // words of whitespace alone are no message
   await chatField(page).fill('  ')
   await sendButton(page).click()
+  await settled(page)
   expect(graphql.sentFor('sendMessage')).toEqual([])
 
   await chatField(page).fill('A long paste')

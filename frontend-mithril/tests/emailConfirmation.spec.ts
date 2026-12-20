@@ -2,7 +2,7 @@
 // A new account with an address not yet confirmed: inside the 24 hours a strip where the page
 // begins says until when, sends the mail again and leads to the address.
 import type { Page } from '@playwright/test'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
@@ -57,6 +57,7 @@ test('leads to the address, and stands not on the settings', async ({ page, grap
   await enterWallet(page, graphql, 'overview', {}, unconfirmed)
   await strip(page).getByTestId('email-confirmation-strip-change-address').click()
   await expect(page).toHaveURL(/\/settings\/account$/)
+  await settled(page)
   await expect(strip(page)).toHaveCount(0)
 })
 
@@ -72,5 +73,6 @@ test('goes by itself as the 24 hours pass', async ({ page, graphql }) => {
 test('stands nowhere for a confirmed address', async ({ page, graphql }) => {
   await enterWallet(page, graphql, 'overview')
   await expect(page.locator('.main-page')).toBeVisible()
+  await settled(page)
   await expect(strip(page)).toHaveCount(0)
 })

@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 // The columns beside the page: the settings' menu in the main menu's place, and the column
 // that explains creating, the support and matching. The pages themselves come with later steps.
-import { expect, test } from './fixtures/graphql'
+import { expect, settled, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
 import { text } from './fixtures/texts'
 import { enterWallet } from './fixtures/wallet'
@@ -61,6 +61,8 @@ test('explains beside the page what its tab is for', async ({ page, graphql }, i
   }
   // nothing beside the pages that do not ask for it
   await page.goto('gdt')
+  await expect(page.locator('.main-page')).toBeVisible()
+  await settled(page)
   await expect(page.locator('.right-side')).toHaveCount(0)
 })
 
@@ -74,5 +76,7 @@ test('puts on a phone the column of creating and matching above the page, not th
   await page.goto('matching/entries')
   await expect(page.locator(phoneColumn)).toHaveCount(1)
   await page.goto('support/write')
+  await expect(page.locator('.main-page')).toBeVisible()
+  await settled(page)
   await expect(page.locator('.right-side')).toHaveCount(0)
 })

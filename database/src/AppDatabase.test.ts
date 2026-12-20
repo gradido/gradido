@@ -4,12 +4,19 @@ import { AppDatabase } from './AppDatabase'
 
 const db = AppDatabase.getInstance()
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
 // A message from another process: published on Redis directly, so it carries no sender of
 // this process and is not delivered locally
 const publishFromElsewhere = (channel: string, message: string) =>
   db.getRedisClient().publish(db.redisChannel(channel), message)
+
+// Redis hands a connection its messages in the order they were published: once this one is
+// here, every message published before it has been delivered, or never will be
+const everythingDelivered = async () => {
+  const { promise, resolve } = Promise.withResolvers<void>()
+  await db.subscribe('app_database_test_mark', () => resolve())
+  await publishFromElsewhere('app_database_test_mark', '')
+  await promise
+}
 
 describe('AppDatabase pub/sub', () => {
   beforeAll(async () => {
@@ -23,7 +30,7 @@ describe('AppDatabase pub/sub', () => {
     const received: string[] = []
     await db.subscribe('app_database_test_channel', (message) => received.push(message))
     await publishFromElsewhere('app_database_test_channel', 'hello')
-    await sleep(100)
+    await everythingDelivered()
     expect(received).toEqual(['hello'])
   })
 
@@ -32,7 +39,7 @@ describe('AppDatabase pub/sub', () => {
     await db.subscribe('app_database_test_own', (message) => received.push(message))
     db.publish('app_database_test_own', 'own')
     expect(received).toEqual(['own'])
-    await sleep(100)
+    await everythingDelivered()
     expect(received).toEqual(['own'])
   })
 
@@ -64,7 +71,7 @@ describe('AppDatabase pub/sub', () => {
     ])
 
     await publishFromElsewhere('app_database_test_shared', 'shared')
-    await sleep(100)
+    await everythingDelivered()
 
     expect(first).toEqual(['shared'])
     expect(second).toEqual(['shared'])
@@ -78,7 +85,7 @@ describe('AppDatabase pub/sub', () => {
     await db.subscribe('app_database_test_twice', handler)
 
     await publishFromElsewhere('app_database_test_twice', 'once')
-    await sleep(100)
+    await everythingDelivered()
 
     expect(messages).toEqual(['once'])
   })
@@ -95,7 +102,7 @@ describe('AppDatabase pub/sub', () => {
     await renewed
 
     await publishFromElsewhere('app_database_test_reinit', 'after reinit')
-    await sleep(100)
+    await everythingDelivered()
 
     expect(before).toEqual([])
     expect(after).toEqual(['after reinit'])

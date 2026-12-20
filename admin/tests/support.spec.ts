@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
 import { groups } from './fixtures/contributions'
-import { type Answer, expect, Failure, test } from './fixtures/graphql'
+import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 import { listedTicket, supportMember, ticketList, ticketMessage } from './fixtures/supportTickets'
 
@@ -247,6 +247,7 @@ test('keeps the tab for the moderator on this device', async ({ page, graphql })
 
   const kept = await page.evaluate((key) => localStorage.getItem(key), KEPT)
   expect(JSON.parse(kept ?? '{}')[moderator.gradidoID]).toEqual({ '/support#tab': 1 })
+  await settled(page)
   // the tab changed without a count of the open one
   expect(openCounted(graphql)).toEqual([])
   await page.reload()
@@ -474,7 +475,7 @@ test('lets a refusal of an earlier count, arriving late, take nothing away', asy
   release()
   await expect.poll(() => refused).toBe(true)
   // Taking nothing away shows nothing: give a wrong taking-away the time to show.
-  await page.waitForTimeout(300)
+  await settled(page)
   await expect(supportLink).toBeVisible()
   await expect(supportLink.locator('.badge')).toHaveText('6')
 })
@@ -747,14 +748,8 @@ test('lets no answer to an earlier count put back a count from before a write', 
   await dialog(page).getByRole('button', { name: de.support.confirmClose.yes }).click()
   await expect(entry.locator('.badge')).toHaveText('5')
 
-  const late = page.waitForResponse((response) =>
-    (response.request().postData() ?? '').includes('adminCountOpenSupportTickets'),
-  )
   release()
-  await late
-  // two frames: the late answer is read and drawn
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+  await settled(page)
   await expect(entry.locator('.badge')).toHaveText('5')
 })
 
@@ -941,6 +936,7 @@ test('keeps the number at "Offen" beside another tab, and counts it there with t
   await tab(page, de.support.tab.closed).click()
   await expect(rows(page)).toHaveCount(2)
   await expect(openNumber(page)).toHaveText('30')
+  await settled(page)
   // the tab changed without a count
   expect(openCounted(graphql)).toEqual([])
 
@@ -1448,6 +1444,7 @@ test('hides on the open tab what waits for a resubmission, at every opening, and
   // the other tabs hide nothing, and have no box
   await tab(page, de.support.tab.closed).click()
   await expect(rows(page)).toHaveCount(2)
+  await settled(page)
   await expect(hideBox(page)).toHaveCount(0)
   expect(listAsked(graphql).at(-1)).toMatchObject({ hideResubmission: false })
   // not kept: the next opening hides again
@@ -1710,14 +1707,8 @@ test('keeps the number of the search last typed, also where the first list answe
   await expect(rows(page)).toHaveCount(1)
   await expect(openNumber(page)).toHaveText('1')
 
-  const late = page.waitForResponse((response) =>
-    (response.request().postData() ?? '').includes('"query":""'),
-  )
   held[0](ticketList([...tickets, own], 30))
-  await late
-  // two frames: the late answer is read and drawn
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+  await settled(page)
   await expect(openNumber(page)).toHaveText('1')
   await expect(rows(page)).toHaveCount(1)
 })
@@ -1746,13 +1737,8 @@ test('keeps the number of the search last typed beside another tab, also where a
   await page.getByPlaceholder(de.user_memo_search).fill('Garten')
   await expect(openNumber(page)).toHaveText('1')
 
-  const late = page.waitForResponse((response) =>
-    (response.request().postData() ?? '').includes('"query":"Gar"'),
-  )
   held[0](ticketList([tickets[0]], 17))
-  await late
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+  await settled(page)
   await expect(openNumber(page)).toHaveText('1')
 })
 
@@ -1765,6 +1751,7 @@ test('counts the number at "Offen" anew after handing a request on beside anothe
   await open(page)
   await tab(page, de.support.tab.all).click()
   await expect(rows(page)).toHaveCount(9)
+  await settled(page)
   expect(openCounted(graphql)).toEqual([])
 
   graphql.answer({
@@ -1843,6 +1830,7 @@ test('puts the dropdown back where the question is answered no, or the server re
   await dialog(page).getByRole('button', { name: de.overlay.cancel }).click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(shownGroup(page, 0)).toHaveText('Garten')
+  await settled(page)
   expect(asked(graphql, 'adminReassignSupportTicket')).toEqual([])
 
   await pickGroup(page, 0, '#kueche')
@@ -2016,6 +2004,7 @@ test.describe('the line of new requests switched off (K5)', () => {
     page,
   }) => {
     await open(page)
+    await settled(page)
     await expect(box(page)).toHaveCount(0)
     await expect(line(page)).toHaveCount(0)
   })
@@ -2034,6 +2023,7 @@ test.describe('the line of new requests switched off (K5)', () => {
   test('shows a moderator nothing while new requests are on', async ({ page, graphql }) => {
     graphql.answer(signedInAnswers(asModerator))
     await openAsModerator(page)
+    await settled(page)
     await expect(line(page)).toHaveCount(0)
     await expect(box(page)).toHaveCount(0)
   })
@@ -2041,6 +2031,7 @@ test.describe('the line of new requests switched off (K5)', () => {
   test('shows nothing where the server could not say', async ({ page, graphql }) => {
     graphql.answer({ supportTicketsMenu: null })
     await open(page)
+    await settled(page)
     await expect(box(page)).toHaveCount(0)
     await expect(line(page)).toHaveCount(0)
   })

@@ -2,7 +2,7 @@
 // The window of the first creation: what good has the member done already? They complete
 // sentences or tick one, the community reads them, and the hundred Gradido are thanks for it.
 import type { Page } from '@playwright/test'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, holdClock, settled, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
@@ -52,6 +52,7 @@ test('greets the member and asks what good they have done', async ({ page, graph
 test('stays away where the member is not eligible', async ({ page, graphql }) => {
   await enterWallet(page, graphql, 'overview')
   await expect(page.locator('.main-page')).toBeVisible()
+  await settled(page)
   await expect(window(page)).toBeHidden()
 })
 
@@ -67,6 +68,7 @@ test('stays away from a member whose first creation is settled, and asks nothing
     bibi({ firstCreationStatus: 'DONE' }),
   )
   await expect(page.locator('.main-page')).toBeVisible()
+  await settled(page)
   await expect(window(page)).toBeHidden()
   expect(graphql.sentFor('firstCreationStatus')).toHaveLength(0)
 })
@@ -226,6 +228,7 @@ test('thanks with one tick after another, then the message and the balance', asy
   await save(page).click()
   const result = window(page).getByTestId('first-creation-result')
   await expect(result).toBeVisible()
+  await holdClock(page)
   await expect(result.getByTestId('first-creation-tick')).toHaveCount(0)
   await page.clock.runFor(2500)
   await expect(result.getByTestId('first-creation-tick')).toHaveCount(1)
@@ -233,6 +236,7 @@ test('thanks with one tick after another, then the message and the balance', asy
   await expect(result.getByTestId('first-creation-tick')).toHaveCount(2)
   await expect(window(page).getByTestId('first-creation-message')).toHaveCount(0)
   await page.clock.runFor(2500)
+  await page.clock.resume()
   await expect(window(page).getByTestId('first-creation-message')).toHaveText(MESSAGE)
   await expect(window(page).getByTestId('first-creation-balance')).toContainText('100,00')
   await expect(window(page).getByTestId('first-creation-why-more-link')).toHaveAttribute(
@@ -255,6 +259,7 @@ test('leads to thanking whoever brought the member here', async ({ page, graphql
   await save(page).click()
   await window(page).getByTestId('first-creation-thank').click()
   await expect(page).toHaveURL(/\/send\/Gradido%20Entwicklung\/peter$/)
+  await settled(page)
   await expect(window(page)).toBeHidden()
 })
 
@@ -381,6 +386,7 @@ test.describe('where nothing comes to mind', () => {
     await declare.click()
     await expect(window(page)).toBeHidden()
     expect(graphql.sentFor('declareProjectAccount')).toHaveLength(1)
+    await settled(page)
     expect(graphql.sentFor('skipFirstCreation')).toHaveLength(0)
   })
 

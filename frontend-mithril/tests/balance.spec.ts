@@ -2,7 +2,7 @@
 // The balance over the pages where a member checks it: the GDD and GDT accounts, and on the
 // overview the community with its members.
 import type { Page, TestInfo } from '@playwright/test'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
 import { text } from './fixtures/texts'
 import { enterWallet, WALLET } from './fixtures/wallet'
@@ -65,7 +65,7 @@ test('switches an amount once at a time, and stays on its page', async ({
   await expect.poll(() => graphql.sentFor('updateUserInfos').length).toBe(1)
   release?.()
   await expect(page.getByTestId('toggle-hide-amount-gdt')).toHaveAttribute('aria-pressed', 'true')
-  await page.waitForTimeout(300)
+  await settled(page)
   expect(graphql.sentFor('updateUserInfos')).toHaveLength(1)
   await expect(page).toHaveURL(/\/transactions$/)
 })
@@ -122,13 +122,13 @@ test('asks for the balance anew where a member opens a page a minute later', asy
   // a link inside the wallet: no page loaded anew
   await cards(page).locator('a[href="/transactions"]').click()
   await expect(page).toHaveURL(/\/transactions$/)
-  await page.waitForLoadState('networkidle')
+  await settled(page)
   expect(asked()).toBe(before)
   await page.clock.fastForward(61_000)
   await cards(page).locator('a[href="/gdt"]').click()
   await expect(page).toHaveURL(/\/gdt$/)
   await expect.poll(asked).toBe(before + 1)
-  await page.waitForLoadState('networkidle')
+  await settled(page)
   expect(asked()).toBe(before + 1)
 })
 
@@ -173,9 +173,12 @@ test('says where the balance could not be asked for, and asks again', async ({
   graphql,
 }, info) => {
   test.skip(info.project.name.startsWith('old'), 'the wait is shown one way in the new wallet')
+  await page.clock.install()
   await enterWallet(page, graphql, 'overview', { balance: new Failure('no network') })
   await expect(cards(page).getByText(text('wait.failed')).first()).toBeVisible()
   graphql.answer({ balance: WALLET.balance })
+  // a server that just failed is not asked again at once (Resource.getMinAgeMs)
+  await page.clock.fastForward(1_000)
   await cards(page)
     .getByRole('button', { name: text('wait.retry') })
     .first()

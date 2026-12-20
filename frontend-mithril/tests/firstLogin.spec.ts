@@ -2,7 +2,7 @@
 // The windows of the first logins: the address past its 24 hours, the name the system built, the
 // invitation onto the map after an event link, the first creation -- one at a time, in that order.
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures/graphql'
+import { expect, settled, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
@@ -71,6 +71,7 @@ test.describe('the name the system built', () => {
     graphql,
   }, info) => {
     test.skip(info.project.name.startsWith('old'), 'the old wallet asks, and is told it is taken')
+    await page.clock.install()
     await enterWallet(
       page,
       graphql,
@@ -84,6 +85,9 @@ test.describe('the name the system built', () => {
       text('settings.username.first-invalid'),
     )
     await expect(nameWindow(page).getByTestId('alias-first-save')).toBeDisabled()
+    // past the pause after which a name is asked about
+    await page.clock.runFor(500)
+    await settled(page)
     expect(graphql.sentFor('checkUsername')).toHaveLength(0)
   })
 
@@ -216,6 +220,7 @@ test.describe('the name the system built', () => {
       .toBe(true)
     await page.keyboard.press('Escape')
     await expect(nameWindow(page)).toBeHidden()
+    await settled(page)
     expect(graphql.sentFor('adoptAlias')).toHaveLength(0)
   })
 
@@ -229,6 +234,7 @@ test.describe('the name the system built', () => {
       named,
     )
     await expect(page.locator('.main-page')).toBeVisible()
+    await settled(page)
     await expect(nameWindow(page)).toBeHidden()
   })
 
@@ -241,6 +247,7 @@ test.describe('the name the system built', () => {
       named,
     )
     await expect(nameWindow(page)).toBeVisible()
+    await settled(page)
     await expect(firstCreation(page)).toBeHidden()
     graphql.answer({ aliasStatus: { ...ASKS_FOR_THE_NAME.aliasStatus, aliasSettled: true } })
     await nameWindow(page).getByTestId('alias-first-keep').click()
@@ -289,6 +296,7 @@ test.describe('the address past its 24 hours', () => {
     await enterWallet(page, graphql, 'overview', { checkUsername: true }, overdue)
     await reminder(page).getByTestId('email-confirmation-change-address').click()
     await expect(page).toHaveURL(/\/settings\/account$/)
+    await settled(page)
     await expect(reminder(page)).toBeHidden()
   })
 
@@ -296,6 +304,7 @@ test.describe('the address past its 24 hours', () => {
     await enterWallet(page, graphql, 'overview', {}, overdue)
     await reminder(page).getByTestId('email-confirmation-support').click()
     await expect(page).toHaveURL(/\/support\/write$/)
+    await settled(page)
     await expect(reminder(page)).toBeHidden()
   })
 })
@@ -312,6 +321,7 @@ test.describe('the invitation onto the map after an event link', () => {
       named,
     )
     await expect(nameWindow(page)).toBeVisible()
+    await settled(page)
     await expect(invitation(page)).toBeHidden()
     graphql.answer({ aliasStatus: { ...ASKS_FOR_THE_NAME.aliasStatus, aliasSettled: true } })
     await nameWindow(page).getByTestId('alias-first-keep').click()
@@ -339,6 +349,7 @@ test.describe('the invitation onto the map after an event link', () => {
     await invitation(page).getByTestId('event-matching-home-later').click()
     await expect(invitation(page)).toBeHidden()
     await expect(page.locator('.main-page')).toBeVisible()
+    await settled(page)
     await expect(firstCreation(page)).toBeHidden()
   })
 
@@ -352,12 +363,14 @@ test.describe('the invitation onto the map after an event link', () => {
     )
     await invitation(page).getByTestId('event-matching-home-show-me').click()
     await expect(page).toHaveURL(/\/matching\/position\?findable=yes$/)
+    await settled(page)
     await expect(invitation(page)).toBeHidden()
   })
 
   test('invites nobody where the account names no link', async ({ page, graphql }) => {
     await enterWallet(page, graphql, 'overview', FIRST_CREATION_DUE, named)
     await expect(firstCreation(page)).toBeVisible()
+    await settled(page)
     await expect(invitation(page)).toBeHidden()
   })
 })
