@@ -5,6 +5,7 @@ import { Uuid, VoidResult } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import {
+  ChatConversationInsert,
   ChatConversationKind,
   ChatConversationSelect,
   chatConversationMembersTable,
@@ -477,4 +478,12 @@ export async function dbCountChatConversationsOfKindByWeek(
     .where(and(eq(chatConversationsTable.kind, kind), gte(chatConversationsTable.createdAt, from)))
     .groupBy(week)
     .orderBy(week)
+}
+
+/** Many conversations in one statement, with their ids given: for the seed. */
+export async function dbInsertChatConversations(rows: ChatConversationInsert[]): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(chatConversationsTable).values(rows)
 }

@@ -63,6 +63,7 @@ import {
   dbSelectForeignMemberGradidoIds,
   dbSelectLatestUserBalances,
   dbSelectReferralContactsByUserId,
+  dbSelectSignInEmails,
   dbSelectUsersByUuids,
   dbUpdateForeignUserAlias,
   dbUpdateUserFirstCreationStatus,
@@ -1077,6 +1078,42 @@ describe('user.queries', () => {
       expect(rows.map((row) => row.balance.gddCent || 0n).sort()).toEqual(
         [bibiLatest.balance.gddCent, peterLatest.balance.gddCent].sort(),
       )
+    })
+  })
+
+  describe('dbSelectSignInEmails', () => {
+    beforeAll(async () => {
+      await clearDatabase()
+      await createCommunity(false)
+      const bibi = await userFactory(bibiBloxberg)
+      const peter = await userFactory(peterLustig)
+      // No password, an address never confirmed, a deleted account: none of them can sign in.
+      await userFactory(bobBaumeister)
+      const garrick = await userFactory(garrickOllivander)
+      const stephen = await userFactory(stephenHawking)
+      for (const user of [bibi, peter, garrick, stephen]) {
+        await dbUserUpdatePassword(user.id, PasswordEncryptionType.GRADIDO_ID, 1n)
+      }
+      await creationFactory(
+        {
+          email: 'bibi@bloxberg.de',
+          amount: 1000,
+          memo: 'Herzlich Willkommen bei Gradido!',
+          contributionDate: nMonthsBefore(new Date()),
+          confirmed: true,
+        },
+        bibi,
+        peter,
+      )
+      await transferGradidos(bibi, peter, GradidoUnit.fromNumber(50), 'one', new Date())
+    })
+
+    it('answers the members who can sign in', async () => {
+      expect(await dbSelectSignInEmails()).toEqual([bibiBloxberg.email, peterLustig.email])
+    })
+
+    it('answers only those with more than the balance asked for', async () => {
+      expect(await dbSelectSignInEmails(GradidoUnit.fromNumber(100))).toEqual([bibiBloxberg.email])
     })
   })
 

@@ -14,7 +14,9 @@ import {
   insertSeedUserRows,
   newSeedBookingState,
   SEED_BATCH_SIZE,
+  SeedBookingState,
   SeedUserRef,
+  seedScaled,
   sortCreationsByBalanceDate,
   UserInterface,
 } from 'database'
@@ -38,6 +40,12 @@ import { transactionLinks } from './transactionLink/index'
 import { users } from './users/index'
 
 const RANDOM_USER_COUNT = 100
+// `--size=s` adds seed size S (database/src/seeds/scaled) on top: 100 000 members, ten years, 2 GB.
+// SEED_DLT=true writes its dlt_transactions as well.
+const SIZE_S = process.argv.includes('--size=s')
+const WITH_DLT = process.env.SEED_DLT === 'true'
+// SEED_MEMBERS=20000 makes a smaller S, for a server with less room; the rest scales with it.
+const SCALED_MEMBERS = process.env.SEED_MEMBERS ? Number(process.env.SEED_MEMBERS) : undefined
 const MODERATOR_EMAIL = 'peter@lustig.de'
 const logger = getLogger('seed')
 
@@ -122,7 +130,7 @@ async function seedUsers(
 async function seedCreations(
   tx: DrizzleTransaction,
   refsByEmail: Map<string, SeedUserRef>,
-): Promise<void> {
+): Promise<SeedBookingState> {
   const moderator = refsByEmail.get(MODERATOR_EMAIL)
   if (!moderator) {
     throw new Error('Moderator user not found')
@@ -134,6 +142,7 @@ async function seedCreations(
     const batch = datedCreations.slice(offset, offset + SEED_BATCH_SIZE)
     await insertSeedCreationRows(buildSeedCreationRows(batch, refsByEmail, moderator, state), tx)
   }
+  return state
 }
 
 async function seedTransactionLinks(
@@ -175,18 +184,36 @@ const run = async () => {
   // One transaction: a seed that fails half way leaves no half seeded database behind. The
   // password hashing runs inside it, batch by batch - hashing everything before would mean
   // holding every row at once.
-  await drizzleDb().transaction(async (tx) => {
+  const booking = await drizzleDb().transaction(async (tx) => {
     await dbInsertHomeCommunity(homeCommunity, tx)
     const refsByEmail = await seedUsers(tx, homeCommunity.communityUuid)
-    await seedCreations(tx, refsByEmail)
+    const state = await seedCreations(tx, refsByEmail)
     await seedTransactionLinks(tx, refsByEmail)
     await seedContributionLinks(tx)
+    return state
   })
   logger.info(
     `seeded ${users.length + RANDOM_USER_COUNT} users, ${creations.length} creations, ` +
       `${transactionLinks.length} transaction links and ${contributionLinks.length} ` +
       `contribution links in ${timeUsed}`,
   )
+  if (SIZE_S) {
+    // The ids go on from the rows above: the database was emptied, so they count from 1.
+    const counts = await seedScaled({
+      communityUuid: homeCommunity.communityUuid,
+      firstUserId: users.length + RANDOM_USER_COUNT + 1,
+      booking,
+      firstContributionId: creations.length + 1,
+      firstTransactionLinkId: transactionLinks.length + 1,
+      contributionLinkCount: contributionLinks.length,
+      hashPasswords: hashSeedUserPasswords,
+      dlt: WITH_DLT,
+      seed: 1,
+      memberCount: SCALED_MEMBERS,
+      log: (message) => logger.info(message),
+    })
+    logger.info(`seeded size S in ${timeUsed}: ${JSON.stringify(counts)}`)
+  }
 }
 
 async function main() {
