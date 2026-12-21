@@ -1,7 +1,11 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq, isNull } from 'drizzle-orm'
 import { drizzleDb } from '../AppDatabase'
-import { contributionMessagesTable, contributionsTable } from '../schemas/drizzle.schema'
+import {
+  ContributionMessageInsert,
+  contributionMessagesTable,
+  contributionsTable,
+} from '../schemas/drizzle.schema'
 
 /**
  * The message of thanks a member's first creation ended with (ES-009): the one DIALOG
@@ -30,4 +34,14 @@ export async function dbSelectFirstCreationMessage(userId: number): Promise<stri
     .orderBy(contributionMessagesTable.id)
     .limit(1)
   return rows[0]?.message ?? null
+}
+
+/** Many messages in one statement, for the seed. */
+export async function dbInsertContributionMessages(
+  rows: ContributionMessageInsert[],
+): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(contributionMessagesTable).values(rows)
 }

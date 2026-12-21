@@ -4,7 +4,22 @@
     "seed": {
       "dependsOn": ["database#up", "^build"],
       "cache": false
-    },    
+    },
+    "seed:s": {
+      "dependsOn": ["database#up", "^build"],
+      "env": ["SEED_DLT", "SEED_MEMBERS"],
+      "cache": false
+    },
+    "loadtest:login": {
+      "dependsOn": ["database#up", "build"],
+      "with": ["start"],
+      "cache": false
+    },
+    "loadtest:send": {
+      "dependsOn": ["database#up", "build"],
+      "with": ["start"],
+      "cache": false
+    },
     "locales": {},
     "locales:fix": {},
     "lint": {
