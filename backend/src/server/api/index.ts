@@ -10,6 +10,7 @@ import { contributionForm, creationGroupChoice } from './creations'
 import { gdtBalance } from './gdtBalance'
 import { projectBrandingBanner } from './projectBranding'
 import { supportTicketMessages, supportTickets } from './supportTickets'
+import { listTransactions } from './transactions'
 import { version } from './version'
 
 export const apiRoutes = apiRoutesConstruct({
@@ -29,4 +30,5 @@ export const apiRoutes = apiRoutesConstruct({
   communityStatistics: async () => ({ totalUsers: await usersRepro().countUsers() }),
   supportTickets,
   supportTicketMessages,
+  listTransactions,
 })

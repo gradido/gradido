@@ -1,9 +1,8 @@
 // AI-GENERATED — not an architecture reference
 import { eq } from 'drizzle-orm'
-import { fullName, GradidoUnit, Uuid } from 'shared'
+import { fullName, GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../../AppDatabase'
 import { User } from '../../entity'
-import { TransactionTypeId } from '../../enum'
 import { dbDeleteAllRowsExceptMigrations } from '../../queries/informationSchemaTables'
 import { transactionsTable } from '../../schemas'
 import { createCommunity } from '../community'

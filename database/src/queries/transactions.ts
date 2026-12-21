@@ -1,6 +1,5 @@
 import {
   and,
-  asc,
   count,
   desc,
   eq,
@@ -27,7 +26,6 @@ import {
   Uuid,
   VoidResult,
 } from 'shared'
-import { In } from 'typeorm'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
@@ -225,10 +223,9 @@ export const COUNTERPARTY_TYPES = [TransactionTypeId.SEND, TransactionTypeId.REC
  * 0066 and 0080 filled it on the old rows; checked on production: no row with
  * `linked_user_id` lacks it), so the pair alone finds all of them.
  *
- * ⚠️ One rule, spelled twice for now: the contact list is Drizzle, the paged list below is
- * still TypeORM (AGENTS.md step 1, moved and not yet translated). They share the type
- * constant and ContactResolver.test holds them against each other; step 2 -- translating
- * `dbSelectTransactionsByUserId` -- is where the two spellings become one predicate.
+ * ⚠️ One rule, spelled in more than one place: the contact list here, the count below
+ * (`dbCountTransactionsByUserId`) and the narrowed page (`TransactionRepository`, and its native
+ * twin). They share the type constant, and ContactResolver.test holds them against each other.
  */
 export interface BookingCounterparty {
   gradidoId: Uuid
@@ -237,10 +234,10 @@ export interface BookingCounterparty {
 
 /**
  * Whether one grouped contact IS the counterparty asked about -- by the pair, the same rule
- * `dbSelectTransactionsByUserId` selects bookings by, in the grouped domain.
+ * `dbCountTransactionsByUserId` selects bookings by, in the grouped domain.
  *
  * ⛔ The two rules must stay one rule. The contact window states a number ("51 bookings") and the
- * link under that number opens the booking list narrowed by `dbSelectTransactionsByUserId`. A
+ * link under that number opens the booking list narrowed by `dbCountTransactionsByUserId`. A
  * contact matched here by a rule the booking filter does not share would put a count over a list of
  * a different length, and nothing on either screen would say which was wrong.
  *
@@ -260,12 +257,12 @@ const isContactCounterparty = (row: ContactRow, counterparty: BookingCounterpart
  * A member of another community whose `users` row the federation stored at some point has bookings
  * of BOTH shapes: the older ones carry no `linked_user_id` and are grouped by the pair, the newer
  * ones carry it (settlePendingReceiveTransaction writes it) and are grouped by the row.
- * `dbSelectTransactionsByUserId` finds both shapes by the pair, so their booking list has always
+ * `dbCountTransactionsByUserId` finds both shapes by the pair, so their booking list has always
  * been one list -- but the grouping handed back two contacts, each holding a part of the figures.
  *
  * ⛔ Merged for the WHOLE list, not only where it is narrowed. "Everyone this member has exchanged
  * Gradido with, each once" is what this function promises, and the contact window states these
- * figures directly over a link into the list `dbSelectTransactionsByUserId` selects: a merge on one
+ * figures directly over a link into the list `dbCountTransactionsByUserId` selects: a merge on one
  * screen and not the other would have the two disagree about one person, which is worse than either
  * answer alone. The duplication predates the narrowing; the narrowing is what made it state a wrong
  * NUMBER instead of an extra row. (coderabbit, PR #3842.)
@@ -326,7 +323,7 @@ const mergeSamePerson = (rows: ContactRow[]): ContactRow[] => {
     // carries an origin has to decide it properly (the chat bundle carries none); today the
     // case needs a write that no code path makes.
     seen.origin = seen.origin ?? row.origin
-    // Exactly what `dbSelectTransactionsByUserId` counts for this person.
+    // Exactly what `dbCountTransactionsByUserId` counts for this person.
     if (row.firstAt < seen.firstAt) {
       seen.firstAt = row.firstAt
     }
@@ -354,66 +351,6 @@ const mergeSamePerson = (rows: ContactRow[]): ContactRow[] => {
     }
   }
   return contacts
-}
-
-/**
- * One member's bookings, one page at a time, with the row before each one (which feeds
- * `previousBalance`) -- the whole account, or only the bookings shared with `counterparty`.
- *
- * Moved here from `backend/src/graphql/resolver/util/getTransactionList.ts` -- step one of
- * the query migration AGENTS.md describes, and step one only: still TypeORM, same options,
- * same result. Renamed for the `db…` rule because this delivery touched it (the way
- * `dbGetUserById` was); `getLastTransaction` above is untouched and keeps its name.
- */
-export const dbSelectTransactionsByUserIdLegacy = async (
-  userId: number,
-  limit: number,
-  offset: number,
-  order: Order,
-  counterparty?: BookingCounterparty,
-): Promise<[DbTransaction[], number]> => {
-  return DbTransaction.findAndCount({
-    where: counterparty
-      ? {
-          userId,
-          typeId: In(COUNTERPARTY_TYPES),
-          linkedUserGradidoID: counterparty.gradidoId,
-          linkedUserCommunityUuid: counterparty.communityUuid,
-        }
-      : { userId },
-    order: { balanceDate: order, id: order },
-    relations: ['previousTransaction'],
-    skip: offset,
-    take: limit,
-  })
-}
-
-export function dbSelectTransactionsByUserId(
-  userId: number,
-  limit: number,
-  offset: number,
-  order: Order,
-  counterparty?: BookingCounterparty,
-): Promise<TransactionSelect[]> {
-  const drizzleOrder = order === Order.ASC ? asc : desc
-  return drizzleDb()
-    .select()
-    .from(transactionsTable)
-    .where(
-      and(
-        eq(transactionsTable.userId, userId),
-        counterparty
-          ? and(
-              inArray(transactionsTable.typeId, COUNTERPARTY_TYPES),
-              eq(transactionsTable.linkedUserGradidoId, counterparty.gradidoId),
-              eq(transactionsTable.linkedUserCommunityUuid, counterparty.communityUuid),
-            )
-          : undefined,
-      ),
-    )
-    .orderBy(drizzleOrder(transactionsTable.balanceDate), drizzleOrder(transactionsTable.id))
-    .offset(offset)
-    .limit(limit)
 }
 
 export async function dbCountTransactionsByUserId(

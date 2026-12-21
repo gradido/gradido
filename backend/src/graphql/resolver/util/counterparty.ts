@@ -192,7 +192,7 @@ export const fillForeignMemberAvatarDates = async (users: User[]): Promise<void>
  *
  * A pair nobody is stored under is not an error -- it is a counterparty with no row and,
  * almost certainly, no bookings: the list comes back empty under its own heading, and that
- * is the true answer. What it can NOT do is widen the list: `dbSelectTransactionsByUserId`
+ * is the true answer. What it can NOT do is widen the list: `dbCountTransactionsByUserId`
  * keeps the caller's own id in the condition, whatever arrives here.
  */
 export const bookingCounterparty = async (ref: {

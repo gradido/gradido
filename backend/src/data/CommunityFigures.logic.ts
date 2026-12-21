@@ -22,9 +22,9 @@ import {
   dbCountUsersFindable,
   dbCountUsersWithHome,
   EventType,
-  TransactionTypeId,
   usersRepro,
 } from 'database'
+import { TransactionTypeId } from 'shared'
 import { mapMemberCount } from '@/apis/gms/mapMemberCount'
 import { countInTurns, ENTRY_KINDS } from './FigureCounts.logic'
 

@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { describe, expect, it } from '@jest/globals'
-import { TransactionTypeId } from 'database'
+import { TransactionTypeId } from 'shared'
 import {
   BookingLinkColumns,
   GreetingOfLink,

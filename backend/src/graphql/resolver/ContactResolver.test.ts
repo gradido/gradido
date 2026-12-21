@@ -9,13 +9,12 @@ import {
   dbInsertChatMessage,
   dbUpsertForeignMemberAvatarDates,
   foreignReceive,
-  TransactionTypeId,
   transferGradidos,
   User,
   UserContact,
 } from 'database'
 import { GraphQLError } from 'graphql'
-import { ContactOrigin, GradidoUnit, Uuid } from 'shared'
+import { ContactOrigin, GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactory } from '@/seeds/factory/user'
 import {
@@ -160,7 +159,14 @@ beforeAll(async () => {
     day(-1),
     day(-1),
   )
-  await foreignReceive(bibi, anna, day(0))
+  // the row the federation stores for every member of another community a booking is with
+  const annasRow = await User.create({
+    foreign: true,
+    communityUuid: FOREIGN_COMMUNITY,
+    gradidoID: ANNA,
+    alias: 'anna',
+  }).save()
+  await foreignReceive(bibi, { ...anna, linkedUserId: annasRow.id }, day(0))
   await transferGradidos(bibi, bob, new GradidoUnit(100000n), 'one', day(1))
   await transferGradidos(bob, bibi, new GradidoUnit(20000n), 'two', day(2))
   await transferGradidos(bibi, peter, new GradidoUnit(30000n), 'three', day(3))
@@ -328,14 +334,14 @@ describe('ContactResolver', () => {
       }
     })
 
-    it('names a foreign member by nothing when her stored name is a real name (NU-019)', async () => {
+    it('names a foreign member by her alias, never by the real name her booking stored (NU-019)', async () => {
       const res: any = await query({ query: contactList })
       const anna = res.data.contactList.contacts.find(
         (c: any) => String(c.user.gradidoID) === String(ANNA),
       )
       expect(anna.user).toMatchObject({
         communityUuid: FOREIGN_COMMUNITY,
-        alias: null,
+        alias: 'anna',
         firstName: null,
         lastName: null,
       })
@@ -664,8 +670,8 @@ describe('ContactResolver', () => {
     })
 
     // ⛔ The one property the filter must never lose: it narrows, it cannot widen. bibi
-    // booked with peter and with anna, bob with neither -- one contact by users row, one
-    // by the pair on the booking, so both branches of the where are tried.
+    // booked with peter and with anna, bob with neither -- one member here, one of another
+    // community.
     describe('as bob', () => {
       beforeAll(async () => {
         await loginAs('bob@baumeister.de')

@@ -17,7 +17,6 @@ import {
   Transaction as DbTransaction,
   dbInsertEvent,
   dbInsertTransactionPicture,
-  dbSelectTransactionPictureHeads,
   foreignReceive,
   transactionPictureImagesTable,
   transactionPicturesTable,
@@ -50,9 +49,8 @@ import { raeuberHotzenplotz } from '@/seeds/users/raeuber-hotzenplotz'
  *
  * Bibi sends, Peter receives, Bob is the third member who has nothing to do with it.
  *
- * The queries are the real ones, wrapped so that a test can make one fail once and count how
- * often a page asks. TransactionResolver.transactionPicture.test.ts holds the order of the
- * steps without a database.
+ * The queries are the real ones, wrapped so that a test can make one fail once.
+ * TransactionResolver.transactionPicture.test.ts holds the order of the steps without a database.
  */
 jest.mock('database', () => {
   const original = jest.requireActual('database')
@@ -62,7 +60,6 @@ jest.mock('database', () => {
     countOpenPendingTransactions: jest.fn(original.countOpenPendingTransactions),
     dbInsertEvent: jest.fn(original.dbInsertEvent),
     dbInsertTransactionPicture: jest.fn(original.dbInsertTransactionPicture),
-    dbSelectTransactionPictureHeads: jest.fn(original.dbSelectTransactionPictureHeads),
   }
 })
 // The mails are not this file's matter; nothing is sent.
@@ -82,9 +79,6 @@ const openPending = countOpenPendingTransactions as jest.MockedFunction<
 const insertEvent = dbInsertEvent as jest.MockedFunction<typeof dbInsertEvent>
 const filePicture = dbInsertTransactionPicture as jest.MockedFunction<
   typeof dbInsertTransactionPicture
->
-const selectHeads = dbSelectTransactionPictureHeads as jest.MockedFunction<
-  typeof dbSelectTransactionPictureHeads
 >
 
 CONFIG.DLT_ACTIVE = false
@@ -390,26 +384,6 @@ describe('every other booking', () => {
 
     expect(row.greeting).toEqual(expect.objectContaining({ motif: 'bouquet' }))
     expect(row.picture).toBeNull()
-  })
-})
-
-describe('what a page of the booking list asks', () => {
-  it('asks the pictures once for the page, each picture once', async () => {
-    const motifId = (await rowsOf(MOTIF_MEMO)).send?.transactionPictureId
-    const photoId = (await rowsOf(PHOTO_MEMO)).send?.transactionPictureId
-
-    await listOf('bibi@bloxberg.de')
-
-    expect(selectHeads).toHaveBeenCalledTimes(1)
-    expect([...selectHeads.mock.calls[0][0]].sort()).toEqual([motifId, photoId].sort())
-  })
-
-  it('names no picture for a page without one', async () => {
-    await listOf('raeuber@hotzenplotz.de')
-
-    // With nothing to ask for the query sends no statement (transactionPictures.test.ts).
-    expect(selectHeads).toHaveBeenCalledTimes(1)
-    expect(selectHeads).toHaveBeenCalledWith([])
   })
 })
 

@@ -1,11 +1,5 @@
-import {
-  DbFullUser,
-  Transaction as dbTransaction,
-  User as dbUser,
-  fullUserToTypeOrmUser,
-  LiteSession,
-} from 'database'
-import { GradidoUnit, JwtPayloadSubject } from 'shared'
+import { DbFullUser, User as dbUser, fullUserToTypeOrmUser, LiteSession } from 'database'
+import { JwtPayloadSubject } from 'shared'
 
 import { Role } from '@/auth/Role'
 
@@ -141,12 +135,6 @@ export interface Context {
   renewSession?: boolean
   // The device's long-lived sign-in the request came with, where it came with one (LiteSession.ts).
   liteSession?: LiteSession
-  // hack to use less DB calls for Balance Resolver
-  lastTransaction?: dbTransaction | null
-  balanceGDT?: number | null
-  transactionCount?: number
-  linkCount?: number
-  sumHoldAvailableDecayedAmount?: GradidoUnit
   // ⛔ Per HTTP request, not per field -- see RequestBudget. A cap written inside one resolver
   // call counts to one every time, because a document may ask for the same field under any
   // number of aliases. The batched reader next to it caps the LIST it is handed instead

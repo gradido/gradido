@@ -7,6 +7,7 @@ import { dbInsertContributions } from '../../queries/contributions'
 import { dbInsertDltTransactions } from '../../queries/dltTransactions'
 import { dbInsertEvents } from '../../queries/events'
 import { dbInsertTransactionLinks } from '../../queries/transactionLinks'
+import { dbInsertTransactionReactions } from '../../queries/transactionReactions'
 import { dbInsertTransactions } from '../../queries/transactions'
 import { dbInsertFavorites } from '../../queries/userFavorites'
 import { SEED_BATCH_SIZE } from '../factory/batchSize'
@@ -46,6 +47,7 @@ export function newScaledRowSink() {
     contributions: new BatchedRows(dbInsertContributions),
     contributionMessages: new BatchedRows(dbInsertContributionMessages),
     transactions: new BatchedRows(dbInsertTransactions),
+    transactionReactions: new BatchedRows(dbInsertTransactionReactions),
     transactionLinks: new BatchedRows(dbInsertTransactionLinks),
     events: new BatchedRows(dbInsertEvents),
     dltTransactions: new BatchedRows(dbInsertDltTransactions),

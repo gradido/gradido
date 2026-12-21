@@ -1,10 +1,9 @@
 // AI-GENERATED — not an architecture reference
 import { eq, inArray } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { GradidoUnit, Uuid } from 'shared'
+import { GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
-import { TransactionTypeId } from '../enum'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
 import {
   transactionPictureImagesTable,

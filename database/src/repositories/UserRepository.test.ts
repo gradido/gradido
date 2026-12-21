@@ -107,6 +107,13 @@ describe.each([
     expect(linkCount).toBe(1)
   })
 
+  it('answers what the open link holds back, decayed, and its amount', async () => {
+    const { linkHold, linkAmount } = await make().balanceAt(bibi.id, time)
+    expect(linkAmount.toString()).toBe('100')
+    expect(linkHold.isPositive()).toBe(true)
+    expect(linkHold.toString()).toBe((await reference.balanceAt(bibi.id, time)).linkHold.toString())
+  })
+
   it('leaves out a booking after the time asked for', async () => {
     // bibi's only booking: before it there is no balance, whatever links there are
     const booked = (await dbFindLastTransactionBalance(bibi.id))!.balanceDate

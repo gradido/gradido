@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
-import { Transaction as DbTransaction, TransactionTypeId } from 'database'
+import { Transaction as DbTransaction } from 'database'
+import { TransactionTypeId } from 'shared'
 
 /** What the rules below read of a booking: four columns of its row in `transactions`. */
 export type BookingLinkColumns = Pick<

@@ -1,7 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
-import { TransactionTypeId } from 'database'
-import { THANK_YOU_MOTIFS } from 'shared'
+import { THANK_YOU_MOTIFS, TransactionTypeId } from 'shared'
 import * as v from 'valibot'
 import {
   BookingPictureColumns,

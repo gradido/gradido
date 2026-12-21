@@ -1,5 +1,10 @@
 import * as v from 'valibot'
-import { decimalStringSchema, jsonTextSchema, positiveIntegerTextSchema } from './base.schema'
+import {
+  decimalStringSchema,
+  jsonTextSchema,
+  positiveIntegerTextSchema,
+  uuidSchema,
+} from './base.schema'
 import { projectBrandingSchema } from './projectBranding.schema'
 
 // The parameters and answers of the backend's REST routes (shared/src/api): the backend checks
@@ -207,3 +212,25 @@ export type SupportTicketParameter = v.InferOutput<typeof supportTicketParameter
 /** The thread of one of the member's own requests, the oldest message first. */
 export const supportTicketMessagesResultSchema = v.array(threadMessageResultSchema)
 export type SupportTicketMessagesResult = v.InferOutput<typeof supportTicketMessagesResultSchema>
+
+/** The longest page of the booking list. */
+export const TRANSACTION_LIST_PAGE_SIZE_MAX = 100
+
+/**
+ * A page of the member's booking list, the newest first. With `counterpartyGradidoId` only the
+ * bookings shared with that member, `counterpartyCommunityUuid` where they are of another community.
+ */
+export const transactionListParameterSchema = v.pipe(
+  v.object({
+    currentPage: positiveIntegerTextSchema,
+    pageSize: v.pipe(positiveIntegerTextSchema, v.maxValue(TRANSACTION_LIST_PAGE_SIZE_MAX)),
+    counterpartyGradidoId: v.optional(uuidSchema),
+    counterpartyCommunityUuid: v.optional(uuidSchema),
+  }),
+  v.check(
+    ({ counterpartyGradidoId, counterpartyCommunityUuid }) =>
+      counterpartyGradidoId !== undefined || counterpartyCommunityUuid === undefined,
+    'counterpartyCommunityUuid without counterpartyGradidoId',
+  ),
+)
+export type TransactionListParameter = v.InferOutput<typeof transactionListParameterSchema>

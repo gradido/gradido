@@ -5,7 +5,6 @@ import {
   AppDatabase,
   creationFactory,
   Transaction as DbTransaction,
-  dbSelectThankYouGreetingsByLinkIds,
   foreignReceive,
   User,
 } from 'database'
@@ -30,18 +29,8 @@ import { raeuberHotzenplotz } from '@/seeds/users/raeuber-hotzenplotz'
  * in the booking list (`Transaction.greeting`), for the two people it is between -- that is
  * what their conversation shows with it.
  *
- * Bibi writes the greetings, Peter and Bob accept them through the real mutations. The query of
- * the greetings' table is the real one, wrapped so that a test can see how often a page asks
- * and for which links.
+ * Bibi writes the greetings, Peter and Bob accept them through the real mutations.
  */
-jest.mock('database', () => {
-  const original = jest.requireActual('database')
-  return {
-    __esModule: true,
-    ...original,
-    dbSelectThankYouGreetingsByLinkIds: jest.fn(original.dbSelectThankYouGreetingsByLinkIds),
-  }
-})
 // The two mails of a redeemed link are not this file's matter; nothing is sent.
 jest.mock('core', () => {
   const original = jest.requireActual('core')
@@ -52,10 +41,6 @@ jest.mock('core', () => {
     sendTransactionReceivedEmail: jest.fn(async () => null),
   }
 })
-
-const selectGreetings = dbSelectThankYouGreetingsByLinkIds as jest.MockedFunction<
-  typeof dbSelectThankYouGreetingsByLinkIds
->
 
 CONFIG.DLT_ACTIVE = false
 
@@ -69,12 +54,14 @@ let bob: User
 const LINE = 'Einfach so — weil es Dich gibt.'
 const WORDS = 'Lieber Peter, mit Deinem Werkzeug hat alles angefangen.\nDeine Bibi'
 const GREETING = { motif: 'morning-light', line: LINE, recipientName: 'Peter vom Hof' }
+// what the list shows of it: the conversation is with the recipient, so not their name
+const GREETING_SHOWN = { motif: 'morning-light', line: LINE, hasPicture: false }
 const GREETING_MEMO = `${LINE}\n${WORDS}`
 const PLAIN_MEMO = 'Danke fürs Reparieren der Gartenbank'
 const TRANSFER_MEMO = 'Einfach überwiesen, ohne Link'
 const BOBS_MEMO = 'Danke fürs Zuhören, lieber Bob'
 const RAEUBERS_MEMO = 'Für die Kaffeemühle, Hotzenplotz'
-const BOBS_GREETING = { motif: 'bouquet', line: null, recipientName: null }
+const BOBS_GREETING = { motif: 'bouquet', line: null, hasPicture: false }
 const PETERS_MEMO = 'Ein Gruß von Peter, den niemand annimmt'
 
 type Booking = {
@@ -83,7 +70,7 @@ type Booking = {
   memo: string
   linkId: number | null
   linkedUser: { gradidoID: Uuid } | null
-  greeting: { motif: string | null; line: string | null; recipientName: string | null } | null
+  greeting: { motif: string | null; line: string | null; hasPicture: boolean } | null
 }
 
 let greetingLink: { id: number; code: string }
@@ -121,10 +108,9 @@ const sent = async (recipientIdentifier: string, amount: string, memo: string) =
   expect(result.errors).toBeUndefined()
 }
 
-/** The booking list of a member, as their wallet asks for it; only this call is counted. */
+/** The booking list of a member, as their wallet asks for it. */
 const listOf = async (email: string, variables: Record<string, unknown> = {}) => {
   await loginAs(email)
-  jest.clearAllMocks()
   const result = await query({ query: transactionsQuery, variables })
   expect(result.errors).toBeUndefined()
   return result.data.transactionList.transactions as Booking[]
@@ -182,7 +168,7 @@ describe('the booking of an accepted thank-you greeting', () => {
   it('carries the greeting on the sender’s list', async () => {
     const row = rowOf(await listOf('bibi@bloxberg.de'), 'SEND', GREETING_MEMO)
 
-    expect(row.greeting).toEqual(GREETING)
+    expect(row.greeting).toEqual(GREETING_SHOWN)
     expect(row.linkId).toBe(greetingLink.id)
     expect(row.linkedUser?.gradidoID).toEqual(peter.gradidoID)
   })
@@ -190,7 +176,7 @@ describe('the booking of an accepted thank-you greeting', () => {
   it('carries the same greeting on the recipient’s list', async () => {
     const row = rowOf(await listOf('peter@lustig.de'), 'RECEIVE', GREETING_MEMO)
 
-    expect(row.greeting).toEqual(GREETING)
+    expect(row.greeting).toEqual(GREETING_SHOWN)
     expect(row.linkId).toBe(greetingLink.id)
     expect(row.linkedUser?.gradidoID).toEqual(bibi.gradidoID)
   })
@@ -251,7 +237,7 @@ describe('a booking without a greeting', () => {
       expect(row.linkId).toBe(greetingLink.id)
       // ... and the creation shows none of it, while the booking of the link still does.
       expect(row.greeting).toBeNull()
-      expect(rowOf(bookings, 'SEND', GREETING_MEMO).greeting).toEqual(GREETING)
+      expect(rowOf(bookings, 'SEND', GREETING_MEMO).greeting).toEqual(GREETING_SHOWN)
     } finally {
       await DbTransaction.update({ id: creation.id }, { transactionLinkId: null })
     }
@@ -269,7 +255,7 @@ describe('a booking without a greeting', () => {
   it.each([
     ['another community', () => Uuid.v4()],
     ['a server that calls itself this community', () => bob.communityUuid],
-  ])('received from %s has none, and its number is not even asked for', async (_, sayingItIs) => {
+  ])('received from %s has none', async (_, sayingItIs) => {
     const fromAfar = await foreignReceive(
       bob,
       { communityUuid: sayingItIs(), gradidoID: Uuid.v4(), name: 'fremde-freundin' },
@@ -284,20 +270,16 @@ describe('a booking without a greeting', () => {
       expect(row.typeId).toBe('RECEIVE')
       expect(row.linkId).toBe(greetingLink.id)
       expect(row.greeting).toBeNull()
-      // Bob's own greeting from Bibi is untouched by it, and the only link the page names.
+      // Bob's own greeting from Bibi is untouched by it.
       expect(rowOf(bookings, 'RECEIVE', BOBS_MEMO).greeting).toEqual(BOBS_GREETING)
-      expect(selectGreetings).toHaveBeenCalledTimes(1)
-      expect(selectGreetings).toHaveBeenCalledWith([bobsLink.id])
 
-      // ⚠️ Above, the row has none because its number was never asked for. Here it carries a
-      // number the page DOES ask for -- the link of Bob's own greeting -- and still has none:
-      // whether a row gets a greeting is decided for the row, not by what the page holds.
+      // ⚠️ Here it carries the number of a link with a greeting on this page -- Bob's own --
+      // and still has none: whether a row gets a greeting is decided for the row.
       await DbTransaction.update({ id: fromAfar.id }, { transactionLinkId: bobsLink.id })
       const again = await listOf('bob@baumeister.de')
 
       expect(again.find((booking) => booking.id === fromAfar.id)!.greeting).toBeNull()
       expect(rowOf(again, 'RECEIVE', BOBS_MEMO).greeting).toEqual(BOBS_GREETING)
-      expect(selectGreetings).toHaveBeenCalledWith([bobsLink.id])
     } finally {
       await DbTransaction.update({ id: fromAfar.id }, { transactionLinkId: null })
     }
@@ -306,9 +288,9 @@ describe('a booking without a greeting', () => {
   /**
    * ⛔ Across the border the sender and the link's code come from another server's request
    * (federation, the disbursement of a link); the booking list holds the two against each
-   * other itself. Bibi's plain transfer is given the number of PETER's link here. The page
-   * asks for it and the table answers -- and his greeting is still not hers to read: a
-   * greeting is shown only where the link is the sender's own.
+   * other itself. Bibi's plain transfer is given the number of PETER's link here, a link with a
+   * greeting -- and his greeting is still not hers to read: a greeting is shown only where the
+   * link is the sender's own.
    */
   it('sent with the number of somebody else’s link has none', async () => {
     const transfer = rowOf(await listOf('bibi@bloxberg.de'), 'SEND', TRANSFER_MEMO)
@@ -319,14 +301,8 @@ describe('a booking without a greeting', () => {
 
       expect(row.linkId).toBe(petersLink.id)
       expect(row.greeting).toBeNull()
-      // Not for want of a greeting: the link was asked for, and has one, of Peter's making.
-      const answered = await selectGreetings.mock.results[0].value
-      expect(answered.get(petersLink.id)).toMatchObject({
-        linkUserId: peter.id,
-        greeting: { motif: 'giving-hands' },
-      })
       // Her own greeting, two rows on, is hers.
-      expect(rowOf(bookings, 'SEND', GREETING_MEMO).greeting).toEqual(GREETING)
+      expect(rowOf(bookings, 'SEND', GREETING_MEMO).greeting).toEqual(GREETING_SHOWN)
     } finally {
       await DbTransaction.update({ id: transfer.id }, { transactionLinkId: null })
     }
@@ -337,43 +313,17 @@ describe('the list narrowed to one member', () => {
   it('carries the greeting of the bookings shared with that member, and no other', async () => {
     const bookings = await listOf('bibi@bloxberg.de', { counterparty: pairOf(peter) })
 
-    expect(rowOf(bookings, 'SEND', GREETING_MEMO).greeting).toEqual(GREETING)
+    expect(rowOf(bookings, 'SEND', GREETING_MEMO).greeting).toEqual(GREETING_SHOWN)
     expect(rowOf(bookings, 'SEND', PLAIN_MEMO).greeting).toBeNull()
     expect(rowOf(bookings, 'SEND', TRANSFER_MEMO).greeting).toBeNull()
     // Nothing of Bob on this page: neither his booking nor the link it came from.
     expect(bookings.filter((booking) => booking.memo === BOBS_MEMO)).toEqual([])
-    expect(selectGreetings).toHaveBeenCalledTimes(1)
-    expect([...selectGreetings.mock.calls[0][0]].sort((a, b) => a - b)).toEqual(
-      [greetingLink.id, plainLink.id].sort((a, b) => a - b),
-    )
   })
 
   it('is the recipient’s side of the same', async () => {
     const bookings = await listOf('peter@lustig.de', { counterparty: pairOf(bibi) })
 
-    expect(rowOf(bookings, 'RECEIVE', GREETING_MEMO).greeting).toEqual(GREETING)
+    expect(rowOf(bookings, 'RECEIVE', GREETING_MEMO).greeting).toEqual(GREETING_SHOWN)
     expect(rowOf(bookings, 'RECEIVE', PLAIN_MEMO).greeting).toBeNull()
-  })
-})
-
-describe('how often a page asks the greetings’ table', () => {
-  it('once for the whole page, naming every link of the page once', async () => {
-    const bookings = await listOf('bibi@bloxberg.de')
-
-    expect(bookings.filter((booking) => booking.linkId !== null)).toHaveLength(3)
-    expect(selectGreetings).toHaveBeenCalledTimes(1)
-    expect([...selectGreetings.mock.calls[0][0]].sort((a, b) => a - b)).toEqual(
-      [greetingLink.id, plainLink.id, bobsLink.id].sort((a, b) => a - b),
-    )
-  })
-
-  // The call is made with no link at all, and that asks the database nothing
-  // (dbSelectThankYouGreetingsByLinkIds).
-  it('names no link for a page without a booking made from a link', async () => {
-    const bookings = await listOf('raeuber@hotzenplotz.de')
-
-    expect(rowOf(bookings, 'RECEIVE', RAEUBERS_MEMO).greeting).toBeNull()
-    expect(selectGreetings).toHaveBeenCalledTimes(1)
-    expect(selectGreetings).toHaveBeenCalledWith([])
   })
 })

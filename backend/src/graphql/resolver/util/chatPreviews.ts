@@ -7,8 +7,8 @@ import {
   dbSelectBookingLinesOfUser,
   dbSelectChatMessageImageInfos,
   dbSelectChatMessagesByIds,
-  TransactionTypeId,
 } from 'database'
+import { TransactionTypeId } from 'shared'
 import { chatQuoteExcerpt, isSameChatMember } from '@/data/ChatConversation.logic'
 import { chatPreviewWords, laterChatPreview } from '@/data/ChatPreview.logic'
 import { chatMemberKey, chatMemberUsers } from './chatMemberUsers'

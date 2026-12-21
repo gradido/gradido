@@ -8,6 +8,14 @@ import { dbSelectLastBalanceAndOpenLinkHolds } from '../queries'
 import { dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
 import { usersTable } from '../schemas/drizzle.schema'
 
+export type Balance = {
+  balance: GradidoUnit
+  linkCount: number
+  linkHold: GradidoUnit
+  linkAmount: GradidoUnit
+  lastTransaction: boolean
+}
+
 export type MemberRole = {
   id: number
   role: string | null
@@ -25,26 +33,30 @@ export class UserRepository {
   /**
    * The member's balance at `time`, as the wallet shows it: their last booking up to `time` decayed
    * to `time`, less what the links open at `time` hold back, to the cent, and how many links that
-   * are. 0 without a booking by then. A booking or link change after `time` does not count, so the
+   * are, what they hold back (`linkHold`, decayed to `time`, not rounded) and their amounts
+   * (`linkAmount`). 0 without a booking by then. A booking or link change after `time` does not count, so the
    * answer for a given `time` stays the same. Booking and links come from one statement, so they
    * see the same committed state; `tx` only puts it into the caller's transaction.
    */
-  async balanceAt(
-    userId: number,
-    time: Date,
-    tx?: DrizzleTransaction,
-  ): Promise<{ balance: GradidoUnit; linkCount: number; lastTransaction: boolean }> {
+  async balanceAt(userId: number, time: Date, tx?: DrizzleTransaction): Promise<Balance> {
     const rows = await dbSelectLastBalanceAndOpenLinkHolds(userId, time, tx)
     const lastTransactionEntry = rows.find((row) => Number(row.kind) === 0)
     if (!lastTransactionEntry) {
-      return { balance: new GradidoUnit(0n), linkCount: 0, lastTransaction: false }
+      return {
+        balance: new GradidoUnit(0n),
+        linkCount: 0,
+        linkHold: new GradidoUnit(0n),
+        linkAmount: new GradidoUnit(0n),
+        lastTransaction: false,
+      }
     }
     const lastTransactionBalance = lastTransactionEntry.value
     // never null on a booking: the type is that of the links' holds in the same statement
     if (!lastTransactionBalance) {
       throw new Error(`transaction ${lastTransactionEntry.id} has no balance`)
     }
-    let balance = lastTransactionBalance.calculateDecay(lastTransactionEntry.date, time).balance
+    let linkHold = new GradidoUnit(0n)
+    let linkAmount = new GradidoUnit(0n)
     for (const link of rows) {
       if (Number(link.kind) === 0) {
         continue
@@ -53,11 +65,17 @@ export class UserRepository {
         throw new Error(`NULL amount and/or holdAvailableAmount on transaction_links: ${link.id}`)
       }
       // link.value = holdAvailableAmount
-      balance = balance.subtract(link.value.decayed(link.date, time))
+      linkHold = linkHold.add(link.value.decayed(link.date, time))
+      linkAmount = linkAmount.add(link.amount)
     }
     return {
-      balance: balance.toDecimalPlaces(2),
+      balance: lastTransactionBalance
+        .calculateDecay(lastTransactionEntry.date, time)
+        .balance.subtract(linkHold)
+        .toDecimalPlaces(2),
       linkCount: rows.length - 1,
+      linkHold,
+      linkAmount,
       lastTransaction: true,
     }
   }
@@ -106,20 +124,20 @@ export class NativeUserRepository extends UserRepository {
     super()
   }
 
-  override async balanceAt(
-    userId: number,
-    time: Date,
-    tx?: DrizzleTransaction,
-  ): Promise<{ balance: GradidoUnit; linkCount: number; lastTransaction: boolean }> {
+  override async balanceAt(userId: number, time: Date, tx?: DrizzleTransaction): Promise<Balance> {
     // a transaction of drizzle's runs on a connection the native side cannot join
     if (tx) {
       return super.balanceAt(userId, time, tx)
     }
-    const { balance, linkCount, lastTransaction } = await this.native.balanceAt(
-      userId,
-      time.getTime(),
-    )
-    return { balance: new GradidoUnit(balance), linkCount, lastTransaction }
+    const { balance, linkCount, linkHold, linkAmount, lastTransaction } =
+      await this.native.balanceAt(userId, time.getTime())
+    return {
+      balance: new GradidoUnit(balance),
+      linkCount,
+      linkHold: new GradidoUnit(linkHold),
+      linkAmount: new GradidoUnit(linkAmount),
+      lastTransaction,
+    }
   }
 
   override userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {

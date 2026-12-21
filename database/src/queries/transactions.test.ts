@@ -1,10 +1,10 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq } from 'drizzle-orm'
-import { ContactOrigin, GradidoUnit, Order, Uuid } from 'shared'
+import { ContactOrigin, GradidoUnit, Order, TransactionTypeId, Uuid } from 'shared'
 import { clearDatabase } from '../../migration/clear'
 import { User as DbUser, UserContact as DbUserContact } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
-import { TransactionTypeId } from '../enum'
+import { TransactionRepository } from '../repositories/TransactionRepository'
 import { transactionsTable } from '../schemas'
 import { createCommunity } from '../seeds/community'
 import { creationFactory, nMonthsBefore } from '../seeds/factory/creation'
@@ -25,6 +25,7 @@ import {
   dbCountAndSumTransactionsOfTypeByWeek,
   dbCountFirstSenders,
   dbCountFirstSendersByWeek,
+  dbCountTransactionsByUserId,
   dbCountTransactionsWithPicture,
   dbCountTransactionsWithPictureByWeek,
   dbInsertTransactions,
@@ -32,7 +33,6 @@ import {
   dbSelectContactsByUserId,
   dbSelectLastTransaction,
   dbSelectReceivedTransferOfUser,
-  dbSelectTransactionsByUserId,
   dbUpdateLinkedTransactionId,
 } from './transactions'
 
@@ -342,7 +342,7 @@ describe('dbSelectContactsByUserId', () => {
  *
  * A member of another community whose `users` row the federation stored partway through has
  * bookings of both shapes, and the two groupings each hold a PART of the figures. The booking list
- * has always united them (`dbSelectTransactionsByUserId`), so an unmerged contact list stated a
+ * has always united them (`dbCountTransactionsByUserId`), so an unmerged contact list stated a
  * count that its own link could not show. (coderabbit, PR #3842.)
  */
 describe('dbSelectContactsByUserId with a person both groupings found', () => {
@@ -395,13 +395,7 @@ describe('dbSelectContactsByUserId with a person both groupings found', () => {
       limit: 25,
       offset: 0,
     })
-    const [, bookings] = await dbSelectTransactionsByUserId(
-      peter.id,
-      25,
-      0,
-      Order.DESC,
-      counterparty,
-    )
+    const bookings = await dbCountTransactionsByUserId(peter.id, counterparty)
 
     expect(contacts.count).toBe(1)
     expect(contacts.contacts[0].bookings).toBe(bookings)
@@ -445,7 +439,7 @@ describe('dbSelectContactsByUserId narrowed to one counterparty', () => {
     expect(page).toEqual({ contacts: [], count: 0 })
   })
 
-  // ⛔ The same property `dbSelectTransactionsByUserId` keeps, in the grouped domain: the answer is
+  // ⛔ The same property the narrowed booking list keeps, in the grouped domain: the answer is
   // built from the CALLER's own bookings and nobody else's. bibi booked with peter, bob did not.
   it("does not answer about another member's contact", async () => {
     const peterRef = withMember(peter.communityUuid, peter.gradidoID)
@@ -454,7 +448,7 @@ describe('dbSelectContactsByUserId narrowed to one counterparty', () => {
   })
 
   // ⛔⛔ The one guard that holds the two rules together. The contact window states this count and
-  // the link under it opens the booking list narrowed by `dbSelectTransactionsByUserId`; if
+  // the link under it opens the booking list narrowed by `dbCountTransactionsByUserId`'s rule; if
   // `isContactCounterparty` and that where clause ever part company, the window puts a number over
   // a list of a different length and neither screen says which is wrong. Every kind of contact in
   // the seed is tried, local and foreign, named and unnamed.
@@ -469,25 +463,34 @@ describe('dbSelectContactsByUserId narrowed to one counterparty', () => {
     for (const [communityUuid, gradidoId] of everyone) {
       const counterparty = withMember(communityUuid, gradidoId)
       const contacts = await contactFor(bibi, counterparty)
-      const [, bookings] = await dbSelectTransactionsByUserId(
-        bibi.id,
-        25,
-        0,
-        Order.DESC,
-        counterparty,
-      )
+      const bookings = await dbCountTransactionsByUserId(bibi.id, counterparty)
       expect(contacts.count).toBe(1)
       expect(contacts.contacts[0].bookings).toBe(bookings)
     }
   })
 })
 
-describe('dbSelectTransactionsByUserId narrowed to one counterparty', () => {
-  const page = (userId: number, counterparty: Awaited<ReturnType<typeof withMember>>) =>
-    dbSelectTransactionsByUserId(userId, 25, 0, Order.DESC, counterparty)
+describe('the booking list narrowed to one counterparty', () => {
+  const transactions = new TransactionRepository()
+  /** A page of the narrowed list and its count, as the booking list reads them. */
+  const narrowed = (
+    userId: number,
+    counterparty: ReturnType<typeof withMember>,
+    limit = 25,
+    offset = 0,
+  ) =>
+    Promise.all([
+      transactions.transactionsForViewDescFiltered(userId, limit, offset, counterparty),
+      dbCountTransactionsByUserId(userId, counterparty),
+    ])
+  const page = (userId: number, counterparty: ReturnType<typeof withMember>) =>
+    narrowed(userId, counterparty)
 
   it('leaves the whole list alone when nobody is named', async () => {
-    const [rows, count] = await dbSelectTransactionsByUserId(bibi.id, 25, 0, Order.DESC)
+    const [rows, count] = await Promise.all([
+      transactions.transactionsForViewDesc(bibi.id, 25, 0),
+      dbCountTransactionsByUserId(bibi.id),
+    ])
     // The creation, five local bookings, four foreign ones.
     expect(count).toBe(10)
     expect(rows).toHaveLength(10)
@@ -500,7 +503,7 @@ describe('dbSelectTransactionsByUserId narrowed to one counterparty', () => {
     // moderator, and the window does not count it either.
     expect(count).toBe(3)
     expect(rows.map((row) => row.memo)).toEqual(['four', 'three', 'one'])
-    expect(rows.every((row) => row.linkedUserId === peter.id)).toBe(true)
+    expect(rows.every((row) => row.linkedUser?.gradidoID.equals(peter.gradidoID))).toBe(true)
     expect(
       rows.every((row) => [TransactionTypeId.SEND, TransactionTypeId.RECEIVE].includes(row.typeId)),
     ).toBe(true)
@@ -510,20 +513,21 @@ describe('dbSelectTransactionsByUserId narrowed to one counterparty', () => {
     const sarah = withMember(FOREIGN_COMMUNITY, SARAH)
     const [rows, count] = await page(bibi.id, sarah)
     expect(count).toBe(2)
+    expect(rows).toHaveLength(2)
     // Newest first, so the row on top is the one the window calls "last".
-    expect(rows.map((row) => row.linkedUserName)).toEqual(['SarahP', 'Sarah'])
+    expect(rows[0].balanceDate.getTime()).toBeGreaterThan(rows[1].balanceDate.getTime())
   })
 
   it('pages the narrowed list, and the count stays the narrowed one', async () => {
     const peterRef = withMember(peter.communityUuid, peter.gradidoID)
-    const [first, count] = await dbSelectTransactionsByUserId(bibi.id, 2, 0, Order.DESC, peterRef)
-    const [second] = await dbSelectTransactionsByUserId(bibi.id, 2, 2, Order.DESC, peterRef)
+    const [first, count] = await narrowed(bibi.id, peterRef, 2, 0)
+    const [second] = await narrowed(bibi.id, peterRef, 2, 2)
     expect(count).toBe(3)
     expect(first.map((row) => row.memo)).toEqual(['four', 'three'])
     expect(second.map((row) => row.memo)).toEqual(['one'])
   })
 
-  // ⛔ The property the narrowed `dbSelectTransactionsByUserId` must keep: the caller's own id
+  // ⛔ The property the narrowed list must keep: the caller's own id
   // stays in the condition. bibi booked with peter and with Sarah; bob did with neither. A
   // condition without `userId` would show bob bibi's bookings -- tried for a local and a
   // foreign counterparty.
@@ -551,8 +555,8 @@ describe('dbSelectTransactionsByUserId narrowed to one counterparty', () => {
  */
 describe('dbSelectReceivedTransferOfUser', () => {
   /** The bookings of a member with this memo, newest first, as their own list has them. */
-  const bookingsOf = async (user: DbUser) =>
-    (await dbSelectTransactionsByUserId(user.id, 50, 0, Order.DESC))[0]
+  const bookingsOf = (user: DbUser) =>
+    drizzleDb().select().from(transactionsTable).where(eq(transactionsTable.userId, user.id))
   const rowOf = async (user: DbUser, typeId: TransactionTypeId, memo: string) => {
     const found = (await bookingsOf(user)).find(
       (booking) => booking.typeId === typeId && booking.memo === memo,
@@ -631,7 +635,7 @@ describe('dbSelectReceivedTransferOfUser', () => {
   // sender is no member here: what follows from that is not this query's to decide.
   it('finds a transfer from another community, whose sender is no member here', async () => {
     const received = (await bookingsOf(bibi)).find((booking) =>
-      SARAH.equals(booking.linkedUserGradidoID),
+      SARAH.equals(booking.linkedUserGradidoId),
     )
 
     expect(await dbSelectReceivedTransferOfUser(received?.id as number, bibi.id)).toEqual({
@@ -652,7 +656,7 @@ describe('dbSelectReceivedTransferOfUser', () => {
   // peter) -- an id is no proof of a member of this community.
   it('takes a sender the federation stored a row for as no member here, with or without the id on the booking', async () => {
     const fromLotte = (await bookingsOf(peter)).filter((booking) =>
-      LOTTE.equals(booking.linkedUserGradidoID),
+      LOTTE.equals(booking.linkedUserGradidoId),
     )
     expect(fromLotte.map((booking) => booking.linkedUserId).sort()).toEqual(
       [null, lotteRowId].sort(),
@@ -816,7 +820,7 @@ describe('dbSelectContactsByUserId with the referral trace', () => {
     expect(page.contacts[0]).toMatchObject({ bookings: 0, origin: ContactOrigin.ARRIVAL })
     // ⛔ And the booking list behind it is empty, which is the two rules agreeing. The
     // window must therefore not draw a link to it -- see ContactWindow.vue.
-    const [, bookings] = await dbSelectTransactionsByUserId(bibi.id, 25, 0, Order.DESC, carlaRef)
+    const bookings = await dbCountTransactionsByUserId(bibi.id, carlaRef)
     expect(bookings).toBe(0)
   })
 
@@ -1324,7 +1328,10 @@ describe('the newest booking with a contact (E-083)', () => {
 
   it('hands out no creation: it was booked with nobody', async () => {
     // The row is there, garrick's, a creation -- and still no line.
-    const [bookings] = await dbSelectTransactionsByUserId(garrick.id, 50, 0, Order.DESC)
+    const bookings = await drizzleDb()
+      .select()
+      .from(transactionsTable)
+      .where(eq(transactionsTable.userId, garrick.id))
     expect(bookings.find((booking) => booking.id === creationId)?.typeId).toBe(
       TransactionTypeId.CREATION,
     )

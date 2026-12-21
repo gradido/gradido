@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { GradidoUnit } from '../data/GradidoUnit'
+import { Uuid } from '../data/Uuid'
 import { AuthError, AuthErrorType } from '../errorTypes'
 import { apiRoutes } from '.'
 
@@ -50,6 +51,10 @@ const routes = (
       callArguments.push(called)
       return []
     },
+    listTransactions: async (...called) => {
+      callArguments.push(called)
+      return { balance: '0.0000', count: 0, linkCount: 0, openLinkCount: 0, transactions: [] }
+    },
   })
   const ask = (authorization?: string) =>
     app.handle(
@@ -79,6 +84,7 @@ describe('rights', () => {
       ['COMMUNITY_STATISTICS'],
       ['USE_SUPPORT_TICKETS'],
       ['USE_SUPPORT_TICKETS'],
+      ['TRANSACTION_LIST'],
     ])
   })
 
@@ -113,6 +119,8 @@ describe('rights', () => {
 })
 
 describe('the routes the wallet only reads', () => {
+  const counterparty = Uuid.v4()
+
   it('hand the member and the parameters, read from the query text, to the call', async () => {
     const { callArguments, get } = routes({ member: 42 })
     expect((await get('/contributions/own?currentPage=2&pageSize=25&withGroups=true')).status).toBe(
@@ -120,10 +128,18 @@ describe('the routes the wallet only reads', () => {
     )
     expect((await get('/open-creations?timezoneOffset=-60')).status).toBe(200)
     expect((await get('/support-tickets/7/messages')).status).toBe(200)
+    expect(
+      (
+        await get(
+          `/transactions?currentPage=1&pageSize=25&counterpartyGradidoId=${counterparty.toString()}`,
+        )
+      ).status,
+    ).toBe(200)
     expect(callArguments).toEqual([
       [42, { currentPage: 2, pageSize: 25, withGroups: true }],
       [42, { timezoneOffset: -60 }],
       [42, { id: 7 }],
+      [42, { currentPage: 1, pageSize: 25, counterpartyGradidoId: counterparty }],
     ])
   })
 
@@ -137,6 +153,14 @@ describe('the routes the wallet only reads', () => {
     expect((await get('/contributions/own?currentPage=0&pageSize=25')).status).toBe(422)
     expect((await get('/open-creations?timezoneOffset=9999')).status).toBe(422)
     expect((await get('/support-tickets?currentPage=1&pageSize=26')).status).toBe(422)
+    expect((await get('/transactions?currentPage=1&pageSize=101')).status).toBe(422)
+    expect(
+      (
+        await get(
+          `/transactions?currentPage=1&pageSize=25&counterpartyCommunityUuid=${counterparty}`,
+        )
+      ).status,
+    ).toBe(422)
     expect(callArguments).toEqual([])
   })
 

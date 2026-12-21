@@ -1,8 +1,14 @@
 // AI-GENERATED — not an architecture reference
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import * as database from 'database'
-import { PendingTransactionSelect, TransactionTypeId } from 'database'
-import { GradidoUnit, PendingTransactionState, UserPublicInfo, Uuid } from 'shared'
+import { PendingTransactionSelect } from 'database'
+import {
+  GradidoUnit,
+  PendingTransactionState,
+  TransactionTypeId,
+  UserPublicInfo,
+  Uuid,
+} from 'shared'
 import { getLogger } from '../../../../config-schema/test/testSetup.bun'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../config/const'
 import { UserBalance } from '../../logic'

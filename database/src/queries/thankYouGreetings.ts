@@ -109,8 +109,7 @@ export type ThankYouGreetingOfLink = {
  * No condition on `deletedAt`: the list names links that were redeemed, and
  * deleteTransactionLink refuses a redeemed link.
  *
- * A plain Map rather than a Result, as dbSelectThankYouCardLabels beside the same list: an id
- * without a row is no failure, it is a booking without a greeting. An empty list asks the
+ * A plain Map rather than a Result: an id without a row is no failure, it is a booking without a greeting. An empty list asks the
  * database nothing.
  */
 export async function dbSelectThankYouGreetingsByLinkIds(

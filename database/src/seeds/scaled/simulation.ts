@@ -1,11 +1,12 @@
 // AI-GENERATED — not an architecture reference
-import { CODE_VALID_DAYS_DURATION, Duration, GradidoUnit } from 'shared'
 import {
-  ContributionStatus,
-  ContributionType,
-  DltTransactionType,
+  CHAT_REACTION_EMOJI_ROWS,
+  CODE_VALID_DAYS_DURATION,
+  Duration,
+  GradidoUnit,
   TransactionTypeId,
-} from '../../enum'
+} from 'shared'
+import { ContributionStatus, ContributionType, DltTransactionType } from '../../enum'
 import { EventType } from '../../enum/EventType'
 import {
   ContributionMessageInsert,
@@ -38,6 +39,7 @@ import {
   MESSAGES_PER_CONTRIBUTION,
   MONTHLY_CREATION_LIMIT,
   OPEN_CONTRIBUTION_DAYS,
+  REACTION_SHARE,
   SEND_AMOUNTS,
   SENDS_PER_YEAR,
 } from './profile'
@@ -47,6 +49,7 @@ import { ScaledRowSink } from './sink'
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
 const LINK_VALID = Duration.days(CODE_VALID_DAYS_DURATION)
+const REACTION_EMOJIS = CHAT_REACTION_EMOJI_ROWS.flat()
 
 /** GDD created per member and month of the contribution date, key member id * MONTH_KEYS + month. */
 type CreationSums = Map<number, number>
@@ -529,6 +532,7 @@ async function transfer(
   received.transactionLinkId = transactionLinkId
   await context.sink.transactions.add(sent)
   await context.sink.transactions.add(received)
+  await react(context, received.id, at)
   await event(context, EventType.TRANSACTION_SEND, at, sender, sender, {
     involvedUserId: recipient.id,
     involvedTransactionId: sent.id,
@@ -546,6 +550,20 @@ async function transfer(
     { transactionId: sent.id, transactionLinkId },
   )
   return sent
+}
+
+/** The recipient's reaction to a transfer, within a week after it, hung on their RECEIVE row. */
+async function react(context: SimulationContext, receivedId: number, at: Date): Promise<void> {
+  const { random, now } = context
+  if (!random.chance(REACTION_SHARE)) {
+    return
+  }
+  const weekLater = new Date(at.getTime() + 7 * DAY)
+  await context.sink.transactionReactions.add({
+    transactionId: receivedId,
+    emoji: random.pick(REACTION_EMOJIS),
+    createdAt: random.dateBetween(at, weekLater < now ? weekLater : now),
+  })
 }
 
 /**

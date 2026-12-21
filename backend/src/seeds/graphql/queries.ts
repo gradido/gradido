@@ -123,12 +123,11 @@ export const transactionsQuery = gql`
         balanceDate
         memo
         linkedUser {
-          firstName
-          lastName
           communityUuid
           communityName
           gradidoID
           alias
+          avatarColorIndex
           avatarUpdatedAt
         }
         decay {
@@ -143,7 +142,7 @@ export const transactionsQuery = gql`
         greeting {
           motif
           line
-          recipientName
+          hasPicture
         }
         picture {
           motif

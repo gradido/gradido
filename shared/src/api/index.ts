@@ -40,10 +40,13 @@ import {
   supportTicketsPageSchema,
   supportTicketsResultSchema,
   TimezoneParameter,
+  TransactionListParameter,
   timezoneParameterSchema,
+  transactionListParameterSchema,
   VersionResult,
   versionSchema,
 } from '../schema/api.schema'
+import { TransactionListResult, transactionListResultSchema } from '../schema/toWire.schema'
 
 /** Who the session token names, and with `renew` its successor; null where the check fails: a 401. */
 type Check<Member> = (
@@ -89,6 +92,14 @@ type ApiCalls<Member> = {
     member: Member,
     params: SupportTicketParameter,
   ) => Promise<SupportTicketMessagesResult>
+  /**
+   * A page of the member's booking list, with their balance and link counts, as the schema takes
+   * it: the route's response check turns it into the wire form.
+   */
+  listTransactions: (
+    member: Member,
+    query: TransactionListParameter,
+  ) => Promise<v.InferInput<typeof transactionListResultSchema>>
 }
 
 // what the wallet only reads, asked again and again: never kept by the browser or on the way
@@ -295,6 +306,20 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
           rights: ['USE_SUPPORT_TICKETS'],
           params: supportTicketParameterSchema,
           response: { 200: supportTicketMessagesResultSchema, 401: v.string() },
+        },
+      )
+      // The booking list ("Transaktionen"): every GET, so the token is checked, not renewed.
+      .get(
+        '/transactions',
+        ({ member, query, set }) => {
+          noStore(set)
+          // Elysia types the answer as the schema's output; its response check makes it that
+          return call.listTransactions(member, query) as Promise<TransactionListResult>
+        },
+        {
+          rights: ['TRANSACTION_LIST'],
+          query: transactionListParameterSchema,
+          response: { 200: transactionListResultSchema, 401: v.string() },
         },
       )
   )

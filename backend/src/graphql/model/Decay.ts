@@ -1,5 +1,3 @@
-import { dbTransactionsSchema, Transaction, transactionsSchema } from 'core'
-import { Transaction as dbTransaction } from 'database'
 import { Decay as DecayInterface, Duration, decaySchema, GradidoUnit } from 'shared'
 import { Field, ObjectType } from 'type-graphql'
 import * as v from 'valibot'
@@ -21,46 +19,6 @@ export class Decay {
       this.end = null
       this.duration = null
     }
-  }
-
-  static createFromDBTransaction(input: dbTransaction): Decay {
-    const { balance, decay, decayStart, balanceDate } = v.parse(dbTransactionsSchema, input)
-    const self = new Decay()
-
-    self.balance = balance
-    self.end = balanceDate
-
-    if (!decayStart) {
-      self.decay = new GradidoUnit(0n)
-      self.start = null
-      self.duration = null
-    } else {
-      self.decay = decay
-      self.start = decayStart
-      self.duration = Duration.fromDateDiff(decayStart, balanceDate)
-    }
-    return self
-  }
-
-  // DTO Transaction is the graphql model Transaction, but in this case represented by a valibot schema, because it is in a layer above in backend declared
-  static createFromDTOTransaction(input: Transaction): Decay {
-    const { balance, decay, balanceDate } = v.parse(transactionsSchema, input)
-    const self = new Decay()
-
-    self.balance = balance
-    self.end = balanceDate
-
-    if (!decay.start) {
-      self.decay = new GradidoUnit(0n)
-      self.start = null
-      self.duration = null
-      return self
-    } else {
-      self.decay = decay.decay
-      self.start = decay.start
-      self.duration = decay.duration
-    }
-    return self
   }
 
   @Field(() => GradidoUnit)
