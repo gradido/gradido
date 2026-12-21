@@ -4,9 +4,10 @@ import * as v from 'valibot'
 /** A card's id as the link of a receipt names it, in the address: a GraphQL `Int` above 0. */
 export const cardIdInAddressSchema = v.pipe(
   v.string(),
-  v.regex(/^\d{1,9}$/),
+  v.regex(/^\d{1,10}$/),
   v.transform(Number),
   v.minValue(1),
+  v.maxValue(2 ** 31 - 1),
 )
 
 const ownCardSchema = v.object({
