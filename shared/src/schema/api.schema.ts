@@ -165,6 +165,21 @@ export const communityFactsResultSchema = v.object({
 })
 export type CommunityFactsResult = v.InferOutput<typeof communityFactsResultSchema>
 
+/**
+ * What the settings ask before they show the account: the address in force, the change of it under
+ * way, and how often the user name may still be changed. `ownAliases`: coming back to one is free.
+ */
+export const accountSettingsResultSchema = v.object({
+  email: v.string(),
+  pendingEmailChange: v.nullable(v.object({ email: v.string(), resendAllowedAt: jsonTextSchema })),
+  aliasStatus: v.object({
+    changesLeft: v.number(),
+    nextChangeAt: v.nullable(jsonTextSchema),
+    ownAliases: v.array(v.string()),
+  }),
+})
+export type AccountSettingsResult = v.InferOutput<typeof accountSettingsResultSchema>
+
 /** The code of a mailed link, as its address carries it: checked by the server, not here. */
 export const optInParameterSchema = v.object({ code: v.string() })
 export type OptInParameter = v.InferOutput<typeof optInParameterSchema>

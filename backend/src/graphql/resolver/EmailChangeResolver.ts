@@ -174,24 +174,28 @@ async function sendEmailChangeMails(
 const emailAlreadySentError = () =>
   new Error(`Email already sent less than ${printTimeDuration(CONFIG.EMAIL_CODE_REQUEST_TIME)} ago`)
 
+/** The change under way, as `pendingEmailChange` and GET /api/account-settings answer it. */
+export function pendingEmailChangeOf(userId: number): Promise<PendingEmailChange | null> {
+  return underMemberLock(userId, async (tx) => {
+    const emailChangeState = await dbFindEmailChangeState(userId, null, tx)
+    const pendingEmailChange = emailChangeState?.pending
+    if (!pendingEmailChange) {
+      return null
+    }
+    if (!isEmailVerificationCodeValid(issuedAt(pendingEmailChange))) {
+      await releasePending(pendingEmailChange, tx)
+      return null
+    }
+    return new PendingEmailChange(pendingEmailChange, emailChangeState.lastRequestAt)
+  })
+}
+
 @Resolver()
 export class EmailChangeResolver {
   @Authorized([RIGHTS.MANAGE_OWN_EMAIL])
   @Query(() => PendingEmailChange, { nullable: true })
   async pendingEmailChange(@Ctx() context: Context): Promise<PendingEmailChange | null> {
-    const userId = getUser(context).id
-    return await underMemberLock(userId, async (tx) => {
-      const emailChangeState = await dbFindEmailChangeState(userId, null, tx)
-      const pendingEmailChange = emailChangeState?.pending
-      if (!pendingEmailChange) {
-        return null
-      }
-      if (!isEmailVerificationCodeValid(issuedAt(pendingEmailChange))) {
-        await releasePending(pendingEmailChange, tx)
-        return null
-      }
-      return new PendingEmailChange(pendingEmailChange, emailChangeState.lastRequestAt)
-    })
+    return pendingEmailChangeOf(getUser(context).id)
   }
 
   // TODO: Move all password changes into one function/interaction

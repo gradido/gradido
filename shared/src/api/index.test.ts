@@ -45,6 +45,11 @@ const routes = (
     creationGroupChoice: async () => ({ creationGroups: [], suggestedCreationGroup: null }),
     communityFacts: async () => ({ creationGroups: [], staff: [] }),
     communityStatistics: async () => ({ totalUsers: 7 }),
+    accountSettings: async () => ({
+      email: 'bibi@bloxberg.de',
+      pendingEmailChange: null,
+      aliasStatus: { changesLeft: 4, nextChangeAt: null, ownAliases: [] },
+    }),
     supportTickets: async () => ({ count: 0, tickets: [] }),
     supportTicketMessages: async (...called) => {
       callArguments.push(called)
@@ -77,6 +82,7 @@ describe('rights', () => {
       ['LIST_CREATION_GROUPS', 'MANAGE_OWN_CREATION_GROUPS'],
       ['LIST_CREATION_GROUPS', 'SEARCH_ADMIN_USERS'],
       ['COMMUNITY_STATISTICS'],
+      ['UPDATE_USER_INFOS', 'MANAGE_OWN_EMAIL'],
       ['USE_SUPPORT_TICKETS'],
       ['USE_SUPPORT_TICKETS'],
     ])

@@ -231,6 +231,20 @@ const REST_ROUTES: {
     }),
   },
   {
+    path: /\/api\/account-settings$/,
+    // the address is in no answer of its own: `verifyLogin` as the old wallet asks it
+    fields: () => [
+      { field: 'verifyLogin' },
+      { field: 'pendingEmailChange' },
+      { field: 'aliasStatus' },
+    ],
+    body: ({ verifyLogin, pendingEmailChange, aliasStatus }) => ({
+      email: (verifyLogin as { emailContact: { email: string } }).emailContact.email,
+      pendingEmailChange,
+      aliasStatus,
+    }),
+  },
+  {
     path: /\/api\/support-tickets$/,
     fields: (_match, query) => [
       {

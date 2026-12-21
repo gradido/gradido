@@ -19,7 +19,12 @@ import { OptInType } from 'shared'
 import { encode } from '@/auth/JWT'
 import { CONFIG } from '@/config'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
-import { createContribution, login } from '@/seeds/graphql/mutations'
+import {
+  cancelEmailChange,
+  createContribution,
+  login,
+  requestEmailChange,
+} from '@/seeds/graphql/mutations'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { peterLustig } from '@/seeds/users/peter-lustig'
 
@@ -180,6 +185,29 @@ describe('the routes the wallet only reads answer as the GraphQL queries', () =>
     const { communityStatistics } = await graphql('{ communityStatistics { totalUsers } }')
     expect(communityStatistics.totalUsers).toBe(2)
     expect(await rest('/community-statistics')).toEqual(communityStatistics)
+  })
+
+  it('the account: its address, the change of it under way, the changes of the user name', async () => {
+    const accountSettings = async () => {
+      const { verifyLogin, pendingEmailChange, aliasStatus } = await graphql(`{
+        verifyLogin { emailContact { email } }
+        pendingEmailChange { email resendAllowedAt }
+        aliasStatus { changesLeft nextChangeAt ownAliases }
+      }`)
+      return { email: verifyLogin.emailContact.email, pendingEmailChange, aliasStatus }
+    }
+    const before = await accountSettings()
+    expect(before).toMatchObject({ email: 'bibi@bloxberg.de', pendingEmailChange: null })
+    expect(await rest('/account-settings')).toEqual(before)
+    const asked = await mutate({
+      mutation: requestEmailChange,
+      variables: { email: 'bibi@garten.de', password: 'Aa12345_' },
+    })
+    expect(asked.errors).toBeUndefined()
+    const underWay = await accountSettings()
+    expect(underWay.pendingEmailChange).toMatchObject({ email: 'bibi@garten.de' })
+    expect(await rest('/account-settings')).toEqual(underWay)
+    await mutate({ mutation: cancelEmailChange })
   })
 
   it('the own requests and the thread of one', async () => {

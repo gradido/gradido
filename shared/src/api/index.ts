@@ -2,6 +2,8 @@ import Elysia, { status } from 'elysia'
 import * as v from 'valibot'
 import { AuthError, Result, VoidResult } from '../errorTypes'
 import {
+  AccountSettingsResult,
+  accountSettingsResultSchema,
   BalanceResult,
   balanceResultSchema,
   CommunityContributionsResult,
@@ -84,6 +86,8 @@ type ApiCalls<Member> = {
   creationGroupChoice: (member: Member) => Promise<CreationGroupChoiceResult>
   communityFacts: () => Promise<CommunityFactsResult>
   communityStatistics: () => Promise<CommunityStatisticsResult>
+  /** The address, its change under way and the changes of the user name left. */
+  accountSettings: (member: Member) => Promise<AccountSettingsResult>
   supportTickets: (member: Member, query: SupportTicketsPage) => Promise<SupportTicketsResult>
   supportTicketMessages: (
     member: Member,
@@ -271,6 +275,17 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
         {
           rights: ['COMMUNITY_STATISTICS'],
           response: { 200: communityStatisticsResultSchema, 401: v.string() },
+        },
+      )
+      .get(
+        '/account-settings',
+        ({ member, set }) => {
+          noStore(set)
+          return call.accountSettings(member)
+        },
+        {
+          rights: ['UPDATE_USER_INFOS', 'MANAGE_OWN_EMAIL'],
+          response: { 200: accountSettingsResultSchema, 401: v.string() },
         },
       )
       .get(
