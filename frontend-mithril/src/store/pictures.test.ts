@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { beforeAll, beforeEach, describe, expect, it, mock } from 'bun:test'
+import { beforeAll, beforeEach, describe, expect, it, mock, setSystemTime } from 'bun:test'
 import type { DocumentNode } from 'graphql'
 import '../../test/browserStub'
 import { BIBI, member } from '../../test/member'
@@ -10,9 +10,11 @@ const ELSEWHERE = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d'
 // the questions asked, each answered when told to
 let asked: { variables: Record<string, unknown>; answer: (value: unknown) => void }[] = []
 let keptAnswer: (value: unknown) => void
+let keptAsked = 0
 const request = mock((document: DocumentNode, variables: Record<string, unknown>) =>
   document === keptPictures
     ? new Promise((resolve) => {
+        keptAsked++
         keptAnswer = resolve
       })
     : new Promise((resolve) => {
@@ -47,16 +49,28 @@ const drawn = () => new Promise((resolve) => setTimeout(resolve))
 
 // someone the member keeps a picture of
 const KEPT = someone(1)
-// what a face is while the member's own pictures are on their way: they are asked for once a page
+// what a face is while the member's own pictures are on their way: they are asked for once a
+// page, and again after a failure
 let whileKeptAsked: ReturnType<typeof faceOf>
+// how often they were asked for: right after the failure, and once its wait is over
+const keptAskedAfterFailure: number[] = []
 
 beforeAll(async () => {
+  setSystemTime(new Date('2026-11-21T10:00:00Z'))
   whileKeptAsked = faceOf(KEPT)
+  keptAnswer({ success: false, error: new Error('down') })
+  await drawn()
+  faceOf(KEPT)
+  keptAskedAfterFailure.push(keptAsked)
+  setSystemTime(new Date('2026-11-21T10:00:01Z'))
+  faceOf(KEPT)
+  keptAskedAfterFailure.push(keptAsked)
   keptAnswer({
     success: true,
     value: { keptPictures: [{ ...KEPT, communityUuid: null, picture: 'data:kept' }] },
   })
   await drawn()
+  setSystemTime()
 })
 
 beforeEach(() => {
@@ -67,6 +81,10 @@ describe('faceOf', () => {
   it('shows letters until the pictures the member keeps are here, then the kept one first', async () => {
     expect(whileKeptAsked).toEqual({ source: undefined, kept: false })
     expect(faceOf(KEPT)).toEqual({ source: 'data:kept', kept: true })
+  })
+
+  it('asks for the pictures the member keeps again after a failure, once its wait is over', () => {
+    expect(keptAskedAfterFailure).toEqual([1, 2])
   })
 
   it('asks for the faces a draw misses in one question to each community', async () => {
