@@ -1,6 +1,9 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 
+// how long the typing rests before it is asked about
+const REST_MS = 300
+
 /**
  * A question asked of what is typed into a field, once the typing rests (whether a user name is
  * free, the addresses that begin so). One question at a time: typed on while one is on its way,
@@ -16,10 +19,7 @@ export class TypeAhead<TInput, TAnswer> {
   #timer?: ReturnType<typeof setTimeout>
   #asking = false
 
-  constructor(
-    private readonly ask: (input: TInput) => Promise<TAnswer>,
-    private readonly restMs = 300,
-  ) {}
+  constructor(private readonly ask: (input: TInput) => Promise<TAnswer>) {}
 
   /** What was typed last; none where there is nothing to ask. */
   get input() {
@@ -57,7 +57,7 @@ export class TypeAhead<TInput, TAnswer> {
     this.#timer = setTimeout(() => {
       this.#timer = undefined
       this.#askLatest()
-    }, this.restMs)
+    }, REST_MS)
   }
 
   /** Asks nothing more, and forgets. */
