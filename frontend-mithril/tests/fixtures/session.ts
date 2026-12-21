@@ -41,6 +41,7 @@ const LANDING_ASKS = [
   'gdtBalance',
   'communityStatistics',
   'transactionList',
+  'thanksArrivals',
   'keptPicturePairs',
   'keptPictures',
   'favoriteList',

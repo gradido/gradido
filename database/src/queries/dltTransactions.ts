@@ -294,3 +294,11 @@ export type DltTransactionRegisterAddress = Awaited<
 export type DltTransactionDeferredTransfer = Awaited<
   ReturnType<typeof dltTransactionDeferredTransferJoinsQuery>
 >[number]
+
+/** Many rows in one statement, for the seed. */
+export async function dbInsertDltTransactions(rows: DltTransactionInsert[]): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(dltTransactionsTable).values(rows)
+}

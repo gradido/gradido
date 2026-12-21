@@ -3,12 +3,8 @@
 import { mount } from '@vue/test-utils'
 import { walletStore } from '@test/walletStore'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { transactionsQuery } from '@/graphql/transactions.graphql'
-import {
-  THANKS_ARRIVAL_PAGE_SIZE,
-  THANKS_ARRIVAL_PATIENCE_MS,
-  useThanksArrivals,
-} from './useThanksArrivals'
+import { thanksArrivals } from '@/graphql/transactions.graphql'
+import { THANKS_ARRIVAL_PATIENCE_MS, useThanksArrivals } from './useThanksArrivals'
 
 // What the overview asked, and the two ways an answer can come back.
 const asked = vi.hoisted(() => [])
@@ -27,8 +23,6 @@ vi.mock('@vue/apollo-composable', () => ({
   },
 }))
 
-const MINUTE = 60 * 1000
-
 let wrapper = null
 
 // The composable as the overview uses it: in a component's setup, with a store.
@@ -46,20 +40,17 @@ const open = (gradidoID = 'member-1') => {
   return held
 }
 
-/** A booking as the list carries it; a thank-you received unless said otherwise. */
-const booking = (id, extra = {}) => ({
+/** A thank-you as the server answers it. */
+const thankYou = (id) => ({
   id,
-  typeId: 'RECEIVE',
   amount: '10',
-  balanceDate: new Date(Date.now() - id * MINUTE).toISOString(),
   memo: 'Danke',
+  linkId: null,
   linkedUser: { alias: `giver${id}`, gradidoID: `giver-${id}`, communityUuid: 'home-uuid' },
-  reaction: null,
-  canReact: true,
-  ...extra,
+  greeting: null,
+  picture: null,
 })
-const answer = (transactions) =>
-  asked.at(-1).result({ data: { transactionList: { balance: null, transactions } } })
+const answer = (received) => asked.at(-1).result({ data: { thanksArrivals: received } })
 const ids = (held) => held.thanks.value.map((one) => one.id)
 
 beforeEach(() => {
@@ -75,13 +66,11 @@ afterEach(() => {
 })
 
 describe('useThanksArrivals', () => {
-  it('asks for the member’s ten newest bookings, past the cache, of the whole account', () => {
+  it('asks for the unanswered thank-yous, past the cache', () => {
     open()
 
     expect(asked).toHaveLength(1)
-    expect(asked[0].document).toBe(transactionsQuery)
-    expect(THANKS_ARRIVAL_PAGE_SIZE).toBe(10)
-    expect(asked[0].variables).toEqual({ currentPage: 1, pageSize: 10, order: 'DESC' })
+    expect(asked[0].document).toBe(thanksArrivals)
     expect(asked[0].options).toEqual({ fetchPolicy: 'no-cache' })
   })
 
@@ -89,34 +78,16 @@ describe('useThanksArrivals', () => {
     const held = open()
     expect(held.settled.value).toBe(false)
 
-    answer([booking(1)])
+    answer([thankYou(1)])
 
     expect(held.settled.value).toBe(true)
     expect(ids(held)).toEqual([1])
   })
 
-  it('chooses them by the rule: received, may be answered, no reaction yet, not answered since, the newest three', () => {
-    const held = open()
-
-    answer([
-      booking(1, { typeId: 'SEND', canReact: false }),
-      booking(2, { reaction: '❤️' }),
-      booking(3),
-      booking(4, { canReact: false }),
-      // Answered with a message or Gradido sent back, as the server says (F E-046).
-      booking(5, { answered: true }),
-      booking(6),
-      booking(7),
-      booking(8),
-    ])
-
-    expect(ids(held)).toEqual([3, 6, 7])
-  })
-
   it('settles with nothing to show where there is no thank-you to show', () => {
     const held = open()
 
-    answer([booking(1, { typeId: 'CREATION' })])
+    answer([])
 
     expect(held.settled.value).toBe(true)
     expect(held.thanks.value).toEqual([])
@@ -126,7 +97,7 @@ describe('useThanksArrivals', () => {
     window.localStorage.setItem('thanks-nudge:member-1:arrival:1', '1')
     const held = open()
 
-    answer([booking(1), booking(2)])
+    answer([thankYou(1), thankYou(2)])
 
     expect(ids(held)).toEqual([2])
   })
@@ -152,7 +123,7 @@ describe('useThanksArrivals', () => {
     const held = open()
     vi.advanceTimersByTime(THANKS_ARRIVAL_PATIENCE_MS)
 
-    answer([booking(1)])
+    answer([thankYou(1)])
 
     expect(held.thanks.value).toEqual([])
   })
@@ -161,7 +132,7 @@ describe('useThanksArrivals', () => {
     const held = open()
     answer([])
 
-    answer([booking(1)])
+    answer([thankYou(1)])
 
     expect(held.thanks.value).toEqual([])
   })

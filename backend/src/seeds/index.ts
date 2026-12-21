@@ -14,7 +14,9 @@ import {
   insertSeedUserRows,
   newSeedBookingState,
   SEED_BATCH_SIZE,
+  SeedBookingState,
   SeedUserRef,
+  seedScaled,
   sortCreationsByBalanceDate,
   UserInterface,
 } from 'database'
@@ -38,7 +40,26 @@ import { transactionLinks } from './transactionLink/index'
 import { users } from './users/index'
 
 const RANDOM_USER_COUNT = 100
+// `--size=s` adds seed size S (database/src/seeds/scaled) on top: 100 000 members, ten years, 2 GB.
+// SEED_DLT=true writes its dlt_transactions as well.
+const SIZE_S = process.argv.includes('--size=s')
+const WITH_DLT = process.env.SEED_DLT === 'true'
+// SEED_MEMBERS=20000 makes a smaller S, for a server with less room; the rest scales with it.
+const SCALED_MEMBERS = SIZE_S ? scaledMembers(process.env.SEED_MEMBERS) : undefined
+
+// Checked when the module loads: before the database is emptied.
+function scaledMembers(value: string | undefined): number | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+  const count = Number(value)
+  if (!Number.isSafeInteger(count) || count < 1) {
+    throw new Error(`SEED_MEMBERS must be a whole number above 0, not "${value}"`)
+  }
+  return count
+}
 const MODERATOR_EMAIL = 'peter@lustig.de'
+const SEED_HASH_MAX_WAIT_MS = 24 * 60 * 60 * 1000
 const logger = getLogger('seed')
 
 // The first free name of the ladder registration climbs (RegisterUserRole.getFreeAlias): the
@@ -122,7 +143,7 @@ async function seedUsers(
 async function seedCreations(
   tx: DrizzleTransaction,
   refsByEmail: Map<string, SeedUserRef>,
-): Promise<void> {
+): Promise<SeedBookingState> {
   const moderator = refsByEmail.get(MODERATOR_EMAIL)
   if (!moderator) {
     throw new Error('Moderator user not found')
@@ -134,6 +155,7 @@ async function seedCreations(
     const batch = datedCreations.slice(offset, offset + SEED_BATCH_SIZE)
     await insertSeedCreationRows(buildSeedCreationRows(batch, refsByEmail, moderator, state), tx)
   }
+  return state
 }
 
 async function seedTransactionLinks(
@@ -169,24 +191,45 @@ const run = async () => {
   AppContext.getInstance().initPasswordHashing({
     appSecret: CONFIG.LOGIN_APP_SECRET,
     serverKey: CONFIG.LOGIN_SERVER_KEY,
+    // The seed is the only one waiting, and a refused derivation would end it: on a server with
+    // one hashing thread, a batch of S waits minutes.
+    passwordHashing: { maxExpectedWaitMs: SEED_HASH_MAX_WAIT_MS },
   })
   const homeCommunity = await buildHomeCommunity()
 
   // One transaction: a seed that fails half way leaves no half seeded database behind. The
   // password hashing runs inside it, batch by batch - hashing everything before would mean
   // holding every row at once.
-  await drizzleDb().transaction(async (tx) => {
+  const booking = await drizzleDb().transaction(async (tx) => {
     await dbInsertHomeCommunity(homeCommunity, tx)
     const refsByEmail = await seedUsers(tx, homeCommunity.communityUuid)
-    await seedCreations(tx, refsByEmail)
+    const state = await seedCreations(tx, refsByEmail)
     await seedTransactionLinks(tx, refsByEmail)
     await seedContributionLinks(tx)
+    return state
   })
   logger.info(
     `seeded ${users.length + RANDOM_USER_COUNT} users, ${creations.length} creations, ` +
       `${transactionLinks.length} transaction links and ${contributionLinks.length} ` +
       `contribution links in ${timeUsed}`,
   )
+  if (SIZE_S) {
+    // The ids go on from the rows above: the database was emptied, so they count from 1.
+    const counts = await seedScaled({
+      communityUuid: homeCommunity.communityUuid,
+      firstUserId: users.length + RANDOM_USER_COUNT + 1,
+      booking,
+      firstContributionId: creations.length + 1,
+      firstTransactionLinkId: transactionLinks.length + 1,
+      contributionLinkCount: contributionLinks.length,
+      hashPasswords: hashSeedUserPasswords,
+      dlt: WITH_DLT,
+      seed: 1,
+      memberCount: SCALED_MEMBERS,
+      log: (message) => logger.info(message),
+    })
+    logger.info(`seeded size S in ${timeUsed}: ${JSON.stringify(counts)}`)
+  }
 }
 
 async function main() {

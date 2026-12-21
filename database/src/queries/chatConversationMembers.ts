@@ -4,6 +4,7 @@ import { Uuid, VoidResult } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import {
+  ChatConversationMemberInsert,
   ChatConversationMemberRole,
   ChatConversationMemberSelect,
   chatConversationMembersTable,
@@ -368,4 +369,17 @@ export async function dbUpdateChatConversationMemberRole(
       `conversation_id = ${conversationId} and member = ${member.communityUuid}/${member.gradidoId}`,
     ),
   }
+}
+
+/**
+ * Many member rows in one statement, for the seed. Not for a running server: the statement
+ * takes its row locks in the order of its rows, see dbInsertChatConversationMembers.
+ */
+export async function dbInsertChatConversationMemberRows(
+  rows: ChatConversationMemberInsert[],
+): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(chatConversationMembersTable).values(rows)
 }

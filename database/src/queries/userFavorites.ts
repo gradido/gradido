@@ -94,3 +94,11 @@ export async function dbDeleteFavoritesByUserId(userId: number): Promise<number>
     .where(eq(userFavoritesTable.userId, userId))
   return result[0]?.affectedRows ?? 0
 }
+
+/** Many hearts in one statement, for the seed. */
+export async function dbInsertFavorites(rows: UserFavoriteInsert[]): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(userFavoritesTable).values(rows)
+}
