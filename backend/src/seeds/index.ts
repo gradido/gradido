@@ -45,7 +45,7 @@ const RANDOM_USER_COUNT = 100
 const SIZE_S = process.argv.includes('--size=s')
 const WITH_DLT = process.env.SEED_DLT === 'true'
 // SEED_MEMBERS=20000 makes a smaller S, for a server with less room; the rest scales with it.
-const SCALED_MEMBERS = scaledMembers(process.env.SEED_MEMBERS)
+const SCALED_MEMBERS = SIZE_S ? scaledMembers(process.env.SEED_MEMBERS) : undefined
 
 // Checked when the module loads: before the database is emptied.
 function scaledMembers(value: string | undefined): number | undefined {
