@@ -9,8 +9,10 @@ import { communityFacts } from './community'
 import { communityContributions, contributionsInProgress, ownContributions } from './contributions'
 import { contributionForm, creationGroupChoice } from './creations'
 import { gdtBalance } from './gdtBalance'
+import { changePassword } from './password'
 import { projectBrandingBanner } from './projectBranding'
 import { supportTicketMessages, supportTickets } from './supportTickets'
+import { saveThankYouCardSettings } from './thankYouCardSettings'
 import { version } from './version'
 
 export const apiRoutes = apiRoutesConstruct({
@@ -31,4 +33,6 @@ export const apiRoutes = apiRoutesConstruct({
   accountSettings,
   supportTickets,
   supportTicketMessages,
+  changePassword,
+  saveThankYouCardSettings,
 })

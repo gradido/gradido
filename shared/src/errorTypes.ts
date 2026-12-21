@@ -85,7 +85,14 @@ export enum AuthErrorType {
   Unauthorized, // the auth token is missing or invalid
   TimedOut, // the auth token has expired
   Forbidden, // a valid auth token is present, but the call is not possible with it: the role lacks the right, or a lite token was used where the full auth token is needed
+  PasswordConfirmationRequired, // a lite token, where the member holds the right but only on a full auth token
 }
+
+/**
+ * What the server answers where the member holds a right that the device's long-lived sign-in
+ * leaves to the password. The wallets read it to open the password window.
+ */
+export const PASSWORD_CONFIRMATION_REQUIRED = '403.14 - Password confirmation required'
 
 export class AuthError extends DomainError {
   constructor(public readonly type: AuthErrorType) {
@@ -100,6 +107,8 @@ export class AuthError extends DomainError {
         return { code: 440, response: 'Authorization Timeout' }
       case AuthErrorType.Forbidden:
         return { code: 403, response: 'Forbidden' }
+      case AuthErrorType.PasswordConfirmationRequired:
+        return { code: 403, response: PASSWORD_CONFIRMATION_REQUIRED }
     }
   }
   get status() {

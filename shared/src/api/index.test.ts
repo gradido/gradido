@@ -55,6 +55,18 @@ const routes = (
       callArguments.push(called)
       return []
     },
+    changePassword: async (...called) => {
+      callArguments.push(called)
+      return called[1].password === 'Aa12345_'
+        ? { success: true, value: { liteToken: called[1].keepSignedIn ? 'lite_new' : null } }
+        : { success: false, error: new Error('Old password is invalid') }
+    },
+    saveThankYouCardSettings: async (...called) => {
+      callArguments.push(called)
+      return called[1].pin === '111111'
+        ? { success: false, error: new Error('Invalid thank you card pin') }
+        : { success: true, value: { maxPerPayment: '50', maxPerDay: called[1].maxPerDay ?? '100' } }
+    },
   })
   const ask = (authorization?: string) =>
     app.handle(
@@ -66,7 +78,15 @@ const routes = (
     app.handle(
       new Request(`http://localhost/api${path}`, { headers: { authorization: 'Bearer good' } }),
     )
-  return { authGuardCalls, checkCalls, callArguments, ask, get }
+  const post = (path: string, body: unknown) =>
+    app.handle(
+      new Request(`http://localhost/api${path}`, {
+        method: 'POST',
+        headers: { authorization: 'Bearer good', 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    )
+  return { authGuardCalls, checkCalls, callArguments, ask, get, post }
 }
 
 describe('rights', () => {
@@ -85,6 +105,8 @@ describe('rights', () => {
       ['UPDATE_USER_INFOS', 'MANAGE_OWN_EMAIL'],
       ['USE_SUPPORT_TICKETS'],
       ['USE_SUPPORT_TICKETS'],
+      ['UPDATE_USER_INFOS', 'START_LITE_SESSION'],
+      ['MANAGE_OWN_THANK_YOU_CARD'],
     ])
   })
 
@@ -111,6 +133,7 @@ describe('rights', () => {
     [AuthErrorType.Unauthorized, 401],
     [AuthErrorType.Forbidden, 403],
     [AuthErrorType.TimedOut, 440],
+    [AuthErrorType.PasswordConfirmationRequired, 403],
   ])('answers the status of the refusal %p of authGuard (%p)', async (refusal, code) => {
     const answer = await routes({ member: 42 }, refusal).ask('Bearer bad')
     expect(answer.status).toBe(code)
@@ -159,5 +182,68 @@ describe('the routes the wallet only reads', () => {
     const answer = await routes({ member: 42 }).get('/contributions/in-progress-count')
     expect(await answer.json()).toEqual({ count: 1 })
     expect(answer.headers.get('cache-control')).toBe('no-store')
+  })
+})
+
+describe('the change of the password', () => {
+  const NEW = { password: 'Aa12345_', passwordNew: 'Neues_Wort1', keepSignedIn: true }
+
+  it('hands the member and the body on, renews the token and answers the new sign-in', async () => {
+    const { callArguments, checkCalls, post } = routes({ member: 42, renewedToken: 'next' })
+    const answer = await post('/password', NEW)
+    expect(answer.status).toBe(200)
+    expect(await answer.json()).toEqual({ liteToken: 'lite_new' })
+    expect(answer.headers.get('token')).toBe('next')
+    expect(answer.headers.get('cache-control')).toBe('no-store')
+    expect(checkCalls).toEqual([['good', true]])
+    expect(callArguments).toEqual([[42, NEW]])
+  })
+
+  it('refuses it with the text where the password in force is wrong', async () => {
+    const refused = await routes({ member: 42 }).post('/password', { ...NEW, password: 'wrong' })
+    expect(refused.status).toBe(400)
+    expect(await refused.text()).toBe('Old password is invalid')
+  })
+
+  it('refuses a new password that breaks the rules, without asking the call', async () => {
+    const { callArguments, post } = routes({ member: 42 })
+    expect((await post('/password', { ...NEW, passwordNew: 'short' })).status).toBe(422)
+    expect(callArguments).toEqual([])
+  })
+
+  it('says the password is to be confirmed where the sign-in leaves it to the password', async () => {
+    const answer = await routes({ member: 42 }, AuthErrorType.PasswordConfirmationRequired).ask(
+      'Bearer lite',
+    )
+    expect(await answer.text()).toBe('403.14 - Password confirmation required')
+  })
+})
+
+describe('the change of the thank-you card settings', () => {
+  it('hands on only what is given, and answers the limits as they stand', async () => {
+    const { callArguments, post } = routes({ member: 42 })
+    const answer = await post('/thank-you-card/settings', { maxPerDay: '70.5' })
+    expect(answer.status).toBe(200)
+    expect(await answer.json()).toEqual({ maxPerPayment: '50', maxPerDay: '70.5' })
+    expect(answer.headers.get('cache-control')).toBe('no-store')
+    expect(callArguments).toEqual([[42, { maxPerDay: '70.5' }]])
+  })
+
+  it('refuses it with the text where the server does', async () => {
+    const refused = await routes({ member: 42 }).post('/thank-you-card/settings', { pin: '111111' })
+    expect(refused.status).toBe(400)
+    expect(await refused.text()).toBe('Invalid thank you card pin')
+  })
+
+  it.each([
+    ['nothing', {}],
+    ['a limit of 0', { maxPerPayment: '0' }],
+    ['a limit below 0', { maxPerDay: '-5' }],
+    ['a limit that is no amount', { maxPerDay: '5,5' }],
+    ['a PIN of five digits', { pin: '12345' }],
+  ])('refuses %s without asking the call', async (_, body) => {
+    const { callArguments, post } = routes({ member: 42 })
+    expect((await post('/thank-you-card/settings', body)).status).toBe(422)
+    expect(callArguments).toEqual([])
   })
 })

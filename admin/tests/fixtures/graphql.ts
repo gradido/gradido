@@ -123,7 +123,7 @@ type ContributionList = { contributionCount: number; contributionList: unknown[]
  */
 const REST_ROUTES: {
   path: RegExp
-  fields: (match: RegExpMatchArray, query: URLSearchParams) => RestField[]
+  fields: (match: RegExpMatchArray, query: URLSearchParams, body: Variables) => RestField[]
   body: (values: Record<string, unknown>) => unknown
   // the status a Failure answers with, its message the text: 500 where the route refuses nothing
   refusal?: number
@@ -264,6 +264,31 @@ const REST_ROUTES: {
     ],
     body: ({ listSupportTicketMessages }) => listSupportTicketMessages,
   },
+  {
+    // the old wallet changes it with `updateUserInfos` and starts the sign-in with its own question
+    path: /\/api\/password$/,
+    fields: (_match, _query, { password, passwordNew, keepSignedIn }) => [
+      { field: 'updateUserInfos', variables: { password, passwordNew } },
+      ...(keepSignedIn ? [{ field: 'startLiteSession' }] : []),
+    ],
+    body: ({ startLiteSession }) => ({ liteToken: startLiteSession ?? null }),
+    refusal: 400,
+  },
+  {
+    // the old wallet sets a PIN with the limits, and the limits alone with a question of their own
+    path: /\/api\/thank-you-card\/settings$/,
+    fields: (_match, _query, body) => [
+      { field: body.pin ? 'setThankYouCardSettings' : 'setThankYouCardLimits', variables: body },
+    ],
+    body: ({ setThankYouCardSettings, setThankYouCardLimits }) => {
+      const { maxPerPayment, maxPerDay } = (setThankYouCardSettings ?? setThankYouCardLimits) as {
+        maxPerPayment: string
+        maxPerDay: string
+      }
+      return { maxPerPayment, maxPerDay }
+    },
+    refusal: 400,
+  },
 ]
 
 /** What the app asked for: one entry per root field, in the order sent. */
@@ -341,7 +366,7 @@ const mockGraphql = async (page: Page) => {
       if (!rest || !match) {
         return route.fallback()
       }
-      const fields = rest.fields(match, searchParams)
+      const fields = rest.fields(match, searchParams, route.request().postDataJSON() ?? {})
       for (const { field, variables = {} } of fields) {
         sent.push({ field, variables })
       }
