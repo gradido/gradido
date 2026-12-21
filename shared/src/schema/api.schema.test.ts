@@ -5,6 +5,7 @@ import {
   contributionsParameterSchema,
   supportTicketsPageSchema,
   timezoneParameterSchema,
+  transactionListParameterSchema,
 } from './api.schema'
 
 describe('supportTicketsPageSchema', () => {
@@ -46,5 +47,29 @@ describe('timezoneParameterSchema', () => {
     })
     expect(v.safeParse(timezoneParameterSchema, { timezoneOffset: '1621' }).success).toBe(false)
     expect(v.safeParse(timezoneParameterSchema, { timezoneOffset: '1.5' }).success).toBe(false)
+  })
+})
+
+describe('transactionListParameterSchema', () => {
+  const PETER = '3c4b8d2e-6f1a-4b7c-9d2e-1f0a5b6c7d8e'
+
+  it('takes a page whose offset still fits an unsigned 32-bit integer, filtered or not', () => {
+    // offset 4294967200
+    for (const filter of [{}, { counterpartyGradidoId: PETER }]) {
+      expect(
+        v.safeParse(transactionListParameterSchema, {
+          currentPage: '42949673',
+          pageSize: '100',
+          ...filter,
+        }).success,
+      ).toBe(true)
+      expect(
+        v.safeParse(transactionListParameterSchema, {
+          currentPage: '42949674',
+          pageSize: '100',
+          ...filter,
+        }).success,
+      ).toBe(false)
+    }
   })
 })

@@ -49,6 +49,7 @@ import {
   parseOrThrowFirstIssue,
   RECIPIENT_NOT_FOUND,
   TransactionView,
+  transactionListParameterSchema,
   Uuid,
 } from 'shared'
 import { Arg, Args, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
@@ -398,12 +399,15 @@ export class TransactionResolver {
 
     const counterpartyRef = counterparty && memberRefOf(counterparty)
     const [list, balanceGDT] = await Promise.all([
-      readTransactionList(user.id, {
-        currentPage,
-        pageSize,
-        counterpartyGradidoId: counterpartyRef?.gradidoID,
-        counterpartyCommunityUuid: counterpartyRef?.communityUuid ?? undefined,
-      }),
+      readTransactionList(
+        user.id,
+        parseOrThrowFirstIssue(transactionListParameterSchema, {
+          currentPage,
+          pageSize,
+          counterpartyGradidoId: counterpartyRef?.gradidoID,
+          counterpartyCommunityUuid: counterpartyRef?.communityUuid ?? undefined,
+        }),
+      ),
       CONFIG.GDT_ACTIVE && context.role?.hasRight(RIGHTS.GDT_BALANCE)
         ? new GdtResolver().gdtBalance(context)
         : null,

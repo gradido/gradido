@@ -290,5 +290,10 @@ export const transactionListParameterSchema = v.pipe(
       counterpartyGradidoId !== undefined || counterpartyCommunityUuid === undefined,
     'counterpartyCommunityUuid without counterpartyGradidoId',
   ),
+  // the native read takes the offset as an unsigned 32-bit integer
+  v.check(
+    ({ currentPage, pageSize }) => (currentPage - 1) * pageSize <= 4294967295,
+    'currentPage beyond the list',
+  ),
 )
 export type TransactionListParameter = v.InferOutput<typeof transactionListParameterSchema>
