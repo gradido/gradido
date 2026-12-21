@@ -26,6 +26,8 @@ export class AddressSearch implements m.ClassComponent<AddressSearchAttrs> {
   #open = false
   #typed = ''
   #active = 0
+  // the list #active points into
+  #listed?: Address[]
   // where the map looks when the typing rests, not when it began
   #near!: () => Position
   readonly #search = new TypeAhead((query: string) => searchAddresses(query, this.#near()))
@@ -40,7 +42,13 @@ export class AddressSearch implements m.ClassComponent<AddressSearchAttrs> {
   }
 
   get #addresses() {
-    return this.#search.lastAnswer ?? []
+    const addresses = this.#search.lastAnswer ?? []
+    // a new list starts at its first address: one picked by arrows in the old may be past its end
+    if (addresses !== this.#listed) {
+      this.#listed = addresses
+      this.#active = 0
+    }
+    return addresses
   }
 
   #type(typed: string) {
