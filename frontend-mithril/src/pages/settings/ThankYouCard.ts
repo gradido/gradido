@@ -39,7 +39,6 @@ import { booleanAnswer } from '@/schema/Answer'
 
 // what a member starts with, until they set limits of their own
 const FIRST_LIMITS = { maxPerPayment: '50', maxPerDay: '100' }
-const LIMIT_MAX = 1_000_000
 // as the server takes it (ThankYouCardArgs)
 const LABEL_MAX_CHARS = 64
 
@@ -196,8 +195,9 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
 
   #limitsForm(limits: Limits) {
     const schema = v.object({
-      maxPerPayment: amountSchema(LIMIT_MAX),
-      maxPerDay: amountSchema(LIMIT_MAX),
+      // positive is all the server asks of a limit
+      maxPerPayment: amountSchema(Number.POSITIVE_INFINITY),
+      maxPerDay: amountSchema(Number.POSITIVE_INFINITY),
     })
     return m(
       Form<typeof schema>,

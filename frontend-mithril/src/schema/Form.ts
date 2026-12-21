@@ -57,7 +57,8 @@ export function amountSchema(max: number, of: keyof typeof AMOUNT_TEXTS = 'amoun
   const texts = AMOUNT_TEXTS[of]
   return amountSchemaWithMessages(max, locale, {
     required: texts.required(),
-    noNumber: texts.noNumber(max),
+    // without a bound the sentence of a number between two would end in "Infinity"
+    noNumber: Number.isFinite(max) ? texts.noNumber(max) : texts.tooSmall(),
     tooSmall: texts.tooSmall(),
     tooLarge: texts.tooLarge(max),
     decimals: texts.decimals(),
