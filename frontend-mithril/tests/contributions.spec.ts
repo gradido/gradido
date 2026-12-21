@@ -770,7 +770,7 @@ test.describe('the own contributions', () => {
   })
   const faces = (page: Page) => row(page, 3).locator('.is-moderator .app-avatar img')
 
-  test('show the face the moderator shows, asked for once', async ({ page, graphql }) => {
+  test('show the face the moderator shows, asked for once', async ({ page, graphql }, info) => {
     await enterWallet(
       page,
       graphql,
@@ -783,6 +783,7 @@ test.describe('the own contributions', () => {
     for (const face of await faces(page).all()) {
       await expect(face).toHaveAttribute('src', `data:image/jpeg;base64,${FACE}`)
     }
+    await sameElementPicture(row(page, 3), info, 'contribution-thread-faces', [address(page)])
     expect(graphql.sentFor('memberAvatars').map((sent) => sent.variables)).toEqual([
       { refs: [MONA_REF] },
     ])

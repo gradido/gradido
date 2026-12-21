@@ -272,7 +272,7 @@ test.describe('the own requests', () => {
     ])
   })
 
-  test('show the face the moderator shows', async ({ page, graphql }) => {
+  test('show the face the moderator shows', async ({ page, graphql }, info) => {
     const ref = { gradidoID: MONA.userGradidoID, communityUuid: MONA.userCommunityUuid }
     const avatarUpdatedAt = '2026-11-01T08:00:00.000Z'
     await enterWallet(page, graphql, MINE, {
@@ -288,6 +288,7 @@ test.describe('the own requests', () => {
       'src',
       `data:image/jpeg;base64,${FACE}`,
     )
+    await sameElementPicture(row(page, 3), info, 'support-thread-face', [address(page)])
     expect(graphql.sentFor('memberAvatars').map((sent) => sent.variables)).toEqual([
       { refs: [ref] },
     ])
