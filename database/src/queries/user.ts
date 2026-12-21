@@ -6,6 +6,7 @@ import {
   eq,
   exists,
   getColumns,
+  gt,
   gte,
   inArray,
   isNotNull,
@@ -925,6 +926,41 @@ export async function dbSelectLatestUserBalances(): Promise<
       ),
     )
     .orderBy(desc(transactionsTable.balanceDate), desc(transactionsTable.id))
+}
+
+/**
+ * The addresses of the members who can sign in, for the load tests (`backend/loadtest`). With
+ * `balanceOver` only those whose latest booking left them more than that, before decay.
+ */
+export async function dbSelectSignInEmails(balanceOver?: GradidoUnit): Promise<string[]> {
+  const latest = aliasedTable(transactionsTable, 't')
+  const rows = await drizzleDb()
+    .select({ email: userContactsTable.email })
+    .from(usersTable)
+    .innerJoin(userContactsTable, eq(userContactsTable.id, usersTable.emailId))
+    .leftJoin(
+      transactionsTable,
+      eq(
+        transactionsTable.id,
+        drizzleDb()
+          .select({ id: latest.id })
+          .from(latest)
+          .where(eq(latest.userId, usersTable.id))
+          .orderBy(desc(latest.balanceDate), desc(latest.id))
+          .limit(1),
+      ),
+    )
+    .where(
+      and(
+        eq(usersTable.foreign, false),
+        isNull(usersTable.deletedAt),
+        ne(usersTable.password, 0n),
+        eq(userContactsTable.emailChecked, true),
+        balanceOver && gt(transactionsTable.balance, balanceOver),
+      ),
+    )
+    .orderBy(usersTable.id)
+  return rows.map((row) => row.email)
 }
 
 /**
