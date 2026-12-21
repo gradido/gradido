@@ -365,13 +365,24 @@ async function send(
   at: Date,
   registered: number,
 ): Promise<null> {
-  const recipient = context.picker.pick(context.random, registered, member)
+  const recipient = context.picker.pick(
+    context.random,
+    registeredBy(context, at, registered),
+    member,
+  )
   const amount = affordable(context, member, at, context.random.amount(SEND_AMOUNTS))
   if (!recipient || !amount) {
     return null
   }
   await transfer(context, member, recipient, amount, at, null)
-  await event(context, EventType.USER_LOGIN, new Date(at.getTime() - 60_000), member, member, {})
+  await event(
+    context,
+    EventType.USER_LOGIN,
+    notBefore(new Date(at.getTime() - 60_000), member),
+    member,
+    member,
+    {},
+  )
   return null
 }
 
@@ -435,7 +446,11 @@ async function redeemLink(
   at: Date,
   registered: number,
 ): Promise<null> {
-  const recipient = context.picker.pick(context.random, registered, link.member)
+  const recipient = context.picker.pick(
+    context.random,
+    registeredBy(context, at, registered),
+    link.member,
+  )
   if (recipient && available(context, link.member, at).comparedTo(link.amount) >= 0n) {
     const sent = await transfer(context, link.member, recipient, link.amount, at, link.row.id)
     link.row.redeemedAt = at
@@ -533,10 +548,25 @@ async function transfer(
   return sent
 }
 
+/**
+ * Of the members registered by the end of the month (the first `registered`), how many are by
+ * `at`: the members are in the order they registered.
+ */
+function registeredBy(context: SimulationContext, at: Date, registered: number): number {
+  while (registered > 0 && context.members[registered - 1].createdAt > at) {
+    registered--
+  }
+  return registered
+}
+
+function notBefore(date: Date, member: ScaledMember): Date {
+  return date < member.createdAt ? member.createdAt : date
+}
+
 /** The logins, logouts and profile changes around a contribution: most of the events table. */
 async function memberSessionEvents(context: SimulationContext, member: ScaledMember, at: Date) {
   const { random } = context
-  const before = (minutes: number) => new Date(at.getTime() - minutes * 60_000)
+  const before = (minutes: number) => notBefore(new Date(at.getTime() - minutes * 60_000), member)
   for (let n = random.count(LOGINS_PER_CONTRIBUTION); n > 0; n--) {
     await event(context, EventType.USER_LOGIN, before(random.int(1, 600)), member, member, {})
   }

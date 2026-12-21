@@ -19,8 +19,8 @@ import {
   signInEmails,
 } from './rounds'
 
-// enough for the transfers of all rounds
-const SENDER_BALANCE = GradidoUnit.fromNumber(100)
+// a sender's balance in transfers, enough for all rounds
+const SENDER_BALANCE_TRANSFERS = 100n
 // Each signs in before the rounds, at a password derivation each: all of size S take minutes.
 const SENDER_COUNT = 64
 
@@ -53,9 +53,14 @@ async function signIn(url: string, emails: string[], password: string): Promise<
 
 async function main() {
   const url = await backendUrl()
-  const emails = (await signInEmails(SENDER_BALANCE)).slice(0, SENDER_COUNT)
-  const senders = await signIn(url, emails, option('password', 'Aa12345_'))
   const amount = option('amount', '1')
+  const amountUnit = GradidoUnit.fromString(amount)
+  if (!amountUnit.isPositive()) {
+    throw new Error(`--amount must be above 0, not ${amount}`)
+  }
+  const balance = GradidoUnit.fromGradidoCent(amountUnit.gddCent * SENDER_BALANCE_TRANSFERS)
+  const emails = (await signInEmails(balance)).slice(0, SENDER_COUNT)
+  const senders = await signIn(url, emails, option('password', 'Aa12345_'))
   const seconds = Number(option('seconds', '20'))
   let next = 0
   const rounds: Round[] = []

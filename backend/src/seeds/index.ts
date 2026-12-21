@@ -45,7 +45,19 @@ const RANDOM_USER_COUNT = 100
 const SIZE_S = process.argv.includes('--size=s')
 const WITH_DLT = process.env.SEED_DLT === 'true'
 // SEED_MEMBERS=20000 makes a smaller S, for a server with less room; the rest scales with it.
-const SCALED_MEMBERS = process.env.SEED_MEMBERS ? Number(process.env.SEED_MEMBERS) : undefined
+const SCALED_MEMBERS = scaledMembers(process.env.SEED_MEMBERS)
+
+// Checked when the module loads: before the database is emptied.
+function scaledMembers(value: string | undefined): number | undefined {
+  if (value === undefined) {
+    return undefined
+  }
+  const count = Number(value)
+  if (!Number.isSafeInteger(count) || count < 1) {
+    throw new Error(`SEED_MEMBERS must be a whole number above 0, not "${value}"`)
+  }
+  return count
+}
 const MODERATOR_EMAIL = 'peter@lustig.de'
 const logger = getLogger('seed')
 

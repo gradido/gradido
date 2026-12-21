@@ -124,9 +124,12 @@ export async function seedChat(context: SimulationContext): Promise<void> {
 export async function seedFavorites(context: SimulationContext): Promise<void> {
   const { random, members, now, sink } = context
   const givers = Math.round(members.length * FAVORITE_GIVER_SHARE)
+  // a giver can be drawn twice, and a pair is the primary key
+  const markedByGiver = new Map<ScaledMember, Set<ScaledMember>>()
   for (let n = 0; n < givers; n++) {
     const giver = random.pick(members)
-    const marked = new Set<ScaledMember>()
+    const marked = markedByGiver.get(giver) ?? new Set<ScaledMember>()
+    markedByGiver.set(giver, marked)
     for (let wanted = random.count(FAVORITES_PER_GIVER) + 1; wanted > 0; wanted--) {
       const favorite = context.picker.pick(random, members.length, giver)
       if (favorite && !marked.has(favorite)) {

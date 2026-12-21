@@ -102,6 +102,7 @@ export async function round(
   refusal: string,
 ): Promise<Round> {
   const result: Round = { concurrency, seconds, ok: 0, refused: 0, failed: 0, latencies: [] }
+  const roundStarted = performance.now()
   const end = Date.now() + seconds * 1000
   async function worker(number: number) {
     while (Date.now() < end) {
@@ -124,6 +125,8 @@ export async function round(
     }
   }
   await Promise.all(Array.from({ length: concurrency }, (_, number) => worker(number)))
+  // the requests still running at the end count, and so does the time they took
+  result.seconds = (performance.now() - roundStarted) / 1000
   return result
 }
 

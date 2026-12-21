@@ -53,7 +53,7 @@ turbo loadtest:send
 ```
 
 Books real transfers: on a seeded test database only. The senders (64 members with more
-than 100 GDD) sign in once and pay each other 1 GDD in a ring (`--amount`). Every booking takes the
+than 100 transfers' worth) sign in once and pay each other 1 GDD in a ring (`--amount`). Every booking takes the
 one mutex `TRANSACTIONS_LOCK`, so transfers a second stop growing with the concurrency; what
 grows is the wait.
 
