@@ -147,12 +147,14 @@ const keptFaces = new Resource(
  * then. Letters while the member's pictures are on their way: theirs are not to show first.
  */
 export function faceOf(pictured: Pictured): { source?: string; kept: boolean } {
+  // read before asking again, which forgets the failure: the own face stays meanwhile
+  const failed = keptFaces.hasErrors()
   // after a failure again, as soon as its wait (`getMinAgeMs`) is over
-  keptFaces.ensureLoaded(keptFaces.hasErrors() ? 0 : undefined)
+  keptFaces.ensureLoaded(failed ? 0 : undefined)
   const own = memberFaces.source(pictured)
   const kept = keptFaces.value?.get(keyOf(pictured))
   if (kept) {
     return { source: kept, kept: true }
   }
-  return { source: keptFaces.value || keptFaces.hasErrors() ? own : undefined, kept: false }
+  return { source: keptFaces.value || failed ? own : undefined, kept: false }
 }
