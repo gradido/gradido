@@ -52,6 +52,7 @@ export const threadMessageResultSchema = v.object({
   userAvatarColorIndex: v.nullable(v.number()),
   userGradidoID: v.nullable(jsonTextSchema),
   userCommunityUuid: v.nullable(jsonTextSchema),
+  userAvatarUpdatedAt: v.nullable(jsonTextSchema),
 })
 
 const communityContributionEntries = {

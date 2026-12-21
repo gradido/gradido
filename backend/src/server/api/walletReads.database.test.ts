@@ -45,7 +45,7 @@ let ticketId: number
 let gardenId: number
 
 const group = 'id tag name'
-const message = `id message createdAt type userAlias userAvatarColorIndex userGradidoID userCommunityUuid`
+const message = `id message createdAt type userAlias userAvatarColorIndex userGradidoID userCommunityUuid userAvatarUpdatedAt`
 const contribution = `id amount memo creationGroups { tag name } contributionDate contributionStatus updatedBy`
 
 const rest = async (path: string, member = bibi) => {
