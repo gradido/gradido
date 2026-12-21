@@ -79,9 +79,3 @@ export const logout = gql`
     logout(liteToken: $liteToken)
   }
 `
-
-export const startLiteSession = gql`
-  mutation {
-    startLiteSession
-  }
-`

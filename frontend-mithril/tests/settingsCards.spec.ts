@@ -68,6 +68,17 @@ test.describe('the Gradido card', () => {
     )
   })
 
+  test('says where it could not be drawn, and draws it again', async ({ page, graphql }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet leaves the place empty')
+    await page.route('**/img/gdd-coin.png', (route) => route.abort())
+    await enterWallet(page, graphql, ADDRESS, {}, NAMED)
+    const again = page.getByRole('button', { name: text('wait.retry') })
+    await expect(again).toBeVisible()
+    await page.unroute('**/img/gdd-coin.png')
+    await again.click()
+    await expect(preview(page)).toBeVisible()
+  })
+
   test('keeps what was chosen on this device, for this member alone', async ({ page, graphql }) => {
     await page.addInitScript(() =>
       localStorage.setItem('gradido-card-contact:somebody-else', 'fremd'),
@@ -180,11 +191,12 @@ test.describe('the thank-you card', () => {
     await expect(page.getByText(text('thank-you-card.settings.saved'))).toBeVisible()
     await expect(modal(page)).toHaveCount(0)
     await expect(page.getByTestId('thank-you-card-on')).toBeVisible()
-    expect(graphql.sentFor('setThankYouCardSettings').at(-1)?.variables).toEqual({
-      pin: '258013',
-      maxPerPayment: '50',
-      maxPerDay: '100',
-    })
+    // the new wallet sends the PIN alone: limits saved meanwhile stay
+    expect(graphql.sentFor('setThankYouCardSettings').at(-1)?.variables).toEqual(
+      info.project.name.startsWith('old')
+        ? { pin: '258013', maxPerPayment: '50', maxPerDay: '100' }
+        : { pin: '258013' },
+    )
   })
 
   test('forgets a PIN half typed', async ({ page, graphql }) => {
@@ -287,11 +299,20 @@ test.describe('the thank-you card', () => {
     await expect(modal(page)).toHaveCount(0)
   })
 
-  test('is asked about nothing where the address names no card', async ({ page, graphql }) => {
-    await enterWallet(page, graphql, `${ADDRESS}?block=abc`, on(ACTIVE))
-    await expect(page.getByTestId('thank-you-card-active')).toBeVisible()
-    await expect(modal(page)).toHaveCount(0)
-  })
+  for (const named of ['abc', '1.5']) {
+    test(`is asked about nothing where the address names no card: ${named}`, async ({
+      page,
+      graphql,
+    }, info) => {
+      test.skip(
+        named === '1.5' && info.project.name.startsWith('old'),
+        'the old wallet asks, and the server refuses',
+      )
+      await enterWallet(page, graphql, `${ADDRESS}?block=${named}`, on(ACTIVE))
+      await expect(page.getByTestId('thank-you-card-active')).toBeVisible()
+      await expect(modal(page)).toHaveCount(0)
+    })
+  }
 
   test('is switched off', async ({ page, graphql }) => {
     await enterWallet(page, graphql, ADDRESS, {

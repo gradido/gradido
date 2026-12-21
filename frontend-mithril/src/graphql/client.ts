@@ -1,7 +1,7 @@
 import CONFIG from '@frontend/config'
 import { type DocumentNode, print } from 'graphql'
 import m from 'mithril'
-import type { Result } from 'shared/browser'
+import { PASSWORD_CONFIRMATION_REQUIRED, type Result } from 'shared/browser'
 import * as v from 'valibot'
 import { toastErrorAfterReload } from '@/components/ui/Toasts'
 import { session } from '@/data/Session'
@@ -24,9 +24,6 @@ const answerSchema = v.object({
 
 // The certificate of the session was revoked, or it ran out: the session is over, in both apps.
 const REVOKED = '403.13 - Client certificate revoked'
-// The device's long-lived sign-in does not reach this question: it takes the session of the hour.
-// ⛔ One half of a contract with the backend (auth/LiteSession.ts): the pair moves together.
-const PASSWORD_REQUIRED = '403.14 - Password confirmation required'
 
 /**
  * Sends `document` to the backend as the member signed in, and reads the answer through `schema`:
@@ -119,7 +116,7 @@ export async function request<const TSchema extends v.GenericSchema>(
     session.updateToken(token, askingMemberId)
   }
 
-  if (answer.errors?.[0]?.message === PASSWORD_REQUIRED && !background) {
+  if (answer.errors?.[0]?.message === PASSWORD_CONFIRMATION_REQUIRED && !background) {
     return (await passwordConfirmation.ask())
       ? request(document, variables, schema)
       : { success: false, error: new Error(t('lite.not-confirmed')) }

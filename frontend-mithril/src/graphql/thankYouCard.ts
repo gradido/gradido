@@ -20,22 +20,6 @@ export const thankYouCard = gql`
   }
 `
 
-export const setThankYouCardSettings = gql`
-  mutation ($pin: String!, $maxPerPayment: GradidoUnit!, $maxPerDay: GradidoUnit!) {
-    setThankYouCardSettings(pin: $pin, maxPerPayment: $maxPerPayment, maxPerDay: $maxPerDay) {
-      updatedAt
-    }
-  }
-`
-
-export const setThankYouCardLimits = gql`
-  mutation ($maxPerPayment: GradidoUnit!, $maxPerDay: GradidoUnit!) {
-    setThankYouCardLimits(maxPerPayment: $maxPerPayment, maxPerDay: $maxPerDay) {
-      updatedAt
-    }
-  }
-`
-
 export const deleteThankYouCardSettings = gql`
   mutation {
     deleteThankYouCardSettings

@@ -3,7 +3,12 @@ import CONFIG from '@frontend/config'
 import { cardSlogan } from '@frontend/utils/cardSlogan'
 import { printThankYouCardSheet } from '@frontend/utils/thankYouCard'
 import m from 'mithril'
-import type { Result } from 'shared/browser'
+import {
+  type Result,
+  type ThankYouCardSettingsBody,
+  type ThankYouCardSettingsResult,
+  thankYouCardSettingsResultSchema,
+} from 'shared/browser'
 import * as v from 'valibot'
 import { SettingsSection } from '@/components/settings/SettingsSection'
 import { BusyButton } from '@/components/ui/BusyButton'
@@ -20,29 +25,31 @@ import {
   blockThankYouCard,
   createThankYouCard,
   deleteThankYouCardSettings,
-  setThankYouCardLimits,
-  setThankYouCardSettings,
   unblockThankYouCard,
 } from '@/graphql/thankYouCard'
 import { d, t } from '@/i18n'
+import { restClient, restRequest } from '@/rest/client'
 import {
   amountSchema,
   blockThankYouCardSchema,
+  cardIdInAddressSchema,
   createThankYouCardSchema,
   type OwnThankYouCard,
   requiredFieldSchema,
-  setThankYouCardLimitsSchema,
-  setThankYouCardSettingsSchema,
   unblockThankYouCardSchema,
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
 
-// what a member starts with, until they set limits of their own
-const FIRST_LIMITS = { maxPerPayment: '50', maxPerDay: '100' }
 // as the server takes it (ThankYouCardArgs)
 const LABEL_MAX_CHARS = 64
 
-type Limits = typeof FIRST_LIMITS
+/** Changes what is given and nothing else: a new PIN leaves limits saved meanwhile alone. */
+function saveSettings(body: ThankYouCardSettingsBody) {
+  return restRequest(
+    (headers) => restClient.api['thank-you-card'].settings.post(body, { headers }),
+    thankYouCardSettingsResultSchema,
+  )
+}
 
 export type ThankYouCardAttrs = {
   /** the id of the card to block, as the link of a receipt names it */
@@ -61,8 +68,8 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
 
   oninit({ attrs: { block } }: m.CVnode<ThankYouCardAttrs>) {
     thankYouCard.ensureLoaded(0)
-    const id = Number(block)
-    this.#toBlock = id > 0 ? id : undefined
+    const id = v.safeParse(cardIdInAddressSchema, block)
+    this.#toBlock = id.success ? id.output : undefined
   }
 
   // The link of a receipt asks, it does not block. What it asks for goes out of the address at
@@ -82,12 +89,8 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
     toastSuccess(text)
   }
 
-  async #setPin(pin: string, limits: Limits) {
-    const answer = await request(
-      setThankYouCardSettings,
-      { pin, ...limits },
-      setThankYouCardSettingsSchema,
-    )
+  async #setPin(pin: string) {
+    const answer = await saveSettings({ pin })
     await this.#done(answer, t('thank-you-card.settings.saved'))
     // refused, the window stands, with what was typed
     if (answer.success) {
@@ -109,7 +112,7 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
     }
   }
 
-  #pinWindow(limits: Limits) {
+  #pinWindow() {
     const schema = v.object({ pin: v.pipe(v.string(), v.regex(/^\d{6}$/)) })
     const close = () => {
       this.#settingPin = false
@@ -121,7 +124,7 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
         Form<typeof schema>,
         {
           schema,
-          onsubmit: ({ pin }) => this.#setPin(pin, limits),
+          onsubmit: ({ pin }) => this.#setPin(pin),
           submitBusyButton: m(BusyButton, { class: 'btn-gradido' }, t('form.save')),
           oncancel: close,
           buttonRowClass: 'justify-content-end gap-2 mt-3',
@@ -193,7 +196,7 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
     )
   }
 
-  #limitsForm(limits: Limits) {
+  #limitsForm(limits: ThankYouCardSettingsResult) {
     const schema = v.object({
       // positive is all the server asks of a limit
       maxPerPayment: amountSchema(Number.POSITIVE_INFINITY),
@@ -205,12 +208,11 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
         schema,
         onsubmit: async ({ maxPerPayment, maxPerDay }) =>
           this.#done(
-            await request(
-              setThankYouCardLimits,
-              // an amount travels as a string
-              { maxPerPayment: String(maxPerPayment), maxPerDay: String(maxPerDay) },
-              setThankYouCardLimitsSchema,
-            ),
+            // an amount travels as a string
+            await saveSettings({
+              maxPerPayment: String(maxPerPayment),
+              maxPerDay: String(maxPerDay),
+            }),
             t('thank-you-card.settings.saved'),
           ),
         submitBusyButton: m(BusyButton, { class: 'btn-gradido' }, t('form.save')),
@@ -338,7 +340,7 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
     )
   }
 
-  #on(limits: Limits, cards: OwnThankYouCard[]) {
+  #on(limits: ThankYouCardSettingsResult, cards: OwnThankYouCard[]) {
     const paying = cards.find((card) => !card.blockedAt)
     const blocked = cards.filter((card) => card.blockedAt)
     return m(
@@ -380,7 +382,7 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
     const { thankYouCardSettings: limits, thankYouCards: cards } = thankYouCard.value
     return [
       limits ? this.#on(limits, cards) : this.#off(),
-      this.#settingPin && this.#pinWindow(limits ?? FIRST_LIMITS),
+      this.#settingPin && this.#pinWindow(),
       this.#toBlock !== undefined && this.#blockQuestion(this.#toBlock, cards),
     ]
   }
@@ -394,7 +396,7 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
         m('.fw-bold.mb-1', t('thank-you-card.settings.title')),
         m(
           Placeholder,
-          { type: PlaceholderType.Block, height: '12rem', resource: thankYouCard },
+          { type: PlaceholderType.Block, height: '12rem', waitFor: thankYouCard },
           this.#loaded(),
         ),
       ),

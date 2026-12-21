@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
+import { changePasswordResultSchema } from 'shared/browser'
 import * as v from 'valibot'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Form } from '@/components/ui/form/Form'
@@ -8,11 +9,9 @@ import { PasswordField } from '@/components/ui/form/PasswordField'
 import { icon } from '@/components/ui/icon'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { session } from '@/data/Session'
-import { updateUserInfos } from '@/graphql/account'
-import { request } from '@/graphql/client'
 import { t } from '@/i18n'
+import { restClient, restRequest } from '@/rest/client'
 import { newPasswordSchema, requiredFieldSchema } from '@/schema'
-import { booleanAnswer } from '@/schema/Answer'
 import pencil from '~icons/bi/pencil'
 import xCircle from '~icons/bi/x-circle'
 import classes from './PasswordChange.module.css'
@@ -22,17 +21,24 @@ export class PasswordChange implements m.ClassComponent {
   #open = false
 
   async #change(password: string, passwordNew: string) {
-    const answer = await request(
-      updateUserInfos,
-      { password, passwordNew },
-      booleanAnswer('updateUserInfos'),
+    // the device's long-lived sign-in ends with the old password: kept, it starts anew
+    const kept = session.authTokenLite?.token
+    const answer = await restRequest(
+      (headers) =>
+        restClient.api.password.post(
+          { password, passwordNew, keepSignedIn: kept !== undefined },
+          { headers },
+        ),
+      changePasswordResultSchema,
     )
     if (!answer.success) {
       return toastError(answer.error.message)
     }
     toastSuccess(t('message.reset'))
     this.#open = false
-    await session.renewLiteToken()
+    if (kept) {
+      session.replaceLiteToken(kept, answer.value.liteToken)
+    }
   }
 
   #form() {

@@ -563,23 +563,26 @@ describe('the long-lived sign-in', () => {
     expect(session.validToken()).toBeNull()
   })
 
-  it('is replaced by a new one after a new password', async () => {
+  it('is replaced by the one the new password came with', () => {
     signIn()
     otherTabStores('gradido-lite-token', JSON.stringify({ token: 'before', member: BIBI }))
-    request.mockResolvedValueOnce({ success: true, value: { startLiteSession: 'after' } })
-    await session.renewLiteToken()
+    session.replaceLiteToken('before', 'after')
     expect(session.authTokenLite?.token).toBe('after')
   })
 
-  it('stays away where the member signed out before the new one came', async () => {
+  it('is none where the change brought none', () => {
     signIn()
     otherTabStores('gradido-lite-token', JSON.stringify({ token: 'before', member: BIBI }))
-    request.mockImplementationOnce(async () => {
-      otherTabStores(null, null)
-      return { success: true, value: { startLiteSession: 'after' } }
-    })
-    await session.renewLiteToken()
+    session.replaceLiteToken('before', null)
     expect(session.authTokenLite).toBeNull()
+  })
+
+  // signed out meanwhile, and in again: the new one keeps a sign-in nobody asked for
+  it('stays away where another took the place of the one replaced', () => {
+    signIn()
+    otherTabStores('gradido-lite-token', JSON.stringify({ token: 'since', member: BIBI }))
+    session.replaceLiteToken('before', 'after')
+    expect(session.authTokenLite?.token).toBe('since')
   })
 
   it('is kept for the member as ticked at the sign-in', async () => {

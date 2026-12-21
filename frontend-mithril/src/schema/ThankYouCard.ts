@@ -1,6 +1,14 @@
 // AI-GENERATED — not an architecture reference
 import * as v from 'valibot'
 
+/** A card's id as the link of a receipt names it, in the address: a GraphQL `Int` above 0. */
+export const cardIdInAddressSchema = v.pipe(
+  v.string(),
+  v.regex(/^\d{1,9}$/),
+  v.transform(Number),
+  v.minValue(1),
+)
+
 const ownCardSchema = v.object({
   id: v.number(),
   code: v.string(),
@@ -20,11 +28,3 @@ const changedCardSchema = v.object({ id: v.number() })
 export const createThankYouCardSchema = v.object({ createThankYouCard: changedCardSchema })
 export const blockThankYouCardSchema = v.object({ blockThankYouCard: changedCardSchema })
 export const unblockThankYouCardSchema = v.object({ unblockThankYouCard: changedCardSchema })
-
-const changedSettingsSchema = v.object({ updatedAt: v.string() })
-export const setThankYouCardSettingsSchema = v.object({
-  setThankYouCardSettings: changedSettingsSchema,
-})
-export const setThankYouCardLimitsSchema = v.object({
-  setThankYouCardLimits: changedSettingsSchema,
-})

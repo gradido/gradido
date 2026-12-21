@@ -25,9 +25,6 @@ import {
   ownEmailSchema,
   requestEmailChangeSchema,
   resendEmailChangeSchema,
-  setThankYouCardLimitsSchema,
-  setThankYouCardSettingsSchema,
-  startLiteSessionSchema,
   submitFirstCreationSchema,
   thankYouCardSchema,
   unblockThankYouCardSchema,
@@ -67,7 +64,7 @@ import {
   submitFirstCreation,
 } from './firstCreation'
 import { settleEventMatchingArrival } from './matching'
-import { avatarFull, login, logout, ownEmail, startLiteSession, verifyLogin } from './member'
+import { avatarFull, login, logout, ownEmail, verifyLogin } from './member'
 import {
   closeSupportTicket,
   createSupportTicket,
@@ -77,8 +74,6 @@ import {
   blockThankYouCard,
   createThankYouCard,
   deleteThankYouCardSettings,
-  setThankYouCardLimits,
-  setThankYouCardSettings,
   thankYouCard,
   unblockThankYouCard,
 } from './thankYouCard'
@@ -97,8 +92,6 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   createSupportTicketMessage: [createSupportTicketMessage, createSupportTicketMessageSchema],
   closeSupportTicket: [closeSupportTicket, booleanAnswer('closeSupportTicket')],
   thankYouCard: [thankYouCard, thankYouCardSchema],
-  setThankYouCardSettings: [setThankYouCardSettings, setThankYouCardSettingsSchema],
-  setThankYouCardLimits: [setThankYouCardLimits, setThankYouCardLimitsSchema],
   deleteThankYouCardSettings: [
     deleteThankYouCardSettings,
     booleanAnswer('deleteThankYouCardSettings'),
@@ -120,7 +113,6 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   verifyLogin: [verifyLogin, verifyLoginSchema],
   login: [login, v.object({ login: backendMemberSchema })],
   logout: [logout, booleanAnswer('logout')],
-  startLiteSession: [startLiteSession, startLiteSessionSchema],
   resendConfirmationEmail: [resendConfirmationEmail, booleanAnswer('resendConfirmationEmail')],
   createUser: [createUser, booleanAnswer('createUser')],
   forgotPassword: [forgotPassword, booleanAnswer('forgotPassword')],
