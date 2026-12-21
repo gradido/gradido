@@ -13,6 +13,7 @@ import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRME
 import { RIGHTS, rightsSet } from '@/auth/RIGHTS'
 import { roleOfHolder } from '@/auth/ROLES'
 import { Role } from '@/auth/Role'
+import { isConfirmationOverdue } from '@/data/EmailConfirmation.logic'
 
 /**
  * The check behind `{ rights: [...] }` of the REST routes (shared/src/api): the session token has
@@ -21,15 +22,15 @@ import { Role } from '@/auth/Role'
  * role), and with `renewToken` the token's successor.
  *
  * A device's long-lived sign-in ("Angemeldet bleiben", LiteSession.ts) reaches a route as it
- * reaches a resolver: with the rights of LITE_RIGHTS only, and a request of the member counts as a
- * use of it, one with `renewToken` false does not.
+ * reaches a resolver: with the rights of LITE_RIGHTS only -- a right the member holds beyond them
+ * is answered with PASSWORD_CONFIRMATION_REQUIRED, as isAuthorized does --, and a request of the
+ * member counts as a use of it, one with `renewToken` false does not.
  *
  * Cheaper than isAuthorized on purpose: one query for the role, which also says whether the
- * member may create (a project account may not: RESTRICTED_FOR_PROJECT_ACCOUNT, Forbidden). Not
- * covered: the dlt-connector, and the deny-list of an address not confirmed in time
- * (RESTRICTED_WHILE_UNCONFIRMED), which needs the address loaded -- a route asking for such a
- * right fails when it is defined, as one with a right that does not exist: the routes name theirs
- * as text.
+ * member may create (a project account may not: RESTRICTED_FOR_PROJECT_ACCOUNT, Forbidden) and
+ * whether their address is confirmed in time (else RESTRICTED_WHILE_UNCONFIRMED, Forbidden). Not
+ * covered: the dlt-connector. A route with a right that does not exist fails when it is defined:
+ * the routes name theirs as text.
  */
 export function authGuard(rightNames: string[]) {
   const unknown = rightNames.filter((rightName) => !rightsSet.has(rightName))
@@ -37,10 +38,7 @@ export function authGuard(rightNames: string[]) {
     throw new Error(`authGuard knows no right ${unknown.join(', ')}`)
   }
   const rights = rightNames as RIGHTS[]
-  const restricted = rights.filter((right) => RESTRICTED_WHILE_UNCONFIRMED.includes(right))
-  if (restricted.length) {
-    throw new Error(`authGuard does not check the restrictions of ${restricted.join(', ')}`)
-  }
+  const needsConfirmedAddress = rights.some((right) => RESTRICTED_WHILE_UNCONFIRMED.includes(right))
   const createsValue = rights.some((right) => RESTRICTED_FOR_PROJECT_ACCOUNT.includes(right))
   // TODO: different result type like revoked, invalid, wrong right
   return async (
@@ -60,9 +58,6 @@ export function authGuard(rightNames: string[]) {
     let successor: string | undefined
     let liteSession: LiteSession | undefined
     if (isLiteToken(token)) {
-      if (!rights.every((right) => LITE_RIGHTS.has(right))) {
-        return { success: false, error: new AuthError(AuthErrorType.Forbidden) }
-      }
       const foundLiteSession = await dbFindLiteSession(
         liteTokenHash(token),
         liteSessionUsedSince(now),
@@ -83,15 +78,27 @@ export function authGuard(rightNames: string[]) {
       successor = tokenResult.value.token
       gradidoId = tokenResult.value.subject
     }
-    const member = await usersRepro().userRoleByGradidoId(gradidoId)
+    const member = await usersRepro().authUserByGradidoId(gradidoId)
     if (!member) {
       // missing member means gradido id in token is invalid or member was deleted
       return { success: false, error: new AuthError(AuthErrorType.Unauthorized) }
     }
-    const role = liteSession ? liteRole(roleOfHolder(member)) : roleOfHolder(member)
+    const holderRole = roleOfHolder(member)
+    const role = liteSession ? liteRole(holderRole) : holderRole
+    // a right the member holds and this sign-in leaves to the password: the wallet asks for it
+    if (
+      liteSession &&
+      !rights.every((right) => LITE_RIGHTS.has(right)) &&
+      rights.every((right) => holderRole.hasRight(right))
+    ) {
+      return { success: false, error: new AuthError(AuthErrorType.PasswordConfirmationRequired) }
+    }
     if (
       !rights.every((right) => role.hasRight(right)) ||
-      (createsValue && !member.creationAllowed)
+      (createsValue && !member.creationAllowed) ||
+      (needsConfirmedAddress &&
+        !member.emailChecked &&
+        isConfirmationOverdue(member.createdAt, now))
     ) {
       return { success: false, error: new AuthError(AuthErrorType.Forbidden) }
     }

@@ -29,17 +29,22 @@ namespace gradido::user {
      */
     Balance balanceAt(db::Connection& connection, uint32_t userId, int64_t timeMs);
 
-    struct MemberRole {
+    struct AuthUser {
         bool found = false;
         uint32_t id = 0;
         bool hasRole = false;
         std::string role;
         bool supportDuty = false;
         bool creationAllowed = false;
+        bool emailChecked = false;
+        int64_t createdAtMs = 0;
     };
 
-    /** UserRepository.roleByGradidoId: the member of this community with the gradido id, their role row and whether they may create. */
-    MemberRole roleByGradidoId(db::Connection& connection, const Uuid& gradidoId);
+    /**
+     * UserRepository.authUserByGradidoId: the member of this community with the gradido id, their
+     * role row, whether they may create, and whether their address is confirmed and since when they are.
+     */
+    AuthUser authUserByGradidoId(db::Connection& connection, const Uuid& gradidoId);
 
     /** UserRepository.countUsers: how many accounts this community has, its own, with @p withDeleted the deleted ones too. */
     uint32_t countUsers(db::Connection& connection, bool withDeleted);

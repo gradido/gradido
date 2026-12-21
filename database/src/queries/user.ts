@@ -46,7 +46,7 @@ import {
   DBNotFoundError,
   isDuplicateEntry,
 } from '../errorTypes'
-import { MemberRole } from '../repositories'
+import { AuthUser } from '../repositories'
 import {
   eventsTable,
   transactionsTable,
@@ -313,14 +313,15 @@ export async function dbFindUserByGradidoId(
 }
 
 /**
- * The signed-in member of a session token and their role row, in one statement and nothing
- * more: what a route needs that checks a right without the whole user (backend
- * server/balance.ts). A home member not deleted, like isAuthorized loads; null for anybody else.
+ * The signed-in member of a session token, their role row and their address's confirmation, in
+ * one statement and nothing more: what a route needs that checks a right without the whole user
+ * (backend authGuard). A home member not deleted, like isAuthorized loads; null for anybody else.
+ * Every home member has an address: registering writes both in one transaction.
  */
-export async function dbFindUserRoleByGradidoId(
+export async function dbFindAuthUserByGradidoId(
   gradidoId: Uuid,
   tx?: DrizzleTransaction,
-): Promise<MemberRole | null> {
+): Promise<AuthUser | null> {
   const [row] = await prepared((tx) => {
     const gradidoId = sql.placeholder('gradidoId')
     return tx
@@ -329,8 +330,11 @@ export async function dbFindUserRoleByGradidoId(
         role: userRolesTable.role,
         supportDuty: userRolesTable.supportDuty,
         creationAllowed: usersTable.creationAllowed,
+        emailChecked: userContactsTable.emailChecked,
+        createdAt: usersTable.createdAt,
       })
       .from(usersTable)
+      .innerJoin(userContactsTable, eq(userContactsTable.id, usersTable.emailId))
       .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
       .where(
         and(

@@ -5,15 +5,19 @@ import * as v from 'valibot'
 import { DrizzleTransaction, prepared } from '../AppDatabase'
 import { DbFullUser, fullUserSchema } from '../data'
 import { dbSelectLastBalanceAndOpenLinkHolds } from '../queries'
-import { dbFindFullUserByGradidoId, dbFindUserRoleByGradidoId } from '../queries/user'
+import { dbFindAuthUserByGradidoId, dbFindFullUserByGradidoId } from '../queries/user'
 import { usersTable } from '../schemas/drizzle.schema'
 
-export type MemberRole = {
+/** What the check of a request needs of its member (backend authGuard), in one statement. */
+export type AuthUser = {
   id: number
   role: string | null
   supportDuty: boolean
   /** false for a project account: it creates nothing (RESTRICTED_FOR_PROJECT_ACCOUNT) */
   creationAllowed: boolean
+  /** with `createdAt`: whether the grace period of an unconfirmed address is over (RESTRICTED_WHILE_UNCONFIRMED) */
+  emailChecked: boolean
+  createdAt: Date
 }
 
 /**
@@ -62,8 +66,8 @@ export class UserRepository {
    * The member of this community with the gradido id, their role row (role null without one) and
    * whether they may create: what an auth check needs. Null where no member of this community has the id.
    */
-  async userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {
-    return dbFindUserRoleByGradidoId(gradidoId)
+  async authUserByGradidoId(gradidoId: Uuid): Promise<AuthUser | null> {
+    return dbFindAuthUserByGradidoId(gradidoId)
   }
 
   /**
@@ -115,8 +119,8 @@ export class NativeUserRepository extends UserRepository {
     return { balance: new GradidoUnit(balance), linkCount }
   }
 
-  override userRoleByGradidoId(gradidoId: Uuid): Promise<MemberRole | null> {
-    return this.native.roleByGradidoId(gradidoId.bytes)
+  override authUserByGradidoId(gradidoId: Uuid): Promise<AuthUser | null> {
+    return this.native.authUserByGradidoId(gradidoId.bytes)
   }
 
   override async findFullUserByGradidoId(gradidoId: Uuid): Promise<DbFullUser | null> {
