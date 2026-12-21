@@ -144,6 +144,7 @@ module.exports = {
           // Read by the Mithril wallet only (frontend-mithril/src), whose texts are these files
           // until the old wallet goes.
           'auth.textSize',
+          'avatar.frame',
           'error.no-storage',
           'form.validation.email',
           'form.validation.minLength',
