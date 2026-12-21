@@ -140,6 +140,11 @@ export const GMS_ACTIVE = v.pipe(
   v.description('Flag to indicate if the GMS (Geographic Member Search) service is used.'),
 )
 
+export const GMS_DASHBOARD_URL = v.pipe(
+  httpUrlSchema,
+  v.description('The URL for the GMS dashboard'),
+)
+
 // Deliberately separate from GMS_ACTIVE: that one switches the older GMS
 // integration (the overview card and the position export), and it is on in
 // production. Hanging the new matching off it would publish unfinished work the

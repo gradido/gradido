@@ -2,14 +2,14 @@
 import { onBeforeUnmount, ref } from 'vue'
 import { useQuery } from '@vue/apollo-composable'
 import { useThanksNudges } from '@/composables/useThanksNudges'
-import { transactionsQuery } from '@/graphql/transactions.graphql'
+import { thanksArrivals } from '@/graphql/transactions.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 import { arrivalItems } from '@/utils/thanksNudge'
 
 /**
  * The thank-yous received for the tile "Dein Dank ist da." at the top of the overview (W3,
- * components/Overview/ThanksArrivalTile): up to three of the last seven days that have no
- * reaction yet (utils/thanksNudge, `arrivalItems`).
+ * components/Overview/ThanksArrivalTile): up to three of the last seven days that are not
+ * answered yet (the server's word) nor put aside on this device (utils/thanksNudge, `arrivalItems`).
  *
  * ## The answer must not arrive late
  *
@@ -34,13 +34,6 @@ import { arrivalItems } from '@/utils/thanksNudge'
  */
 
 /**
- * How many of the member's newest bookings are read: the tile shows three, and a few bookings of
- * other kinds in between -- a creation, a link, a transfer sent -- must not push a thank-you of the
- * last days out of its sight. More belong in the booking list.
- */
-export const THANKS_ARRIVAL_PAGE_SIZE = 10
-
-/**
  * How long the overview waits for them: as long as the layout gives the answer to its own question
  * about the newest bookings -- the one that brings the balance above the page -- before it stops
  * showing its skeleton in the balance's place (DashboardLayout: "normally skeleton should be
@@ -51,7 +44,7 @@ export const THANKS_ARRIVAL_PATIENCE_MS = 1500
 
 /**
  * For the overview: `settled` says when its tiles may be painted, `thanks` which thank-yous the
- * tile shows -- newest first, the bookings as the list carries them.
+ * tile shows -- newest first.
  *
  * `thanks` is written at most once, on the way to `settled`, and never after it.
  */
@@ -78,25 +71,14 @@ export function useThanksArrivals() {
   const patience = setTimeout(() => settle(undefined), THANKS_ARRIVAL_PATIENCE_MS)
   onBeforeUnmount(() => clearTimeout(patience))
 
-  // ⚠️ A question of its own, beside the one the layout asks whenever the overview is opened (the
-  // newest eight bookings, for the column beside it, DashboardLayout). That one is the column's --
-  // eight, where Bernd wants them for now -- and its answer can land before this page is set up or
-  // after it (the page comes in once the old one has faded out), so the overview could not tell
-  // which of its answers is this visit's. One request more per opening of the overview, the
-  // column's size.
-  //
-  // `no-cache`: the next opening asks again, and the variables are the same for every member --
+  // `no-cache`: the next opening asks again, and the question is the same for every member --
   // a cached answer would be one key for all of them on a shared device.
-  const { onResult, onError } = useQuery(
-    transactionsQuery,
-    { currentPage: 1, pageSize: THANKS_ARRIVAL_PAGE_SIZE, order: 'DESC' },
-    { fetchPolicy: 'no-cache' },
-  )
+  const { onResult, onError } = useQuery(thanksArrivals, null, { fetchPolicy: 'no-cache' })
   onResult(({ data }) => {
     // Only an answer counts. A report without the list is not "no thank-you".
-    const transactions = data?.transactionList?.transactions
-    if (!Array.isArray(transactions)) return
-    settle(arrivalItems({ transactions, now: Date.now(), seen: isSeen }))
+    const received = data?.thanksArrivals
+    if (!Array.isArray(received)) return
+    settle(arrivalItems({ thanks: received, seen: isSeen }))
   })
   // No answer is not "none": the tiles come without it, and the next opening asks again.
   onError(() => settle(undefined))

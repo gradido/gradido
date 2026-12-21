@@ -10,11 +10,12 @@ import {
   isNotNull,
   isNull,
   lte,
+  notExists,
   or,
   SQL,
   sql,
 } from 'drizzle-orm'
-import { unionAll } from 'drizzle-orm/mysql-core'
+import { alias as aliasedTable, unionAll } from 'drizzle-orm/mysql-core'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   ContactOrigin,
@@ -31,9 +32,13 @@ import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
 import {
+  chatConversationMembersTable,
+  chatConversationsTable,
+  chatMessagesTable,
   TransactionInsert,
   TransactionSelect,
   transactionLinksTable,
+  transactionReactionsTable,
   transactionsTable,
   usersTable,
 } from '../schemas'
@@ -1186,54 +1191,123 @@ export async function dbSelectUnreadReceivedTransfers(
 }
 
 /**
- * When this member last sent Gradido to each of these members of this community: the time of the
- * member's newest SEND booking to each, by the counterparty's `users` id -- one entry per member
- * sent to, none for one never sent to. What a booking list says a thank-you was answered with
- * (F E-046, ThanksAnswer.logic in the backend): Gradido sent back to the giver after the
- * thank-you came.
+ * The thank-yous a member received since `since` and has not answered, newest first, at most
+ * `limit`: RECEIVE bookings from a member of this server (the giver's `users` row is not `foreign`
+ * -- the ones a member may react to), each with its giver, a deleted one too. An answer (F E-046)
+ * is a reaction, or after the thank-you came: Gradido sent to the giver, or a message of the member's own in the
+ * direct conversation of the two, not marked deleted.
  *
- * The member's own SEND rows only: a RECEIVE row is what came, not what went. By
- * `linked_user_id`, which a transfer between two members here carries on both of its rows; a
- * member of another community is named by the pair alone and is never asked for here.
+ * ⛔ A sending through a link (`transaction_link_id`) is no answer: it is booked when the other
+ * person redeems the link, whenever the link was made.
  *
- * ⛔ Not a sending through a link (`transaction_link_id`): redeeming a link books the transfer on
- * the maker's side at the moment the other person redeems it, whenever the link was made. A link
- * made before the thank-you and redeemed after it would count as an answer the member never gave.
- * Left out, too, is a link made after it: the time a link was made is no column of these rows.
- *
- * The time is read the way Drizzle reads a datetime, as UTC -- why that compares with the
- * booking times TypeORM reads is said where the two meet (ThanksAnswer.logic).
- *
- * An empty list asks nothing.
+ * ⚠️ The conversation is joined, and its newest own message read backwards by id: looked up inside
+ * the subquery it is searched anew for every message, and a plain NOT EXISTS on the messages reads
+ * the whole conversation of a thank-you not answered yet.
  */
-export async function dbSelectLastSentToByUser(
-  userId: number,
-  linkedUserIds: number[],
-): Promise<Array<{ linkedUserId: number; lastSentAt: Date }>> {
-  if (linkedUserIds.length === 0) {
-    return []
-  }
-  const rows = await drizzleDb()
-    .select({
-      linkedUserId: transactionsTable.linkedUserId,
-      lastSentAt: sql`max(${transactionsTable.balanceDate})`.mapWith(transactionsTable.balanceDate),
-    })
-    .from(transactionsTable)
-    .where(
-      and(
-        eq(transactionsTable.userId, userId),
-        eq(transactionsTable.typeId, TransactionTypeId.SEND),
-        inArray(transactionsTable.linkedUserId, linkedUserIds),
-        isNull(transactionsTable.transactionLinkId),
-      ),
-    )
-    .groupBy(transactionsTable.linkedUserId)
-  return rows.flatMap((row) =>
-    row.linkedUserId === null
-      ? []
-      : [{ linkedUserId: row.linkedUserId, lastSentAt: row.lastSentAt }],
-  )
+export async function dbSelectUnansweredThanks(
+  member: ChatMemberRef & { id: number },
+  since: Date,
+  limit: number,
+) {
+  return prepared((tx) => {
+    const userId = sql.placeholder('userId')
+    const communityUuid = sql.placeholder('communityUuid')
+    const gradidoId = sql.placeholder('gradidoId')
+    const sentBack = aliasedTable(transactionsTable, 'sent_back')
+    const own = aliasedTable(chatConversationMembersTable, 'own_membership')
+    const givers = aliasedTable(chatConversationMembersTable, 'giver_membership')
+    const direct = aliasedTable(chatConversationsTable, 'direct_conversation')
+    const directConversationId = tx
+      .select({ id: direct.id })
+      .from(givers)
+      .innerJoin(own, eq(own.conversationId, givers.conversationId))
+      .innerJoin(direct, eq(direct.id, givers.conversationId))
+      .where(
+        and(
+          eq(givers.communityUuid, usersTable.communityUuid),
+          eq(givers.gradidoId, usersTable.gradidoId),
+          eq(own.communityUuid, communityUuid),
+          eq(own.gradidoId, gradidoId),
+          eq(direct.kind, 'direct'),
+        ),
+      )
+      .limit(1)
+    const lastOwnMessageAt = tx
+      .select({ createdAt: chatMessagesTable.createdAt })
+      .from(chatMessagesTable)
+      .where(
+        and(
+          eq(chatMessagesTable.conversationId, chatConversationsTable.id),
+          eq(chatMessagesTable.senderCommunityUuid, communityUuid),
+          eq(chatMessagesTable.senderGradidoId, gradidoId),
+          isNull(chatMessagesTable.deletedAt),
+        ),
+      )
+      .orderBy(desc(chatMessagesTable.id))
+      .limit(1)
+    return tx
+      .select({
+        id: transactionsTable.id,
+        typeId: transactionsTable.typeId,
+        userId: transactionsTable.userId,
+        linkedUserId: usersTable.id,
+        transactionLinkId: transactionsTable.transactionLinkId,
+        transactionPictureId: transactionsTable.transactionPictureId,
+        amount: transactionsTable.amount,
+        memo: transactionsTable.memo,
+        balanceDate: transactionsTable.balanceDate,
+        giver: {
+          communityUuid: usersTable.communityUuid,
+          gradidoId: usersTable.gradidoId,
+          alias: usersTable.alias,
+          firstName: usersTable.firstName,
+          lastName: usersTable.lastName,
+        },
+      })
+      .from(transactionsTable)
+      .innerJoin(usersTable, eq(usersTable.id, transactionsTable.linkedUserId))
+      .leftJoin(chatConversationsTable, eq(chatConversationsTable.id, sql`${directConversationId}`))
+      .where(
+        and(
+          eq(transactionsTable.userId, userId),
+          eq(transactionsTable.typeId, TransactionTypeId.RECEIVE),
+          gte(transactionsTable.balanceDate, sql.placeholder('since')),
+          eq(usersTable.foreign, false),
+          notExists(
+            tx
+              .select({ id: transactionReactionsTable.id })
+              .from(transactionReactionsTable)
+              .where(eq(transactionReactionsTable.transactionId, transactionsTable.id)),
+          ),
+          notExists(
+            tx
+              .select({ id: sentBack.id })
+              .from(sentBack)
+              .where(
+                and(
+                  eq(sentBack.userId, userId),
+                  eq(sentBack.typeId, TransactionTypeId.SEND),
+                  eq(sentBack.linkedUserId, transactionsTable.linkedUserId),
+                  isNull(sentBack.transactionLinkId),
+                  gt(sentBack.balanceDate, transactionsTable.balanceDate),
+                ),
+              ),
+          ),
+          sql`coalesce(${lastOwnMessageAt} <= ${transactionsTable.balanceDate}, true)`,
+        ),
+      )
+      .orderBy(desc(transactionsTable.balanceDate), desc(transactionsTable.id))
+      .limit(sql.placeholder('limit'))
+  }).execute({
+    userId: member.id,
+    communityUuid: member.communityUuid,
+    gradidoId: member.gradidoId,
+    since,
+    limit,
+  })
 }
+
+export type UnansweredThanks = Awaited<ReturnType<typeof dbSelectUnansweredThanks>>[number]
 
 /**
  * Marks as seen the transfers the member received from `partner` up to `upToId`: what their

@@ -104,35 +104,24 @@ const router = createRouter({
 
 const NBSP = String.fromCharCode(160)
 const HEART = '❤️'
-const MINUTE = 60 * 1000
 /** When the picture of the first giver last changed: the key the face is stored under. */
 const PICTURE_DATE = new Date('2026-10-20T10:00:00.000Z')
 
-/** A thank-you received, as the booking list carries it. The lower the id, the newer. */
+/** A thank-you received, as `thanksArrivals` answers it. */
 const thanks = (id, extra = {}) => ({
   id,
-  typeId: 'RECEIVE',
   amount: '12.5',
-  balance: '112.5',
-  previousBalance: '100',
-  balanceDate: new Date(Date.now() - id * MINUTE).toISOString(),
   memo: `Danke für alles, ${id}`,
   linkedUser: {
     alias: `giver${id}`,
     gradidoID: `giver-${id}`,
     communityUuid: 'home-uuid',
-    communityName: 'Home',
     avatarColorIndex: id,
     avatarUpdatedAt: null,
   },
-  decay: null,
   linkId: null,
-  viaThankYouCard: false,
-  thankYouCardLabel: null,
   greeting: null,
   picture: null,
-  reaction: null,
-  canReact: true,
   ...extra,
 })
 
@@ -409,12 +398,11 @@ describe('ThanksArrivalTile', () => {
   })
 
   describe('the one tap', () => {
-    it('offers the choice of an emoji only where the member may react', () => {
-      mountTile([thanks(1), thanks(2, { canReact: false })])
+    it('offers the choice of an emoji', () => {
+      mountTile([thanks(1)])
 
       expect(choiceOf(1).exists()).toBe(true)
       expect(choiceOf(1).text()).toContain('React')
-      expect(choiceOf(2).exists()).toBe(false)
     })
 
     it('sends the emoji that was pressed, as the booking row does', async () => {
@@ -522,7 +510,7 @@ describe('ThanksArrivalTile', () => {
       mountTile([thanks(1), thanks(2)])
 
       // In a conversation opened over the overview: the same rule, said to every place.
-      await reactToTransaction({ mutate: server.mutate }, thanks(2), HEART)
+      await reactToTransaction({ mutate: server.mutate }, { id: 2, canReact: true }, HEART)
       await flushPromises()
 
       expect(itemIds()).toEqual([1])
@@ -678,7 +666,7 @@ describe('ThanksArrivalTile', () => {
   /**
    * W3b (F E-046): a conversation opened over the overview from the column beside it, and a
    * message to the giver written there -- the thank-you is answered and leaves the tile at once,
-   * as the server leaves it out on the next opening (`answered`).
+   * as the server leaves it out on the next opening.
    */
   describe('a message sent to the giver while the overview stands', () => {
     it('takes the thank-you of the person written to out, and leaves another', async () => {

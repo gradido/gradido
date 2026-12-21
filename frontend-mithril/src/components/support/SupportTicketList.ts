@@ -57,11 +57,7 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
     return [
       // a list that could not be read is no empty list
       !answer
-        ? m(
-            'div',
-            { 'aria-busy': String(this.#list.isLoading()) },
-            m(Placeholder, { type: PlaceholderType.Row, resource: this.#list }),
-          )
+        ? m(Placeholder, { type: PlaceholderType.Row, resource: this.#list })
         : answer.tickets.length === 0
           ? m(
               '.page-text',
