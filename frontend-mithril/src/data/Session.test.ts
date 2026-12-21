@@ -563,6 +563,25 @@ describe('the long-lived sign-in', () => {
     expect(session.validToken()).toBeNull()
   })
 
+  it('is replaced by a new one after a new password', async () => {
+    signIn()
+    otherTabStores('gradido-lite-token', JSON.stringify({ token: 'before', member: BIBI }))
+    request.mockResolvedValueOnce({ success: true, value: { startLiteSession: 'after' } })
+    await session.renewLiteToken()
+    expect(session.authTokenLite?.token).toBe('after')
+  })
+
+  it('stays away where the member signed out before the new one came', async () => {
+    signIn()
+    otherTabStores('gradido-lite-token', JSON.stringify({ token: 'before', member: BIBI }))
+    request.mockImplementationOnce(async () => {
+      otherTabStores(null, null)
+      return { success: true, value: { startLiteSession: 'after' } }
+    })
+    await session.renewLiteToken()
+    expect(session.authTokenLite).toBeNull()
+  })
+
   it('is kept for the member as ticked at the sign-in', async () => {
     signIn()
     await session.login({ ...member(BIBI), liteToken: 'lite_new' })

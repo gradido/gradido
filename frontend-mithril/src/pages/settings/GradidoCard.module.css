@@ -1,0 +1,16 @@
+/* AI-GENERATED — not an architecture reference */
+
+.preview {
+  width: 100%;
+  max-width: 24rem;
+  height: auto;
+  display: block;
+}
+
+/* Keeps the preview's place until it is drawn. A width of its own: the column takes its width
+   from what is in it. */
+.empty {
+  width: 24rem;
+  max-width: 100%;
+  min-height: 4rem;
+}

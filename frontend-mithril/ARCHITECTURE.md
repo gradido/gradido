@@ -455,8 +455,8 @@ m(Form<typeof sendSchema>, { schema: sendSchema, submitBusyButton, onsubmit: sen
   `tests/browsers/amount.spec.ts` holds the text field in Chromium, Firefox and WebKit, in
   every language the wallet has.
 - A rule that asks the server (the user name is taken) is not part of the schema: the page asks
-  after the schema passed, and hands the field the sentence -- an attribute `Field` gets with
-  the first form that needs it.
+  after the schema passed, and hands the field that it asks (`pending`) and the sentence
+  (`refusal`), as `components/member/AliasField.ts` does.
 - The sentences stay the texts of today. Those the old wallet took from vee-validate's own
   dictionary (`required`, `email`, `min`, `max`) get keys in the wallet's files with the first
   form that needs them.

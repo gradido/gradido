@@ -7,6 +7,7 @@ import { toastErrorAfterReload } from '@/components/ui/Toasts'
 import { session } from '@/data/Session'
 import { t } from '@/i18n'
 import { appOutdated } from '@/store/appOutdated'
+import { passwordConfirmation } from '@/store/passwordConfirmation'
 
 // What a GraphQL server answers with, whatever was asked.
 const answerSchema = v.object({
@@ -23,10 +24,15 @@ const answerSchema = v.object({
 
 // The certificate of the session was revoked, or it ran out: the session is over, in both apps.
 const REVOKED = '403.13 - Client certificate revoked'
+// The device's long-lived sign-in does not reach this question: it takes the session of the hour.
+// ⛔ One half of a contract with the backend (auth/LiteSession.ts): the pair moves together.
+const PASSWORD_REQUIRED = '403.14 - Password confirmation required'
 
 /**
  * Sends `document` to the backend as the member signed in, and reads the answer through `schema`:
  * what the caller uses of it, with defaults where the server may send null.
+ *
+ * Where the server wants the password first, the member is asked for it, and the question goes again.
  *
  * A failure the wallet is not to blame for -- no network, an error of the server, an answer that
  * does not fit -- is returned. A mistake of the caller throws: a variable `document` does not
@@ -113,6 +119,11 @@ export async function request<const TSchema extends v.GenericSchema>(
     session.updateToken(token, askingMemberId)
   }
 
+  if (answer.errors?.[0]?.message === PASSWORD_REQUIRED && !background) {
+    return (await passwordConfirmation.ask())
+      ? request(document, variables, schema)
+      : { success: false, error: new Error(t('lite.not-confirmed')) }
+  }
   if (answer.errors) {
     return {
       success: false,

@@ -8,8 +8,9 @@ import { BASE_PATH } from '@/browser/basePath'
 import { toastError, toastErrorAfterReload, toastSuccess } from '@/components/ui/Toasts'
 import { updateUserInfos } from '@/graphql/account'
 import { request } from '@/graphql/client'
-import { logout as logoutDocument, verifyLogin } from '@/graphql/member'
+import { logout as logoutDocument, startLiteSession, verifyLogin } from '@/graphql/member'
 import { Language, setLocale, t } from '@/i18n'
+import { startLiteSessionSchema } from '@/schema/Account'
 import { booleanAnswer } from '@/schema/Answer'
 import { BackendMember, Member, memberSchema, verifyLoginSchema } from '@/schema/Member'
 import { ownPathSchema } from '../schema/Path'
@@ -263,6 +264,20 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   }
 
   /**
+   * Saves what the member changed of themselves, and takes it here once the server has. Says
+   * whether it did; why it did not is told.
+   */
+  async saveMember(changes: Partial<Member>) {
+    const answer = await request(updateUserInfos, changes, booleanAnswer('updateUserInfos'))
+    if (answer.success) {
+      this.updateMember(changes)
+    } else {
+      toastError(answer.error.message)
+    }
+    return answer.success
+  }
+
+  /**
    * The windows of the first logins closed until the next start: the next sign-in, or the next
    * day for a member who stays signed in for weeks.
    */
@@ -391,6 +406,29 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
       // not said where it fails: the language shown is the chosen one all the same
       await request(updateUserInfos, { locale: preLoginLanguage }, booleanAnswer('updateUserInfos'))
+    }
+  }
+
+  /**
+   * A new password ends every long-lived sign-in of the member, this device's as well: a device
+   * that kept them signed in keeps them anew. Only while the one it replaces is still kept: signed
+   * out meanwhile, and in again, the answer would keep a sign-in nobody asked for.
+   */
+  async renewLiteToken() {
+    const replaced = this.authTokenLite?.token
+    if (!replaced) {
+      return
+    }
+    const answer = await request(startLiteSession, {}, startLiteSessionSchema)
+    if (this.authTokenLite?.token === replaced) {
+      this.#liteToken.set(
+        v.parse(
+          liteTokenSchema,
+          answer.success
+            ? { token: answer.value.startLiteSession, member: this.state.member?.gradidoID }
+            : null,
+        ),
+      )
     }
   }
 

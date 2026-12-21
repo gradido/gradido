@@ -52,6 +52,7 @@ mock.module('@frontend/config', () => ({
 const { request } = await import('./client')
 const { session } = await import('@/data/Session')
 const { appOutdated } = await import('@/store/appOutdated')
+const { passwordConfirmation } = await import('@/store/passwordConfirmation')
 
 const NOW = 1760000000000
 const balance = parse('query ($currency: String) { balance(currency: $currency) }')
@@ -191,6 +192,44 @@ describe('request', () => {
       })
       await answered
       expect(redraw).toHaveBeenCalled()
+    })
+
+    describe('wants the password first', () => {
+      const refusal = { errors: [{ message: '403.14 - Password confirmation required' }] }
+
+      it('asks the member for it, and the question again', async () => {
+        signIn(BIBI)
+        const changing = request(balance, { currency: 'GDD' }, balanceSchema)
+        asked[0].answer(refusal)
+        await new Promise((resolve) => setTimeout(resolve))
+        expect(passwordConfirmation.isOpen()).toBe(true)
+        session.updateToken(tokenOf(BIBI, { iat: 2 }))
+        passwordConfirmation.settle(true)
+        await new Promise((resolve) => setTimeout(resolve))
+        expect(passwordConfirmation.isOpen()).toBe(false)
+        expect(asked[1].options.body.variables).toEqual({ currency: 'GDD' })
+        expect(asked[1].options.headers.Authorization).toBe(`Bearer ${tokenOf(BIBI, { iat: 2 })}`)
+        asked[1].answer({ data: { balance: 1 } })
+        expect(await changing).toEqual({ success: true, value: { balance: 1 } })
+      })
+
+      it('is a failure where the member does not give it', async () => {
+        signIn(BIBI)
+        const changing = request(balance, {}, balanceSchema)
+        asked[0].answer(refusal)
+        await new Promise((resolve) => setTimeout(resolve))
+        passwordConfirmation.settle(false)
+        expect((await changing).success).toBe(false)
+        expect(asked).toHaveLength(1)
+      })
+
+      it('opens no window for a question asked in the background', async () => {
+        signIn(BIBI)
+        const polling = request(balance, {}, balanceSchema, { background: true })
+        asked[0].answer(refusal)
+        expect((await polling).success).toBe(false)
+        expect(passwordConfirmation.isOpen()).toBe(false)
+      })
     })
 
     it('ends the session where its certificate was revoked', async () => {

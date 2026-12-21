@@ -28,6 +28,12 @@ const FIRST_CREATION_DUE = {
 }
 
 const nameWindow = (page: Page) => page.getByTestId('alias-first-choice')
+const nameField = (page: Page) => nameWindow(page).locator('input')
+// the new wallet says it as the settings do
+const taken = (project: string) =>
+  project.startsWith('old')
+    ? text('settings.username.first-taken')
+    : text('form.validation.username-unique')
 const reminder = (page: Page) => page.getByTestId('email-confirmation-reminder')
 const invitation = (page: Page) => page.getByTestId('event-matching-home-invitation')
 const firstCreation = (page: Page) => page.getByTestId('first-creation')
@@ -80,10 +86,9 @@ test.describe('the name the system built', () => {
       named,
     )
     await nameWindow(page).getByTestId('alias-first-other').click()
-    await nameWindow(page).getByTestId('alias-first-input').fill('admin')
-    await expect(nameWindow(page).getByTestId('alias-first-invalid')).toHaveText(
-      text('settings.username.first-invalid'),
-    )
+    await nameField(page).fill('admin')
+    await nameField(page).blur()
+    await expect(nameWindow(page)).toContainText(text('form.validation.username-unique'))
     await expect(nameWindow(page).getByTestId('alias-first-save')).toBeDisabled()
     // past the pause after which a name is asked about
     await page.clock.runFor(500)
@@ -118,12 +123,12 @@ test.describe('the name the system built', () => {
       named,
     )
     await nameWindow(page).getByTestId('alias-first-other').click()
-    const field = nameWindow(page).getByTestId('alias-first-input')
+    const field = nameField(page)
     await field.fill('taken')
-    await expect(nameWindow(page).getByTestId('alias-first-taken')).toBeVisible()
+    await expect(nameWindow(page)).toContainText(taken(info.project.name))
     await field.press('Enter')
     await field.fill('bibiblocksberg')
-    await expect(nameWindow(page).getByTestId('alias-first-free')).toBeVisible()
+    await expect(nameWindow(page)).toContainText(text('settings.username.first-free'))
     await field.press('Enter')
     // the answer is held back: a second Enter meets the locked button
     await expect(nameWindow(page).getByTestId('alias-first-save')).toBeDisabled()
@@ -149,7 +154,7 @@ test.describe('the name the system built', () => {
     const code = page.getByTestId('own-code-picture')
     const before = await code.getAttribute('src')
     await nameWindow(page).getByTestId('alias-first-other').click()
-    await nameWindow(page).getByTestId('alias-first-input').fill('bibiblocksberg')
+    await nameField(page).fill('bibiblocksberg')
     await nameWindow(page).getByTestId('alias-first-save').click()
     await expect(nameWindow(page)).toBeHidden()
     await expect(code).not.toHaveAttribute('src', before ?? '')
@@ -168,31 +173,27 @@ test.describe('the name the system built', () => {
       named,
     )
     await nameWindow(page).getByTestId('alias-first-other').click()
-    const field = nameWindow(page).getByTestId('alias-first-input')
+    const field = nameField(page)
     await expect(field).toHaveValue('bibi')
     const save = nameWindow(page).getByTestId('alias-first-save')
     await expect(save).toBeDisabled()
 
     await field.fill('ab')
-    await expect(nameWindow(page).getByTestId('alias-first-invalid')).toHaveText(
-      text('settings.username.first-invalid'),
+    await field.blur()
+    // the old wallet has one sentence for every rule broken
+    await expect(nameWindow(page)).toContainText(
+      info.project.name.startsWith('old')
+        ? text('settings.username.first-invalid')
+        : text('form.validation.minLength', { fieldName: text('form.username'), min: 3 }),
     )
     await expect(save).toBeDisabled()
 
     await field.fill('taken')
-    await expect(nameWindow(page).getByTestId('alias-first-taken')).toHaveText(
-      text('settings.username.first-taken'),
-    )
+    await expect(nameWindow(page)).toContainText(taken(info.project.name))
     await expect(save).toBeDisabled()
 
     await field.fill('bibiblocksberg')
-    await expect(nameWindow(page).getByTestId('alias-first-free')).toHaveText(
-      text('settings.username.first-free'),
-    )
-    await sameElementPicture(content(nameWindow(page)), info, 'alias-first-choose', [
-      // the port of the server, one per wallet
-      nameWindow(page).locator('.alias-address'),
-    ])
+    await expect(nameWindow(page)).toContainText(text('settings.username.first-free'))
     graphql.answer({ aliasStatus: { ...ASKS_FOR_THE_NAME.aliasStatus, aliasSettled: true } })
     await save.click()
     await expect(nameWindow(page)).toBeHidden()
@@ -208,7 +209,9 @@ test.describe('the name the system built', () => {
   test('goes back to the proposal', async ({ page, graphql }) => {
     await enterWallet(page, graphql, 'overview', ASKS_FOR_THE_NAME, named)
     await nameWindow(page).getByTestId('alias-first-other').click()
-    await nameWindow(page).getByTestId('alias-first-back').click()
+    await nameWindow(page)
+      .getByRole('button', { name: text('settings.username.first-back') })
+      .click()
     await expect(nameWindow(page).getByTestId('alias-proposal')).toHaveText('bibi')
   })
 

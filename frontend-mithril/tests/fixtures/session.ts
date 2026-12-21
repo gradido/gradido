@@ -14,6 +14,7 @@ export const bibi = (more = {}) => ({
   klickTipp: { newsletterState: false },
   // asked for by the old wallet's verifyLogin
   aboutMe: null,
+  emailContact: { email: 'bibi@bloxberg.de' },
   ...more,
 })
 
