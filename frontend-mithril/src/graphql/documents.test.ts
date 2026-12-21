@@ -33,6 +33,12 @@ import {
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
 import {
+  keptPictureFullSchema,
+  keptPicturesSchema,
+  memberAvatarFullSchema,
+  memberAvatarsSchema,
+} from '@/schema/Picture'
+import {
   authenticateHumhubAutoLogin,
   cancelEmailChange,
   confirmEmail,
@@ -65,6 +71,14 @@ import {
 } from './firstCreation'
 import { settleEventMatchingArrival } from './matching'
 import { avatarFull, login, logout, ownEmail, verifyLogin } from './member'
+import {
+  keptPictureFull,
+  keptPictures,
+  memberAvatarFull,
+  memberAvatars,
+  removeUserAvatar,
+  setUserAvatar,
+} from './pictures'
 import {
   closeSupportTicket,
   createSupportTicket,
@@ -130,6 +144,12 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   startFirstCreationTest: [startFirstCreationTest, booleanAnswer('startFirstCreationTest')],
   ownEmail: [ownEmail, ownEmailSchema],
   avatarFull: [avatarFull, avatarFullSchema],
+  memberAvatars: [memberAvatars, memberAvatarsSchema],
+  memberAvatarFull: [memberAvatarFull, memberAvatarFullSchema],
+  keptPictures: [keptPictures, keptPicturesSchema],
+  keptPictureFull: [keptPictureFull, keptPictureFullSchema],
+  setUserAvatar: [setUserAvatar, booleanAnswer('setUserAvatar')],
+  removeUserAvatar: [removeUserAvatar, booleanAnswer('removeUserAvatar')],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,
     v.object({ authenticateHumhubAutoLogin: v.string() }),

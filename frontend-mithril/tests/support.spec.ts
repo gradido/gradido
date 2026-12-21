@@ -3,7 +3,7 @@
 // community says of itself.
 import type { Page } from '@playwright/test'
 import { expect, Failure, test } from './fixtures/graphql'
-import { sameElementPicture } from './fixtures/picture'
+import { FACE, sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
 import { enterWallet } from './fixtures/wallet'
@@ -269,6 +269,27 @@ test.describe('the own requests', () => {
     await expect(shown).toContainText('Mein Profilbild.')
     expect(graphql.sentFor('createSupportTicketMessage').map((sent) => sent.variables)).toEqual([
       { supportTicketId: 3, message: 'Mein Profilbild.' },
+    ])
+  })
+
+  test('show the face the moderator shows', async ({ page, graphql }) => {
+    const ref = { gradidoID: MONA.userGradidoID, communityUuid: MONA.userCommunityUuid }
+    const avatarUpdatedAt = '2026-11-01T08:00:00.000Z'
+    await enterWallet(page, graphql, MINE, {
+      ...PAGE,
+      ...tickets([ticket(3, { status: 'IN_PROGRESS' })]),
+      listSupportTicketMessages: [
+        message(1, 'Welches Bild?', { userAvatarUpdatedAt: avatarUpdatedAt }),
+      ],
+      memberAvatars: [{ ...ref, avatar: FACE, avatarUpdatedAt }],
+    })
+    await row(page, 3).getByTestId('support-ticket-chat').click()
+    await expect(row(page, 3).locator('.is-moderator .app-avatar img')).toHaveAttribute(
+      'src',
+      `data:image/jpeg;base64,${FACE}`,
+    )
+    expect(graphql.sentFor('memberAvatars').map((sent) => sent.variables)).toEqual([
+      { refs: [ref] },
     ])
   })
 

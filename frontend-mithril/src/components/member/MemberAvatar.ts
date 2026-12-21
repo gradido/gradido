@@ -15,6 +15,8 @@ export type MemberAvatarAttrs = m.Attributes & {
   colorIndex?: number | null
   /** No picture yet, and the member can set one: pale, with a dashed ring. */
   quiet?: boolean
+  /** opens the picture large: the circle is a button then, called `label` */
+  zoom?: { label: string; open: () => void }
 }
 
 /**
@@ -23,15 +25,19 @@ export type MemberAvatarAttrs = m.Attributes & {
  */
 export class MemberAvatar implements m.ClassComponent<MemberAvatarAttrs> {
   view({
-    attrs: { size, initials, src, colorSeed, colorIndex, quiet, ...circle },
+    attrs: { size, initials, src, colorSeed, colorIndex, quiet, zoom, ...circle },
   }: m.Vnode<MemberAvatarAttrs>) {
     const palette =
       AVATAR_COLOR_PALETTE[colorIndex ?? -1] ?? avatarPaletteEntry(colorSeed ?? initials)
     return m(
-      '.app-avatar.d-flex.justify-content-center.align-items-center.rounded-circle',
+      `${zoom ? 'button.app-avatar-zoomable' : 'div'}.app-avatar.d-flex.justify-content-center.align-items-center.rounded-circle`,
       {
         ...circle,
         class: [circle.class, quiet && !src ? 'app-avatar-quiet' : ''].join(' '),
+        type: zoom && 'button',
+        title: zoom?.label,
+        'aria-label': zoom?.label,
+        onclick: zoom?.open,
         style: {
           width: `${size}px`,
           height: `${size}px`,
