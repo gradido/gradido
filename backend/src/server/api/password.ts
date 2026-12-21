@@ -46,18 +46,18 @@ export async function changePassword(
     passwordNew,
   )
   const liteToken = keepSignedIn ? newLiteToken() : null
-  // the password, the end of the old sign-ins and the new one land together or not at all
+  // the password, the end of the old sign-ins, the new one and the event land together or not at
+  // all: committed without its answer, the device would never get its new token
   await drizzleDb().transaction(async (tx: DrizzleTransaction) => {
     await dbUserUpdatePassword(id, PasswordEncryptionType.GRADIDO_ID, passwordHash, undefined, tx)
     await dbEndLiteSessionsOf(id, tx)
     if (liteToken) {
       await dbStartLiteSession(id, liteTokenHash(liteToken), liteSessionUsedSince(new Date()), tx)
     }
-  })
-  await dbInsertEvent({
-    type: EventType.USER_INFO_UPDATE,
-    affectedUserId: id,
-    actingUserId: id,
+    await dbInsertEvent(
+      { type: EventType.USER_INFO_UPDATE, affectedUserId: id, actingUserId: id },
+      tx,
+    )
   })
   return ok({ liteToken })
 }
