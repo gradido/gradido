@@ -156,7 +156,7 @@ export class EmailChange implements m.ClassComponent {
       '#user-email',
       m(
         Placeholder,
-        { type: PlaceholderType.Block, height: '9rem', resource: accountSettings },
+        { type: PlaceholderType.Block, height: '9rem', waitFor: accountSettings },
         m('label.form-label.d-block', { for: 'email-current' }, t('form.email')),
         m('input.form-control#email-current', {
           value: account?.email,

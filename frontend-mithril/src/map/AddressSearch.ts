@@ -1,10 +1,10 @@
 // AI-GENERATED — not an architecture reference
 import './AddressSearch.css'
 import m from 'mithril'
+import { TypeAhead } from '@/data/TypeAhead'
 import type { Address, Position } from './Address.schema'
 import { searchAddresses } from './searchAddresses'
 
-const SEARCH_AFTER_MS = 300
 const MIN_LETTERS = 3
 
 export type AddressSearchAttrs = {
@@ -25,43 +25,33 @@ export type AddressSearchAttrs = {
 export class AddressSearch implements m.ClassComponent<AddressSearchAttrs> {
   #open = false
   #typed = ''
-  #addresses: Address[] = []
   #active = 0
-  // the timer of the last search, also once it ran: what was asked before it is out of date
-  #lastSearch?: number
+  // where the map looks when the typing rests, not when it began
+  #near!: () => Position
+  readonly #search = new TypeAhead((query: string) => searchAddresses(query, this.#near()))
   #lens?: HTMLElement
 
+  oninit({ attrs: { near } }: m.Vnode<AddressSearchAttrs>) {
+    this.#near = near
+  }
+
   onremove() {
-    this.#forgetSearch()
+    this.#search.stop()
   }
 
-  #forgetSearch() {
-    clearTimeout(this.#lastSearch)
-    this.#lastSearch = undefined
+  get #addresses() {
+    return this.#search.lastAnswer ?? []
   }
 
-  #type(typed: string, near: () => Position) {
+  #type(typed: string) {
     this.#typed = typed
-    this.#forgetSearch()
+    this.#active = 0
     const query = typed.trim()
-    if (query.length < MIN_LETTERS) {
-      this.#addresses = []
-      return
-    }
-    const search = window.setTimeout(async () => {
-      const addresses = await searchAddresses(query, near())
-      if (search === this.#lastSearch) {
-        this.#addresses = addresses
-        this.#active = 0
-      }
-    }, SEARCH_AFTER_MS)
-    this.#lastSearch = search
+    this.#search.type(query.length < MIN_LETTERS ? undefined : query)
   }
 
   #close() {
-    this.#forgetSearch()
-    this.#typed = ''
-    this.#addresses = []
+    this.#type('')
     this.#open = false
     // the field that had the focus goes
     this.#lens?.focus()
@@ -86,6 +76,7 @@ export class AddressSearch implements m.ClassComponent<AddressSearchAttrs> {
   }
 
   view({ attrs: { id, label, near, onpick } }: m.Vnode<AddressSearchAttrs>) {
+    this.#near = near
     const found = this.#addresses.length > 0
     return m('.address-search', [
       m(
@@ -137,7 +128,7 @@ export class AddressSearch implements m.ClassComponent<AddressSearchAttrs> {
             'aria-activedescendant': found ? `${id}-address-${this.#active}` : undefined,
             value: this.#typed,
             oncreate: ({ dom }: m.VnodeDOM) => (dom as HTMLInputElement).focus(),
-            oninput: ({ target }: { target: HTMLInputElement }) => this.#type(target.value, near),
+            oninput: ({ target }: { target: HTMLInputElement }) => this.#type(target.value),
             onkeydown: (event: KeyboardEvent) => this.#onkeydown(event, onpick),
           }),
           found &&

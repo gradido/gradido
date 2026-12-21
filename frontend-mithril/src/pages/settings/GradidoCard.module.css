@@ -7,8 +7,9 @@
   display: block;
 }
 
-/* Keeps the preview's place until it is drawn. A width of its own: the column takes its width
-   from what is in it. */
+/* The preview's place, and the sentence's where there is no card. A width of its own: the
+   column takes its width from what is in it. */
+.place,
 .empty {
   width: 24rem;
   max-width: 100%;

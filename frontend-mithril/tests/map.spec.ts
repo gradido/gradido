@@ -214,12 +214,16 @@ test('shows the places for the words typed last', async ({ page, graphql }, info
   await field(page).fill('Alts')
   await expect.poll(() => asked.length).toBe(1)
   await field(page).fill('Prag')
-  await expect(page.getByRole('option')).toHaveText(['Prag'])
-
+  if (!isOld(info)) {
+    // one question at a time: Prag waits for the answer to Alts, past twice the rest of the typing
+    await page.waitForTimeout(600)
+    expect(asked).toHaveLength(1)
+  }
   const late = page.waitForResponse((response) => response.url().includes('query=Alts'))
   answerFirst?.([OLD_TOWN])
   await (await late).finished()
-  // once what it would change is drawn
+  await expect(page.getByRole('option')).toHaveText(['Prag'])
+  // once what the late answer would change is drawn
   await page.evaluate(
     () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
   )

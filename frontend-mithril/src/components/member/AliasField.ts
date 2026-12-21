@@ -1,9 +1,18 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import { Field } from '@/components/ui/form/Field'
-import { AliasCheck } from '@/data/AliasCheck'
+import { TypeAhead } from '@/data/TypeAhead'
+import { checkUsername } from '@/graphql/alias'
+import { request } from '@/graphql/client'
 import { t } from '@/i18n'
 import type { aliasFieldSchema } from '@/schema'
+import { booleanAnswer } from '@/schema/Answer'
+
+// whether the server has the name free; null where it could not say
+async function isFree(alias: string) {
+  const answer = await request(checkUsername, { username: alias }, booleanAnswer('checkUsername'))
+  return answer.success ? answer.value.checkUsername : null
+}
 
 export type AliasFieldAttrs = {
   /** the key of the value in what the form sends is `alias` */
@@ -22,7 +31,7 @@ export type AliasFieldAttrs = {
  * question that failed leaves the decision to the server, which says why it refuses.
  */
 export class AliasField implements m.ClassComponent<AliasFieldAttrs> {
-  readonly #check = new AliasCheck()
+  readonly #check = new TypeAhead(isFree)
 
   onremove() {
     this.#check.stop()
@@ -30,9 +39,9 @@ export class AliasField implements m.ClassComponent<AliasFieldAttrs> {
 
   // what the server says of the name; that it is taken the field says
   #status(isOwn: AliasFieldAttrs['isOwn']) {
-    const { alias, free, isAsking } = this.#check
-    // the member took it since
-    if (isOwn(alias)) {
+    const { input, answer: free, isAsking } = this.#check
+    // nothing asked, or the member took it since
+    if (input === undefined || isOwn(input)) {
       return undefined
     }
     if (isAsking) {
@@ -54,12 +63,12 @@ export class AliasField implements m.ClassComponent<AliasFieldAttrs> {
       autocomplete: 'off',
       clearable: true,
       pending: this.#check.isAsking,
-      refusal: this.#check.free === false ? t('form.validation.username-unique') : undefined,
+      refusal: this.#check.answer === false ? t('form.validation.username-unique') : undefined,
       status: this.#status(isOwn),
       // the longest rule takes two
       keptLines: 2,
       oninput: (alias, typed) => {
-        this.#check.ask(alias === undefined || isOwn(alias) ? undefined : alias)
+        this.#check.type(alias === undefined || isOwn(alias) ? undefined : alias)
         oninput(typed)
       },
     })

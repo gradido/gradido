@@ -2,12 +2,20 @@
 import { memberAlias } from '@frontend/utils/gradidoAddress'
 import { CONTACT_MAX_LINES, contactLines } from '@frontend/utils/gradidoCard'
 import m from 'mithril'
-import { type CardMember, downloadCard, drawCard, printCardSheet } from '@/browser/gradidoCard'
+import {
+  type CardChoice,
+  type CardMember,
+  downloadCard,
+  drawCard,
+  printCardSheet,
+} from '@/browser/gradidoCard'
 import { SettingsSection } from '@/components/settings/SettingsSection'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { icon } from '@/components/ui/icon'
 import { Modal } from '@/components/ui/Modal'
+import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { toastError } from '@/components/ui/Toasts'
+import { Attempt } from '@/data/Attempt'
 import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { avatarFull } from '@/graphql/member'
@@ -29,10 +37,8 @@ export class GradidoCard implements m.ClassComponent {
   readonly #contact = cardContact.forSignedInMember()
   readonly #heading = cardContactHeading.forSignedInMember()
   readonly #realName = cardRealName.forSignedInMember()
-  #preview = ''
+  readonly #preview = new Attempt<string>()
   #drawTimer?: ReturnType<typeof setTimeout>
-  // counts the drawings: one overtaken by a later one is not shown
-  #drawing = 0
   #needsAlias = false
 
   oninit() {
@@ -63,30 +69,24 @@ export class GradidoCard implements m.ClassComponent {
   }
 
   // on the screen with the small picture, which the wallet has already
-  async #draw() {
+  #draw() {
     const member = this.#member
-    if (!member) {
-      return
-    }
-    const drawing = ++this.#drawing
-    // where a picture cannot be fetched there is no preview; the buttons below say why
-    const card = await drawCard(member, this.#choice, member.avatar).catch(() => '')
-    if (drawing === this.#drawing) {
-      this.#preview = card
-      m.redraw()
+    if (member) {
+      const choice = this.#choice
+      this.#preview.start(() => drawCard(member, choice, member.avatar))
     }
   }
 
   // With the picture in the size of the print. What was handed over is what is shown after it.
-  async #handOver(member: CardMember, give: (card: string) => unknown) {
+  async #handOver(member: CardMember, give: (card: string, choice: CardChoice) => unknown) {
     const picture = await request(avatarFull, {}, avatarFullSchema)
     try {
       // a card without the picture is still a card: it shows the member's letters
       const avatar = picture.success ? picture.value.avatarFull : null
-      const card = await drawCard(member, this.#choice, avatar)
-      await give(card)
-      this.#drawing++
-      this.#preview = card
+      const choice = this.#choice
+      const card = await drawCard(member, choice, avatar)
+      await give(card, choice)
+      this.#preview.start(async () => card)
     } catch (error) {
       toastError(String(error))
     }
@@ -120,14 +120,21 @@ export class GradidoCard implements m.ClassComponent {
         t('gradido-card.needs-username'),
       )
     }
-    return this.#preview
-      ? m('img', {
-          src: this.#preview,
+    return m(
+      'div',
+      { class: classes.place },
+      m(
+        Placeholder,
+        // a bank card's sides, 85.6 by 54 mm, at the width of the place
+        { type: PlaceholderType.Block, height: '15.1rem', waitFor: this.#preview },
+        m('img', {
+          src: this.#preview.value,
           class: classes.preview,
           alt: t('gradido-card.title'),
           'data-test': 'gradido-card-preview',
-        })
-      : m('div', { class: classes.empty })
+        }),
+      ),
+    )
   }
 
   #fields() {
@@ -188,13 +195,13 @@ export class GradidoCard implements m.ClassComponent {
 
   view() {
     // the name to ask for first, or the card handed to `give`
-    const handOver = (give: (card: string, member: CardMember) => unknown) => {
+    const handOver = (give: (card: string, member: CardMember, choice: CardChoice) => unknown) => {
       const member = this.#member
       if (!member) {
         this.#needsAlias = true
         return
       }
-      return this.#handOver(member, (card) => give(card, member))
+      return this.#handOver(member, (card, choice) => give(card, member, choice))
     }
     const closeHint = () => {
       this.#needsAlias = false
@@ -235,7 +242,7 @@ export class GradidoCard implements m.ClassComponent {
                 class: 'btn-secondary',
                 'data-test': 'download-gradido-card',
                 onclick: () =>
-                  handOver((card, member) => downloadCard(card, member, this.#choice.realName)),
+                  handOver((card, member, { realName }) => downloadCard(card, member, realName)),
               },
               icon(download, { class: 'me-1' }),
               ` ${t('gradido-card.download')}`,

@@ -108,6 +108,23 @@ test.describe('the switches', () => {
     ])
   })
 
+  test('are locked while they save, and say so', async ({ page, graphql }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old switch can be clicked while it saves')
+    let answer: ((value: unknown) => void) | undefined
+    await enterWallet(page, graphql, 'settings/visibility', {
+      updateUserInfos: () => new Promise((resolve) => (answer = resolve)),
+    })
+    await toggle(page).click()
+    await expect(toggle(page)).toBeChecked()
+    await expect(toggle(page)).toBeDisabled()
+    await expect(toggle(page)).toHaveAttribute('aria-busy', 'true')
+    await expect.poll(() => answer !== undefined).toBe(true)
+    answer?.(true)
+    await expect(toggle(page)).toBeEnabled()
+    await expect(toggle(page)).not.toHaveAttribute('aria-busy')
+    await expect(toggle(page)).toBeChecked()
+  })
+
   test('stand where the server has them after a failure', async ({ page, graphql }, info) => {
     test.skip(info.project.name.startsWith('old'), 'the old switch stays where it was clicked')
     await enterWallet(page, graphql, 'settings/visibility', {

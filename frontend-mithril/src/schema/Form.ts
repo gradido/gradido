@@ -168,7 +168,7 @@ export function lastNameFieldSchema() {
   })
 }
 
-/** A user name, as shared's `aliasSchema`. Whether it is free the server says (`AliasCheck`). */
+/** A user name, as shared's `aliasSchema`. Whether it is free the server says (`AliasField`). */
 export function aliasFieldSchema() {
   const fieldName = t('form.username')
   return aliasSchemaWithMessages({

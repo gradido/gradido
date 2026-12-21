@@ -286,7 +286,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       return m(Placeholder, {
         type: PlaceholderType.Block,
         height: '20rem',
-        resource: this.#form,
+        waitFor: this.#form,
       })
     }
     const now = new Date()

@@ -19,6 +19,7 @@ const RUNS_PER_MONTH = 10
  * of the first creation again, at their next sign-in.
  */
 export class FunctionTests implements m.ClassComponent {
+  #starting = false
   #result?: 'started' | 'failed'
 
   oninit() {
@@ -43,6 +44,7 @@ export class FunctionTests implements m.ClassComponent {
   }
 
   async #start(withBooking: boolean) {
+    this.#starting = true
     this.#result = undefined
     const answer = await request(
       startFirstCreationTest,
@@ -50,19 +52,21 @@ export class FunctionTests implements m.ClassComponent {
       booleanAnswer('startFirstCreationTest'),
     )
     this.#result = answer.success ? 'started' : 'failed'
+    this.#starting = false
   }
 
   view() {
     const status = firstCreation.value?.firstCreationStatus
     const left = status?.testRunsLeft ?? 0
     const isSigner = status?.isFirstCreationSigner === true
-    const locked = isSigner || left === 0
+    // one test at a time: the server refuses a second one while the first starts
+    const locked = isSigner || left === 0 || this.#starting
     return m(
       SettingsSection,
       { title: t('settings.menu.function-tests') },
       m(
         Placeholder,
-        { type: PlaceholderType.Block, height: '20rem', resource: firstCreation },
+        { type: PlaceholderType.Block, height: '20rem', waitFor: firstCreation },
         m('.h5', t('settings.functionTests.firstCreation.title')),
         m('p.mt-3', t('settings.functionTests.firstCreation.intro')),
         m(

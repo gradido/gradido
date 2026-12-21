@@ -65,7 +65,7 @@ export class Information implements m.ClassComponent {
           : m(Placeholder, {
               type: PlaceholderType.Block,
               height: '12rem',
-              resource: this.#facts,
+              waitFor: this.#facts,
             }),
         m('hr'),
         m('.h3', t('contact')),

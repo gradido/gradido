@@ -10,7 +10,7 @@ export type SwitchAttrs = {
   onchange: (checked: boolean) => Promise<unknown>
 }
 
-/** A switch that saves at once. */
+/** A switch that saves at once, locked while it does. */
 export class Switch implements m.ClassComponent<SwitchAttrs> {
   #put?: boolean
 
@@ -23,7 +23,9 @@ export class Switch implements m.ClassComponent<SwitchAttrs> {
         role: 'switch',
         'aria-label': label,
         checked: this.#put ?? checked,
-        disabled,
+        // locked while it saves, and said so
+        disabled: disabled || this.#put !== undefined,
+        'aria-busy': this.#put === undefined ? undefined : 'true',
         onchange: async (event: Event & { target: HTMLInputElement }) => {
           if (this.#put !== undefined) {
             return

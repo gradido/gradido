@@ -292,7 +292,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
       ),
       // a turn of the poll that failed leaves the list as it stands
       !answer
-        ? m(Placeholder, { type: PlaceholderType.Row, resource: this.#list })
+        ? m(Placeholder, { type: PlaceholderType.Row, waitFor: this.#list })
         : answer.contributions.length === 0
           ? m(
               '.page-text',

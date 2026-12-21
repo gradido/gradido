@@ -1,4 +1,5 @@
 import { balanceResultSchema, projectBrandingBannerResultSchema, type Result } from 'shared/browser'
+import type { Waitable } from '@/components/ui/Placeholder'
 import { RESOURCE_RELOAD_MIN_AGE_MS } from '@/data/const'
 import { SessionStateType, session } from '@/data/Session'
 import { request } from '@/graphql/client'
@@ -19,7 +20,7 @@ import { thankYouCardSchema } from '@/schema/ThankYouCard'
  * server refuses it: backend LITE_RIGHTS) is not asked for while only that holds; once the hour's
  * token is back it is asked anew, what was kept is from before.
  */
-export class Resource<T> {
+export class Resource<T> implements Waitable {
   /** Why the last question failed, until one succeeds. */
   error?: Error
   #errorRequestsInARow: number = 0

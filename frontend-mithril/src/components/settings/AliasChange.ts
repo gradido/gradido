@@ -165,7 +165,7 @@ export class AliasChange implements m.ClassComponent {
           '.col',
           m(
             Placeholder,
-            { type: PlaceholderType.Line, width: '14rem', resource: accountSettings },
+            { type: PlaceholderType.Line, width: '14rem', waitFor: accountSettings },
             status?.changesLeft === 0
               ? m(
                   'small.text-danger',
