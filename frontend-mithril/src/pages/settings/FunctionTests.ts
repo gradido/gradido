@@ -44,15 +44,22 @@ export class FunctionTests implements m.ClassComponent {
   }
 
   async #start(withBooking: boolean) {
+    // the buttons lock with the next redraw: a click on the other before it starts nothing
+    if (this.#starting) {
+      return
+    }
     this.#starting = true
     this.#result = undefined
-    const answer = await request(
-      startFirstCreationTest,
-      { withBooking },
-      booleanAnswer('startFirstCreationTest'),
-    )
-    this.#result = answer.success ? 'started' : 'failed'
-    this.#starting = false
+    try {
+      const answer = await request(
+        startFirstCreationTest,
+        { withBooking },
+        booleanAnswer('startFirstCreationTest'),
+      )
+      this.#result = answer.success ? 'started' : 'failed'
+    } finally {
+      this.#starting = false
+    }
   }
 
   view() {
