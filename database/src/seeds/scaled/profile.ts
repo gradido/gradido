@@ -25,9 +25,6 @@ export const ADMIN_COUNT = 3
  * A derivation costs about 200 ms, so a password for all 100 000 would take over half an hour.
  */
 export const LOGIN_EVERY = 50
-/** Derivations handed to the hashing threads at once: more and their queue refuses them. */
-export const HASHES_AT_ONCE = 16
-
 /**
  * Per active member and year: 3 545 confirmed creations and 556 sends by 525 active members.
  * Creations are drawn more often than the 6.8 production confirms: the monthly limit drops
