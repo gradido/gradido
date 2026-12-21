@@ -34,6 +34,14 @@ const PREVIEW_SIZE = Math.round(FRAME * Math.min(2, window.devicePixelRatio || 1
 // how long the picture rests before the two to send are made of it
 const SETTLE_MS = 90
 const MAX_ZOOM = 4
+// how far an arrow key moves the picture, in CSS pixels
+const KEY_STEP = 10
+const KEY_MOVES: Record<string, [number, number]> = {
+  ArrowLeft: [-KEY_STEP, 0],
+  ArrowRight: [KEY_STEP, 0],
+  ArrowUp: [0, -KEY_STEP],
+  ArrowDown: [0, KEY_STEP],
+}
 
 export type CroppedPicture = { small: string; full: string }
 
@@ -64,9 +72,13 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
   #drag?: { x: number; y: number; offsetX: number; offsetY: number }
   #settleTimer?: ReturnType<typeof setTimeout>
   #error = ''
-  #picture?: CroppedPicture
   #measure = ''
   #askingRemove = false
+  // while the server stores or removes the picture the window stays: closed and opened anew
+  // meanwhile, the answer would close the new one
+  #busy = false
+  // counts the pictures chosen and refused: a large one read late does not replace a later choice
+  #reading = 0
 
   readonly #onpaste = (event: ClipboardEvent) => {
     const file = pastedImage(event)
@@ -87,10 +99,10 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
   }
 
   #fail(message: string) {
+    this.#reading++
     clearTimeout(this.#settleTimer)
     this.#image = undefined
     this.#working = undefined
-    this.#picture = undefined
     this.#measure = ''
     this.#error = message
   }
@@ -99,14 +111,25 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
     if (file.size > AVATAR_SOURCE_MAX_BYTES) {
       return this.#fail(t('avatar.error-too-large', { limit: AVATAR_SOURCE_MAX_MB }))
     }
+    const reading = ++this.#reading
+    const chosenLater = () => reading !== this.#reading
     const reader = new FileReader()
     reader.onload = () => {
+      if (chosenLater()) {
+        return
+      }
       const image = new Image()
       image.onerror = () => {
+        if (chosenLater()) {
+          return
+        }
         this.#fail(isHeicFileName(file.name) ? t('avatar.error-heic') : t('avatar.error-format'))
         m.redraw()
       }
       image.onload = () => {
+        if (chosenLater()) {
+          return
+        }
         this.#image = image
         this.#working = workingCopy(image)
         this.#fileBytes = file.size
@@ -166,20 +189,27 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
     this.#settleTimer = setTimeout(() => this.#settle(), SETTLE_MS)
   }
 
-  // the preview at its best, and the two pictures to send
+  // the preview at its best, and how much would be sent
   #settle() {
     if (!this.#image) {
       return
     }
     this.#paint()
-    const full = encodeUnderTarget(this.#square(AVATAR_FULL_SIZE), AVATAR_FULL_TARGET_BYTES)
-    const small = encodeUnderTarget(this.#square(AVATAR_SMALL_SIZE), AVATAR_SMALL_TARGET_BYTES)
-    this.#picture = { small: small.base64, full: full.base64 }
     this.#measure = t('avatar.measure', {
       source: Math.round(this.#fileBytes / 1024),
-      result: Math.round((full.bytes + small.bytes) / 1024),
+      result: Math.round(this.#encode().bytes / 1024),
     })
     m.redraw()
+  }
+
+  // the two pictures to send, made of the picture itself as it stands now
+  #encode() {
+    const full = encodeUnderTarget(this.#square(AVATAR_FULL_SIZE), AVATAR_FULL_TARGET_BYTES)
+    const small = encodeUnderTarget(this.#square(AVATAR_SMALL_SIZE), AVATAR_SMALL_TARGET_BYTES)
+    return {
+      picture: { small: small.base64, full: full.base64 },
+      bytes: full.bytes + small.bytes,
+    }
   }
 
   #square(size: number) {
@@ -226,6 +256,18 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
       {
         class: this.#drag ? 'is-dragging' : '',
         style: { '--frame-size': `${FRAME}px` },
+        // moved with the arrow keys as well: not everybody can drag
+        ...(image && { tabindex: 0, role: 'group', 'aria-label': t('avatar.frame') }),
+        onkeydown: (event: KeyboardEvent & { redraw?: boolean }) => {
+          event.redraw = false
+          const move = KEY_MOVES[event.key]
+          if (image && move) {
+            event.preventDefault()
+            this.#offsetX += move[0]
+            this.#offsetY += move[1]
+            this.#moved()
+          }
+        },
         ondragover: (event: DragEvent) => event.preventDefault(),
         ondrop: (event: DragEvent) => {
           event.preventDefault()
@@ -312,26 +354,43 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
     )
   }
 
+  async #waitFor(action: Promise<unknown>) {
+    this.#busy = true
+    try {
+      await action
+    } finally {
+      this.#busy = false
+    }
+  }
+
   view({ attrs: { hasAvatar, save, remove, onclose } }: m.Vnode<AvatarCropperAttrs>) {
-    const picture = this.#picture
+    const busy = this.#busy
     return m(
       Modal,
       {
         title: hasAvatar ? t('avatar.change') : t('avatar.set'),
         onclose,
+        headerClose: !busy,
+        noCloseOnEscape: busy,
+        noCloseBeside: busy,
         footer: this.#askingRemove
           ? [
               m(
                 'button.btn.btn-secondary',
                 {
                   type: 'button',
+                  disabled: busy,
                   onclick: () => {
                     this.#askingRemove = false
                   },
                 },
                 t('form.cancel'),
               ),
-              m(BusyButton, { class: 'btn-danger', onclick: remove }, t('avatar.remove-confirm')),
+              m(
+                BusyButton,
+                { class: 'btn-danger', onclick: () => this.#waitFor(remove()) },
+                t('avatar.remove-confirm'),
+              ),
             ]
           : [
               hasAvatar &&
@@ -339,19 +398,24 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
                   'button.btn.btn-outline-danger',
                   {
                     type: 'button',
+                    disabled: busy,
                     onclick: () => {
                       this.#askingRemove = true
                     },
                   },
                   t('avatar.remove'),
                 ),
-              m('button.btn.btn-secondary', { type: 'button', onclick: onclose }, t('form.cancel')),
+              m(
+                'button.btn.btn-secondary',
+                { type: 'button', disabled: busy, onclick: onclose },
+                t('form.cancel'),
+              ),
               m(
                 BusyButton,
                 {
                   class: 'btn-success',
-                  disabled: !picture,
-                  onclick: () => picture && save(picture),
+                  disabled: !this.#image,
+                  onclick: () => this.#waitFor(save(this.#encode().picture)),
                 },
                 t('avatar.apply'),
               ),
@@ -362,7 +426,8 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
         : m('div', { class: classes.avatarCropper }, [
             this.#frame(),
             m(
-              '.avatar-size',
+              // a label around both: the word names the slider
+              'label.avatar-size',
               m('span', t('avatar.size')),
               m('input', {
                 type: 'range',
