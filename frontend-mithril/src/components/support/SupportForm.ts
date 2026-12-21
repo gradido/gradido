@@ -85,7 +85,7 @@ export class SupportForm implements m.ClassComponent {
           m('legend.form-label.col-form-label.pt-0', t('contribution.creationGroup.label')),
           m(
             Placeholder,
-            { type: PlaceholderType.Block, height: '2.5rem', resource: this.#groupChoice },
+            { type: PlaceholderType.Block, height: '2.5rem', waitFor: this.#groupChoice },
             m(ThemedSelect<number | null>, {
               value: group.chosen,
               options: group.options,

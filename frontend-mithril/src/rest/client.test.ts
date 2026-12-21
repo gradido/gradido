@@ -14,6 +14,7 @@ mock.module('@frontend/config', () => ({
 
 const { restRequest } = await import('./client')
 const { session } = await import('@/data/Session')
+const { passwordConfirmation } = await import('@/store/passwordConfirmation')
 
 const NOW = 1760000000000
 const schema = v.object({ balance: v.pipe(v.string(), v.transform(Number)) })
@@ -149,5 +150,53 @@ describe('restRequest', () => {
       return answered({ balance: '5' })
     }, schema)
     expect(answer.success).toBe(false)
+  })
+
+  it("takes the token's successor a POST is answered with, not in the background", async () => {
+    signIn(BIBI)
+    const renewed = tokenOf(BIBI, { iat: 2 })
+    const withSuccessor = () =>
+      Promise.resolve({
+        data: { balance: '1' },
+        error: null,
+        status: 200,
+        response: new Response(null, { headers: { token: renewed } }),
+      })
+    await restRequest(withSuccessor, schema, { background: true })
+    expect(session.validToken()).toBe(tokenOf(BIBI))
+    await restRequest(withSuccessor, schema)
+    expect(session.validToken()).toBe(renewed)
+  })
+
+  describe('wants the password first', () => {
+    const refusal = () => answered(null, 403, { value: '403.14 - Password confirmation required' })
+
+    it('asks the member for it, and the call again', async () => {
+      signIn(BIBI)
+      const call = mock((_headers: unknown) => refusal())
+      const changing = restRequest(call, schema)
+      await new Promise((resolve) => setTimeout(resolve))
+      expect(passwordConfirmation.isOpen()).toBe(true)
+      call.mockImplementation(() => answered({ balance: '2' }))
+      passwordConfirmation.settle(true)
+      expect(await changing).toEqual({ success: true, value: { balance: 2 } })
+      expect(call).toHaveBeenCalledTimes(2)
+    })
+
+    it('is a failure where the member does not give it', async () => {
+      signIn(BIBI)
+      const call = mock((_headers: unknown) => refusal())
+      const changing = restRequest(call, schema)
+      await new Promise((resolve) => setTimeout(resolve))
+      passwordConfirmation.settle(false)
+      expect((await changing).success).toBe(false)
+      expect(call).toHaveBeenCalledTimes(1)
+    })
+
+    it('opens no window for a call made in the background', async () => {
+      signIn(BIBI)
+      expect((await restRequest(refusal, schema, { background: true })).success).toBe(false)
+      expect(passwordConfirmation.isOpen()).toBe(false)
+    })
   })
 })

@@ -3,7 +3,7 @@ import './HomeMap.css'
 import type { MapLibreMap } from 'maplibre-gl'
 import m from 'mithril'
 import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
-import { Resource } from '@/data/Resource'
+import { Attempt } from '@/data/Attempt'
 import { t } from '@/i18n'
 import type { Position } from './Address.schema'
 import { AddressSearch } from './AddressSearch'
@@ -14,15 +14,7 @@ const ZOOM = 12
 // the streets around a house
 const ZOOM_ADDRESS = 14
 
-const maplibre = new Resource(() =>
-  import('./maplibre')
-    .then(
-      (value) => ({ success: true as const, value }),
-      (error) => ({ success: false as const, error: new Error(String(error)) }),
-    )
-    // as a request does: also the one of "try again"
-    .finally(() => m.redraw()),
-)
+const maplibre = new Attempt<typeof import('./maplibre')>()
 
 export type HomeMapAttrs = {
   /** where the house stands at first; the map holds where it is put after */
@@ -41,7 +33,9 @@ export class HomeMap implements m.ClassComponent<HomeMapAttrs> {
   #onchange?: HomeMapAttrs['onchange']
 
   oninit() {
-    maplibre.ensureLoaded()
+    if (!maplibre.value) {
+      maplibre.start(() => import('./maplibre'))
+    }
   }
 
   #createMap(container: HTMLElement, position: Position) {
@@ -78,7 +72,7 @@ export class HomeMap implements m.ClassComponent<HomeMapAttrs> {
     this.#onchange = onchange
     return m(
       Placeholder,
-      { type: PlaceholderType.Block, height, resource: maplibre },
+      { type: PlaceholderType.Block, height, waitFor: maplibre },
       m('.home-map', [
         m('.map-container', {
           style: { height },

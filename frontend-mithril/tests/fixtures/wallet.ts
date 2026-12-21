@@ -49,7 +49,7 @@ export const WALLET = {
   countContributionsInProgress: 0,
   moderationWaiting: { creations: null, supportTickets: null },
   firstCreationStatus: {
-    state: 'done',
+    state: 'DONE',
     eligible: false,
     message: null,
     entries: [],

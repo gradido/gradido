@@ -2,8 +2,12 @@ import Elysia, { status } from 'elysia'
 import * as v from 'valibot'
 import { AuthError, Result, VoidResult } from '../errorTypes'
 import {
+  AccountSettingsResult,
+  accountSettingsResultSchema,
   BalanceResult,
   balanceResultSchema,
+  ChangePasswordBody,
+  ChangePasswordResult,
   CommunityContributionsResult,
   CommunityFactsResult,
   CommunityStatisticsResult,
@@ -11,6 +15,8 @@ import {
   ContributionsInProgressResult,
   ContributionsParameter,
   CreationGroupChoiceResult,
+  changePasswordBodySchema,
+  changePasswordResultSchema,
   communityContributionsResultSchema,
   communityFactsResultSchema,
   communityStatisticsResultSchema,
@@ -39,8 +45,12 @@ import {
   supportTicketParameterSchema,
   supportTicketsPageSchema,
   supportTicketsResultSchema,
+  ThankYouCardSettingsBody,
+  ThankYouCardSettingsResult,
   TimezoneParameter,
   TransactionListParameter,
+  thankYouCardSettingsBodySchema,
+  thankYouCardSettingsResultSchema,
   timezoneParameterSchema,
   transactionListParameterSchema,
   VersionResult,
@@ -87,6 +97,8 @@ type ApiCalls<Member> = {
   creationGroupChoice: (member: Member) => Promise<CreationGroupChoiceResult>
   communityFacts: () => Promise<CommunityFactsResult>
   communityStatistics: () => Promise<CommunityStatisticsResult>
+  /** The address, its change under way and the changes of the user name left. */
+  accountSettings: (member: Member) => Promise<AccountSettingsResult>
   supportTickets: (member: Member, query: SupportTicketsPage) => Promise<SupportTicketsResult>
   supportTicketMessages: (
     member: Member,
@@ -100,6 +112,16 @@ type ApiCalls<Member> = {
     member: Member,
     query: TransactionListParameter,
   ) => Promise<v.InferInput<typeof transactionListResultSchema>>
+  /** A new password; refused with the text to show where the one in force is not given. */
+  changePassword: (
+    member: Member,
+    body: ChangePasswordBody,
+  ) => Promise<Result<ChangePasswordResult>>
+  /** Changes what is given of the thank-you card's settings; refused with the text to show. */
+  saveThankYouCardSettings: (
+    member: Member,
+    body: ThankYouCardSettingsBody,
+  ) => Promise<Result<ThankYouCardSettingsResult>>
 }
 
 // what the wallet only reads, asked again and again: never kept by the browser or on the way
@@ -285,6 +307,17 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
         },
       )
       .get(
+        '/account-settings',
+        ({ member, set }) => {
+          noStore(set)
+          return call.accountSettings(member)
+        },
+        {
+          rights: ['UPDATE_USER_INFOS', 'MANAGE_OWN_EMAIL'],
+          response: { 200: accountSettingsResultSchema, 401: v.string() },
+        },
+      )
+      .get(
         '/support-tickets',
         ({ member, query, set }) => {
           noStore(set)
@@ -320,6 +353,34 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
           rights: ['TRANSACTION_LIST'],
           query: transactionListParameterSchema,
           response: { 200: transactionListResultSchema, 401: v.string() },
+        },
+      )
+      // A POST: the answer carries the token's successor. Not on the device's long-lived sign-in
+      // (START_LITE_SESSION is no right of it): the wallet asks for the password first.
+      .post(
+        '/password',
+        async ({ member, body, set }) => {
+          noStore(set)
+          const changed = await call.changePassword(member, body)
+          return changed.success ? changed.value : status(400, changed.error.message)
+        },
+        {
+          rights: ['UPDATE_USER_INFOS', 'START_LITE_SESSION'],
+          body: changePasswordBodySchema,
+          response: { 200: changePasswordResultSchema, 400: v.string(), 401: v.string() },
+        },
+      )
+      .post(
+        '/thank-you-card/settings',
+        async ({ member, body, set }) => {
+          noStore(set)
+          const saved = await call.saveThankYouCardSettings(member, body)
+          return saved.success ? saved.value : status(400, saved.error.message)
+        },
+        {
+          rights: ['MANAGE_OWN_THANK_YOU_CARD'],
+          body: thankYouCardSettingsBodySchema,
+          response: { 200: thankYouCardSettingsResultSchema, 400: v.string(), 401: v.string() },
         },
       )
   )

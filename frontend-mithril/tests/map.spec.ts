@@ -214,16 +214,42 @@ test('shows the places for the words typed last', async ({ page, graphql }, info
   await field(page).fill('Alts')
   await expect.poll(() => asked.length).toBe(1)
   await field(page).fill('Prag')
-  await expect(page.getByRole('option')).toHaveText(['Prag'])
-
   const late = page.waitForResponse((response) => response.url().includes('query=Alts'))
   answerFirst?.([OLD_TOWN])
   await (await late).finished()
-  // once what it would change is drawn
+  await expect(page.getByRole('option')).toHaveText(['Prag'])
+  // once what the late answer would change is drawn
   await page.evaluate(
     () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
   )
   await expect(page.getByRole('option')).toHaveText(['Prag'])
+})
+
+test('a new list is marked from its first place on', async ({ page, graphql }, info) => {
+  test.skip(isOld(info), 'the old search keeps the mark where it stood')
+  let answerShorter: ((places: unknown) => void) | undefined
+  const shorter = new Promise((resolve) => {
+    answerShorter = resolve
+  })
+  const asked = await serveSearch(page, (query) =>
+    query === 'Prag' ? [OLD_TOWN, PRAGUE] : shorter,
+  )
+  await openMap(page, info, graphql)
+  await lens(page).click()
+  await field(page).fill('Prag')
+  await expect(page.getByRole('option')).toHaveCount(2)
+  await field(page).pressSequentially('u')
+  await expect.poll(() => asked.length).toBe(2)
+  // marked in the list that still stands, while the next is on its way
+  await field(page).press('ArrowUp')
+  await expect(page.getByRole('option').nth(1)).toHaveAttribute('aria-selected', 'true')
+  answerShorter?.([PRAGUE])
+  await expect(page.getByRole('option')).toHaveText(['Prag'])
+  await expect(page.getByRole('option').nth(0)).toHaveAttribute('aria-selected', 'true')
+  await field(page).press('Enter')
+  await expect(field(page)).toBeHidden()
+  const middle = await middleOf(page, asked)
+  expect(middle.lat).toBeCloseTo(PRAGUE.lat, 3)
 })
 
 test('Escape closes the search, words and all', async ({ page, graphql }, info) => {

@@ -2,7 +2,7 @@
 import CONFIG from '@frontend/config'
 import m from 'mithril'
 import { icon } from '@/components/ui/icon'
-import { cardSettings, cards, firstCreation } from '@/data/Resource'
+import { firstCreation, thankYouCard } from '@/data/Resource'
 import { session } from '@/data/Session'
 import { t } from '@/i18n'
 import logout from '~icons/humbleicons/logout'
@@ -24,36 +24,40 @@ function onOff(on: unknown) {
   return on ? t('settings.menu.state.on') : t('settings.menu.state.off')
 }
 
-// The thank-you card's word: none until both answers are there, or where one failed -- "Aus"
+// The thank-you card's word: none until the answer is there, or where it failed -- "Aus"
 // beside a card that is on would be worse than an empty space.
 function cardState() {
-  if (!cardSettings.value || !cards.value || cardSettings.error || cards.error) {
+  if (!thankYouCard.value || thankYouCard.error) {
     return undefined
   }
-  if (!cardSettings.value.thankYouCardSettings) {
+  const { thankYouCardSettings, thankYouCards: list } = thankYouCard.value
+  if (!thankYouCardSettings) {
     return t('settings.menu.state.off')
   }
-  const list = cards.value.thankYouCards
   return list.length > 0 && list.every((one) => one.blockedAt)
     ? t('settings.menu.state.blocked')
     : t('settings.menu.state.on')
 }
 
+export type SettingsMenuAttrs = {
+  /** the list is the page: its rows run to the card's edge */
+  isPage?: boolean
+}
+
 /**
- * The sections of the settings, each with its state where it has one in a word. On the desk
- * beside the section shown; the settings page of a phone draws the same list (step 9).
+ * The sections of the settings, each with its state where it has one in a word: on the desk
+ * beside the section shown, on a phone the settings page itself (`SettingsList`).
  */
-export class SettingsMenu implements m.ClassComponent {
+export class SettingsMenu implements m.ClassComponent<SettingsMenuAttrs> {
   oninit() {
-    cardSettings.ensureLoaded()
-    cards.ensureLoaded()
+    thankYouCard.ensureLoaded()
     // the function tests are an admin's
     if (session.state.member?.role === 'ADMIN') {
       firstCreation.ensureLoaded()
     }
   }
 
-  view() {
+  view({ attrs: { isPage } }: m.CVnode<SettingsMenuAttrs>) {
     const member = session.state.member
     const path = m.route.get().split('?')[0]
     // the information mails and the transfers in the chat: one word only where both agree
@@ -97,7 +101,7 @@ export class SettingsMenu implements m.ClassComponent {
     }
     return m(
       '.settings-menu',
-      { class: classes['settings-menu'] },
+      { class: [classes['settings-menu'], isPage ? 'is-page' : ''].join(' ') },
       entries.map(({ page, label, glyph, state }, index) => {
         const href = `/settings/${page}`
         // `/settings` shows the first section

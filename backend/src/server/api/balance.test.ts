@@ -2,11 +2,18 @@ import { Server } from 'node:http'
 import { AddressInfo } from 'node:net'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironmentWithApp } from '@test/helpers'
 import { listenOnFreePort } from '@test/listenOnFreePort'
-import { AppDatabase, creationFactory, DbUser, dbUserUpdateField } from 'database'
+import {
+  AppDatabase,
+  creationFactory,
+  DbUser,
+  dbStartLiteSession,
+  dbUserContactUpdateField,
+  dbUserUpdateField,
+} from 'database'
 import { gql } from 'graphql-tag'
 import { AuthErrorType, JwtPayloadSubject } from 'shared'
 import { encode, verifyOrRenew } from '@/auth/JWT'
-import { newLiteToken } from '@/auth/LiteSession'
+import { liteSessionUsedSince, liteTokenHash, newLiteToken } from '@/auth/LiteSession'
 import { RESTRICTED_WHILE_UNCONFIRMED } from '@/auth/RESTRICTED_WHILE_UNCONFIRMED'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
@@ -131,8 +138,14 @@ describe('authGuard', () => {
     )
   })
 
-  it('refuses a lite token for a right outside the lite rights as Forbidden', async () => {
-    expect(await errorTypeOf(checkAdmin(newLiteToken(), true))).toBe(AuthErrorType.Forbidden)
+  it('asks a lite token for the password where the member holds the right, else refuses it', async () => {
+    const token = newLiteToken()
+    await dbStartLiteSession(bibi.id, liteTokenHash(token), liteSessionUsedSince(new Date()))
+    expect(await errorTypeOf(authGuard([RIGHTS.START_LITE_SESSION])(token, true))).toBe(
+      AuthErrorType.PasswordConfirmationRequired,
+    )
+    expect(await errorTypeOf(checkAdmin(token, true))).toBe(AuthErrorType.Forbidden)
+    expect((await authGuard([RIGHTS.BALANCE])(token, false)).success).toBe(true)
   })
 
   it('refuses a lite token without a session as Unauthorized', async () => {
@@ -166,10 +179,23 @@ describe('authGuard', () => {
     }
   })
 
-  it('refuses at definition a right it cannot check the restrictions of', () => {
-    expect(() => authGuard([RESTRICTED_WHILE_UNCONFIRMED[0]])).toThrow(
-      'authGuard does not check the restrictions of',
-    )
+  it('refuses a right of RESTRICTED_WHILE_UNCONFIRMED as Forbidden once the address is overdue', async () => {
+    const check = authGuard([RESTRICTED_WHILE_UNCONFIRMED[0]])
+    const token = encode(bibi.gradidoId)
+    expect((await check(token, false)).success).toBe(true)
+    await dbUserContactUpdateField(bibi.emailId ?? 0, 'emailChecked', false)
+    try {
+      // within the grace period: it stays
+      await dbUserUpdateField(bibi.id, 'createdAt', new Date())
+      expect((await check(token, false)).success).toBe(true)
+      await dbUserUpdateField(bibi.id, 'createdAt', new Date(Date.now() - 48 * 3600 * 1000))
+      expect(await errorTypeOf(check(token, false))).toBe(AuthErrorType.Forbidden)
+      // a right not on the list stays
+      expect((await authGuard([RIGHTS.BALANCE])(token, false)).success).toBe(true)
+    } finally {
+      await dbUserContactUpdateField(bibi.emailId ?? 0, 'emailChecked', true)
+      await dbUserUpdateField(bibi.id, 'createdAt', bibi.createdAt)
+    }
   })
 
   it('refuses at definition a right that does not exist', () => {

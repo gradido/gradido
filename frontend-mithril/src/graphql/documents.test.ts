@@ -12,30 +12,40 @@ import {
 } from 'graphql'
 import * as v from 'valibot'
 import {
+  avatarFullSchema,
   backendMemberSchema,
+  blockThankYouCardSchema,
   confirmEmailChangeSchema,
   createContributionMessageSchema,
   createContributionSchema,
   createSupportTicketMessageSchema,
   createSupportTicketSchema,
+  createThankYouCardSchema,
   firstCreationStatusSchema,
-  startLiteSessionSchema,
+  ownEmailSchema,
+  requestEmailChangeSchema,
+  resendEmailChangeSchema,
   submitFirstCreationSchema,
-  thankYouCardSettingsSchema,
-  thankYouCardsSchema,
+  thankYouCardSchema,
+  unblockThankYouCardSchema,
   updateContributionSchema,
   verifyLoginSchema,
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
 import {
   authenticateHumhubAutoLogin,
+  cancelEmailChange,
   confirmEmail,
   confirmEmailChange,
   createUser,
   forgotPassword,
+  requestEmailChange,
   resendConfirmationEmail,
+  resendEmailChange,
   revokeEmailChange,
   setPassword,
+  subscribeNewsletter,
+  unsubscribeNewsletter,
   updateUserInfos,
 } from './account'
 import { adoptAlias, checkUsername, updateAlias } from './alias'
@@ -48,17 +58,25 @@ import {
 import {
   declareProjectAccount,
   firstCreationStatus,
+  requestCreationRight,
   skipFirstCreation,
+  startFirstCreationTest,
   submitFirstCreation,
 } from './firstCreation'
 import { settleEventMatchingArrival } from './matching'
-import { login, logout, startLiteSession, verifyLogin } from './member'
+import { avatarFull, login, logout, ownEmail, verifyLogin } from './member'
 import {
   closeSupportTicket,
   createSupportTicket,
   createSupportTicketMessage,
 } from './supportTickets'
-import { thankYouCardSettings, thankYouCards } from './thankYouCard'
+import {
+  blockThankYouCard,
+  createThankYouCard,
+  deleteThankYouCardSettings,
+  thankYouCard,
+  unblockThankYouCard,
+} from './thankYouCard'
 
 const server = buildSchema(
   readFileSync(new URL('../../../backend/schema.graphql', import.meta.url), 'utf8'),
@@ -73,8 +91,14 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   createSupportTicket: [createSupportTicket, createSupportTicketSchema],
   createSupportTicketMessage: [createSupportTicketMessage, createSupportTicketMessageSchema],
   closeSupportTicket: [closeSupportTicket, booleanAnswer('closeSupportTicket')],
-  thankYouCardSettings: [thankYouCardSettings, thankYouCardSettingsSchema],
-  thankYouCards: [thankYouCards, thankYouCardsSchema],
+  thankYouCard: [thankYouCard, thankYouCardSchema],
+  deleteThankYouCardSettings: [
+    deleteThankYouCardSettings,
+    booleanAnswer('deleteThankYouCardSettings'),
+  ],
+  createThankYouCard: [createThankYouCard, createThankYouCardSchema],
+  blockThankYouCard: [blockThankYouCard, blockThankYouCardSchema],
+  unblockThankYouCard: [unblockThankYouCard, unblockThankYouCardSchema],
   firstCreationStatus: [firstCreationStatus, firstCreationStatusSchema],
   submitFirstCreation: [submitFirstCreation, submitFirstCreationSchema],
   skipFirstCreation: [skipFirstCreation, booleanAnswer('skipFirstCreation')],
@@ -89,7 +113,6 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   verifyLogin: [verifyLogin, verifyLoginSchema],
   login: [login, v.object({ login: backendMemberSchema })],
   logout: [logout, booleanAnswer('logout')],
-  startLiteSession: [startLiteSession, startLiteSessionSchema],
   resendConfirmationEmail: [resendConfirmationEmail, booleanAnswer('resendConfirmationEmail')],
   createUser: [createUser, booleanAnswer('createUser')],
   forgotPassword: [forgotPassword, booleanAnswer('forgotPassword')],
@@ -98,6 +121,15 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   confirmEmailChange: [confirmEmailChange, confirmEmailChangeSchema],
   revokeEmailChange: [revokeEmailChange, booleanAnswer('revokeEmailChange')],
   updateUserInfos: [updateUserInfos, booleanAnswer('updateUserInfos')],
+  requestEmailChange: [requestEmailChange, requestEmailChangeSchema],
+  resendEmailChange: [resendEmailChange, resendEmailChangeSchema],
+  cancelEmailChange: [cancelEmailChange, booleanAnswer('cancelEmailChange')],
+  subscribeNewsletter: [subscribeNewsletter, booleanAnswer('subscribeNewsletter')],
+  unsubscribeNewsletter: [unsubscribeNewsletter, booleanAnswer('unsubscribeNewsletter')],
+  requestCreationRight: [requestCreationRight, booleanAnswer('requestCreationRight')],
+  startFirstCreationTest: [startFirstCreationTest, booleanAnswer('startFirstCreationTest')],
+  ownEmail: [ownEmail, ownEmailSchema],
+  avatarFull: [avatarFull, avatarFullSchema],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,
     v.object({ authenticateHumhubAutoLogin: v.string() }),

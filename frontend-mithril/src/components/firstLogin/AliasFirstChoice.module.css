@@ -12,7 +12,3 @@
   color: var(--text-muted);
   word-break: break-all;
 }
-
-.aliasFirstChoice :global(.alias-first-status) {
-  min-height: 3em;
-}

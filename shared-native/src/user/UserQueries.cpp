@@ -9,9 +9,10 @@ namespace gradido::user {
     namespace {
         using db::Error;
 
-        // dbFindUserRoleByGradidoId
-        const db::Statement USER_ROLE(
-            "SELECT u.id, r.role, r.support_duty, u.creation_allowed FROM users u"
+        // dbFindAuthUserByGradidoId
+        const db::Statement AUTH_USER(
+            "SELECT u.id, r.role, r.support_duty, u.creation_allowed, c.email_checked, u.created_at FROM users u"
+            " JOIN user_contacts c ON c.id = u.email_id"
             " LEFT JOIN user_roles r ON r.user_id = u.id"
             " WHERE u.gradido_id = ? AND u.`foreign` = 0 AND u.deleted_at IS NULL LIMIT 1");
         // dbCountUsers
@@ -105,12 +106,12 @@ namespace gradido::user {
         return answer;
     }
 
-    MemberRole roleByGradidoId(db::Connection& connection, const Uuid& gradidoId)
+    AuthUser authUserByGradidoId(db::Connection& connection, const Uuid& gradidoId)
     {
-        MemberRole member;
+        AuthUser member;
         trilogy_binary_value_t bind;
         db::bindBytes(bind, gradidoId.data(), ARNM_UUID_BINARY_SIZE);
-        connection.execute(USER_ROLE, &bind);
+        connection.execute(AUTH_USER, &bind);
         db::Row row;
         if (!connection.next(row)) {
             return member;
@@ -130,6 +131,8 @@ namespace gradido::user {
             throw Error("users: unexpected creation_allowed");
         }
         member.creationAllowed = creationAllowed != 0;
+        db::read(row[4], member.emailChecked);
+        db::readMillis(row[5], member.createdAtMs);
         connection.finish();
         return member;
     }

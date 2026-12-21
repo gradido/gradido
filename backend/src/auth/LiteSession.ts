@@ -15,11 +15,8 @@ export const LITE_SESSION_DAYS = 30
 // A use is written down at most once an hour, not with every request of the device.
 const TOUCH_INTERVAL_MS = Duration.hours(1).toMsNumber()
 
-/**
- * What isAuthorized answers where the member holds a right that this sign-in leaves to the
- * password. ⛔ The wallets read it to open the password window: pinned on their side as well.
- */
-export const PASSWORD_CONFIRMATION_REQUIRED = '403.14 - Password confirmation required'
+// what isAuthorized and authGuard answer where this sign-in leaves a right to the password
+export { PASSWORD_CONFIRMATION_REQUIRED } from 'shared'
 
 export const newLiteToken = (): string => LITE_TOKEN_PREFIX + randomBytes(32).toString('base64url')
 

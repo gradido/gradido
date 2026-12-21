@@ -33,7 +33,12 @@ export type FromAttrs<TSchema extends v.GenericSchema> = m.Attributes & {
    * sends. Without it the button stands alone.
    */
   oncancel?: () => void
-  /** Classes of that row: `mt-4` where not set, `d-none` where nothing can be sent. */
+  /** the words of that button, "Abbrechen" where not set */
+  cancel?: string
+  /**
+   * Classes of that row: one button at each end with `mt-4` where not set, `d-none` where nothing
+   * can be sent.
+   */
   buttonRowClass?: string
 }
 
@@ -117,6 +122,7 @@ export class Form<const TSchema extends v.GenericSchema>
       submitBusyButton,
       submitPlaceClass,
       oncancel,
+      cancel,
       buttonRowClass,
       ...form
     },
@@ -172,22 +178,19 @@ export class Form<const TSchema extends v.GenericSchema>
       children,
       oncancel
         ? m(
-            '.row',
-            { class: buttonRowClass ?? 'mt-4' },
+            '.d-flex',
+            { class: buttonRowClass ?? 'justify-content-between mt-4' },
             m(
-              '.col',
-              m(
-                'button.btn.btn-secondary',
-                {
-                  type: 'button',
-                  'data-test': 'button-cancel',
-                  disabled: this.#sending,
-                  onclick: oncancel,
-                },
-                t('form.cancel'),
-              ),
+              'button.btn.btn-secondary',
+              {
+                type: 'button',
+                'data-test': 'button-cancel',
+                disabled: this.#sending,
+                onclick: oncancel,
+              },
+              cancel ?? t('form.cancel'),
             ),
-            m('.col.text-end', place),
+            place,
           )
         : place,
     )

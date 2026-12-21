@@ -7,6 +7,7 @@ import { CONFIG } from '../config'
 import { dbDeleteAllRowsExceptMigrations } from '../queries/informationSchemaTables'
 import { dbFindLastTransactionBalance } from '../queries/transactions'
 import { dbUserUpdateField } from '../queries/user'
+import { dbUserContactUpdateField } from '../queries/userContacts'
 import { createCommunity } from '../seeds/community'
 import { creationFactory, nMonthsBefore } from '../seeds/factory/creation'
 import { transactionLinkFactory } from '../seeds/factory/transactionLink'
@@ -149,18 +150,29 @@ describe.each([
     ['without a role row', () => bibi, null],
     ['with a role row', () => peter, 'ADMIN'],
   ])('answers the member %s with their role', async (_, member, role) => {
-    const { id, gradidoID } = member()
-    expect(await make().userRoleByGradidoId(gradidoID)).toEqual({
+    const { id, gradidoID, createdAt } = member()
+    expect(await make().authUserByGradidoId(gradidoID)).toEqual({
       id,
       role,
       supportDuty: false,
       creationAllowed: true,
+      emailChecked: true,
+      createdAt,
     })
+  })
+
+  it('answers whether the address is confirmed', async () => {
+    await dbUserContactUpdateField(bibi.emailId, 'emailChecked', false)
+    try {
+      expect((await make().authUserByGradidoId(bibi.gradidoID))?.emailChecked).toBe(false)
+    } finally {
+      await dbUserContactUpdateField(bibi.emailId, 'emailChecked', true)
+    }
   })
 
   it('answers null for a gradido id no member has', async () => {
     expect(
-      await make().userRoleByGradidoId(Uuid.parse('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11')),
+      await make().authUserByGradidoId(Uuid.parse('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11')),
     ).toBeNull()
   })
 

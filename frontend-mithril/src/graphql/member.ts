@@ -47,6 +47,24 @@ export const verifyLogin = gql`
   ${member}
 `
 
+/** The address of the member signed in, which `member` above cannot ask for. */
+export const ownEmail = gql`
+  query {
+    verifyLogin {
+      emailContact {
+        email
+      }
+    }
+  }
+`
+
+/** The member's picture in the size of the print, as JPEG in base64. */
+export const avatarFull = gql`
+  query {
+    avatarFull
+  }
+`
+
 export const login = gql`
   mutation ($email: String!, $password: String!, $project: String, $keepSignedIn: Boolean) {
     login(email: $email, password: $password, project: $project, keepSignedIn: $keepSignedIn) {
@@ -59,11 +77,5 @@ export const login = gql`
 export const logout = gql`
   mutation ($liteToken: String) {
     logout(liteToken: $liteToken)
-  }
-`
-
-export const startLiteSession = gql`
-  mutation {
-    startLiteSession
   }
 `
