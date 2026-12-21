@@ -73,13 +73,30 @@ export function passwordSchemaWithMessages(
 }
 export const passwordSchema = passwordSchemaWithMessages()
 
-export const aliasSchema = v.pipe(
-  v.string(),
-  v.minLength(3, 'Given alias is too short'),
-  v.maxLength(20, 'Given alias is too long'),
-  v.regex(VALID_ALIAS_REGEX, 'Invalid characters in alias'),
-  v.check((val) => !RESERVED_ALIAS.includes(val.toLowerCase()), 'Given alias is not allowed'),
-)
+/** A user name; a form passes its own sentences. */
+export function aliasSchemaWithMessages(
+  messages: {
+    tooShort?: string
+    tooLong?: string
+    characters?: string
+    hyphens?: string
+    notAllowed?: string
+  } = {},
+) {
+  return v.pipe(
+    v.string(),
+    v.minLength(ALIAS_MIN_CHARS, messages.tooShort ?? 'Given alias is too short'),
+    v.maxLength(ALIAS_MAX_CHARS, messages.tooLong ?? 'Given alias is too long'),
+    v.regex(/^[a-zA-Z0-9_-]*$/, messages.characters ?? 'Invalid characters in alias'),
+    // what is left to break by here: a hyphen or an underscore at an end, or beside another
+    v.regex(VALID_ALIAS_REGEX, messages.hyphens ?? 'Invalid characters in alias'),
+    v.check(
+      (alias) => !RESERVED_ALIAS.includes(alias.toLowerCase()),
+      messages.notAllowed ?? 'Given alias is not allowed',
+    ),
+  )
+}
+export const aliasSchema = aliasSchemaWithMessages()
 
 export type Alias = v.InferOutput<typeof aliasSchema>
 

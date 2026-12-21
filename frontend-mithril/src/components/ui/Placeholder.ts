@@ -1,5 +1,4 @@
 import m from 'mithril'
-import type { Resource } from '@/data/Resource'
 import { t } from '@/i18n'
 import classes from './Placeholder.module.css'
 
@@ -14,12 +13,21 @@ export enum PlaceholderType {
   PictureRow,
 }
 
+/** What a placeholder waits for: a `Resource` for a question to the server, else an `Attempt`. */
+export interface Waitable {
+  /** the last result: drawn also while a new one is on its way */
+  value?: unknown
+  isLoading(): boolean
+  hasErrors(): boolean
+  retry(): unknown
+}
+
 export type PlaceholderAttrs = {
   type: PlaceholderType
   width?: string
   height?: string
   /** What is waited for: where its question failed, the placeholder says so and offers to ask again. */
-  resource: Resource<unknown>
+  waitFor: Waitable
 }
 
 /**
@@ -39,10 +47,10 @@ export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
   }
 
   view({ attrs, children }: m.CVnode<PlaceholderAttrs>) {
-    const { resource } = attrs
-    if (resource.isLoading()) {
+    const { waitFor } = attrs
+    if (waitFor.isLoading()) {
       // early exit if a value already exists
-      if (resource.value) {
+      if (waitFor.value) {
         return children
       }
       const busy = { 'aria-busy': 'true' }
@@ -57,7 +65,7 @@ export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
             m('div', { class: classes.lines }, lines),
           ])
         : m('div', busy, lines)
-    } else if (resource.hasErrors()) {
+    } else if (waitFor.hasErrors()) {
       return m(
         'span.small.text-muted',
         { role: 'status' },
@@ -70,7 +78,7 @@ export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
             onclick: (event: Event) => {
               event.preventDefault()
               event.stopPropagation()
-              resource.retry()
+              waitFor.retry()
             },
           },
           t('wait.retry'),

@@ -1,12 +1,14 @@
 import { balanceResultSchema, projectBrandingBannerResultSchema, type Result } from 'shared/browser'
+import type { Waitable } from '@/components/ui/Placeholder'
 import { RESOURCE_RELOAD_MIN_AGE_MS } from '@/data/const'
 import { SessionStateType, session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { firstCreationStatus } from '@/graphql/firstCreation'
-import { thankYouCardSettings, thankYouCards } from '@/graphql/thankYouCard'
+import { thankYouCard as thankYouCardDocument } from '@/graphql/thankYouCard'
 import { restClient, restRequest } from '@/rest/client'
+import { accountSettingsSchema } from '@/schema/Account'
 import { firstCreationStatusSchema } from '@/schema/FirstCreation'
-import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/schema/ThankYouCard'
+import { thankYouCardSchema } from '@/schema/ThankYouCard'
 
 /**
  * A fact more than one place reads (ARCHITECTURE.md, "A shared fact"): the last answer `ask`
@@ -18,7 +20,7 @@ import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/schema/ThankY
  * server refuses it: backend LITE_RIGHTS) is not asked for while only that holds; once the hour's
  * token is back it is asked anew, what was kept is from before.
  */
-export class Resource<T> {
+export class Resource<T> implements Waitable {
   /** Why the last question failed, until one succeeds. */
   error?: Error
   #errorRequestsInARow: number = 0
@@ -138,11 +140,19 @@ export const balance = new Resource(() =>
 )
 
 /** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
-export const cardSettings = new Resource((variables) =>
-  request(thankYouCardSettings, variables, thankYouCardSettingsSchema),
+export const thankYouCard = new Resource(
+  (variables) => request(thankYouCardDocument, variables, thankYouCardSchema),
+  { updatableInLiteMode: false },
 )
-export const cards = new Resource((variables) =>
-  request(thankYouCards, variables, thankYouCardsSchema),
+
+/** What the account's page shows that is not the member's own: the address, the names left. */
+export const accountSettings = new Resource(
+  () =>
+    restRequest(
+      (headers) => restClient.api['account-settings'].get({ headers }),
+      accountSettingsSchema,
+    ),
+  { updatableInLiteMode: false },
 )
 
 /** Where the member stands with the first creation: read by its window and the settings menu. */

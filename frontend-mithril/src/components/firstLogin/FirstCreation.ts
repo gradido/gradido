@@ -4,6 +4,7 @@ import CONFIG from '@frontend/config'
 import m from 'mithril'
 import { FirstCreationStatus, MEMO_MAX_CHARS } from 'shared/browser'
 import { repeatWhileVisible } from '@/browser/timer'
+import { ProjectAccountConfirm } from '@/components/member/ProjectAccountConfirm'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Modal } from '@/components/ui/Modal'
 import {
@@ -29,7 +30,6 @@ import {
 } from '@/schema/FirstCreation'
 import { TabStore } from '@/store/TabStore'
 import classes from './FirstCreation.module.css'
-import { ProjectAccountConfirm } from './ProjectAccountConfirm'
 
 const COMMON_GOOD_URL = 'https://gradido.net/gemeinwohl-was-ist-das/'
 

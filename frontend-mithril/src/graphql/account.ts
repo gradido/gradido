@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import gql from 'graphql-tag'
 
-// What somebody not signed in asks of the server: an account, a password, a confirmation.
+// What is asked of an account: to be made, its password, its address, and what its member sets.
 
 export const createUser = gql`
   mutation (
@@ -69,8 +69,66 @@ export const authenticateHumhubAutoLogin = gql`
 
 // the mutation updates only the attributes given
 export const updateUserInfos = gql`
-  mutation ($hideAmountGDD: Boolean, $hideAmountGDT: Boolean, $locale: String) {
-    updateUserInfos(hideAmountGDD: $hideAmountGDD, hideAmountGDT: $hideAmountGDT, language: $locale)
+  mutation (
+    $firstName: String
+    $lastName: String
+    $locale: String
+    $password: String
+    $passwordNew: String
+    $hideAmountGDD: Boolean
+    $hideAmountGDT: Boolean
+    $humhubAllowed: Boolean
+    $avatarVisibleToMembers: Boolean
+    $transfersInChat: Boolean
+  ) {
+    updateUserInfos(
+      firstName: $firstName
+      lastName: $lastName
+      language: $locale
+      password: $password
+      passwordNew: $passwordNew
+      hideAmountGDD: $hideAmountGDD
+      hideAmountGDT: $hideAmountGDT
+      humhubAllowed: $humhubAllowed
+      avatarVisibleToMembers: $avatarVisibleToMembers
+      transfersInChat: $transfersInChat
+    )
+  }
+`
+
+// A new address takes effect once the link mailed to it is followed; until then it can be mailed
+// again or taken back.
+export const requestEmailChange = gql`
+  mutation ($email: String!, $password: String!) {
+    requestEmailChange(email: $email, password: $password) {
+      email
+    }
+  }
+`
+
+export const resendEmailChange = gql`
+  mutation {
+    resendEmailChange {
+      email
+    }
+  }
+`
+
+export const cancelEmailChange = gql`
+  mutation {
+    cancelEmailChange
+  }
+`
+
+export const subscribeNewsletter = gql`
+  mutation {
+    subscribeNewsletter
+  }
+`
+
+export const unsubscribeNewsletter = gql`
+  mutation {
+    unsubscribeNewsletter
   }
 `
 

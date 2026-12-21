@@ -52,27 +52,23 @@ export async function dbSelectThankYouCardSettings(
  */
 export async function dbUpsertThankYouCardSettings(
   row: ThankYouCardSettingsInsert,
+  // what a row that is there already takes of it: limits not given anew stay as they are
+  changes: Omit<Partial<ThankYouCardSettingsInsert>, 'userId'> = row,
 ): Promise<VoidResult> {
+  const { pin, pinSalt, pinDerivation, maxPerPayment, maxPerDay } = changes
   await drizzleDb()
     .insert(thankYouCardSettingsTable)
     .values(row)
     .onDuplicateKeyUpdate({
-      set: {
-        pin: row.pin,
-        pinSalt: row.pinSalt,
-        pinDerivation: row.pinDerivation,
-        maxPerPayment: row.maxPerPayment,
-        maxPerDay: row.maxPerDay,
-        updatedAt: new Date(),
-      },
+      set: { pin, pinSalt, pinDerivation, maxPerPayment, maxPerDay, updatedAt: new Date() },
     })
   return { success: true }
 }
 
-/** Change the two limits without touching the PIN. */
+/** Change the limits given without touching the PIN. */
 export async function dbUpdateThankYouCardLimits(
   userId: number,
-  limits: ThankYouCardLimits,
+  limits: Partial<ThankYouCardLimits>,
 ): Promise<VoidResult<DBNotFoundError>> {
   const result = await drizzleDb()
     .update(thankYouCardSettingsTable)

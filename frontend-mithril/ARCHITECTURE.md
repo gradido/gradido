@@ -291,7 +291,13 @@ alike:
 - The shimmer stands still under `prefers-reduced-motion`, and the placeholder says
   `aria-busy` while it waits: nothing around it has to.
 
-`m(Placeholder, { type: PlaceholderType.Row, width?, height? })` (`components/ui/Placeholder.ts`) draws the shape,
+`m(Placeholder, { type: PlaceholderType.Row, width?, height?, waitFor })` (`components/ui/Placeholder.ts`) draws the shape,
+and its content once `waitFor` holds a value. `waitFor` is a `Waitable`: a `Resource` for a question to the server, an
+`Attempt` (`data/Attempt.ts`) for anything else that is awaited — a drawing (the Gradido card), a module loaded when first
+needed (the map). An `Attempt` keeps its last value while a new run is on its way, and the newest run wins.
+A question asked of what is typed into a field (whether a user name is free, the addresses that begin so) is a
+`TypeAhead` (`data/TypeAhead.ts`): asked once the typing rests, one at a time, then for what stands typed, an answer
+to what no longer stands typed dropped.
 with the styles of the old `SkeletonLoaderElement` in a sheet of its own
 (`Placeholder.module.css`): beside the delay it follows the theme, which the old one did not.
 `BusyButton` (`components/ui/BusyButton.ts`) is the locked button: it calls `onclick` and stays
@@ -455,8 +461,8 @@ m(Form<typeof sendSchema>, { schema: sendSchema, submitBusyButton, onsubmit: sen
   `tests/browsers/amount.spec.ts` holds the text field in Chromium, Firefox and WebKit, in
   every language the wallet has.
 - A rule that asks the server (the user name is taken) is not part of the schema: the page asks
-  after the schema passed, and hands the field the sentence -- an attribute `Field` gets with
-  the first form that needs it.
+  after the schema passed, and hands the field that it asks (`pending`) and the sentence
+  (`refusal`), as `components/member/AliasField.ts` does.
 - The sentences stay the texts of today. Those the old wallet took from vee-validate's own
   dictionary (`required`, `email`, `min`, `max`) get keys in the wallet's files with the first
   form that needs them.

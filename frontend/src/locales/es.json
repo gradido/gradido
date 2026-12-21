@@ -761,6 +761,7 @@
     "cancel": "Cancelar",
     "change": "Cambiar",
     "check_now": "Revisar",
+    "clear": "Vaciar el campo",
     "close": "Cerrar",
     "collapse": "Contraer",
     "community-not-reachable": "Esta comunidad no está disponible en este momento. Comprueba qué comunidad está seleccionada.",
@@ -851,7 +852,7 @@
         "min": "La descripción de la actividad debe tener al menos {min} caracteres.",
         "required": "La descripción de la actividad es un campo obligatorio."
       },
-      "email": "El campo {fieldName} debe ser un correo electrónico válido",
+      "email": "El campo {fieldName} no es un correo válido",
       "gddSendAmount": "El campo {_field_} debe ser un número entre {min} y {max} con un máximo de dos decimales",
       "hours": {
         "decimal-places": "Las horas no deben tener más de dos decimales.",

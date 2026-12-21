@@ -22,8 +22,8 @@ export async function dbStartLiteSession(
   userId: number,
   tokenHash: Buffer,
   usedSince: Date,
+  db: DrizzleTransaction | MySql2Database = drizzleDb(),
 ): Promise<void> {
-  const db = drizzleDb()
   await db
     .delete(liteSessionsTable)
     .where(and(eq(liteSessionsTable.userId, userId), lt(liteSessionsTable.lastUsedAt, usedSince)))

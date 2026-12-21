@@ -52,7 +52,7 @@ export class CommunityMember implements m.ClassComponent {
               ' ',
               m(
                 Placeholder,
-                { type: PlaceholderType.Line, resource: this.#memberCountResource },
+                { type: PlaceholderType.Line, waitFor: this.#memberCountResource },
                 memberCount,
               ),
               ' ',

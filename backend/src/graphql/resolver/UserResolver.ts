@@ -226,6 +226,31 @@ const holdsSettledAlias = (
   )
 }
 
+/** What `aliasStatus` and GET /api/account-settings answer (AliasStatus). */
+export async function aliasStatusOf(user: {
+  id: number
+  alias?: string | null
+}): Promise<AliasStatus> {
+  const since = new Date(Date.now() - ALIAS_QUOTA_WINDOW_MS)
+  const picked = await dbCountChosenAliasesSince(user.id, since)
+  const owned = await dbFindAliasesByUser(user.id)
+
+  const status = new AliasStatus()
+  status.changesLeft = Math.max(0, ALIAS_QUOTA_PER_WINDOW - picked)
+  status.ownAliases = owned.map((row) => row.alias)
+  status.aliasSettled = holdsSettledAlias(owned, user.alias)
+  status.nextChangeAt = null
+  if (status.changesLeft === 0) {
+    // The window rolls, so it is the oldest pick still inside it that frees the next
+    // slot - a year after it was made, not a year from today.
+    const oldest = await dbFindOldestChosenAliasSince(user.id, since)
+    if (oldest) {
+      status.nextChangeAt = new Date(oldest.createdAt.getTime() + ALIAS_QUOTA_WINDOW_MS)
+    }
+  }
+  return status
+}
+
 /**
  * Whether the code of a mailed link still sets a password: refused with the text that goes out to
  * whoever asks. The GraphQL query `queryOptIn` and GET /api/opt-in/:code ask it.
@@ -1273,25 +1298,7 @@ export class UserResolver {
   @Authorized([RIGHTS.UPDATE_USER_INFOS])
   @Query(() => AliasStatus)
   async aliasStatus(@Ctx() context: Context): Promise<AliasStatus> {
-    const user = getUser(context)
-    const since = new Date(Date.now() - ALIAS_QUOTA_WINDOW_MS)
-    const picked = await dbCountChosenAliasesSince(user.id, since)
-    const owned = await dbFindAliasesByUser(user.id)
-
-    const status = new AliasStatus()
-    status.changesLeft = Math.max(0, ALIAS_QUOTA_PER_WINDOW - picked)
-    status.ownAliases = owned.map((row) => row.alias)
-    status.aliasSettled = holdsSettledAlias(owned, user.alias)
-    status.nextChangeAt = null
-    if (status.changesLeft === 0) {
-      // The window rolls, so it is the oldest pick still inside it that frees the next
-      // slot - a year after it was made, not a year from today.
-      const oldest = await dbFindOldestChosenAliasSince(user.id, since)
-      if (oldest) {
-        status.nextChangeAt = new Date(oldest.createdAt.getTime() + ALIAS_QUOTA_WINDOW_MS)
-      }
-    }
-    return status
+    return aliasStatusOf(getUser(context))
   }
 
   /**

@@ -25,6 +25,9 @@ const PORTED_TO_MITHRIL: string[] = [
   'register.spec.ts',
   'scanner.spec.ts',
   'session.spec.ts',
+  'settings.spec.ts',
+  'settingsAccount.spec.ts',
+  'settingsCards.spec.ts',
   'shell.spec.ts',
   'support.spec.ts',
 ]

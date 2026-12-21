@@ -921,11 +921,13 @@ export class NativeUserQueries {
   balanceAt(userId: number, timeMs: number): Promise<{ balance: bigint; linkCount: number }>
   /** null where no member of this community has the gradido id */
   /** @param gradidoId - the 16 bytes of the uuid */
-  roleByGradidoId(gradidoId: Uint8Array): Promise<{
+  authUserByGradidoId(gradidoId: Uint8Array): Promise<{
     id: number
     role: string | null
     supportDuty: boolean
     creationAllowed: boolean
+    emailChecked: boolean
+    createdAt: Date
   } | null>
   /**
    * The home member with the gradido id, not deleted: every column of the users row, with

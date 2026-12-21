@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'bun:test'
 import * as v from 'valibot'
-import { aliasSchema, firstNameSchema, passwordSchema } from './user.schema'
+import {
+  aliasSchema,
+  aliasSchemaWithMessages,
+  firstNameSchema,
+  passwordSchema,
+} from './user.schema'
 
 describe('validate alias', () => {
   describe('alias contains invalid characters', () => {
@@ -11,6 +16,16 @@ describe('validate alias', () => {
     })
   })
 
+  it('tells a wrong character from a hyphen in the wrong place, in the sentences given', () => {
+    const alias = aliasSchemaWithMessages({ characters: 'characters', hyphens: 'hyphens' })
+    const first = (typed: string) =>
+      v.safeParse(alias, typed, { abortPipeEarly: true }).issues?.[0].message
+    expect(first('bi bi')).toBe('characters')
+    for (const typed of ['bibi-', '_bibi', 'bi--bi']) {
+      expect(first(typed)).toBe('hyphens')
+    }
+    expect(first('bi-bi_1')).toBeUndefined()
+  })
   describe('alias is a reserved word', () => {
     it('throws and logs an error', () => {
       expect(() => v.parse(aliasSchema, 'admin')).toThrowError('Given alias is not allowed')

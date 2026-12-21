@@ -1,5 +1,8 @@
 import {
+  ALIAS_MAX_CHARS,
+  ALIAS_MIN_CHARS,
   AMOUNT_MIN,
+  aliasSchemaWithMessages,
   amountSchemaWithMessages,
   emailSchemaWithMessages,
   FIRST_NAME_MIN_CHARS,
@@ -54,7 +57,8 @@ export function amountSchema(max: number, of: keyof typeof AMOUNT_TEXTS = 'amoun
   const texts = AMOUNT_TEXTS[of]
   return amountSchemaWithMessages(max, locale, {
     required: texts.required(),
-    noNumber: texts.noNumber(max),
+    // without a bound the sentence of a number between two would end in "Infinity"
+    noNumber: Number.isFinite(max) ? texts.noNumber(max) : texts.tooSmall(),
     tooSmall: texts.tooSmall(),
     tooLarge: texts.tooLarge(max),
     decimals: texts.decimals(),
@@ -161,6 +165,19 @@ export function lastNameFieldSchema() {
     required: t('form.validation.requiredField', { fieldName }),
     tooShort: t('form.validation.minLength', { fieldName, min: LAST_NAME_MIN_CHARS }),
     tooLong: t('form.validation.maxLength', { fieldName, max: NAME_MAX_CHARS }),
+  })
+}
+
+/** A user name, as shared's `aliasSchema`. Whether it is free the server says (`AliasField`). */
+export function aliasFieldSchema() {
+  const fieldName = t('form.username')
+  return aliasSchemaWithMessages({
+    tooShort: t('form.validation.minLength', { fieldName, min: ALIAS_MIN_CHARS }),
+    tooLong: t('form.validation.maxLength', { fieldName, max: ALIAS_MAX_CHARS }),
+    characters: t('form.validation.username-allowed-chars'),
+    hyphens: t('form.validation.username-hyphens'),
+    // a word the wallet keeps for itself: to the member it is taken
+    notAllowed: t('form.validation.username-unique'),
   })
 }
 

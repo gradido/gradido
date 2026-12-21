@@ -263,6 +263,20 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   }
 
   /**
+   * Saves what the member changed of themselves, and takes it here once the server has. Says
+   * whether it did; why it did not is told.
+   */
+  async saveMember(changes: Partial<Member>) {
+    const answer = await request(updateUserInfos, changes, booleanAnswer('updateUserInfos'))
+    if (answer.success) {
+      this.updateMember(changes)
+    } else {
+      toastError(answer.error.message)
+    }
+    return answer.success
+  }
+
+  /**
    * The windows of the first logins closed until the next start: the next sign-in, or the next
    * day for a member who stays signed in for weeks.
    */
@@ -391,6 +405,20 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     if (shown && preLoginLanguage && preLoginLanguage !== member.language) {
       // not said where it fails: the language shown is the chosen one all the same
       await request(updateUserInfos, { locale: preLoginLanguage }, booleanAnswer('updateUserInfos'))
+    }
+  }
+
+  /**
+   * A new password ends every long-lived sign-in of the member, this device's as well: a device
+   * that kept them signed in keeps them anew with `token`, the one the change answered with. Only
+   * while the one it replaces is still kept: signed out meanwhile, and in again, the answer would
+   * keep a sign-in nobody asked for.
+   */
+  replaceLiteToken(replaced: string, token: string | null) {
+    if (this.authTokenLite?.token === replaced) {
+      this.#liteToken.set(
+        v.parse(liteTokenSchema, token && { token, member: this.state.member?.gradidoID }),
+      )
     }
   }
 

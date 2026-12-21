@@ -286,7 +286,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       return m(Placeholder, {
         type: PlaceholderType.Block,
         height: '20rem',
-        resource: this.#form,
+        waitFor: this.#form,
       })
     }
     const now = new Date()
@@ -339,7 +339,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
               ondone?.()
             },
             // nothing open: nothing to send, nor to give up
-            buttonRowClass: noOpenCreation ? 'd-none' : 'mt-5',
+            buttonRowClass: noOpenCreation ? 'd-none' : 'justify-content-between mt-5',
           },
           m(Field, {
             label: t('contribution.selectDate'),

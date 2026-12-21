@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { decimalStringSchema, jsonTextSchema, positiveIntegerTextSchema } from './base.schema'
 import { projectBrandingSchema } from './projectBranding.schema'
+import { passwordSchema } from './user.schema'
 
 // The parameters and answers of the backend's REST routes (shared/src/api): the backend checks
 // with them what it takes and sends, the wallet what it receives. Nothing of Elysia here, so that
@@ -164,6 +165,63 @@ export const communityFactsResultSchema = v.object({
   ),
 })
 export type CommunityFactsResult = v.InferOutput<typeof communityFactsResultSchema>
+
+/**
+ * What the settings ask before they show the account: the address in force, the change of it under
+ * way, and how often the user name may still be changed. `ownAliases`: coming back to one is free.
+ */
+export const accountSettingsResultSchema = v.object({
+  email: v.string(),
+  pendingEmailChange: v.nullable(v.object({ email: v.string(), resendAllowedAt: jsonTextSchema })),
+  aliasStatus: v.object({
+    changesLeft: v.number(),
+    nextChangeAt: v.nullable(jsonTextSchema),
+    ownAliases: v.array(v.string()),
+  }),
+})
+export type AccountSettingsResult = v.InferOutput<typeof accountSettingsResultSchema>
+
+/**
+ * A new password, with the one in force. `keepSignedIn`: the device keeps the member signed in
+ * ("Angemeldet bleiben"); the new password ends every such sign-in, and this one starts anew.
+ */
+export const changePasswordBodySchema = v.object({
+  password: v.pipe(v.string(), v.nonEmpty()),
+  passwordNew: passwordSchema,
+  keepSignedIn: v.boolean(),
+})
+export type ChangePasswordBody = v.InferOutput<typeof changePasswordBodySchema>
+
+/** The device's new long-lived sign-in, where it was asked for. */
+export const changePasswordResultSchema = v.object({ liteToken: v.nullable(v.string()) })
+export type ChangePasswordResult = v.InferOutput<typeof changePasswordResultSchema>
+
+const positiveAmountSchema = v.pipe(
+  decimalStringSchema,
+  v.check((amount) => Number(amount) > 0, 'An amount above 0'),
+)
+
+/**
+ * A change of the thank-you card's settings: only what is given changes. A PIN switches card
+ * payment on where it is off, with the community's first limits where none are given; limits
+ * alone are refused there. The rules of the PIN the server checks.
+ */
+export const thankYouCardSettingsBodySchema = v.pipe(
+  v.object({
+    pin: v.optional(v.pipe(v.string(), v.regex(/^\d{6}$/))),
+    maxPerPayment: v.optional(positiveAmountSchema),
+    maxPerDay: v.optional(positiveAmountSchema),
+  }),
+  v.check((body) => Object.values(body).some((given) => given !== undefined), 'Nothing to change'),
+)
+export type ThankYouCardSettingsBody = v.InferOutput<typeof thankYouCardSettingsBodySchema>
+
+/** The limits as they stand after the change. */
+export const thankYouCardSettingsResultSchema = v.object({
+  maxPerPayment: decimalStringSchema,
+  maxPerDay: decimalStringSchema,
+})
+export type ThankYouCardSettingsResult = v.InferOutput<typeof thankYouCardSettingsResultSchema>
 
 /** The code of a mailed link, as its address carries it: checked by the server, not here. */
 export const optInParameterSchema = v.object({ code: v.string() })

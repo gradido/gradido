@@ -39,7 +39,9 @@ const loadImage = (source: string) =>
  *
  * In both applications the cheque can be downloaded from a row in a list, where the
  * modal that shows a code is closed. This is the same generator that modal uses, only
- * without a component around it.
+ * without a component around it. `coinPath`: for a wallet that does not lie at the root.
  */
-export const renderQrCodeCanvas = async (link: string): Promise<HTMLCanvasElement> =>
-  qrcanvas(qrCodeOptions(link, await loadImage(COIN_IMAGE_PATH)))
+export const renderQrCodeCanvas = async (
+  link: string,
+  coinPath = COIN_IMAGE_PATH,
+): Promise<HTMLCanvasElement> => qrcanvas(qrCodeOptions(link, await loadImage(coinPath)))

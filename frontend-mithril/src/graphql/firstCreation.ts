@@ -11,6 +11,8 @@ const STATUS = `
   skippedBefore
   referrerAlias
   functionTestsEnabled
+  testRunsLeft
+  isFirstCreationSigner
 `
 
 /** Where the member stands with the first creation: its window and the settings menu read it. */
@@ -41,5 +43,19 @@ export const skipFirstCreation = gql`
 export const declareProjectAccount = gql`
   mutation {
     declareProjectAccount
+  }
+`
+
+// and this asks the support to switch it on
+export const requestCreationRight = gql`
+  mutation {
+    requestCreationRight
+  }
+`
+
+/** Lets an admin meet the window of the first creation again, with or without its booking. */
+export const startFirstCreationTest = gql`
+  mutation ($withBooking: Boolean!) {
+    startFirstCreationTest(withBooking: $withBooking)
   }
 `
