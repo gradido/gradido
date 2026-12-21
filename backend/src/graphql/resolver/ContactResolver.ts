@@ -74,7 +74,7 @@ export class ContactResolver {
      * list or from the column beside it, where the three figures it states -- since when,
      * how many, how recently -- exist nowhere but in this grouping.
      *
-     * ⛔ Resolved through `bookingCounterparty`, the same helper `transactionList` uses,
+     * ⛔ Resolved through `bookingCounterparty`, the same helper the booking list uses,
      * and matched by the same two branches. The window states a count and links to the
      * booking list narrowed by that very rule; two rules would put a number over a list of
      * a different length. Absent: the page, as before.
@@ -116,9 +116,9 @@ export class ContactResolver {
 
     // Members of this community come from their users row -- deleted ones included, the
     // booking is the caller's own record and keeps naming them (AS-009 leaves them the
-    // name and takes the picture) -- with the date of their picture in one batch, the way
-    // the booking list does it. The members of other communities are looked up for the
-    // whole page at once; one query per person would be one round trip per person.
+    // name and takes the picture) -- with the date of their picture in one batch. The members
+    // of other communities are looked up for the whole page at once; one query per person
+    // would be one round trip per person.
     const localIds = page.contacts
       .map((row) => row.linkedUserId)
       .filter((id): id is number => id !== null)
@@ -145,10 +145,8 @@ export class ContactResolver {
         // request, and these rows are rare -- a federated member with a stored row.
         foreignLocals.push(model)
       } else {
-        // The booking list leaves communityName empty for a member of this community (it
-        // loads no community relation). The contact row shows the community, as the
-        // mockup does, in a line of its own -- so the name is set here, and the row keeps
-        // it out of the name link (ContactRow.vue).
+        // The contact row shows the community, as the mockup does, in a line of its own --
+        // so the name is set here, and the row keeps it out of the name link (ContactRow.vue).
         model.communityName = home.name
       }
       localUsers.set(row.id, model)
@@ -185,7 +183,7 @@ export class ContactResolver {
     }
 
     // The members of other communities on this page, with the date their community last
-    // reported for their picture (AS-019) -- one query for the page, as the booking list does.
+    // reported for their picture (AS-019) -- one query for the page.
     // ⚠️ After the local dates above, which leave a stored foreign row at null.
     //
     // The line under each name (E-083) in the same wave, and only where it is asked for: two

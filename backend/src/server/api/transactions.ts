@@ -12,11 +12,12 @@ import {
   transactionListResultSchema,
 } from 'shared'
 import * as v from 'valibot'
-import { resolveCommunityUuid } from '@/graphql/resolver/util/communities'
+import { bookingCounterparty } from '@/graphql/resolver/util/counterparty'
 import { communityDbUser } from '@/util/communityUser'
 
 // what a creation is booked with: the community, by its name
-const communityStandIn = {
+export const communityStandIn = {
+  foreign: false,
   communityUuid: communityDbUser.communityUuid,
   gradidoID: communityDbUser.gradidoID,
   alias: communityDbUser.alias,
@@ -55,10 +56,10 @@ export async function readTransactionList(
   const now = new Date()
   const offset = (currentPage - 1) * pageSize
   const counterparty = counterpartyGradidoId
-    ? {
-        gradidoId: counterpartyGradidoId,
-        communityUuid: await resolveCommunityUuid(counterpartyCommunityUuid),
-      }
+    ? await bookingCounterparty({
+        gradidoID: counterpartyGradidoId,
+        communityUuid: counterpartyCommunityUuid,
+      })
     : undefined
   const [views, count, { balance, linkCount: openLinkCount, linkHold, linkAmount }, linkCount] =
     await Promise.all([

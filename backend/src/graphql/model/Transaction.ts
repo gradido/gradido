@@ -5,6 +5,7 @@ import { Decay } from './Decay'
 import { ThankYouGreeting } from './ThankYouGreeting'
 import { TransactionPicture } from './TransactionPicture'
 import { User } from './User'
+import { UserView } from './UserView'
 
 @ObjectType()
 export class Transaction {
@@ -41,8 +42,8 @@ export class Transaction {
   @Field(() => Date, { nullable: true })
   creationDate: Date | null
 
-  @Field(() => User, { nullable: true })
-  linkedUser: User | null
+  @Field(() => UserView, { nullable: true })
+  linkedUser: UserView | null
 
   @Field(() => Int, { nullable: true })
   linkedTransactionId: number | null

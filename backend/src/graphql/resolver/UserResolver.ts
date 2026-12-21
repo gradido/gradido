@@ -46,7 +46,6 @@ import {
   dbFindAdminUsersPage,
   dbFindAliasesByUser,
   dbFindAuthenticatedForeignCommunityByIdentifier,
-  dbFindCommunityByUuid,
   dbFindEmailContactByUserId,
   dbFindMemberAvatarFull,
   dbFindMemberAvatarsSmall,
@@ -149,7 +148,7 @@ import { durationInMinutesFromDates, getTimeDurationObject, printTimeDuration } 
 import { startLiteSession } from './LiteSessionResolver'
 import { acceptAvatarRenditions } from './util/acceptAvatarRenditions'
 import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlayground'
-import { resolveCommunityUuid } from './util/communities'
+import { communityNameOf, resolveCommunityUuid } from './util/communities'
 import { compareGmsRelevantUserSettings } from './util/compareGmsRelevantUserSettings'
 import { mayKnowFindable } from './util/findableOnMap'
 import { getKlicktippState } from './util/getKlicktippState'
@@ -2101,11 +2100,8 @@ export class UserResolver {
    * their uuid. Only a member cached by the federation is looked up by uuid.
    */
   @FieldResolver(() => String, { nullable: true })
-  async communityName(@Root() user: User): Promise<string | null> {
-    const community = !user.foreign
-      ? await getHomeCommunityDrizzle()
-      : await dbFindCommunityByUuid(user.communityUuid)
-    return community?.name ?? null
+  communityName(@Root() user: User): Promise<string | null> {
+    return communityNameOf(user)
   }
 }
 

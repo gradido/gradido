@@ -504,7 +504,7 @@ type Transaction {
   decay: Decay!
   memo: String!
   creationDate: DateTime
-  linkedUser: User
+  linkedUser: UserView
   linkedTransactionId: Int
   linkId: Int
   viaThankYouCard: Boolean!
@@ -534,6 +534,15 @@ type Decay {
 
 """The `Duration` scalar type to represent time durations"""
 scalar Duration
+
+type UserView {
+  communityUuid: String!
+  gradidoID: String!
+  alias: String!
+  avatarColorIndex: Int!
+  avatarUpdatedAt: DateTime
+  communityName: String
+}
 
 type ThankYouGreeting {
   motif: String

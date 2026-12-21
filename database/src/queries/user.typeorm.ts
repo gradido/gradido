@@ -40,8 +40,8 @@ import { dbFindAliasOwner } from './userAliases'
  * transaction rather than from within it.
  *
  * Renamed from `getUserById` for AGENTS.md's `db…` rule, because this delivery touched it.
- * Five executing functions still carry no prefix - three in this file
- * (`findForeignUserByUuids`, `findUserByUuids`, `findUserByIdentifier`), two in `./user`
+ * Four executing functions still carry no prefix - two in this file
+ * (`findUserByUuids`, `findUserByIdentifier`), two in `./user`
  * (`aliasExists`, `findUserNamesByIds`) - together 68 call sites against this one's 6, so
  * they are their own mechanical change and not this one's. Until they follow, the files have
  * two conventions and this note is the only thing saying which way it is going.
@@ -186,26 +186,6 @@ export const findUserByIdentifier = async (
     )
   }
   return null
-}
-
-/**
- * The `users` row the federation stored for a member of another community, by the pair.
- *
- * `communityUuid` may be null: a booking row carries none when the other community had no
- * uuid yet, and the lookup then goes by the gradido id alone -- spelled out, because TypeORM
- * would otherwise drop an `undefined` from the `where` silently and the reader could not
- * tell the two lookups apart.
- */
-export async function findForeignUserByUuids(
-  communityUuid: Uuid | null,
-  gradidoID: Uuid,
-): Promise<DbUser | null> {
-  return DbUser.findOne({
-    where:
-      communityUuid === null
-        ? { foreign: true, gradidoID }
-        : { foreign: true, communityUuid, gradidoID },
-  })
 }
 
 /**

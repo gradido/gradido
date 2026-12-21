@@ -1,4 +1,3 @@
-import { User } from '@model/User'
 import { AccountState, User as dbUser, UserContact } from 'database'
 import { Uuid } from 'shared'
 import { RemoveOptions, SaveOptions } from 'typeorm'
@@ -78,6 +77,5 @@ const communityDbUser: dbUser = {
   gmsRegistered: false,
   gmsRegisteredAt: null,
 }
-const communityUser = new User(communityDbUser)
 
-export { communityDbUser, communityUser }
+export { communityDbUser }

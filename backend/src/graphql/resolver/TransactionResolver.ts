@@ -9,6 +9,7 @@ import { Transaction } from '@model/Transaction'
 import { TransactionList } from '@model/TransactionList'
 import { TransactionPicture } from '@model/TransactionPicture'
 import { User } from '@model/User'
+import { UserView } from '@model/UserView'
 import {
   processXComCompleteTransaction,
   redeemDeferredTransferTransaction,
@@ -56,10 +57,9 @@ import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { TRANSACTION_PICTURES_MAX_PER_REQUEST } from '@/data/TransactionPicture.logic'
 import { transactionPictureSchema } from '@/data/TransactionPicture.schema'
-import { readTransactionList } from '@/server/api/transactions'
+import { communityStandIn, readTransactionList } from '@/server/api/transactions'
 import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
-import { communityUser } from '@/util/communityUser'
 import { calculateBalance } from '@/util/validate'
 import { virtualDecayTransaction, virtualLinkTransaction } from '@/util/virtualTransactions'
 import { SendEmailArgs } from '../arg/SendEmailArgs'
@@ -73,6 +73,7 @@ import { getCommunityName, isHomeCommunity } from './util/communities'
 import { acceptedPassOnOrigin } from './util/transactionPassOn'
 
 const db = AppDatabase.getInstance()
+const communityView = new UserView(communityStandIn)
 const createLogger = () =>
   getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.TransactionResolver`)
 
@@ -724,8 +725,8 @@ function transactionOfView(view: TransactionView, self: User): Transaction {
     creationDate: null,
     linkedUser:
       (view.typeId as TransactionTypeId) === TransactionTypeId.CREATION
-        ? communityUser
-        : view.linkedUser && memberOfView(view.linkedUser),
+        ? communityView
+        : view.linkedUser && new UserView(view.linkedUser),
     linkedTransactionId: null,
     linkId: view.linkId ?? null,
     viaThankYouCard: view.viaThankYouCard ?? false,
@@ -741,19 +742,4 @@ function transactionOfView(view: TransactionView, self: User): Transaction {
     reaction: view.reaction ?? null,
     canReact: view.canReact ?? false,
   }
-}
-
-/** The counterparty of a row as the GraphQL User: what the list knows of them, no real names. */
-function memberOfView(member: NonNullable<TransactionView['linkedUser']>): User {
-  return Object.assign(new User(null), {
-    foreign: member.foreign,
-    communityUuid: member.communityUuid,
-    gradidoID: member.gradidoID,
-    alias: member.alias,
-    publicName: member.alias,
-    firstName: null,
-    lastName: null,
-    avatarColorIndex: member.avatarColorIndex,
-    avatarUpdatedAt: member.avatarUpdatedAt ?? null,
-  })
 }

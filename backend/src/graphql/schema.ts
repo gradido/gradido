@@ -46,6 +46,7 @@ import { UserCreationGroupResolver } from './resolver/UserCreationGroupResolver'
 import { UserNoteResolver } from './resolver/UserNoteResolver'
 import { UserRemarkResolver } from './resolver/UserRemarkResolver'
 import { UserResolver } from './resolver/UserResolver'
+import { UserViewResolver } from './resolver/UserViewResolver'
 import { DurationScalar } from './scalar/Duration'
 import { LocationScalar } from './scalar/Location'
 
@@ -101,6 +102,7 @@ export const schema = (): Promise<GraphQLSchema> => {
       UserNoteResolver,
       UserRemarkResolver,
       UserResolver,
+      UserViewResolver,
     ],
     authChecker: isAuthorized,
     scalarsMap: [

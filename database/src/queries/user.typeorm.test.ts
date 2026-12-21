@@ -25,7 +25,6 @@ import {
   dbLockUserRow,
   dbSaveUser,
   dbSetCreationAllowed,
-  findForeignUserByUuids,
   findUserByIdentifier,
 } from './user.typeorm'
 import { dbInsertUserAlias } from './userAliases'
@@ -212,7 +211,7 @@ describe('user.typeorm.queries', () => {
     })
   })
 
-  describe('findForeignUserByUuids', () => {
+  describe('dbFindForeignUsersByGradidoIds', () => {
     const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
     let sarah: DbUser
 
@@ -225,23 +224,6 @@ describe('user.typeorm.queries', () => {
       sarah = await userFactory(bibiBloxberg)
       await DbUser.update({ id: sarah.id }, { foreign: true, communityUuid: FOREIGN_COMMUNITY })
       await DbUser.update({ id: local.id }, { gradidoID: sarah.gradidoID })
-    })
-
-    it('finds the foreign row by the pair', async () => {
-      const found = await findForeignUserByUuids(FOREIGN_COMMUNITY, sarah.gradidoID)
-      expect(found?.id).toBe(sarah.id)
-      expect(
-        await findForeignUserByUuids(
-          Uuid.parse('00000000-0000-0000-0000-000000000000'),
-          sarah.gradidoID,
-        ),
-      ).toBeNull()
-    })
-
-    it('goes by the gradido id alone when the booking carries no community uuid', async () => {
-      const found = await findForeignUserByUuids(null, sarah.gradidoID)
-      expect(found?.id).toBe(sarah.id)
-      expect(await findForeignUserByUuids(null, Uuid.v4())).toBeNull()
     })
 
     it('answers a whole set of ids at once, foreign rows only', async () => {

@@ -5,7 +5,6 @@ import {
   User as DbUser,
   dbFindForeignUsersByGradidoIds,
   dbSelectForeignMemberAvatarDates,
-  findForeignUserByUuids,
   foreignMemberAvatarDateKey,
 } from 'database'
 import { Logger } from 'log4js'
@@ -21,20 +20,14 @@ export interface RemoteCounterpartyRef {
 }
 
 /**
- * Where the helper looks things up. The booking list takes the database directly, one
- * row at a time; the contact list hands in a page's worth prefetched in one query, and
- * community names memoised per request -- the rule below stays the same either way.
+ * Where the helper looks things up: a page's worth prefetched in one query, and community names
+ * memoised per request (prefetchedLookups).
  */
 export interface CounterpartyLookups {
   /** The `users` row the federation stored for the pair, or null. */
   findForeignUser: (communityUuid: Uuid | null, gradidoID: Uuid) => Promise<DbUser | null>
   /** The community's name by its uuid, '' when unknown. */
   communityName: (communityUuid: Uuid) => Promise<string>
-}
-
-const dbLookups: CounterpartyLookups = {
-  findForeignUser: findForeignUserByUuids,
-  communityName: getCommunityName,
 }
 
 /** How a member of another community is keyed while a page is being resolved. */
@@ -46,8 +39,7 @@ const pairKey = (communityUuid: Uuid | null, gradidoID: Uuid): string =>
  *
  * A list that resolves its foreign counterparties one at a time pays two round trips per
  * person; the contact list asks for every contact at once, so that is unbounded. This
- * prefetches instead -- and lives here, beside `dbLookups`, so that the booking list can
- * take it too without a second pair rule being written somewhere else.
+ * prefetches instead.
  *
  * @param refs the foreign rows of the page: the uuid pair of each counterparty
  */
@@ -61,8 +53,7 @@ export const prefetchedLookups = async (
   const byId = new Map<string, DbUser>()
   for (const row of foreignUsers) {
     byPair.set(pairKey(row.communityUuid, row.gradidoID), row)
-    // A booking that carries no community uuid is matched by the id alone, the way
-    // findForeignUserByUuids does it; the first row wins there, as findOne would.
+    // A booking that carries no community uuid is matched by the id alone; the first row wins.
     if (!byId.has(row.gradidoID.key)) {
       byId.set(row.gradidoID.key, row)
     }
@@ -91,10 +82,10 @@ export const prefetchedLookups = async (
  * The member of ANOTHER community behind a booking, as a `User` model.
  *
  * First the `users` row the federation may have stored for them (`foreign = 1`); failing
- * that, the model is built from what the booking itself carries. Moved here from the
- * booking list, because the contact list needs the very same rule -- and the guard below
- * (NU-019: the stored name reaches `alias` only when it can be one) must not exist twice,
- * or one copy drifts.
+ * that, the model is built from what the booking itself carries. The contact list alone needs
+ * this: the booking list reads every counterparty from their users row (TransactionRepository).
+ * The guard below (NU-019: the stored name reaches `alias` only when it can be one) must not
+ * exist twice, or one copy drifts.
  *
  * @param origin names the booking in the debug log, nothing else
  */
@@ -102,7 +93,7 @@ export const remoteUserFromBooking = async (
   ref: RemoteCounterpartyRef,
   logger: Logger,
   origin: string,
-  lookups: CounterpartyLookups = dbLookups,
+  lookups: CounterpartyLookups,
 ): Promise<User> => {
   if (!ref.linkedUserGradidoID) {
     // A programmer error, not a data condition: both callers filter on the id before they
@@ -158,8 +149,8 @@ export const remoteUserFromBooking = async (
 /**
  * When each of these members of OTHER communities last changed the picture their community
  * lets members see -- as the refresh last heard it (refreshForeignMemberAvatarDates, AS-019).
- * The booking list and the contact list both call this, with every such member of the page,
- * and it asks once for all of them.
+ * The contact list calls this with every such member of the page, and it asks once for all of
+ * them. The booking list joins foreign_member_avatar_dates in its own query.
  *
  * ⛔ Only members of other communities. A member of this community has their date from their
  * own picture (dbFindMemberAvatarTimestamps) and must not be handed in: they are not asked
