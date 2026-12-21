@@ -761,6 +761,7 @@
     "cancel": "Annuler",
     "change": "Changer",
     "check_now": "Vérifier maintenant",
+    "clear": "Vider le champ",
     "close": "Fermer",
     "collapse": "Replier",
     "community-not-reachable": "Cette communauté n'est pas joignable pour le moment. Vérifie quelle communauté est sélectionnée.",
@@ -879,7 +880,7 @@
         "min": "L'objet doit comporter au moins {min} caractères.",
         "required": "L'objet est un champ obligatoire."
       },
-      "username-allowed-chars": "Le nom d'utilisateur ne peut contenir que des lettres (sans accents), des chiffres, des traits d'union ou des traits de soulignement.",
+      "username-allowed-chars": "Uniquement des lettres (sans accents), des chiffres, des traits d'union ou de soulignement.",
       "username-hyphens": "Les traits d'union ou de soulignement doivent se trouver entre des lettres ou des chiffres.",
       "username-unique": "Ce nom d'utilisateur est déjà pris."
     },

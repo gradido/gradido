@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
-import CONFIG from '@/config'
+import CONFIG from '../config'
 
 /**
  * The Gradido address: `community-host/u/alias`.
