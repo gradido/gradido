@@ -59,6 +59,7 @@ function scaledMembers(value: string | undefined): number | undefined {
   return count
 }
 const MODERATOR_EMAIL = 'peter@lustig.de'
+const SEED_HASH_MAX_WAIT_MS = 24 * 60 * 60 * 1000
 const logger = getLogger('seed')
 
 // The first free name of the ladder registration climbs (RegisterUserRole.getFreeAlias): the
@@ -190,6 +191,9 @@ const run = async () => {
   AppContext.getInstance().initPasswordHashing({
     appSecret: CONFIG.LOGIN_APP_SECRET,
     serverKey: CONFIG.LOGIN_SERVER_KEY,
+    // The seed is the only one waiting, and a refused derivation would end it: on a server with
+    // one hashing thread, a batch of S waits minutes.
+    passwordHashing: { maxExpectedWaitMs: SEED_HASH_MAX_WAIT_MS },
   })
   const homeCommunity = await buildHomeCommunity()
 

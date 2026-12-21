@@ -8,14 +8,7 @@ import { SeedBookingState } from '../factory/creation'
 import { buildSeedUserRows, insertSeedUserRows, SeedUserRows } from '../factory/user'
 import { seedChat, seedFavorites } from './chat'
 import { buildScaledMembers, PopularityPicker, ScaledMember } from './members'
-import {
-  ADMIN_COUNT,
-  HASHES_AT_ONCE,
-  LOGIN_EVERY,
-  MEMBER_COUNT,
-  MODERATOR_COUNT,
-  YEARS,
-} from './profile'
+import { ADMIN_COUNT, LOGIN_EVERY, MEMBER_COUNT, MODERATOR_COUNT, YEARS } from './profile'
 import { SeedRandom } from './random'
 import { addMonths, dlt, event, SimulationContext, simulateBookings } from './simulation'
 import { flushScaledRowSink, newScaledRowSink, scaledRowCounts } from './sink'
@@ -116,9 +109,7 @@ async function seedScaledMembers(
       }
       return signIn && user.passwordEncryptionType === PasswordEncryptionType.GRADIDO_ID
     })
-    for (let from = 0; from < signIns.length; from += HASHES_AT_ONCE) {
-      await options.hashPasswords({ ...rows, users: signIns.slice(from, from + HASHES_AT_ONCE) })
-    }
+    await options.hashPasswords({ ...rows, users: signIns })
     await drizzleDb().transaction((tx) => insertSeedUserRows(rows, tx))
     members.push(...batch.members)
   }
