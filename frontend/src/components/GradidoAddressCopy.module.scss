@@ -3,6 +3,68 @@
 /* Block comments only: lightningcss parses this sheet and a double slash is not a comment to
    it -- the build fails with "Invalid empty selector". */
 
+/* ---- The address as a link, with its copy button behind it ---- */
+
+/* The wrapper does not wrap: the break between the link and the copy button is the wrapper's,
+   so the icon never stands alone on a line. The link itself does wrap, and the break between
+   its two parts is the link's (the nearest common box decides a break between two boxes). */
+.gradido-address {
+  white-space: nowrap;
+  text-align: inherit;
+}
+
+/* The colour of the place around it, as the button it replaced had: the address is a line
+   of a block (the menu, a contact's head), not a green link among words. Under the wrapper's
+   class AND the anchor's own, with `:global(.dark-mode)` in front for the dark sheet: the
+   house colours every `a` there with `.dark-mode a:not(.btn)` (0-2-1), and a tie loses to it
+   whenever this sheet is read first. */
+.gradido-address a:global(.address-link),
+:global(.dark-mode) .gradido-address a:global(.address-link) {
+  color: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.gradido-address a:global(.address-link):hover,
+:global(.dark-mode) .gradido-address a:global(.address-link):hover {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* Each part stays whole and moves to the next line as one. Only a part that is wider than
+   the place itself breaks inside (a long host, a Gradido ID on a very narrow phone). The
+   last part leaves the copy button its room. */
+.gradido-address :global(.address-part) {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.gradido-address :global(.address-part:last-child) {
+  max-width: calc(100% - 1.6em);
+}
+
+/* The copy button: the icon alone, in the colour around it. It has a name (aria-label) and
+   a visible focus ring, which a button without a variant does not bring. */
+.gradido-address :global(.address-copy) {
+  padding: 0 0.1em;
+  margin-left: 0.35em;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  vertical-align: baseline;
+}
+
+.gradido-address :global(.address-copy:focus-visible) {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---- The whole address as one copy button (the public profile page) ---- */
+
 /* The copy control is a button so that it can be reached with the keyboard, and a button
    brings none of the link appearance with it. Colour is inherited from whatever wraps it;
    the underline on hover is what the house does for every link ($link-hover-decoration),

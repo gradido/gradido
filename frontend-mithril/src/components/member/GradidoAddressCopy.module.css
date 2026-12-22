@@ -23,3 +23,51 @@
 .copy-clipboard-button:hover {
   text-decoration: underline;
 }
+
+/* ---- The address as a link, with its copy button behind it (the same rules as the old
+   wallet's GradidoAddressCopy.module.scss) ---- */
+
+/* The wrapper does not wrap: the break between the link and the copy button is the wrapper's,
+   so the icon never stands alone on a line. The link itself does wrap, between its parts. */
+.gradido-address {
+  white-space: nowrap;
+  text-align: inherit;
+}
+
+/* The colour of the place around it; `:global(.dark-mode)` for the dark sheet's rule on every
+   `a` (0-2-1). */
+.gradido-address a:global(.address-link),
+:global(.dark-mode) .gradido-address a:global(.address-link) {
+  color: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.gradido-address a:global(.address-link):hover,
+:global(.dark-mode) .gradido-address a:global(.address-link):hover {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* The last part leaves the copy button its room. */
+.gradido-address :global(.address-part:last-child) {
+  max-width: calc(100% - 1.6em);
+}
+
+.gradido-address :global(.address-copy) {
+  padding: 0 0.1em;
+  margin-left: 0.35em;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+  vertical-align: baseline;
+}
+
+.gradido-address :global(.address-copy:focus-visible) {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}

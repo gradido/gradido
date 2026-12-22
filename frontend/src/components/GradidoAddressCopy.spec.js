@@ -20,11 +20,14 @@ vi.mock('@/composables/useToast', () => ({
 
 const i18n = createI18n({ legacy: false, locale: 'en', messages: { en: {} } })
 
-const wrapperFor = (alias = 'bernd') =>
+const wrapperFor = (alias = 'bernd', props = {}) =>
   mount(GradidoAddressCopy, {
-    props: { alias },
+    props: { alias, ...props },
     global: { plugins: [i18n] },
   })
+
+// The page behind the address itself: there the whole address is the copy button.
+const unlinked = (alias = 'bernd') => wrapperFor(alias, { linked: false })
 
 describe('GradidoAddressCopy', () => {
   beforeEach(() => {
@@ -76,10 +79,72 @@ describe('GradidoAddressCopy', () => {
     expect(mockToastError).toHaveBeenCalledWith('gradidoid-not-copied')
   })
 
+  /**
+   * "With one click straight to the page, and a copy icon behind it" (Bernd, 22.12.2026): the
+   * address is a link to the page behind it, and the copy button stands after it.
+   */
+  describe('as a link with a copy button behind it', () => {
+    it('links the address, with the scheme, in a new tab', () => {
+      const link = wrapperFor().find('[data-test="gradido-address-link"]')
+
+      expect(link.element.tagName).toBe('A')
+      expect(link.attributes('href')).toBe('https://ki-playground.gradido.net/u/bernd')
+      expect(link.attributes('target')).toBe('_blank')
+      expect(link.attributes('rel')).toContain('noopener')
+      expect(link.text()).toBe('ki-playground.gradido.net/u/bernd')
+    })
+
+    // The copy button is not inside the link: a click on the icon copies and opens nothing.
+    it('puts the copy button behind the link, outside it, with a name', () => {
+      const wrapper = wrapperFor()
+      const button = wrapper.find('[data-test="gradido-address-copy"]')
+
+      expect(button.element.tagName).toBe('BUTTON')
+      expect(button.attributes('type')).toBe('button')
+      expect(button.attributes('aria-label')).toBe('copy-to-clipboard')
+      expect(button.element.closest('a')).toBeNull()
+      expect(button.element.previousElementSibling).toBe(
+        wrapper.find('[data-test="gradido-address-link"]').element,
+      )
+      expect(button.html()).toContain('<svg')
+      expect(wrapper.find('[data-test="gradido-address-link"]').html()).not.toContain('<svg')
+    })
+
+    // Not a space, not a line end inside the address: read as it stands in the page.
+    it('is two parts in the link, the community and the rest, with nothing between them', () => {
+      const wrapper = wrapperFor()
+
+      expect(wrapper.findAll('.address-part').map((part) => part.text())).toEqual([
+        'ki-playground.gradido.net',
+        '/u/bernd',
+      ])
+      expect(wrapper.find('[data-test="gradido-address-link"]').element.textContent).toBe(
+        'ki-playground.gradido.net/u/bernd',
+      )
+    })
+
+    // jsdom lays nothing out, so the stylesheet says it -- read without its comments. The
+    // wrapper does not wrap (the icon never stands alone), the link does (between its parts).
+    it('keeps the icon on the line of the name, in the stylesheet', () => {
+      const style = readFileSync(
+        join(dirname(fileURLToPath(import.meta.url)), 'GradidoAddressCopy.module.scss'),
+        'utf8',
+      ).replace(/\/\*[\s\S]*?\*\//g, '')
+      // The body of the first rule whose selector list starts with `selector`.
+      const rule = (selector) => {
+        const start = style.indexOf(`\n${selector}`)
+        return start < 0 ? '' : style.slice(style.indexOf('{', start), style.indexOf('}', start))
+      }
+
+      expect(rule('.gradido-address {')).toMatch(/white-space:\s*nowrap/)
+      expect(rule('.gradido-address a:global(.address-link),')).toMatch(/white-space:\s*normal/)
+    })
+  })
+
   // A button, not an anchor: an anchor without a target is in no tab order, so the address
   // would be out of reach for anybody working without a mouse.
-  it('offers the control to the keyboard', () => {
-    const wrapper = wrapperFor()
+  it('offers the control to the keyboard on the page behind the address', () => {
+    const wrapper = unlinked()
 
     expect(wrapper.find('button').attributes('type')).toBe('button')
     expect(wrapper.find('a').exists()).toBe(false)
@@ -87,7 +152,7 @@ describe('GradidoAddressCopy', () => {
 
   // Bernd's decision on the mockup: the icon sits behind the address, not in front of it.
   it('puts the copy icon behind the address', () => {
-    const html = wrapperFor().html()
+    const html = unlinked().html()
 
     // The imported icon renders as an svg.
     expect(html.indexOf('ki-playground')).toBeLessThan(html.indexOf('<svg'))
@@ -100,7 +165,7 @@ describe('GradidoAddressCopy', () => {
    */
   describe('where the address does not fit on one line', () => {
     it('is two parts, the community and the rest, with nothing between them', () => {
-      const wrapper = wrapperFor()
+      const wrapper = unlinked()
       const parts = wrapper.findAll('.address-part')
 
       expect(parts.map((part) => part.text())).toEqual(['ki-playground.gradido.net', '/u/bernd'])
@@ -112,7 +177,7 @@ describe('GradidoAddressCopy', () => {
 
     // An icon outside the parts wraps alone under a long name.
     it('keeps the copy icon inside the last part', () => {
-      const wrapper = wrapperFor()
+      const wrapper = unlinked()
 
       expect(wrapper.find('[data-test="gradido-address-path"]').html()).toContain('<svg')
       expect(wrapper.find('[data-test="gradido-address-host"]').html()).not.toContain('<svg')

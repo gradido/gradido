@@ -7,21 +7,26 @@ import IBiCopy from '~icons/bi/copy'
 import classes from './GradidoAddressCopy.module.scss'
 
 /**
- * The Gradido address of one member, shown and copyable in one control.
+ * The Gradido address of one member: a link to the page behind it, and a copy button behind
+ * the address (Bernd, 22.12.2026: "with one click straight to the page, and a copy icon behind
+ * it").
  *
- * Two shapes out of one call (see utils/gradidoAddress): shown without a scheme, copied with
- * one -- without it many phone cameras and chat clients do not offer to open the address at
- * all. Everything the eye sees and the clipboard gets comes from the same place, so a printed
- * address and a shown one cannot drift apart.
+ * Two shapes out of one call (see utils/gradidoAddress): shown without a scheme, linked and
+ * copied with one -- without it many phone cameras and chat clients do not offer to open the
+ * address at all. Everything the eye sees, the link opens and the clipboard gets comes from the
+ * same place, so a printed address and a shown one cannot drift apart.
  *
- * This used to sit inline in the navigation bar. It moved out when the public profile page
- * became the second place that needs it; the thank-you cheque is the third consumer of the
- * same address, through the utils module rather than through this component.
+ * The link opens a new tab: the address stands in windows and pages the member is in the middle
+ * of (a conversation, the menu), and they stay where they are.
+ *
+ * `linked: false` is for the page behind the address itself (the public profile): a link to the
+ * page one is on leads nowhere, so there the whole address is the copy button, as before.
  */
 export const GradidoAddressCopy = defineComponent({
   name: 'GradidoAddressCopy',
   props: {
     alias: { type: String, required: true },
+    linked: { type: Boolean, default: true },
   },
   setup(props) {
     const { t } = useI18n()
@@ -55,25 +60,57 @@ export const GradidoAddressCopy = defineComponent({
       }
     }
 
-    return () => (
-      <button
-        type='button'
-        class={['copy-clipboard-button', classes['copy-clipboard-button']]}
-        title={t('copy-to-clipboard')}
-        data-test='gradido-address-copy'
-        onClick={copy}
-      >
-        {/* Two parts, so that a place too narrow for the whole address breaks it before the
-            namespace and nowhere else: the community on one line, `/u/name` on the next. The
-            icon is inside the second part and so never ends up on a line of its own. No
-            whitespace between the parts -- it would show as a space inside the address. */}
-        <span class='address-part' data-test='gradido-address-host'>
-          {address.value.host}
+    /* Two parts, so that a place too narrow for the whole address breaks it before the
+       namespace and nowhere else: the community on one line, `/u/name` on the next. No
+       whitespace between the parts -- it would show as a space inside the address. */
+    const parts = () => [
+      <span class='address-part' data-test='gradido-address-host'>
+        {address.value.host}
+      </span>,
+      <span class='address-part' data-test='gradido-address-path'>
+        {path.value}
+      </span>,
+    ]
+
+    return () =>
+      props.linked ? (
+        /* The copy button stands right after the link, with no whitespace: the wrapper does
+           not wrap (see the stylesheet), so the icon never ends up on a line of its own, while
+           the link inside still breaks between its two parts. */
+        <span class={['gradido-address', classes['gradido-address']]} data-test='gradido-address'>
+          <a
+            class='address-link'
+            href={address.value.link}
+            target='_blank'
+            rel='noopener'
+            data-test='gradido-address-link'
+          >
+            {parts()}
+          </a>
+          <button
+            type='button'
+            class='address-copy'
+            title={t('copy-to-clipboard')}
+            aria-label={t('copy-to-clipboard')}
+            data-test='gradido-address-copy'
+            onClick={copy}
+          >
+            <IBiCopy aria-hidden='true' />
+          </button>
         </span>
-        <span class='address-part' data-test='gradido-address-path'>
-          {path.value} <IBiCopy />
-        </span>
-      </button>
-    )
+      ) : (
+        <button
+          type='button'
+          class={['copy-clipboard-button', classes['copy-clipboard-button']]}
+          title={t('copy-to-clipboard')}
+          data-test='gradido-address-copy'
+          onClick={copy}
+        >
+          {parts()[0]}
+          <span class='address-part' data-test='gradido-address-path'>
+            {path.value} <IBiCopy />
+          </span>
+        </button>
+      )
   },
 })
