@@ -3,6 +3,67 @@
 /* Block comments only: lightningcss parses this sheet and a double slash is not a comment to
    it -- the build fails with "Invalid empty selector". */
 
+/* ---- The address as a link, with its copy button behind it ---- */
+
+/* Two boxes that each stay whole: the community's link, and `/u/name` with the copy button.
+   The second moves to the next line as one where both do not fit; only a box wider than the
+   place breaks inside. The second is a flex row, so the button stays beside the end of the
+   name: as text next to an inline box it drops to a line of its own wherever the address
+   just filled the line (measured in Chrome from 300 to 1300px). */
+.gradido-address :global(.address-host-link) {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.gradido-address :global(.address-rest) {
+  display: inline-flex;
+  align-items: last baseline;
+  max-width: 100%;
+}
+
+.gradido-address :global(.address-link) {
+  min-width: 0;
+}
+
+/* The colour of the place around it, as the button it replaced had: the address is a line
+   of a block (the menu, a contact's head), not a green link among words. `:global(.dark-mode)`
+   in front for the dark sheet, which colours every `a` with `.dark-mode a:not(.btn)` (0-2-1);
+   a tie loses to it whenever this sheet is read first. */
+.gradido-address a,
+:global(.dark-mode) .gradido-address a {
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+/* Both links underline together: they are one address. */
+.gradido-address:has(a:hover) a,
+:global(.dark-mode) .gradido-address:has(a:hover) a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/* The copy button: the icon alone, in the colour around it. It has a name (aria-label) and
+   a visible focus ring, which a button without a variant does not bring. */
+.gradido-address :global(.address-copy) {
+  flex: none;
+  padding: 0 0.1em;
+  margin-left: 0.35em;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+}
+
+.gradido-address :global(.address-copy:focus-visible) {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---- The whole address as one copy button (the public profile page) ---- */
+
 /* The copy control is a button so that it can be reached with the keyboard, and a button
    brings none of the link appearance with it. Colour is inherited from whatever wraps it;
    the underline on hover is what the house does for every link ($link-hover-decoration),
