@@ -91,11 +91,28 @@ describe('GradidoAddressCopy', () => {
       expect(link.attributes('href')).toBe('https://ki-playground.gradido.net/u/bernd')
       expect(link.attributes('target')).toBe('_blank')
       expect(link.attributes('rel')).toContain('noopener')
-      expect(link.text()).toBe('ki-playground.gradido.net/u/bernd')
+      // The keyboard's and the screen reader's one link carries the whole address as its name.
+      expect(link.attributes('aria-label')).toBe('ki-playground.gradido.net/u/bernd')
     })
 
-    // The copy button is not inside the link: a click on the icon copies and opens nothing.
-    it('puts the copy button behind the link, outside it, with a name', () => {
+    // The community is a link of its own to the same page, for the mouse only: one stop for
+    // the keyboard, one link for a screen reader.
+    it('links the community too, for the mouse only', () => {
+      const anchors = wrapperFor().findAll('a')
+
+      expect(anchors.map((a) => a.attributes('href'))).toEqual([
+        'https://ki-playground.gradido.net/u/bernd',
+        'https://ki-playground.gradido.net/u/bernd',
+      ])
+      expect(anchors[0].attributes('tabindex')).toBe('-1')
+      expect(anchors[0].attributes('aria-hidden')).toBe('true')
+      expect(anchors[0].text()).toBe('ki-playground.gradido.net')
+      expect(anchors[0].attributes('target')).toBe('_blank')
+    })
+
+    // The copy button is in no link: a click on the icon copies and opens nothing. It shares a
+    // box with `/u/name`, so the two cannot be parted by a line break.
+    it('puts the copy button behind the name, outside the links, with a name', () => {
       const wrapper = wrapperFor()
       const button = wrapper.find('[data-test="gradido-address-copy"]')
 
@@ -103,30 +120,28 @@ describe('GradidoAddressCopy', () => {
       expect(button.attributes('type')).toBe('button')
       expect(button.attributes('aria-label')).toBe('copy-to-clipboard')
       expect(button.element.closest('a')).toBeNull()
-      expect(button.element.previousElementSibling).toBe(
-        wrapper.find('[data-test="gradido-address-link"]').element,
+      expect(button.element.parentElement).toBe(
+        wrapper.find('[data-test="gradido-address-link"]').element.parentElement,
       )
       expect(button.html()).toContain('<svg')
-      expect(wrapper.find('[data-test="gradido-address-link"]').html()).not.toContain('<svg')
+      expect(wrapper.findAll('a').some((a) => a.html().includes('<svg'))).toBe(false)
     })
 
     // Not a space, not a line end inside the address: read as it stands in the page.
-    it('is two parts in the link, the community and the rest, with nothing between them', () => {
+    it('shows the community and the rest with nothing between them', () => {
       const wrapper = wrapperFor()
 
-      expect(wrapper.findAll('.address-part').map((part) => part.text())).toEqual([
+      expect(wrapper.find('[data-test="gradido-address-host"]').text()).toBe(
         'ki-playground.gradido.net',
-        '/u/bernd',
-      ])
-      expect(wrapper.find('[data-test="gradido-address-link"]').element.textContent).toBe(
-        'ki-playground.gradido.net/u/bernd',
       )
+      expect(wrapper.find('[data-test="gradido-address-path"]').text()).toBe('/u/bernd')
+      expect(wrapper.element.textContent).toBe('ki-playground.gradido.net/u/bernd')
     })
 
-    // jsdom lays nothing out, so the stylesheet says it -- read without its comments. The link
-    // breaks between its parts, and the last part leaves the copy button its room: with less
-    // than 2em a Gradido ID on a 320px phone left the icon alone on a line (measured in Chrome).
-    it('keeps the icon on the line of the name, in the stylesheet', () => {
+    // jsdom lays nothing out, so the stylesheet says it -- read without its comments. The rest
+    // of the address and the button are one flex row; as text beside an inline box the button
+    // drops to a line of its own wherever the address just fills the line.
+    it('keeps the icon beside the name, in the stylesheet', () => {
       const style = readFileSync(
         join(dirname(fileURLToPath(import.meta.url)), 'GradidoAddressCopy.module.scss'),
         'utf8',
@@ -137,11 +152,9 @@ describe('GradidoAddressCopy', () => {
         return start < 0 ? '' : style.slice(style.indexOf('{', start), style.indexOf('}', start))
       }
 
-      expect(rule('.gradido-address {')).toMatch(/white-space:\s*nowrap/)
-      expect(rule('.gradido-address a:global(.address-link),')).toMatch(/white-space:\s*normal/)
-      expect(rule('.gradido-address :global(.address-part:last-child)')).toMatch(
-        /max-width:\s*calc\(100% - 2em\)/,
-      )
+      expect(rule('.gradido-address :global(.address-rest)')).toMatch(/display:\s*inline-flex/)
+      expect(rule('.gradido-address :global(.address-link)')).toMatch(/min-width:\s*0/)
+      expect(rule('.gradido-address :global(.address-copy) {')).toMatch(/flex:\s*none/)
     })
   })
 

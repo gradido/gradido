@@ -55,31 +55,36 @@ export class GradidoAddressCopy implements m.ClassComponent<GradidoAddressCopyAt
         ),
       )
     }
-    // The last part of the address leaves the button room, so the icon does not stand alone on
-    // a line, and the address still breaks between its two parts (see the stylesheet).
+    // Two links to the same page, one per part, and the copy button in the second part's flex
+    // row, which keeps it beside `/u/name` however that line wraps. The community's link is for
+    // the mouse only; keyboard and screen reader get one link, named with the whole address.
+    const anchor = { href: link.href, target: '_blank', rel: 'noopener' }
     return m(
       'span.gradido-address',
       { class: classes['gradido-address'], 'data-test': 'gradido-address' },
+      m('a.address-host-link', { ...anchor, tabindex: -1, 'aria-hidden': 'true' }, host),
       m(
-        'a.address-link',
-        { href: link.href, target: '_blank', rel: 'noopener', 'data-test': 'gradido-address-link' },
-        host,
+        'span.address-rest',
         m(
-          'span.address-part.d-inline-block',
-          { 'data-test': 'gradido-address-path' },
-          `/u/${alias}`,
+          'a.address-link',
+          {
+            ...anchor,
+            'aria-label': `${link.host}/u/${alias}`,
+            'data-test': 'gradido-address-link',
+          },
+          m('span', { 'data-test': 'gradido-address-path' }, `/u/${alias}`),
         ),
-      ),
-      m(
-        'button.address-copy',
-        {
-          type: 'button',
-          title: t('copy-to-clipboard'),
-          'aria-label': t('copy-to-clipboard'),
-          'data-test': 'gradido-address-copy',
-          onclick: copy,
-        },
-        icon(copyIcon),
+        m(
+          'button.address-copy',
+          {
+            type: 'button',
+            title: t('copy-to-clipboard'),
+            'aria-label': t('copy-to-clipboard'),
+            'data-test': 'gradido-address-copy',
+            onclick: copy,
+          },
+          icon(copyIcon),
+        ),
       ),
     )
   }

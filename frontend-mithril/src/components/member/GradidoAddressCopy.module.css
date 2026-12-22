@@ -27,36 +27,41 @@
 /* ---- The address as a link, with its copy button behind it (the same rules as the old
    wallet's GradidoAddressCopy.module.scss) ---- */
 
-/* The wrapper does not wrap, the link inside does (between its two parts). What keeps the copy
-   button on the line of the name is the room the last part leaves it, below. */
-.gradido-address {
-  white-space: nowrap;
-  text-align: inherit;
+/* Two boxes that each stay whole; the second is a flex row, so the copy button stays beside
+   the end of the name however the line wraps. */
+.gradido-address :global(.address-host-link) {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.gradido-address :global(.address-rest) {
+  display: inline-flex;
+  align-items: last baseline;
+  max-width: 100%;
+}
+
+.gradido-address :global(.address-link) {
+  min-width: 0;
 }
 
 /* The colour of the place around it; `:global(.dark-mode)` for the dark sheet's rule on every
    `a` (0-2-1). */
-.gradido-address a:global(.address-link),
-:global(.dark-mode) .gradido-address a:global(.address-link) {
+.gradido-address a,
+:global(.dark-mode) .gradido-address a {
   color: inherit;
-  white-space: normal;
   overflow-wrap: anywhere;
   text-decoration: none;
 }
 
-.gradido-address a:global(.address-link):hover,
-:global(.dark-mode) .gradido-address a:global(.address-link):hover {
+/* Both links underline together: they are one address. */
+.gradido-address:has(a:hover) a,
+:global(.dark-mode) .gradido-address:has(a:hover) a {
   color: inherit;
   text-decoration: underline;
 }
 
-/* The last part leaves the copy button its room: 2em for its 1.55em and the rounding (with
-   1.6em a Gradido ID on a 320px phone left the icon alone on a line; measured 22.12.2026). */
-.gradido-address :global(.address-part:last-child) {
-  max-width: calc(100% - 2em);
-}
-
 .gradido-address :global(.address-copy) {
+  flex: none;
   padding: 0 0.1em;
   margin-left: 0.35em;
   border: 0;
@@ -64,7 +69,6 @@
   color: inherit;
   font: inherit;
   line-height: 1;
-  vertical-align: baseline;
 }
 
 .gradido-address :global(.address-copy:focus-visible) {
