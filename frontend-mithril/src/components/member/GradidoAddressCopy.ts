@@ -62,7 +62,13 @@ export class GradidoAddressCopy implements m.ClassComponent<GradidoAddressCopyAt
     return m(
       'span.gradido-address',
       { class: classes['gradido-address'], 'data-test': 'gradido-address' },
-      m('a.address-host-link', { ...anchor, tabindex: -1, 'aria-hidden': 'true' }, host),
+      // the community as plain text in its link (the link is the box that stays whole), as in the
+      // old wallet: an inline box inside would make the line a pixel higher
+      m(
+        'a.address-host-link',
+        { ...anchor, tabindex: -1, 'aria-hidden': 'true' },
+        m('span', { 'data-test': 'gradido-address-host' }, link.host),
+      ),
       m(
         'span.address-rest',
         m(
