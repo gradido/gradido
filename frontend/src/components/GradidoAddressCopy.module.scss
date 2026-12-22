@@ -5,9 +5,8 @@
 
 /* ---- The address as a link, with its copy button behind it ---- */
 
-/* The wrapper does not wrap: the break between the link and the copy button is the wrapper's,
-   so the icon never stands alone on a line. The link itself does wrap, and the break between
-   its two parts is the link's (the nearest common box decides a break between two boxes). */
+/* The wrapper does not wrap, the link inside does (between its two parts). What keeps the copy
+   button on the line of the name is the room the last part leaves it, below. */
 .gradido-address {
   white-space: nowrap;
   text-align: inherit;
@@ -33,15 +32,19 @@
 }
 
 /* Each part stays whole and moves to the next line as one. Only a part that is wider than
-   the place itself breaks inside (a long host, a Gradido ID on a very narrow phone). The
-   last part leaves the copy button its room. */
+   the place itself breaks inside (a long host, a Gradido ID on a very narrow phone).
+
+   The last part leaves the copy button its room: 2em, for the button's 1.55em (margin, padding,
+   icon) and the rounding. The nowrap above does NOT hold the button on the line by itself --
+   measured in Chrome (22.12.2026): with 1.6em a Gradido ID at 320 and 360px left the icon alone
+   on a line under it; with 2em it stood behind the name at every width from 300 to 420px. */
 .gradido-address :global(.address-part) {
   display: inline-block;
   max-width: 100%;
 }
 
 .gradido-address :global(.address-part:last-child) {
-  max-width: calc(100% - 1.6em);
+  max-width: calc(100% - 2em);
 }
 
 /* The copy button: the icon alone, in the colour around it. It has a name (aria-label) and

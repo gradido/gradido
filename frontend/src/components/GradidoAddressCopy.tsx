@@ -74,9 +74,9 @@ export const GradidoAddressCopy = defineComponent({
 
     return () =>
       props.linked ? (
-        /* The copy button stands right after the link, with no whitespace: the wrapper does
-           not wrap (see the stylesheet), so the icon never ends up on a line of its own, while
-           the link inside still breaks between its two parts. */
+        /* The copy button stands right after the link, with no whitespace. The last part of the
+           address leaves it room (see the stylesheet), so the icon does not end up on a line of
+           its own, while the link still breaks between its two parts. */
         <span class={['gradido-address', classes['gradido-address']]} data-test='gradido-address'>
           <a
             class='address-link'

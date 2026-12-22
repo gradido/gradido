@@ -123,8 +123,9 @@ describe('GradidoAddressCopy', () => {
       )
     })
 
-    // jsdom lays nothing out, so the stylesheet says it -- read without its comments. The
-    // wrapper does not wrap (the icon never stands alone), the link does (between its parts).
+    // jsdom lays nothing out, so the stylesheet says it -- read without its comments. The link
+    // breaks between its parts, and the last part leaves the copy button its room: with less
+    // than 2em a Gradido ID on a 320px phone left the icon alone on a line (measured in Chrome).
     it('keeps the icon on the line of the name, in the stylesheet', () => {
       const style = readFileSync(
         join(dirname(fileURLToPath(import.meta.url)), 'GradidoAddressCopy.module.scss'),
@@ -138,6 +139,9 @@ describe('GradidoAddressCopy', () => {
 
       expect(rule('.gradido-address {')).toMatch(/white-space:\s*nowrap/)
       expect(rule('.gradido-address a:global(.address-link),')).toMatch(/white-space:\s*normal/)
+      expect(rule('.gradido-address :global(.address-part:last-child)')).toMatch(
+        /max-width:\s*calc\(100% - 2em\)/,
+      )
     })
   })
 

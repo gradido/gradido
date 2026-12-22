@@ -55,8 +55,8 @@ export class GradidoAddressCopy implements m.ClassComponent<GradidoAddressCopyAt
         ),
       )
     }
-    // The wrapper does not wrap, the link does: the icon never stands alone on a line, and the
-    // address still breaks between its two parts (see the stylesheet).
+    // The last part of the address leaves the button room, so the icon does not stand alone on
+    // a line, and the address still breaks between its two parts (see the stylesheet).
     return m(
       'span.gradido-address',
       { class: classes['gradido-address'], 'data-test': 'gradido-address' },

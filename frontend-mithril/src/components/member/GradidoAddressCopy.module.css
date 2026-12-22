@@ -27,8 +27,8 @@
 /* ---- The address as a link, with its copy button behind it (the same rules as the old
    wallet's GradidoAddressCopy.module.scss) ---- */
 
-/* The wrapper does not wrap: the break between the link and the copy button is the wrapper's,
-   so the icon never stands alone on a line. The link itself does wrap, between its parts. */
+/* The wrapper does not wrap, the link inside does (between its two parts). What keeps the copy
+   button on the line of the name is the room the last part leaves it, below. */
 .gradido-address {
   white-space: nowrap;
   text-align: inherit;
@@ -50,9 +50,10 @@
   text-decoration: underline;
 }
 
-/* The last part leaves the copy button its room. */
+/* The last part leaves the copy button its room: 2em for its 1.55em and the rounding (with
+   1.6em a Gradido ID on a 320px phone left the icon alone on a line; measured 22.12.2026). */
 .gradido-address :global(.address-part:last-child) {
-  max-width: calc(100% - 1.6em);
+  max-width: calc(100% - 2em);
 }
 
 .gradido-address :global(.address-copy) {
