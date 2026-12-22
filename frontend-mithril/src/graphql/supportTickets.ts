@@ -12,6 +12,7 @@ const supportTicketMessage = gql`
     userAvatarColorIndex
     userGradidoID
     userCommunityUuid
+    userAvatarUpdatedAt
   }
 `
 

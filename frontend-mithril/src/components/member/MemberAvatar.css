@@ -41,3 +41,22 @@
 .dark-mode .app-avatar-quiet span {
   color: #8ed0d1 !important;
 }
+
+/* A face that opens large: a button without a button's look. */
+.app-avatar-zoomable {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+  appearance: none;
+}
+
+/* Outside the circle: the picture fills it to the edge, a ring inside would lie on a face. */
+.app-avatar-zoomable:focus-visible {
+  outline: 2px solid #276e6f;
+  outline-offset: 2px;
+}
+
+.dark-mode .app-avatar-zoomable:focus-visible {
+  outline-color: #8ed0d1;
+}

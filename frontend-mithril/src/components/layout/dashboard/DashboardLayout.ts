@@ -2,6 +2,7 @@ import './DashboardLayout.css'
 import m from 'mithril'
 import { isPhone } from '@/browser/viewport'
 import { FirstLoginWindows } from '@/components/firstLogin/FirstLoginWindows'
+import { AvatarZoom } from '@/components/member/AvatarZoom'
 import { SessionStateType, session } from '@/data/Session'
 import { App } from '../App'
 import { AboveContentRow } from './AboveContentRow'
@@ -165,6 +166,7 @@ export class DashboardLayout implements m.ClassComponent<DashboardLayoutAttrs> {
           ),
           // with a lite token the full one's end falls back to the lite session: nothing to count down
           !session.authTokenLite ? m(SessionLogoutTimeout) : undefined,
+          m(AvatarZoom),
           // The questions behind them are a full session's to ask, also one that keeps a lite
           // token ("stay signed in"). None stands over the settings and the support, the ways out
           // of the address's window, which cannot be closed.

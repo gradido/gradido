@@ -2,12 +2,14 @@
 import { avatarLettering } from '@frontend/utils/avatarLettering'
 import m from 'mithril'
 import { messageParts } from 'shared/browser'
+import { zoomOf } from '@/components/member/AvatarZoom'
 import { MemberAvatar } from '@/components/member/MemberAvatar'
 import { formatGddForView } from '@/components/ui/viewHelper'
 import { reassignedGroups } from '@/data/Contribution.logic'
 import { session } from '@/data/Session'
 import { d, t } from '@/i18n'
 import type { ThreadMessage as Message } from '@/schema'
+import { faceOf } from '@/store/pictures'
 import classes from './ThreadMessage.module.css'
 
 // the size of every circle in a list of people
@@ -60,12 +62,24 @@ export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
       colorSeed: lettering.colorSeed,
       src: member?.avatar ? `data:image/jpeg;base64,${member.avatar}` : undefined,
     })
+    // the member's own face is the session's; none where the author's row is gone
+    const author =
+      !own && message.userGradidoID
+        ? {
+            gradidoID: message.userGradidoID,
+            communityUuid: message.userCommunityUuid,
+            avatarUpdatedAt: message.userAvatarUpdatedAt,
+          }
+        : undefined
+    const face = author && faceOf(author)
     const authorAvatar = (more = '') =>
       m(MemberAvatar, {
         class: more,
         size: AVATAR_SIZE,
         initials: avatarLettering({ alias: message.userAlias }).letters,
         colorIndex: message.userAvatarColorIndex,
+        src: face?.source,
+        zoom: author && face && zoomOf(author, face, message.userAlias),
       })
     const when = d(message.createdAt, 'short')
 

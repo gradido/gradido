@@ -58,6 +58,11 @@ export class Resource<T> implements Waitable {
     return this.error !== undefined
   }
 
+  /** Whether a question was answered, also with an error; a question asked again keeps it. */
+  wasAnswered() {
+    return this.#answeredAt !== null
+  }
+
   getMinAgeMs() {
     // the wait after errors in a row: 2^(6+1) = 128 ms, 2^(6+2) = 256 ms and so on, at most maxAge
     return !this.hasErrors()

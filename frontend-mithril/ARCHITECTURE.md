@@ -403,8 +403,8 @@ today; what must not stay for the next member on this device is removed in one p
   `window`, `document` or `visualViewport`, an observer. One line each, next to each other. A
   request needs no stopping; an answer for a component that is gone assigns to an object nobody
   draws.
-- Two pieces of the wallet draw outside the page (`AppModal`, `AvatarZoom`, via `Teleport`):
-  they are mounted on `body` once, by the layout, and shown from a store.
+- Two pieces of the wallet draw outside the page (`AppModal`, `AvatarZoom`): `Modal` draws itself at
+  the end of `body`; the zoom is drawn once, by the layout, and shown from its store (`avatarZoom`).
 
 ### Forms
 
@@ -509,7 +509,7 @@ turns the table into Mithril's `RouteResolver`s:
 | `Session.ts` | `useWalletStore.js`, `store.js` | `session` (member, language) and `authToken` (the token both apps share), each a `DeviceStore` parsed by its schema; `login`, `logout` |
 | `Theme.ts` | `themeMode`, `darkMode`, `applyTheme` of the store, the watcher in `App.tsx` | `theme`, a `DeviceStore` on `gradido-theme-mode` that shows what it holds |
 | `chatBeat.ts` | `useChatUpdates.js`, `useSupportTicketsMenu.js`, `useContributionsInProgress.js`, `useModerationWaiting.js` | timer, unread counts, the menu's marks, `onMessages` / `onEdited` / `onReacted` / `watchRead` |
-| `pictures.ts` | `useMemberAvatars`, `useKeptPictures`, `useChatImages`, `memoryPictures` | `pictureCache({ fetch, atOnce, max, persistKey? })`, used three times |
+| `pictures.ts` | `useMemberAvatars`, `useKeptPictures`; with the chat `useChatImages`, `memoryPictures` | `faceOf(member)`: the face a circle shows, asked for as it is drawn, in one question a draw; the faces on the device per member, the kept pictures a `Resource`. The chat's pictures come as a cache of their own beside it |
 | `firstLoginWindow.ts` | `useFirstLoginWindow.js` | `wanted`, `undecided`, `held`, and `onScreen()` from the logic file |
 | `contactWindow.ts` | `useContactWindow`, `useContactsPanelHost` | which conversation is open; the window is drawn once, by the layout |
 | `appOutdated.ts`, theme, viewport | their composables | copied from the admin (`todo.md`, decisions of step 2) |

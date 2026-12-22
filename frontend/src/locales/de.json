@@ -67,6 +67,7 @@
     "error-format": "Dieses Bild kann der Browser nicht öffnen. Bitte wähle ein JPEG oder PNG.",
     "error-heic": "Dieses Bild kann der Browser nicht öffnen. Es ist ein HEIC, das Kameraformat des iPhones. Wandle es in JPEG um, oder wähle das Bild direkt auf dem iPhone aus.",
     "error-too-large": "Dieses Bild ist zu groß. Bitte wähle eines unter {limit} MB.",
+    "frame": "Bildausschnitt: mit den Pfeiltasten verschieben",
     "measure": "Ausgangsdatei {source} KB, gesendet werden {result} KB",
     "mirror": "Spiegeln",
     "pick-hint": "Bild hierher ziehen, einfügen oder unten auswählen",
