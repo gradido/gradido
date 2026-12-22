@@ -152,13 +152,20 @@
   white-space: nowrap;
 }
 
-.contact-window-community,
-.contact-window-address {
+.contact-window-community {
   font-size: 0.8rem;
   color: var(--bs-secondary-color, #6c757d);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The address is a link with its copy button now (GradidoAddressCopy), and it breaks before
+   `/u/` where the line is too short, as it does in the menu: an ellipsis would cut off the
+   button with the end of the name. */
+.contact-window-address {
+  font-size: 0.8rem;
+  color: var(--bs-secondary-color, #6c757d);
 }
 
 /* ⚠️ `min-height`, and it is not decoration: the line is empty while the figures behind it
