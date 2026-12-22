@@ -54,8 +54,9 @@ const KEPT = someone(1)
 let whileKeptAsked: ReturnType<typeof faceOf>
 // how often they were asked for: right after the failure, and once its wait is over
 const keptAskedAfterFailure: number[] = []
-// the face while they are asked for again: the person's own is here meanwhile
-let whileKeptAskedAgain: ReturnType<typeof faceOf>
+// the faces while they are asked for again, from the draw that asks and from a later one: the
+// person's own is here meanwhile
+const whileKeptAskedAgain: ReturnType<typeof faceOf>[] = []
 
 beforeAll(async () => {
   setSystemTime(new Date('2026-11-21T10:00:00Z'))
@@ -67,8 +68,9 @@ beforeAll(async () => {
   faceOf(KEPT)
   keptAskedAfterFailure.push(keptAsked)
   setSystemTime(new Date('2026-11-21T10:00:01Z'))
-  whileKeptAskedAgain = faceOf(KEPT)
+  whileKeptAskedAgain.push(faceOf(KEPT))
   keptAskedAfterFailure.push(keptAsked)
+  whileKeptAskedAgain.push(faceOf(KEPT))
   keptAnswer({
     success: true,
     value: { keptPictures: [{ ...KEPT, communityUuid: null, picture: 'data:kept' }] },
@@ -92,7 +94,8 @@ describe('faceOf', () => {
   })
 
   it('keeps the own face while the pictures the member keeps are asked for again', () => {
-    expect(whileKeptAskedAgain).toEqual({ source: 'data:image/jpeg;base64,ZmFjZQ==', kept: false })
+    const own = { source: 'data:image/jpeg;base64,ZmFjZQ==', kept: false }
+    expect(whileKeptAskedAgain).toEqual([own, own])
   })
 
   it('asks for the faces a draw misses in one question to each community', async () => {
