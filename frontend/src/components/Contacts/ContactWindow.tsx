@@ -27,6 +27,7 @@ import {
 } from '@/components/Contacts/contactDisplay'
 import { KeptPictureWindow } from '@/components/Contacts/KeptPictureWindow'
 import { FavoriteHeart } from '@/components/FavoriteHeart'
+import { GradidoAddressCopy } from '@/components/GradidoAddressCopy'
 import { useChatWindowNote } from '@/composables/useChatWindowNote'
 import { useChatWindowSearch } from '@/composables/useChatWindowSearch'
 import { useChatWindowSize } from '@/composables/useChatWindowSize'
@@ -41,7 +42,6 @@ import { bookingsWithMemberRoute } from '@/utils/bookingsRoute'
 import { chatMemberKey } from '@/utils/chatMemberKey'
 import { CHAT_VIDEO_JOIN, CHAT_VIDEO_JOINED } from '@/utils/chatVideoApp'
 import { noteChatVideoJoined } from '@/utils/chatVideoJoined'
-import { gradidoAddress } from '@/utils/gradidoAddress'
 import { SEND_TYPES } from '@/utils/sendTypes'
 import IBiPencil from '~icons/bi/pencil'
 import IBiX from '~icons/bi/x'
@@ -230,12 +230,7 @@ export const ContactWindow = defineComponent({
      * For anybody else the line falls away rather than inventing a host: an address that
      * resolves to the wrong person is exactly what `gradidoAddress` exists to prevent.
      */
-    const address = computed(() => {
-      if (!props.contact?.homeCommunity) {
-        return ''
-      }
-      return gradidoAddress(alias.value).display
-    })
+    const showAddress = computed(() => Boolean(props.contact?.homeCommunity && alias.value))
 
     /**
      * Whether the figures behind the meta line are known.
@@ -884,12 +879,14 @@ export const ContactWindow = defineComponent({
                     to invent one, and an address that resolves to the wrong person is the exact
                     failure `gradidoAddress` exists to prevent. The community line above already
                     says they are from elsewhere. */}
-                {address.value ? (
+                {showAddress.value ? (
                   <div
                     class={['contact-window-address', classes['contact-window-address']]}
                     data-test='contact-window-address'
                   >
-                    {address.value}
+                    {/* A link to the page behind the address, and a copy button behind it, as
+                        everywhere else the wallet shows an address (Bernd, 22.12.2026). */}
+                    <GradidoAddressCopy alias={alias.value} />
                   </div>
                 ) : null}
               </div>
