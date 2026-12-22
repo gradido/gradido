@@ -142,7 +142,10 @@ test.describe('the user name', () => {
     graphql,
   }, info) => {
     test.skip(info.project.name.startsWith('old'), 'the old wallet checks the name its own way')
-    await enter(page, graphql)
+    let answer: ((free: boolean) => void) | undefined
+    await enter(page, graphql, {
+      checkUsername: () => new Promise<boolean>((resolve) => (answer = resolve)),
+    })
     // each time the button is locked or opened: a click while it is open for a moment is lost
     await save(page).evaluate((button) => {
       const locked = [button.hasAttribute('disabled')]
@@ -152,6 +155,9 @@ test.describe('the user name', () => {
       })
     })
     await username(page).fill('bibiana')
+    await expect.poll(() => answer !== undefined).toBe(true)
+    await expect(save(page)).toBeDisabled()
+    answer?.(true)
     await expect(save(page)).toBeEnabled()
     expect(await page.evaluate(() => Reflect.get(window, 'locked'))).toEqual([true, false])
     expect(graphql.sentFor('checkUsername')).toHaveLength(1)
