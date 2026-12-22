@@ -57,7 +57,7 @@ const ANNA = Uuid.parse('eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee')
  * A member of another community whose stored name is a pre-alias-era "First Last" -- the
  * shape the X-Com path wrote before 9caba44a6.
  */
-const anna = { communityUuid: FOREIGN_COMMUNITY, gradidoID: ANNA, name: 'Anna Müller' }
+const anna = { communityUuid: FOREIGN_COMMUNITY, gradidoID: ANNA, alias: 'anna' }
 
 /**
  * user_favorites is a drizzle table, so cleanDB() does not reach it — that one walks
@@ -159,14 +159,7 @@ beforeAll(async () => {
     day(-1),
     day(-1),
   )
-  // the row the federation stores for every member of another community a booking is with
-  const annasRow = await User.create({
-    foreign: true,
-    communityUuid: FOREIGN_COMMUNITY,
-    gradidoID: ANNA,
-    alias: 'anna',
-  }).save()
-  await foreignReceive(bibi, { ...anna, linkedUserId: annasRow.id }, day(0))
+  await foreignReceive(bibi, anna, day(0))
   await transferGradidos(bibi, bob, new GradidoUnit(100000n), 'one', day(1))
   await transferGradidos(bob, bibi, new GradidoUnit(20000n), 'two', day(2))
   await transferGradidos(bibi, peter, new GradidoUnit(30000n), 'three', day(3))
@@ -334,7 +327,7 @@ describe('ContactResolver', () => {
       }
     })
 
-    it('names a foreign member by her alias, never by the real name her booking stored (NU-019)', async () => {
+    it('names a foreign member by the alias of her users row', async () => {
       const res: any = await query({ query: contactList })
       const anna = res.data.contactList.contacts.find(
         (c: any) => String(c.user.gradidoID) === String(ANNA),
@@ -345,9 +338,6 @@ describe('ContactResolver', () => {
         firstName: null,
         lastName: null,
       })
-      // And the search is no oracle on what the row does not show.
-      const probe: any = await query({ query: contactList, variables: { search: 'müll' } })
-      expect(probe.data.contactList.count).toBe(0)
     })
 
     it('pages', async () => {
@@ -862,6 +852,7 @@ describe('ContactResolver', () => {
   describe('conversations as a source', () => {
     const FRIDA = Uuid.parse('f1f1f1f1-0000-4000-8000-000000000001')
     let dora: User
+    let fridasRow: User
 
     const contacts = async (variables: Record<string, unknown> = { pageSize: 25 }) => {
       const res: any = await query({ query: contactList, variables })
@@ -889,6 +880,13 @@ describe('ContactResolver', () => {
       })
       expect(sent.errors).toBeUndefined()
 
+      // the row her server answered bibi's first message with
+      fridasRow = await User.create({
+        foreign: true,
+        communityUuid: FOREIGN_COMMUNITY,
+        gradidoID: FRIDA,
+        alias: 'frida',
+      }).save()
       const bibiPair = { communityUuid: bibi.communityUuid, gradidoId: bibi.gradidoID }
       const withFrida = await dbEnsureDirectChatConversation(bibiPair, {
         communityUuid: FOREIGN_COMMUNITY,
@@ -913,6 +911,7 @@ describe('ContactResolver', () => {
         await db.getDataSource().query(`DELETE FROM \`${table}\``)
       }
       await User.delete(dora.id)
+      await User.delete(fridasRow.id)
       await UserContact.delete({ userId: dora.id })
       await resetToken()
     })
@@ -938,7 +937,7 @@ describe('ContactResolver', () => {
       expect(row.lastAt).toBe(row.lastChatMessageAt)
     })
 
-    it('names a partner from another community without a users row by what is known', async () => {
+    it('names a partner from another community by their users row', async () => {
       const row = (await contacts()).contacts.find(
         (c: any) => String(c.user.gradidoID) === String(FRIDA),
       )
@@ -949,12 +948,10 @@ describe('ContactResolver', () => {
         // bibi's own message: nothing unread.
         unreadChatMessages: 0,
       })
-      // No alias is known for her anywhere on this server: the wallet shows the gradido ID
-      // (memberAlias), and this list hands it out, as it does for a booking without a name.
       expect(row.user).toMatchObject({
         communityUuid: FOREIGN_COMMUNITY,
         gradidoID: FRIDA,
-        alias: null,
+        alias: 'frida',
         firstName: null,
         lastName: null,
       })
@@ -1211,7 +1208,7 @@ describe('ContactResolver', () => {
     const stranger = (n: number) => ({
       communityUuid: FOREIGN_COMMUNITY,
       gradidoID: Uuid.parse(`aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`),
-      name: `Stranger ${n}`,
+      alias: `stranger${n}`,
     })
 
     beforeAll(async () => {

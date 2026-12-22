@@ -19,7 +19,6 @@ import { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   ContactOrigin,
   GradidoUnit,
-  isAliasEraName,
   Order,
   Result,
   TransactionTypeId,
@@ -251,27 +250,12 @@ const isContactCounterparty = (row: ContactRow, counterparty: BookingCounterpart
   counterparty.communityUuid.equals(row.communityUuid)
 
 /**
- * The four bundles can describe the SAME person more than once -- joined back into one
+ * The three bundles can describe the SAME person more than once -- joined back into one
  * contact, which carries whatever each of them knew.
  *
- * A member of another community whose `users` row the federation stored at some point has bookings
- * of BOTH shapes: the older ones carry no `linked_user_id` and are grouped by the pair, the newer
- * ones carry it (settlePendingReceiveTransaction writes it) and are grouped by the row.
- * `dbCountTransactionsByUserId` finds both shapes by the pair, so their booking list has always
- * been one list -- but the grouping handed back two contacts, each holding a part of the figures.
- *
- * ⛔ Merged for the WHOLE list, not only where it is narrowed. "Everyone this member has exchanged
- * Gradido with, each once" is what this function promises, and the contact window states these
- * figures directly over a link into the list `dbCountTransactionsByUserId` selects: a merge on one
- * screen and not the other would have the two disagree about one person, which is worse than either
- * answer alone. The duplication predates the narrowing; the narrowing is what made it state a wrong
- * NUMBER instead of an extra row. (coderabbit, PR #3842.)
- *
- * ⚠️ Rows without a community uuid are left alone -- there is nothing to match them against,
- * a pair is the only key both shapes carry. None should exist: a local row takes the uuid
- * from `users` (NOT NULL since migration 0134), and a booking with another community always
- * records theirs, because a community without a uuid is unverified and cannot take part in
- * one. The `null` check is what the column's type demands, not a case that occurs.
+ * ⚠️ Rows without a community uuid are left alone -- there is nothing to match them against.
+ * None should exist: a booking row takes the uuid from `users` (NOT NULL since migration 0134).
+ * The `null` check is what the column's type demands, not a case that occurs.
  *
  * ⚠️ The referral bundle joins the same way and for the same reason: somebody who came
  * here over this member and has since sent them Gradido is ONE contact, with the count
@@ -280,8 +264,7 @@ const isContactCounterparty = (row: ContactRow, counterparty: BookingCounterpart
  *
  * ★ And the merge is safe even where the assumption behind it does not hold. The pair is
  * what `users.uuid_key` makes unique (migration 0073), so two rows carrying it ARE one
- * person, whichever grouping found them -- the merge does not depend on remote rows only
- * ever naming another community. Were a home member somehow to turn up on both sides, the
+ * person, whichever bundle found them. Were a home member somehow to turn up on both sides, the
  * two would be joined, which is the right answer for them too.
  *
  * ⚠️ The chat bundle joins for the same reason: somebody this member has booked with AND
@@ -536,22 +519,10 @@ export async function dbUpdateBalanceAndDate(txPart: {
  * One person in a member's contact list -- from the bookings, the referral trace or a
  * conversation, joined by `mergeSamePerson` where they are the same person.
  *
- * Two kinds of booking row come out of the same query, told apart by `linkedUserId`:
- *
- *   - a member of THIS community: `linkedUserId` is set, and `communityUuid`, `gradidoId`,
- *     `alias` and `deletedAt` come from their `users` row (joined, so a renamed member
- *     shows their current alias and an old booking without the uuid pair still resolves);
- *   - a member of ANOTHER community: `linkedUserId` is null, the pair comes from the
- *     booking itself and `alias` is the name the NEWEST booking with them carried --
- *     which is all this community ever learns about them, unless the federation stored a
- *     `users` row with `foreign = 1`, which the caller looks up by the pair.
- *
- * ⚠️ `alias` for a foreign contact is null unless the stored `linked_user_name` has the
- * shape of an alias (`isAliasEraName`): before the alias era that column held an assembled
- * real name, and NU-019 forbids that name to reach a member by any path -- shown OR
- * searched. The guard sits here, before `search` runs over the rows, so that the search can
- * never confirm a name the row would not show. The resolver applies the same rule once
- * more when it builds the model (isAliasEraName); that is a second lock, not the first.
+ * Every row carries the id of the person's `users` row, and `communityUuid`, `gradidoId`,
+ * `alias` and `deletedAt` come from that row: the federation files a member of another
+ * community before it books or files a conversation with them. `linkedUserId` and `alias`
+ * are nullable for the chat bundle's left join alone.
  */
 export interface ContactRow {
   linkedUserId: number | null
@@ -617,22 +588,6 @@ const compareContacts = (
     : Number(!!a.communityUuid) - Number(!!b.communityUuid)) || a.gradidoId.compare(b.gradidoId)
 
 /**
- * The stored name of a foreign counterparty, or null when it cannot be an alias -- the one
- * rule that keeps a pre-alias-era "First Last" out of the list AND out of the search.
- *
- * `isAliasEraName` comes from `shared` because the backend applies the very same rule when
- * it fills `User.alias` (see counterparty.ts). Two copies of it would be two locks that can
- * drift apart, and the drift would silently reopen the search oracle this guard closes.
- */
-const aliasOrNull = (stored: unknown): string | null => {
-  if (stored === null || stored === undefined) {
-    return null
-  }
-  const name = String(stored)
-  return isAliasEraName(name) ? name : null
-}
-
-/**
  * Everyone this member shares an event with -- each person once, newest contact first, with
  * the dates of the first and the latest of those events and how many bookings there were.
  * Three kinds of event: a booking, the referral trace, a message (E-023).
@@ -650,14 +605,13 @@ const aliasOrNull = (stored: unknown): string | null => {
  * caller who could leave it out would get a list without the people they only wrote to,
  * shorter than the window over it and with nothing on either screen to say so.
  *
- * ★ Two groupings, one list. A member of this community is grouped by `linked_user_id` (joined to
- * `users` for the CURRENT alias, picture and deletion mark), a member of another community by the
- * pair. The two are joined in memory, which is also where search and paging happen: the whole
- * grouped set is a few hundred small rows for the busiest account (713 counterparties measured),
- * and doing it here keeps the two branches out of a UNION with GROUP BY on each side.
+ * ★ Every counterparty of a booking is grouped by `linked_user_id`, joined to `users` for the
+ * CURRENT alias, picture and deletion mark -- a member of another community too: the federation
+ * files their `users` row before it books. The bundles are joined in memory, which is also where
+ * search and paging happen: the whole grouped set is a few hundred small rows for the busiest
+ * account (713 counterparties measured).
  *
- * `search` matches the alias, case-insensitively, anywhere in it -- the guarded alias, so a
- * foreign contact whose stored name is not alias-shaped matches nothing (see ContactRow).
+ * `search` matches the alias, case-insensitively, anywhere in it.
  *
  * `counterparty` narrows the whole thing to ONE person, by the rule `isContactCounterparty`
  * holds -- the lookup behind the contact window when it is opened from a booking row rather
@@ -685,8 +639,7 @@ export async function dbSelectContactsByUserId(
     inArray(transactionsTable.typeId, COUNTERPARTY_TYPES),
   )
   // The id of the NEWEST booking of the group, by the order the booking list shows them in
-  // (booking time, then id), first element -- the way the remote grouping takes the name off the
-  // newest booking. Not max(id): a row's booking time can be written after the row
+  // (booking time, then id), first element. Not max(id): a row's booking time can be written after the row
   // (dbUpdateBalanceAndDate), and the line under the name is to be the booking the list shows on
   // top. Ids hold no comma, so the first element is whole.
   const newestBookingId =
@@ -717,29 +670,6 @@ export async function dbSelectContactsByUserId(
       usersTable.deletedAt,
     )
 
-  // The name off the NEWEST booking of the group: group_concat ordered by date, first
-  // element. A newline as the separator, because neither an alias nor an assembled name
-  // can contain one, and MySQL's \n escape is a literal here, not a bound parameter.
-  const remoteQuery = db
-    .select({
-      communityUuid: transactionsTable.linkedUserCommunityUuid,
-      gradidoId: transactionsTable.linkedUserGradidoId,
-      alias: sql`substring_index(group_concat(${transactionsTable.linkedUserName} order by ${transactionsTable.balanceDate} desc separator '\n'), '\n', 1)`,
-      firstAt: sql`min(${transactionsTable.balanceDate})`.mapWith(asDate),
-      lastAt: sql`max(${transactionsTable.balanceDate})`.mapWith(asDate),
-      bookings: sql`count(*)`.mapWith(Number),
-      lastBookingId: newestBookingId,
-    })
-    .from(transactionsTable)
-    .where(
-      and(
-        withCounterparty,
-        isNull(transactionsTable.linkedUserId),
-        isNotNull(transactionsTable.linkedUserGradidoId),
-      ),
-    )
-    .groupBy(transactionsTable.linkedUserCommunityUuid, transactionsTable.linkedUserGradidoId)
-
   /**
    * The third bundle: the people this member is a contact of through the referral trace,
    * with no bookings behind them yet (KF-012). Fetched HERE rather than handed in by the
@@ -757,13 +687,12 @@ export async function dbSelectContactsByUserId(
     counterparty,
   )
 
-  // ⛔ One wave, not four. The four bundles share nothing -- they are only concatenated
+  // ⛔ One wave, not three. The three bundles share nothing -- they are only concatenated
   // below -- and this function sits on the path the wallet takes for every contact list,
-  // every page of one, and every tap on a member's name. Four sequential round trips
+  // every page of one, and every tap on a member's name. Three sequential round trips
   // where one does is the kind of cost that only shows up as "the wallet feels slow".
-  const [local, remote, referrals, chats] = await Promise.all([
+  const [local, referrals, chats] = await Promise.all([
     localQuery,
-    remoteQuery,
     referralsPromise,
     dbSelectDirectChatContactsByMember(options.member),
   ])
@@ -789,32 +718,6 @@ export async function dbSelectContactsByUserId(
       lastBookingId: row.lastBookingId,
       lastBookingAt: row.lastAt,
     })),
-    ...remote.map((row) => ({
-      linkedUserId: null,
-      communityUuid: row.communityUuid,
-      // Guarded by the where clause; the type of the column is what makes this nullable.
-      gradidoId: row.gradidoId as Uuid,
-      alias: aliasOrNull(row.alias),
-      deletedAt: null,
-      firstAt: row.firstAt,
-      lastAt: row.lastAt,
-      bookings: row.bookings,
-      origin: null,
-      ...noChat,
-      lastBookingId: row.lastBookingId,
-      lastBookingAt: row.lastAt,
-    })),
-    // ⛔ BEHIND the two booking bundles, and that buys LESS than it looks like. Against a
-    // `local` row it does decide identity: the local row is seen first and keeps it. Against
-    // a `remote` row it decides nothing -- remote rows carry no `linked_user_id` and referral
-    // rows do, so the transfer branch in `mergeSamePerson` fires on the referral row
-    // whatever the order is. That branch was unreachable before this bundle existed (local
-    // always preceded remote), so a person known only from legacy bookings and also on the
-    // trace now takes their name from their `users` row instead of from the newest booking.
-    // That is the rule the branch states, and the better answer -- `users.alias` is what the
-    // resolver builds the model from anyway -- but it is a change, and the ordering is not
-    // what makes it safe.
-    //
     // ⚠️ The dates in this bundle and in the chat bundle below come from the COLUMN, which
     // Drizzle reads as UTC, while the booking bundles above go through `asDate`, which reads
     // the same string as local time. Measured: `TZ=Europe/Berlin` puts them an hour apart,
@@ -827,10 +730,6 @@ export async function dbSelectContactsByUserId(
     // latest message, and what is unread. `lastAt` of this row IS the last message, which is
     // how a fresh message puts somebody at the top of a list sorted by `lastAt` (E-023).
     //
-    // Behind the other three for the same reason and with the same limit as the referral
-    // bundle: a chat row carries the `users` id wherever this server has a row for the
-    // person, so against a `remote` row the transfer branch in `mergeSamePerson` hands the
-    // contact that row's current alias, whatever the order.
     ...chats.map((row) => ({
       linkedUserId: row.linkedUserId,
       communityUuid: row.communityUuid,
@@ -848,7 +747,7 @@ export async function dbSelectContactsByUserId(
     })),
   ]
 
-  // Each person once, whichever of the two groupings found them -- before anything counts,
+  // Each person once, whichever of the bundles found them -- before anything counts,
   // narrows, searches or pages, all of which would otherwise work on a split person.
   const contacts = mergeSamePerson(rows)
 
@@ -863,8 +762,8 @@ export async function dbSelectContactsByUserId(
   const matching = needle
     ? narrowed.filter((row) => (row.alias ?? '').toLowerCase().includes(needle))
     : narrowed
-  // ⛔ The pair breaks a tie on the date. Two contacts can share a balance_date, the two
-  // groupings come back in whatever order the engine chose, and every page is a SEPARATE
+  // ⛔ The pair breaks a tie on the date. Two contacts can share a balance_date, the
+  // bundles come back in whatever order the engine chose, and every page is a SEPARATE
   // request -- so without this a tied contact can appear on two pages, or on none.
   //
   // Plain string comparison, not localeCompare, whose order depends on the platform's

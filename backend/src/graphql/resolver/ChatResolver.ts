@@ -504,23 +504,20 @@ export class ChatResolver {
       subject: null,
       body,
       notify,
-      requireStored: true,
       letter: false,
       images,
       replyToMessageUuid,
     })
+    if (error !== null) {
+      createLogger().warn(`chat message not delivered (${error})`)
+      throw new LogError('CHAT_MESSAGE_NOT_SENT: NOT_DELIVERED')
+    }
     if (!stored) {
       throw new LogError('CHAT_MESSAGE_NOT_SENT: NOT_STORED')
     }
     if (helloFromMap) {
-      // Filed here as the sender's copy, also where the delivery failed (E-019). The recipient is a
-      // member of another community: the row names nobody for them.
+      // The recipient is a member of another community: the row names nobody for them.
       await insertHelloFromMapEvent(senderUser.id, null)
-    }
-    if (error !== null) {
-      createLogger().warn(
-        `chat message not delivered: message_uuid=${stored.messageUuid} (${error})`,
-      )
     }
     const [copy] = await chatMessagesOf([stored], caller)
     return copy

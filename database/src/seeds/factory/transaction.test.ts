@@ -148,9 +148,9 @@ describe('transferGradidos', () => {
 
 describe('foreignReceive', () => {
   const FROM_AFAR = {
-    communityUuid: Uuid.parse('99999999-9999-9999-9999-999999999999'),
-    gradidoID: Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd'),
-    name: 'Sarah',
+    communityUuid: Uuid.parse('99999999-9999-4999-8999-999999999999'),
+    gradidoID: Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd'),
+    alias: 'sarah',
   }
   let bibi: User
 
@@ -170,7 +170,7 @@ describe('foreignReceive', () => {
     await drizzleDb().delete(transactionsTable)
   })
 
-  it('books a RECEIVE row that names the counterparty by the pair, without a local id', async () => {
+  it('files the users row of the counterparty and books a RECEIVE row that carries its id', async () => {
     const booked = await foreignReceive(bibi, FROM_AFAR, FIRST_DATE)
 
     expect(await stored(booked.id)).toMatchObject({
@@ -179,25 +179,15 @@ describe('foreignReceive', () => {
       userId: bibi.id,
       userGradidoId: bibi.gradidoID,
       userName: fullName(bibi.firstName, bibi.lastName),
-      linkedUserId: null,
+      linkedUserId: expect.any(Number),
       linkedUserCommunityUuid: FROM_AFAR.communityUuid,
       linkedUserGradidoId: FROM_AFAR.gradidoID,
-      linkedUserName: 'Sarah',
+      linkedUserName: 'sarah',
       previous: null,
       amount: new GradidoUnit(10000n),
       balance: new GradidoUnit(10000n),
       balanceDate: FIRST_DATE,
     })
-  })
-
-  it('stores the users row and the missing name as they are given', async () => {
-    const booked = await foreignReceive(
-      bibi,
-      { ...FROM_AFAR, name: null, linkedUserId: 4711 },
-      FIRST_DATE,
-    )
-
-    expect(await stored(booked.id)).toMatchObject({ linkedUserId: 4711, linkedUserName: null })
   })
 
   it('builds on the last booking of the member, decayed to the new date', async () => {

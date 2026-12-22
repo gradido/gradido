@@ -68,9 +68,9 @@ beforeAll(async () => {
     await foreignReceive(
       bibi,
       {
-        communityUuid: Uuid.parse('99999999-9999-9999-9999-999999999999'),
-        gradidoID: Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd'),
-        name: 'Sarah',
+        communityUuid: Uuid.parse('99999999-9999-4999-8999-999999999999'),
+        gradidoID: Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd'),
+        alias: 'sarah',
       },
       day(1),
     )

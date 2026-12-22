@@ -71,7 +71,7 @@ beforeAll(async () => {
   fromSarah = (
     await foreignReceive(
       bibi,
-      { communityUuid: SARAH.communityUuid, gradidoID: SARAH.gradidoId, name: 'Sarah' },
+      { communityUuid: SARAH.communityUuid, gradidoID: SARAH.gradidoId, alias: 'sarah' },
       day(1),
     )
   ).id

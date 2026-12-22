@@ -197,22 +197,15 @@ beforeAll(async () => {
   await creationFactory(creations.find((c) => c.email === 'bibi@bloxberg.de')!)
 
   // Two transfers from afar for Peter, before everything else: a booking takes its balance from
-  // the member's last one. Sarah is named by her pair alone; for Lotte there is a `users` row
-  // (`foreign`), and her booking is made to carry its id.
+  // the member's last one.
   await foreignReceive(
     peter,
-    { communityUuid: ELSEWHERE, gradidoID: SARAH, name: 'Sarah' },
+    { communityUuid: ELSEWHERE, gradidoID: SARAH, alias: 'sarah' },
     new Date(Date.now() - 3_600_000),
   )
-  const lotte = new User()
-  lotte.gradidoID = LOTTE
-  lotte.communityUuid = ELSEWHERE
-  lotte.alias = 'lotte'
-  lotte.foreign = true
-  await lotte.save()
   await foreignReceive(
     peter,
-    { communityUuid: ELSEWHERE, gradidoID: LOTTE, name: 'Lotte', linkedUserId: lotte.id },
+    { communityUuid: ELSEWHERE, gradidoID: LOTTE, alias: 'lotte' },
     new Date(Date.now() - 1_800_000),
   )
 
@@ -282,7 +275,7 @@ describe('before anybody reacted', () => {
     expect(await reactionRows()).toEqual([])
   })
 
-  // A reaction has no way to another community yet -- with or without a stored row of the sender.
+  // A reaction has no way to another community yet.
   it('lets nobody react to a transfer from another community', () => {
     expect(peters.sarah.canReact).toBe(false)
     expect(peters.lotte.canReact).toBe(false)
@@ -582,7 +575,7 @@ describe('only the recipient reacts', () => {
     )
   })
 
-  it('refuses a transfer from another community, with or without a stored row of its sender', async () => {
+  it('refuses a transfer from another community', async () => {
     expect(await refused('peter@lustig.de', peters.sarah.id)).toBe(
       'TRANSACTION_REACTION_NOT_SET: OTHER_COMMUNITY',
     )

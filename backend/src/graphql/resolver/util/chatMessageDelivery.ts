@@ -8,14 +8,15 @@ import {
   chatMessageAnswerSchema,
   chatMessageMailState,
   chatMessageWireSchema,
+  databaseErrorCode,
   readChatMemberMutedAt,
-  recordChatMessageDelivery,
   recordChatMessageMailState,
   removeChatMessageImages,
   sealedRequestFits,
   sendCustomEmail,
   storeChatMessage,
   storeChatMessageImages,
+  storeForeignUser,
 } from 'core'
 import {
   ChatMemberRef,
@@ -26,9 +27,13 @@ import {
   CommunitiesSelect,
   User as DbUser,
 } from 'database'
-import { Uuid } from 'shared'
+import { getLogger } from 'log4js'
+import { UserPublicInfo, Uuid } from 'shared'
 import * as v from 'valibot'
+import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { LogError } from '@/server/LogError'
+
+const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.util.chatMessageDelivery`)
 
 /*
  * The two ways a message between two members leaves this server, shared by the form "send an
@@ -196,8 +201,6 @@ export interface ChatMessageBorderDelivery {
   body: string
   /** The sender's wish after the wake-up rule (chatMessageNotify); the form always mails. */
   notify: ChatMessageNotify
-  /** True where the row is the message (the chat), false where the mail is (the form). */
-  requireStored: boolean
   /** True for the form: a letter, which the recipient's server mails whatever the quiet. */
   letter: boolean
   /**
@@ -215,11 +218,26 @@ export interface ChatMessageBorderDelivery {
   replyToMessageUuid?: Uuid | null
 }
 
+/** The users row of a chat recipient of another community, from their server's answer. */
+async function fileChatRecipient(member: UserPublicInfo): Promise<boolean> {
+  try {
+    const filed = await storeForeignUser(member)
+    if (!filed.success) {
+      logger.warn(`chat recipient not filed (${filed.error.name})`)
+    }
+    return filed.success
+  } catch (error) {
+    logger.error(`chat recipient not filed (${databaseErrorCode(error)})`)
+    return false
+  }
+}
+
 /**
  * Sends a message to a member of another community over the peer api (chatMessage), and files
- * this server's own copy of it: as not yet delivered right before the request goes out (E-019:
- * written first, then delivered), and as delivered or failed with the answer. The recipient's
- * server decides about the mail, with its own mute mark (core receiveChatMessage).
+ * this server's own copy of it, delivered, once the other server took it -- with the recipient's
+ * users row from its answer first, as a transfer does. A message the other server did not take,
+ * or that did not reach it, is not sent: nothing of it stays here. The recipient's server
+ * decides about the mail, with its own mute mark (core receiveChatMessage).
  *
  * ⛔ The request is measured before anything is filed or sent, against what the federation
  * service takes (FEDERATION_REQUEST_MAX_BYTES). Every text fits beside the largest picture
@@ -227,13 +245,13 @@ export interface ChatMessageBorderDelivery {
  * refused, TOO_LARGE_ACROSS_BORDER, rather than filed as sent and answered with a bare 413.
  *
  * A message with pictures (P7b): the pictures first, under the message's uuid and under the
- * names the request gives them, then the own copy -- as deliverChatMessageLocally does. Where the
- * pictures could not be filed, nothing is filed and nothing sent; where the own copy could not
- * be, its pictures are taken back out. A delivery that fails leaves the copy with its pictures,
- * FAILED, as any other message (E-019).
+ * names the request gives them -- as deliverChatMessageLocally does. Where they could not be
+ * filed, nothing is sent; where the delivery or the own copy fails, they are taken back out.
  *
- * Hands back the own copy with the state it has now, or null where none was filed, and the
- * error the other community answered with, or null. The copy says what the other server answered
+ * Hands back the own copy, or null where none was filed, and the error the other community
+ * answered with, or null. ⚠️ A copy that could not be filed after the other server took the
+ * message -- nor the recipient's row it needs -- is null without an error: the recipient has
+ * it, the sender's list does not. The copy says what the other server answered
  * became of the mail (E-034, `mail_state`): MAILED or MUTED, nothing where it answered neither.
  * A failed delivery is not thrown: what to make of it is the caller's. Throws only where the
  * message would be too large -- before anything is filed or sent.
@@ -245,7 +263,6 @@ export async function deliverChatMessageAcrossBorder({
   subject,
   body,
   notify,
-  requireStored,
   letter,
   images = [],
   replyToMessageUuid = null,
@@ -291,40 +308,52 @@ export async function deliverChatMessageAcrossBorder({
   if (pictures.length > 0 && !(await storeChatMessageImages(messageUuid, pictures))) {
     return { stored: null, error: null }
   }
-  const ownCopy = await storeChatMessage(
-    {
-      messageUuid,
-      sender: { communityUuid: senderUser.communityUuid, gradidoId: senderUser.gradidoID },
-      recipient,
-      subject,
-      body,
-      notify,
-      deliveryState: ChatMessageDeliveryState.PENDING,
-      replyToMessageUuid,
-    },
-    'outgoing',
-  )
-  if (!ownCopy && pictures.length > 0) {
-    await removeChatMessageImages(messageUuid)
+  const { data, error } = await ApiClientCache.getInstance().get(receiverCom).chatMessage(message)
+  if (error) {
+    if (pictures.length > 0) {
+      await removeChatMessageImages(messageUuid)
+    }
+    return { stored: null, error: `${error.status}: ${String(error.value)}` }
   }
-  if (!ownCopy && requireStored) {
+  const answer = v.safeParse(chatMessageAnswerSchema, data)
+  // The recipient's users row before the copy, as a transfer files it before the pending row
+  // (senderSide), and only the member asked for: no conversation here names somebody without one.
+  const recipientFiled =
+    answer.success &&
+    answer.output.recipient.communityUuid.equals(recipient.communityUuid) &&
+    answer.output.recipient.gradidoId.equals(recipient.gradidoId) &&
+    (await fileChatRecipient(answer.output.recipient))
+  const ownCopy = recipientFiled
+    ? await storeChatMessage(
+        {
+          messageUuid,
+          sender: { communityUuid: senderUser.communityUuid, gradidoId: senderUser.gradidoID },
+          recipient,
+          subject,
+          body,
+          notify,
+          deliveryState: ChatMessageDeliveryState.DELIVERED,
+          replyToMessageUuid,
+        },
+        'outgoing',
+      )
+    : null
+  if (!ownCopy) {
+    if (pictures.length > 0) {
+      await removeChatMessageImages(messageUuid)
+    }
     return { stored: null, error: null }
   }
-  const { data, error } = await ApiClientCache.getInstance().get(receiverCom).chatMessage(message)
-  const failure = error ? `${error.status}: ${String(error.value)}` : null
-  if (!ownCopy) {
-    return { stored: null, error: failure }
-  }
-  const deliveryState = error ? ChatMessageDeliveryState.FAILED : ChatMessageDeliveryState.DELIVERED
   // what the other server answered became of the mail: nothing where the answer says neither
-  const answer = v.safeParse(chatMessageAnswerSchema, data)
   const mailState = answer.success ? answer.output.mailState : null
-  const recordedAt = await recordChatMessageDelivery(ownCopy.id, deliveryState, mailState)
-  // What the row says now: the new state where it was recorded, the copy as filed where not.
+  if (mailState === null) {
+    return { stored: ownCopy, error: null }
+  }
+  // What the row says now: the state where it was recorded, the copy as filed where not.
   return {
-    stored: recordedAt
-      ? { ...ownCopy, deliveryState, lastAttemptAt: recordedAt, mailState }
+    stored: (await recordChatMessageMailState(ownCopy.id, mailState))
+      ? { ...ownCopy, mailState }
       : ownCopy,
-    error: failure,
+    error: null,
   }
 }

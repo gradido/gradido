@@ -152,9 +152,10 @@ export type ChatMessageWireInput = v.InferInput<typeof chatMessageWireSchema>
 export type ChatMessageWire = v.InferOutput<typeof chatMessageWireSchema>
 
 // What the receiving server answers became of the mail about the message (E-034): MAILED, MUTED,
-// or null -- none asked for, or none went out.
+// or null -- none asked for, or none went out. And the recipient, whom the sender files by it.
 export const chatMessageAnswerSchema = v.object({
   mailState: v.nullable(v.picklist([ChatMessageMailState.MAILED, ChatMessageMailState.MUTED])),
+  recipient: userPublicInfoSchema,
 })
 
 // A member of the calling community changed a message they wrote to a member of this one (E-060).

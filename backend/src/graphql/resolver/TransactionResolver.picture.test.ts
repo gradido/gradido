@@ -392,7 +392,7 @@ describe('a booking received from another community', () => {
     const withPhoto = (await rowsOf(PHOTO_MEMO)).send!
     const fromAfar = await foreignReceive(
       bob,
-      { communityUuid: Uuid.v4(), gradidoID: Uuid.v4(), name: 'Sarah' },
+      { communityUuid: Uuid.v4(), gradidoID: Uuid.v4(), alias: 'sarah' },
       new Date(),
     )
     // What settlePendingReceiveTransaction writes: the id the booking has on the OTHER server

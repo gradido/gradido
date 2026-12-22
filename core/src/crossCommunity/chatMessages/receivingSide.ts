@@ -12,6 +12,8 @@ import {
 import { status } from 'elysia'
 import { getLogger } from 'log4js'
 import { MESSAGE_MIN_CHARS } from 'shared'
+import * as v from 'valibot'
+import { getUserAvatarDateCatched } from '../../apis'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../config/const'
 import { sendCustomEmail } from '../../emails/sendEmailVariants'
 import {
@@ -27,7 +29,7 @@ import {
   storeIncomingChatMessageImage,
 } from '../../logic/ChatMessageImage.logic'
 import { ApiClientCompleted } from '../ApiClient'
-import { ChatMessageWire, EditChatMessageWire } from '../schema'
+import { ChatMessageWire, EditChatMessageWire, userPublicInfoWireSchema } from '../schema'
 
 const createLogger = (method: string) =>
   getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.crossCommunity.chatMessages.${method}`)
@@ -43,7 +45,8 @@ const createLogger = (method: string) =>
  *
  * Answers what became of the mail: MAILED, MUTED, or null -- none asked for, or none went out.
  * What the mail transport reported stays in this server's debug log: it names the recipient's
- * address.
+ * address. And the recipient's public info, which the sending server files them with, as the
+ * answer to prepareSendCoins does.
  */
 export async function receiveChatMessage({
   body,
@@ -145,7 +148,15 @@ export async function receiveChatMessage({
       mailState = null
     }
   }
-  return { mailState }
+  return {
+    mailState,
+    recipient: v.parse(userPublicInfoWireSchema, {
+      alias: recipientUser.alias,
+      gradidoId: recipientUser.gradidoID,
+      communityUuid: recipientUser.communityUuid,
+      avatarUpdatedAt: await getUserAvatarDateCatched(recipientUser.id),
+    }),
+  }
 }
 
 /**

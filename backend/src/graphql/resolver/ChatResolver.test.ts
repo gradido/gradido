@@ -64,6 +64,16 @@ import { garrickOllivander } from '@/seeds/users/garrick-ollivander'
 import { peterLustig } from '@/seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '@/seeds/users/raeuber-hotzenplotz'
 
+/** The public info the recipient's server answers a chat message with. */
+function answeredRecipient(message: ChatMessageWireInput) {
+  return {
+    alias: `member${message.recipient.gradidoId.toString().slice(0, 8)}`,
+    gradidoId: message.recipient.gradidoId.toString(),
+    communityUuid: message.recipient.communityUuid.toString(),
+    avatarUpdatedAt: null,
+  }
+}
+
 // The mail is watched, to see which messages go out as one, and answers as a mail that went
 // out: the chat notes MAILED only for such a mail (E-034), and with mail switched off here the
 // real function would answer null. Nothing is sent either way. Filing a message is the real one,
@@ -1155,7 +1165,12 @@ describe('sendChatMessage to a member of another community', () => {
           (m) => m.messageUuid.toString() === message.messageUuid.toString(),
         )?.deliveryState,
       )
-      return { data: answer.data ?? null, error: answer.error ?? null }
+      // the other server answers with the member asked for, as it files them
+      const data =
+        answer.data && typeof answer.data === 'object'
+          ? { recipient: answeredRecipient(message), ...answer.data }
+          : (answer.data ?? null)
+      return { data, error: answer.error ?? null }
     }) as any)
   }
 
@@ -1198,6 +1213,11 @@ describe('sendChatMessage to a member of another community', () => {
 
     const copy = await said(peerRef, 'Across the border', 'NONE')
 
+    // As a transfer does: the recipient's users row, from the answer of their server.
+    expect(
+      await User.findOne({ where: { communityUuid: peerUuid, gradidoID: peerMember } }),
+    ).toMatchObject({ foreign: true, alias: `member${peerMember.toString().slice(0, 8)}` })
+
     expect(copy).toMatchObject({
       mine: true,
       deliveryState: 'DELIVERED',
@@ -1218,8 +1238,8 @@ describe('sendChatMessage to a member of another community', () => {
         images: [],
       },
     ])
-    // Written first, then delivered (E-019).
-    expect(inFlight).toEqual(['pending'])
+    // Sent first, filed once the other server took it.
+    expect(inFlight).toEqual([undefined])
   })
 
   // The community figures: a hello from the map across the border is noted as well -- with no
@@ -1264,30 +1284,21 @@ describe('sendChatMessage to a member of another community', () => {
     expect(filed.mailState).toBe('MUTED')
   })
 
-  // E-019: a failed delivery is no error for the sender -- the copy says it, under the bubble.
-  it('hands back the copy FAILED when the other community refuses it, without an error', async () => {
+  // Not taken over there: not sent, and nothing of it is filed here.
+  it('refuses the message when the other community refuses it, and files nothing', async () => {
     peerAnswers({ error: { status: 404, value: 'Recipient user not found' } })
+    const before = await allMessages()
 
     const res = await say(peerRef, 'Refused over there', 'EMAIL')
 
-    expect(res.errors).toBeUndefined()
-    const copy = res.data.sendChatMessage
-    expect(copy).toMatchObject({
-      mine: true,
-      deliveryState: 'FAILED',
-      body: 'Refused over there',
-      mailState: null,
-    })
-    expect(inFlight).toEqual(['pending'])
-    // The row says the same.
-    const filed = (await pageWith(peerRef)).messages.find((m: any) => m.id === copy.id)
-    expect(filed.deliveryState).toBe('FAILED')
+    expect(res.errors).toEqual([new GraphQLError('CHAT_MESSAGE_NOT_SENT: NOT_DELIVERED')])
+    expect(await allMessages()).toEqual(before)
   })
 
   /**
    * P7b: the picture travels with the message, under the name the own copy files it with, and
    * the other server checks and files it as this one does. The order -- the sealed request
-   * measured, then the picture, then the copy, then the request -- is held in
+   * measured, then the picture, then the request, then the copy -- is held in
    * util/chatMessageDelivery.test.ts, where each step can be made to fail.
    */
   describe('with a picture', () => {
@@ -1317,8 +1328,8 @@ describe('sendChatMessage to a member of another community', () => {
           },
         ],
       })
-      // Written first, then delivered (E-019).
-      expect(inFlight).toEqual(['pending'])
+      // Sent first, filed once the other server took it.
+      expect(inFlight).toEqual([undefined])
       const pictures = await picturesOfMessage(copy.messageUuid)
       expect(pictures).toHaveLength(1)
       expect(pictures[0].imageUuid).toEqual(copy.images[0].imageUuid)
@@ -1345,19 +1356,15 @@ describe('sendChatMessage to a member of another community', () => {
       expect(sent).toHaveLength(1)
     })
 
-    // E-019: a failed delivery is the copy's state -- it keeps its picture, FAILED.
-    it('hands back the copy FAILED with its picture where the other community refuses it', async () => {
+    it('files neither the message nor its picture where the other community refuses it', async () => {
       peerAnswers({ error: { status: 400, value: 'CHAT_IMAGE_NOT_ACCEPTED: NOT_JPEG' } })
+      const [messagesBefore, picturesBefore] = [await allMessages(), await allPictures()]
 
       const res = await say(peerRef, 'Refused over there', 'EMAIL', pictureOf(JPEG))
 
-      expect(res.errors).toBeUndefined()
-      const copy = res.data.sendChatMessage
-      expect(copy).toMatchObject({
-        deliveryState: 'FAILED',
-        images: [{ imageUuid: expect.any(String), ...TEST_PICTURE_SIZE }],
-      })
-      expect(await picturesOfMessage(copy.messageUuid)).toHaveLength(1)
+      expect(res.errors).toEqual([new GraphQLError('CHAT_MESSAGE_NOT_SENT: NOT_DELIVERED')])
+      expect(await allMessages()).toEqual(messagesBefore)
+      expect(await allPictures()).toHaveLength(picturesBefore.length)
     })
   })
 

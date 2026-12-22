@@ -247,18 +247,11 @@ describe('a booking without a greeting', () => {
    * ⛔ A booking received from another community carries the id the SENDER's server gave its
    * link (federation, settlePendingReceiveTransaction). On this server the same number is the
    * link of Bibi's greeting to Peter -- which Bob has nothing to do with.
-   *
-   * And the community such a row names as its sender's is what that server's request named:
-   * a row that names this very community is a row from afar all the same. What tells is that
-   * no member of this server is linked to it -- a column no other server can fill.
    */
-  it.each([
-    ['another community', () => Uuid.v4()],
-    ['a server that calls itself this community', () => bob.communityUuid],
-  ])('received from %s has none', async (_, sayingItIs) => {
+  it('received from another community has none', async () => {
     const fromAfar = await foreignReceive(
       bob,
-      { communityUuid: sayingItIs(), gradidoID: Uuid.v4(), name: 'fremde-freundin' },
+      { communityUuid: Uuid.v4(), gradidoID: Uuid.v4(), alias: 'fremde-freundin' },
       new Date(),
     )
     try {

@@ -30,10 +30,8 @@ import { contactChatPreviews } from './util/chatPreviews'
 import { resolveCommunityUuid } from './util/communities'
 import {
   bookingCounterparty,
-  CounterpartyLookups,
   fillForeignMemberAvatarDates,
-  prefetchedLookups,
-  remoteUserFromBooking,
+  memoisedCommunityNames,
 } from './util/counterparty'
 import { extractGraphQLFieldPaths } from './util/extractGraphQLFields'
 import { unreadTransfersOfUser } from './util/unreadTransfers'
@@ -116,17 +114,17 @@ export class ContactResolver {
 
     // Members of this community come from their users row -- deleted ones included, the
     // booking is the caller's own record and keeps naming them (AS-009 leaves them the
-    // name and takes the picture) -- with the date of their picture in one batch. The members
-    // of other communities are looked up for the whole page at once; one query per person
-    // would be one round trip per person.
+    // name and takes the picture) -- with the date of their picture in one batch. Members of
+    // other communities too: the federation files their users row before it books or files a
+    // conversation with them.
     const localIds = page.contacts
       .map((row) => row.linkedUserId)
       .filter((id): id is number => id !== null)
-    const [localRows, avatarDates, lookups] = await Promise.all([
+    const [localRows, avatarDates] = await Promise.all([
       dbFindUsersByIds(localIds, { withDeleted: true }),
       dbFindMemberAvatarTimestamps(localIds),
-      prefetchedLookups(page.contacts.filter((row) => row.linkedUserId === null)),
     ])
+    const communityName = memoisedCommunityNames()
 
     const localUsers = new Map<number, User>()
     /** Contacts joined from a `users` row that belongs to another community. */
@@ -153,17 +151,13 @@ export class ContactResolver {
     }
     await Promise.all(
       foreignLocals.map(async (model) => {
-        model.communityName = model.communityUuid
-          ? await lookups.communityName(model.communityUuid)
-          : null
+        model.communityName = model.communityUuid ? await communityName(model.communityUuid) : null
       }),
     )
 
     const people: { row: ContactRow; model: User }[] = []
-    /** Contacts known only from their bookings: members of another community. */
-    const remoteUsers: User[] = []
     for (const row of page.contacts) {
-      const model = await this.userForContact(row, localUsers, lookups, logger)
+      const model = this.userForContact(row, localUsers, logger)
       if (!model) {
         continue
       }
@@ -175,9 +169,6 @@ export class ContactResolver {
         // WHOLE answer, and one unnameable contact must not cost the member their list.
         logger.warn(`contact ${row.gradidoId} has no community uuid, left out of the list`)
         continue
-      }
-      if (row.linkedUserId === null) {
-        remoteUsers.push(model)
       }
       people.push({ row, model })
     }
@@ -196,7 +187,7 @@ export class ContactResolver {
     // start of the counting.
     const asked = extractGraphQLFieldPaths(info)
     const [, previews, transfers] = await Promise.all([
-      fillForeignMemberAvatarDates([...foreignLocals, ...remoteUsers]),
+      fillForeignMemberAvatarDates(foreignLocals),
       asked.has('contacts.chatPreview')
         ? contactChatPreviews(
             user.id,
@@ -243,33 +234,24 @@ export class ContactResolver {
     return new ContactList(contacts, page.count)
   }
 
-  private async userForContact(
+  private userForContact(
     row: ContactRow,
     localUsers: Map<number, User>,
-    lookups: CounterpartyLookups,
     logger: ReturnType<typeof createLogger>,
-  ): Promise<User | null> {
-    if (row.linkedUserId !== null) {
-      const model = localUsers.get(row.linkedUserId)
-      if (!model) {
-        // A users row that the join found a moment ago cannot be gone; log, skip, carry on.
-        logger.warn(`contact with linked user ${row.linkedUserId} vanished between two reads`)
-        return null
-      }
-      return model
+  ): User | null {
+    if (row.linkedUserId === null) {
+      // Should be unreachable: the federation files a users row before it books or files a
+      // conversation with a member of another community. One such row costs a contact, not the list.
+      logger.warn(`contact ${row.communityUuid}/${row.gradidoId} has no users row, left out`)
+      return null
     }
-    return remoteUserFromBooking(
-      {
-        linkedUserCommunityUuid: row.communityUuid,
-        linkedUserGradidoID: row.gradidoId,
-        // Already null when the stored name cannot be an alias (dbSelectContactsByUserId);
-        // the helper's own guard is the second lock.
-        linkedUserName: row.alias,
-      },
-      logger,
-      `contact ${row.communityUuid}/${row.gradidoId}`,
-      lookups,
-    )
+    const model = localUsers.get(row.linkedUserId)
+    if (!model) {
+      // A users row that the join found a moment ago cannot be gone; log, skip, carry on.
+      logger.warn(`contact with linked user ${row.linkedUserId} vanished between two reads`)
+      return null
+    }
+    return model
   }
 
   /**

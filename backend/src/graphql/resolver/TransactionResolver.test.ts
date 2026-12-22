@@ -57,6 +57,16 @@ import { garrickOllivander } from '@/seeds/users/garrick-ollivander'
 import { peterLustig } from '@/seeds/users/peter-lustig'
 import { stephenHawking } from '@/seeds/users/stephen-hawking'
 
+/** The public info the recipient's server answers a chat message with. */
+function answeredRecipient(message: ChatMessageWireInput) {
+  return {
+    alias: `member${message.recipient.gradidoId.toString().slice(0, 8)}`,
+    gradidoId: message.recipient.gradidoId.toString(),
+    communityUuid: message.recipient.communityUuid.toString(),
+    avatarUpdatedAt: null,
+  }
+}
+
 // The mail is watched, to see whether a message goes out as one, and answers as a mail that
 // went out: the chat notes MAILED only for such a mail (E-034), and with mail switched off here
 // the real function would answer null. Nothing is sent either way.
@@ -709,42 +719,26 @@ describe('send coins', () => {
           beforeAll(async () => {
             const bibi = await userFactory(testEnv, bibiBloxberg)
             far = foreignCom.communityUuid
-            const storedRow = (communityUuid: Uuid, gradidoID: Uuid, alias: string) =>
-              User.create({ foreign: true, communityUuid, gradidoID, alias }).save()
-            const annasRow = await storedRow(far, ANNA, 'anna')
-            const ottosRow = await storedRow(far, OTTO, 'otto')
-            const nobodysRow = await storedRow(far, NOBODY, 'nobody')
-            const namesakesRow = await storedRow(FARTHER, ANNA, 'namesake')
             // Oldest first: a seeded booking computes its decay from the one before.
             const now = Date.now()
             await foreignReceive(
               bibi,
-              { communityUuid: far, gradidoID: ANNA, name: 'anna', linkedUserId: annasRow.id },
+              { communityUuid: far, gradidoID: ANNA, alias: 'anna' },
               new Date(now - 3000),
             )
             await foreignReceive(
               bibi,
-              { communityUuid: far, gradidoID: OTTO, name: 'otto', linkedUserId: ottosRow.id },
+              { communityUuid: far, gradidoID: OTTO, alias: 'otto' },
               new Date(now - 2000),
             )
             await foreignReceive(
               bibi,
-              {
-                communityUuid: far,
-                gradidoID: NOBODY,
-                name: 'nobody',
-                linkedUserId: nobodysRow.id,
-              },
+              { communityUuid: far, gradidoID: NOBODY, alias: 'nobody' },
               new Date(now - 1000),
             )
             await foreignReceive(
               bibi,
-              {
-                communityUuid: FARTHER,
-                gradidoID: ANNA,
-                name: 'namesake',
-                linkedUserId: namesakesRow.id,
-              },
+              { communityUuid: FARTHER, gradidoID: ANNA, alias: 'namesake' },
               new Date(now - 500),
             )
             await dbUpsertForeignMemberAvatarDates([
@@ -1246,7 +1240,12 @@ describe('sendEmail', () => {
             (m) => m.messageUuid.toString() === message.messageUuid.toString(),
           )?.deliveryState,
         )
-        return { data: answer.data ?? null, error: answer.error ?? null }
+        // the other server answers with the member asked for, as it files them
+        const data =
+          answer.data && typeof answer.data === 'object'
+            ? { recipient: answeredRecipient(message), ...answer.data }
+            : (answer.data ?? null)
+        return { data, error: answer.error ?? null }
       }) as any)
     }
 
@@ -1325,24 +1324,19 @@ describe('sendEmail', () => {
         // E-034, A2: what the other server answered became of the letter.
         mailState: 'mailed',
       })
-      expect(ownCopy.lastAttemptAt).toBeInstanceOf(Date)
-      // The own copy comes first, as not yet delivered, and only the answer delivers it.
-      expect(inFlight).toEqual(['pending'])
+      // Sent first, filed once the other server took it.
+      expect(inFlight).toEqual([undefined])
       const [conversation] = (await conversations()).filter((c) => c.id === ownCopy.conversationId)
       expect(conversation.directPairKey).toContain(`${peerUuid}/${peerMember}`)
     })
 
-    it('marks its own copy failed when the other community refuses it, and throws', async () => {
+    it('files nothing when the other community refuses it, and throws', async () => {
       peerAnswers({ error: { status: 404, value: 'Recipient user not found' } })
 
       const result = await sendToPeer(peerMember.toString(), 'Refused over there')
 
       expect(result.errors).toEqual([new GraphQLError('404: Recipient user not found')])
-      const [ownCopy] = await filedWithBody('Refused over there')
-      expect(ownCopy.messageUuid).toEqual(sent[0].messageUuid)
-      expect(ownCopy.deliveryState).toBe('failed')
-      expect(ownCopy.lastAttemptAt).toBeInstanceOf(Date)
-      expect(inFlight).toEqual(['pending'])
+      expect(await filedWithBody('Refused over there')).toEqual([])
     })
 
     // The other server looks a recipient up by gradido id and nothing else.

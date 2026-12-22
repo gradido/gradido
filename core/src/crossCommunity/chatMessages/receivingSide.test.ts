@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import * as database from 'database'
 import { Uuid } from 'shared'
+import * as apis from '../../apis'
 import * as mails from '../../emails/sendEmailVariants'
 import * as chatMessage from '../../logic/ChatMessage.logic'
 import * as chatMessageImage from '../../logic/ChatMessageImage.logic'
@@ -23,8 +24,10 @@ const SENDER = {
   alias: 'anna',
 } as database.User
 const RECIPIENT = {
+  id: 9,
   gradidoID: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
   communityUuid: HOME,
+  alias: 'ben',
   firstName: 'Ben',
   lastName: 'Near',
   language: 'de',
@@ -34,6 +37,15 @@ const PICTURE = {
   imageUuid: Uuid.parse('40000000-0000-4000-8000-000000000001'),
   width: 4,
   height: 2,
+}
+// what the sending server files the recipient with
+const ABOUT_THE_RECIPIENT = {
+  recipient: {
+    alias: 'ben',
+    gradidoId: RECIPIENT.gradidoID,
+    communityUuid: HOME,
+    avatarUpdatedAt: null,
+  },
 }
 const FILED = { conversationId: 3 } as database.ChatMessageSelect
 const senderClient = { communityUuid: SENDER_COMMUNITY } as ApiClientCompleted
@@ -61,6 +73,7 @@ let removePictures: ReturnType<typeof spyOn>
 let store: ReturnType<typeof spyOn>
 let mutedAt: ReturnType<typeof spyOn>
 let mail: ReturnType<typeof spyOn>
+let avatarDate: ReturnType<typeof spyOn>
 
 beforeEach(() => {
   findUser = spyOn(database, 'findUserByUuids').mockImplementation(
@@ -86,6 +99,7 @@ beforeEach(() => {
   store = spyOn(chatMessage, 'storeChatMessage').mockResolvedValue(FILED)
   mutedAt = spyOn(chatMessage, 'readChatMemberMutedAt').mockResolvedValue(null)
   mail = spyOn(mails, 'sendCustomEmail').mockResolvedValue(true as never)
+  avatarDate = spyOn(apis, 'getUserAvatarDateCatched').mockResolvedValue(null)
   spies = [
     findUser,
     fileSender,
@@ -96,6 +110,7 @@ beforeEach(() => {
     store,
     mutedAt,
     mail,
+    avatarDate,
   ]
 })
 
@@ -111,7 +126,10 @@ const withPicture = () => {
 
 describe('receiveChatMessage', () => {
   it('files the message under the uuid the sender sent, mails it and answers MAILED', async () => {
-    expect(await receive()).toEqual({ mailState: database.ChatMessageMailState.MAILED })
+    expect(await receive()).toEqual({
+      ...ABOUT_THE_RECIPIENT,
+      mailState: database.ChatMessageMailState.MAILED,
+    })
     expect(store).toHaveBeenCalledWith(
       {
         messageUuid: MESSAGE_UUID,
@@ -171,6 +189,7 @@ describe('receiveChatMessage', () => {
 
   it('files a message wished without a mail as such, mails nothing and answers null', async () => {
     expect(await receive(message({ notify: database.ChatMessageNotify.NONE }))).toEqual({
+      ...ABOUT_THE_RECIPIENT,
       mailState: null,
     })
     expect(store.mock.calls[0][0]).toMatchObject({ notify: 'none' })
@@ -179,13 +198,17 @@ describe('receiveChatMessage', () => {
 
   it('answers MUTED for a recipient who muted the conversation, and mails nothing', async () => {
     mutedAt.mockResolvedValue(new Date())
-    expect(await receive()).toEqual({ mailState: database.ChatMessageMailState.MUTED })
+    expect(await receive()).toEqual({
+      ...ABOUT_THE_RECIPIENT,
+      mailState: database.ChatMessageMailState.MUTED,
+    })
     expect(mail).not.toHaveBeenCalled()
   })
 
   it('mails a letter to a recipient who muted the conversation, filed with the wish email', async () => {
     mutedAt.mockResolvedValue(new Date())
     expect(await receive(message({ notify: 'letter' }))).toEqual({
+      ...ABOUT_THE_RECIPIENT,
       mailState: database.ChatMessageMailState.MAILED,
     })
     expect(store.mock.calls[0][0]).toMatchObject({ notify: 'email' })
@@ -199,7 +222,7 @@ describe('receiveChatMessage', () => {
 
   it('answers null where the mail did not go out', async () => {
     mail.mockResolvedValue(new Error('smtp down') as never)
-    expect(await receive()).toEqual({ mailState: null })
+    expect(await receive()).toEqual({ ...ABOUT_THE_RECIPIENT, mailState: null })
   })
 
   describe('with a picture', () => {

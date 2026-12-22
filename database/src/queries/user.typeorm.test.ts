@@ -17,7 +17,6 @@ import { LOG4JS_QUERIES_CATEGORY_NAME } from '.'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
 import {
   dbFindAdminUsersPage,
-  dbFindForeignUsersByGradidoIds,
   dbFindUnconfirmedVouchedAccounts,
   dbFindUsersByIds,
   dbFindUsersWithEmailContactPage,
@@ -208,28 +207,6 @@ describe('user.typeorm.queries', () => {
       const all = await dbFindUsersByIds([bibi.id, bob.id], { withDeleted: true })
       expect(all.map((row) => row.id).sort()).toEqual([bibi.id, bob.id].sort())
       expect(all.find((row) => row.id === bob.id)?.deletedAt).not.toBeNull()
-    })
-  })
-
-  describe('dbFindForeignUsersByGradidoIds', () => {
-    const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
-    let sarah: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-      await createCommunity(false)
-      // A local member with the same gradido id as the foreign one: only the foreign row
-      // may come back, whichever way the pair is asked for.
-      const local = await userFactory(peterLustig)
-      sarah = await userFactory(bibiBloxberg)
-      await DbUser.update({ id: sarah.id }, { foreign: true, communityUuid: FOREIGN_COMMUNITY })
-      await DbUser.update({ id: local.id }, { gradidoID: sarah.gradidoID })
-    })
-
-    it('answers a whole set of ids at once, foreign rows only', async () => {
-      const rows = await dbFindForeignUsersByGradidoIds([sarah.gradidoID, Uuid.v4()])
-      expect(rows.map((row) => row.id)).toEqual([sarah.id])
-      expect(await dbFindForeignUsersByGradidoIds([])).toEqual([])
     })
   })
 

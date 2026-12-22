@@ -570,7 +570,7 @@ describe('user.queries', () => {
   })
 
   describe('dbSelectUsersByUuids', () => {
-    const OTHER = Uuid.parse('99999999-9999-9999-9999-999999999999')
+    const OTHER = Uuid.parse('99999999-9999-4999-8999-999999999999')
     let bibi: DbUser
     let bob: DbUser
     let stored: DbUser
@@ -1121,12 +1121,12 @@ describe('user.queries', () => {
   // `balance_date = MAX(balance_date)` answered both rows, so the statistics counted the
   // member twice as active and added both balances.
   describe('dbSelectLatestUserBalances with two bookings at the same moment', () => {
-    const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
+    const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-4999-8999-999999999999')
     const moment = new Date(Date.UTC(2026, 7, 7, 12, 0, 0))
     const fromAfar = (gradidoID: Uuid) => ({
       communityUuid: FOREIGN_COMMUNITY,
       gradidoID,
-      name: 'Sarah',
+      alias: `sarah${gradidoID.toString().slice(0, 4)}`,
     })
     let bibi: DbUser
 
@@ -1136,18 +1136,18 @@ describe('user.queries', () => {
       bibi = await userFactory(bibiBloxberg)
       await foreignReceive(
         bibi,
-        fromAfar(Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd')),
+        fromAfar(Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd')),
         new Date(Date.UTC(2026, 7, 1, 12, 0, 0)),
       )
       await foreignReceive(
         bibi,
-        fromAfar(Uuid.parse('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee')),
+        fromAfar(Uuid.parse('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')),
         moment,
         new GradidoUnit(20000n),
       )
       await foreignReceive(
         bibi,
-        fromAfar(Uuid.parse('ffffffff-ffff-ffff-ffff-ffffffffffff')),
+        fromAfar(Uuid.parse('ffffffff-ffff-4fff-8fff-ffffffffffff')),
         moment,
         new GradidoUnit(30000n),
       )

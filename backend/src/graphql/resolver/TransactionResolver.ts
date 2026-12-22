@@ -682,9 +682,8 @@ export class TransactionResolver {
         logger.error(errmsg)
         throw new Error(errmsg)
       }
-      // The own copy is filed as not yet delivered right before the request goes out, and
-      // marked with the answer; the recipient's server sends the mail, for a letter whatever
-      // the quiet (E-034).
+      // The own copy is filed once the other server took the message; the recipient's server
+      // sends the mail, for a letter whatever the quiet (E-034).
       // a member of another community is named by their gradido id; anything else is NIL,
       // which the delivery refuses as it refuses every id that is no version 4
       const recipientGradidoId = Uuid.fromString(recipientIdentifier) ?? Uuid.NIL
@@ -695,7 +694,6 @@ export class TransactionResolver {
         subject: subject || null,
         body: memo,
         notify: ChatMessageNotify.EMAIL,
-        requireStored: false,
         letter: true,
       })
       if (error !== null) {

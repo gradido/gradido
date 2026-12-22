@@ -446,8 +446,20 @@ describe('editChatMessage to a member of another community', () => {
   let inFlight: (string | undefined)[] = []
 
   const answering = ({ data, error }: Answer) => ({ data: data ?? null, error: error ?? null })
+  /** What the other server answers a message with: the mail state and the member asked for. */
+  const tookTheMessage = {
+    data: {
+      mailState: null,
+      recipient: {
+        alias: 'peermember',
+        gradidoId: peerMember.toString(),
+        communityUuid: peerUuid.toString(),
+        avatarUpdatedAt: null,
+      },
+    },
+  }
   /** The other server answers each message with `toMessage`, each change with `toEdit`. */
-  const peerAnswers = (toEdit: Answer, toMessage: Answer = { data: { mailState: null } }) => {
+  const peerAnswers = (toEdit: Answer, toMessage: Answer = tookTheMessage) => {
     sendSpy = jest
       .spyOn(ApiClient.prototype, 'chatMessage')
       .mockImplementation((async () => answering(toMessage)) as any)
@@ -573,11 +585,15 @@ describe('editChatMessage to a member of another community', () => {
     })
   })
 
-  // E-019: a message that never reached the other server has no copy over there.
+  // E-019: a message that never reached the other server has no copy over there. Today such a
+  // message is not filed at all; a FAILED copy is one filed before that.
   it('changes a message that never reached the other server here alone, and sends nothing', async () => {
-    peerAnswers({ data: true }, { error: { status: 503, value: 'the other side is down' } })
-    const failed = await said(peerRef, 'Never arrived.')
-    expect(failed.deliveryState).toBe('FAILED')
+    const failed = await delivered('Never arrived.')
+    await drizzle()
+      .update(chatMessagesTable)
+      .set({ deliveryState: 'failed' })
+      .where(eq(chatMessagesTable.messageUuid, Uuid.parse(failed.messageUuid.toString())))
+    peerAnswers({ data: true })
 
     const copy = await edited(failed.messageUuid, 'Never arrived, and changed.')
 
