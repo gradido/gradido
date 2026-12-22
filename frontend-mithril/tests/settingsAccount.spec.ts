@@ -137,6 +137,32 @@ test.describe('the user name', () => {
     await expect(save(page)).toBeHidden()
   })
 
+  test('opens the button only once the server said the name is free', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet checks the name its own way')
+    let answer: ((free: boolean) => void) | undefined
+    await enter(page, graphql, {
+      checkUsername: () => new Promise<boolean>((resolve) => (answer = resolve)),
+    })
+    // each time the button is locked or opened: a click while it is open for a moment is lost
+    await save(page).evaluate((button) => {
+      const locked = [button.hasAttribute('disabled')]
+      Object.assign(window, { locked })
+      new MutationObserver(() => locked.push(button.hasAttribute('disabled'))).observe(button, {
+        attributeFilter: ['disabled'],
+      })
+    })
+    await username(page).fill('bibiana')
+    await expect.poll(() => answer !== undefined).toBe(true)
+    await expect(save(page)).toBeDisabled()
+    answer?.(true)
+    await expect(save(page)).toBeEnabled()
+    expect(await page.evaluate(() => Reflect.get(window, 'locked'))).toEqual([true, false])
+    expect(graphql.sentFor('checkUsername')).toHaveLength(1)
+  })
+
   test('says which change is the last one, and that an own name costs none', async ({
     page,
     graphql,

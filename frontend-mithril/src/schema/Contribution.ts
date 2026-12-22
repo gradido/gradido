@@ -30,6 +30,8 @@ export const threadMessageSchema = v.object({
   userAvatarColorIndex: v.nullable(v.number()),
   userGradidoID: v.nullable(v.string()),
   userCommunityUuid: v.nullable(v.string()),
+  /** when the author's picture last changed; none: there is none to show */
+  userAvatarUpdatedAt: v.nullable(dateSchema),
 })
 
 export type ThreadMessage = v.InferOutput<typeof threadMessageSchema>
