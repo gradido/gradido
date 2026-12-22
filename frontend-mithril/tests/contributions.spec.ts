@@ -3,7 +3,7 @@
 // the community's.
 import type { Page } from '@playwright/test'
 import { expect, Failure, settled, test } from './fixtures/graphql'
-import { sameElementPicture } from './fixtures/picture'
+import { FACE, KEPT_FACE, sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
 import { enterWallet } from './fixtures/wallet'
@@ -758,6 +758,85 @@ test.describe('the own contributions', () => {
     await expect(page).toHaveURL(
       new RegExp(`/send/${MONA.userCommunityUuid}/${MONA.userGradidoID}$`),
     )
+  })
+
+  // the date of mona's picture, as a list brings it
+  const PICTURED = { userAvatarUpdatedAt: '2026-11-01T08:00:00.000Z' }
+  const MONA_REF = { gradidoID: MONA.userGradidoID, communityUuid: MONA.userCommunityUuid }
+  const MONA_FACE = { ...MONA_REF, avatar: FACE, avatarUpdatedAt: PICTURED.userAvatarUpdatedAt }
+  const pictured = contribution(3, {
+    messagesCount: 2,
+    messages: [message(1, 'Welche Beete?', PICTURED), message(2, 'Und wann?', PICTURED)],
+  })
+  const faces = (page: Page) => row(page, 3).locator('.is-moderator .app-avatar img')
+
+  test('show the face the moderator shows, asked for once', async ({ page, graphql }, info) => {
+    await enterWallet(
+      page,
+      graphql,
+      OWN,
+      { ...PAGE, ...list([pictured]), memberAvatars: [MONA_FACE] },
+      bibi({ alias: 'bibi' }),
+    )
+    await row(page, 3).getByText(text('Chat'), { exact: true }).click()
+    await expect(faces(page)).toHaveCount(2)
+    for (const face of await faces(page).all()) {
+      await expect(face).toHaveAttribute('src', `data:image/jpeg;base64,${FACE}`)
+    }
+    await sameElementPicture(row(page, 3), info, 'contribution-thread-faces', [address(page)])
+    expect(graphql.sentFor('memberAvatars').map((sent) => sent.variables)).toEqual([
+      { refs: [MONA_REF] },
+    ])
+  })
+
+  test("show the face the member keeps of the moderator, not the moderator's own", async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(
+      page,
+      graphql,
+      OWN,
+      {
+        ...PAGE,
+        ...list([pictured]),
+        memberAvatars: [MONA_FACE],
+        keptPicturePairs: [MONA_REF],
+        keptPictures: [{ ...MONA_REF, picture: KEPT_FACE }],
+      },
+      bibi({ alias: 'bibi' }),
+    )
+    await row(page, 3).getByText(text('Chat'), { exact: true }).click()
+    await expect(faces(page).first()).toHaveAttribute('src', `data:image/jpeg;base64,${KEPT_FACE}`)
+  })
+
+  test("show the moderator's face large on a click", async ({ page, graphql }, info) => {
+    test.skip(
+      info.project.name.startsWith('old'),
+      'the old wallet shows the faces of a thread small only',
+    )
+    await enterWallet(
+      page,
+      graphql,
+      OWN,
+      { ...PAGE, ...list([pictured]), memberAvatars: [MONA_FACE], memberAvatarFull: KEPT_FACE },
+      bibi({ alias: 'bibi' }),
+    )
+    await row(page, 3).getByText(text('Chat'), { exact: true }).click()
+    await row(page, 3)
+      .getByRole('button', { name: text('avatar.zoom-open', { name: 'mona' }) })
+      .first()
+      .click()
+    const zoom = page.getByRole('dialog', { name: text('avatar.zoom-picture', { name: 'mona' }) })
+    await expect(zoom.getByTestId('member-avatar-zoom-full')).toHaveAttribute(
+      'src',
+      `data:image/jpeg;base64,${KEPT_FACE}`,
+    )
+    expect(graphql.sentFor('memberAvatarFull').map((sent) => sent.variables)).toEqual([
+      { ref: MONA_REF },
+    ])
+    await page.keyboard.press('Escape')
+    await expect(zoom).toBeHidden()
   })
 
   test('are searched and filtered, from the first page on', async ({ page, graphql }) => {

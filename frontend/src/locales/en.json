@@ -67,6 +67,7 @@
     "error-format": "Your browser cannot open this image. Please choose a JPEG or PNG.",
     "error-heic": "Your browser cannot open this image. It is a HEIC, the iPhone camera format. Convert it to JPEG, or choose the picture directly on your iPhone.",
     "error-too-large": "This image is too large. Please choose one under {limit} MB.",
+    "frame": "Image section: move it with the arrow keys",
     "measure": "Source file {source} KB, {result} KB will be sent",
     "mirror": "Mirror",
     "pick-hint": "Drag an image here, paste it or choose one below",

@@ -10,6 +10,7 @@ const PORTED_TO_MITHRIL: string[] = [
   'admin.spec.ts',
   'auth.spec.ts',
   'authenticate.spec.ts',
+  'avatar.spec.ts',
   'balance.spec.ts',
   'calculator.spec.ts',
   'columns.spec.ts',

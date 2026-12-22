@@ -12,6 +12,7 @@ const contributionMessage = gql`
     userAvatarColorIndex
     userGradidoID
     userCommunityUuid
+    userAvatarUpdatedAt
   }
 `
 
