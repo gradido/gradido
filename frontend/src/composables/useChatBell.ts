@@ -45,16 +45,17 @@ export function useChatBell<Target>({
 
   /**
    * As the server delivers them. Not while a change of the member's own is on its way: a list
-   * asked in between would put back what the member has just changed.
+   * asked in between would put back what the member has just changed. Watched value by value: what
+   * was delivered before a change of theirs says nothing new when only the objects around it do.
    */
   watch(
-    () => ({ shown: conversation(), choices: delivered() }),
-    ({ shown, choices }) => {
+    [conversation, () => delivered().countsInMenu, () => delivered().byEmail] as const,
+    ([shown, counts, email]) => {
       if (shown && shown !== queue.shown) {
         queue = { shown, open: 0, last: Promise.resolve() }
       }
       if (queue.open === 0) {
-        held = { ...choices }
+        held = { countsInMenu: counts, byEmail: email }
         countsInMenu.value = held.countsInMenu
         byEmail.value = held.byEmail
       }

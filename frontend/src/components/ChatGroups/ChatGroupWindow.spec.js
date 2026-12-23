@@ -1029,6 +1029,26 @@ describe('ChatGroupWindow', () => {
     })
 
     // ⛔ The window closes on an Esc from anywhere inside it: this one must not get there.
+    // ⛔ Else the press moves the focus to the dialog, and the choice is closed before the click:
+    // always at the words beside a box, in Safari at the box itself.
+    it('lets no press with the mouse move the focus, at the bell and all over the choice', async () => {
+      await openBell()
+      const moves = (element) =>
+        element.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+      const choice = find('chat-bell-choice').element
+      const pressed = [bell().element, choice, ...choice.querySelectorAll('*')]
+      expect(pressed.length).toBeGreaterThan(6)
+      expect(pressed.filter(moves)).toEqual([])
+      expect(moves(document.body)).toBe(true)
+    })
+
+    it('closes when the focus goes elsewhere', async () => {
+      await openBell()
+      document.body.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      await flushPromises()
+      expect(find('chat-bell-choice').exists()).toBe(false)
+    })
+
     it('closes on Esc before the window hears it, and on a press elsewhere', async () => {
       await openBell()
       const heard = vi.fn()

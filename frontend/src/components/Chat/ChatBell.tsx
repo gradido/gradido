@@ -92,6 +92,13 @@ export const ChatBell = defineComponent({
       choice.value?.querySelector('input')?.focus({ preventScroll: true })
     }
 
+    /**
+     * ⛔ A press with the mouse moves no focus: the words beside a box take none, and Safari gives
+     * none to a box or a button either -- it would go to the window's dialog, which closes the
+     * choice before the click arrives. The click itself still comes.
+     */
+    const keepFocus = (event: MouseEvent) => event.preventDefault()
+
     return () => (
       <>
         <button
@@ -102,6 +109,7 @@ export const ChatBell = defineComponent({
           aria-label={bellName.value}
           title={bellName.value}
           data-test={props.buttonTest}
+          onMousedown={keepFocus}
           onClick={toggle}
         >
           {props.countsInMenu ? (
@@ -117,6 +125,7 @@ export const ChatBell = defineComponent({
             role='group'
             aria-label={props.heading}
             data-test='chat-bell-choice'
+            onMousedown={keepFocus}
           >
             <div class={cls('chat-bell-title')} aria-hidden='true'>
               {props.heading}

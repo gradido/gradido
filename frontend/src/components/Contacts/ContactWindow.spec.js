@@ -1680,6 +1680,19 @@ describe('ContactWindow', () => {
       expect(serverMutes).not.toHaveBeenCalled()
     })
 
+    // The window takes the person from the page anew (useContactWindow's lookup): the thread has not
+    // spoken again, what it said before the change is no news.
+    it('keeps what was saved when the same person is handed in anew', async () => {
+      serverCounts.mockResolvedValue({ data: { setChatConversationCountsInMenu: true } })
+      mountWindow()
+      await openBell()
+      await counts().setValue(false)
+      await flushPromises()
+      await wrapper.setProps({ contact: { ...CONTACT, user: { ...CONTACT.user } } })
+      await flushPromises()
+      expect(bell().classes()).toContain('is-muted')
+    })
+
     it('mutes the mails with the other box, and lifts it', async () => {
       serverMutes.mockResolvedValue({ data: { setChatConversationMuted: true } })
       mountWindow({ ...CONTACT, user: { ...CONTACT.user, communityUuid: null } })
