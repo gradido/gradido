@@ -429,10 +429,10 @@ export class ChatResolver {
    * ⛔ The row IS the message. What could not be filed was not sent, and no mail goes out for
    * it -- unlike the form "send an e-mail", where the mail is the message and the row an extra.
    *
-   * A delivery to another community that failed is not an error for the sender: the copy comes
-   * back FAILED (E-019: written first, then delivered), and the wallet says so under it. An error
-   * is that there is no way to deliver at all -- no community authenticated through the
-   * handshake, no uuid to name the recipient by -- and then nothing is filed. No silent true (D V03, section 1).
+   * A delivery to another community that failed is not sent: CHAT_MESSAGE_NOT_SENT: NOT_DELIVERED.
+   * The copy stays FAILED (E-019: written first, then delivered) -- what a retry starts from
+   * (#4409). No way to deliver at all -- no community authenticated through the handshake, no
+   * uuid to name the recipient by -- files nothing. No silent true (D V03, section 1).
    *
    * `replyTo`: the message of their conversation this one answers (checkedReplyTo); anything
    * else is refused, CHAT_MESSAGE_NOT_SENT: UNKNOWN_REPLY, before anything is filed. The copy
@@ -509,18 +509,16 @@ export class ChatResolver {
       images,
       replyToMessageUuid,
     })
+    if (error !== null) {
+      createLogger().warn(`chat message not delivered (${error})`)
+      throw new LogError('CHAT_MESSAGE_NOT_SENT: NOT_DELIVERED')
+    }
     if (!stored) {
       throw new LogError('CHAT_MESSAGE_NOT_SENT: NOT_STORED')
     }
     if (helloFromMap) {
-      // Filed here as the sender's copy, also where the delivery failed (E-019). The recipient is a
-      // member of another community: the row names nobody for them.
+      // The recipient is a member of another community: the row names nobody for them.
       await insertHelloFromMapEvent(senderUser.id, null)
-    }
-    if (error !== null) {
-      createLogger().warn(
-        `chat message not delivered: message_uuid=${stored.messageUuid} (${error})`,
-      )
     }
     const [copy] = await chatMessagesOf([stored], caller)
     return copy

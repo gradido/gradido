@@ -1,4 +1,4 @@
-import { TransactionTypeId } from 'database'
+import { TransactionTypeId } from 'shared'
 import { registerEnumType } from 'type-graphql'
 
 export { TransactionTypeId }

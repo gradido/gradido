@@ -13,6 +13,7 @@ import { changePassword } from './password'
 import { projectBrandingBanner } from './projectBranding'
 import { supportTicketMessages, supportTickets } from './supportTickets'
 import { saveThankYouCardSettings } from './thankYouCardSettings'
+import { listTransactions } from './transactions'
 import { version } from './version'
 
 export const apiRoutes = apiRoutesConstruct({
@@ -33,6 +34,7 @@ export const apiRoutes = apiRoutesConstruct({
   accountSettings,
   supportTickets,
   supportTicketMessages,
+  listTransactions,
   changePassword,
   saveThankYouCardSettings,
 })

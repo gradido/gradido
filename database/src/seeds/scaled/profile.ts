@@ -103,6 +103,13 @@ export const MESSAGE_KINDS = [
   ['MODERATOR', true, false, 4.7],
 ] as const
 
+/**
+ * Share of the received transfers the recipient reacts to, emoji drawn evenly from the wallet's.
+ * shortcut: assumed, production-stats.sql counts transaction_reactions but S was not measured
+ * against it yet; take the production ratio once it is read.
+ */
+export const REACTION_SHARE = 0.25
+
 /** Transaction links: 42 % redeemed, 13 % deleted, the rest runs out (or is still open). */
 export const LINK_REDEEMED_SHARE = 0.42
 export const LINK_DELETED_SHARE = 0.132

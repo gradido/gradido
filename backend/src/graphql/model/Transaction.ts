@@ -1,49 +1,14 @@
 import { TransactionTypeId } from 'core'
-import { Transaction as dbTransaction } from 'database'
 import { GradidoUnit } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { Decay } from './Decay'
 import { ThankYouGreeting } from './ThankYouGreeting'
 import { TransactionPicture } from './TransactionPicture'
 import { User } from './User'
+import { UserView } from './UserView'
 
 @ObjectType()
 export class Transaction {
-  constructor(
-    transaction: dbTransaction,
-    user: User,
-    linkedUser: User | null = null,
-    thankYouCardLabel: string | null = null,
-    greeting: ThankYouGreeting | null = null,
-    picture: TransactionPicture | null = null,
-    reaction: string | null = null,
-    canReact = false,
-  ) {
-    this.id = transaction.id
-    this.user = user
-    this.previous = transaction.previous
-    this.typeId = transaction.typeId
-    this.amount = transaction.amount
-    this.balance = transaction.balance
-    this.balanceDate = transaction.balanceDate
-    this.decay = Decay.createFromDBTransaction(transaction)
-    this.memo = transaction.memo
-    this.creationDate = transaction.creationDate
-    this.linkedUser = linkedUser
-    this.linkedTransactionId = transaction.linkedTransactionId ?? null
-    this.linkId = transaction.contribution
-      ? transaction.contribution.contributionLinkId
-      : (transaction.transactionLinkId ?? null)
-    this.previousBalance = transaction.previousTransaction?.balance ?? new GradidoUnit(0n)
-    this.viaThankYouCard =
-      transaction.thankYouCardId !== null && transaction.thankYouCardId !== undefined
-    this.thankYouCardLabel = thankYouCardLabel
-    this.greeting = greeting
-    this.picture = picture
-    this.reaction = reaction
-    this.canReact = canReact
-  }
-
   @Field(() => Int)
   id: number
 
@@ -77,8 +42,8 @@ export class Transaction {
   @Field(() => Date, { nullable: true })
   creationDate: Date | null
 
-  @Field(() => User, { nullable: true })
-  linkedUser: User | null
+  @Field(() => UserView, { nullable: true })
+  linkedUser: UserView | null
 
   @Field(() => Int, { nullable: true })
   linkedTransactionId: number | null

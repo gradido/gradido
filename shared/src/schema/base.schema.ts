@@ -2,9 +2,6 @@ import * as v from 'valibot'
 import { AVAILABLE_LOCALS, DEFAULT_LANGUAGE } from '../const/constants'
 import { Uuid } from '../data/Uuid'
 
-// v.custom, not v.instance: the constructor of Uuid is private
-const uuidInstanceSchema = v.custom<Uuid>((value) => value instanceof Uuid, 'Invalid uuid')
-
 /**
  * A uuid as text in the 8-4-4-4-12 form (any case and version), as its 16 bytes (a Uint8Array or
  * a node buffer, as the native reads hand a binary(16) column over) or as a Uuid -- always as Uuid.
@@ -13,7 +10,14 @@ const uuidInstanceSchema = v.custom<Uuid>((value) => value instanceof Uuid, 'Inv
  * out (`v.parse(wireSchema, data)`, Elysia's response check), and JSON.stringify writes it as text.
  */
 export const uuidSchema = v.pipe(
-  v.union([v.string(), v.instance(Uint8Array), uuidInstanceSchema], 'Invalid uuid'),
+  v.union(
+    [
+      v.string(),
+      v.instance(Uint8Array),
+      v.custom<Uuid>((value) => value instanceof Uuid, 'Invalid uuid'),
+    ],
+    'Invalid uuid',
+  ),
   v.rawTransform(({ dataset, addIssue, NEVER }) => {
     const value = dataset.value
     const uuid =

@@ -9,13 +9,12 @@ import {
   dbInsertChatMessage,
   dbUpsertForeignMemberAvatarDates,
   foreignReceive,
-  TransactionTypeId,
   transferGradidos,
   User,
   UserContact,
 } from 'database'
 import { GraphQLError } from 'graphql'
-import { ContactOrigin, GradidoUnit, Uuid } from 'shared'
+import { ContactOrigin, GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactory } from '@/seeds/factory/user'
 import {
@@ -58,7 +57,7 @@ const ANNA = Uuid.parse('eeeeeeee-eeee-4eee-aeee-eeeeeeeeeeee')
  * A member of another community whose stored name is a pre-alias-era "First Last" -- the
  * shape the X-Com path wrote before 9caba44a6.
  */
-const anna = { communityUuid: FOREIGN_COMMUNITY, gradidoID: ANNA, name: 'Anna Müller' }
+const anna = { communityUuid: FOREIGN_COMMUNITY, gradidoID: ANNA, alias: 'anna' }
 
 /**
  * user_favorites is a drizzle table, so cleanDB() does not reach it — that one walks
@@ -328,20 +327,17 @@ describe('ContactResolver', () => {
       }
     })
 
-    it('names a foreign member by nothing when her stored name is a real name (NU-019)', async () => {
+    it('names a foreign member by the alias of her users row', async () => {
       const res: any = await query({ query: contactList })
       const anna = res.data.contactList.contacts.find(
         (c: any) => String(c.user.gradidoID) === String(ANNA),
       )
       expect(anna.user).toMatchObject({
         communityUuid: FOREIGN_COMMUNITY,
-        alias: null,
+        alias: 'anna',
         firstName: null,
         lastName: null,
       })
-      // And the search is no oracle on what the row does not show.
-      const probe: any = await query({ query: contactList, variables: { search: 'müll' } })
-      expect(probe.data.contactList.count).toBe(0)
     })
 
     it('pages', async () => {
@@ -664,8 +660,8 @@ describe('ContactResolver', () => {
     })
 
     // ⛔ The one property the filter must never lose: it narrows, it cannot widen. bibi
-    // booked with peter and with anna, bob with neither -- one contact by users row, one
-    // by the pair on the booking, so both branches of the where are tried.
+    // booked with peter and with anna, bob with neither -- one member here, one of another
+    // community.
     describe('as bob', () => {
       beforeAll(async () => {
         await loginAs('bob@baumeister.de')
@@ -856,6 +852,7 @@ describe('ContactResolver', () => {
   describe('conversations as a source', () => {
     const FRIDA = Uuid.parse('f1f1f1f1-0000-4000-8000-000000000001')
     let dora: User
+    let fridasRow: User
 
     const contacts = async (variables: Record<string, unknown> = { pageSize: 25 }) => {
       const res: any = await query({ query: contactList, variables })
@@ -883,6 +880,13 @@ describe('ContactResolver', () => {
       })
       expect(sent.errors).toBeUndefined()
 
+      // the row her server answered bibi's first message with
+      fridasRow = await User.create({
+        foreign: true,
+        communityUuid: FOREIGN_COMMUNITY,
+        gradidoID: FRIDA,
+        alias: 'frida',
+      }).save()
       const bibiPair = { communityUuid: bibi.communityUuid, gradidoId: bibi.gradidoID }
       const withFrida = await dbEnsureDirectChatConversation(bibiPair, {
         communityUuid: FOREIGN_COMMUNITY,
@@ -907,6 +911,7 @@ describe('ContactResolver', () => {
         await db.getDataSource().query(`DELETE FROM \`${table}\``)
       }
       await User.delete(dora.id)
+      await User.delete(fridasRow.id)
       await UserContact.delete({ userId: dora.id })
       await resetToken()
     })
@@ -932,7 +937,7 @@ describe('ContactResolver', () => {
       expect(row.lastAt).toBe(row.lastChatMessageAt)
     })
 
-    it('names a partner from another community without a users row by what is known', async () => {
+    it('names a partner from another community by their users row', async () => {
       const row = (await contacts()).contacts.find(
         (c: any) => String(c.user.gradidoID) === String(FRIDA),
       )
@@ -943,12 +948,10 @@ describe('ContactResolver', () => {
         // bibi's own message: nothing unread.
         unreadChatMessages: 0,
       })
-      // No alias is known for her anywhere on this server: the wallet shows the gradido ID
-      // (memberAlias), and this list hands it out, as it does for a booking without a name.
       expect(row.user).toMatchObject({
         communityUuid: FOREIGN_COMMUNITY,
         gradidoID: FRIDA,
-        alias: null,
+        alias: 'frida',
         firstName: null,
         lastName: null,
       })
@@ -1205,7 +1208,7 @@ describe('ContactResolver', () => {
     const stranger = (n: number) => ({
       communityUuid: FOREIGN_COMMUNITY,
       gradidoID: Uuid.parse(`aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, '0')}`),
-      name: `Stranger ${n}`,
+      alias: `stranger${n}`,
     })
 
     beforeAll(async () => {

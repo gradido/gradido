@@ -1,12 +1,12 @@
-import { Decay, GradidoUnit, Uuid } from 'shared'
+import { Decay, GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { drizzleDb } from '../../AppDatabase'
 import { User } from '../../entity'
-import { TransactionTypeId } from '../../enum'
 import {
   dbInsertTransactions,
   dbSelectLastTransaction,
   dbUpdateLinkedTransactionId,
 } from '../../queries/transactions'
+import { dbUpsertForeignUser } from '../../queries/user'
 import { TransactionInsert } from '../../schemas/drizzle.schema'
 import { SeedUserRef, seedUserRefOf } from './user'
 
@@ -117,45 +117,45 @@ export function bookingRow(
 }
 
 /**
- * A booking with a member of ANOTHER community, the way the federation writes it: no local
- * user id, the uuid pair and the name as it arrived on the row.
+ * A booking with a member of ANOTHER community, the way the federation writes it: first the
+ * `users` row it files for them (storeForeignUser), then the booking that carries its id, the
+ * uuid pair and the alias as the name.
  *
- * `transferGradidos` cannot do this -- it takes two local `User` entities and copies the
- * counterparty's id from the second.
+ * `transferGradidos` cannot do this -- it takes two local `User` entities.
  *
  * ⚠️ Seed a member's bookings in CHRONOLOGICAL order, as with every factory here: the
  * balance comes from their last booking and the decay is computed between the two dates,
  * and decay does not run backwards -- an earlier date than the previous one throws.
  *
- * @param name what the sending community called them; a pre-alias-era "First Last" is a
- *   legitimate value here, and the point of several tests
- * @param linkedUserId the `users` row the federation stored for them, where there is one.
- *   Left out it is null, which is the older shape and what every caller before 04.09.2026
- *   wanted. Both shapes exist side by side for one person once such a row is stored --
- *   `settlePendingReceiveTransaction` copies the id onto the booking from then on -- and
- *   that is the case `mergeSamePerson` in queries/transactions.ts joins back together.
+ * A pair that is on file already keeps its row and takes the alias given.
  */
 export async function foreignReceive(
   user: User,
-  counterparty: {
-    communityUuid: Uuid
-    gradidoID: Uuid
-    name: string | null
-    linkedUserId?: number | null
-  },
+  counterparty: { communityUuid: Uuid; gradidoID: Uuid; alias: string },
   balanceDate: Date,
   amount: GradidoUnit = new GradidoUnit(10000n),
 ): Promise<TransactionInsert & { id: number }> {
   return drizzleDb().transaction(async (tx) => {
+    const stored = await dbUpsertForeignUser(
+      {
+        communityUuid: counterparty.communityUuid,
+        gradidoId: counterparty.gradidoID,
+        alias: counterparty.alias,
+      },
+      tx,
+    )
+    if (!stored.success) {
+      throw stored.error
+    }
     const row = bookingRow(
       amount,
       'from afar',
       seedUserRefOf(user),
       {
-        id: counterparty.linkedUserId ?? null,
+        id: stored.value,
         gradidoId: counterparty.gradidoID,
         communityUuid: counterparty.communityUuid,
-        name: counterparty.name,
+        name: counterparty.alias,
       },
       TransactionTypeId.RECEIVE,
       balanceDate,

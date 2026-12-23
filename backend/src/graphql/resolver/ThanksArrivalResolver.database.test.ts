@@ -5,12 +5,11 @@ import {
   createTransaction,
   dbEnsureDirectChatConversation,
   dbInsertChatMessage,
-  TransactionTypeId,
   transferGradidos,
   User,
 } from 'database'
 import { gql } from 'graphql-tag'
-import { GradidoUnit, Uuid } from 'shared'
+import { GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { userFactory } from '@/seeds/factory/user'
 import { login, sendChatMessage, sendCoins } from '@/seeds/graphql/mutations'

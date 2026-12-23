@@ -13,6 +13,7 @@
 #include "NativeCreationGroupsQueries.h"
 #include "NativeDatabase.h"
 #include "NativeProjectBrandingQueries.h"
+#include "NativeTransactionQueries.h"
 #include "NativeUserQueries.h"
 #include "types.h"
 #include "utils.h"
@@ -75,6 +76,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
 #ifdef HAVE_TRILOGY
     gradido::NativeDatabase::Init(env, exports);
     gradido::NativeUserQueries::Init(env, exports);
+    gradido::NativeTransactionQueries::Init(env, exports);
     gradido::NativeProjectBrandingQueries::Init(env, exports);
     gradido::NativeContributionQueries::Init(env, exports);
     gradido::NativeCreationGroupsQueries::Init(env, exports);

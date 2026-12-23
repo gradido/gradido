@@ -1,8 +1,8 @@
 // AI-GENERATED — not an architecture reference
-import { GradidoUnit, Uuid } from 'shared'
+import { GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../../AppDatabase'
 import { User } from '../../entity'
-import { ContributionStatus, TransactionTypeId } from '../../enum'
+import { ContributionStatus } from '../../enum'
 import { dbDeleteAllRowsExceptMigrations } from '../../queries/informationSchemaTables'
 import { contributionsTable, transactionsTable } from '../../schemas'
 import { createCommunity } from '../community'

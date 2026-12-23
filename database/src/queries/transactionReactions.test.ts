@@ -1,11 +1,10 @@
 // AI-GENERATED — not an architecture reference
 import { eq } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { GradidoUnit, Uuid } from 'shared'
+import { GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { clearDatabase } from '../../migration/clear'
 import { User as DbUser } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
-import { TransactionTypeId } from '../enum'
 import { transactionReactionsTable } from '../schemas'
 import { createCommunity } from '../seeds/community'
 import { createTransaction, foreignReceive, transferGradidos } from '../seeds/factory/transaction'
@@ -69,9 +68,9 @@ beforeAll(async () => {
     await foreignReceive(
       bibi,
       {
-        communityUuid: Uuid.parse('99999999-9999-9999-9999-999999999999'),
-        gradidoID: Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd'),
-        name: 'Sarah',
+        communityUuid: Uuid.parse('99999999-9999-4999-8999-999999999999'),
+        gradidoID: Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd'),
+        alias: 'sarah',
       },
       day(1),
     )

@@ -2,11 +2,10 @@
 // All of the runner's functions from here: a file that imports from bun:test gets none as globals.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import { eq, inArray } from 'drizzle-orm'
-import { GradidoUnit, Uuid } from 'shared'
+import { GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { clearDatabase } from '../../migration/clear'
 import { User as DbUser } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
-import { TransactionTypeId } from '../enum'
 import {
   chatConversationMembersTable,
   chatConversationsTable,

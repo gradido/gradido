@@ -1,9 +1,10 @@
 // AI-GENERATED — not an architecture reference
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import * as database from 'database'
-import { PendingTransactionSelect, TransactionTypeId } from 'database'
+import { PendingTransactionSelect } from 'database'
 import { TransactionRollbackError } from 'drizzle-orm'
 import { Mutex } from 'redis-semaphore'
+import { TransactionTypeId } from 'shared'
 import { CrossCommunityErrorType } from '../errorTypes'
 import { settlePendingTransaction } from './bothSides'
 

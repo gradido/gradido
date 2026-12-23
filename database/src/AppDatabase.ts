@@ -10,6 +10,7 @@ import {
   NativeCreationGroupsQueries,
   NativeDatabase,
   NativeProjectBrandingQueries,
+  NativeTransactionQueries,
   NativeUserQueries,
 } from 'shared-native'
 import { DataSource as DBDataSource, FileLogger } from 'typeorm'
@@ -24,8 +25,10 @@ import {
   NativeContributionRepository,
   NativeCreationGroupsRepository,
   NativeProjectBrandingRepository,
+  NativeTransactionRepository,
   NativeUserRepository,
   ProjectBrandingRepository,
+  TransactionRepository,
   UserRepository,
 } from './repositories'
 
@@ -48,6 +51,7 @@ export class AppDatabase {
         creationGroups: CreationGroupsRepository
         projectBrandings: ProjectBrandingRepository
         users: UserRepository
+        transactions: TransactionRepository
       }
     | undefined
   private redisClient: Redis | undefined
@@ -293,12 +297,16 @@ export class AppDatabase {
               new NativeProjectBrandingQueries(this.nativeDatabase),
             ),
             users: new NativeUserRepository(new NativeUserQueries(this.nativeDatabase)),
+            transactions: new NativeTransactionRepository(
+              new NativeTransactionQueries(this.nativeDatabase),
+            ),
           }
         : {
             contributions: new ContributionRepository(),
             creationGroups: new CreationGroupsRepository(),
             projectBrandings: new ProjectBrandingRepository(),
             users: new UserRepository(),
+            transactions: new TransactionRepository(),
           }
     }
   }
@@ -428,6 +436,7 @@ export const contributionsRepro = () => AppDatabase.getInstance().repros.contrib
 export const creationGroupsRepro = () => AppDatabase.getInstance().repros.creationGroups
 export const projectBrandingsRepro = () => AppDatabase.getInstance().repros.projectBrandings
 export const usersRepro = () => AppDatabase.getInstance().repros.users
+export const transactionsRepro = () => AppDatabase.getInstance().repros.transactions
 
 type PreparedQuery = { execute(placeholders?: Record<string, unknown>): Promise<unknown> }
 type Preparable = { prepare(): PreparedQuery }

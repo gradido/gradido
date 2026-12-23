@@ -1,8 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq, inArray, isNull } from 'drizzle-orm'
-import { Result, VoidResult } from 'shared'
+import { Result, TransactionTypeId, VoidResult } from 'shared'
 import { drizzleDb } from '../AppDatabase'
-import { TransactionTypeId } from '../enum'
 import { DBInsertFailed, DBNotFoundError, driverCodeOfFailedQuery } from '../errorTypes'
 import {
   TransactionPictureImageInsert,

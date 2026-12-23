@@ -917,8 +917,21 @@ export class NativeDatabase {
 /** The reads of database's NativeUserRepository; see UserRepository for what they answer. */
 export class NativeUserQueries {
   constructor(db: NativeDatabase)
-  /** balance in gdd units (GradidoUnit's bigint), rounded to the cent; linkCount: the open links held back */
-  balanceAt(userId: number, timeMs: number): Promise<{ balance: bigint; linkCount: number }>
+  /**
+   * balance in gdd units (GradidoUnit's bigint), rounded to the cent; linkCount: the open links
+   * held back; linkHold: what they hold back, decayed to timeMs, not rounded; linkAmount: their
+   * amounts; lastTransaction: whether the member has a booking up to timeMs
+   */
+  balanceAt(
+    userId: number,
+    timeMs: number,
+  ): Promise<{
+    balance: bigint
+    linkCount: number
+    linkHold: bigint
+    linkAmount: bigint
+    lastTransaction: boolean
+  }>
   /** null where no member of this community has the gradido id */
   /** @param gradidoId - the 16 bytes of the uuid */
   authUserByGradidoId(gradidoId: Uint8Array): Promise<{
@@ -938,6 +951,37 @@ export class NativeUserQueries {
   fullUserByGradidoId(gradidoId: Uint8Array): Promise<Record<string, unknown> | null>
   /** how many accounts this community has: its own, with `withDeleted` the deleted ones too */
   countUsers(withDeleted: boolean): Promise<number>
+}
+
+/**
+ * A row of the booking list, keyed as TransactionRepository's select reads it, except the amounts
+ * (GradidoUnit's bigint) and the uuids (their 16 bytes as Buffer).
+ */
+export type NativeTransactionRow = {
+  amount: bigint
+  balance: bigint
+  previousBalance: bigint | null
+  decay: { decay: bigint; start: Date | null; end: Date; duration: number | null }
+  [column: string]: unknown
+}
+
+/** The reads of database's NativeTransactionRepository; see TransactionRepository for what they answer. */
+export class NativeTransactionQueries {
+  constructor(db: NativeDatabase)
+  /** The member's bookings from `offset` on, at most `limit`, the newest first */
+  transactionsForViewDesc(
+    userId: number,
+    limit: number,
+    offset: number,
+  ): Promise<NativeTransactionRow[]>
+  /** transactionsForViewDesc, only the transfers with the member of the two uuids (16 bytes each) */
+  transactionsForViewDescFiltered(
+    userId: number,
+    limit: number,
+    offset: number,
+    counterpartyGradidoId: Uint8Array,
+    counterpartyCommunityUuid: Uint8Array,
+  ): Promise<NativeTransactionRow[]>
 }
 
 /** The reads of database's NativeContributionRepository. */

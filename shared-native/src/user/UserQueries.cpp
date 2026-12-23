@@ -82,6 +82,7 @@ namespace gradido::user {
             connection.finish();
             return answer;
         }
+        answer.lastTransaction = true;
         db::integerOf(row[1], lastId);
         // TODO: remove after make balance column not null in db
         if (row[2].is_null || !db::integerOf(row[2], total)) {
@@ -89,16 +90,17 @@ namespace gradido::user {
         }
         total = decayed(total, decaySeconds(db::toMillis(row[4]), timeMs, "transaction", lastId), "transaction", lastId);
         while (connection.next(row)) {
-            int64_t linkId = 0, hold = 0;
+            int64_t linkId = 0, hold = 0, amount = 0;
             db::integerOf(row[1], linkId);
-            if (row[3].is_null || row[2].is_null || !db::integerOf(row[2], hold)) {
+            if (row[3].is_null || row[2].is_null || !db::integerOf(row[2], hold) || !db::integerOf(row[3], amount)) {
                 throw Error("NULL amount and/or holdAvailableAmount on transaction_links: " + std::to_string(linkId));
             }
-            total -= decayed(hold, decaySeconds(db::toMillis(row[4]), timeMs, "transaction link", linkId), "transaction link", linkId);
+            answer.linkHold += decayed(hold, decaySeconds(db::toMillis(row[4]), timeMs, "transaction link", linkId), "transaction link", linkId);
+            answer.linkAmount += amount;
             ++answer.linkCount;
         }
 
-        if (!grdd_unit_round_to_precision(&answer.balance, total, 2)) {
+        if (!grdd_unit_round_to_precision(&answer.balance, total - answer.linkHold, 2)) {
             throw Error("rounding the balance failed");
         }
         return answer;

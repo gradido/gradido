@@ -795,9 +795,16 @@ describe('the chat message routes', () => {
       spyOn(database, 'findUserByUuids').mockImplementation((async (_c: Uuid, gradidoId: Uuid) =>
         gradidoId.equals(ANNA)
           ? { gradidoID: ANNA, communityUuid: sender.communityUuid, alias: 'anna' }
-          : { gradidoID: BEN, communityUuid: home.communityUuid, emailContact: {} }) as never),
+          : {
+              id: 9,
+              gradidoID: BEN,
+              communityUuid: home.communityUuid,
+              alias: 'ben',
+              emailContact: {},
+            }) as never),
       spyOn(chatMessageLogic, 'readChatMemberMutedAt').mockResolvedValue(null),
       spyOn(mails, 'sendCustomEmail').mockResolvedValue(true as never),
+      spyOn(apis, 'getUserAvatarDateCatched').mockResolvedValue(null),
     )
 
     const { data, error } = await client().chatMessage({
@@ -809,7 +816,15 @@ describe('the chat message routes', () => {
       notify: database.ChatMessageNotify.EMAIL,
     })
     expect(error).toBeNull()
-    expect(data).toEqual({ mailState: database.ChatMessageMailState.MAILED })
+    expect(data).toEqual({
+      mailState: database.ChatMessageMailState.MAILED,
+      recipient: {
+        alias: 'ben',
+        gradidoId: BEN.toString(),
+        communityUuid: home.communityUuid.toString(),
+        avatarUpdatedAt: null,
+      },
+    })
     expect(store).toHaveBeenCalledTimes(1)
     expect(store.mock.calls[0][0]).toMatchObject({
       messageUuid: MESSAGE_UUID,

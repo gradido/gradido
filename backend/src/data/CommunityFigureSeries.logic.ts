@@ -16,9 +16,9 @@ import {
   dbCountTransactionsWithPictureByWeek,
   dbCountUsersDeletedByWeek,
   EventType,
-  TransactionTypeId,
   WeeklyCount,
 } from 'database'
+import { TransactionTypeId } from 'shared'
 import { countInTurns, ENTRY_KINDS } from './FigureCounts.logic'
 
 const DAY_MS = 24 * 60 * 60 * 1000

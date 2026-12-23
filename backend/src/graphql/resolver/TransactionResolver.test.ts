@@ -57,6 +57,16 @@ import { garrickOllivander } from '@/seeds/users/garrick-ollivander'
 import { peterLustig } from '@/seeds/users/peter-lustig'
 import { stephenHawking } from '@/seeds/users/stephen-hawking'
 
+/** The public info the recipient's server answers a chat message with. */
+function answeredRecipient(message: ChatMessageWireInput) {
+  return {
+    alias: `member${message.recipient.gradidoId.toString().slice(0, 8)}`,
+    gradidoId: message.recipient.gradidoId.toString(),
+    communityUuid: message.recipient.communityUuid.toString(),
+    avatarUpdatedAt: null,
+  }
+}
+
 // The mail is watched, to see whether a message goes out as one, and answers as a mail that
 // went out: the chat notes MAILED only for such a mail (E-034), and with mail switched off here
 // the real function would answer null. Nothing is sent either way.
@@ -576,15 +586,8 @@ describe('send coins', () => {
                   }),
                   expect.objectContaining({
                     amount: '-6.66',
-                    // The real-name guard (NU-019) seen from the MODERATION side: peter
-                    // is the seeded administrator, so he is one of the two parties the
-                    // guard lets through and bob's row carries the real name. The row
-                    // still leads with the alias. What an ordinary member gets instead
-                    // is pinned in UserRealNameGuard.test.ts, which covers all six cases.
                     linkedUser: expect.objectContaining({
-                      firstName: 'Bob',
                       gradidoID: bob?.gradidoID,
-                      lastName: 'der Baumeister',
                       alias: 'bob',
                     }),
                     memo: 'send via alias',
@@ -592,15 +595,8 @@ describe('send coins', () => {
                   }),
                   expect.objectContaining({
                     amount: '10',
-                    // The real-name guard (NU-019) seen from the MODERATION side: peter
-                    // is the seeded administrator, so he is one of the two parties the
-                    // guard lets through and bob's row carries the real name. The row
-                    // still leads with the alias. What an ordinary member gets instead
-                    // is pinned in UserRealNameGuard.test.ts, which covers all six cases.
                     linkedUser: expect.objectContaining({
-                      firstName: 'Bob',
                       gradidoID: bob?.gradidoID,
-                      lastName: 'der Baumeister',
                       alias: 'bob',
                     }),
                     memo: 'send via gradido ID',
@@ -608,15 +604,8 @@ describe('send coins', () => {
                   }),
                   expect.objectContaining({
                     amount: '50',
-                    // The real-name guard (NU-019) seen from the MODERATION side: peter
-                    // is the seeded administrator, so he is one of the two parties the
-                    // guard lets through and bob's row carries the real name. The row
-                    // still leads with the alias. What an ordinary member gets instead
-                    // is pinned in UserRealNameGuard.test.ts, which covers all six cases.
                     linkedUser: expect.objectContaining({
-                      firstName: 'Bob',
                       gradidoID: bob?.gradidoID,
-                      lastName: 'der Baumeister',
                       alias: 'bob',
                     }),
                     memo: 'unrepeatable memo',
@@ -703,9 +692,8 @@ describe('send coins', () => {
          * (AS-019), as refreshForeignMemberAvatarDates stored it. Without it the wallet never
          * asks for their face, and with a stale one it would keep a withdrawn face.
          *
-         * Two shapes of booking reach the list by two different paths, and both are here: one
-         * that names the member only by the pair, and one that carries the id of the `users`
-         * row the federation stored for them.
+         * Every booking with a member of another community carries the id of the `users` row
+         * the federation stored for them: the list reads the member from that row.
          *
          * Bibi's own bookings, so peter's list above stays exactly as it was.
          */
@@ -731,32 +719,26 @@ describe('send coins', () => {
           beforeAll(async () => {
             const bibi = await userFactory(testEnv, bibiBloxberg)
             far = foreignCom.communityUuid
-            const ottosRow = await User.create({
-              foreign: true,
-              communityUuid: far,
-              gradidoID: OTTO,
-              alias: 'otto',
-            }).save()
             // Oldest first: a seeded booking computes its decay from the one before.
             const now = Date.now()
             await foreignReceive(
               bibi,
-              { communityUuid: far, gradidoID: ANNA, name: 'anna' },
+              { communityUuid: far, gradidoID: ANNA, alias: 'anna' },
               new Date(now - 3000),
             )
             await foreignReceive(
               bibi,
-              { communityUuid: far, gradidoID: OTTO, name: 'otto', linkedUserId: ottosRow.id },
+              { communityUuid: far, gradidoID: OTTO, alias: 'otto' },
               new Date(now - 2000),
             )
             await foreignReceive(
               bibi,
-              { communityUuid: far, gradidoID: NOBODY, name: 'nobody' },
+              { communityUuid: far, gradidoID: NOBODY, alias: 'nobody' },
               new Date(now - 1000),
             )
             await foreignReceive(
               bibi,
-              { communityUuid: FARTHER, gradidoID: ANNA, name: 'namesake' },
+              { communityUuid: FARTHER, gradidoID: ANNA, alias: 'namesake' },
               new Date(now - 500),
             )
             await dbUpsertForeignMemberAvatarDates([
@@ -795,15 +777,12 @@ describe('send coins', () => {
             await mutate({ mutation: login, variables: peterData })
           })
 
-          it('carries the date their community reported for a member named only by the pair', () => {
+          it('carries the date their community reported', () => {
             expect(rowWith(far, ANNA).linkedUser.avatarUpdatedAt).toBe(ANNAS_PICTURE.toISOString())
-          })
-
-          it('carries it too when the booking names the row the federation stored for them', () => {
             expect(rowWith(far, OTTO).linkedUser.avatarUpdatedAt).toBe(OTTOS_PICTURE.toISOString())
           })
 
-          it('names their community, by the pair and by the stored row', () => {
+          it('names their community', () => {
             expect([
               rowWith(far, ANNA).linkedUser.communityName,
               rowWith(far, OTTO).linkedUser.communityName,
@@ -1261,7 +1240,12 @@ describe('sendEmail', () => {
             (m) => m.messageUuid.toString() === message.messageUuid.toString(),
           )?.deliveryState,
         )
-        return { data: answer.data ?? null, error: answer.error ?? null }
+        // the other server answers with the member asked for, as it files them
+        const data =
+          answer.data && typeof answer.data === 'object'
+            ? { recipient: answeredRecipient(message), ...answer.data }
+            : (answer.data ?? null)
+        return { data, error: answer.error ?? null }
       }) as any)
     }
 

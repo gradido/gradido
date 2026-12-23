@@ -12,7 +12,6 @@ import {
   PendingTransactionInsert,
   PendingTransactionSelect,
   TransactionSelect,
-  TransactionTypeId,
 } from 'database'
 import { TransactionRollbackError } from 'drizzle-orm'
 import { Logger } from 'log4js'
@@ -21,6 +20,7 @@ import {
   DecayCalculationType,
   PendingTransactionState,
   Result,
+  TransactionTypeId,
   UserPublicInfo,
   VoidResult,
 } from 'shared'

@@ -6,12 +6,11 @@ import {
   dbInsertPendingTransaction,
   dbRemovePendingTransaction,
   getHomeCommunityDrizzle,
-  TransactionTypeId,
   UserSelect,
 } from 'database'
 import { status } from 'elysia'
 import { getLogger } from 'log4js'
-import { PendingTransactionState } from 'shared'
+import { PendingTransactionState, TransactionTypeId } from 'shared'
 import * as v from 'valibot'
 import { getUserAvatarDateCatched } from '../../apis'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../config/const'

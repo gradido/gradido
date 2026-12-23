@@ -1,5 +1,4 @@
-import { TransactionTypeId } from 'database'
-import { AccountKeyPair, CompareError, VoidResult } from 'shared'
+import { AccountKeyPair, CompareError, TransactionTypeId, VoidResult } from 'shared'
 import { CONFIG } from '../../config'
 import { DbUser, DltUser } from './AbstractCompareConfirmed.role'
 import { CompareConfirmedTransferRole } from './CompareConfirmedTransfer.role'

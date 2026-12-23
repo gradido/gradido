@@ -1,5 +1,5 @@
-import { GradidoUnit, PendingTransactionState, Uuid } from 'shared'
-import { User as DbUser, TransactionTypeId } from '..'
+import { GradidoUnit, PendingTransactionState, TransactionTypeId, Uuid } from 'shared'
+import { User as DbUser } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { pendingTransactionsTable } from '../schemas'
 import { createCommunity } from '../seeds/community'

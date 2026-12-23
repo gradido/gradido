@@ -2,18 +2,20 @@ import { Paginated } from '@arg/Paginated'
 import { TransactionSendArgs } from '@arg/TransactionSendArgs'
 import { Order } from '@enum/Order'
 import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
+import { Balance } from '@model/Balance'
+import { Decay } from '@model/Decay'
 import { ThankYouGreeting } from '@model/ThankYouGreeting'
 import { Transaction } from '@model/Transaction'
 import { TransactionList } from '@model/TransactionList'
 import { TransactionPicture } from '@model/TransactionPicture'
 import { User } from '@model/User'
+import { UserView } from '@model/UserView'
 import {
   processXComCompleteTransaction,
   redeemDeferredTransferTransaction,
   sendTransactionLinkRedeemedEmail,
   sendTransactionReceivedEmail,
   TransactionTypeId,
-  transactionLinksDecayed,
   transferTransaction,
 } from 'core'
 import {
@@ -23,24 +25,17 @@ import {
   DltTransaction as DbDltTransaction,
   dbDeleteTransactionPictureWithoutBooking,
   dbFindAuthenticatedForeignCommunityByIdentifier,
-  dbFindMemberAvatarTimestamps,
   dbHasRegisterRedeemEvent,
   dbInsertEvent,
   dbInsertTransactionPassOn,
   dbInsertTransactionPicture,
-  dbSelectThankYouCardLabels,
-  dbSelectThankYouGreetingsByLinkIds,
-  dbSelectTransactionPictureHeads,
   dbSelectTransactionPictureImageForMember,
-  dbSelectTransactionReactions,
-  dbSelectTransactionsByUserId,
   Transaction as dbTransaction,
   TransactionLink as dbTransactionLink,
   User as dbUser,
   driverCodeOfFailedQuery,
   EventType,
   findUserByIdentifier,
-  getLastTransaction,
   typeOrmUserToDbUserCommunity,
   UserLoggingView,
 } from 'database'
@@ -53,32 +48,22 @@ import {
   PendingTransactionState,
   parseOrThrowFirstIssue,
   RECIPIENT_NOT_FOUND,
+  TransactionView,
+  transactionListParameterSchema,
   Uuid,
 } from 'shared'
 import { Arg, Args, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
-import { In, IsNull } from 'typeorm'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
-import { greetingLinkIdsOf, greetingOfBooking } from '@/data/Transaction.logic'
-import {
-  TRANSACTION_PICTURES_MAX_PER_REQUEST,
-  transactionPictureIdOf,
-  transactionPictureIdsOf,
-} from '@/data/TransactionPicture.logic'
+import { TRANSACTION_PICTURES_MAX_PER_REQUEST } from '@/data/TransactionPicture.logic'
 import { transactionPictureSchema } from '@/data/TransactionPicture.schema'
-import {
-  canReactToBooking,
-  reactionKeysOf,
-  reactionOfBooking,
-} from '@/data/TransactionReaction.logic'
+import { communityStandIn, readTransactionList } from '@/server/api/transactions'
 import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
-import { communityUser } from '@/util/communityUser'
 import { calculateBalance } from '@/util/validate'
 import { virtualDecayTransaction, virtualLinkTransaction } from '@/util/virtualTransactions'
 import { SendEmailArgs } from '../arg/SendEmailArgs'
-import { BalanceResolver } from './BalanceResolver'
 import { GdtResolver } from './GdtResolver'
 import {
   deliverChatMessageAcrossBorder,
@@ -86,15 +71,10 @@ import {
 } from './util/chatMessageDelivery'
 import { acceptedPicture } from './util/chatRequest'
 import { getCommunityName, isHomeCommunity } from './util/communities'
-import {
-  bookingCounterparty,
-  fillForeignMemberAvatarDates,
-  prefetchedLookups,
-  remoteUserFromBooking,
-} from './util/counterparty'
 import { acceptedPassOnOrigin } from './util/transactionPassOn'
 
 const db = AppDatabase.getInstance()
+const communityView = new UserView(communityStandIn)
 const createLogger = () =>
   getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.TransactionResolver`)
 
@@ -408,385 +388,60 @@ export class TransactionResolver {
     counterparty: MemberAvatarRefInput | null | undefined,
     @Ctx() context: Context,
   ): Promise<TransactionList> {
-    const now = new Date()
     const user = getUserLegacy(context)
     const logger = createLogger()
     logger.addContext('user', user.id)
     logger.info(`transactionList`)
-
-    let balanceGDTPromise: Promise<number | null> = Promise.resolve(null)
-    if (CONFIG.GDT_ACTIVE && context.role?.hasRight(RIGHTS.GDT_BALANCE)) {
-      const gdtResolver = new GdtResolver()
-      balanceGDTPromise = gdtResolver.gdtBalance(context)
+    // the list is read the newest first alone (readTransactionList); no client asks otherwise
+    if (order !== Order.DESC) {
+      throw new LogError('transactionList is read the newest first only', order)
     }
 
-    // find current balance -- and, side by side with it, who the list is narrowed to:
-    // the two depend on nothing but the arguments, so neither waits for the other.
-    const [lastTransaction, narrowedTo] = await Promise.all([
-      getLastTransaction(user.id),
-      counterparty ? bookingCounterparty(memberRefOf(counterparty)) : Promise.resolve(undefined),
-    ])
-    logger.debug(`lastTransaction=${lastTransaction?.id}`)
-
-    const balanceResolver = new BalanceResolver()
-    context.lastTransaction = lastTransaction
-
-    if (!lastTransaction) {
-      logger.info('no lastTransaction')
-      return new TransactionList(await balanceResolver.balance(context), [])
-    }
-
-    // find transactions
-    // first page can contain 26 due to virtual decay transaction
-    const offset = (currentPage - 1) * pageSize
-    const [userTransactions, userTransactionsCount] = await dbSelectTransactionsByUserId(
-      user.id,
-      pageSize,
-      offset,
-      order,
-      narrowedTo,
-    )
-    // The count of THIS list -- narrowed, it is the number of bookings shared with that
-    // member, which is what its paginator divides by. The balance and the link counts
-    // beside it stay account-wide (BalanceResolver asks nothing about the counterparty);
-    // the header reads balance and balanceGDT off the layout's own, never narrowed, query.
-    context.transactionCount = userTransactionsCount
-
-    // find involved users; I am involved
-    const involvedUserIds: number[] = [user.id]
-    const involvedRemoteUsers: User[] = []
-    // The members of other communities on this page, looked up ONCE for the page: a list
-    // narrowed to one of them is a page where every row is theirs, and resolving each row
-    // on its own cost two round trips per row. The contact list prefetches the same way.
-    // Nothing is queried when the page carries no such row.
-    const remoteLookups = await prefetchedLookups(
-      userTransactions.flatMap((t: dbTransaction) =>
-        (t.typeId as TransactionTypeId) !== TransactionTypeId.CREATION &&
-        !t.linkedUserId &&
-        t.linkedUserGradidoID
-          ? [{ communityUuid: t.linkedUserCommunityUuid, gradidoId: t.linkedUserGradidoID }]
-          : [],
+    const counterpartyRef = counterparty && memberRefOf(counterparty)
+    const [list, balanceGDT] = await Promise.all([
+      readTransactionList(
+        user.id,
+        parseOrThrowFirstIssue(transactionListParameterSchema, {
+          currentPage,
+          pageSize,
+          counterpartyGradidoId: counterpartyRef?.gradidoID,
+          counterpartyCommunityUuid: counterpartyRef?.communityUuid ?? undefined,
+        }),
       ),
-    )
-    // userTransactions.forEach((transaction: dbTransaction) => {
-    // use normal for loop because of timing problems with await in forEach-loop
-    for (const transaction of userTransactions) {
-      if ((transaction.typeId as TransactionTypeId) === TransactionTypeId.CREATION) {
-        continue
-      }
-      if (transaction.linkedUserId && !involvedUserIds.includes(transaction.linkedUserId)) {
-        involvedUserIds.push(transaction.linkedUserId)
-      }
-      if (!transaction.linkedUserId && transaction.linkedUserGradidoID) {
-        involvedRemoteUsers.push(
-          await remoteUserFromBooking(transaction, logger, `tx: ${transaction.id}`, remoteLookups),
-        )
-      }
-    }
-    logger.debug(`involvedUserIds=`, involvedUserIds)
-    logger.debug(
-      `involvedRemoteUsers=`,
-      involvedRemoteUsers.map((u) => u.id),
-    )
-
-    // We need to show the name for deleted users for old transactions
-    const involvedDbUsers = await dbUser.find({
-      where: { id: In(involvedUserIds) },
-      withDeleted: true,
-      relations: ['emailContact'],
-    })
-    const involvedUsers = involvedDbUsers.map((u) => new User(u))
-    // Who of the page's counterparties is a member here, read off the rows just fetched
-    // (`foreign`): a booking may name a member of another community by their row as well.
-    const membersHere: ReadonlySet<number> = new Set(
-      involvedUsers.filter((involved) => !involved.foreign).map((involved) => involved.id),
-    )
-
-    // When each of these members last changed the picture other members may see. One
-    // query for the whole list, right here where the list already exists -- a field
-    // resolver would ask once per row instead, and a booking list has as many rows as the
-    // page is long.
-    //
-    // Dates only, no picture data: this rides along on every booking list, and the
-    // pictures themselves are fetched separately and only for the ones the wallet does
-    // not already hold. A member missing from the answer has nothing to show, and the
-    // query decides that -- switch off, deleted, or no picture at all. Deciding it here
-    // would mean every future reader of the list has to remember the same rule.
-    //
-    // Members of another community get their date below, from what their community last
-    // said about them (fillForeignMemberAvatarDates) -- the query here only answers for
-    // this community's own members.
-    //
-    // ⚠️ Without the caller's own id, which involvedUserIds carries because the row fetch
-    // above needs it. Their own date is never read -- `Transaction.user` is built from
-    // `self`, outside this loop, and a member cannot book with themselves -- so including
-    // it only widened the IN list. It also kept the query's own empty-list guard from ever
-    // firing from here: a first page of pure Schoepfung, which is what a new account has,
-    // left involvedUserIds at exactly [user.id] and paid for a join whose one possible row
-    // nothing could read.
-    const counterpartyIds = involvedUserIds.filter((id) => id !== user.id)
-    const avatarDates = await dbFindMemberAvatarTimestamps(counterpartyIds)
-    for (const involvedUser of involvedUsers) {
-      involvedUser.avatarUpdatedAt = avatarDates.get(involvedUser.id) ?? null
-    }
-    // The members of other communities on this page: the counterparties a booking only names
-    // by their pair, and those whose `users` row the federation stored (a booking may carry
-    // that row's id, and then the member came in with the rows above). One query for all of
-    // them, asked of the dates their communities last reported (AS-019); none when there are
-    // none. ⚠️ After the loop above, which leaves the stored rows at null.
-    await fillForeignMemberAvatarDates([
-      ...involvedRemoteUsers,
-      ...involvedUsers.filter((involvedUser) => involvedUser.foreign),
+      CONFIG.GDT_ACTIVE && context.role?.hasRight(RIGHTS.GDT_BALANCE)
+        ? new GdtResolver().gdtBalance(context)
+        : null,
     ])
-
-    logger.debug(
-      `involvedUsers=`,
-      involvedUsers.map((u) => u.id),
-    )
 
     const self = new User(user)
     const transactions: Transaction[] = []
-
-    const { sumHoldAvailableDecayedAmount, sumAmount, transactionLinkCount } =
-      await transactionLinksDecayed(user.id, now)
-
-    context.linkCount = transactionLinkCount
-    logger.debug(`transactionLinkCount=${transactionLinkCount}`)
-    context.sumHoldAvailableDecayedAmount = sumHoldAvailableDecayedAmount
-    logger.debug(`sumHoldAvailableDecayedAmount=${sumHoldAvailableDecayedAmount.toString()}`)
-
-    const lastTransactionBalance = lastTransaction.balance
-
-    // decay & link transactions
-    //
-    // ⛔ Not while the list is narrowed to one member. Both rows are about the whole
-    // account -- the decay is the member's own balance losing value, the summary covers
-    // every open link they hold -- and under a heading "only bookings with Margret" they
-    // would be untrue, counted against a paginator sized by the narrowed count.
-    if (currentPage === 1 && order === Order.DESC && !narrowedTo) {
-      logger.debug(`currentPage == 1: transactions=${transactions.map((t) => t.id)}`)
-      // The virtual decay is always on the booked amount, not including the generated, not yet booked links,
-      // since the decay is substantially different when the amount is less
+    // decay & link rows: about the whole account, so not while the list is narrowed to one member
+    if (list.wholeAccountFirstPage) {
+      const last = list.views[0]
       transactions.push(
-        virtualDecayTransaction(
-          lastTransactionBalance,
-          lastTransaction.balanceDate,
-          now,
-          self,
-          sumHoldAvailableDecayedAmount,
-        ),
+        virtualDecayTransaction(last.balance, last.balanceDate, list.now, self, list.linkHold),
       )
-      logger.debug(`transactions=${transactions.map((t) => t.id)}`)
-
-      // virtual transaction for pending transaction-links sum
-      const zeroAmount = new GradidoUnit(0n)
-      if (sumHoldAvailableDecayedAmount.comparedTo(zeroAmount) === 0n) {
-        const linkCount = await dbTransactionLink.count({
-          where: {
-            userId: user.id,
-            redeemedAt: IsNull(),
-          },
-        })
-        if (linkCount > 0) {
-          transactions.push(virtualLinkTransaction(zeroAmount, self))
-        }
-      } else if (sumHoldAvailableDecayedAmount.comparedTo(zeroAmount) > 0) {
-        logger.debug(
-          `sumHoldAvailableDecayedAmount > 0: transactions=${transactions.map((t) => t.id)}`,
-        )
-        transactions.push(virtualLinkTransaction(sumAmount.negated(), self))
-        logger.debug(`transactions=${transactions.map((t) => t.id)}`)
+      if (list.openLinksAmount) {
+        const links = virtualLinkTransaction(list.openLinksAmount, self)
+        // the legacy rounding readTransactionList gives the bookings, as this row always had it
+        links.decay.decay = links.balance.subtract(links.amount).subtract(links.previousBalance)
+        transactions.push(links)
       }
     }
-
-    /**
-     * The names of the cards on this page, fetched once for all of them.
-     *
-     * ⛔ Only from SEND rows. On somebody's own booking list a SEND row means "I paid", so
-     * the card is theirs and the name is their own word for it. A RECEIVE row is the till's
-     * side, and there the name stays out — see `Transaction.thankYouCardLabel`.
-     *
-     * ⚠️ Asked for the page, not per row: this list is what every member opens first, and a
-     * query per booking would put a page of them on the busiest screen in the wallet. When
-     * nothing on the page was paid by card, the query does not run at all.
-     */
-    const cardIdsOnThisPage = [
-      ...new Set(
-        userTransactions
-          .filter(
-            (t: dbTransaction) =>
-              (t.typeId as TransactionTypeId) === TransactionTypeId.SEND &&
-              t.thankYouCardId !== null &&
-              t.thankYouCardId !== undefined,
-          )
-          .map((t: dbTransaction) => t.thankYouCardId as number),
-      ),
-    ]
-    const cardLabels = await dbSelectThankYouCardLabels(cardIdsOnThisPage)
-
-    /**
-     * The thank-you greetings of the bookings on this page, fetched once for all of them, as
-     * the names of the cards above -- and for the same reason. A page without a booking made
-     * from a link of this server asks the table nothing.
-     *
-     * Which links the page asks for, and which booking gets which greeting, are the rules of
-     * Transaction.logic: the model's `linkId` holds two kinds of number, and the number on a
-     * row does not prove the greeting is that booking's -- the link has to be its sender's.
-     */
-    const greetings = await dbSelectThankYouGreetingsByLinkIds(
-      greetingLinkIdsOf(userTransactions, membersHere),
-    )
-
-    /**
-     * The pictures members sent with the transfers on this page, fetched once for all of them,
-     * as the greetings above: the motif, or that the picture is a photo. A page without such a
-     * transfer asks the table nothing.
-     *
-     * ⛔ Never the photo: the table with the bytes is asked by transactionPicture only, for
-     * one booking of the member's own.
-     */
-    const pictureHeads = new Map(
-      (await dbSelectTransactionPictureHeads(transactionPictureIdsOf(userTransactions))).map(
-        (head) => [head.id, head] as const,
-      ),
-    )
-
-    /**
-     * The reactions to the transfers on this page (migration 0159), fetched once for all of
-     * them, as the pictures above -- for the member's own RECEIVE rows and for what their SEND
-     * rows name. A page without a transfer between two members of this server asks the table
-     * nothing. Which booking gets which reaction is the rule of TransactionReaction.logic.
-     */
-    const reactionRows = await dbSelectTransactionReactions(
-      reactionKeysOf(userTransactions, membersHere),
-    )
-    const reactions = new Map(reactionRows.map((found) => [found.transactionId, found] as const))
-
-    // transactions
-    userTransactions.forEach((userTransaction: dbTransaction) => {
-      /*
-      const linkedUser =
-        userTransaction.typeId === TransactionTypeId.CREATION
-          ? communityUser
-          : involvedUsers.find((u) => u.id === userTransaction.linkedUserId)
-      */
-      let linkedUser: User | undefined
-      if ((userTransaction.typeId as TransactionTypeId) === TransactionTypeId.CREATION) {
-        linkedUser = communityUser
-        logger.debug(`CREATION-linkedUser=${linkedUser.id}`)
-      } else if (userTransaction.linkedUserId) {
-        linkedUser = involvedUsers.find((u) => u.id === userTransaction.linkedUserId)
-        logger.debug(`local linkedUser=${linkedUser?.id}`)
-      } else if (userTransaction.linkedUserCommunityUuid) {
-        // ⛔ By the whole pair: the same gradido id in two communities is two people (`users`
-        // is unique on the pair), each with their own name and picture date. Every model here
-        // carries the booking's community uuid -- built from it, or found by it.
-        linkedUser = involvedRemoteUsers.find(
-          (u) =>
-            u.communityUuid.equals(userTransaction.linkedUserCommunityUuid) &&
-            u.gradidoID.equals(userTransaction.linkedUserGradidoID),
-        )
-        logger.debug(`remote linkedUser=${linkedUser?.id}`)
-      }
-      const cardLabel =
-        (userTransaction.typeId as TransactionTypeId) === TransactionTypeId.SEND &&
-        userTransaction.thankYouCardId
-          ? (cardLabels.get(userTransaction.thankYouCardId) ?? null)
-          : null
-      const greetingRow = greetingOfBooking(userTransaction, membersHere, greetings)
-      const pictureId = transactionPictureIdOf(userTransaction)
-      const pictureHead = pictureId === null ? undefined : pictureHeads.get(pictureId)
-      transactions.push(
-        new Transaction(
-          userTransaction,
-          self,
-          linkedUser,
-          cardLabel,
-          greetingRow ? new ThankYouGreeting(greetingRow) : null,
-          pictureHead ? new TransactionPicture(pictureHead) : null,
-          reactionOfBooking(userTransaction, membersHere, reactions),
-          canReactToBooking(userTransaction, membersHere),
-        ),
-      )
-    })
-    logger.debug(
-      `TransactionTypeId.CREATION: transactions=`,
-      transactions.map((t) => t.id),
-    )
-
-    /**
-     * ⚠️ Legacy Data Correction – Decay Recalculation
-     *
-     * This block recalculates the decay value for transactions on-the-fly during read operations.
-     * It exists to compensate for historical precision inconsistencies in earlier system versions.
-     *
-     * --- Background ---
-     * Previously, monetary values (balance, amount, previousBalance) were stored and calculated
-     * using high precision (Decimal.js with ~25 decimal places). However, when these values were
-     * transferred to and displayed in the frontend (rounded to 2 decimal places), small rounding
-     * discrepancies occasionally appeared.
-     *
-     * In rare cases (~0.126%), this caused the following invariant to break from the user's perspective:
-     *
-     * previousBalance ± amount ± decay === balance
-     *
-     * Instead, users would observe slight mismatches due to precision loss during rounding.
-     *
-     * Showing 4 decimal places in the frontend would make it even worse, because than it occurs in ~ 25% of cases.
-     *
-     * --- Purpose of this Code ---
-     * This loop recomputes decay dynamically using the formula:
-     *
-     * decay = balance - amount - previousBalance
-     *
-     * This ensures that the invariant holds again when values are displayed, effectively masking
-     * historical rounding inconsistencies for legacy transactions.
-     *
-     * --- Important Notes ---
-     *
-     * The recalculation is NOT persisted to the database.
-     * It mutates the transaction object in memory on every read.
-     *
-     * --- Trade-offs / Risks ---
-     *
-     * ⚠️ Hidden data mutation:
-     * The system silently alters values at read time, which can make debugging and auditing harder.
-     *
-     * ⚠️ Performance overhead:
-     * Every transaction list query incurs additional computation.
-     *
-     * ⚠️ Non-deterministic representation:
-     * The value of decay depends on whether this code path is executed.
-     *
-     * ⚠️ Technical debt:
-     * This is a workaround for historical inconsistencies, not a root-cause fix.
-     *
-     * --- Current Situation ---
-     * Newer transactions are now consistently calculated and stored using a unified precision
-     * (4 decimal places across backend and frontend), which eliminates this issue going forward.
-     *
-     * --- Recommended Next Steps ---
-     * Consider replacing this runtime correction with:
-     *
-     * - One-time data migration:
-     *   Recalculate and persist correct decay values for all legacy transactions.
-     *
-     * Once legacy data is cleaned up, this block should be removed to restore deterministic behavior.
-     */
-    transactions.forEach((transaction: Transaction) => {
-      if (transaction.typeId !== TransactionTypeId.DECAY) {
-        const { balance, previousBalance, amount } = transaction
-        transaction.decay.decay = balance.subtract(amount).subtract(previousBalance)
-      }
-    })
-
-    if (CONFIG.GDT_ACTIVE && context.role?.hasRight(RIGHTS.GDT_BALANCE)) {
-      const balanceGDT = await balanceGDTPromise
-      context.balanceGDT = balanceGDT
+    for (const view of list.views) {
+      transactions.push(transactionOfView(view, self))
     }
 
-    // Construct Result
-    return new TransactionList(await balanceResolver.balance(context), transactions)
+    return new TransactionList(
+      new Balance({
+        balance: list.balance,
+        balanceGDT,
+        count: list.count,
+        linkCount: list.linkCount,
+        openLinkCount: list.openLinkCount,
+      }),
+      transactions,
+    )
   }
 
   /**
@@ -1049,5 +704,46 @@ export class TransactionResolver {
       }
     }
     return true
+  }
+}
+
+/** The GraphQL model of a row of the booking list. */
+function transactionOfView(view: TransactionView, self: User): Transaction {
+  const decay = new Decay()
+  decay.balance = view.balance
+  decay.decay = view.decay.decay
+  decay.start = view.decay.start ?? null
+  decay.end = view.decay.end ?? null
+  decay.duration = view.decay.duration ?? null
+  return {
+    id: view.id,
+    user: self,
+    previous: null,
+    typeId: view.typeId,
+    amount: view.amount,
+    balance: view.balance,
+    balanceDate: view.balanceDate,
+    previousBalance: view.previousBalance ?? new GradidoUnit(0n),
+    decay,
+    memo: view.memo,
+    creationDate: null,
+    linkedUser:
+      (view.typeId as TransactionTypeId) === TransactionTypeId.CREATION
+        ? communityView
+        : view.linkedUser && new UserView(view.linkedUser),
+    linkedTransactionId: null,
+    linkId: view.linkId ?? null,
+    viaThankYouCard: view.viaThankYouCard ?? false,
+    thankYouCardLabel: view.thankYouCardLabel ?? null,
+    greeting: view.greeting
+      ? new ThankYouGreeting({
+          motif: view.greeting.motif ?? null,
+          line: view.greeting.line ?? null,
+          recipientName: null,
+        })
+      : null,
+    picture: view.picture ? new TransactionPicture({ motif: view.picture.motif ?? null }) : null,
+    reaction: view.reaction ?? null,
+    canReact: view.canReact ?? false,
   }
 }
