@@ -20,7 +20,13 @@
   font-size: 0.9rem;
 }
 
+/* Two lines at most: a group's name may be long, and the choice has to end above the lower edge of
+   the smallest phone. The whole name is the choice's accessible name. */
 .chat-bell-title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   margin-bottom: 0.25rem;
   font-weight: 700;
   overflow-wrap: anywhere;
