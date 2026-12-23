@@ -1324,19 +1324,24 @@ describe('sendEmail', () => {
         // E-034, A2: what the other server answered became of the letter.
         mailState: 'mailed',
       })
-      // Sent first, filed once the other server took it.
-      expect(inFlight).toEqual([undefined])
+      expect(ownCopy.lastAttemptAt).toBeInstanceOf(Date)
+      // The own copy comes first, as not yet delivered, and only the answer delivers it.
+      expect(inFlight).toEqual(['pending'])
       const [conversation] = (await conversations()).filter((c) => c.id === ownCopy.conversationId)
       expect(conversation.directPairKey).toContain(`${peerUuid}/${peerMember}`)
     })
 
-    it('files nothing when the other community refuses it, and throws', async () => {
+    it('marks its own copy failed when the other community refuses it, and throws', async () => {
       peerAnswers({ error: { status: 404, value: 'Recipient user not found' } })
 
       const result = await sendToPeer(peerMember.toString(), 'Refused over there')
 
       expect(result.errors).toEqual([new GraphQLError('404: Recipient user not found')])
-      expect(await filedWithBody('Refused over there')).toEqual([])
+      const [ownCopy] = await filedWithBody('Refused over there')
+      expect(ownCopy.messageUuid).toEqual(sent[0].messageUuid)
+      expect(ownCopy.deliveryState).toBe('failed')
+      expect(ownCopy.lastAttemptAt).toBeInstanceOf(Date)
+      expect(inFlight).toEqual(['pending'])
     })
 
     // The other server looks a recipient up by gradido id and nothing else.

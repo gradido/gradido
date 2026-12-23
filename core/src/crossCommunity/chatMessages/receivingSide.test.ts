@@ -180,6 +180,18 @@ describe('receiveChatMessage', () => {
     expect(mail).toHaveBeenCalledWith(expect.objectContaining({ senderAlias: 'anni' }))
   })
 
+  // The answer is built first: one that cannot be built must not follow a filed and mailed message.
+  it('answers 500 and files and mails nothing where the recipient has no valid alias', async () => {
+    withPicture()
+    findUser.mockImplementation(async (_c: Uuid, gradidoId: Uuid) =>
+      gradidoId.equals(SENDER.gradidoID) ? { ...SENDER } : { ...RECIPIENT, alias: 'ù' },
+    )
+    expect(statusOf(await receive())).toBe(500)
+    expect(storePicture).not.toHaveBeenCalled()
+    expect(store).not.toHaveBeenCalled()
+    expect(mail).not.toHaveBeenCalled()
+  })
+
   it('answers 404 for a recipient who is no member here', async () => {
     findUser.mockImplementation(async (_c: Uuid, gradidoId: Uuid) =>
       gradidoId.equals(SENDER.gradidoID) ? SENDER : null,

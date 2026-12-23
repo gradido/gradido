@@ -81,6 +81,17 @@ export async function receiveChatMessage({
   if (!recipientUser) {
     return status('Not Found', 'Recipient user not found')
   }
+  // Built before anything is filed or mailed: an answer that cannot be built must not follow them.
+  const aboutRecipient = v.safeParse(userPublicInfoWireSchema, {
+    alias: recipientUser.alias,
+    gradidoId: recipientUser.gradidoID,
+    communityUuid: recipientUser.communityUuid,
+    avatarUpdatedAt: await getUserAvatarDateCatched(recipientUser.id),
+  })
+  if (!aboutRecipient.success) {
+    logger.error(`recipient's public info not valid: users.id=${recipientUser.id}`)
+    return status('Internal Server Error', 'CHAT_MESSAGE_NOT_STORED')
+  }
 
   const { messageUuid } = body
   const letter = body.notify === 'letter'
@@ -148,15 +159,7 @@ export async function receiveChatMessage({
       mailState = null
     }
   }
-  return {
-    mailState,
-    recipient: v.parse(userPublicInfoWireSchema, {
-      alias: recipientUser.alias,
-      gradidoId: recipientUser.gradidoID,
-      communityUuid: recipientUser.communityUuid,
-      avatarUpdatedAt: await getUserAvatarDateCatched(recipientUser.id),
-    }),
-  }
+  return { mailState, recipient: aboutRecipient.output }
 }
 
 /**
