@@ -35,6 +35,7 @@ export const WALLET = {
   newChatMessagesSince: {
     latestId: 0,
     unreadConversations: 0,
+    unreadUncounted: 0,
     messages: [],
     hasMore: false,
     edited: [],

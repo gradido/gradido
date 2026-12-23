@@ -1760,6 +1760,45 @@ describe('ContactWindow', () => {
       expect(toastError).not.toHaveBeenCalled()
     })
 
+    // Else two saves for one row are on their way at once, and the older may arrive last.
+    it('sends the next change only after the one still on its way, back at the same person', async () => {
+      const answers = held(serverCounts)
+      mountWindow()
+      await openBell()
+      await counts().setValue(false)
+      await flushPromises()
+      await wrapper.setProps({ contact: STRANGER })
+      await wrapper.setProps({ contact: CONTACT })
+      await openBell()
+      expect(counts().element.checked).toBe(false)
+      await counts().setValue(true)
+      await flushPromises()
+      expect(serverCounts).toHaveBeenCalledTimes(1)
+
+      answers[0].resolve({ data: { setChatConversationCountsInMenu: true } })
+      await flushPromises()
+      expect(serverCounts.mock.calls.map(([sent]) => sent.countsInMenu)).toEqual([false, true])
+      expect(counts().element.checked).toBe(true)
+    })
+
+    it('keeps a newer press where an older one with the same value fails', async () => {
+      const answers = held(serverCounts)
+      mountWindow()
+      await openBell()
+      await counts().setValue(false)
+      await counts().setValue(true)
+      await counts().setValue(false)
+      await flushPromises()
+      answers[0].reject(new Error('Network error'))
+      await flushPromises()
+      expect(counts().element.checked).toBe(false)
+      for (const next of [1, 2]) {
+        answers[next].resolve({ data: { setChatConversationCountsInMenu: true } })
+        await flushPromises()
+      }
+      expect(counts().element.checked).toBe(false)
+    })
+
     // A window that only closed is no other person: a refusal is still said.
     it('still says what went wrong when the window only closed', async () => {
       const answers = held(serverCounts)
