@@ -18,6 +18,7 @@ import { type Contact, contactDisplay, contactMeta } from '@/components/Contacts
 import { FavoriteHeart } from '@/components/FavoriteHeart'
 import { Name } from '@/components/TransactionRows/Name'
 import { LIST_AVATAR_SIZE } from '@/constants'
+import IMdiBellOffOutline from '~icons/mdi/bell-off-outline'
 import classes from './ContactRow.module.scss'
 
 export const ContactRow = defineComponent({
@@ -112,6 +113,23 @@ export const ContactRow = defineComponent({
                 <ChatPreviewLine preview={props.contact.chatPreview} unread={previewUnread.value} />
               ) : null}
             </span>
+            {/* The crossed bell of somebody who does not count at "Chat" in the menu, as a group's
+                row has it -- a mark and not a control, the choice is in the window. Before the dot,
+                so that the dots of all rows stay in one line. */}
+            {props.contact.countsInMenu === false ? (
+              <span
+                class={['contact-row-muted', classes['contact-row-muted'], 'ms-2']}
+                role='img'
+                aria-label={t('chatBell.uncounted')}
+                title={t('chatBell.uncounted')}
+                data-test='contact-muted'
+              >
+                <IMdiBellOffOutline
+                  class={['contact-row-muted-icon', classes['contact-row-muted-icon']]}
+                  aria-hidden='true'
+                />
+              </span>
+            ) : null}
             {/* At the end of the row, as in mockup V03, and inside the button: its sentence
                 becomes part of the row's name. Beside the last line, the latest word (E-085). */}
             <ChatUnreadDot

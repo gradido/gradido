@@ -315,6 +315,7 @@ const mergeSamePerson = (rows: ContactRow[]): ContactRow[] => {
     }
     seen.bookings += row.bookings
     seen.unreadChatMessages += row.unreadChatMessages
+    seen.countsInMenu = seen.countsInMenu && row.countsInMenu
     // The latest message and the latest booking go with their own time: the message of the
     // later conversation, the booking of the later grouping (one person's bookings can be split
     // between the two groupings).
@@ -546,6 +547,10 @@ export interface ContactRow {
    * their own read pointer, written by the other side. 0 where there is no conversation.
    */
   unreadChatMessages: number
+  /**
+   * Whether that conversation counts in this member's number at "Chat"; true where there is none.
+   */
+  countsInMenu: boolean
   /** When the latest message of that conversation arrived here; null where there is none. */
   lastChatMessageAt: Date | null
   /**
@@ -699,7 +704,12 @@ export async function dbSelectContactsByUserId(
 
   // What a row out of the bookings or the trace knows about a conversation: nothing, which
   // is no unread message and no last one. The chat bundle says otherwise where there is one.
-  const noChat = { unreadChatMessages: 0, lastChatMessageAt: null, lastChatMessageId: null }
+  const noChat = {
+    unreadChatMessages: 0,
+    countsInMenu: true,
+    lastChatMessageAt: null,
+    lastChatMessageId: null,
+  }
   // And what a row out of the trace or the chat knows about bookings: none, so no latest one.
   const noBooking = { lastBookingId: null, lastBookingAt: null }
 
@@ -741,6 +751,7 @@ export async function dbSelectContactsByUserId(
       bookings: 0,
       origin: null,
       unreadChatMessages: row.unreadChatMessages,
+      countsInMenu: row.countsInMenu,
       lastChatMessageAt: row.lastAt,
       lastChatMessageId: row.lastMessageId,
       ...noBooking,

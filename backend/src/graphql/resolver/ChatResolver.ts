@@ -7,6 +7,7 @@ import { MarkChatTransfersSeenArgs } from '@arg/MarkChatTransfersSeenArgs'
 import { MarkTransferSeenArgs } from '@arg/MarkTransferSeenArgs'
 import { NewChatMessagesSinceArgs } from '@arg/NewChatMessagesSinceArgs'
 import { SendChatMessageArgs } from '@arg/SendChatMessageArgs'
+import { SetChatConversationCountsInMenuArgs } from '@arg/SetChatConversationCountsInMenuArgs'
 import { SetChatConversationMutedArgs } from '@arg/SetChatConversationMutedArgs'
 import { ChatMessageOrigin } from '@enum/ChatMessageOrigin'
 import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
@@ -33,7 +34,8 @@ import {
   dbSelectChatMessagesSince,
   dbSelectChatUnreadSummary,
   dbSelectDirectChatPartnersLastRead,
-  dbSelectDirectChatPartnersWithUnread,
+  dbSelectDirectChatPartnersUnreadOrUncounted,
+  dbUpdateChatConversationMemberCountsInMenu,
   dbUpdateChatConversationMemberLastRead,
   dbUpdateChatConversationMemberMuted,
   EventType,
@@ -190,6 +192,7 @@ export class ChatResolver {
       page.hasMore,
       Boolean(mine?.mutedAt),
       partnerReadUpTo(caller, partner, theirs?.lastReadMessageId),
+      mine?.countsInMenu,
     )
   }
 
@@ -274,7 +277,7 @@ export class ChatResolver {
         ? 0
         : personsWithOnlyTransfersUnread(
             transfers,
-            await dbSelectDirectChatPartnersWithUnread(caller),
+            await dbSelectDirectChatPartnersUnreadOrUncounted(caller),
           )
     const unreadTransfers = unreadTransfersSummary(transfers)
     const settled = new Date(summary.now.getTime() - CHAT_EDITS_SETTLE_MS)
@@ -314,6 +317,7 @@ export class ChatResolver {
       // goes on right after it.
       last ? last.id : summary.latestId,
       summary.unreadConversations + transfersOnly,
+      summary.unreadUncounted,
       await chatMessagesOf(news.messages, caller),
       news.hasMore,
       await chatMessagesOf(changes.messages, caller),
@@ -584,6 +588,28 @@ export class ChatResolver {
       muted ? new Date() : null,
     )
     return result.success
+  }
+
+  /**
+   * Whether what waits unread in the conversation with `ref` counts in the caller's number at
+   * "Chat" -- in the menu, on the app's icon, at their face in the admin --, their transfers
+   * included. The dot at the person stays either way. The caller's own choice, beside the mute
+   * mark, which is about the mails; the other member never learns of it. False where there is no
+   * conversation yet, and nothing is written.
+   */
+  @Authorized([RIGHTS.READ_OWN_CHAT])
+  @Mutation(() => Boolean)
+  async setChatConversationCountsInMenu(
+    @Args() { ref, countsInMenu }: SetChatConversationCountsInMenuArgs,
+    @Ctx() context: Context,
+  ): Promise<boolean> {
+    const caller = callerOf(context)
+    const conversation = await directChatConversationWith(caller, ref)
+    if (!conversation) {
+      return false
+    }
+    return (await dbUpdateChatConversationMemberCountsInMenu(conversation.id, caller, countsInMenu))
+      .success
   }
 
   /**

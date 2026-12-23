@@ -1352,6 +1352,8 @@ export const chatConversationMembersTable = mysqlTable(
     // Unread: the messages of this conversation with a higher id, written by somebody else.
     lastReadMessageId: int('last_read_message_id', { unsigned: true }).default(sql`NULL`),
     mutedAt: datetime('muted_at', { mode: 'date', fsp: 3 }).default(sql`NULL`),
+    // Whether what waits unread here counts in the member's number at "Chat".
+    countsInMenu: boolean('counts_in_menu').default(true).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.conversationId, table.communityUuid, table.gradidoId] }),

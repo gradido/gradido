@@ -8,12 +8,14 @@ describe('ChatMessagePage', () => {
       hasMore: false,
       mutedByMe: true,
       partnerReadUpTo: null,
+      countsInMenu: true,
     })
     expect(new ChatMessagePage([], true, false)).toEqual({
       messages: [],
       hasMore: true,
       mutedByMe: false,
       partnerReadUpTo: null,
+      countsInMenu: true,
     })
   })
 
@@ -28,6 +30,7 @@ describe('ChatMessagePage', () => {
   // E-024: the quiet is the one member's own. A page says nothing about the other's.
   it('has no field for whether the other member muted it', () => {
     expect(Object.keys(new ChatMessagePage([], false, false)).sort()).toEqual([
+      'countsInMenu',
       'hasMore',
       'messages',
       'mutedByMe',

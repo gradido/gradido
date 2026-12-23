@@ -45,3 +45,15 @@
   align-self: flex-end;
   margin-bottom: calc((1.2em - 9px) / 2);
 }
+
+/* The crossed bell, in the height of the last line and beside the dot. */
+.contact-row-muted {
+  display: inline-flex;
+  align-self: flex-end;
+  color: var(--bs-secondary-color, #6c757d);
+}
+
+.contact-row-muted-icon {
+  width: 1.2rem;
+  height: 1.2rem;
+}

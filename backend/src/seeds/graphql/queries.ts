@@ -1170,6 +1170,7 @@ const chatGroupFields = `
   role
   joinedAt
   mutedByMe
+  countsInMenu
   memberCount
   unreadMessages
   lastMessageAt

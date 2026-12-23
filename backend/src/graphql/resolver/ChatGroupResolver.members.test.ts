@@ -124,6 +124,7 @@ const row = (
   joinedAt,
   lastReadMessageId: null,
   mutedAt: null,
+  countsInMenu: true,
 })
 // a ref as the wallet sends it: text
 const ref = (gradidoID: Uuid) => ({
@@ -143,6 +144,7 @@ const contact = (gradidoId: Uuid): ContactRow => ({
   bookings: 1,
   origin: null,
   unreadChatMessages: 0,
+  countsInMenu: true,
   lastChatMessageAt: null,
   lastChatMessageId: null,
   lastBookingId: null,
@@ -209,6 +211,7 @@ beforeEach(() => {
       role: 'owner',
       joinedAt: at(1),
       mutedAt: null,
+      countsInMenu: true,
       memberCount: 4,
       unreadMessages: 0,
       lastMessageAt: null,

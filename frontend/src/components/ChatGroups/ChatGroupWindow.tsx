@@ -5,6 +5,7 @@ import { computed, defineComponent, type PropType, provide, ref, watch } from 'v
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { AppAvatar } from '@/components/AppAvatar'
+import { ChatBell } from '@/components/Chat/ChatBell'
 import { ChatForwardDialog } from '@/components/Chat/ChatForwardDialog'
 import { ChatNote } from '@/components/Chat/ChatNote'
 import { ChatSearchBar } from '@/components/Chat/ChatSearchBar'
@@ -18,14 +19,18 @@ import {
   chatGroupOwnPart,
 } from '@/components/ChatGroups/chatGroupDisplay'
 import type { Contact, ContactUser } from '@/components/Contacts/contactDisplay'
+import { useChatBell } from '@/composables/useChatBell'
 import { useChatWindowNote } from '@/composables/useChatWindowNote'
 import { useChatWindowSearch } from '@/composables/useChatWindowSearch'
 import { useChatWindowSize } from '@/composables/useChatWindowSize'
 import { fetchMemberAvatars, memberAvatarProps } from '@/composables/useMemberAvatars'
 import { useSendReturn } from '@/composables/useSendReturn'
-import { useAppToast } from '@/composables/useToast'
 import { SMALL_FACE_SIZE } from '@/constants'
-import { chatGroupMembersQuery, setChatGroupMuted } from '@/graphql/chatGroups.graphql'
+import {
+  chatGroupMembersQuery,
+  setChatGroupCountsInMenu,
+  setChatGroupMuted,
+} from '@/graphql/chatGroups.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 import { managesChatGroup } from '@/utils/chatGroupRoles'
 import { chatMemberKey } from '@/utils/chatMemberKey'
@@ -34,8 +39,6 @@ import { noteChatVideoJoined } from '@/utils/chatVideoJoined'
 import { memberAlias } from '@/utils/gradidoAddress'
 import { SEND_TYPES } from '@/utils/sendTypes'
 import IBiX from '~icons/bi/x'
-import IMdiBellOffOutline from '~icons/mdi/bell-off-outline'
-import IMdiBellOutline from '~icons/mdi/bell-outline'
 import IMdiMagnify from '~icons/mdi/magnify'
 import IMdiNoteText from '~icons/mdi/note-text'
 import IMdiNoteTextOutline from '~icons/mdi/note-text-outline'
@@ -58,6 +61,7 @@ type WindowGroup = {
   role?: string | null
   memberCount?: number
   mutedByMe?: boolean | null
+  countsInMenu?: boolean
   createdAt?: string
   createdBy?: GroupUser | null
   [field: string]: unknown
@@ -90,8 +94,8 @@ export const ChatGroupWindow = defineComponent({
     contacts: { type: Array as PropType<Contact[]>, default: () => [] },
   },
   /**
-   * `changed`: something about the group is different now -- muted or lifted, a member in or out, a
-   * part or the name changed, the member left -- and the page asks for its list again.
+   * `changed`: something about the group is different now -- a choice behind the bell, a member in
+   * or out, a part or the name changed, the member left -- and the page asks for its list again.
    *
    * `openMember`: a member whose name was tapped, in the list or over their message (E-053). The
    * page knows who is a contact, and opens their window over this one -- for somebody who is none
@@ -121,8 +125,8 @@ export const ChatGroupWindow = defineComponent({
 
     const { t, d } = useI18n()
     const store = useWalletStore()
-    const { toastSuccess, toastError } = useAppToast()
     const { mutate: saveMuted } = useMutation(setChatGroupMuted)
+    const { mutate: saveCountsInMenu } = useMutation(setChatGroupCountsInMenu)
     const { client: apolloClient } = useApolloClient()
 
     /**
@@ -277,67 +281,22 @@ export const ChatGroupWindow = defineComponent({
       return [since, by].filter(Boolean).join(CHAT_GROUP_META_SEPARATOR)
     })
 
-    /** The bell's state: the member's own mark on the group, as they switched it last. */
-    const muted = ref(false)
-    let mutingInFlight = false
+    /** The two choices behind the bell, as the page's list delivers them (useChatBell). */
+    const { countsInMenu, byEmail, chooseCountsInMenu, chooseByEmail } = useChatBell({
+      conversation: () => props.group?.groupUuid,
+      target: () => props.group?.groupUuid,
+      delivered: () => ({
+        countsInMenu: props.group?.countsInMenu ?? true,
+        byEmail: !props.group?.mutedByMe,
+      }),
+      saveCountsInMenu: async (groupUuid, wanted) =>
+        (await saveCountsInMenu({ groupUuid, countsInMenu: wanted }))?.data
+          ?.setChatGroupCountsInMenu,
+      saveByEmail: async (groupUuid, wanted) =>
+        (await saveMuted({ groupUuid, muted: !wanted }))?.data?.setChatGroupMuted,
+      saved: () => emit('changed'),
+    })
 
-    /**
-     * The mark as the list delivers it -- when the window opens, when it comes to another group,
-     * and when the list is asked again. Not while a switch of the member's own is on its way: the
-     * list asked in between would put back what the member has just changed.
-     */
-    watch(
-      () => [props.group?.groupUuid, props.group?.mutedByMe] as const,
-      ([, mutedByMe]) => {
-        if (!mutingInFlight) {
-          muted.value = Boolean(mutedByMe)
-        }
-      },
-      { immediate: true },
-    )
-
-    const bellName = computed(() =>
-      muted.value
-        ? t('chatGroup.muteOff', { name: props.group?.title ?? '' })
-        : t('chatGroup.muteOn', { name: props.group?.title ?? '' }),
-    )
-
-    /**
-     * Switched here first and confirmed by the server after, put back where it fails -- as the
-     * contact window's bell does. `false` from the server is no change: put back, and nothing said.
-     */
-    const toggleMute = async () => {
-      if (mutingInFlight || !props.group) {
-        return
-      }
-      mutingInFlight = true
-      const { groupUuid, title: name } = props.group
-      const wanted = !muted.value
-      muted.value = wanted
-      try {
-        const answer = await saveMuted({ groupUuid, muted: wanted })
-        if (props.group?.groupUuid !== groupUuid) {
-          return
-        }
-        if (answer?.data?.setChatGroupMuted) {
-          // Two written-out keys, for the i18n lint.
-          toastSuccess(
-            wanted ? t('chatGroup.mutedHint', { name }) : t('chatGroup.unmutedHint', { name }),
-          )
-          emit('changed')
-        } else {
-          muted.value = !wanted
-        }
-      } catch (error) {
-        if (props.group?.groupUuid !== groupUuid) {
-          return
-        }
-        muted.value = !wanted
-        toastError((error as Error).message)
-      } finally {
-        mutingInFlight = false
-      }
-    }
     /** The thread of the group: a video invitation goes out through it (`deliver`), as a message. */
     const thread = ref<ChatThreadHandle | null>(null)
 
@@ -615,34 +574,19 @@ export const ChatGroupWindow = defineComponent({
                     aria-hidden='true'
                   />
                 </button>
-                {/* The bell: mutes the group for oneself -- no announcement reaches one by mail;
-                    the thread shows every message as before (E-024). No question before
-                    switching, either way: nothing is lost, and it switches back as easily. */}
-                <button
-                  type='button'
-                  class={[
-                    cls('chat-group-window-mark'),
-                    cls('chat-group-window-bell'),
-                    muted.value ? cls('is-muted') : '',
-                  ]}
-                  aria-pressed={muted.value ? 'true' : 'false'}
-                  aria-label={bellName.value}
-                  title={bellName.value}
-                  data-test='chat-group-window-bell'
-                  onClick={toggleMute}
-                >
-                  {muted.value ? (
-                    <IMdiBellOffOutline
-                      class={cls('chat-group-window-bell-icon')}
-                      aria-hidden='true'
-                    />
-                  ) : (
-                    <IMdiBellOutline
-                      class={cls('chat-group-window-bell-icon')}
-                      aria-hidden='true'
-                    />
-                  )}
-                </button>
+                <ChatBell
+                  key={props.group.groupUuid}
+                  heading={t('chatBell.heading', { name: props.group.title })}
+                  emailLabel={t('chatGroup.announcementsByEmail')}
+                  countsInMenu={countsInMenu.value}
+                  byEmail={byEmail.value}
+                  buttonClass={[cls('chat-group-window-mark'), cls('chat-group-window-bell')]}
+                  crossedClass={cls('is-muted')}
+                  iconClass={cls('chat-group-window-bell-icon')}
+                  buttonTest='chat-group-window-bell'
+                  onUpdate:countsInMenu={chooseCountsInMenu}
+                  onUpdate:byEmail={chooseByEmail}
+                />
               </div>
             </div>
 

@@ -40,6 +40,7 @@ export class ChatGroup {
     this.role = group.role
     this.joinedAt = group.joinedAt
     this.mutedByMe = group.mutedAt !== null
+    this.countsInMenu = group.countsInMenu
     this.memberCount = group.memberCount
     this.unreadMessages = group.unreadMessages
     this.lastMessageAt = group.lastMessageAt
@@ -82,6 +83,10 @@ export class ChatGroup {
   /** Whether the READER muted the group (E-024): their own mark, and only theirs. */
   @Field(() => Boolean)
   mutedByMe: boolean
+
+  /** Whether it counts in the READER's number at "Chat": their own choice, and only theirs. */
+  @Field(() => Boolean)
+  countsInMenu: boolean
 
   @Field(() => Int)
   memberCount: number

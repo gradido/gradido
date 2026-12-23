@@ -17,7 +17,8 @@ import {
   dbSelectChatConversationMember,
   dbSelectChatConversationMembers,
   dbSelectChatUnreadSummary,
-  dbSelectDirectChatPartnersWithUnread,
+  dbSelectDirectChatPartnersUnreadOrUncounted,
+  dbUpdateChatConversationMemberCountsInMenu,
   dbUpdateChatConversationMemberLastRead,
   dbUpdateChatConversationMemberMuted,
   dbUpdateChatConversationMemberRole,
@@ -410,6 +411,7 @@ describe('dbSelectChatUnreadSummary', () => {
     expect(await dbSelectChatUnreadSummary(pair())).toEqual({
       latestId: 0,
       unreadConversations: 0,
+      unreadUncounted: 0,
       now: expect.any(Date),
     })
   })
@@ -446,6 +448,31 @@ describe('dbSelectChatUnreadSummary', () => {
     expect((await dbSelectChatUnreadSummary(LENA)).unreadConversations).toBe(2)
   })
 
+  it('counts the group she took out of the number apart, for her alone', async () => {
+    expect(await dbUpdateChatConversationMemberCountsInMenu(GROUP, LENA, false)).toEqual({
+      success: true,
+    })
+    expect(await dbSelectChatUnreadSummary(LENA)).toMatchObject({
+      latestId: filed[4].id,
+      unreadConversations: 1,
+      unreadUncounted: 1,
+    })
+    expect(await dbSelectChatUnreadSummary(MAX)).toMatchObject({
+      unreadConversations: 2,
+      unreadUncounted: 0,
+    })
+    await dbUpdateChatConversationMemberCountsInMenu(GROUP, LENA, true)
+    expect(await dbSelectChatUnreadSummary(LENA)).toMatchObject({
+      unreadConversations: 2,
+      unreadUncounted: 0,
+    })
+  })
+
+  it('reports a member who is not in the conversation as not found', async () => {
+    const result = await dbUpdateChatConversationMemberCountsInMenu(GROUP, NIKO, false)
+    expect(result.success).toBe(false)
+  })
+
   it('counts only what lies above her own pointer, and nothing once she has read it all', async () => {
     // Max's first read, his second not yet: still something unread with him.
     await dbUpdateChatConversationMemberLastRead(WITH_MAX, LENA, filed[0].id)
@@ -471,7 +498,11 @@ describe('dbSelectChatUnreadSummary', () => {
     // Without the clock: the two are read one after the other.
     const { now: _then, ...asMax } = await dbSelectChatUnreadSummary(MAX)
     expect(await dbSelectChatUnreadSummary(shouting)).toMatchObject(asMax)
-    expect(asMax).toEqual({ latestId: filed[5].id, unreadConversations: 2 })
+    expect(asMax).toEqual({
+      latestId: filed[5].id,
+      unreadConversations: 2,
+      unreadUncounted: 0,
+    })
   })
 })
 
@@ -480,7 +511,7 @@ describe('dbSelectChatUnreadSummary', () => {
  * member of each direct conversation with something unread -- never a group, never her own
  * message, never what lies below her pointer.
  */
-describe('dbSelectDirectChatPartnersWithUnread', () => {
+describe('dbSelectDirectChatPartnersUnreadOrUncounted', () => {
   const pair = (): ChatMemberRef => ({ communityUuid: HOME, gradidoId: Uuid.v4() })
   const RITA = pair()
   const SAM = pair()
@@ -546,18 +577,28 @@ describe('dbSelectDirectChatPartnersWithUnread', () => {
   })
 
   it('names the other member of each direct conversation in which something waits for her', async () => {
-    expect(await dbSelectDirectChatPartnersWithUnread(RITA)).toEqual([SAM])
+    expect(await dbSelectDirectChatPartnersUnreadOrUncounted(RITA)).toEqual([SAM])
   })
 
   // To Sam, Rita's answer to Tom means nothing; Tom waits on nobody: his own message only.
   it('is hers alone', async () => {
-    expect(await dbSelectDirectChatPartnersWithUnread(TOM)).toEqual([RITA])
-    expect(await dbSelectDirectChatPartnersWithUnread(SAM)).toEqual([])
+    expect(await dbSelectDirectChatPartnersUnreadOrUncounted(TOM)).toEqual([RITA])
+    expect(await dbSelectDirectChatPartnersUnreadOrUncounted(SAM)).toEqual([])
+  })
+
+  // A transfer of Ute's must not bring her back into the number.
+  it('names the one she took out of the number too, read or not', async () => {
+    await dbUpdateChatConversationMemberCountsInMenu(withUte, RITA, false)
+    const named = await dbSelectDirectChatPartnersUnreadOrUncounted(RITA)
+    expect(named).toHaveLength(2)
+    expect(named).toEqual(expect.arrayContaining([SAM, UTE]))
+    expect(await dbSelectDirectChatPartnersUnreadOrUncounted(UTE)).toEqual([])
+    await dbUpdateChatConversationMemberCountsInMenu(withUte, RITA, true)
   })
 
   it('names nobody once she read it all', async () => {
     await dbUpdateChatConversationMemberLastRead(withSam, RITA, samsSecond)
-    expect(await dbSelectDirectChatPartnersWithUnread(RITA)).toEqual([])
+    expect(await dbSelectDirectChatPartnersUnreadOrUncounted(RITA)).toEqual([])
   })
 
   it('answers for the member named in capitals, as the column compares', async () => {
@@ -566,7 +607,7 @@ describe('dbSelectDirectChatPartnersWithUnread', () => {
       communityUuid: Uuid.parse(RITA.communityUuid.toString().toUpperCase()),
       gradidoId: Uuid.parse(RITA.gradidoId.toString().toUpperCase()),
     }
-    expect(await dbSelectDirectChatPartnersWithUnread(shouting)).toEqual([SAM])
+    expect(await dbSelectDirectChatPartnersUnreadOrUncounted(shouting)).toEqual([SAM])
   })
 })
 

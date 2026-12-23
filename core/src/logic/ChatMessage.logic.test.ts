@@ -319,6 +319,7 @@ describe('readChatMemberMutedAt', () => {
       joinedAt: new Date(),
       lastReadMessageId: null,
       mutedAt,
+      countsInMenu: true,
     }) as database.ChatConversationMemberSelect
 
   it("reads the member's own mark, in the conversation named", async () => {

@@ -48,6 +48,7 @@ import {
   markChatConversationRead,
   sendChatMessage,
   sendEmail,
+  setChatConversationCountsInMenu,
   setChatConversationMuted,
 } from '@/seeds/graphql/mutations'
 import {
@@ -821,6 +822,47 @@ describe('setChatConversationMuted', () => {
     expect(await mute(ref(raeuber), false)).toBe(true)
     expect(await mute(ref(raeuber), false)).toBe(true)
     expect((await pageWith(ref(raeuber))).mutedByMe).toBe(false)
+  })
+})
+
+describe('setChatConversationCountsInMenu', () => {
+  beforeAll(() => loginAs('peter@lustig.de'))
+  afterAll(() => resetToken())
+
+  const countInMenu = async (to: ChatRef, countsInMenu: boolean) => {
+    const res: any = await mutate({
+      mutation: setChatConversationCountsInMenu,
+      variables: { ref: to, countsInMenu },
+    })
+    expect(res.errors).toBeUndefined()
+    return res.data.setChatConversationCountsInMenu
+  }
+  const nextPage = gql`
+    query ($ref: MemberAvatarRefInput!) {
+      chatMessagesWithMember(ref: $ref) {
+        countsInMenu
+        mutedByMe
+      }
+    }
+  `
+  const choices = async () => {
+    const res: any = await query({ query: nextPage, variables: { ref: ref(raeuber) } })
+    expect(res.errors).toBeUndefined()
+    return res.data.chatMessagesWithMember
+  }
+
+  it('answers false where there is no conversation yet', async () => {
+    expect(
+      await countInMenu({ communityUuid: peter.communityUuid, gradidoID: Uuid.v4() }, false),
+    ).toBe(false)
+  })
+
+  it('is told on the page, beside the mute mark, which stays as it is', async () => {
+    expect(await choices()).toEqual({ countsInMenu: true, mutedByMe: false })
+    expect(await countInMenu(ref(raeuber), false)).toBe(true)
+    expect(await choices()).toEqual({ countsInMenu: false, mutedByMe: false })
+    expect(await countInMenu(ref(raeuber), true)).toBe(true)
+    expect(await choices()).toEqual({ countsInMenu: true, mutedByMe: false })
   })
 })
 

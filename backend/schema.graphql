@@ -156,6 +156,7 @@ type ChatGroup {
   role: ChatGroupRole!
   joinedAt: DateTime!
   mutedByMe: Boolean!
+  countsInMenu: Boolean!
   memberCount: Int!
   unreadMessages: Int!
   lastMessageAt: DateTime
@@ -280,6 +281,7 @@ type ChatMessagePage {
   hasMore: Boolean!
   mutedByMe: Boolean!
   partnerReadUpTo: Int
+  countsInMenu: Boolean!
 }
 
 type ChatMessage {
@@ -362,6 +364,7 @@ input MemberAvatarRefInput {
 type ChatUpdate {
   latestId: Int!
   unreadConversations: Int!
+  unreadUncounted: Int!
   messages: [ChatMessage!]!
   hasMore: Boolean!
   edited: [ChatMessage!]!
@@ -479,6 +482,7 @@ type Contact {
   unreadChatMessages: Int!
   lastChatMessageAt: DateTime
   chatPreview: ChatPreview
+  countsInMenu: Boolean!
 }
 
 """What made two members contacts, where it was not a booking"""
@@ -1150,12 +1154,14 @@ type Mutation {
   renameChatGroup(groupUuid: String!, title: String!): ChatGroup!
   markChatGroupRead(groupUuid: String!, upToMessageId: Int!): Boolean!
   setChatGroupMuted(groupUuid: String!, muted: Boolean!): Boolean!
+  setChatGroupCountsInMenu(groupUuid: String!, countsInMenu: Boolean!): Boolean!
   setChatMessageReaction(messageUuid: String!, emoji: String): ChatMessage!
   markChatConversationRead(ref: MemberAvatarRefInput!, upToMessageId: Int!): Boolean!
   markChatTransfersSeen(ref: MemberAvatarRefInput!, upToTransactionId: Int!): Int!
   markTransferSeen(transactionId: Int!): Boolean!
   sendChatMessage(ref: MemberAvatarRefInput!, body: String!, notify: ChatMessageNotify!, image: ChatImageInput, replyTo: String, origin: ChatMessageOrigin): ChatMessage!
   setChatConversationMuted(ref: MemberAvatarRefInput!, muted: Boolean!): Boolean!
+  setChatConversationCountsInMenu(ref: MemberAvatarRefInput!, countsInMenu: Boolean!): Boolean!
   createChatVideoServer(input: ChatVideoServerInput!): ChatVideoServerRow!
   updateChatVideoServer(input: ChatVideoServerInput!, id: Int!): ChatVideoServerRow!
   deleteChatVideoServer(id: Int!): Boolean!

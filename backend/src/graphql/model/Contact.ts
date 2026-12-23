@@ -24,7 +24,8 @@ export class Contact {
     origin: ContactOrigin | null,
     unreadChatMessages: number,
     lastChatMessageAt: Date | null,
-    chatPreview: ChatPreview | null = null,
+    chatPreview: ChatPreview | null,
+    countsInMenu: boolean,
   ) {
     this.user = user
     this.firstAt = firstAt
@@ -36,6 +37,7 @@ export class Contact {
     this.unreadChatMessages = unreadChatMessages
     this.lastChatMessageAt = lastChatMessageAt
     this.chatPreview = chatPreview
+    this.countsInMenu = countsInMenu
   }
 
   @Field(() => User)
@@ -139,4 +141,11 @@ export class Contact {
    */
   @Field(() => ChatPreview, { nullable: true })
   chatPreview: ChatPreview | null
+
+  /**
+   * Whether the conversation with them counts in the ASKING member's number at "Chat": their own
+   * choice, and only theirs. True where there is no conversation.
+   */
+  @Field(() => Boolean)
+  countsInMenu: boolean
 }

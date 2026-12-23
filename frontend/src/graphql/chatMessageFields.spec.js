@@ -126,6 +126,7 @@ describe('the fields of a chat message', () => {
     expect(answer.selectionSet.selections.map((selection) => selection.name.value)).toEqual([
       'latestId',
       'unreadConversations',
+      'unreadUncounted',
       'hasMore',
       'messages',
       'edited',

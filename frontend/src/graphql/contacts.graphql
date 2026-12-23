@@ -41,6 +41,9 @@ fragment contactFields on Contact {
   # anything (E-016). The list is asked again when the chat's beat sees the number of unread
   # conversations or of unseen transfers move (useChatUpdates).
   unreadChatMessages
+  # Whether what waits from them counts in the member's own number at "Chat"; false draws the
+  # crossed bell at the row.
+  countsInMenu
   # The line under the name on "Kontakte & Chat" (E-083): the beginning of the latest message
   # between the two, or of the latest booking where that came later -- read by ChatPreviewLine.
   # `amount` only on a booking, without its sign (`mine` says who gave). No writer: between two the
