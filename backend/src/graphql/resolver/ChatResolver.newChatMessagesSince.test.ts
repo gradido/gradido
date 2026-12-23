@@ -11,7 +11,7 @@ import {
   dbSelectChatMessagesSince,
   dbSelectChatUnreadSummary,
   dbSelectDirectChatPartnersLastRead,
-  dbSelectDirectChatPartnersWithUnread,
+  dbSelectDirectChatPartnersUnreadOrUncounted,
   dbSelectUnreadReceivedTransfers,
 } from 'database'
 import { Uuid } from 'shared'
@@ -42,7 +42,7 @@ jest.mock('database', () => {
     dbSelectChatGroupUuids: jest.fn(async () => new Map()),
     // The transfers the caller has not seen (Chat E-086): none unless a test says so.
     dbSelectUnreadReceivedTransfers: jest.fn(async () => []),
-    dbSelectDirectChatPartnersWithUnread: jest.fn(async () => []),
+    dbSelectDirectChatPartnersUnreadOrUncounted: jest.fn(async () => []),
     // How far the members named in `readBy` have read (Chat E-093): nobody unless a test says so.
     dbSelectDirectChatPartnersLastRead: jest.fn(async () => []),
   }
@@ -79,8 +79,8 @@ const reactionRows = dbSelectChatMessageReactions as jest.MockedFunction<
 const unreadTransfers = dbSelectUnreadReceivedTransfers as jest.MockedFunction<
   typeof dbSelectUnreadReceivedTransfers
 >
-const partnersWithUnread = dbSelectDirectChatPartnersWithUnread as jest.MockedFunction<
-  typeof dbSelectDirectChatPartnersWithUnread
+const partnersWithUnread = dbSelectDirectChatPartnersUnreadOrUncounted as jest.MockedFunction<
+  typeof dbSelectDirectChatPartnersUnreadOrUncounted
 >
 const partnersLastRead = dbSelectDirectChatPartnersLastRead as jest.MockedFunction<
   typeof dbSelectDirectChatPartnersLastRead
@@ -156,6 +156,7 @@ const ask = (
 const standing = (latestId: number, unreadConversations: number) => ({
   latestId,
   unreadConversations,
+  unreadUncounted: 3,
   now: NOW,
 })
 
@@ -219,6 +220,7 @@ describe('newChatMessagesSince, what the resolver decides itself', () => {
     expect(await ask(60)).toEqual({
       latestId: 60,
       unreadConversations: 0,
+      unreadUncounted: 3,
       messages: [],
       hasMore: false,
       edited: [],
@@ -237,6 +239,7 @@ describe('newChatMessagesSince, what the resolver decides itself', () => {
     expect(await ask(null)).toEqual({
       latestId: 33,
       unreadConversations: 2,
+      unreadUncounted: 3,
       messages: [],
       hasMore: false,
       edited: [],

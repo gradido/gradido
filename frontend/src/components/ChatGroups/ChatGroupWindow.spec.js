@@ -5,7 +5,11 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { ChatGroupWindow } from './ChatGroupWindow'
-import { chatGroupMembersQuery, setChatGroupMuted } from '@/graphql/chatGroups.graphql'
+import {
+  chatGroupMembersQuery,
+  setChatGroupCountsInMenu,
+  setChatGroupMuted,
+} from '@/graphql/chatGroups.graphql'
 import { userNoteQuery } from '@/graphql/userNotes.graphql'
 import { SMALL_FACE_SIZE } from '@/constants'
 import { CHAT_VIDEO_JOIN, CHAT_VIDEO_JOINED } from '@/utils/chatVideoApp'
@@ -89,6 +93,12 @@ vi.mock('@vue/apollo-composable', () => ({
   }),
 }))
 
+const pollChatNow = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useChatUpdates', async (importOriginal) => ({
+  ...(await importOriginal()),
+  pollChatNow,
+}))
+
 const facesAsked = vi.hoisted(() => vi.fn())
 vi.mock('@/composables/useMemberAvatars', async (importOriginal) => ({
   ...(await importOriginal()),
@@ -105,6 +115,7 @@ const GROUP = {
   role: 'OWNER',
   joinedAt: '2026-09-27T10:00:00.000Z',
   mutedByMe: false,
+  countsInMenu: true,
   memberCount: 5,
   unreadMessages: 0,
   lastMessageAt: null,
@@ -889,107 +900,154 @@ describe('ChatGroupWindow', () => {
     expect(wrapper.emitted('update:modelValue')).toEqual([[false]])
   })
 
+  /** The choice behind the bell (Bernd, 23.12.2026): two boxes, each held at once. */
   describe('the bell', () => {
-    it('shows the mark the list delivered', () => {
-      mountWindow({ mutedByMe: true })
-      expect(bell().attributes('aria-pressed')).toBe('true')
-      expect(bell().attributes('aria-label')).toBe(
-        'chatGroup.muteOff {"name":"Gradido-Café Berlin"}',
-      )
-      expect(bell().find('[data-test="bell-off"]').exists()).toBe(true)
-    })
-
-    it('mutes the group for the member, says so, and tells the page', async () => {
-      saved.mockResolvedValue({ data: { setChatGroupMuted: true } })
-      mountWindow()
-      // Which group a tap mutes, in the group's own words (Bernd, 09.10.2026).
-      expect(bell().attributes('aria-label')).toBe(
-        'chatGroup.muteOn {"name":"Gradido-Café Berlin"}',
-      )
-
+    const counts = () => find('chat-bell-counts')
+    const byEmail = () => find('chat-bell-email')
+    const openBell = async (group) => {
+      mountWindow(group)
       await bell().trigger('click')
       await flushPromises()
+    }
+    const heldAnswers = () => {
+      const answers = []
+      saved.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
+      return answers
+    }
 
-      expect(saved).toHaveBeenCalledWith(setChatGroupMuted, {
-        groupUuid: 'cafe-uuid',
-        muted: true,
-      })
-      expect(bell().attributes('aria-pressed')).toBe('true')
-      expect(toastSuccess).toHaveBeenCalledWith(
-        'chatGroup.mutedHint {"name":"Gradido-Café Berlin"}',
+    it('opens the choice with the group as the list delivered it, and closes it', async () => {
+      await openBell({ countsInMenu: false, mutedByMe: false })
+      expect(find('chat-bell-choice').text()).toContain(
+        'chatBell.heading {"name":"Gradido-Café Berlin"}',
       )
+      expect(counts().element.checked).toBe(false)
+      expect(byEmail().element.checked).toBe(true)
+      expect(bell().attributes('aria-expanded')).toBe('true')
+      expect(saved).not.toHaveBeenCalled()
+
+      await bell().trigger('click')
+      expect(find('chat-bell-choice').exists()).toBe(false)
+      expect(bell().attributes('aria-expanded')).toBe('false')
+    })
+
+    it('is crossed while the group does not count, and not for the mails', async () => {
+      await openBell({ mutedByMe: true })
+      expect(byEmail().element.checked).toBe(false)
+      expect(bell().find('[data-test="bell-on"]').exists()).toBe(true)
+      await wrapper.setProps({ group: { ...GROUP, countsInMenu: false } })
+      expect(bell().find('[data-test="bell-off"]').exists()).toBe(true)
+      expect(bell().attributes('aria-label')).toContain('chatBell.uncounted')
+    })
+
+    it('takes the group out of the menu, asks for the new number, and tells the page', async () => {
+      saved.mockResolvedValue({ data: { setChatGroupCountsInMenu: true } })
+      await openBell()
+      await counts().setValue(false)
+      await flushPromises()
+      expect(saved.mock.calls).toEqual([
+        [setChatGroupCountsInMenu, { groupUuid: 'cafe-uuid', countsInMenu: false }],
+      ])
+      expect(bell().find('[data-test="bell-off"]').exists()).toBe(true)
+      expect(byEmail().element.checked).toBe(true)
+      expect(pollChatNow).toHaveBeenCalledTimes(1)
       expect(wrapper.emitted('changed')).toHaveLength(1)
     })
 
-    it('lifts it the same way', async () => {
+    it('mutes the announcements with the box off, and lifts it with the box on', async () => {
       saved.mockResolvedValue({ data: { setChatGroupMuted: true } })
-      mountWindow({ mutedByMe: true })
-      await bell().trigger('click')
+      await openBell()
+      await byEmail().setValue(false)
+      await byEmail().setValue(true)
       await flushPromises()
-      expect(saved).toHaveBeenCalledWith(setChatGroupMuted, {
-        groupUuid: 'cafe-uuid',
-        muted: false,
-      })
-      expect(toastSuccess).toHaveBeenCalledWith(
-        'chatGroup.unmutedHint {"name":"Gradido-Café Berlin"}',
-      )
+      expect(saved.mock.calls).toEqual([
+        [setChatGroupMuted, { groupUuid: 'cafe-uuid', muted: true }],
+        [setChatGroupMuted, { groupUuid: 'cafe-uuid', muted: false }],
+      ])
+      expect(counts().element.checked).toBe(true)
     })
 
     it('goes back and says why where the server refuses', async () => {
-      saved.mockRejectedValue(new Error('CHAT_GROUP_NOT_FOUND'))
-      mountWindow()
-      await bell().trigger('click')
+      saved.mockRejectedValue(new Error('no connection'))
+      await openBell()
+      await counts().setValue(false)
       await flushPromises()
-      expect(bell().attributes('aria-pressed')).toBe('false')
-      expect(toastError).toHaveBeenCalledWith('CHAT_GROUP_NOT_FOUND')
-      expect(wrapper.emitted('changed')).toBeUndefined()
+      expect(counts().element.checked).toBe(true)
+      expect(toastError).toHaveBeenCalledWith('no connection')
     })
 
-    // `false` is no change: back, and nothing said.
-    it('goes back quietly where the server changed nothing', async () => {
+    it('goes back where the server changed nothing', async () => {
       saved.mockResolvedValue({ data: { setChatGroupMuted: false } })
-      mountWindow()
-      await bell().trigger('click')
+      await openBell()
+      await byEmail().setValue(false)
       await flushPromises()
-      expect(bell().attributes('aria-pressed')).toBe('false')
-      expect(toastSuccess).not.toHaveBeenCalled()
+      expect(byEmail().element.checked).toBe(true)
       expect(toastError).not.toHaveBeenCalled()
     })
 
-    it('turns a second press away while the first is on its way', async () => {
-      let answer
-      saved.mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            answer = resolve
-          }),
-      )
-      mountWindow()
-      await bell().trigger('click')
-      await bell().trigger('click')
-      expect(saved).toHaveBeenCalledTimes(1)
-      answer({ data: { setChatGroupMuted: true } })
+    it('sends one after the other, in the order they were pressed', async () => {
+      const answers = heldAnswers()
+      await openBell()
+      await counts().setValue(false)
+      await byEmail().setValue(false)
       await flushPromises()
+      expect(saved).toHaveBeenCalledTimes(1)
+      answers[0]({ data: { setChatGroupCountsInMenu: true } })
+      await flushPromises()
+      expect(saved).toHaveBeenCalledTimes(2)
+      expect(wrapper.emitted('changed')).toBeUndefined()
+      answers[1]({ data: { setChatGroupMuted: true } })
+      await flushPromises()
+      expect(wrapper.emitted('changed')).toHaveLength(1)
     })
 
-    // The list asked again while the member's own switch is on its way must not put it back.
-    it('keeps its own switch while a newer list comes in', async () => {
-      let answer
-      saved.mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            answer = resolve
-          }),
-      )
-      mountWindow()
-      await bell().trigger('click')
-      await wrapper.setProps({ group: { ...GROUP, mutedByMe: false, memberCount: 6 } })
-      expect(bell().attributes('aria-pressed')).toBe('true')
-      answer({ data: { setChatGroupMuted: true } })
+    // The list asked again while a change of the member's own is on its way must not put it back.
+    it('keeps its own choice while a newer list comes in', async () => {
+      const answers = heldAnswers()
+      await openBell({ countsInMenu: false })
+      await counts().setValue(true)
+      await flushPromises()
+      await wrapper.setProps({ group: { ...GROUP, countsInMenu: false, mutedByMe: true } })
+      expect(counts().element.checked).toBe(true)
+      answers[0]({ data: { setChatGroupCountsInMenu: true } })
       await flushPromises()
       // And a list that comes after it counts again.
-      await wrapper.setProps({ group: { ...GROUP, mutedByMe: false } })
-      expect(bell().attributes('aria-pressed')).toBe('false')
+      await wrapper.setProps({ group: { ...GROUP, countsInMenu: true, mutedByMe: true } })
+      await wrapper.setProps({ group: { ...GROUP, countsInMenu: false, mutedByMe: true } })
+      expect(counts().element.checked).toBe(false)
+    })
+
+    it("shows another group's own choices, also where the last one's answer is still out", async () => {
+      const answers = heldAnswers()
+      await openBell()
+      await counts().setValue(false)
+      await flushPromises()
+      await wrapper.setProps({ group: { ...GROUP, groupUuid: 'other-uuid', countsInMenu: true } })
+      answers[0]({ data: { setChatGroupCountsInMenu: true } })
+      await flushPromises()
+      expect(bell().find('[data-test="bell-on"]').exists()).toBe(true)
+      expect(wrapper.emitted('changed')).toHaveLength(1)
+    })
+
+    // ⛔ The window closes on an Esc from anywhere inside it: this one must not get there.
+    it('closes on Esc before the window hears it, and on a press elsewhere', async () => {
+      await openBell()
+      const heard = vi.fn()
+      document.body.addEventListener('keydown', heard)
+      const esc = () =>
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+      esc()
+      await flushPromises()
+      expect(find('chat-bell-choice').exists()).toBe(false)
+      expect(heard).not.toHaveBeenCalled()
+      esc()
+      expect(heard).toHaveBeenCalledTimes(1)
+      document.body.removeEventListener('keydown', heard)
+
+      await bell().trigger('click')
+      expect(find('chat-bell-choice').exists()).toBe(true)
+      document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+      await flushPromises()
+      expect(find('chat-bell-choice').exists()).toBe(false)
     })
   })
 

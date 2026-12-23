@@ -265,6 +265,7 @@
    marks at the right end of its row. Centred on the button's middle; `wrap` is the last
    resort, for a row too narrow even when set closer (see `.contact-window-marks`). */
 .contact-window-send {
+  position: relative; /* The bell's choice hangs from the row (ChatBell). */
   display: flex;
   flex-wrap: wrap;
   align-items: center;

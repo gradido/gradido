@@ -95,7 +95,8 @@ export async function dbEnsureDirectChatConversation(
  *
  * `firstAt` and `lastAt` are when the first and the latest message arrived HERE (E-018).
  * `unreadChatMessages` counts the messages with an id above the member's own read pointer
- * that somebody else wrote -- the member's own messages are never unread to them.
+ * that somebody else wrote -- the member's own messages are never unread to them. `countsInMenu`
+ * is the member's own choice whether they count in the number at "Chat".
  * `lastMessageId` is the latest message itself, the one whose beginning the contact list shows
  * under the name (E-083): the highest id, as the thread orders its messages (E-018), read by
  * the same grouping at no further cost.
@@ -124,6 +125,7 @@ export async function dbSelectDirectChatContactsByMember(member: ChatMemberRef) 
       lastMessageId: sql`max(${chatMessagesTable.id})`.mapWith(Number),
       unreadChatMessages:
         sql`count(case when ${aboveMyPointer} and not (${writtenByMe}) then 1 end)`.mapWith(Number),
+      countsInMenu: me.countsInMenu,
     })
     .from(chatConversationsTable)
     .innerJoin(
@@ -149,7 +151,7 @@ export async function dbSelectDirectChatContactsByMember(member: ChatMemberRef) 
       ),
     )
     .where(eq(chatConversationsTable.kind, 'direct'))
-    .groupBy(chatConversationsTable.id, partner.communityUuid, partner.gradidoId)
+    .groupBy(chatConversationsTable.id, partner.communityUuid, partner.gradidoId, me.countsInMenu)
 
   const pairKey = (pair: ChatMemberRef) => pair.communityUuid.key + pair.gradidoId.key
   const usersByPair = new Map(
@@ -167,6 +169,7 @@ export async function dbSelectDirectChatContactsByMember(member: ChatMemberRef) 
       lastAt: conversation.lastAt,
       lastMessageId: conversation.lastMessageId,
       unreadChatMessages: conversation.unreadChatMessages,
+      countsInMenu: conversation.countsInMenu,
     }
   })
 }
@@ -321,9 +324,9 @@ export async function dbSelectChatGroupUuids(
 
 /**
  * The groups this member is in (P5), with what the list and the group's window show of each: who
- * opened it, the member's own role and mute mark, since when they are in it, how many members it
- * has, how many messages wait unread for this member, when the latest one arrived here (E-018),
- * and which it is -- the message whose beginning the list shows under the group's name (E-083).
+ * opened it, the member's own role, mute mark and whether it counts in their menu, since when they
+ * are in it, how many members it has, how many messages wait unread for this member, when the
+ * latest one arrived here (E-018), and which it is -- the message whose beginning the list shows under the group's name (E-083).
  *
  * Unread as everywhere in the chat: above the member's own read pointer, written by somebody
  * else, not marked deleted (dbSelectChatUnreadSummary counts it per conversation, this per
@@ -350,6 +353,7 @@ export async function dbSelectChatGroupsByMember(member: ChatMemberRef) {
       role: me.role,
       joinedAt: me.joinedAt,
       mutedAt: me.mutedAt,
+      countsInMenu: me.countsInMenu,
       memberCount:
         sql`(select count(*) from ${chatConversationMembersTable} where ${chatConversationMembersTable.conversationId} = ${chatConversationsTable.id})`.mapWith(
           Number,

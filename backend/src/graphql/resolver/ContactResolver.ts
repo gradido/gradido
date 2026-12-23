@@ -229,6 +229,7 @@ export class ContactResolver {
         row.unreadChatMessages + (transfersUnread?.count ?? 0),
         row.lastChatMessageAt,
         preview,
+        row.countsInMenu,
       )
     })
     return new ContactList(contacts, page.count)

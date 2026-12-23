@@ -7,6 +7,7 @@ import { CreateChatGroupArgs } from '@arg/CreateChatGroupArgs'
 import { MarkChatGroupReadArgs } from '@arg/MarkChatGroupReadArgs'
 import { RenameChatGroupArgs } from '@arg/RenameChatGroupArgs'
 import { SendChatGroupMessageArgs } from '@arg/SendChatGroupMessageArgs'
+import { SetChatGroupCountsInMenuArgs } from '@arg/SetChatGroupCountsInMenuArgs'
 import { SetChatGroupModeratorArgs } from '@arg/SetChatGroupModeratorArgs'
 import { SetChatGroupMutedArgs } from '@arg/SetChatGroupMutedArgs'
 import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
@@ -26,6 +27,7 @@ import {
   dbSelectChatMessagesPage,
   dbSelectContactsByUserId,
   dbSelectUsersByUuids,
+  dbUpdateChatConversationMemberCountsInMenu,
   dbUpdateChatConversationMemberLastRead,
   dbUpdateChatConversationMemberMuted,
   dbUpdateChatConversationMemberRole,
@@ -336,6 +338,8 @@ export class ChatGroupResolver {
       await chatMessagesOf(page.messages, caller),
       page.hasMore,
       me.mutedAt !== null,
+      null,
+      me.countsInMenu,
     )
   }
 
@@ -698,5 +702,26 @@ export class ChatGroupResolver {
     return (
       await dbUpdateChatConversationMemberMuted(found.group.id, caller, muted ? new Date() : null)
     ).success
+  }
+
+  /**
+   * Whether what waits unread in a group counts in the caller's number at "Chat" -- in the menu, on
+   * the app's icon, at their face in the admin. The dot at the group itself stays either way. The
+   * caller's own choice, beside the mute mark, which is about the mails. False where the caller is
+   * not in the group; nothing is written then.
+   */
+  @Authorized([RIGHTS.READ_OWN_CHAT])
+  @Mutation(() => Boolean)
+  async setChatGroupCountsInMenu(
+    @Args() { groupUuid, countsInMenu }: SetChatGroupCountsInMenuArgs,
+    @Ctx() context: Context,
+  ): Promise<boolean> {
+    const caller = callerOf(context)
+    const found = await groupOfCaller(Uuid.parse(groupUuid), caller)
+    if (!found) {
+      return false
+    }
+    return (await dbUpdateChatConversationMemberCountsInMenu(found.group.id, caller, countsInMenu))
+      .success
   }
 }

@@ -18,6 +18,7 @@ import {
 import {
   ChatMemberRef,
   dbInsertChatConversationMembers,
+  dbUpdateChatConversationMemberCountsInMenu,
   dbUpdateChatConversationMemberLastRead,
   dbUpdateChatConversationMemberMuted,
 } from './chatConversationMembers'
@@ -398,6 +399,19 @@ describe('dbSelectDirectChatContactsByMember', () => {
     // Noah's own count is his own pointer's business, and his pointer did not move.
     const { [MIA.gradidoId.toString()]: mia } = await contactsOf(NOAH)
     expect(mia.unreadChatMessages).toBe(2)
+  })
+
+  it("says whether the conversation counts in the member's own number", async () => {
+    const withNoah = await dbFindDirectChatConversation(MIA, NOAH)
+    if (!withNoah) {
+      throw new Error('fixture: no conversation of Mia and Noah')
+    }
+    await dbUpdateChatConversationMemberCountsInMenu(withNoah.id, MIA, false)
+    const { [NOAH.gradidoId.toString()]: noah, [OLGA.gradidoId.toString()]: olga } =
+      await contactsOf(MIA)
+    expect(noah.countsInMenu).toBe(false)
+    expect(olga.countsInMenu).toBe(true)
+    expect((await contactsOf(NOAH))[MIA.gradidoId.toString()].countsInMenu).toBe(true)
   })
 
   it('leaves out the conversations the member is not in', async () => {

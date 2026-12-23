@@ -746,6 +746,12 @@ export const setChatConversationMuted = gql`
   }
 `
 
+export const setChatConversationCountsInMenu = gql`
+  mutation ($ref: MemberAvatarRefInput!, $countsInMenu: Boolean!) {
+    setChatConversationCountsInMenu(ref: $ref, countsInMenu: $countsInMenu)
+  }
+`
+
 export const editChatMessage = gql`
   mutation ($messageUuid: String!, $body: String!) {
     editChatMessage(messageUuid: $messageUuid, body: $body) {
@@ -892,6 +898,12 @@ export const markChatGroupRead = gql`
 export const setChatGroupMuted = gql`
   mutation ($groupUuid: String!, $muted: Boolean!) {
     setChatGroupMuted(groupUuid: $groupUuid, muted: $muted)
+  }
+`
+
+export const setChatGroupCountsInMenu = gql`
+  mutation ($groupUuid: String!, $countsInMenu: Boolean!) {
+    setChatGroupCountsInMenu(groupUuid: $groupUuid, countsInMenu: $countsInMenu)
   }
 `
 

@@ -1,0 +1,34 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The choice under the bell, over the head of the conversation: drawn as the menu at a message is
+   (ChatMessageMenu), on the menus' own grey. It hangs from the row the bell stands in (the
+   window's, `position: relative`), at its right end -- from the bell itself, which the heart
+   follows in the contact window, it would leave the narrowest phone at the left. */
+.chat-bell-choice {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  width: min(20rem, 100%);
+  padding: 0.6rem 0.85rem;
+  border: 1px solid var(--menu-border, #b3bac2);
+  border-radius: 0.85rem;
+  background: var(--menu-surface, #dde1e6);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+  font-size: 0.9rem;
+}
+
+.chat-bell-title {
+  margin-bottom: 0.25rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* Each box with its words at least a finger high, the words as dark as the menu's at a message. */
+.chat-bell-choice .chat-bell-box {
+  min-height: 2.75rem;
+  padding: 0.6rem 0;
+  color: var(--bs-body-color);
+}

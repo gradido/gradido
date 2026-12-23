@@ -33,6 +33,7 @@ const GROUP = {
   communityName: 'KI Playground',
   role: 'OWNER',
   mutedByMe: false,
+  countsInMenu: true,
   memberCount: 5,
   unreadMessages: 0,
   lastMessageAt: '2026-09-29T07:02:00.000Z',
@@ -114,9 +115,9 @@ describe('ChatGroupRow', () => {
       expect(mountRow().find('[data-test="chat-unread-contact-dot"]').exists()).toBe(false)
     })
 
-    // Muting holds back the mails, not the messages (E-024): the menu counts a muted group too.
-    it('stands in a muted group as well', () => {
-      const row = mountRow({ unreadMessages: 1, mutedByMe: true })
+    // The menu leaves such a group out; here one still sees where something is new.
+    it('stands in a group that does not count in the menu as well', () => {
+      const row = mountRow({ unreadMessages: 1, countsInMenu: false })
       expect(row.find('[data-test="chat-unread-contact-dot"]').exists()).toBe(true)
     })
 
@@ -128,20 +129,23 @@ describe('ChatGroupRow', () => {
   })
 
   describe('the crossed bell', () => {
-    it('marks a group the member muted, with words for the ear', () => {
-      const mark = mountRow({ mutedByMe: true }).find('[data-test="chat-group-muted"]')
+    it('marks a group that does not count in the menu, with words for the ear', () => {
+      const mark = mountRow({ countsInMenu: false }).find('[data-test="chat-group-muted"]')
       expect(mark.exists()).toBe(true)
       expect(mark.attributes('role')).toBe('img')
-      expect(mark.attributes('aria-label')).toBe('chatGroup.muted')
+      expect(mark.attributes('aria-label')).toBe('chatBell.uncounted')
     })
 
-    it('is not there where the group is not muted', () => {
+    // The mails are a choice of their own: without them the group still counts.
+    it('is not there where the group counts, its announcements by mail or not', () => {
       expect(mountRow().find('[data-test="chat-group-muted"]').exists()).toBe(false)
+      const noMails = mountRow({ mutedByMe: true })
+      expect(noMails.find('[data-test="chat-group-muted"]').exists()).toBe(false)
     })
 
     // A mark, not a control: the bell that switches it is in the group's window.
     it('is no button', () => {
-      const mark = mountRow({ mutedByMe: true }).find('[data-test="chat-group-muted"]')
+      const mark = mountRow({ countsInMenu: false }).find('[data-test="chat-group-muted"]')
       expect(mark.element.tagName).not.toBe('BUTTON')
       expect(mark.find('button').exists()).toBe(false)
     })
@@ -173,7 +177,7 @@ describe('ChatGroupRow', () => {
         width: `${size}rem`,
         height: `${size}rem`,
       })
-      const mark = mountRow({ mutedByMe: true }).find('[data-test="chat-group-muted"]')
+      const mark = mountRow({ countsInMenu: false }).find('[data-test="chat-group-muted"]')
       expect(mark.find('.chat-group-row-muted-icon').exists()).toBe(true)
     })
   })

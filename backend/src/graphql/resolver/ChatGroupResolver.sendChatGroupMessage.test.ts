@@ -114,6 +114,7 @@ const memberRow = (
   joinedAt: new Date('2026-09-29T08:00:00.000Z'),
   lastReadMessageId: null,
   mutedAt,
+  countsInMenu: true,
 })
 
 const findGroup = dbFindChatGroupByUuid as jest.Mock

@@ -60,6 +60,7 @@ const update = ({
   reactedCursor = '1759309220000-0',
   unreadTransfers = 0,
   latestUnreadTransferId = null,
+  unreadUncounted = 0,
   readUpTo,
 } = {}) => ({
   data: {
@@ -74,6 +75,7 @@ const update = ({
       reactedCursor,
       unreadTransfers,
       latestUnreadTransferId,
+      unreadUncounted,
       // Only where a test names it: an answer without it is one of the cases.
       ...(readUpTo === undefined ? {} : { readUpTo }),
     },
@@ -673,6 +675,26 @@ describe('useChatUpdates', () => {
       startChatUpdates(server.client)
       await vi.advanceTimersByTimeAsync(0)
       expect(refreshContactsPanel).not.toHaveBeenCalled()
+    })
+  })
+
+  /** A group taken out of the number has its dot in the list all the same (Bernd, 23.12.2026). */
+  describe('the contact list and a group that does not count', () => {
+    it('asks the list again when it was read, and leaves the number as it is', async () => {
+      server.answer(update({ unread: 1, unreadUncounted: 1 }))
+      startChatUpdates(server.client)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(chatUnreadConversations.value).toBe(1)
+      expect(refreshContactsPanel).not.toHaveBeenCalled()
+
+      server.answer(update({ unread: 1, unreadUncounted: 0 }))
+      await pollChatNow()
+      expect(refreshContactsPanel).toHaveBeenCalledTimes(1)
+      expect(chatUnreadConversations.value).toBe(1)
+
+      server.answer(update({ unread: 1, unreadUncounted: 0 }))
+      await pollChatNow()
+      expect(refreshContactsPanel).toHaveBeenCalledTimes(1)
     })
   })
 

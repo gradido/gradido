@@ -195,6 +195,7 @@ describe('chatMessagesWithMember, how far the other member has read', () => {
     joinedAt: new Date('2026-09-27T06:00:00.000Z'),
     lastReadMessageId,
     mutedAt,
+    countsInMenu: true,
   })
 
   beforeEach(() => {

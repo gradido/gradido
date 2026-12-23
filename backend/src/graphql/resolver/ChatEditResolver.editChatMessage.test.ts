@@ -126,6 +126,7 @@ const member = (
   joinedAt: new Date('2026-09-29T08:00:00.000Z'),
   lastReadMessageId: null,
   mutedAt: null,
+  countsInMenu: true,
 })
 
 const source = dbSelectChatMessageForMember as jest.Mock

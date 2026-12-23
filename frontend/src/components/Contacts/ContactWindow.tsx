@@ -6,12 +6,13 @@
  * dialog for every person on screen, which is the reason the heart's own confirmation is
  * `lazy`.
  */
-import { useMutation } from '@vue/apollo-composable'
+import { useApolloClient, useMutation } from '@vue/apollo-composable'
 import { BModal } from 'bootstrap-vue-next'
 import { computed, defineComponent, onBeforeUnmount, type PropType, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRouter } from 'vue-router'
 import { AppAvatar } from '@/components/AppAvatar'
+import { ChatBell } from '@/components/Chat/ChatBell'
 import { ChatForwardDialog, type ForwardedMessage } from '@/components/Chat/ChatForwardDialog'
 import { ChatNote } from '@/components/Chat/ChatNote'
 import { ChatSearchBar } from '@/components/Chat/ChatSearchBar'
@@ -28,15 +29,16 @@ import {
 import { KeptPictureWindow } from '@/components/Contacts/KeptPictureWindow'
 import { FavoriteHeart } from '@/components/FavoriteHeart'
 import { GradidoAddressCopy } from '@/components/GradidoAddressCopy'
+import { useChatBell } from '@/composables/useChatBell'
 import { useChatWindowNote } from '@/composables/useChatWindowNote'
 import { useChatWindowSearch } from '@/composables/useChatWindowSearch'
 import { useChatWindowSize } from '@/composables/useChatWindowSize'
 import { useContactOnMap } from '@/composables/useContactOnMap'
+import { refreshContactsPanel } from '@/composables/useContactsPanel'
 import { hasKeptPicture } from '@/composables/useKeptPictures'
 import { memberOwnAvatarSource } from '@/composables/useMemberAvatars'
 import { useSendReturn } from '@/composables/useSendReturn'
-import { useAppToast } from '@/composables/useToast'
-import { setChatConversationMuted } from '@/graphql/chat.graphql'
+import { setChatConversationCountsInMenu, setChatConversationMuted } from '@/graphql/chat.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 import { bookingsWithMemberRoute } from '@/utils/bookingsRoute'
 import { chatMemberKey } from '@/utils/chatMemberKey'
@@ -45,8 +47,6 @@ import { noteChatVideoJoined } from '@/utils/chatVideoJoined'
 import { SEND_TYPES } from '@/utils/sendTypes'
 import IBiPencil from '~icons/bi/pencil'
 import IBiX from '~icons/bi/x'
-import MdiBellOffOutline from '~icons/mdi/bell-off-outline'
-import MdiBellOutline from '~icons/mdi/bell-outline'
 import MdiMagnify from '~icons/mdi/magnify'
 import MdiMapMarkerOutline from '~icons/mdi/map-marker-outline'
 import MdiNoteText from '~icons/mdi/note-text'
@@ -55,7 +55,7 @@ import MdiVideoOutline from '~icons/mdi/video-outline'
 import classes from './ContactWindow.module.scss'
 
 /** What the thread has learned about the conversation (`ChatThread`, event `chatConversation`). */
-type ChatConversation = { exists: boolean; mutedByMe: boolean }
+type ChatConversation = { exists: boolean; mutedByMe: boolean; countsInMenu: boolean }
 
 /** The classes the send row is set closer with, in the order they are tried (`fitSendRow`). */
 const SEND_ROW_STEPS = ['is-tight', 'is-tighter'] as const
@@ -94,8 +94,9 @@ export const ContactWindow = defineComponent({
     const { t, d } = useI18n()
     const router = useRouter()
     const store = useWalletStore()
-    const { toastSuccess, toastError } = useAppToast()
     const { mutate: saveMuted } = useMutation(setChatConversationMuted)
+    const { mutate: saveCountsInMenu } = useMutation(setChatConversationCountsInMenu)
+    const { client: apolloClient } = useApolloClient()
 
     const setOpen = (open: boolean) => emit('update:modelValue', open)
     const close = () => emit('update:modelValue', false)
@@ -378,7 +379,11 @@ export const ContactWindow = defineComponent({
     }
 
     /** Nothing is known before the thread has said what it knows: no bell and no camera until then. */
-    const chatConversation = ref<ChatConversation>({ exists: false, mutedByMe: false })
+    const chatConversation = ref<ChatConversation>({
+      exists: false,
+      mutedByMe: false,
+      countsInMenu: true,
+    })
 
     /**
      * Whether the thread has said what it knows. The event comes only then (`known` in the
@@ -387,15 +392,11 @@ export const ContactWindow = defineComponent({
      */
     const chatConversationKnown = ref(false)
 
-    /** The bell's state: one's own mark on this conversation, as the member switched it last. */
-    const muted = ref(false)
-
-    const takeChatConversation = ({ exists, mutedByMe }: ChatConversation) => {
+    const takeChatConversation = (said: ChatConversation) => {
       const before = chatConversation.value.exists
       chatConversationKnown.value = true
-      chatConversation.value = { exists, mutedByMe }
-      muted.value = mutedByMe
-      if (props.firstContact && exists && !before) {
+      chatConversation.value = said
+      if (props.firstContact && said.exists && !before) {
         emit('contactMade')
       }
     }
@@ -433,18 +434,8 @@ export const ContactWindow = defineComponent({
     /** Nothing known about a conversation: the window came to another person. */
     const forgetChatConversation = () => {
       chatConversationKnown.value = false
-      chatConversation.value = { exists: false, mutedByMe: false }
-      muted.value = false
+      chatConversation.value = { exists: false, mutedByMe: false, countsInMenu: true }
     }
-
-    /**
-     * Counted up with every conversation the window comes to. The window stays while the person
-     * in it changes (only the thread is made anew), so an answer about the bell that comes back
-     * after the window moved to someone else is about someone else: it changes nothing here and
-     * holds up nothing here (coderabbit, PR #3974).
-     */
-    let contactGeneration = 0
-    let mutingInFlight = false
 
     /** The thread in this window: a video invitation goes out through it (`deliver`). */
     const thread = ref<ChatThreadHandle | null>(null)
@@ -463,18 +454,7 @@ export const ContactWindow = defineComponent({
       () => {
         forgetChatConversation()
         videoCall.value?.letGo()
-        if (!props.contact?.user?.gradidoID) {
-          return
-        }
-        contactGeneration += 1
-        mutingInFlight = false
       },
-    )
-
-    const bellName = computed(() =>
-      muted.value
-        ? t('chatThread.muteOff', { name: alias.value })
-        : t('chatThread.muteOn', { name: alias.value }),
     )
 
     /** The pair the thread asks with (KF-004): a missing community is this one. */
@@ -484,48 +464,24 @@ export const ContactWindow = defineComponent({
     }))
 
     /**
-     * Switched on this device first and confirmed by the server after, put back where it fails
-     * -- as the heart does it. What it means is said once, as a hint, in both directions (E-031).
-     *
-     * ⚠️ `false` from the server is no error but no change either: there was no conversation to
-     * mark (it can only happen where one vanished while the window stood open). The bell goes
-     * back and says nothing -- a hint would claim a change that did not happen.
+     * The two choices behind the bell, as the thread delivers them with its first page
+     * (useChatBell). The contact lists show the first one at the person: they are asked again.
      */
-    const toggleMute = async () => {
-      if (mutingInFlight) {
-        return
-      }
-      mutingInFlight = true
-      const generation = contactGeneration
-      const wanted = !muted.value
-      const name = alias.value
-      muted.value = wanted
-      try {
-        const answer = await saveMuted({ ref: memberRef.value, muted: wanted })
-        if (generation !== contactGeneration) {
-          return
-        }
-        if (answer?.data?.setChatConversationMuted) {
-          // Two written-out keys, not one chosen by a condition: the i18n lint counts only keys
-          // it can read, and would call both unused.
-          toastSuccess(
-            wanted ? t('chatThread.mutedHint', { name }) : t('chatThread.unmutedHint', { name }),
-          )
-        } else {
-          muted.value = !wanted
-        }
-      } catch (error) {
-        if (generation !== contactGeneration) {
-          return
-        }
-        muted.value = !wanted
-        toastError((error as Error).message)
-      } finally {
-        if (generation === contactGeneration) {
-          mutingInFlight = false
-        }
-      }
-    }
+    const { countsInMenu, byEmail, chooseCountsInMenu, chooseByEmail } = useChatBell({
+      conversation: () => (props.contact?.user?.gradidoID ? threadKey.value : null),
+      target: () => memberRef.value,
+      delivered: () => ({
+        countsInMenu: chatConversation.value.countsInMenu,
+        byEmail: !chatConversation.value.mutedByMe,
+      }),
+      saveCountsInMenu: async (ref, wanted) => {
+        const answer = await saveCountsInMenu({ ref, countsInMenu: wanted })
+        refreshContactsPanel(apolloClient)
+        return answer?.data?.setChatConversationCountsInMenu
+      },
+      saveByEmail: async (ref, wanted) =>
+        (await saveMuted({ ref, muted: !wanted }))?.data?.setChatConversationMuted,
+    })
 
     /** The camera's name: what a tap on it starts, and with whom. */
     const videoCallName = computed(() => t('chatThread.videoCall', { name: alias.value }))
@@ -1090,47 +1046,34 @@ export const ContactWindow = defineComponent({
                         />
                       </button>
                     ) : null}
-                    {/* The bell: mutes this conversation for oneself -- no mails about their chat
-                        messages; the thread shows them as before (E-024). A letter written with the
-                        form "send an e-mail" still comes as a mail, and the hint says so (E-034,
-                        A3). Only where there is a conversation: before the first message there is
-                        nothing to mute, and the thread says when there is one. No question before
-                        switching, in either direction: nothing is lost either way, and it switches
-                        back as easily (unlike the heart, KF-003). */}
+                    {/* The bell and its choice (ChatBell), the same as a group's: whether new
+                        messages count at "Chat" in the menu, and whether chat messages come by
+                        mail as well (E-024) -- a letter written with the form "send an e-mail"
+                        comes either way (E-034, A3). Only where there is a conversation: before
+                        the first message there is nothing to choose, and the thread says when
+                        there is one. */}
                     {chatConversation.value.exists ? (
-                      <button
-                        type='button'
-                        class={[
+                      <ChatBell
+                        key={threadKey.value}
+                        heading={t('chatBell.heading', { name: alias.value })}
+                        emailLabel={t('chatThread.messagesByEmail')}
+                        countsInMenu={countsInMenu.value}
+                        byEmail={byEmail.value}
+                        buttonClass={[
                           'contact-window-mark',
                           classes['contact-window-mark'],
                           'contact-window-bell',
                           classes['contact-window-bell'],
-                          muted.value ? stateClass('is-muted') : '',
                         ]}
-                        aria-pressed={muted.value ? 'true' : 'false'}
-                        aria-label={bellName.value}
-                        title={bellName.value}
-                        data-test='contact-window-bell'
-                        onClick={toggleMute}
-                      >
-                        {muted.value ? (
-                          <MdiBellOffOutline
-                            class={[
-                              'contact-window-bell-icon',
-                              classes['contact-window-bell-icon'],
-                            ]}
-                            aria-hidden='true'
-                          />
-                        ) : (
-                          <MdiBellOutline
-                            class={[
-                              'contact-window-bell-icon',
-                              classes['contact-window-bell-icon'],
-                            ]}
-                            aria-hidden='true'
-                          />
-                        )}
-                      </button>
+                        crossedClass={[stateClass('is-muted')]}
+                        iconClass={[
+                          'contact-window-bell-icon',
+                          classes['contact-window-bell-icon'],
+                        ]}
+                        buttonTest='contact-window-bell'
+                        onUpdate:countsInMenu={chooseCountsInMenu}
+                        onUpdate:byEmail={chooseByEmail}
+                      />
                     ) : null}
                     <FavoriteHeart
                       class={['contact-window-heart', classes['contact-window-heart']]}

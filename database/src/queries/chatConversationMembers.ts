@@ -160,7 +160,9 @@ export async function dbUpdateChatConversationMemberLastRead(
  * Unread as the contact list counts it (dbSelectDirectChatContactsByMember): above the member's
  * own read pointer, written by somebody else, not marked deleted. But counted per CONVERSATION,
  * not per message: three unread messages from Lena are one thing to see to. A muted
- * conversation counts like any other; mute is about mail, not about seeing (E-024).
+ * conversation counts like any other; mute is about mail, not about seeing (E-024). One the
+ * member took out of the number (`counts_in_menu`) is counted apart, in `unreadUncounted`: its dot
+ * in the list comes and goes all the same, and the wallet asks its list again on either number.
  *
  * The highest id takes every message, a deleted one too: it is where the wallet's cursor may
  * stand, and no answer hands out a deleted message, so moving past one loses nothing.
@@ -180,9 +182,12 @@ export async function dbUpdateChatConversationMemberLastRead(
  * wrote. The wallet asks this on every beat; one call reads a few entries per conversation
  * where a join over all messages would read every message of every conversation.
  */
-export async function dbSelectChatUnreadSummary(
-  member: ChatMemberRef,
-): Promise<{ latestId: number; unreadConversations: number; now: Date }> {
+export async function dbSelectChatUnreadSummary(member: ChatMemberRef): Promise<{
+  latestId: number
+  unreadConversations: number
+  unreadUncounted: number
+  now: Date
+}> {
   // Named pieces, each wrapped once more where it becomes a field: drizzle writes a column that
   // stands directly in a field of a one-table select without its table, and in the subqueries
   // below every column should say which table it belongs to.
@@ -199,6 +204,7 @@ export async function dbSelectChatUnreadSummary(
     .select({
       newestId: sql<number | null>`${newestId}`.as('newest_id'),
       unread: sql<number>`${somethingUnread}`.as('unread'),
+      countsInMenu: sql<number>`${chatConversationMembersTable.countsInMenu}`.as('counts'),
     })
     .from(chatConversationMembersTable)
     .where(
@@ -211,7 +217,14 @@ export async function dbSelectChatUnreadSummary(
   const [summary] = await drizzleDb()
     .select({
       latestId: sql`coalesce(max(${perConversation.newestId}), 0)`.mapWith(Number),
-      unreadConversations: sql`coalesce(sum(${perConversation.unread}), 0)`.mapWith(Number),
+      unreadConversations:
+        sql`coalesce(sum(${perConversation.unread} and ${perConversation.countsInMenu}), 0)`.mapWith(
+          Number,
+        ),
+      unreadUncounted:
+        sql`coalesce(sum(${perConversation.unread} and not ${perConversation.countsInMenu}), 0)`.mapWith(
+          Number,
+        ),
       // Read the way an `edited_at` is read: the two are compared with each other.
       now: sql`utc_timestamp(3)`.mapWith(chatMessagesTable.editedAt),
     })
@@ -220,15 +233,16 @@ export async function dbSelectChatUnreadSummary(
 }
 
 /**
- * The other member of every direct conversation in which something waits unread for `member`:
- * the beat counts a person once, whether a message or a transfer of theirs waits (Chat E-086) --
- * the transfers stand at the person, the messages at the conversation, and this says which
- * persons the conversations count already. Only asked where a transfer waits at all.
+ * The other member of every direct conversation that settles what a transfer of theirs may add to
+ * the number at "Chat": nothing. Either a message of theirs waits unread -- the beat counts a
+ * person once, whether a message or a transfer of theirs waits (Chat E-086), and the conversation
+ * counts them already --, or `member` took the conversation out of the number (`counts_in_menu`).
+ * Only asked where a transfer waits at all.
  *
  * "Something unread" as dbSelectChatUnreadSummary reads it: a message above the member's pointer,
  * not deleted, that somebody else wrote.
  */
-export async function dbSelectDirectChatPartnersWithUnread(
+export async function dbSelectDirectChatPartnersUnreadOrUncounted(
   member: ChatMemberRef,
 ): Promise<ChatMemberRef[]> {
   const me = aliasedTable(chatConversationMembersTable, 'me')
@@ -258,7 +272,7 @@ export async function dbSelectDirectChatPartnersWithUnread(
       and(
         eq(me.communityUuid, member.communityUuid),
         eq(me.gradidoId, member.gradidoId),
-        somethingUnread,
+        or(somethingUnread, eq(me.countsInMenu, false)),
       ),
     )
 }
@@ -288,6 +302,34 @@ export async function dbUpdateChatConversationMemberMuted(
     .where(memberRow(conversationId, member))
   const firstRow = result[0]
   if (firstRow && firstRow.affectedRows === 1) {
+    return { success: true }
+  }
+  return {
+    success: false,
+    error: ChatConversationMemberNotFound(
+      `conversation_id = ${conversationId} and member = ${member.communityUuid}/${member.gradidoId}`,
+    ),
+  }
+}
+
+/**
+ * Sets whether what waits unread in the conversation counts in the member's number at "Chat"
+ * (dbSelectChatUnreadSummary). Writes the row of the member named here and no other, as
+ * dbUpdateChatConversationMemberMuted does.
+ *
+ * DBNotFoundError when the member is not in the conversation; nothing is written then. Writing
+ * the value the row has already is a success (FOUND_ROWS).
+ */
+export async function dbUpdateChatConversationMemberCountsInMenu(
+  conversationId: number,
+  member: ChatMemberRef,
+  countsInMenu: boolean,
+): Promise<VoidResult<DBNotFoundError>> {
+  const [{ affectedRows }] = await drizzleDb()
+    .update(chatConversationMembersTable)
+    .set({ countsInMenu })
+    .where(memberRow(conversationId, member))
+  if (affectedRows === 1) {
     return { success: true }
   }
   return {

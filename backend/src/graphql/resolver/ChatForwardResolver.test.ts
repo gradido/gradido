@@ -153,6 +153,7 @@ const lenasRow = {
   joinedAt: new Date('2026-09-29T08:00:00.000Z'),
   lastReadMessageId: null,
   mutedAt: null,
+  countsInMenu: true,
 } as ChatConversationMemberSelect
 
 const row = (rest: Partial<ChatMessageSelect> = {}): ChatMessageSelect => ({

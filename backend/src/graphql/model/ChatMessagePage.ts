@@ -14,11 +14,13 @@ export class ChatMessagePage {
     hasMore: boolean,
     mutedByMe: boolean,
     partnerReadUpTo: number | null = null,
+    countsInMenu = true,
   ) {
     this.messages = messages
     this.hasMore = hasMore
     this.mutedByMe = mutedByMe
     this.partnerReadUpTo = partnerReadUpTo
+    this.countsInMenu = countsInMenu
   }
 
   @Field(() => [ChatMessage])
@@ -43,4 +45,11 @@ export class ChatMessagePage {
    */
   @Field(() => Int, { nullable: true })
   partnerReadUpTo: number | null
+
+  /**
+   * Whether the conversation counts in the READER's number at "Chat": their own choice, and only
+   * theirs. True where there is no conversation yet.
+   */
+  @Field(() => Boolean)
+  countsInMenu: boolean
 }
