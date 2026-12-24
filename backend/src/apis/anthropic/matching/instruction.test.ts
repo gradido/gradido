@@ -76,10 +76,10 @@ describe('the keying instruction', () => {
 
   // ⛔ The version names a measured text. A text changed under the same version is keyed
   // as if it had been measured, and nothing re-keys what came before. The fingerprint is
-  // the text GMS-214 measured; if this fails, the text has changed - raise the version,
-  // and measure the new one.
-  it('is the text measured as gms214-1, character for character', () => {
-    expect(KEYING_INSTRUCTION_VERSION).toBe('gms214-1')
+  // the text GMS-214 measured, and GMS-234 again on the model of today; if this fails, the
+  // text has changed - raise the version, and measure the new one.
+  it('is the text measured as gms234-1, character for character', () => {
+    expect(KEYING_INSTRUCTION_VERSION).toBe('gms234-1')
     expect(createHash('sha256').update(KEYING_INSTRUCTION).digest('hex')).toBe(
       'e27be0874459518b6aa315d90d3708caf9cd082ea6254389c2744bf45a7ad71d',
     )
