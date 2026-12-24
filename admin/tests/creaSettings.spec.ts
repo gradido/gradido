@@ -50,8 +50,8 @@ test.beforeEach(async ({ graphql }) => {
 })
 
 const form = (page: Page) => page.locator('.crea-settings')
-const model = (page: Page) => page.getByRole('textbox', { name: words.model })
-const preset = (page: Page) => form(page).locator('select').nth(0)
+const family = (page: Page) => page.getByRole('combobox', { name: words.model })
+const version = (page: Page) => page.getByRole('textbox', { name: words.modelVersion })
 const effort = (page: Page) => form(page).locator('select').nth(1)
 const fastMode = (page: Page) => page.getByRole('checkbox', { name: words.fastMode })
 const keying = (page: Page) => page.getByRole('checkbox', { name: words.matchingKeying })
@@ -64,15 +64,22 @@ const asked = (
 ) => graphql.sentFor(field).map((sent) => sent.variables)
 const open = async (page: Page) => {
   await signIn(page, '/creaSettings')
-  await expect(model(page)).toHaveValue('claude-opus-5')
+  await expect(family(page)).toHaveValue('Opus')
 }
 
 test('shows what the server holds', async ({ page }) => {
   await open(page)
 
   await expect(page.locator('.h2')).toHaveText(words.title)
-  await expect(model(page)).toHaveAttribute('placeholder', 'Standard: claude-sonnet-5')
-  await expect(form(page)).toContainText('Leer lassen = Standardmodell (claude-sonnet-5).')
+  await expect(family(page).locator('option')).toHaveText([
+    'Standard: claude-sonnet-5',
+    'Opus',
+    'Sonnet',
+    'Haiku',
+    'Fable',
+  ])
+  await expect(version(page)).toHaveValue('5')
+  await expect(form(page)).toContainText('claude-opus-5')
   await expect(effort(page)).toHaveValue('high')
   await expect(fastMode(page)).toBeChecked()
   await expect(keying(page)).not.toBeChecked()
@@ -117,9 +124,14 @@ test.describe('the support of the moderation', () => {
     })
     await open(page)
 
-    // a preset fills the field
-    await preset(page).selectOption('claude-opus-4-8')
-    await expect(model(page)).toHaveValue('claude-opus-4-8')
+    // a version belongs to its family: another one starts without
+    await family(page).selectOption('Fable')
+    await expect(version(page)).toHaveValue('')
+    await expect(form(page)).toContainText(words.modelVersionHint)
+    await expect(saveModeration(page)).toBeDisabled()
+    await expect(testButton(page)).toBeDisabled()
+    await version(page).fill('5.2')
+    await expect(form(page)).toContainText('claude-fable-5-2')
     await effort(page).selectOption('max')
     await fastMode(page).uncheck()
     await keying(page).check()
@@ -127,16 +139,16 @@ test.describe('the support of the moderation', () => {
 
     await expect(page.getByRole('alert')).toContainText(words.savedModeration)
     expect(asked(graphql, 'setCreaSettings')).toEqual([
-      { input: { model: 'claude-opus-4-8', effort: 'max', fastMode: false } },
+      { input: { model: 'claude-fable-5-2', effort: 'max', fastMode: false } },
     ])
-    await expect(model(page)).toHaveValue('')
-    await expect(model(page)).toHaveAttribute('placeholder', 'Standard: claude-sonnet-6')
+    await expect(family(page).locator('option:checked')).toHaveText('Standard: claude-sonnet-6')
+    await expect(version(page)).toBeDisabled()
     // the switch is not saved with them, and keeps what it shows
     await expect(keying(page)).toBeChecked()
     expect(graphql.sentFor('setCreaMatchingKeying')).toEqual([])
   })
 
-  test('sends an empty model as the default', async ({ page, graphql }) => {
+  test('sends no model for the default', async ({ page, graphql }) => {
     graphql.answer({
       setCreaSettings: {
         model: null,
@@ -147,7 +159,7 @@ test.describe('the support of the moderation', () => {
     })
     await open(page)
 
-    await model(page).fill('   ')
+    await family(page).selectOption('')
     await saveModeration(page).click()
 
     await expect(page.getByRole('alert')).toBeVisible()
@@ -160,11 +172,26 @@ test.describe('the support of the moderation', () => {
     graphql.answer({ setCreaSettings: new Failure('INVALID_MODEL') })
     await open(page)
 
-    await model(page).fill('nonsense')
+    await version(page).fill('9')
     await saveModeration(page).click()
 
     await expect(page.getByRole('alert')).toContainText('INVALID_MODEL')
-    await expect(model(page)).toHaveValue('nonsense')
+    await expect(version(page)).toHaveValue('9')
+  })
+
+  test('keeps a stored name that is no family with a version', async ({ page, graphql }) => {
+    const stored = settings({ model: 'claude-haiku-4-5-20251001' })
+    graphql.answer({ creaSettings: stored, setCreaSettings: stored })
+    await signIn(page, '/creaSettings')
+    await expect(family(page)).toHaveValue('claude-haiku-4-5-20251001')
+    await expect(version(page)).toBeDisabled()
+
+    await saveModeration(page).click()
+
+    await expect(page.getByRole('alert')).toContainText(words.savedModeration)
+    expect(asked(graphql, 'setCreaSettings')).toEqual([
+      { input: { model: 'claude-haiku-4-5-20251001', effort: 'high', fastMode: true } },
+    ])
   })
 
   for (const [what, result, toast, tone] of [

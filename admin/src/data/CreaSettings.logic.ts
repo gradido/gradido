@@ -26,6 +26,33 @@ export const signerName = ({ firstName, lastName, alias, userId }: FirstCreation
 export const maySign = (role: string | null) =>
   role === 'ADMIN' || role === 'MODERATOR' || role === 'MODERATOR_AI'
 
+/** The families offered. Their version is typed, so a new one needs no release. */
+export const MODEL_FAMILIES = ['Opus', 'Sonnet', 'Haiku', 'Fable']
+
+/** A model as the form holds it. A name that is no family with a version stands whole as `family`. */
+export interface ModelChoice {
+  family: string
+  version: string
+}
+
+/** The stored model -- null for the server's default -- as the form shows it. */
+export function modelChoice(model: string | null): ModelChoice {
+  const [, name, version] = model?.match(/^claude-([a-z]+)-(\d{1,2}(?:-\d{1,2})?)$/) ?? []
+  const family = MODEL_FAMILIES.find((offered) => offered.toLowerCase() === name)
+  return family && version
+    ? { family, version: version.replace('-', '.') }
+    : { family: model ?? '', version: '' }
+}
+
+/** The name the API knows, '' for the server's default; null while a family lacks its version. */
+export function modelName({ family, version }: ModelChoice) {
+  if (!MODEL_FAMILIES.includes(family)) {
+    return family
+  }
+  const [, major, minor] = version.trim().match(/^(\d{1,2})(?:[.,-](\d{1,2}))?$/) ?? []
+  return major ? ['claude', family.toLowerCase(), major, minor].filter(Boolean).join('-') : null
+}
+
 const FAST_MODE_NOTES: Record<string, string> = {
   active: 'crea.settings.fastModeActive',
   // busy now -- something else than "this model cannot"

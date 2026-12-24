@@ -5,7 +5,10 @@ import * as v from 'valibot'
 import { toastError, toastSuccess } from '@/components/Toasts'
 import {
   fastModeNoteKey,
+  MODEL_FAMILIES,
   maySign,
+  modelChoice,
+  modelName,
   refusedSignerCode,
   signerName,
   signerReasonKey,
@@ -30,16 +33,7 @@ import { searchUsers } from '@/graphql/searchUsers'
 import { t } from '@/i18n'
 import classes from '@/pages/CreaSettings.module.css'
 
-const MODEL_PRESETS = [
-  'claude-sonnet-5',
-  'claude-opus-5',
-  'claude-haiku-4-5',
-  'claude-fable-5',
-  'claude-opus-4-8',
-  'claude-sonnet-4-6',
-]
 const EFFORTS = [
-  ['disabled', 'effortDisabled'],
   ['low', 'effortLow'],
   ['medium', 'effortMedium'],
   ['high', 'effortHigh'],
@@ -89,7 +83,7 @@ const checkbox = (
  */
 export class CreaSettings implements ClassComponent {
   private loaded = false
-  private form = { model: '', effort: 'disabled', fastMode: false, keying: false }
+  private form = { family: '', version: '', effort: 'low', fastMode: false, keying: false }
   private defaultModel = ''
   // the switch as the server holds it, apart from the box a click moves; null until read
   private keyingStored: boolean | null = null
@@ -116,7 +110,7 @@ export class CreaSettings implements ClassComponent {
       answer.value,
     ).creaSettings
     this.form = {
-      model: settings.model ?? '',
+      ...modelChoice(settings.model),
       effort: settings.effort,
       fastMode: settings.fastMode,
       keying: settings.matchingKeyingActive,
@@ -133,8 +127,8 @@ export class CreaSettings implements ClassComponent {
 
   // the keying switch is not in here: it has its own mutation and its own button
   private input() {
-    const { model, effort, fastMode } = this.form
-    return { model: model.trim() || null, effort, fastMode }
+    const { effort, fastMode } = this.form
+    return { model: modelName(this.form) || null, effort, fastMode }
   }
 
   private async save() {
@@ -151,7 +145,7 @@ export class CreaSettings implements ClassComponent {
     ).setCreaSettings
     this.form = {
       ...this.form,
-      model: saved.model ?? '',
+      ...modelChoice(saved.model),
       effort: saved.effort,
       fastMode: saved.fastMode,
     }
@@ -280,37 +274,13 @@ export class CreaSettings implements ClassComponent {
 
   view() {
     const { form, loaded } = this
+    const model = modelName(form)
     return m('.crea-settings', [
       m('.h2.mb-3', t('crea.settings.title')),
       m('div', { class: classes.creaSettingsForm }, [
         m('.h4.mt-4.mb-1', t('crea.settings.sectionModeration')),
         m('small.text-muted.d-block.mb-3', t('crea.settings.sectionModerationHint')),
-        labelledGroup('crea-model', t('crea.settings.model'), [
-          m('input.form-control#crea-model', {
-            type: 'text',
-            placeholder: t('crea.settings.modelPlaceholder', { model: this.defaultModel }),
-            value: form.model,
-            oninput: (event: Event) => {
-              form.model = value(event)
-            },
-          }),
-          // a preset fills the field; the list keeps what was picked
-          m(
-            'select.form-select.mt-2',
-            {
-              onchange: (event: Event) => {
-                if (value(event)) {
-                  form.model = value(event)
-                }
-              },
-            },
-            [
-              m('option', { value: '' }, t('crea.settings.presetPlaceholder')),
-              ...MODEL_PRESETS.map((preset) => m('option', { value: preset }, preset)),
-            ],
-          ),
-          hint(t('crea.settings.modelHint', { model: this.defaultModel })),
-        ]),
+        this.modelFields(model),
         fieldset(t('crea.settings.effort'), [
           m(
             'select.form-select',
@@ -334,12 +304,20 @@ export class CreaSettings implements ClassComponent {
         ]),
         m(
           'button.btn.btn-md.btn-primary',
-          { type: 'button', disabled: this.saving || !loaded, onclick: () => this.save() },
+          {
+            type: 'button',
+            disabled: this.saving || !loaded || model === null,
+            onclick: () => this.save(),
+          },
           t('save'),
         ),
         m(
           'button.btn.btn-md.btn-secondary.ms-2',
-          { type: 'button', disabled: this.testing || !loaded, onclick: () => this.test() },
+          {
+            type: 'button',
+            disabled: this.testing || !loaded || model === null,
+            onclick: () => this.test(),
+          },
           t('crea.settings.testModel'),
         ),
         m('hr.my-4'),
@@ -373,6 +351,51 @@ export class CreaSettings implements ClassComponent {
         ),
         loaded ? null : m('small.text-muted.d-block.mt-2', t('crea.settings.unavailable')),
       ]),
+    ])
+  }
+
+  private modelFields(model: string | null) {
+    const { form } = this
+    const versioned = MODEL_FAMILIES.includes(form.family)
+    // not the value of the select: Mithril sets that before it adds the option of a stored name
+    const option = (family: string, text: string) =>
+      m('option', { value: family, selected: family === form.family }, text)
+    return m('.b-form-group.mb-3', [
+      m('.d-flex.gap-2', [
+        m('.flex-grow-1', [
+          m('label.form-label', { for: 'crea-model' }, t('crea.settings.model')),
+          m(
+            'select.form-select#crea-model',
+            {
+              onchange: (event: Event) => {
+                form.family = value(event)
+                form.version = ''
+              },
+            },
+            [
+              option('', t('crea.settings.modelDefault', { model: this.defaultModel })),
+              MODEL_FAMILIES.map((family) => option(family, family)),
+              // a stored name that is no family with a version: offered as it is
+              form.family && !versioned ? option(form.family, form.family) : null,
+            ],
+          ),
+        ]),
+        m('div', { class: classes.modelVersion }, [
+          m('label.form-label', { for: 'crea-model-version' }, t('crea.settings.modelVersion')),
+          m('input.form-control#crea-model-version', {
+            type: 'text',
+            inputmode: 'decimal',
+            autocomplete: 'off',
+            disabled: !versioned,
+            value: form.version,
+            oninput: (event: Event) => {
+              form.version = value(event)
+            },
+          }),
+        ]),
+      ]),
+      // the name Crea is asked under
+      hint(model === null ? t('crea.settings.modelVersionHint') : model || this.defaultModel),
     ])
   }
 
