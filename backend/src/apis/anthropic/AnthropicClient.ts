@@ -59,18 +59,45 @@ const FAST_MODE_BETA = 'fast-mode-2026-02-01'
  * The model that keys matching entries, named here rather than taken from the
  * settings - and both halves of that are decisions rather than shortcuts.
  *
- * Haiku, because keying is a mechanical job on one short sentence and this is the
- * model the whole matching behaviour was measured on: 89 % of 588 offer/need pairs
- * found when the two halves arrive months apart, at 0,60-0,89 $ per 735 entries.
+ * Haiku, because keying is a mechanical job on one short sentence. This one was measured
+ * against its predecessor, Claude Haiku 4.5, over 588 searches whose two halves arrive
+ * months apart (GMS-234). On the words alone it finds a partner for 95 % of them instead of
+ * 86 %; read the way the GMS reads them, through its merges and pointers, for 98 % instead
+ * of 95 %, and the right one stands first for 80 % instead of 66 %.
+ *
+ * Keying 735 entries costs 0.41 $ instead of 1.95 $. It gives an entry ten or eleven words
+ * where the old model gave six or seven, though, and that has two consequences in the GMS:
+ * every word of a newly keyed entry is checked there by a larger model, so keying many
+ * entries again costs far more there than here, and entries that have little to do with
+ * each other touch more often. The levels of brightness are set for that
+ * (`LEVEL_THRESHOLDS` in the GMS).
  *
  * Not the model an admin picks for Crea, and that is the important half. Crea's
  * output is a text for one human to read, so a different model there means different
  * wording and that is the community's business. The output here is a shared
  * vocabulary: two communities on two models would coin two words for one thing, and
- * their members would stop finding each other. One model for everyone until somebody
- * has measured how far two of them agree.
+ * their members would stop finding each other. One model for everyone.
+ *
+ * A community that updates later is no harm meanwhile: entries keyed by the two models find
+ * each other at least as well as two entries of the old one did (472 of 512 searches across
+ * the two, 437 before), though some glow less brightly until both are keyed anew. That is
+ * measured for these two models and says nothing about others.
+ *
+ * ⚠️ The model and the two settings below are part of what `KEYING_INSTRUCTION_VERSION`
+ * names. Change one of them and raise the version, or the old entries keep the words of the
+ * old model.
  */
-const KEYING_MODEL = 'claude-haiku-4-5'
+const KEYING_MODEL = 'claude-haiku-5-5'
+
+/**
+ * No thinking, at the lowest effort. Both are said out loud: left out, this model thinks,
+ * at medium effort.
+ *
+ * Measured, not saved on (GMS-234): thinking at low or medium effort found no more partners,
+ * brought more wrong ones along - 16 to 17 matches per search instead of 13 -, and cost more.
+ */
+const KEYING_THINKING = { type: 'disabled' } as const
+const KEYING_EFFORT = 'low'
 
 /**
  * The cap on one answer - the number the measurements used, with ten entries in a call
@@ -577,7 +604,8 @@ export class AnthropicClient {
    * (GMS-215). Removing the markers, quoting the sentence and checking the answer were
    * measured as well, and each of them was got round. A call with one entry has nobody
    * else in it to take over. Measured, the smuggled block then came back as a second
-   * record, numbered 2, which the `nr` check below drops (3 of 3); at worst its words
+   * record, numbered 2, which the `nr` check below drops (54 of 54 with the model of
+   * today, in the sentence and in the details, GMS-234); at worst its words
    * would stay on the writer's own entry - stuffing one's own key words, which the 160
    * characters of a summary and the first 300 of the details bound.
    *
@@ -592,14 +620,19 @@ export class AnthropicClient {
    * vocabulary, the last one included: the first writes the cache at 1.25 times the
    * input price, each later one reads it at a tenth - and reads it only if it carries
    * the marker too. A single call would pay for the write and never read it.
-   * Measured for a re-keying of ten thousand entries in groups of ten: about 30 $ with
-   * the cache, against about 16 $ for the old calls of ten entries and about 120 $ for
-   * single calls without the cache (GMS-215). Below 4,096 tokens - a young vocabulary -
-   * Haiku caches nothing, and says so with zeros in the usage line, not with an error.
+   * Measured for a re-keying in groups of ten, over a vocabulary of up to 4,000 words:
+   * about 6 $ for ten thousand entries with the cache (GMS-234); the same tokens without
+   * it come to about 23 $. The instruction alone is long enough for this model to cache.
    *
    * Answers with the record numbered 1, or with nothing. A record with any other number
-   * belongs to no entry and is dropped rather than guessed at. A missing one costs
-   * nothing - the entry keeps no keying and the next pass picks it up again.
+   * belongs to no entry and is dropped rather than guessed at. A missing one loses
+   * nothing - the entry keeps what it had and the next pass asks again.
+   *
+   * Nothing, too, where the model declines the entry: that is an answer about this one
+   * sentence, not a failure of the API. Thrown, two declined entries next to each other
+   * would look like an outage, end every pass at the same place, and nobody behind them
+   * would get their words. None of the 7,000 calls of the measurement was declined. A
+   * whole group of them at the head of the list would still end the pass there.
    */
   public async keyMatchingEntry(
     entry: KeyableEntry,
@@ -610,6 +643,7 @@ export class AnthropicClient {
       {
         model: KEYING_MODEL,
         max_tokens: KEYING_MAX_TOKENS,
+        thinking: KEYING_THINKING,
         // One block, instruction and vocabulary together, because that is the shape
         // that was measured, with the cache and without it. Not to be split into two
         // so the instruction could be cached on its own - that is a different prompt,
@@ -622,7 +656,10 @@ export class AnthropicClient {
           },
         ],
         messages: [{ role: 'user', content: keyingUserMessage([entry]) }],
-        output_config: { format: { type: 'json_schema', schema: KEYING_SCHEMA } },
+        output_config: {
+          effort: KEYING_EFFORT,
+          format: { type: 'json_schema', schema: KEYING_SCHEMA },
+        },
       },
       // Fast mode is a premium price for a faster answer, and nobody is waiting for
       // this one: the member's save button returned long ago.
@@ -632,6 +669,12 @@ export class AnthropicClient {
     logger.info(
       `matching keying usage: input=${message.usage.input_tokens} cacheRead=${message.usage.cache_read_input_tokens} cacheWrite=${message.usage.cache_creation_input_tokens} output=${message.usage.output_tokens}`,
     )
+    if (message.stop_reason === 'refusal') {
+      logger.warn(
+        `matching keying: the model declined the entry (${message.stop_details?.category})`,
+      )
+      return undefined
+    }
     this.assertNotTruncated(message, KEYING_MAX_TOKENS)
 
     const answer = JSON.parse(this.firstTextBlock(message)) as KeyingAnswer

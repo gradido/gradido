@@ -7,28 +7,29 @@ import { KEY_CATEGORIES } from '@/data/MatchingKey.enum'
  * Stored on every entry, and the whole point of storing it is that this instruction
  * WILL change: it is going to be improved against real entries, and without a version
  * that improvement would only ever reach entries written after it. Raise this string
- * whenever anything in `KEYING_INSTRUCTION`, `KEYING_SCHEMA` or the shape of the user
- * message below changes, and the keying run works through everything that still
+ * whenever anything in `KEYING_INSTRUCTION`, `KEYING_SCHEMA`, the shape of the user
+ * message below or the model that reads them (`KEYING_MODEL` and its settings in
+ * `AnthropicClient`) changes, and the keying run works through everything that still
  * carries an older one.
  *
  * ⚠️ A re-keying changes who matches whom. Somebody who saw twelve people light up on
  * the map yesterday may see nine today. Deliberate and rare, not by the way.
  *
- * `gms214` is the measurement this text comes from - the `gms176` text (one call per
- * entry, the profession question folded in rather than asked separately), with the
- * details added as a reading aid in three checked replacements, and a message that
- * carries them.
+ * `gms234` is the measurement of this text on Claude Haiku 5.5. The text itself is the one
+ * of `gms214`, unchanged: the `gms176` text (one call per entry, the profession question
+ * folded in rather than asked separately), with the details added as a reading aid in
+ * three checked replacements, and a message that carries them.
  */
-export const KEYING_INSTRUCTION_VERSION = 'gms214-1'
+export const KEYING_INSTRUCTION_VERSION = 'gms234-1'
 
 /**
  * What the model is asked to do with one entry.
  *
  * ⛔ This text is not to be tidied. It is the wording that was measured over 588
  * offer/need pairs and, for the details, over 53 entries that carry some (GMS-214),
- * and the numbers the whole plan rests on - 89 % of pairs found when the two halves
- * arrive months apart - are numbers about THIS text. Any edit is a new experiment and
- * needs a new version above.
+ * and the numbers the whole plan rests on - 95 % of pairs found when the two halves
+ * arrive months apart (GMS-234) - are numbers about THIS text. Any edit is a new
+ * experiment and needs a new version above.
  *
  * German, and that is a decision rather than an oversight (plan decision E-1). The
  * shared vocabulary is German because German hands out the compound word instead of
@@ -51,13 +52,13 @@ export const KEYING_INSTRUCTION_VERSION = 'gms214-1'
  *
  * The details are a reading aid: they tell the model how an ambiguous or vague
  * sentence is meant. With them, such sentences found their partner in 59 of 63 cases
- * instead of 21, and the wrong reading fell from 27 hits to 10 (GMS-214). Measured with
- * ten entries in a call; keyed one per call, as now, it has not been measured.
+ * instead of 21, and the wrong reading fell from 27 hits to 10 (GMS-214, ten entries in
+ * a call). One entry per call and on the model of today it is 60 of 63 (GMS-234).
  *
  * ⚠️ The paragraph about them asks the model to key the SENTENCE only, and that
  * boundary does not hold - a request is not a boundary. Measured, the more precise kind
  * of thing named in the details lands in the keys anyway, and carries part of the gain;
- * other words from the details reach the keys of 59 to 68 of 159 entries, and a typed
+ * other words from the details reach the keys of 88 of 159 entries, and a typed
  * search finds an entry by such a word faintly at most (stage 1 or 2). Accepted rather
  * than filtered: a word filter has not been measured. What bounds it is how much of the
  * details the model gets to read - see `KEYING_DETAILS_MAX_CHARS`.
