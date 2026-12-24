@@ -3,7 +3,8 @@ import { Field, InputType } from 'type-graphql'
 import { CREA_EFFORTS } from '@/apis/anthropic/crea/settings'
 
 // Admin input for the Crea settings (DO-4). An empty/null `model` clears the override
-// and falls back to the env default; `effort` must be one of the allowed levels;
+// and falls back to the env default; `effort` must be one of the allowed levels, or the
+// 'disabled' an admin tab opened before the last deploy may send, which counts as 'low';
 // `fastMode` asks for faster output at premium pricing where the model supports it.
 @InputType()
 export class CreaSettingsInput {
@@ -14,7 +15,7 @@ export class CreaSettingsInput {
 
   @Field()
   @IsString()
-  @IsIn([...CREA_EFFORTS])
+  @IsIn([...CREA_EFFORTS, 'disabled'])
   effort: string
 
   @Field(() => Boolean, { nullable: true })

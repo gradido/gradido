@@ -21,9 +21,9 @@ import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graph
 import { AnthropicClient } from '@/apis/anthropic/AnthropicClient'
 import { buildCreaRecordRows } from '@/apis/anthropic/crea/records'
 import {
-  type CreaEffort,
   defaultCreaModel,
   readCreaSettings,
+  toCreaEffort,
   writeCreaSettings,
 } from '@/apis/anthropic/crea/settings'
 import {
@@ -234,7 +234,7 @@ export class CreaResolver {
     const firstCreationSigner = await readFirstCreationSigner()
     const settings = await writeCreaSettings(
       input.model ?? null,
-      input.effort as CreaEffort,
+      toCreaEffort(input.effort),
       input.fastMode ?? false,
     )
     return {
@@ -313,7 +313,7 @@ export class CreaResolver {
       return { ok: false, code: 'api_inactive', message: '', fastMode: 'off', fastModeDetail: '' }
     }
     const model = input.model?.trim() || defaultCreaModel()
-    return client.probeModel(model, input.effort as CreaEffort, input.fastMode ?? false)
+    return client.probeModel(model, toCreaEffort(input.effort), input.fastMode ?? false)
   }
 }
 

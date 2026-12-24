@@ -181,9 +181,7 @@ export class AnthropicClient {
       {
         model: params.model,
         max_tokens: params.maxTokens,
-        // Effort 'disabled' keeps thinking off (the lean single-JSON default); any level
-        // switches on adaptive thinking and raises max_tokens for the reasoning that
-        // precedes the JSON. Model + effort come from the admin settings (DO-4).
+        // Model + effort come from the admin settings (DO-4).
         thinking: params.thinking,
         system: [
           {
@@ -193,9 +191,10 @@ export class AnthropicClient {
           },
         ],
         messages: [{ role: 'user', content: this.buildUserMessage(input, remark) }],
-        output_config: params.effort
-          ? { effort: params.effort, format: { type: 'json_schema', schema: CREA_OUTPUT_SCHEMA } }
-          : { format: { type: 'json_schema', schema: CREA_OUTPUT_SCHEMA } },
+        output_config: {
+          effort: params.effort,
+          format: { type: 'json_schema', schema: CREA_OUTPUT_SCHEMA },
+        },
       },
       params.fastMode,
     )
@@ -240,9 +239,10 @@ export class AnthropicClient {
           },
         ],
         messages: [{ role: 'user', content: this.buildRewriteUserMessage(input, remark) }],
-        output_config: params.effort
-          ? { effort: params.effort, format: { type: 'json_schema', schema: CREA_REWRITE_SCHEMA } }
-          : { format: { type: 'json_schema', schema: CREA_REWRITE_SCHEMA } },
+        output_config: {
+          effort: params.effort,
+          format: { type: 'json_schema', schema: CREA_REWRITE_SCHEMA },
+        },
       },
       params.fastMode,
     )
@@ -295,9 +295,10 @@ export class AnthropicClient {
           },
         ],
         messages: [{ role: 'user', content: this.buildBatchUserMessage(input, remark) }],
-        output_config: params.effort
-          ? { effort: params.effort, format: { type: 'json_schema', schema: CREA_BATCH_SCHEMA } }
-          : { format: { type: 'json_schema', schema: CREA_BATCH_SCHEMA } },
+        output_config: {
+          effort: params.effort,
+          format: { type: 'json_schema', schema: CREA_BATCH_SCHEMA },
+        },
       },
       params.fastMode,
     )
@@ -347,9 +348,10 @@ export class AnthropicClient {
           },
         ],
         messages: [{ role: 'user', content: this.buildBatchRewriteUserMessage(input, remark) }],
-        output_config: params.effort
-          ? { effort: params.effort, format: { type: 'json_schema', schema: CREA_REWRITE_SCHEMA } }
-          : { format: { type: 'json_schema', schema: CREA_REWRITE_SCHEMA } },
+        output_config: {
+          effort: params.effort,
+          format: { type: 'json_schema', schema: CREA_REWRITE_SCHEMA },
+        },
       },
       params.fastMode,
     )
@@ -403,7 +405,7 @@ export class AnthropicClient {
           { role: 'user' as const, content: userMessage },
         ],
         // No output_config.format here: a chat answer is prose, not a schema.
-        ...(params.effort ? { output_config: { effort: params.effort } } : {}),
+        output_config: { effort: params.effort },
       },
       params.fastMode,
     )
@@ -449,12 +451,10 @@ export class AnthropicClient {
             },
           ],
           messages: [{ role: 'user', content: buildFirstCreationUserMessage(entries, language) }],
-          output_config: params.effort
-            ? {
-                effort: params.effort,
-                format: { type: 'json_schema', schema: FIRST_CREATION_SCHEMA },
-              }
-            : { format: { type: 'json_schema', schema: FIRST_CREATION_SCHEMA } },
+          output_config: {
+            effort: params.effort,
+            format: { type: 'json_schema', schema: FIRST_CREATION_SCHEMA },
+          },
         },
         params.fastMode,
         // maxRetries 0: the SDK's timeout is per attempt, and a retry would double the deadline.
@@ -506,21 +506,13 @@ export class AnthropicClient {
     fastMode: string
     fastModeDetail: string
   }> {
-    const body: Anthropic.MessageCreateParamsNonStreaming =
-      effort === 'disabled'
-        ? {
-            model,
-            max_tokens: 64,
-            thinking: { type: 'disabled' },
-            messages: [{ role: 'user', content: 'Reply with the single word: OK' }],
-          }
-        : {
-            model,
-            max_tokens: 4096,
-            thinking: { type: 'adaptive' },
-            output_config: { effort },
-            messages: [{ role: 'user', content: 'Reply with the single word: OK' }],
-          }
+    const body: Anthropic.MessageCreateParamsNonStreaming = {
+      model,
+      max_tokens: 4096,
+      thinking: { type: 'adaptive' },
+      output_config: { effort },
+      messages: [{ role: 'user', content: 'Reply with the single word: OK' }],
+    }
 
     // With fast mode requested, probe it explicitly and report a downgrade rather than
     // hiding it, so the admin learns before saving that this model answers normally but

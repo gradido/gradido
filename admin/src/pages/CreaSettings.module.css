@@ -1,3 +1,7 @@
 .creaSettingsForm {
   max-width: 640px;
 }
+
+.modelVersion {
+  flex: 0 0 5.5rem;
+}

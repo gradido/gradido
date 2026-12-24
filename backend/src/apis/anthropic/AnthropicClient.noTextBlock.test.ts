@@ -22,8 +22,9 @@ jest.mock('log4js', () => ({ getLogger: () => mockLogger }))
 jest.mock('./crea/settings', () => ({
   resolveCreaModelParams: async () => ({
     model: 'claude-test',
-    thinking: { type: 'enabled', budget_tokens: 1024 },
-    maxTokens: 8192,
+    thinking: { type: 'adaptive' },
+    effort: 'low',
+    maxTokens: 16000,
     fastMode: false,
   }),
 }))

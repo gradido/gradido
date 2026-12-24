@@ -402,6 +402,10 @@ deliberately. Global for now, extendable per community. Guarded by a dedicated
 answer quality, so moderators inherit the effect but not the control. A "test model" probe
 catches typos before they would break Crea for everyone.
 
+The UI offers the model families and takes the version as typed, so a new version needs no
+release. Thinking is always on, at `low` effort where nothing else is chosen: the newer models
+refuse a call that switches it off.
+
 A model self-report label was **rejected**: models do not reliably know their own
 identifier, and a line that merely echoes our own setting would be circular.
 
