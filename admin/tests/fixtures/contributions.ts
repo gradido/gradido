@@ -59,8 +59,8 @@ export const contributionList = (
 ) => ({ contributionCount, contributionList })
 
 export const groups = [
-  { id: 1, tag: 'garten', name: 'Garten', hashtagsAdoptedAt: null, hashtagsAdoptedCount: 0 },
-  { id: 2, tag: 'kueche', name: null, hashtagsAdoptedAt: null, hashtagsAdoptedCount: 0 },
+  { id: 1, tag: 'garten', name: 'Garten' },
+  { id: 2, tag: 'kueche', name: null },
 ]
 
 /** A message of a contribution's thread, as adminListContributionMessages lists it. */

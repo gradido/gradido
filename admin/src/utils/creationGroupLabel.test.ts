@@ -13,7 +13,7 @@ describe('creationGroupLabel', () => {
     expect(creationGroupLabel({ tag: 'music', name: 'Musik' })).toBe('Musik')
   })
 
-  // An old inline hashtag adopted into a group can have no name yet.
+  // The name is optional where a group is made.
   it('falls back to the bare tag when there is no name', () => {
     expect(creationGroupLabel({ tag: 'sports', name: null })).toBe('#sports')
     expect(creationGroupLabel({ tag: 'sports', name: '' })).toBe('#sports')

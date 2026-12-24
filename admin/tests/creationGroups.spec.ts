@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
-import { expect, Failure, settled, test } from './fixtures/graphql'
+import { expect, Failure, test } from './fixtures/graphql'
 import { signedInAnswers, signIn } from './fixtures/signIn'
 
 type Variables = Record<string, unknown>
@@ -11,15 +11,9 @@ const group = (id: number, more: Record<string, unknown> = {}) => ({
   id,
   tag: `tag${id}`,
   name: `Group ${id}`,
-  hashtagsAdoptedAt: null,
-  hashtagsAdoptedCount: null,
   ...more,
 })
-const GROUPS = [
-  group(1),
-  group(2, { name: null, hashtagsAdoptedAt: '2026-10-01T10:00:00.000Z', hashtagsAdoptedCount: 3 }),
-  group(3, { hashtagsAdoptedAt: '2026-10-02T10:00:00.000Z', hashtagsAdoptedCount: 0 }),
-]
+const GROUPS = [group(1), group(2, { name: null }), group(3)]
 
 test.beforeEach(async ({ graphql }) => {
   graphql.answer({ ...signedInAnswers(), creationGroups: GROUPS })
@@ -29,7 +23,6 @@ const rows = (page: Page) => page.locator('.creation-group-list > li')
 const row = (page: Page, index: number) => rows(page).nth(index)
 const field = (page: Page, label: string) => page.getByRole('textbox', { name: label, exact: true })
 const addButton = (page: Page) => page.getByRole('button', { name: words.add, exact: true })
-const dialog = (page: Page) => page.getByRole('dialog')
 const asked = (graphql: { sentFor: (field: string) => { variables: Variables }[] }, name: string) =>
   graphql.sentFor(name).map((sent) => sent.variables)
 const open = async (page: Page) => {
@@ -37,16 +30,52 @@ const open = async (page: Page) => {
   await expect(rows(page)).toHaveCount(3)
 }
 
-test('lists the groups, and where their old hashtags stand', async ({ page }) => {
+test('lists the groups, each with its tag and the one button', async ({ page }) => {
   await open(page)
 
   await expect(page.locator('.h2')).toHaveText(words.title)
   // by label, not as the server sends them: "#tag2" before "Group 1"
   // a group without a name shows a dash for it
-  await expect(row(page, 0)).toContainText('—#tag2geprüft am 1.10.2026 — 3 übernommen')
-  await expect(row(page, 1)).toContainText(`Group 1#tag1${words.adoption.stateUnchecked}`)
-  await expect(row(page, 2)).toContainText('geprüft am 2.10.2026 — nichts gefunden')
+  await expect(row(page, 0)).toHaveText(`—#tag2${words.edit}`)
+  await expect(row(page, 1)).toHaveText(`Group 1#tag1${words.edit}`)
+  await expect(row(page, 2)).toHaveText(`Group 3#tag3${words.edit}`)
 })
+
+// Bernd, 24.12.2026: a long name squeezed the buttons of its row, and their words broke.
+for (const width of [1280, 768, 360, 320]) {
+  test(`keeps the button of a row on one line beside a long name, ${width}px wide`, async ({
+    page,
+    graphql,
+  }) => {
+    const name = 'Menschlich Wirtschaften Potsdam und Umgebung mit einem wirklich langen Namen'
+    graphql.answer({
+      creationGroups: [group(1, { name: 'A' }), group(2, { name, tag: 'MW-Potsdam-und-Umgebung' })],
+    })
+    await page.setViewportSize({ width, height: 800 })
+    await signIn(page, '/creation-groups')
+    await expect(rows(page)).toHaveCount(2)
+
+    const box = async (index: number) => {
+      const found = await row(page, index).getByRole('button', { name: words.edit }).boundingBox()
+      if (!found) {
+        throw new Error(`row ${index} has no button`)
+      }
+      return found
+    }
+    const [short, long] = [await box(0), await box(1)]
+    // as wide and as high as beside a short name, at the same edge
+    expect(long.width).toBeCloseTo(short.width, 0)
+    expect(long.height).toBeCloseTo(short.height, 0)
+    expect(long.x).toBeCloseTo(short.x, 0)
+    // in the row of its name, not below it
+    const nameBox = await row(page, 1).getByText(name).boundingBox()
+    expect(nameBox && nameBox.x + nameBox.width).toBeLessThanOrEqual(long.x)
+    const over = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(over).toBe(0)
+  })
+}
 
 test('says so where there is no group yet', async ({ page, graphql }) => {
   graphql.answer({ creationGroups: [] })
@@ -157,127 +186,5 @@ test.describe('a group renamed', () => {
 
     await expect(page.getByRole('alert')).toContainText('TAG_TAKEN')
     await expect(row(page, 1).getByPlaceholder(words.tag)).toHaveValue('tag1')
-  })
-})
-
-test.describe('the old hashtags of a group', () => {
-  const check = (page: Page, index: number) =>
-    row(page, index).getByRole('button', { name: words.adoption.check }).click()
-  const okButton = (page: Page) => dialog(page).locator('.modal-footer .btn-primary')
-
-  test('are counted, and taken over as chosen', async ({ page, graphql }) => {
-    let answer = (_: unknown) => undefined as unknown
-    graphql.answer({
-      legacyHashtagCounts: () =>
-        new Promise((resolve) => {
-          answer = resolve
-        }),
-      adoptLegacyHashtags: group(1),
-    })
-    await open(page)
-
-    await check(page, 1)
-    await expect(dialog(page).locator('.modal-title')).toHaveText(
-      'Alte Hashtags in Group 1 übernehmen',
-    )
-    await expect(dialog(page)).toContainText(words.adoption.searching)
-    await expect(okButton(page)).toBeDisabled()
-    answer({ exact: 2, loose: 1 })
-
-    await expect(dialog(page)).toContainText('2 ältere Beiträge schreiben #tag1 im Text.')
-    await expect(okButton(page)).toHaveText('3 übernehmen')
-    await dialog(page).getByRole('checkbox').uncheck()
-    await expect(okButton(page)).toHaveText('2 übernehmen')
-    await okButton(page).click()
-
-    await expect(page.getByRole('alert')).toContainText(words.adoption.done)
-    await expect(dialog(page)).toBeHidden()
-    expect(asked(graphql, 'legacyHashtagCounts')).toEqual([{ id: 1 }])
-    expect(asked(graphql, 'adoptLegacyHashtags')).toEqual([{ id: 1, includeLoose: false }])
-    expect(graphql.sentFor('creationGroups')).toHaveLength(2)
-  })
-
-  test('are marked as looked at where there are none', async ({ page, graphql }) => {
-    graphql.answer({ legacyHashtagCounts: { exact: 0, loose: 0 }, adoptLegacyHashtags: group(2) })
-    await open(page)
-
-    // a group without a name is called by its tag
-    await check(page, 0)
-    await expect(dialog(page).locator('.modal-title')).toHaveText(
-      'Alte Hashtags in #tag2 übernehmen',
-    )
-    await expect(dialog(page)).toContainText(words.adoption.foundNothing)
-    await expect(dialog(page).getByRole('checkbox')).toHaveCount(0)
-    await expect(okButton(page)).toHaveText(words.adoption.markChecked)
-    await okButton(page).click()
-
-    await expect(dialog(page)).toBeHidden()
-    expect(asked(graphql, 'adoptLegacyHashtags')).toEqual([{ id: 2, includeLoose: true }])
-  })
-
-  test('may be only those written with a space', async ({ page, graphql }) => {
-    graphql.answer({ legacyHashtagCounts: { exact: 0, loose: 2 } })
-    await open(page)
-
-    await check(page, 1)
-
-    await expect(dialog(page)).toContainText('0 ältere Beiträge schreiben #tag1 im Text.')
-    await expect(dialog(page).getByRole('checkbox')).toBeChecked()
-    await expect(dialog(page)).not.toContainText(words.adoption.foundNothing)
-    await expect(okButton(page)).toHaveText('2 übernehmen')
-  })
-
-  test('close the window where they could not be counted', async ({ page, graphql }) => {
-    graphql.answer({ legacyHashtagCounts: new Failure('timeout') })
-    await open(page)
-
-    await check(page, 0)
-
-    await expect(page.getByRole('alert')).toContainText('timeout')
-    await expect(dialog(page)).toBeHidden()
-  })
-
-  test('leave the window open where they could not be taken over', async ({ page, graphql }) => {
-    graphql.answer({
-      legacyHashtagCounts: { exact: 2, loose: 0 },
-      adoptLegacyHashtags: new Failure('locked'),
-    })
-    await open(page)
-
-    await check(page, 0)
-    await okButton(page).click()
-
-    await expect(page.getByRole('alert')).toContainText('locked')
-    await expect(dialog(page)).toBeVisible()
-    await expect(okButton(page)).toHaveText('2 übernehmen')
-  })
-
-  test('are those of the group opened last, whatever answers late', async ({ page, graphql }) => {
-    const held: ((answer: unknown) => void)[] = []
-    graphql.answer({
-      legacyHashtagCounts: ({ id }: Variables) =>
-        id === 1 ? new Promise((resolve) => held.push(resolve)) : { exact: 5, loose: 0 },
-      adoptLegacyHashtags: group(3),
-    })
-    await open(page)
-
-    await check(page, 1)
-    await dialog(page).locator('.modal-footer .btn-secondary').click()
-    await expect(dialog(page)).toBeHidden()
-    await check(page, 2)
-    await expect(okButton(page)).toHaveText('5 übernehmen')
-    await expect.poll(() => held.length).toBe(1)
-    // the search of the window closed fails late: it closes nothing, and says nothing
-    held[0](new Failure('timeout'))
-
-    await settled(page)
-    await expect(page.getByRole('alert')).toHaveCount(0)
-    await expect(okButton(page)).toHaveText('5 übernehmen')
-    await okButton(page).click()
-
-    // the answer first, as the tests above: the request goes out after the click, not with it
-    await expect(page.getByRole('alert')).toContainText(words.adoption.done)
-    await expect(dialog(page)).toBeHidden()
-    expect(asked(graphql, 'adoptLegacyHashtags')).toEqual([{ id: 3, includeLoose: true }])
   })
 })
