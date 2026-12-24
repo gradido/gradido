@@ -29,8 +29,7 @@ import { peterLustig } from '@/seeds/users/peter-lustig'
 // Group functions: the group field is the ONLY thing that puts a contribution into a
 // group. A "#word" in the memo is ordinary text -- it must not pull a contribution into a
 // group's search results, nor into that group's moderator scope, which is a real access
-// boundary. The hashtags that predate the field are adopted into real links per group from
-// the admin; nothing reads the memo for a group.
+// boundary. Nothing reads the memo for a group.
 
 jest.mock('core', () => {
   const originalModule = jest.requireActual('core')
@@ -164,8 +163,7 @@ describe('only the group field puts a contribution into a group', () => {
     resetToken()
   })
 
-  // The counterpart of adopting the old stock in the admin: everything else goes through
-  // the field. A hashtag on its own means nothing any more.
+  // Everything goes through the field. A hashtag on its own means nothing any more.
   it('does not put a contribution into a group just because its memo names one', async () => {
     expect(await listMemos('music')).not.toContain(UNCONVERTED)
     expect(await groupsShownFor(UNCONVERTED)).toEqual([])
@@ -175,12 +173,11 @@ describe('only the group field puts a contribution into a group', () => {
     expect(await listMemos('music')).toContain(ASSIGNED_MUSIC)
   })
 
-  // The stamp is what tells "deliberately no group" apart from "never said anything". Two
-  // features read it and neither would complain if it went missing: the submission field
-  // pre-fills from the last contribution that carries one, and the legacy-hashtag adoption
-  // deliberately passes over any contribution that has one. Submitting writes it either way
-  // -- a group was chosen, or none was -- and it rides along on the insert, so a change to
-  // that path could drop it without a single other test noticing.
+  // The stamp is what tells "deliberately no group" apart from "never said anything". The
+  // submission field pre-fills from the last contribution that carries one, and would not
+  // complain if it went missing. Submitting writes it either way -- a group was chosen, or none
+  // was -- and it rides along on the insert, so a change to that path could drop it without a
+  // single other test noticing.
   it('stamps every submission, whether or not a group was chosen', async () => {
     const withGroup = await DbContribution.findOneOrFail({ where: { memo: ASSIGNED_MUSIC } })
     const withoutGroup = await DbContribution.findOneOrFail({ where: { memo: DELIBERATELY_NONE } })

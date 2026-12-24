@@ -33,8 +33,7 @@ function joinRelationsRecursive(
 // --- Group functions: creation-group filter + moderator visibility scope ---
 
 // A contribution "carries" tag T if it is linked to T. Nothing else — the memo is not
-// consulted. The inline "#tag" convention that predates the group field is no longer
-// resolved on read; that stock is adopted into real links per group, from the admin.
+// consulted: a "#tag" in it is ordinary text.
 //
 // Both this and UNTAGGED_SQL are served by idx_ccg_contribution_id, so they stay cheap on a
 // large table. That is the point of reading links only: the previous version compared the

@@ -173,8 +173,7 @@ describe('creation groups with capitals and accented letters', () => {
 
   // ⚠️ A group must not clash with ITSELF. The lookup goes by tag_key, which ignores case,
   // so searching for a new capitalisation returns the very group being renamed. Without an
-  // id check that reads as "already exists", and a cosmetic respelling is refused, as is the
-  // one way to reach memos carrying a misspelling: rename the group onto it, adopt, rename back.
+  // id check that reads as "already exists", and a cosmetic respelling is refused.
   describe('respelling a group as itself', () => {
     it('allows dropping an umlaut from its own slug', async () => {
       const tag = await makeTag('Mönchengladbach', 'Mönchengladbach')
@@ -190,7 +189,6 @@ describe('creation groups with capitals and accented letters', () => {
       expect(reloaded.tag).toBe('Feuerwache')
     })
 
-    // The round trip is the point: rename onto the misspelling, adopt, rename back.
     it('survives being renamed there and back', async () => {
       const tag = await makeTag('Grünwald', 'Grünwald')
       await resolver.editCreationGroup(tag.id, 'Grunwald', null)
@@ -256,14 +254,9 @@ describe('addCreationGroup', () => {
     expect((await reload(taken.id)).name).toBe('Löschzug')
   })
 
-  it('answers the new group as never looked at for legacy hashtags', async () => {
+  it('answers the new group as it is stored: the tag without its #, the name trimmed', async () => {
     const created = await resolver.addCreationGroup('#neuegruppe', '  Neue Gruppe  ')
-    expect(created).toMatchObject({
-      tag: 'neuegruppe',
-      name: 'Neue Gruppe',
-      hashtagsAdoptedAt: null,
-      hashtagsAdoptedCount: null,
-    })
+    expect(created).toMatchObject({ tag: 'neuegruppe', name: 'Neue Gruppe' })
     expect((await reload(created.id)).tag).toBe('neuegruppe')
   })
 })

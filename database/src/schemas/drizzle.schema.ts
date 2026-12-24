@@ -376,8 +376,6 @@ export const creationGroupsTable = mysqlTable(
       .default(sql`current_timestamp(3)`)
       .onUpdateNow({ fsp: 3 })
       .notNull(),
-    hashtagsAdoptedAt: datetime('hashtags_adopted_at', { mode: 'date', fsp: 3 }).default(sql`NULL`),
-    hashtagsAdoptedCount: int('hashtags_adopted_count', { unsigned: true }).default(sql`NULL`),
   },
   (table) => [unique('uniq_creation_groups_tag_key').on(table.tagKey)],
 )
