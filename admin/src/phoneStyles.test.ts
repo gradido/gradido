@@ -554,7 +554,7 @@ describe('the phone rules of the contribution page and the member search', () =>
     expect(fromTheEdge - Number.parseInt(button?.width ?? '', 10)).toBe(12)
   })
 
-  it('lets a row of the creation groups wrap on a phone, and keeps the row of before at the desk', () => {
+  it('lets an edited row of the creation groups wrap on a phone, and at the desk no row', () => {
     const css = read(STYLES.creationGroups)
     const phone = phoneRules(css)
     expect(ruleFor(phone, '.creationGroupRow')?.declarations).toEqual({ 'flex-wrap': 'wrap' })
@@ -563,22 +563,17 @@ describe('the phone rules of the contribution page and the member search', () =>
       flex: '1 1 100%',
       'max-width': 'none',
     })
-    // The line its buttons start below.
-    expect(ruleFor(phone, '.creationGroupBreak')?.declarations).toEqual({
-      display: 'block',
-      'flex-basis': '100%',
-      height: '0',
-    })
-    // The tag is one word.
-    expect(ruleFor(phone, '.creationGroup')?.declarations).toEqual({ 'overflow-wrap': 'anywhere' })
 
-    // At the desk the row does not wrap, the line is not there, the fields are as narrow as
-    // before.
+    // At the desk the row does not wrap, the fields are as narrow as before.
     const desk = rules(outsideMedia(css))
     expect(ruleFor(desk, '.creationGroupRow')?.declarations).not.toHaveProperty('flex-wrap')
-    expect(ruleFor(desk, '.creationGroupBreak')?.declarations).toEqual({ display: 'none' })
     expect(ruleFor(desk, '.creationGroupInput')?.declarations).toEqual({ 'max-width': '220px' })
-    expect(ruleFor(desk, '.creationGroup')?.declarations).not.toHaveProperty('overflow-wrap')
+    // At every width the words of a row give way, not its button.
+    expect(ruleFor(desk, '.creationGroupWords')?.declarations).toMatchObject({
+      flex: '1',
+      'flex-wrap': 'wrap',
+      'min-width': '0',
+    })
   })
 
   it('holds no fixed colour more than before', () => {

@@ -8,14 +8,12 @@ import {
   dbUpdateCreationGroup,
   dbUpdateUserRoleVisibleCreationGroups,
   drizzleDb,
-  findCreationGroupById,
   getCreationGroups,
   invalidateCreationGroups,
 } from 'database'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { CreationGroup } from '@/graphql/model/CreationGroup'
-import { LegacyHashtagCounts } from '@/graphql/model/LegacyHashtagCounts'
 import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
@@ -23,7 +21,6 @@ import {
   creationGroupIdsInUserContributions,
 } from './util/contributions'
 import { parseModeratorScope } from './util/findContributions'
-import { adoptLegacyHashtags, countLegacyHashtags } from './util/legacyHashtagAdoption'
 
 // Normalise a slug into the form it is stored in: strip a leading '#', trim, and compose its
 // letters (NFC), so two tags that look the same are the same bytes as well. Rejected
@@ -110,12 +107,7 @@ export class CreationGroupResolver {
     const entry = { tag: normaliseTag(tag), name: name?.trim() ? name.trim() : null }
     const result = await dbInsertCreationGroup(entry)
     if (result.success) {
-      return new CreationGroup({
-        ...entry,
-        id: result.value,
-        hashtagsAdoptedAt: null,
-        hashtagsAdoptedCount: null,
-      })
+      return new CreationGroup({ ...entry, id: result.value })
     }
     // The unique key on tag_key decides: "Feuerwehr" is taken by "feuerwehr" as well, and two
     // admins adding the same group at once cannot both succeed.
@@ -178,47 +170,6 @@ export class CreationGroupResolver {
       }
     })
     invalidateCreationGroups()
-    return new CreationGroup(entry)
-  }
-
-  // What adopting the legacy hashtags would find for this group right now. Reads memos, so
-  // it runs only when an administrator opens the panel -- never on a list render.
-  @Authorized([RIGHTS.ADOPT_LEGACY_HASHTAGS])
-  @Query(() => LegacyHashtagCounts)
-  async legacyHashtagCounts(@Arg('id', () => Int) id: number): Promise<LegacyHashtagCounts> {
-    const entry = await findCreationGroupById(id)
-    if (!entry) {
-      throw new LogError('Creation group not found', id)
-    }
-    const counts = await countLegacyHashtags(entry.tag)
-    return new LegacyHashtagCounts(counts.exact, counts.loose)
-  }
-
-  // Link the contributions whose memo names this group into it, once and on purpose.
-  //
-  // Returns the group so the caller sees the new state without asking again. The timestamp
-  // is written even when nothing was found: that is how "I looked, there was nothing" is
-  // told apart from "nobody has looked yet", and without it a group with nothing to adopt
-  // would keep asking to be checked forever.
-  @Authorized([RIGHTS.ADOPT_LEGACY_HASHTAGS])
-  @Mutation(() => CreationGroup)
-  async adoptLegacyHashtags(
-    @Arg('id', () => Int) id: number,
-    @Arg('includeLoose', () => Boolean) includeLoose: boolean,
-  ): Promise<CreationGroup> {
-    const entry = await dbSelectCreationGroupById(id)
-    if (!entry) {
-      throw new LogError('Creation group not found', id)
-    }
-    const adopted = await adoptLegacyHashtags(entry.id, entry.tag, includeLoose)
-    entry.hashtagsAdoptedAt = new Date()
-    // The count of THIS run, not a running total: it answers "what did the last look do?".
-    // A second run after ticking the loose spelling reports what that second look added.
-    entry.hashtagsAdoptedCount = adopted
-    await dbUpdateCreationGroup(entry.id, {
-      hashtagsAdoptedAt: entry.hashtagsAdoptedAt,
-      hashtagsAdoptedCount: adopted,
-    })
     return new CreationGroup(entry)
   }
 

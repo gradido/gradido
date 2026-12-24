@@ -135,8 +135,7 @@ describe('the member said something once, long ago', () => {
   beforeAll(async () => {
     member = await userFactoryDrizzle(raeuberHotzenplotz)
     await loginAs('raeuber@hotzenplotz.de')
-    // A group of theirs from back then -- either chosen in the field, or adopted out of
-    // an old "#hexen" memo in the admin. Both leave the same thing behind: a link.
+    // A group of theirs from back then, chosen in the field.
     await submit('suggestion: hexen long ago', ['hexen'])
     await submit('suggestion: later, pre-field stock')
     await asPreFieldStock('suggestion: later, pre-field stock')

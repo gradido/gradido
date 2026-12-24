@@ -133,10 +133,7 @@ export async function dbInsertCreationGroup(
  */
 export async function dbUpdateCreationGroup(
   id: number,
-  values: Pick<
-    Partial<CreationGroupInsert>,
-    'tag' | 'name' | 'hashtagsAdoptedAt' | 'hashtagsAdoptedCount'
-  >,
+  values: Pick<Partial<CreationGroupInsert>, 'tag' | 'name'>,
   tx?: DrizzleTransaction,
 ): Promise<void> {
   if (Object.keys(values).length === 0) {

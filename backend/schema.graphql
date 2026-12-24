@@ -43,7 +43,6 @@ type Query {
   creationGroups: [CreationGroup!]!
   communityCreationGroups: [CreationGroup!]!
   myContributionCreationGroups: [CreationGroup!]!
-  legacyHashtagCounts(id: Int!): LegacyHashtagCounts!
   pendingEmailChange: PendingEmailChange
   adminEmailStatus(userId: Int!): AdminEmailStatus!
   firstCreationStatus: FirstCreationStatus!
@@ -684,8 +683,6 @@ type CreationGroup {
   id: Int!
   tag: String!
   name: String
-  hashtagsAdoptedAt: DateTime
-  hashtagsAdoptedCount: Int
 }
 
 type ContributionListResult {
@@ -760,11 +757,6 @@ type FirstCreationSigner {
   role: String
   eligible: Boolean!
   reason: String!
-}
-
-type LegacyHashtagCounts {
-  exact: Int!
-  loose: Int!
 }
 
 type PendingEmailChange {
@@ -1203,7 +1195,6 @@ type Mutation {
   testCreaModel(input: CreaSettingsInput!): CreaModelTestResult!
   addCreationGroup(name: String, tag: String!): CreationGroup!
   editCreationGroup(name: String, tag: String, id: Int!): CreationGroup!
-  adoptLegacyHashtags(includeLoose: Boolean!, id: Int!): CreationGroup!
   requestEmailChange(password: String!, email: String!): PendingEmailChange!
   resendEmailChange: PendingEmailChange!
   confirmEmailChange(code: String!): String!

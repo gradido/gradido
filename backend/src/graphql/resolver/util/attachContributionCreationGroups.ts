@@ -16,8 +16,7 @@ export interface HasCreationGroups {
 
 // Group functions: fill in the groups a contribution belongs to, for display.
 // A contribution belongs to the groups it is linked to — nothing else. A "#word" in a memo
-// is ordinary text; the inline convention that predates the group field is adopted into
-// real links per group, from the admin.
+// is ordinary text.
 // Batched: one query for the links of the whole page, the groups come from the cache; only a
 // group the cache does not know yet is asked for.
 export async function attachContributionCreationGroups(
