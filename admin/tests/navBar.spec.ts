@@ -689,6 +689,8 @@ test('keeps a number of the bar where the server could not count it', async ({ p
   graphql.answer({ groupsOpen: null })
   await page.clock.runFor(15000)
   await expect.poll(() => graphql.sentFor('groupsOpen').length).toBe(2)
+  // the bar sets its next question only after the answer: the clock may go on once it has it
+  await settled(page)
   graphql.answer(groupsOpen(null, 5))
   await page.clock.runFor(15000)
   await expect(supportNumber(page)).toHaveText('5')
