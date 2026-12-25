@@ -494,10 +494,11 @@ test.describe('on a phone', () => {
     await tab(page, de.userSearch.tabs.foreign).click()
     const cards = page.locator('.member-card')
 
-    await expect(cards.nth(0)).toContainText('Far Away')
-    await expect(cards.nth(0)).toContainText('wanderer1')
-    await expect(cards.nth(0)).toContainText(`${de.userSearch.knownSince} 15.1.2026`)
-    await expect(cards.nth(1)).toContainText('Fara Weg')
+    // stored without their name, the username stands in its place, once
+    await expect(cards.nth(0)).toHaveText(`wanderer1 Far Away${de.userSearch.knownSince} 15.1.2026`)
+    await expect(cards.nth(1)).toHaveText(
+      `Fara Wegwanderer2 Far Away${de.userSearch.knownSince} 15.1.2026`,
+    )
     await expect(cards.locator('.badge')).toHaveCount(0)
   })
 

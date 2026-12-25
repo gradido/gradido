@@ -14,24 +14,50 @@
   font-size: 0.875rem;
 }
 
-/* At the desk the five tabs are equally wide: the numbers come after the words and change with
-   every letter of the search, and no tab may move under the pointer for that. */
+/* The number at a tab has its place before it is there, and where there is none: neither the tabs
+   nor the list move when it comes. */
+.tabCount:empty {
+  display: inline-block;
+  visibility: hidden;
+}
+
+.tabCount:empty::before {
+  content: '000';
+}
+
+/* At the desk the five tabs are equally wide: the numbers change with every letter of the search,
+   and no tab may move under the pointer for that. */
 @media (width >= 992px) {
   .tabs :global(.nav-item) {
     flex-basis: 0;
   }
+
+  /* Where a number wraps below its word, all of them reach the line below -- and lie over it, as
+     Bootstrap's own do (`margin-bottom: -1px`). */
+  .tabs :global(.page-tabs .nav-link) {
+    height: calc(100% + var(--bs-nav-tabs-border-width));
+  }
 }
 
 /* On a phone the number stands under the word: at the corner of the tab, where the pages with one
-   small number have it, four digits would lie over the symbol. Its line is there before the number
-   is, so that the list does not move when it comes. */
+   small number have it, four digits would lie over the symbol. The tab of a short word is as wide
+   as four digits need, so that its width does not follow the number. */
 @media (width < 992px) {
   .tabs :global(.page-tabs .nav-link) {
-    justify-content: flex-start;
-    min-height: 4.5rem;
+    min-width: 3rem;
+    padding-inline: 0.1875rem;
   }
 
   .tabCount {
-    font-size: 0.75rem;
+    padding-inline: 0.3em;
+    font-size: 0.6875rem;
+  }
+}
+
+/* The narrowest phones: the tabs side by side in most languages here as well. */
+@media (width < 360px) {
+  .tabs :global(.page-tabs .nav-link) {
+    min-width: 2.5rem;
+    padding-inline: 0;
   }
 }

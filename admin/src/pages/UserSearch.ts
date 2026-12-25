@@ -219,13 +219,11 @@ export class UserSearch implements ClassComponent {
               ' ',
               m('span.tab-word', t(word)),
               ' ',
-              this.counts
-                ? m(
-                    'span.badge.text-body.bg-body-secondary',
-                    { class: classes.tabCount },
-                    n(this.counts[count]),
-                  )
-                : null,
+              m(
+                'span.badge.text-body.bg-body-secondary',
+                { class: classes.tabCount },
+                this.counts && n(this.counts[count]),
+              ),
             ],
           })),
         }),

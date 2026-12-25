@@ -29,8 +29,9 @@ export class ForeignUserTable implements ClassComponent<Attrs> {
   private card(user: ForeignUser) {
     const name = [user.firstName, user.lastName].filter(Boolean).join(' ')
     return m('.member-card', [
-      m('.fw-semibold.text-break', name || user.alias),
-      m('small.text-break', username(user)),
+      name
+        ? [m('.fw-semibold.text-break', name), m('small.text-break', username(user))]
+        : m('.fw-semibold.text-break', username(user)),
       m('.text-break', community(user)),
       m(
         '.small.text-body-secondary',
