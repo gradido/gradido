@@ -13,6 +13,8 @@ const foreignUserSchema = v.object({
   lastName: v.nullable(v.string()),
   // when this server first heard of them
   createdAt: v.string(),
+  // deleted on this server, by an administrator
+  deletedAt: v.nullable(v.string()),
 })
 
 export type ForeignUser = v.InferOutput<typeof foreignUserSchema>

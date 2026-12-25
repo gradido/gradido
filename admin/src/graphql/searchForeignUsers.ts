@@ -19,6 +19,7 @@ export const searchForeignUsers = gql`
         firstName
         lastName
         createdAt
+        deletedAt
       }
     }
   }

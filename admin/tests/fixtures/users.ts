@@ -44,6 +44,7 @@ export const foreignUser = (id: number, more: Record<string, unknown> = {}) => (
   firstName: null,
   lastName: null,
   createdAt: '2026-01-15T10:00:00.000Z',
+  deletedAt: null,
   ...more,
 })
 

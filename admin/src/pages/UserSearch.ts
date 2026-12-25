@@ -111,7 +111,6 @@ export class UserSearch implements ClassComponent {
     this.keptOnTrial = typeof linkSearch !== 'string' && (this.criteria !== '' || this.tab !== 0)
     this.keep()
     this.load()
-    this.countTabs()
   }
 
   private keep() {
@@ -121,6 +120,7 @@ export class UserSearch implements ClassComponent {
   }
 
   private async load() {
+    this.countTabs()
     const asked = ++this.asked
     const { filters } = TABS[this.tab]
     const page = {
@@ -151,7 +151,6 @@ export class UserSearch implements ClassComponent {
       this.criteria = ''
       this.tab = 0
       this.searchAnew()
-      this.countTabs()
       return
     }
     this.keptOnTrial = false
@@ -167,8 +166,8 @@ export class UserSearch implements ClassComponent {
     }
   }
 
-  // The numbers follow the text alone: another tab or page leaves them as they are. A failed
-  // question leaves the tabs without one -- those of the text before would be wrong.
+  // Asked with every list, also where the text stays: the number at the open tab is the list's own.
+  // A failed question leaves the tabs without one -- those of the text before would be wrong.
   private async countTabs() {
     const asked = ++this.countsAsked
     const answer = await graphqlRequest(searchUsersCounts, { query: this.criteria })
@@ -198,7 +197,6 @@ export class UserSearch implements ClassComponent {
         oninput: (criteria: string) => {
           this.criteria = criteria
           this.searchAnew()
-          this.countTabs()
         },
       }),
       // as on the contribution page: on a phone the symbol stands above the word (App.css)

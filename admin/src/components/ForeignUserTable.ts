@@ -19,6 +19,7 @@ const username = (user: ForeignUser) => [
   user.alias,
   ' ',
   m(MemberWalletLink, { member: user, name: user.alias }),
+  user.deletedAt ? m('span.badge.text-bg-danger', t('deleted')) : null,
 ]
 
 /**

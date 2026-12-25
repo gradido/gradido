@@ -55,11 +55,14 @@ describe('what stands behind a member reads, and what the documents ask for', ()
     }
   })
 
-  // One of another community has no pin and is not deleted here: the pair is all there is to read.
-  it('is asked for as the pair on every row of the members of other communities', () => {
+  // Whether one of another community stands on the map their own community knows: no pin for them.
+  it('is asked for on every row of the members of other communities, but for the pin', () => {
     const rows = read('./searchForeignUsers.ts').match(/userList \{([^}]*)\}/)?.[1]
 
-    expect(fieldsOf(rows)).toEqual(expect.arrayContaining(['alias', 'gradidoID', 'communityUuid']))
+    expect(fieldsOf(rows)).toContain('alias')
+    for (const field of readOffTheMember().filter((read) => read !== 'findableOnMap')) {
+      expect(fieldsOf(rows)).toContain(field)
+    }
   })
 
   it('is asked for with the member of a contribution', () => {

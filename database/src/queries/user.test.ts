@@ -1098,6 +1098,15 @@ describe('user.queries', () => {
       expect([count, users.map(({ userId }) => userId)]).toEqual([1, [byAlias]])
     })
 
+    it('keeps one deleted here among them, and says so', async () => {
+      await DbUser.update({ id: byAlias }, { deletedAt: new Date() })
+      const { count, users } = await dbSelectForeignUsersPage('', 1, 25, Order.DESC)
+      expect(count).toBe(2)
+      expect(users.map(({ deletedAt }) => deletedAt)).toEqual([null, expect.any(Date)])
+      expect(await dbCountSearchedUsers('')).toMatchObject({ all: 4, deleted: 1, foreign: 2 })
+      await DbUser.update({ id: byAlias }, { deletedAt: null })
+    })
+
     it('pages in either order, and counts them all', async () => {
       const page = async (currentPage: number, order: Order) => {
         const { count, users } = await dbSelectForeignUsersPage('', currentPage, 1, order)

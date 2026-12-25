@@ -29,6 +29,9 @@ export class ForeignUser {
 
   @Field(() => Date)
   createdAt: Date
+
+  @Field(() => Date, { nullable: true })
+  deletedAt: Date | null
 }
 
 @ObjectType()

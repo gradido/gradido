@@ -863,8 +863,8 @@ export async function dbFindUserIdsWithEveryWord(words: string[]): Promise<numbe
 
 /**
  * How many members the admin's member search finds for this text under each of its tabs. The first
- * four count own members, as `dbFindUsers` lists them: a deleted one is deleted, whatever became of
- * their address. `foreign` counts what `dbSelectForeignUsersPage` lists.
+ * four count own members by the filters the tabs hand to `dbFindUsers`: a deleted one is deleted,
+ * whatever became of their address. `foreign` counts what `dbSelectForeignUsersPage` lists.
  */
 export async function dbCountSearchedUsers(searchText: string) {
   const own = eq(usersTable.foreign, false)
@@ -887,7 +887,8 @@ export async function dbCountSearchedUsers(searchText: string) {
 /**
  * A page of the members of other communities this server has stored, in whom every word of the text
  * turns up, and how many there are in all. One is stored with their username, the older ones with
- * their name as well; `createdAt` is when this server first heard of them. The community's name is
+ * their name as well; `createdAt` is when this server first heard of them, `deletedAt` when an
+ * administrator deleted them here. The community's name is
  * null where the community has none, or is not known here any more.
  */
 export async function dbSelectForeignUsersPage(
@@ -909,6 +910,7 @@ export async function dbSelectForeignUsersPage(
         firstName: usersTable.firstName,
         lastName: usersTable.lastName,
         createdAt: usersTable.createdAt,
+        deletedAt: usersTable.deletedAt,
       })
       .from(usersTable)
       .leftJoin(communitiesTable, eq(communitiesTable.communityUuid, usersTable.communityUuid))

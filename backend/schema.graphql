@@ -1150,6 +1150,7 @@ type ForeignUser {
   firstName: String
   lastName: String
   createdAt: DateTime!
+  deletedAt: DateTime
 }
 
 type SearchUsersCounts {

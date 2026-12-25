@@ -153,7 +153,7 @@ test('asks for the members of a tab, from the first page, and keeps it', async (
   })
 })
 
-test('says at every tab how many the text finds there, asking once a text', async ({
+test('says at every tab how many the text finds there, asking anew with every list', async ({
   page,
   graphql,
 }) => {
@@ -179,17 +179,21 @@ test('says at every tab how many the text finds there, asking once a text', asyn
     `${tabs.foreign} 0`,
   ])
 
-  // another tab is another list of the same text: the numbers stay as they are
+  // somebody was deleted since: the number at the tab opened is the one of its list
+  graphql.answer({
+    searchUsersCounts: { all: 3, activated: 1, unconfirmed: 1, deleted: 1, foreign: 0 },
+  })
   await tab(page, tabs.deleted).click()
-  await expect
-    .poll(() => lastQuestion(graphql)?.filters)
-    .toEqual({
-      byActivated: null,
-      byDeleted: true,
-    })
-  await settled(page)
+  await expect(page.getByRole('tab')).toHaveText([
+    `${tabs.all} 3`,
+    `${tabs.enabled} 1`,
+    `${tabs.unconfirmed} 1`,
+    `${tabs.deleted} 1`,
+    `${tabs.foreign} 0`,
+  ])
   expect(graphql.sentFor('searchUsersCounts').map(({ variables }) => variables)).toEqual([
     { query: '' },
+    { query: 'ab' },
     { query: 'ab' },
   ])
 })
@@ -231,7 +235,12 @@ test('lists the members of other communities under a tab of their own', async ({
   page,
   graphql,
 }) => {
-  const older = foreignUser(2, { firstName: 'Fara', lastName: 'Weg', communityName: null })
+  const older = foreignUser(2, {
+    firstName: 'Fara',
+    lastName: 'Weg',
+    communityName: null,
+    deletedAt: '2026-05-01T00:00:00.000Z',
+  })
   graphql.answer({ searchForeignUsers: { userCount: 33, userList: [foreignUser(1), older] } })
   await signIn(page, '/user')
   await expect(rows(page)).toHaveCount(5)
@@ -260,6 +269,9 @@ test('lists the members of other communities under a tab of their own', async ({
   await expect(foreignRows.nth(1).locator('td').nth(1)).toHaveText('Fara')
   await expect(foreignRows.nth(1).locator('td').nth(2)).toHaveText('Weg')
   await expect(foreignRows.nth(0).getByTestId('member-send-arrow')).toHaveCount(1)
+  // deleted here: said, and nobody to write to
+  await expect(foreignRows.nth(1).locator('td').nth(3)).toHaveText(`wanderer2 ${de.deleted}`)
+  await expect(foreignRows.nth(1).getByRole('button')).toHaveCount(0)
   await expect(page.getByTestId('user-search-hits')).toHaveText('33 Treffer')
   expect(graphql.sentFor('searchUsers')).toHaveLength(askedBefore)
 
