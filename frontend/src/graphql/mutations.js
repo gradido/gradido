@@ -165,6 +165,30 @@ export const setMatchingEntryExactSentence = gql`
   }
 `
 
+// The matching of another member of this community, for an administrator to look at. Every call
+// leaves an event on the server (composables/useMemberMatching).
+export const adminOpenMemberMatching = gql`
+  mutation ($gradidoID: String!) {
+    adminOpenMemberMatching(gradidoID: $gradidoID) {
+      alias
+      access {
+        url
+        token
+      }
+      entries {
+        uuid
+        matchingType
+        summary
+        remote
+        active
+        keyed
+        exactSentence
+        updatedAt
+      }
+    }
+  }
+`
+
 export const deleteMatchingEntry = gql`
   mutation ($uuid: String!) {
     deleteMatchingEntry(uuid: $uuid)

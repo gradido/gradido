@@ -1157,6 +1157,12 @@
       "searchHere": "Hier zoeken",
       "searchRejected": "De zoekopdracht is geweigerd."
     },
+    "member": {
+      "loading": "De matching wordt geladen",
+      "lookOnly": "Je kunt alles bekijken, maar niets wijzigen en niemand schrijven.",
+      "title": "Je bekijkt de matching van {name}.",
+      "unavailable": "De matching van dit lid kan op dit moment niet worden getoond."
+    },
     "new": {
       "cancel": "Annuleren",
       "choose": "Kies:",

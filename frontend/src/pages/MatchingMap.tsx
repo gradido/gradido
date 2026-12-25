@@ -8,6 +8,7 @@ import {
   nextTick,
   onMounted,
   onUnmounted,
+  type PropType,
   reactive,
   ref,
   watch,
@@ -48,6 +49,7 @@ import {
   withMine,
   withProfile,
 } from '@/composables/useMatches'
+import type { ViewedMember } from '@/composables/useMemberMatching'
 import { useAppToast } from '@/composables/useToast'
 import { setMatchingEntryExactSentence } from '@/graphql/mutations'
 import { listMatchingEntries, userLocationQuery } from '@/graphql/queries'
@@ -202,9 +204,34 @@ const SHOWN_RING = 56
 // What names a person in the address: two uuids, as the contacts page is asked with.
 const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
+/**
+ * The settings of the page that belong to whoever sits before it, whosever map it shows. All the
+ * others say something about one member -- where they search, what for, whom they looked at.
+ */
+const SETTINGS_OF_THE_VIEWER = new Set([
+  'look',
+  'mode',
+  'sort',
+  'lens',
+  'breite',
+  'filters',
+  'reach',
+  'radius',
+  'radiusFern',
+])
+
 export const MatchingMap = defineComponent({
   name: 'MatchingMap',
-  setup(_, { expose }) {
+  props: {
+    /**
+     * Another member whose matching the page shows instead of the signed-in one's (pages/
+     * MemberMatching): their entries, their place, their key to the GMS. To look at only -- nothing
+     * is changed, kept or written to anybody from here. Fixed for the life of the page.
+     */
+    viewed: { type: Object as PropType<ViewedMember | null>, default: null },
+  },
+  setup(props, { expose }) {
+    const viewed = props.viewed
     const { t, n, locale } = useI18n()
     const router = useRouter()
     const route = useRoute()
@@ -267,7 +294,7 @@ export const MatchingMap = defineComponent({
       load,
       suggest,
       profile: loadProfile,
-    } = useMatches()
+    } = useMatches(viewed?.access)
 
     // A search that did not come through says so, in words the member can read. The
     // GMS answers with status codes and its own messages, neither meant for a screen.
@@ -315,6 +342,7 @@ export const MatchingMap = defineComponent({
     // the menu - the one thing they just made.
     const { onResult: onEntries, onError: onEntriesError } = useQuery(listMatchingEntries, null, {
       fetchPolicy: 'cache-and-network',
+      enabled: !viewed,
     })
     const { client: apolloClient } = useApolloClient()
     const entryKey = (entries: MyEntry[]) =>
@@ -430,7 +458,7 @@ export const MatchingMap = defineComponent({
       }, SEARCH_AGAIN_AFTER_WORDS_MS)
     }
     const waitsForWords = () =>
-      Boolean(store.gmsAllowed) && myEntries.value.some((entry) => entry.keyed === false)
+      !viewed && Boolean(store.gmsAllowed) && myEntries.value.some((entry) => entry.keyed === false)
     function askAgainForWords() {
       if (wordsTimer || !waitsForWords() || wordsAsked >= WORDS_ASKED_AFTER_MS.length) {
         return
@@ -554,10 +582,13 @@ export const MatchingMap = defineComponent({
      * The way a tap on the switch goes (setReach: the circle jumps, the map frames it, the search
      * runs) where the map stands; before it does, the reach is set and the view of the old circle
      * forgotten, and the map opens on the wide circle when it comes. True where it searched.
+     *
+     * Not for the entries of a member the page only looks at: the reach is the viewer's own.
      */
     let openedWide = false
     function openWideOnce() {
       if (
+        viewed ||
         openedWide ||
         readPref<unknown>('reach', null) !== null ||
         askedPerson.value ||
@@ -623,7 +654,7 @@ export const MatchingMap = defineComponent({
     const keepNever = ref(false)
 
     const showKeepOffer = computed(
-      () => Boolean(searchQuery.value) && !keepDismissed.value && !keepOfferOff.value,
+      () => !viewed && Boolean(searchQuery.value) && !keepDismissed.value && !keepOfferOff.value,
     )
 
     function answerKeepOffer(answered = true) {
@@ -664,7 +695,8 @@ export const MatchingMap = defineComponent({
      * does not answer the question (KA-023 point 3) -- it comes and goes with the choice, not with
      * the result. The number stands while the tick does and its question answered in the search on
      * screen: how many people in the circle carry the sentence, also past those the map draws.
-     * `busy` while a tick is on its way to the server.
+     * `held` while a tick is on its way to the server, and for an entry of a member the page only
+     * looks at.
      */
     const exactRow = computed(() => {
       const chosen = selection.value
@@ -678,7 +710,8 @@ export const MatchingMap = defineComponent({
       const writing = exactWriting.value
       const on = writing?.uuid === entry.uuid ? writing.value : Boolean(entry.exactSentence)
       const total = on ? sentenceTotals.value[entry.uuid] : undefined
-      return { on, busy: writing !== null, total: typeof total === 'number' ? total : null }
+      const held = writing !== null || viewed !== null
+      return { on, held, total: typeof total === 'number' ? total : null }
     })
 
     /**
@@ -691,7 +724,7 @@ export const MatchingMap = defineComponent({
      */
     async function toggleExact(value: boolean) {
       const chosen = selection.value
-      if (exactWriting.value || chosen.kind !== 'entry') {
+      if (viewed || exactWriting.value || chosen.kind !== 'entry') {
         return
       }
       const uuid = chosen.uuid
@@ -953,8 +986,13 @@ export const MatchingMap = defineComponent({
     // The member's own home is known exactly, also where the shown person is found on that very
     // point -- somebody under the same roof, at the same address (coderabbit on #4117): from the
     // home, a distance is as precise as on any visit.
+    //
+    // The home of a member the page only looks at is the place the GMS shows them at.
     const originPrecision = computed(() => {
       const origin = lensOrigin.value
+      if (viewed) {
+        return isSamePoint(origin, ownPosition.value) ? viewed.precision : MY_PRECISION
+      }
       const person = shown.value
       if (
         !person ||
@@ -994,7 +1032,7 @@ export const MatchingMap = defineComponent({
       [...visiblePresence.value].sort((a, b) => centreDistance(a) - centreDistance(b)),
     )
 
-    const enabled = computed(() => Boolean(store.gmsAllowed))
+    const enabled = computed(() => !viewed && Boolean(store.gmsAllowed))
     const { onResult, onError } = useQuery(
       userLocationQuery,
       {},
@@ -1023,10 +1061,16 @@ export const MatchingMap = defineComponent({
         router.replace('/matching/position')
         return
       }
-      ownPosition.value = {
+      standAtHome({
         lat: location.userLocation.latitude,
         lng: location.userLocation.longitude,
-      }
+      })
+    })
+    onError((error) => toastError(error.message))
+
+    /** The home is known: the search starts there where it has no other place yet, and the map. */
+    function standAtHome(home: Point) {
+      ownPosition.value = home
       // First visit ever: the search starts where the member is. That is the normal
       // search — who is near me — and the only moment we get to choose it for them.
       // Nothing is looked up for its name: the list calls it the member's home
@@ -1043,8 +1087,7 @@ export const MatchingMap = defineComponent({
       drawCircle()
       restoreView()
       searchUnasked()
-    })
-    onError((error) => toastError(error.message))
+    }
 
     /**
      * Somebody the page was asked to show (Bernd, 09.10.2026): a contact, named in the address by
@@ -1062,7 +1105,7 @@ export const MatchingMap = defineComponent({
       const named = [gradidoID, communityUuid].every(
         (part) => typeof part === 'string' && UUID_SHAPE.test(part),
       )
-      return named && !isOneself(gradidoID, store)
+      return named && !viewed && !isOneself(gradidoID, store)
         ? { gradidoID: gradidoID as string, communityUuid: communityUuid as string }
         : null
     })
@@ -1380,9 +1423,13 @@ export const MatchingMap = defineComponent({
      * that is not this page. Reading one would hand an anonymous map somebody else's state;
      * writing one would litter the browser with settings nobody can attribute or ever clear.
      * Both are the flat prefix again, in a new costume.
+     *
+     * ⛔ Nor for what belongs to one member while the page shows another's matching: read, it would
+     * put the viewer's search place on the other's map; written, the viewer's own map would stand
+     * at the other's home the next time.
      */
     function prefKey(key: string) {
-      return prefPrefix ? prefPrefix + key : null
+      return prefPrefix && (!viewed || SETTINGS_OF_THE_VIEWER.has(key)) ? prefPrefix + key : null
     }
 
     /** A stored choice, or `fallback`. Said as `unknown` where the reader checks the shape itself. */
@@ -1400,8 +1447,7 @@ export const MatchingMap = defineComponent({
       }
     }
 
-    function writePref(key: string, value: unknown) {
-      const storageKey = prefKey(key)
+    function writePref(key: string, value: unknown, storageKey = prefKey(key)) {
       if (!storageKey) {
         return
       }
@@ -1527,8 +1573,13 @@ export const MatchingMap = defineComponent({
     // down. The view written down would then be the one of the OLD circle: the next ordinary visit
     // would open on it with a circle that no longer fits. Forgotten instead, that visit frames the
     // member's own circle afresh (restoreView).
+    //
+    // The same where the page shows another member's matching: the circle is the viewer's own there
+    // too, and the view written down is the one of their own map.
     function forgetViewOfOldCircle() {
-      if (visitSearch) {
+      if (viewed) {
+        writePref('view', null, prefPrefix && `${prefPrefix}view`)
+      } else if (visitSearch) {
         writePref('view', null)
       }
     }
@@ -2396,7 +2447,7 @@ export const MatchingMap = defineComponent({
       // never fire. Without this the address, a bookmark or the back button would open
       // a map centred on nothing, with no home, no circle and no matches. The position
       // tab is where both answers are given, so both roads lead there.
-      if (!enabled.value) {
+      if (!viewed && !enabled.value) {
         router.replace('/matching/position')
         return
       }
@@ -2502,6 +2553,12 @@ export const MatchingMap = defineComponent({
       }
     })
 
+    // The entries first: the search that follows from the home asks with them.
+    if (viewed) {
+      takeEntries(viewed.entries)
+      standAtHome(viewed.position)
+    }
+
     expose({ radiusDraft, radiusInput })
 
     const checkbox = (channel: FilterKey) => (
@@ -2543,9 +2600,9 @@ export const MatchingMap = defineComponent({
           <input
             type='checkbox'
             checked={row.on}
-            aria-disabled={row.busy ? 'true' : undefined}
+            aria-disabled={row.held ? 'true' : undefined}
             onClick={(event: MouseEvent) => {
-              if (row.busy) {
+              if (row.held) {
                 event.preventDefault()
                 return
               }
@@ -2576,6 +2633,12 @@ export const MatchingMap = defineComponent({
             never had it. The way back opens the search line on both, so the two now
             differ only in width. */}
         <div class={['map-frame', classes['map-frame'], 'mx-lg-5']}>
+          {viewed ? (
+            <p class={['viewed-note', classes['viewed-note']]} data-test='viewed-note'>
+              <strong>{t('matching.member.title', { name: viewed.alias })}</strong>{' '}
+              {t('matching.member.lookOnly')}
+            </p>
+          ) : null}
           {/* One place for one question — "what am I looking for right now?" — and it
               sits here, above the frame, in BOTH modes. Were it inside the map in one
               mode and inside the list in the other, it would move under the member
@@ -2587,14 +2650,18 @@ export const MatchingMap = defineComponent({
               the map nothing, and it stands on the page, so it takes the page's colour
               rather than the map's (Bernd, 11.09.2026). */}
           <div class={['query-row', classes['query-row']]}>
-            <button
-              type='button'
-              class={['map-back', classes['map-back']]}
-              aria-label={t('matching.map.back')}
-              onClick={goBack}
-            >
-              <BiArrowLeft />
-            </button>
+            {/* Not on another member's matching: the arrow leads to the entries of the one who
+                looks. The bar above the page leads back to the admin interface. */}
+            {viewed ? null : (
+              <button
+                type='button'
+                class={['map-back', classes['map-back']]}
+                aria-label={t('matching.map.back')}
+                onClick={goBack}
+              >
+                <BiArrowLeft />
+              </button>
+            )}
             <MatchQuery
               class={['query-field', classes['query-field']]}
               entries={myEntries.value}
@@ -2975,6 +3042,7 @@ export const MatchingMap = defineComponent({
           match={windowMatch.value}
           ownPosition={ownPosition.value}
           ownReachKm={radiusRegional.value}
+          lookOnly={viewed !== null}
           onUpdate:modelValue={onProfileModel}
         />
       </div>
