@@ -1158,10 +1158,14 @@
       "searchRejected": "De zoekopdracht is geweigerd."
     },
     "member": {
+      "entries": "Vermeldingen van {name}",
       "loading": "De matching wordt geladen",
       "lookOnly": "Je kunt alles bekijken, maar niets wijzigen en niemand schrijven.",
+      "noWords": "Nog geen trefwoorden.",
+      "sharedWords": "Gemeenschappelijke trefwoorden:",
       "title": "Je bekijkt de matching van {name}.",
-      "unavailable": "De matching van dit lid kan op dit moment niet worden getoond."
+      "unavailable": "De matching van dit lid kan op dit moment niet worden getoond.",
+      "wordsHint": "Onder elke vermelding staan de trefwoorden waaronder die wordt gevonden, altijd in het Duits. Vet is waar of om wie het gaat: dat telt het meest."
     },
     "new": {
       "cancel": "Annuleren",

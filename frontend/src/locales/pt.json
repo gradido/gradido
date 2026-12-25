@@ -1158,10 +1158,14 @@
       "searchRejected": "A pesquisa foi recusada."
     },
     "member": {
+      "entries": "Entradas de {name}",
       "loading": "A carregar o matching",
       "lookOnly": "Podes ver tudo, mas não alterar nada nem escrever a ninguém.",
+      "noWords": "Ainda sem palavras-chave.",
+      "sharedWords": "Palavras-chave em comum:",
       "title": "Estás a ver o matching de {name}.",
-      "unavailable": "Neste momento não é possível mostrar o matching deste membro."
+      "unavailable": "Neste momento não é possível mostrar o matching deste membro.",
+      "wordsHint": "Por baixo de cada entrada estão as palavras-chave com que é encontrada, sempre em alemão. A negrito, de que ou de quem se trata: é o que mais conta."
     },
     "new": {
       "cancel": "Cancelar",

@@ -129,7 +129,8 @@ import { isPlace } from '@/utils/matchingPosition'
  * @typedef {{ uuid: string, name: string }} MapCommunity
  * @typedef {{ uuid: string, matchedEntryUuid: ?string, matchedSubject: ?string, summary: string,
  *   details: ?string, remote: boolean, strength: ?number, score: ?number, coreWord: ?string,
- *   exact?: boolean, mine?: string[] }} MapEntry
+ *   exact?: boolean, mine?: string[], sharedWords?: string[],
+ *   wordsWith?: Record<string, string[]> }} MapEntry
  * @typedef {{ strength: number, entry: ?string, subject: ?string, exact?: boolean }} MapScore
  * @typedef {{ uuid: string, name: string, position: MapPoint, community: MapCommunity,
  *   aboutMe: ?string, precision: string, channels: Record<string, MapEntry[]>,
@@ -260,6 +261,9 @@ function toEntry(entry) {
     strength: entry.strength,
     score: entry.score,
     coreWord: entry.coreWord,
+    // The words the two entries share, the weightiest first. Undefined where they were not asked
+    // for, and from a GMS that does not send them.
+    sharedWords: entry.sharedWords,
     // Whether this person carries my sentence (sentence-matches, withSameSentence).
     exact: entry.exact === true,
   }
@@ -356,7 +360,12 @@ export function forWindow(person) {
     channels[key] = [...pairsOf.values()].map((pairs) => {
       const strongestFirst = [...pairs].sort((a, b) => b.strength - a.strength)
       const mine = [...new Set(strongestFirst.map((pair) => pair.matchedEntryUuid).filter(Boolean))]
-      return { ...strongestFirst[0], mine }
+      // By the entry of mine they are shared with. An entry found by its sentence has none:
+      // there the sentence matched, not a word (withSameSentence).
+      const wordsWith = Object.fromEntries(
+        strongestFirst.map((pair) => [pair.matchedEntryUuid, pair.sharedWords]),
+      )
+      return { ...strongestFirst[0], mine, wordsWith }
     })
   }
   return { ...person, channels }
@@ -419,7 +428,12 @@ export function withMine(person, myEntries) {
       const matches = entry.mine
         .map((uuid) => byUuid.get(uuid))
         .filter(Boolean)
-        .map(({ uuid, matchingType, summary }) => ({ uuid, matchingType, summary }))
+        .map(({ uuid, matchingType, summary }) => ({
+          uuid,
+          matchingType,
+          summary,
+          sharedWords: entry.wordsWith?.[uuid],
+        }))
       return { ...entry, matches }
     })
   }
@@ -565,6 +579,8 @@ function whereParams({ center, radius }) {
 function matchParams(search) {
   const params = whereParams(search)
   if (search.remoteOnly) params.set('remote', 'true')
+  // Only for whoever looks at another member's matching (useMatches): the words the entries share.
+  if (search.sharedWords) params.set('words', 'true')
   return params
 }
 
@@ -714,19 +730,20 @@ export function useMatches(viewedAccess) {
   }
 
   /**
-   * @param {object} search
-   * @param {{lat: number, lng: number}} search.center where the member chose to search
-   * @param {number} search.radius how far out, km
-   * @param {?{text: string, matchingType: string}} [search.query]
+   * @param {object} wanted
+   * @param {{lat: number, lng: number}} wanted.center where the member chose to search
+   * @param {number} wanted.radius how far out, km
+   * @param {?{text: string, matchingType: string}} [wanted.query]
    *   a question typed on the spot instead of read from the member's entries
-   * @param {string[]} [search.mineUuids] the member's own entry uuids — not sent, the
+   * @param {string[]} [wanted.mineUuids] the member's own entry uuids — not sent, the
    *   GMS knows them from the token
-   * @param {boolean} [search.remoteOnly] the reach: ask only for the entries released
+   * @param {boolean} [wanted.remoteOnly] the reach: ask only for the entries released
    *   for the wide search, and draw no rings
-   * @param {string[]} [search.exactUuids] the entries of mine with the "genau" to ask about: who
+   * @param {string[]} [wanted.exactUuids] the entries of mine with the "genau" to ask about: who
    *   carries the same sentence is asked for each, beside the matches (not for a typed question)
    */
-  async function load(search) {
+  async function load(wanted) {
+    const search = viewedAccess && wanted ? { ...wanted, sharedWords: true } : wanted
     if (!search?.center || !(search.radius > 0)) return
     // A centre that is not two numbers is not a place to search from, and the GMS says so
     // too -- `latitude must be a number`, a 400. Refused here rather than sent, because

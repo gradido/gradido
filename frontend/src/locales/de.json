@@ -1158,10 +1158,14 @@
       "searchRejected": "Die Suche wurde abgelehnt."
     },
     "member": {
+      "entries": "Einträge von {name}",
       "loading": "Das Matching wird geladen",
       "lookOnly": "Du kannst alles ansehen, aber nichts ändern und niemandem schreiben.",
+      "noWords": "Noch keine Stichworte.",
+      "sharedWords": "Gemeinsame Stichworte:",
       "title": "Du siehst das Matching von {name}.",
-      "unavailable": "Das Matching dieses Mitglieds lässt sich gerade nicht anzeigen."
+      "unavailable": "Das Matching dieses Mitglieds lässt sich gerade nicht anzeigen.",
+      "wordsHint": "Unter jedem Eintrag stehen die Stichworte, unter denen er gefunden wird. Fett ist, worum oder um wen es geht: Das zählt am meisten."
     },
     "new": {
       "cancel": "Abbrechen",

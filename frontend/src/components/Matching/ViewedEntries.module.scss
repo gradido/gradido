@@ -1,0 +1,48 @@
+/* AI-GENERATED — not an architecture reference */
+
+.entry {
+  padding: 0.75rem 0;
+  border-top: 1px solid color-mix(in srgb, var(--text) 15%, transparent);
+  overflow-wrap: anywhere;
+}
+
+.sentence {
+  display: flex;
+  gap: 0.5rem;
+}
+
+/* The colour of the kind, as on the map; the words beside it name the kind as well. */
+.dot {
+  flex: none;
+  width: 0.625rem;
+  height: 0.625rem;
+  margin-top: 0.45em;
+  border-radius: 50%;
+}
+
+.rest {
+  margin-left: 1.125rem;
+}
+
+/* The details keep the lines the member wrote. */
+.details {
+  color: var(--text-muted);
+  white-space: pre-line;
+}
+
+.badge {
+  display: inline-block;
+  margin-top: 0.25rem;
+  padding: 1px 9px;
+  border: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
+  border-radius: 1rem;
+  font-size: 0.8125rem;
+}
+
+.words {
+  margin-top: 0.35rem;
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.375rem;
+  background: var(--surface-muted);
+  font-size: 0.9375rem;
+}

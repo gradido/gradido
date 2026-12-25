@@ -35,6 +35,7 @@ import { type ClusterPerson, MatchCluster } from '@/components/Matching/MatchClu
 import { MatchList } from '@/components/Matching/MatchList'
 import { MatchProfile, type ProfileMatch } from '@/components/Matching/MatchProfile'
 import { MatchQuery, type QuerySelection } from '@/components/Matching/MatchQuery'
+import { ViewedEntries } from '@/components/Matching/ViewedEntries'
 import { isOneself } from '@/composables/useContactOnMap'
 import { useEntryDraft } from '@/composables/useEntryDraft'
 import { useGmsBase } from '@/composables/useGmsBase'
@@ -2553,6 +2554,7 @@ export const MatchingMap = defineComponent({
       }
     })
 
+    const viewedEntriesOpen = ref(false)
     // The entries first: the search that follows from the home asks with them.
     if (viewed) {
       takeEntries(viewed.entries)
@@ -2634,10 +2636,30 @@ export const MatchingMap = defineComponent({
             differ only in width. */}
         <div class={['map-frame', classes['map-frame'], 'mx-lg-5']}>
           {viewed ? (
-            <p class={['viewed-note', classes['viewed-note']]} data-test='viewed-note'>
-              <strong>{t('matching.member.title', { name: viewed.alias })}</strong>{' '}
-              <span class={classes['viewed-rule']}>{t('matching.member.lookOnly')}</span>
-            </p>
+            <div class={['viewed-note', classes['viewed-note']]} data-test='viewed-note'>
+              <p class='mb-0'>
+                <strong>{t('matching.member.title', { name: viewed.alias })}</strong>{' '}
+                <span class={classes['viewed-rule']}>{t('matching.member.lookOnly')}</span>
+              </p>
+              <button
+                type='button'
+                class={['viewed-entries', classes['viewed-entries']]}
+                aria-label={t('matching.member.entries', { name: viewed.alias })}
+                onClick={() => {
+                  viewedEntriesOpen.value = true
+                }}
+              >
+                {t('matching.tabs.entries')}
+              </button>
+              <ViewedEntries
+                modelValue={viewedEntriesOpen.value}
+                name={viewed.alias}
+                entries={viewed.entries}
+                onUpdate:modelValue={(open: boolean) => {
+                  viewedEntriesOpen.value = open
+                }}
+              />
+            </div>
           ) : null}
           {/* One place for one question — "what am I looking for right now?" — and it
               sits here, above the frame, in BOTH modes. Were it inside the map in one
