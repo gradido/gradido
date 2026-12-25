@@ -37,7 +37,13 @@ export const SupportTicketList = defineComponent({
     const { result, loading, error, refetch } = useQuery(
       listSupportTickets,
       () => ({ currentPage: currentPage.value, pageSize: PAGE_SIZE }),
-      { fetchPolicy: 'cache-and-network', pollInterval: CONFIG.AUTO_POLL_INTERVAL || undefined },
+      {
+        fetchPolicy: 'cache-and-network',
+        pollInterval: CONFIG.AUTO_POLL_INTERVAL || undefined,
+        // Asked anew after a write, the list is read anew: Apollo would otherwise hand out the
+        // answer of a question still on its way, which left before the write.
+        context: { queryDeduplication: false },
+      },
     )
 
     const count = computed<number>(() => result.value?.listSupportTickets.count ?? 0)
@@ -70,8 +76,10 @@ export const SupportTicketList = defineComponent({
                   {...ticket}
                   messagesVisible={openTicketId.value === ticket.id}
                   onToggle-messages-visible={() => toggle(ticket.id)}
-                  onTicket-changed={() => {
-                    refetch()
+                  onTicket-changed={(onRead?: () => void) => {
+                    refetch()?.then(onRead, () => {
+                      // not read: the next turn of the poll asks again
+                    })
                     // the mark in the menu as the member's write leaves it, not with the next beat
                     pollChatNow()
                   }}

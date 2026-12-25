@@ -36,6 +36,24 @@ describe('Resource', () => {
     expect(fact.value).toEqual({ balance: 5 })
   })
 
+  it('asks anew after a write, over a question on its way and right after an answer', async () => {
+    const fact = new Resource(ask)
+    const before = fact.ensureLoaded()
+    const after = fact.askAnew()
+    expect(ask).toHaveBeenCalledTimes(2)
+    answers[1](answer(6))
+    expect(await after).toBe(true)
+    // the one that left before the write comes in late, and changes nothing
+    answers[0](answer(5))
+    await before
+    expect(fact.value).toEqual({ balance: 6 })
+
+    const again = fact.askAnew()
+    answers[2]({ success: false, error: new Error('kaputt') })
+    expect(await again).toBe(false)
+    expect(fact.value).toEqual({ balance: 6 })
+  })
+
   it('asks again only once the answer is older than its limit, whatever was read', async () => {
     const fact = new Resource(ask, { maxAge: 60_000 })
     const first = fact.ensureLoaded()

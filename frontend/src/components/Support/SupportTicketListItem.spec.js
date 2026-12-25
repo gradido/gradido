@@ -134,19 +134,25 @@ describe('SupportTicketListItem', () => {
       expect(mockToastError).toHaveBeenCalledTimes(1)
     })
 
-    it('stays as pressed where a list read before the write comes in after it', async () => {
+    it('stays as pressed last until the list was read after that, and shows the list then', async () => {
       onTheMap()
       mockMutate.mockResolvedValue({ data: {} })
       const wrapper = mountRow()
       await tick(wrapper).setValue(true)
+      await flushPromises()
       await tick(wrapper).setValue(false)
-      // the answer to the reload after the first press
+      await flushPromises()
+      const [[firstRead], [secondRead]] = wrapper.emitted('ticket-changed')
+
+      // the list read after the first press alone
       await wrapper.setProps({ matchingVisible: true })
+      firstRead()
+      await wrapper.vm.$nextTick()
       expect(tick(wrapper).element.checked).toBe(false)
 
-      // caught up; from here on the list decides, also what another device did
-      await wrapper.setProps({ matchingVisible: false })
-      await wrapper.setProps({ matchingVisible: true })
+      // the list read after the second one has the last word: another device ticked it since
+      secondRead()
+      await wrapper.vm.$nextTick()
       expect(tick(wrapper).element.checked).toBe(true)
     })
 

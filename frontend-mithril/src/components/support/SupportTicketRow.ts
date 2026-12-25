@@ -51,8 +51,8 @@ export type SupportTicketRowAttrs = {
   ticket: SupportTicket
   open: boolean
   ontoggle: () => void
-  /** after a reply or the close: the list asks again */
-  onchanged: () => void
+  /** after a write: the list is read anew, and says whether it was */
+  onchanged: () => Promise<boolean>
 }
 
 /**
@@ -66,9 +66,10 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
   #status?: SupportTicketStatus
   #listed?: SupportTicketStatus
   #closing = false
-  // the tick as pressed, until the list says the same: one read before the write may still come in
-  // after it
+  // the tick as pressed, until the list was read anew after the write: one read before it may
+  // still come in after it
   #pressed?: boolean
+  #presses = 0
   #ticking = false
   // the answer to the newest question only
   #asked = 0
@@ -100,7 +101,7 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
     old: m.VnodeDOM<SupportTicketRowAttrs>,
   ) {
     // with the request the leave ends, and one opened again starts without
-    if (ticket.matchingVisible === this.#pressed || !CLOSABLE.includes(ticket.status)) {
+    if (!CLOSABLE.includes(ticket.status)) {
       this.#pressed = undefined
     }
     if (ticket.status !== this.#listed) {
@@ -117,7 +118,7 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
     }
   }
 
-  async #close(ticket: SupportTicket, onchanged: () => void) {
+  async #close(ticket: SupportTicket, onchanged: SupportTicketRowAttrs['onchanged']) {
     this.#closing = true
     const answer = await request(
       closeSupportTicket,
@@ -137,12 +138,13 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
   async #setMatchingVisible(
     ticket: SupportTicket,
     matchingVisible: boolean,
-    onchanged: () => void,
+    onchanged: SupportTicketRowAttrs['onchanged'],
   ) {
     if (this.#ticking) {
       return
     }
     this.#ticking = true
+    const press = ++this.#presses
     this.#pressed = matchingVisible
     const answer = await request(
       setSupportTicketMatchingVisible,
@@ -154,10 +156,16 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
       this.#pressed = undefined
       toastError(supportTicketRefusal(answer.error.message))
     }
-    onchanged()
+    if ((await onchanged()) && press === this.#presses) {
+      this.#pressed = undefined
+    }
   }
 
-  async #reply(ticket: SupportTicket, words: string, onchanged: () => void) {
+  async #reply(
+    ticket: SupportTicket,
+    words: string,
+    onchanged: SupportTicketRowAttrs['onchanged'],
+  ) {
     const answer = await request(
       createSupportTicketMessage,
       { supportTicketId: ticket.id, message: words },

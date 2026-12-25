@@ -2,7 +2,7 @@
 // "Support": writing a request, the member's own requests with their threads, and what the
 // community says of itself.
 import type { Locator, Page } from '@playwright/test'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { FACE, sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
@@ -347,6 +347,39 @@ test.describe('the own requests', () => {
       .toEqual([{ supportTicketId: 3, matchingVisible: false }])
     // not on the map, and no longer ticked: nothing left to take back
     await expect(matchingTick(row(page, 3))).toHaveCount(0)
+  })
+
+  test('keep the tick as pressed last while an older list is still on its way', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(
+      page,
+      graphql,
+      MINE,
+      {
+        ...PAGE,
+        ...tickets([ticket(3)]),
+        setSupportTicketMatchingVisible: ({ matchingVisible }: { matchingVisible: boolean }) =>
+          matchingVisible,
+      },
+      bibi(ON_THE_MAP),
+    )
+    const written = () => graphql.sentFor('setSupportTicketMatchingVisible').length
+    const read = () => graphql.sentFor('listSupportTickets').length
+    const older = Promise.withResolvers<unknown>()
+    graphql.answer({ listSupportTickets: () => older.promise })
+    const before = read()
+    await matchingTick(row(page, 3)).click()
+    await expect.poll(read).toBe(before + 1)
+    graphql.answer(tickets([ticket(3)]))
+    await matchingTick(row(page, 3)).click()
+    await expect.poll(written).toBe(2)
+    await expect.poll(read).toBe(before + 2)
+    // the list read after the first press: ticked
+    older.resolve(tickets([ticket(3, { matchingVisible: true })]).listSupportTickets)
+    await settled(page)
+    await expect(matchingTick(row(page, 3))).not.toBeChecked()
   })
 
   test('keep the tick where the server does not take the change', async ({ page, graphql }) => {

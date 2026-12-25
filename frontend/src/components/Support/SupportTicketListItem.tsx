@@ -66,6 +66,7 @@ export const SupportTicketListItem = defineComponent({
     matchingVisible: { type: Boolean, default: false },
     messagesVisible: { type: Boolean, default: false },
   },
+  /** `ticket-changed` may carry what to do once the list was read anew. */
   emits: ['toggle-messages-visible', 'ticket-changed'],
   setup(props, { emit, expose }) {
     const { t, d } = useI18n()
@@ -196,13 +197,14 @@ export const SupportTicketListItem = defineComponent({
       }
     }
 
-    // The tick as pressed, until the list says the same: a list read before the write may still
-    // come in after it. With the request the leave ends, and one opened again starts without.
+    // The tick as pressed, until the list was read anew after the write: one read before it may
+    // still come in after it. With the request the leave ends, and one opened again starts without.
     const pressed = ref<boolean | null>(null)
+    let presses = 0
     watch(
-      () => [props.matchingVisible, props.status] as const,
-      ([visible, status]) => {
-        if (visible === pressed.value || !CLOSABLE.includes(status)) {
+      () => props.status,
+      (status) => {
+        if (!CLOSABLE.includes(status)) {
           pressed.value = null
         }
       },
@@ -213,6 +215,7 @@ export const SupportTicketListItem = defineComponent({
         return
       }
       ticking.value = true
+      const press = ++presses
       pressed.value = visible
       try {
         await matchingMutation({ supportTicketId: props.id, matchingVisible: visible })
@@ -221,7 +224,11 @@ export const SupportTicketListItem = defineComponent({
         toastError(refusal(error))
       } finally {
         ticking.value = false
-        emit('ticket-changed')
+        emit('ticket-changed', () => {
+          if (press === presses) {
+            pressed.value = null
+          }
+        })
       }
     }
 

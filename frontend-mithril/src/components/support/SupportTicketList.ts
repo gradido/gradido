@@ -76,7 +76,7 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
                     ontoggle: () => {
                       this.#open = this.#open === ticket.id ? undefined : ticket.id
                     },
-                    onchanged: () => this.#load(),
+                    onchanged: () => this.#list.askAnew(),
                   }),
                 ),
               ),
