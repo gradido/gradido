@@ -14,8 +14,8 @@ vi.mock('@/pages/MatchingMap', () => ({
 // One answer per member asked for, for the test to fill in.
 const opened = vi.hoisted(() => ({ calls: [] }))
 vi.mock('@/composables/useMemberMatching', () => ({
-  useMemberMatching: (gradidoID) => {
-    const call = { gradidoID, viewed: shallowRef(null), refused: shallowRef(false) }
+  useMemberMatching: (whose) => {
+    const call = { whose, viewed: shallowRef(null), refused: shallowRef(false) }
     opened.calls.push(call)
     return call
   },
@@ -33,7 +33,7 @@ beforeEach(() => {
 describe('MemberMatching', () => {
   it('shows the map once the matching of the member is there, and not before', async () => {
     const wrapper = open()
-    expect(opened.calls[0].gradidoID).toBe('carla-id')
+    expect(opened.calls[0].whose).toEqual({ gradidoID: 'carla-id' })
     expect(map(wrapper).exists()).toBe(false)
 
     const carla = { alias: 'carla' }
@@ -54,6 +54,12 @@ describe('MemberMatching', () => {
     )
   })
 
+  it('opens by the number of a support request', () => {
+    route.current = reactive({ params: { supportTicketId: '24' } })
+    open()
+    expect(opened.calls[0].whose).toEqual({ supportTicketId: 24 })
+  })
+
   it('starts anew where the address names another member', async () => {
     const wrapper = open()
     opened.calls[0].viewed.value = { alias: 'carla' }
@@ -61,7 +67,10 @@ describe('MemberMatching', () => {
 
     route.current.params.gradidoID = 'bob-id'
     await nextTick()
-    expect(opened.calls.map(({ gradidoID }) => gradidoID)).toEqual(['carla-id', 'bob-id'])
+    expect(opened.calls.map(({ whose }) => whose)).toEqual([
+      { gradidoID: 'carla-id' },
+      { gradidoID: 'bob-id' },
+    ])
     expect(map(wrapper).exists()).toBe(false)
   })
 })

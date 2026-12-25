@@ -1677,6 +1677,10 @@
       "inProgress": "Há uma questão dos moderadores.",
       "open": "enviado, à espera de resposta"
     },
+    "matching": {
+      "hint": "Só ver, sem alterar nada. É válido até o pedido ser fechado ou tirares o visto.",
+      "label": "O suporte pode ver o meu matching"
+    },
     "messagesReached": "Este pedido já tem {max} mensagens. Faz um novo pedido, por favor.",
     "messagesReachedOff": "Este pedido já tem {max} mensagens. Podes contactar o suporte através de {mail}.",
     "myRequests": "Os meus pedidos",

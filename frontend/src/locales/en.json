@@ -1677,6 +1677,10 @@
       "inProgress": "There is a question from the moderators.",
       "open": "sent, waiting for an answer"
     },
+    "matching": {
+      "hint": "Only look, change nothing. It applies until the request is closed or you remove the tick.",
+      "label": "The support team may look at my matching"
+    },
     "messagesReached": "This request already has {max} messages. Please start a new request.",
     "messagesReachedOff": "This request already has {max} messages. You can reach the support team at {mail}.",
     "myRequests": "My requests",

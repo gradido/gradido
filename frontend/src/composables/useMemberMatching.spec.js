@@ -2,7 +2,7 @@
 import { flushPromises } from '@vue/test-utils'
 import { visit } from 'graphql'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminOpenMemberMatching } from '@/graphql/mutations'
+import { adminOpenMemberMatching, supportOpenMemberMatching } from '@/graphql/mutations'
 import { useMatches } from './useMatches'
 import { useMemberMatching } from './useMemberMatching'
 
@@ -20,6 +20,7 @@ const ENTRIES = [{ uuid: 'e1', summary: 'Cello', active: true }]
 const opening = (token) => ({
   data: {
     adminOpenMemberMatching: {
+      gradidoID: 'carla-id',
       alias: 'carla',
       access: { url: URL_OF_GMS, token },
       entries: ENTRIES,
@@ -44,7 +45,7 @@ afterEach(() => {
 })
 
 const openCarla = async () => {
-  const opened = useMemberMatching('carla-id')
+  const opened = useMemberMatching({ gradidoID: 'carla-id' })
   await flushPromises()
   return opened
 }
@@ -79,6 +80,24 @@ describe('useMemberMatching', () => {
       variables: { gradidoID: 'carla-id' },
       fetchPolicy: 'no-cache',
     })
+  })
+
+  it('opens with a support request the matching of whoever filed it', async () => {
+    mutate.mockReset().mockResolvedValue({
+      data: { supportOpenMemberMatching: opening('key-1').data.adminOpenMemberMatching },
+    })
+    const { viewed } = useMemberMatching({ supportTicketId: 24 })
+    await flushPromises()
+
+    expect(mutate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        mutation: supportOpenMemberMatching,
+        variables: { supportTicketId: 24 },
+      }),
+    )
+    // the member comes from the server, not from the address
+    expect(fetchMock.mock.calls[0][0]).toContain('uuid=carla-id')
+    expect(viewed.value.alias).toBe('carla')
   })
 
   // Every key leaves an event on the server, so the searches of one look share one.

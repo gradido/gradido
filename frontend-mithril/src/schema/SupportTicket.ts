@@ -14,6 +14,7 @@ export const supportTicketSchema = v.object({
   creationGroupTag: v.nullable(v.string()),
   creationGroupName: v.nullable(v.string()),
   createdAt: dateSchema,
+  matchingVisible: v.boolean(),
 })
 
 export type SupportTicket = v.InferOutput<typeof supportTicketSchema>

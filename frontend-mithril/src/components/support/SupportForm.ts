@@ -20,6 +20,7 @@ import {
   creationGroupChoiceSchema,
   supportTicketTextSchema,
 } from '@/schema'
+import { SupportMatchingTick } from './SupportMatchingTick'
 
 /**
  * A new support request: the group whose moderators read it, and the words. Sent, it leads to
@@ -38,6 +39,7 @@ export class SupportForm implements m.ClassComponent {
     return answer
   })
   #sending = false
+  #matchingVisible = false
   // "Abbrechen": the field drawn anew, empty
   #fieldKey = 0
 
@@ -60,7 +62,7 @@ export class SupportForm implements m.ClassComponent {
             this.#sending = true
             const answer = await request(
               createSupportTicket,
-              { text, creationGroupId: group.chosen },
+              { text, creationGroupId: group.chosen, matchingVisible: this.#matchingVisible },
               createSupportTicketSchema,
             )
             this.#sending = false
@@ -78,6 +80,7 @@ export class SupportForm implements m.ClassComponent {
           ),
           oncancel: () => {
             this.#fieldKey++
+            this.#matchingVisible = false
           },
         },
         m(
@@ -119,6 +122,14 @@ export class SupportForm implements m.ClassComponent {
             }),
           ]),
         ],
+        m(SupportMatchingTick, {
+          id: 'support-matching',
+          checked: this.#matchingVisible,
+          held: this.#sending,
+          onchange: (checked) => {
+            this.#matchingVisible = checked
+          },
+        }),
       ),
     )
   }

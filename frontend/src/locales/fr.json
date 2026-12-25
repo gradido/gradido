@@ -1677,6 +1677,10 @@
       "inProgress": "Il y a une question des modérateurs.",
       "open": "envoyée, en attente de réponse"
     },
+    "matching": {
+      "hint": "Seulement regarder, rien modifier. Cela vaut jusqu’à ce que la demande soit fermée ou que tu enlèves la coche.",
+      "label": "Le support peut voir mon matching"
+    },
     "messagesReached": "Cette demande contient déjà {max} messages. Fais une nouvelle demande, s'il te plaît.",
     "messagesReachedOff": "Cette demande contient déjà {max} messages. Tu peux joindre le support à l'adresse {mail}.",
     "myRequests": "Mes demandes",

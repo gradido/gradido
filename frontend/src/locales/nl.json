@@ -1677,6 +1677,10 @@
       "inProgress": "De moderators hebben een vraag aan je.",
       "open": "verzonden, wacht op antwoord"
     },
+    "matching": {
+      "hint": "Alleen bekijken, niets wijzigen. Dit geldt tot de vraag gesloten is of je het vinkje weghaalt.",
+      "label": "De support mag mijn matching bekijken"
+    },
     "messagesReached": "Bij deze vraag staan al {max} berichten. Stel alsjeblieft een nieuwe vraag.",
     "messagesReachedOff": "Bij deze vraag staan al {max} berichten. Je bereikt de support via {mail}.",
     "myRequests": "Mijn vragen",

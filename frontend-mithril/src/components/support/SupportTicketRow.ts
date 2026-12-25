@@ -17,7 +17,11 @@ import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { SUPPORT_TICKET_SIGNS } from '@/data/Contribution.logic'
 import { supportTicketRefusal } from '@/data/SupportTicket.logic'
 import { request } from '@/graphql/client'
-import { closeSupportTicket, createSupportTicketMessage } from '@/graphql/supportTickets'
+import {
+  closeSupportTicket,
+  createSupportTicketMessage,
+  setSupportTicketMatchingVisible,
+} from '@/graphql/supportTickets'
 import { d, t } from '@/i18n'
 import { restClient, restRequest } from '@/rest/client'
 import {
@@ -29,6 +33,7 @@ import {
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
 import chatDots from '~icons/bi/chat-dots'
+import { SupportMatchingTick } from './SupportMatchingTick'
 import classes from './SupportTicketRow.module.css'
 
 // whole names: PurgeCSS keeps only names it finds
@@ -61,6 +66,9 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
   #status?: SupportTicketStatus
   #listed?: SupportTicketStatus
   #closing = false
+  // the tick as pressed, until the list says so
+  #matchingVisible?: boolean
+  #ticking = false
   // the answer to the newest question only
   #asked = 0
 
@@ -90,6 +98,9 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
     { attrs: { ticket, open } }: m.Vnode<SupportTicketRowAttrs>,
     old: m.VnodeDOM<SupportTicketRowAttrs>,
   ) {
+    if (ticket !== old.attrs.ticket) {
+      this.#matchingVisible = undefined
+    }
     if (ticket.status !== this.#listed) {
       this.#listed = ticket.status
       this.#status = undefined
@@ -116,6 +127,29 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
       toastSuccess(t('support.closed'))
       this.#status = 'CLOSED'
     } else {
+      toastError(supportTicketRefusal(answer.error.message))
+    }
+    onchanged()
+  }
+
+  async #setMatchingVisible(
+    ticket: SupportTicket,
+    matchingVisible: boolean,
+    onchanged: () => void,
+  ) {
+    if (this.#ticking) {
+      return
+    }
+    this.#ticking = true
+    this.#matchingVisible = matchingVisible
+    const answer = await request(
+      setSupportTicketMatchingVisible,
+      { supportTicketId: ticket.id, matchingVisible },
+      booleanAnswer('setSupportTicketMatchingVisible'),
+    )
+    this.#ticking = false
+    if (!answer.success) {
+      this.#matchingVisible = undefined
       toastError(supportTicketRefusal(answer.error.message))
     }
     onchanged()
@@ -170,6 +204,13 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
               m('br'),
               ` ${t('answerNow')}`,
             ),
+          CLOSABLE.includes(status) &&
+            m(SupportMatchingTick, {
+              id: `support-matching-${ticket.id}`,
+              checked: this.#matchingVisible ?? ticket.matchingVisible,
+              held: this.#ticking,
+              onchange: (checked) => this.#setMatchingVisible(ticket, checked, onchanged),
+            }),
         ),
         m(
           '.col-md-1.col-lg-1.col-12.text-end.align-items-center',

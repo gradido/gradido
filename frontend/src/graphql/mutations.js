@@ -165,28 +165,44 @@ export const setMatchingEntryExactSentence = gql`
   }
 `
 
-// The matching of another member of this community, for an administrator to look at. Every call
-// leaves an event on the server (composables/useMemberMatching).
+// The matching of another member of this community to look at: any member's for an administrator,
+// and for the support the one of whoever filed a request and ticked it there. Every call leaves an
+// event on the server (composables/useMemberMatching).
+const memberMatchingFields = gql`
+  fragment memberMatchingFields on MemberMatching {
+    gradidoID
+    alias
+    access {
+      url
+      token
+    }
+    entries {
+      uuid
+      matchingType
+      summary
+      remote
+      active
+      keyed
+      exactSentence
+      updatedAt
+    }
+  }
+`
 export const adminOpenMemberMatching = gql`
   mutation ($gradidoID: String!) {
     adminOpenMemberMatching(gradidoID: $gradidoID) {
-      alias
-      access {
-        url
-        token
-      }
-      entries {
-        uuid
-        matchingType
-        summary
-        remote
-        active
-        keyed
-        exactSentence
-        updatedAt
-      }
+      ...memberMatchingFields
     }
   }
+  ${memberMatchingFields}
+`
+export const supportOpenMemberMatching = gql`
+  mutation ($supportTicketId: Int!) {
+    supportOpenMemberMatching(supportTicketId: $supportTicketId) {
+      ...memberMatchingFields
+    }
+  }
+  ${memberMatchingFields}
 `
 
 export const deleteMatchingEntry = gql`

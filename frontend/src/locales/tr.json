@@ -1677,6 +1677,10 @@
       "inProgress": "Moderatörlerden bir soru var.",
       "open": "gönderildi, yanıt bekleniyor"
     },
+    "matching": {
+      "hint": "Yalnızca bakabilir, hiçbir şeyi değiştiremez. Talep kapanana ya da sen işareti kaldırana kadar geçerlidir.",
+      "label": "Destek ekibi eşleşmelerime bakabilir"
+    },
     "messagesReached": "Bu talepte zaten {max} mesaj var. Lütfen yeni bir talep oluştur.",
     "messagesReachedOff": "Bu talepte zaten {max} mesaj var. Destek ekibine {mail} adresinden ulaşabilirsin.",
     "myRequests": "Taleplerim",
