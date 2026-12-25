@@ -676,6 +676,12 @@
     "failed": "Non ha funzionato. Riprova, per favore.",
     "hideResubmissionTooltip": "Nasconde tutte le richieste per cui un moderatore ha impostato una data di promemoria.",
     "loadFailed": "Non è stato possibile caricare le richieste. Riprova, per favore.",
+    "matching": {
+      "allowed": "{name} ha condiviso il suo matching finché la richiesta non viene chiusa.",
+      "notAllowed": "{name} non ha condiviso il suo matching. Puoi chiederlo nella tua risposta.",
+      "notAllowedAdmin": "{name} non ha condiviso il suo matching. Come admin puoi vederlo comunque; ogni accesso viene registrato.",
+      "view": "Vedi il matching"
+    },
     "messagesReached": "In questa richiesta ci sono già {max} messaggi.",
     "notFound": "Questa richiesta non esiste, oppure è fuori dai tuoi gruppi.",
     "notesReached": "In questa richiesta ci sono già {max} note.",

@@ -676,6 +676,12 @@
     "failed": "Cela n'a pas fonctionné. Réessaie, s'il te plaît.",
     "hideResubmissionTooltip": "Masque toutes les demandes pour lesquelles un modérateur a défini une date de rappel.",
     "loadFailed": "Les demandes n'ont pas pu être chargées. Réessaie, s'il te plaît.",
+    "matching": {
+      "allowed": "{name} a autorisé l'accès à son matching jusqu'à la fermeture de la demande.",
+      "notAllowed": "{name} n'a pas autorisé l'accès à son matching. Tu peux le lui demander dans ta réponse.",
+      "notAllowedAdmin": "{name} n'a pas autorisé l'accès à son matching. En tant qu'admin, tu peux quand même le voir ; chaque consultation est enregistrée.",
+      "view": "Voir le matching"
+    },
     "messagesReached": "Cette demande contient déjà {max} messages.",
     "notFound": "Cette demande n'existe pas ou ne fait pas partie de tes groupes.",
     "notesReached": "Cette demande contient déjà {max} notes.",

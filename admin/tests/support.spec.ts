@@ -2107,3 +2107,73 @@ test.describe('opened from a line of the start page', () => {
       .toEqual({ ...OPEN_TAB, ...asOpened, pageSize: 1 })
   })
 })
+
+test.describe('the matching of whoever asks', () => {
+  const line = (page: Page) => card(page).getByTestId('support-matching')
+  const view = (page: Page) => line(page).getByRole('button', { name: de.support.matching.view })
+  const words = (text: string) => text.replace('{name}', 'member1')
+  // the first request, from a member on the map unless a test says otherwise
+  const openFirst = async (
+    page: Page,
+    graphql: { answer: (answers: Record<string, unknown>) => void },
+    more: Record<string, unknown>,
+    role = 'MODERATOR',
+  ) => {
+    await page.addInitScript(() => {
+      const opened: unknown[] = []
+      Object.assign(window, { opened })
+      window.open = (...args: unknown[]) => {
+        opened.push(args)
+        return { focus: () => undefined } as unknown as Window
+      }
+    })
+    const who = { ...moderator, role }
+    graphql.answer({
+      verifyLogin: who,
+      adminListSupportTickets: ticketList([
+        listedTicket(24, 1, { user: supportMember(1, { findableOnMap: true }), ...more }),
+      ]),
+    })
+    await signIn(page, '/support', who)
+    await details(page, 0).click()
+    await expect(card(page)).toContainText('24')
+  }
+  const redirect = async (page: Page) => {
+    const [[address]] = await page.evaluate(
+      () => (window as unknown as { opened: string[][] }).opened,
+    )
+    return new URL(address).searchParams.get('redirect')
+  }
+
+  test('opens with their leave, by the number of the request', async ({ page, graphql }) => {
+    await openFirst(page, graphql, { matchingVisible: true })
+    await expect(line(page)).toContainText(words(de.support.matching.allowed))
+    await view(page).click()
+    expect(await redirect(page)).toBe('/matching/support/24?admin=%2Fsupport')
+  })
+
+  test('is not opened by a moderator without it, who is told to ask', async ({ page, graphql }) => {
+    await openFirst(page, graphql, {})
+    await expect(line(page)).toHaveText(words(de.support.matching.notAllowed))
+    await expect(view(page)).toHaveCount(0)
+  })
+
+  test('opens for an administrator without it as well', async ({ page, graphql }) => {
+    await openFirst(page, graphql, {}, 'ADMIN')
+    await expect(line(page)).toContainText(words(de.support.matching.notAllowedAdmin))
+    await view(page).click()
+    expect(await redirect(page)).toBe(
+      `/matching/member/${supportMember(1).gradidoID}?admin=%2Fsupport`,
+    )
+  })
+
+  for (const [name, more] of [
+    ['of a member who is not on the map', { user: supportMember(1), matchingVisible: true }],
+    ['at a closed request', { status: 'CLOSED' }],
+  ] as const) {
+    test(`is not spoken of ${name}`, async ({ page, graphql }) => {
+      await openFirst(page, graphql, more)
+      await expect(line(page)).toHaveCount(0)
+    })
+  }
+})

@@ -56,6 +56,7 @@ query adminListSupportTickets(
       resubmissionAt
       lastMessageType
       lastMessageByModerator
+      matchingVisible
     }
   }
 }
