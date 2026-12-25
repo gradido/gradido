@@ -19,6 +19,7 @@ import { dropMapWindowName, MAP_WINDOW_NAME } from '@/utils/mapWindow'
 import mapPinIcon from '~icons/bi/geo-alt-fill'
 import sendIcon from '~icons/bi/send'
 import chatIcon from '~icons/mdi/chat-outline'
+import matchingIcon from '~icons/tabler/heart-handshake'
 
 type Member = MemberRef & { findableOnMap?: boolean | null; deletedAt?: string | Date | null }
 
@@ -34,14 +35,22 @@ const WINDOW_FEATURES = 'popup,width=1000,height=760'
 const pair = ({ gradidoID, communityUuid }: Member) =>
   `with=${encodeURIComponent(String(gradidoID))}&community=${encodeURIComponent(String(communityUuid))}`
 
-// The three ways into the wallet: the map on the member, the conversation with a contact, and
-// the send form to them on its tab "E-Mail senden", scrolled to the form.
+// The four ways into the wallet: the map on the member, the map as the member sees it, the
+// conversation with a contact, and the send form to them on its tab "E-Mail senden", scrolled to
+// the form.
 const FACES = {
   map: {
     test: 'member-map-pin',
     label: 'goTo.memberMap',
     svg: mapPinIcon,
     page: (member: Member) => `/matching/karte?${pair(member)}`,
+  },
+  // The server lets administrators in alone, and leaves an event (adminOpenMemberMatching).
+  matching: {
+    test: 'member-matching',
+    label: 'goTo.memberMatching',
+    svg: matchingIcon,
+    page: ({ gradidoID }: Member) => `/matching/member/${encodeURIComponent(String(gradidoID))}`,
   },
   chat: {
     test: 'member-chat-bubble',
@@ -91,8 +100,9 @@ const openInWallet = (page: string) => {
 
 /**
  * What stands behind a member's name to reach them in the wallet: the pin of a member on the map,
- * and the bubble into the conversation with a contact or the arrow into the send form for
- * everybody else. Neither for a deleted member nor for the moderator themselves.
+ * for an administrator the matching of that member beside it, and the bubble into the conversation
+ * with a contact or the arrow into the send form for everybody else. Neither for a deleted member
+ * nor for the moderator themselves; their own matching they have in the wallet.
  */
 export class MemberWalletLink implements ClassComponent<Attrs> {
   // whom the last question was asked for, so that a row showing somebody else asks again
@@ -142,9 +152,14 @@ export class MemberWalletLink implements ClassComponent<Attrs> {
         m.trust(shown.svg.replace('<svg ', '<svg aria-hidden="true" ')),
       )
     }
-    // one line for both: a narrow cell breaks ahead of the pin, never behind it
+    const showsMatching =
+      member.findableOnMap === true &&
+      adminStore.moderator?.role === 'ADMIN' &&
+      !isTheModerator(adminStore.moderator, member)
+    // one line for all: a narrow cell breaks ahead of the pin, never behind it
     return m('span', { class: classes.memberWalletLinks }, [
       member.findableOnMap === true ? button(FACES.map) : null,
+      showsMatching ? button(FACES.matching) : null,
       // while the server is asked, the room of the bubble or the arrow, for three seconds at most
       contact === 'asking'
         ? m('span', {

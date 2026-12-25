@@ -241,6 +241,10 @@ test('offers the ways into the wallet behind the usernames', async ({ page, grap
     'aria-label',
     de.goTo.memberMap.replace('{name}', 'member1'),
   )
+  await expect(usernames.nth(0).getByTestId('member-matching')).toHaveAttribute(
+    'aria-label',
+    de.goTo.memberMatching.replace('{name}', 'member1'),
+  )
   await expect(usernames.nth(0).getByTestId('member-send-arrow')).toHaveAttribute(
     'aria-label',
     de.goTo.memberSend.replace('{name}', 'member1'),
@@ -274,6 +278,40 @@ test('opens the wallet on the member in a window of its own', async ({ page, gra
   expect([name, features]).toEqual(['gradido-wallet-map', 'popup,width=1000,height=760'])
   // the press counts as a step of work: the sign-in is renewed
   await expect.poll(() => graphql.sentFor('verifyLogin').length).toBe(2)
+})
+
+test('opens the matching of a member on the map, for an administrator alone', async ({
+  page,
+  graphql,
+}) => {
+  await page.addInitScript(() => {
+    const opened: unknown[] = []
+    Object.assign(window, { opened })
+    window.open = (...args: unknown[]) => {
+      opened.push(args)
+      return { focus: () => undefined } as unknown as Window
+    }
+  })
+  await signIn(page, '/user')
+  // member2 is not on the map: nothing to show
+  await expect(rows(page).nth(1).getByTestId('member-matching')).toHaveCount(0)
+  await rows(page).nth(0).getByTestId('member-matching').click()
+
+  const [address] = (
+    (await page.evaluate(() => (window as unknown as { opened: string[][] }).opened)) as string[][]
+  )[0]
+  expect(new URL(address).searchParams.get('redirect')).toBe(
+    `/matching/member/${member(1).gradidoID}?admin=%2Fuser`,
+  )
+})
+
+test('keeps the matching of a member from a moderator', async ({ page, graphql }) => {
+  const plain = { ...moderator, role: 'MODERATOR' }
+  graphql.answer({ verifyLogin: plain })
+  await signIn(page, '/user', plain)
+
+  await expect(rows(page).nth(0).getByTestId('member-map-pin')).toHaveCount(1)
+  await expect(rows(page).nth(0).getByTestId('member-matching')).toHaveCount(0)
 })
 
 test('says so where the browser keeps the window from opening', async ({ page }) => {
