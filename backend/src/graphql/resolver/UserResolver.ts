@@ -1347,7 +1347,6 @@ export class UserResolver {
         throw new LogError('authenticateGmsUserSearch missing HomeCommunity GmsApiKey')
       }
       result = await authenticateGmsUserPlayground(homeCom.gmsApiKey, dbUser)
-      logger.info('authenticateGmsUserSearch=', result)
     } else {
       throw new LogError('authenticateGmsUserSearch missing valid user login-token')
     }
