@@ -802,11 +802,14 @@
     "tabTitle": "Nutzer-Rolle"
   },
   "userSearch": {
+    "community": "Community",
     "hits": "{count} Treffer",
+    "knownSince": "Bekannt seit",
     "tabs": {
       "all": "Alle",
       "deleted": "Gelöscht",
       "enabled": "Aktiviert",
+      "foreign": "Fremd",
       "unconfirmed": "Unbestätigt"
     }
   },

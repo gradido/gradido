@@ -4,7 +4,7 @@ import de from '../src/locales/de.json' with { type: 'json' }
 import { expect, Failure, settled, test } from './fixtures/graphql'
 import { creationGroups, memberDetailsAnswers } from './fixtures/memberDetails'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
-import { member, searchUsers } from './fixtures/users'
+import { member, searchUsers, tabCounts } from './fixtures/users'
 
 type Variables = Record<string, unknown>
 
@@ -18,6 +18,7 @@ test.beforeEach(async ({ graphql }) => {
   graphql.answer({
     ...signedInAnswers(),
     ...memberDetailsAnswers,
+    searchUsersCounts: tabCounts,
     searchUsers: searchUsers([user, aModerator, deleted, self]),
     contactRefs: [],
   })

@@ -13,3 +13,25 @@
   color: var(--bs-secondary-color);
   font-size: 0.875rem;
 }
+
+/* At the desk the five tabs are equally wide: the numbers come after the words and change with
+   every letter of the search, and no tab may move under the pointer for that. */
+@media (width >= 992px) {
+  .tabs :global(.nav-item) {
+    flex-basis: 0;
+  }
+}
+
+/* On a phone the number stands under the word: at the corner of the tab, where the pages with one
+   small number have it, four digits would lie over the symbol. Its line is there before the number
+   is, so that the list does not move when it comes. */
+@media (width < 992px) {
+  .tabs :global(.page-tabs .nav-link) {
+    justify-content: flex-start;
+    min-height: 4.5rem;
+  }
+
+  .tabCount {
+    font-size: 0.75rem;
+  }
+}

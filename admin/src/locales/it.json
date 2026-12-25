@@ -802,11 +802,14 @@
     "tabTitle": "Ruolo dell'utente"
   },
   "userSearch": {
+    "community": "Comunità",
     "hits": "{count} risultato | {count} risultati",
+    "knownSince": "Conosciuto dal",
     "tabs": {
       "all": "Tutti",
       "deleted": "Eliminati",
       "enabled": "Attivati",
+      "foreign": "Esterni",
       "unconfirmed": "Non confermati"
     }
   },

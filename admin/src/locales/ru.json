@@ -802,11 +802,14 @@
     "tabTitle": "Роль пользователя"
   },
   "userSearch": {
+    "community": "Сообщество",
     "hits": "Найдено: {count}",
+    "knownSince": "Известен с",
     "tabs": {
       "all": "Все",
       "deleted": "Удалённые",
       "enabled": "Активные",
+      "foreign": "Внешние",
       "unconfirmed": "Неподтверждённые"
     }
   },
