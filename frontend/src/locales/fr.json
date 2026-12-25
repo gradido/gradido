@@ -1157,6 +1157,12 @@
       "searchHere": "Chercher ici",
       "searchRejected": "La recherche a été refusée."
     },
+    "member": {
+      "loading": "Chargement du matching",
+      "lookOnly": "Tu peux tout regarder, mais rien modifier ni écrire à personne.",
+      "title": "Tu vois le matching de {name}.",
+      "unavailable": "Le matching de ce membre ne peut pas être affiché pour le moment."
+    },
     "new": {
       "cancel": "Annuler",
       "choose": "Choisis :",

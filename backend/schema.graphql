@@ -1216,6 +1216,7 @@ type Mutation {
   setMatchingEntryActive(active: Boolean!, uuid: String!): MatchingEntry!
   setMatchingEntryExactSentence(exactSentence: Boolean!, uuid: String!): MatchingEntry!
   deleteMatchingEntry(uuid: String!): Boolean!
+  adminOpenMemberMatching(gradidoID: String!): MemberMatching!
   declareProjectAccount: Boolean!
   requestCreationRight: Boolean!
   setCreationAllowed(allowed: Boolean!, userId: Int!): Boolean!
@@ -1443,6 +1444,12 @@ input EventMatchingEntryInput {
   summary: String!
   details: String
   remote: Boolean!
+}
+
+type MemberMatching {
+  alias: String!
+  access: GmsUserAuthenticationResult!
+  entries: [MatchingEntry!]!
 }
 
 input ProjectBrandingInput {

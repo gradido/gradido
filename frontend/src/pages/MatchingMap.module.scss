@@ -166,6 +166,36 @@
    column, and padding here would leave the menu column glued to the top on its
    own. See bareChrome in DashboardLayout. */
 
+/* Whose matching this is, where it is another member's (MatchingMap, `viewed`): the house's gold
+   as a tint and an edge, the words in the page's own text colour. */
+.viewed-note {
+  flex: none;
+  margin: 0 0 0.5rem;
+  padding: 0.4rem 0.75rem;
+  border-left: 4px solid #c69130;
+  border-radius: 0.25rem;
+  background: color-mix(in srgb, #c69130 14%, var(--surface));
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Without the menu the page starts at the very edge of the window, or under the bar back to the
+   admin interface: the same few pixels of air as beside the map. */
+@media (width <= 1024.98px) {
+  .viewed-note {
+    margin-top: 6px;
+  }
+}
+
+/* On a phone the note is one line: with the second sentence it took three from the map. */
+@media (width < 600px) {
+  .viewed-rule {
+    display: none;
+  }
+}
+
 /* The way back and the question share a line. Aligned to its top, not its middle: the
    question grows downwards while a sentence is typed (the stances come in under it),
    and the arrow belongs to its first line. */

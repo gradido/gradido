@@ -12,7 +12,7 @@ const logger = getLogger(
 
 export async function authenticateGmsUserPlayground(
   apiKey: string,
-  dbUser: DbUser,
+  dbUser: Pick<DbUser, 'gradidoID'>,
 ): Promise<GmsUserAuthenticationResult> {
   const result = new GmsUserAuthenticationResult()
   const dashboardUrl = ensureUrlEndsWithSlash(CONFIG.GMS_DASHBOARD_URL)
@@ -20,6 +20,7 @@ export async function authenticateGmsUserPlayground(
   result.url = dashboardUrl.concat(CONFIG.GMS_USER_SEARCH_FRONTEND_ROUTE)
   const token = createGmsHandshakeJWTToken(dbUser.gradidoID)
   result.token = await verifyAuthToken(apiKey, token)
-  logger.info('GmsUserAuthenticationResult:', result)
+  // Never the key itself: whoever reads it here could ask the GMS as this member.
+  logger.info('member key received for', result.url)
   return result
 }

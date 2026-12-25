@@ -209,6 +209,10 @@ export enum RIGHTS {
   // with the tick "in the random choice" and the checks' findings. The whole community's calls
   // are sent to these servers of third parties -- an administrator's decision, like AI_SETTINGS.
   MANAGE_CHAT_VIDEO_SERVERS = 'MANAGE_CHAT_VIDEO_SERVERS',
+  // The matching map as a member of this community sees it (MemberMatchingResolver): their entries
+  // and the key the GMS answers them with. Reading only, and every call leaves an event. ⛔
+  // Administrator list only: the member is not asked.
+  VIEW_MEMBER_MATCHING = 'VIEW_MEMBER_MATCHING',
 }
 
 export const rightsSet = new Set<string>(Object.values(RIGHTS) as string[])

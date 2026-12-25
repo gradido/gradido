@@ -72,6 +72,20 @@ describe('roleOfHolder', () => {
       expect(ticked.id).toBe(role)
     },
   )
+
+  // Looking at a member's matching map: an administrator's right alone, the tick or not.
+  it('lets nobody but an administrator look at the matching of a member', () => {
+    const holders = ['ADMIN', 'MODERATOR', 'MODERATOR_AI', 'USER'].map((role) => [
+      role,
+      ROLES.roleOfHolder({ role, supportDuty: true }).hasRight(RIGHTS.VIEW_MEMBER_MATCHING),
+    ])
+    expect(Object.fromEntries(holders)).toEqual({
+      ADMIN: true,
+      MODERATOR: false,
+      MODERATOR_AI: false,
+      USER: false,
+    })
+  })
 })
 
 describe('roleByName', () => {

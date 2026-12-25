@@ -1157,6 +1157,12 @@
       "searchHere": "Burada ara",
       "searchRejected": "Arama reddedildi."
     },
+    "member": {
+      "loading": "Eşleşmeler yükleniyor",
+      "lookOnly": "Her şeye bakabilirsin, ama hiçbir şeyi değiştiremez ve kimseye yazamazsın.",
+      "title": "{name} kişisinin eşleşmelerini görüyorsun.",
+      "unavailable": "Bu üyenin eşleşmeleri şu anda gösterilemiyor."
+    },
     "new": {
       "cancel": "İptal",
       "choose": "Lütfen seç:",

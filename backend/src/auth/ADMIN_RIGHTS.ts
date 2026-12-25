@@ -27,4 +27,6 @@ export const ADMIN_RIGHTS = [
   RIGHTS.MANAGE_SUPPORT_TICKETS,
   // and the tick itself (K6): an administrator sets it, and only they read it in the member search
   RIGHTS.SET_SUPPORT_DUTY,
+  // a member's matching map, to look at: a moderator does not hold it, tick or not
+  RIGHTS.VIEW_MEMBER_MATCHING,
 ]

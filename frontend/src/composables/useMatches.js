@@ -671,7 +671,12 @@ async function gmsAccess(client) {
   return data.authenticateGmsUserSearch
 }
 
-export function useMatches() {
+/**
+ * @param {(fresh?: boolean) => Promise<{ url: string, token: string }>} [viewedAccess]
+ *   the key of another member whose matching the map shows (useMemberMatching), in place of the
+ *   signed-in one's own. Whoever hands it in keeps it as well; `fresh` where it has run out.
+ */
+export function useMatches(viewedAccess) {
   const { client } = useApolloClient()
   /** @type {import('vue').Ref<MapMatch[]>} */
   const matches = ref([])
@@ -755,7 +760,7 @@ export function useMatches() {
       askingAnew.value = true
     }
     try {
-      const { url, token } = await gmsAccess(client)
+      const { url, token } = await (viewedAccess ? viewedAccess() : gmsAccess(client))
       const base = apiBaseOf(url)
       const [people, others, ...sentences] = await Promise.all([
         search.query
@@ -804,6 +809,7 @@ export function useMatches() {
 
   /** The kept access: the one fetched last, unless it is stale or `fresh` is asked for. */
   async function accessKept(fresh) {
+    if (viewedAccess) return viewedAccess(fresh)
     if (fresh || !keptAccess || Date.now() - keptAccessAt > KEPT_ACCESS_MAX_AGE_MS) {
       keptAccess = await gmsAccess(client)
       keptAccessAt = Date.now()

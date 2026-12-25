@@ -55,6 +55,19 @@ const matchingRoutes = CONFIG.MATCHING_ACTIVE
         },
       },
       {
+        // The matching of another member of this community, for an administrator to look at: the
+        // map, laid out as its own route above. It asks nothing of the one who looks -- they need
+        // not be findable themselves --, and who may open it the server decides.
+        path: '/matching/member/:gradidoID',
+        component: () => import('@/pages/MemberMatching').then((page) => page.MemberMatching),
+        meta: {
+          requiresAuth: true,
+          pageTitle: 'matching',
+          bareChrome: true,
+          rightSide: null,
+        },
+      },
+      {
         path: '/matching/:tab',
         component: () => import('@/pages/Matching').then((page) => page.Matching),
         meta: {

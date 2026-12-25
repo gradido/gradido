@@ -18,6 +18,10 @@ export enum EventType {
   // requests". Affected = the moderator, acting = the administrator.
   ADMIN_USER_SUPPORT_DUTY_SET = 'ADMIN_USER_SUPPORT_DUTY_SET',
   ADMIN_USER_SALUTATION_SET = 'ADMIN_USER_SALUTATION_SET',
+  // An administrator opened a member's matching map to look at: written before the GMS is asked for
+  // the key, so one that never came leaves an event as well, and none is given out without.
+  // Affected = the member, acting = the administrator.
+  ADMIN_USER_MATCHING_VIEW = 'ADMIN_USER_MATCHING_VIEW',
   // The community figures (the admin's start page): four moments no other table records. Account
   // numbers and time only, as every event here -- never a text, a code or a room name.
   // The first message of a conversation, sent from the map profile ("say hello"): affected and

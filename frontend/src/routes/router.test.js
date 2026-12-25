@@ -90,8 +90,8 @@ describe('router', () => {
       expect(defaultRoute.redirect()).toEqual({ path: '/login' })
     })
 
-    it('has 48 routes defined', () => {
-      expect(routes).toHaveLength(48)
+    it('has 49 routes defined', () => {
+      expect(routes).toHaveLength(49)
     })
 
     // ZE-020, F12: the layout's greeting is left out on the redeem page, so that what the
@@ -333,6 +333,7 @@ describe('router', () => {
     })
     // Declared ahead of /matching/:tab, so this must not fall through to Matching.
     testRoute('/matching/karte', 'MatchingMap')
+    testRoute('/matching/member/:gradidoID', 'MemberMatching')
 
     describe('contributions without tab parameter', () => {
       it('redirects to contribute tab', () => {
