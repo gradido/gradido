@@ -2636,7 +2636,7 @@ export const MatchingMap = defineComponent({
           {viewed ? (
             <p class={['viewed-note', classes['viewed-note']]} data-test='viewed-note'>
               <strong>{t('matching.member.title', { name: viewed.alias })}</strong>{' '}
-              {t('matching.member.lookOnly')}
+              <span class={classes['viewed-rule']}>{t('matching.member.lookOnly')}</span>
             </p>
           ) : null}
           {/* One place for one question — "what am I looking for right now?" — and it

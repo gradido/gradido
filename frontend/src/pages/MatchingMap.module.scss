@@ -181,6 +181,21 @@
   overflow-wrap: anywhere;
 }
 
+/* Without the menu the page starts at the very edge of the window, or under the bar back to the
+   admin interface: the same few pixels of air as beside the map. */
+@media (width <= 1024.98px) {
+  .viewed-note {
+    margin-top: 6px;
+  }
+}
+
+/* On a phone the note is one line: with the second sentence it took three from the map. */
+@media (width < 600px) {
+  .viewed-rule {
+    display: none;
+  }
+}
+
 /* The way back and the question share a line. Aligned to its top, not its middle: the
    question grows downwards while a sentence is typed (the stances come in under it),
    and the arrow belongs to its first line. */
