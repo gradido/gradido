@@ -2,7 +2,10 @@
 import { useApolloClient } from '@vue/apollo-composable'
 import { shallowRef } from 'vue'
 import { isUsablePlace, useMatches } from '@/composables/useMatches'
-import { adminOpenMemberMatching, supportOpenMemberMatching } from '@/graphql/mutations'
+import {
+  adminOpenMemberMatching,
+  supportOpenMemberMatching,
+} from '@/graphql/memberMatching.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 
 type GmsAccess = { url: string; token: string }

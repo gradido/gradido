@@ -134,6 +134,22 @@ describe('SupportTicketListItem', () => {
       expect(mockToastError).toHaveBeenCalledTimes(1)
     })
 
+    it('stays as pressed where a list read before the write comes in after it', async () => {
+      onTheMap()
+      mockMutate.mockResolvedValue({ data: {} })
+      const wrapper = mountRow()
+      await tick(wrapper).setValue(true)
+      await tick(wrapper).setValue(false)
+      // the answer to the reload after the first press
+      await wrapper.setProps({ matchingVisible: true })
+      expect(tick(wrapper).element.checked).toBe(false)
+
+      // caught up; from here on the list decides, also what another device did
+      await wrapper.setProps({ matchingVisible: false })
+      await wrapper.setProps({ matchingVisible: true })
+      expect(tick(wrapper).element.checked).toBe(true)
+    })
+
     // The server ends the leave with the request; a message opens the request alone.
     it('is empty on a request that was closed and opened again', async () => {
       onTheMap()

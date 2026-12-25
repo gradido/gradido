@@ -2,7 +2,10 @@
 import { flushPromises } from '@vue/test-utils'
 import { visit } from 'graphql'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { adminOpenMemberMatching, supportOpenMemberMatching } from '@/graphql/mutations'
+import {
+  adminOpenMemberMatching,
+  supportOpenMemberMatching,
+} from '@/graphql/memberMatching.graphql'
 import { useMatches } from './useMatches'
 import { useMemberMatching } from './useMemberMatching'
 

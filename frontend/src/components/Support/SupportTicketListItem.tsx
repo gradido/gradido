@@ -196,13 +196,15 @@ export const SupportTicketListItem = defineComponent({
       }
     }
 
-    // The tick changes under the finger, and goes back where the server does not take it.
-    const matchingVisible = ref(props.matchingVisible)
-    // With the state as well: closing a request ends the leave, and one opened again starts without.
+    // The tick as pressed, until the list says the same: a list read before the write may still
+    // come in after it. With the request the leave ends, and one opened again starts without.
+    const pressed = ref<boolean | null>(null)
     watch(
-      () => [props.matchingVisible, props.status],
-      () => {
-        matchingVisible.value = props.matchingVisible
+      () => [props.matchingVisible, props.status] as const,
+      ([visible, status]) => {
+        if (visible === pressed.value || !CLOSABLE.includes(status)) {
+          pressed.value = null
+        }
       },
     )
     const ticking = ref(false)
@@ -211,11 +213,11 @@ export const SupportTicketListItem = defineComponent({
         return
       }
       ticking.value = true
-      matchingVisible.value = visible
+      pressed.value = visible
       try {
         await matchingMutation({ supportTicketId: props.id, matchingVisible: visible })
       } catch (error) {
-        matchingVisible.value = !visible
+        pressed.value = null
         toastError(refusal(error))
       } finally {
         ticking.value = false
@@ -283,7 +285,7 @@ export const SupportTicketListItem = defineComponent({
             {closable.value ? (
               <SupportMatchingTick
                 id={`support-matching-${props.id}`}
-                modelValue={matchingVisible.value}
+                modelValue={pressed.value ?? props.matchingVisible}
                 held={ticking.value}
                 onUpdate:modelValue={setMatchingVisible}
               />

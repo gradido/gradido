@@ -66,8 +66,9 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
   #status?: SupportTicketStatus
   #listed?: SupportTicketStatus
   #closing = false
-  // the tick as pressed, until the list says so
-  #matchingVisible?: boolean
+  // the tick as pressed, until the list says the same: one read before the write may still come in
+  // after it
+  #pressed?: boolean
   #ticking = false
   // the answer to the newest question only
   #asked = 0
@@ -98,8 +99,9 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
     { attrs: { ticket, open } }: m.Vnode<SupportTicketRowAttrs>,
     old: m.VnodeDOM<SupportTicketRowAttrs>,
   ) {
-    if (ticket !== old.attrs.ticket) {
-      this.#matchingVisible = undefined
+    // with the request the leave ends, and one opened again starts without
+    if (ticket.matchingVisible === this.#pressed || !CLOSABLE.includes(ticket.status)) {
+      this.#pressed = undefined
     }
     if (ticket.status !== this.#listed) {
       this.#listed = ticket.status
@@ -141,7 +143,7 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
       return
     }
     this.#ticking = true
-    this.#matchingVisible = matchingVisible
+    this.#pressed = matchingVisible
     const answer = await request(
       setSupportTicketMatchingVisible,
       { supportTicketId: ticket.id, matchingVisible },
@@ -149,7 +151,7 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
     )
     this.#ticking = false
     if (!answer.success) {
-      this.#matchingVisible = undefined
+      this.#pressed = undefined
       toastError(supportTicketRefusal(answer.error.message))
     }
     onchanged()
@@ -207,7 +209,7 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
           CLOSABLE.includes(status) &&
             m(SupportMatchingTick, {
               id: `support-matching-${ticket.id}`,
-              checked: this.#matchingVisible ?? ticket.matchingVisible,
+              checked: this.#pressed ?? ticket.matchingVisible,
               held: this.#ticking,
               onchange: (checked) => this.#setMatchingVisible(ticket, checked, onchanged),
             }),
