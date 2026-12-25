@@ -9,7 +9,7 @@ import { MatchingEntry } from './MatchingEntry'
  * language it was written in, and no member sees them.
  *
  * As this server worked them out and sent them on. The GMS reads them through its vocabulary: a
- * second name there counts as the word it stands for.
+ * second name there counts as the word it stands for, and a muted word for nothing.
  */
 @ObjectType()
 export class MemberMatchingEntry extends MatchingEntry {

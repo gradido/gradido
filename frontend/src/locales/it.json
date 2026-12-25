@@ -1161,11 +1161,11 @@
       "entries": "Voci di {name}",
       "loading": "Caricamento del matching",
       "lookOnly": "Puoi guardare tutto, ma non modificare nulla né scrivere a nessuno.",
-      "noWords": "Ancora nessuna parola chiave.",
+      "noWords": "Nessuna parola chiave.",
       "sharedWords": "Parole chiave in comune:",
       "title": "Stai vedendo il matching di {name}.",
       "unavailable": "Al momento non è possibile mostrare il matching di questo membro.",
-      "wordsHint": "Sotto ogni voce ci sono le parole chiave con cui viene trovata, sempre in tedesco. In grassetto di cosa o di chi si tratta: conta di più."
+      "wordsHint": "Sotto ogni voce ci sono le parole chiave che ne sono state ricavate, sempre in tedesco. In grassetto di cosa o di chi si tratta."
     },
     "new": {
       "cancel": "Annulla",

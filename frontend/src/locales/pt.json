@@ -1161,11 +1161,11 @@
       "entries": "Entradas de {name}",
       "loading": "A carregar o matching",
       "lookOnly": "Podes ver tudo, mas não alterar nada nem escrever a ninguém.",
-      "noWords": "Ainda sem palavras-chave.",
+      "noWords": "Sem palavras-chave.",
       "sharedWords": "Palavras-chave em comum:",
       "title": "Estás a ver o matching de {name}.",
       "unavailable": "Neste momento não é possível mostrar o matching deste membro.",
-      "wordsHint": "Por baixo de cada entrada estão as palavras-chave com que é encontrada, sempre em alemão. A negrito, de que ou de quem se trata: é o que mais conta."
+      "wordsHint": "Por baixo de cada entrada estão as palavras-chave que dela foram tiradas, sempre em alemão. A negrito, de que ou de quem se trata."
     },
     "new": {
       "cancel": "Cancelar",

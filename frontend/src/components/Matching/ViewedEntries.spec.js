@@ -51,12 +51,12 @@ describe('ViewedEntries', () => {
     expect(words(wrapper).find('strong').text()).toBe('fahrrad · fahrradmechaniker')
   })
 
-  it('says where an entry has no words yet, and where it is paused', () => {
+  it('says where an entry has no words, and where it is paused', () => {
     const wrapper = open([
       entry('a', { keyed: false, coreWords: [], otherWords: [] }),
       entry('b', { active: false }),
     ])
-    expect(words(wrapper).text()).toBe('Noch keine Stichworte.')
+    expect(words(wrapper).text()).toBe('Keine Stichworte.')
     expect(entries(wrapper)[1].text()).toContain('Pausiert · nicht in der Suche')
   })
 

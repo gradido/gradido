@@ -7,11 +7,14 @@ import type { MemberEntry } from '@/composables/useMemberMatching'
 import classes from './ViewedEntries.module.scss'
 
 /**
- * What a member entered, sentence by sentence, and under each the words the search finds it under
- * -- for whoever looks at their matching (MatchingMap, `viewed`). Paused entries as well: they are
+ * What a member entered, sentence by sentence, and under each the words the server made of it --
+ * for whoever looks at their matching (MatchingMap, `viewed`). Paused entries as well: they are
  * found by nobody, and that is often the answer.
  *
- * The words of what or whom an entry is about stand first and in bold: they count more.
+ * ⚠️ Not quite the words the search reads: the GMS leaves out muted ones and takes a second name
+ * for the first. What two entries were found under stands at the match (MatchProfile).
+ *
+ * The words of what or whom an entry is about stand first and in bold.
  */
 export const ViewedEntries = defineComponent({
   name: 'ViewedEntries',

@@ -1161,11 +1161,11 @@
       "entries": "Vermeldingen van {name}",
       "loading": "De matching wordt geladen",
       "lookOnly": "Je kunt alles bekijken, maar niets wijzigen en niemand schrijven.",
-      "noWords": "Nog geen trefwoorden.",
+      "noWords": "Geen trefwoorden.",
       "sharedWords": "Gemeenschappelijke trefwoorden:",
       "title": "Je bekijkt de matching van {name}.",
       "unavailable": "De matching van dit lid kan op dit moment niet worden getoond.",
-      "wordsHint": "Onder elke vermelding staan de trefwoorden waaronder die wordt gevonden, altijd in het Duits. Vet is waar of om wie het gaat: dat telt het meest."
+      "wordsHint": "Onder elke vermelding staan de trefwoorden die ervan zijn gemaakt, altijd in het Duits. Vet is waar het om gaat of om wie."
     },
     "new": {
       "cancel": "Annuleren",
