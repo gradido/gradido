@@ -260,6 +260,7 @@ export const supportTicketsResultSchema = v.object({
       creationGroupTag: v.nullable(v.string()),
       creationGroupName: v.nullable(v.string()),
       createdAt: jsonTextSchema,
+      matchingVisible: v.boolean(),
     }),
   ),
 })

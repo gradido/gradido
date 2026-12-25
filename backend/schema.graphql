@@ -914,6 +914,7 @@ type AdminSupportTicket {
   resubmissionAt: DateTime
   lastMessageType: SupportTicketMessageType
   lastMessageByModerator: Boolean
+  matchingVisible: Boolean!
 }
 
 """
@@ -976,6 +977,7 @@ type SupportTicket {
   creationGroupTag: String
   creationGroupName: String
   createdAt: DateTime!
+  matchingVisible: Boolean!
 }
 
 type SupportTicketMessage {
@@ -1217,6 +1219,7 @@ type Mutation {
   setMatchingEntryExactSentence(exactSentence: Boolean!, uuid: String!): MatchingEntry!
   deleteMatchingEntry(uuid: String!): Boolean!
   adminOpenMemberMatching(gradidoID: String!): MemberMatching!
+  supportOpenMemberMatching(supportTicketId: Int!): MemberMatching!
   declareProjectAccount: Boolean!
   requestCreationRight: Boolean!
   setCreationAllowed(allowed: Boolean!, userId: Int!): Boolean!
@@ -1228,7 +1231,8 @@ type Mutation {
   adminSetSupportTicketsActive(active: Boolean!): Boolean!
   adminSetSupportDuty(supportDuty: Boolean!, userId: Int!): Boolean!
   adminReassignSupportTicket(creationGroupId: Int = null, supportTicketId: Int!): Boolean!
-  createSupportTicket(creationGroupId: Int = null, text: String!): SupportTicket!
+  createSupportTicket(matchingVisible: Boolean! = false, creationGroupId: Int = null, text: String!): SupportTicket!
+  setSupportTicketMatchingVisible(matchingVisible: Boolean!, supportTicketId: Int!): Boolean!
   createSupportTicketMessage(message: String!, supportTicketId: Int!): SupportTicketMessage!
   closeSupportTicket(supportTicketId: Int!): Boolean!
   createThankYouCardPayment(code: String!, amount: GradidoUnit!, memo: String!): ThankYouCardPayment!
@@ -1447,6 +1451,7 @@ input EventMatchingEntryInput {
 }
 
 type MemberMatching {
+  gradidoID: String!
   alias: String!
   access: GmsUserAuthenticationResult!
   entries: [MatchingEntry!]!

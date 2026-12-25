@@ -211,7 +211,8 @@ export enum RIGHTS {
   MANAGE_CHAT_VIDEO_SERVERS = 'MANAGE_CHAT_VIDEO_SERVERS',
   // The matching map as a member of this community sees it (MemberMatchingResolver): their entries
   // and the key the GMS answers them with. Reading only, and every call leaves an event. ⛔
-  // Administrator list only: the member is not asked.
+  // Administrator list only: the member is not asked. The support looks with the member's leave
+  // instead, by MANAGE_SUPPORT_TICKETS (supportOpenMemberMatching).
   VIEW_MEMBER_MATCHING = 'VIEW_MEMBER_MATCHING',
 }
 

@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { Uuid } from 'shared'
 import { Field, ObjectType } from 'type-graphql'
 import { GmsUserAuthenticationResult } from './GmsUserAuthenticationResult'
 import { MatchingEntry } from './MatchingEntry'
@@ -9,6 +10,9 @@ import { MatchingEntry } from './MatchingEntry'
  */
 @ObjectType()
 export class MemberMatching {
+  @Field(() => String)
+  gradidoID: Uuid
+
   @Field(() => String)
   alias: string
 

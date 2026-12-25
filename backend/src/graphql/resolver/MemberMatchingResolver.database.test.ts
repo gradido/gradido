@@ -4,6 +4,7 @@ import {
   AppDatabase,
   dbInsertUserRoles,
   dbUpdateHomeCommunity,
+  dbUpdateUserRoleSupportDuty,
   dbUserUpdateFields,
   drizzleDb,
   EventType,
@@ -24,7 +25,8 @@ import { peterLustig } from '@/seeds/users/peter-lustig'
 
 /**
  * The whole way through the server and against a database: Peter, an administrator, looks at the
- * matching of Bibi. The single rules are in MemberMatchingResolver.test.ts.
+ * matching of Bibi, and Bob, who handles support requests, with her leave. The single rules are in
+ * MemberMatchingResolver.test.ts.
  */
 jest.mock('@/apis/gms/GmsClient', () => ({
   __esModule: true,
@@ -60,6 +62,37 @@ const openAs = async (email: string, member: User) => {
     mutation: adminOpenMemberMatching,
     variables: { gradidoID: member.gradidoID.toString() },
   })
+}
+const supportOpenMemberMatching = gql`
+  mutation ($supportTicketId: Int!) {
+    supportOpenMemberMatching(supportTicketId: $supportTicketId) {
+      gradidoID
+      alias
+      access {
+        token
+      }
+    }
+  }
+`
+const createSupportTicket = gql`
+  mutation ($text: String!, $matchingVisible: Boolean!) {
+    createSupportTicket(text: $text, matchingVisible: $matchingVisible) {
+      id
+      matchingVisible
+    }
+  }
+`
+const setMatchingVisible = gql`
+  mutation ($supportTicketId: Int!, $matchingVisible: Boolean!) {
+    setSupportTicketMatchingVisible(
+      supportTicketId: $supportTicketId
+      matchingVisible: $matchingVisible
+    )
+  }
+`
+const openWithAs = async (email: string, supportTicketId: number) => {
+  await mutate({ mutation: login, variables: { email, password: 'Aa12345_' } })
+  return mutate({ mutation: supportOpenMemberMatching, variables: { supportTicketId } })
 }
 const views = () =>
   drizzleDb()
@@ -97,7 +130,8 @@ afterAll(async () => {
 
 describe('adminOpenMemberMatching', () => {
   it('refuses a moderator, and leaves no event', async () => {
-    await dbInsertUserRoles([{ userId: bob.id, role: RoleNames.MODERATOR, supportDuty: true }])
+    await dbInsertUserRoles([{ userId: bob.id, role: RoleNames.MODERATOR }])
+    await dbUpdateUserRoleSupportDuty(bob.id, true)
 
     const { errors } = await openAs('bob@baumeister.de', bibi)
 
@@ -124,5 +158,48 @@ describe('adminOpenMemberMatching', () => {
     const { errors } = await openAs('peter@lustig.de', bob)
 
     expect(errors?.[0].message).toBe('MEMBER_MATCHING_NOT_AVAILABLE')
+  })
+})
+
+describe('supportOpenMemberMatching', () => {
+  it('opens to a moderator of the support what the member ticked, until they take it back', async () => {
+    await mutate({
+      mutation: login,
+      variables: { email: 'bibi@bloxberg.de', password: 'Aa12345_' },
+    })
+    const filed = await mutate({
+      mutation: createSupportTicket,
+      variables: { text: 'Warum findet mich niemand?', matchingVisible: true },
+    })
+    expect(filed.data.createSupportTicket.matchingVisible).toBe(true)
+    const supportTicketId = filed.data.createSupportTicket.id
+    const before = (await views()).length
+
+    const { data, errors } = await openWithAs('bob@baumeister.de', supportTicketId)
+    expect(errors).toBeUndefined()
+    expect(data.supportOpenMemberMatching).toMatchObject({
+      gradidoID: bibi.gradidoID.toString(),
+      alias: bibi.alias,
+      access: { token: 'key of bibi' },
+    })
+    expect((await views()).slice(before)).toEqual([
+      expect.objectContaining({ affectedUserId: bibi.id, actingUserId: bob.id }),
+    ])
+
+    await mutate({
+      mutation: login,
+      variables: { email: 'bibi@bloxberg.de', password: 'Aa12345_' },
+    })
+    await mutate({
+      mutation: setMatchingVisible,
+      variables: { supportTicketId, matchingVisible: false },
+    })
+    const refused = await openWithAs('bob@baumeister.de', supportTicketId)
+    expect(refused.errors?.[0].message).toBe('MEMBER_MATCHING_NOT_AVAILABLE')
+  })
+
+  it('refuses a member without the right of the support', async () => {
+    const { errors } = await openWithAs('bibi@bloxberg.de', 1)
+    expect(errors?.[0].message).toBe('401 Unauthorized')
   })
 })

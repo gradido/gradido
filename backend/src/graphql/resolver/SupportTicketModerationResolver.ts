@@ -231,6 +231,7 @@ export class SupportTicketModerationResolver {
             resubmissionAt: ticket.resubmissionAt,
             lastMessageType: last?.type ?? null,
             lastMessageByModerator: last?.isModerator ?? null,
+            matchingVisible: ticket.matchingVisible,
           }
         }),
       }

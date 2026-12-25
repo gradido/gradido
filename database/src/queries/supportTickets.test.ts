@@ -20,6 +20,8 @@ import {
   dbSelectSupportTicketOwnerInScope,
   dbSelectSupportTicketsInScope,
   dbSelectSupportTicketsOfUser,
+  dbSelectVisibleMatchingOwner,
+  dbUpdateSupportTicketMatchingVisible,
   dbUpdateSupportTicketOfModerator,
   dbUpdateSupportTicketOfOwner,
   SupportTicketFilter,
@@ -176,6 +178,7 @@ describe('supportTickets query test', () => {
             createdAt: NOON,
             creationGroupTag: null,
             creationGroupName: null,
+            matchingVisible: false,
           },
           {
             id: first,
@@ -184,6 +187,7 @@ describe('supportTickets query test', () => {
             createdAt: MORNING,
             creationGroupTag: 'garden',
             creationGroupName: 'Garten',
+            matchingVisible: false,
           },
         ],
       })
@@ -360,6 +364,7 @@ describe('supportTickets query test, the moderation side', () => {
             deletedAt: null,
             deletedBy: null,
             resubmissionAt: null,
+            matchingVisible: false,
           },
           expect.objectContaining({
             id: open,
@@ -709,6 +714,74 @@ describe('supportTickets query test, the moderation side', () => {
   })
 
   // peter moderates; bibi asks, and peter asks once himself (K3)
+  // The member's tick "the support may look at my matching".
+  describe('the leave to look at the matching', () => {
+    const allowed = async (creationGroupId: number | null = null) => {
+      const id = await file(bibi.id, 'look at it', MORNING, creationGroupId)
+      expect(await dbUpdateSupportTicketMatchingVisible({ id, userId: bibi.id }, true)).toBe(true)
+      return id
+    }
+    const ownerFor = (id: number, within = EVERYTHING, moderatorId = peter.id) =>
+      dbSelectVisibleMatchingOwner({ id, scope: within, moderatorId })
+
+    it('is the member own to give and to take back', async () => {
+      const id = await file(bibi.id, 'look at it', MORNING)
+      expect(await ownerFor(id)).toBeNull()
+      expect(await dbUpdateSupportTicketMatchingVisible({ id, userId: peter.id }, true)).toBe(false)
+      expect(await ownerFor(id)).toBeNull()
+
+      await dbUpdateSupportTicketMatchingVisible({ id, userId: bibi.id }, true)
+      expect(await ownerFor(id)).toBe(bibi.id)
+      await dbUpdateSupportTicketMatchingVisible({ id, userId: bibi.id }, false)
+      expect(await ownerFor(id)).toBeNull()
+    })
+
+    it('holds within the groups of the moderator, and not for the member themself', async () => {
+      const id = await allowed(gardenId)
+      expect(await ownerFor(id, scope(['garden'], false))).toBe(bibi.id)
+      expect(await ownerFor(id, scope(['choir'], false))).toBeNull()
+      expect(await ownerFor(id, EVERYTHING, bibi.id)).toBeNull()
+    })
+
+    it.each(['CLOSED', 'DELETED'] as const)(
+      'is over once the moderation set the request %s, also where it is opened again',
+      async (status) => {
+        const id = await allowed()
+        await dbUpdateSupportTicketOfModerator(
+          { id, statusIn: ['OPEN', 'IN_PROGRESS'], scope: EVERYTHING, moderatorId: peter.id },
+          { status, resubmissionAt: null },
+        )
+        expect(await ownerFor(id)).toBeNull()
+        expect(await dbUpdateSupportTicketMatchingVisible({ id, userId: bibi.id }, true)).toBe(
+          false,
+        )
+        await setState(id, { status: 'OPEN' })
+        expect(await ownerFor(id)).toBeNull()
+      },
+    )
+
+    it('is over once the member closed the request, and stays with every other write', async () => {
+      const id = await allowed()
+      const memberSets = (status: SupportTicketStatus) =>
+        dbUpdateSupportTicketOfOwner(
+          { id, userId: bibi.id, statusIn: ALL },
+          { status, closedAt: null, closedBy: null, resubmissionAt: null },
+        )
+      const moderator = { id, statusIn: ALL, scope: EVERYTHING, moderatorId: peter.id }
+      await dbUpdateSupportTicketOfModerator(moderator, { resubmissionAt: LATER })
+      await dbUpdateSupportTicketOfModerator(moderator, {
+        status: 'IN_PROGRESS',
+        resubmissionAt: null,
+      })
+      await memberSets('OPEN')
+      expect(await ownerFor(id)).toBe(bibi.id)
+
+      await memberSets('CLOSED')
+      await memberSets('OPEN')
+      expect(await ownerFor(id)).toBeNull()
+    })
+  })
+
   describe('acting on a request', () => {
     const ANSWERS_FROM: SupportTicketStatus[] = ['OPEN', 'IN_PROGRESS', 'CLOSED']
     const A_QUESTION_BACK = {
