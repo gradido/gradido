@@ -1,9 +1,9 @@
 // AI-GENERATED — not an architecture reference
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
-import { member, searchUsers } from './fixtures/users'
+import { foreignUser, member, searchUsers, tabCounts } from './fixtures/users'
 
 type Variables = Record<string, unknown>
 
@@ -32,6 +32,7 @@ test.beforeEach(async ({ graphql }) => {
   graphql.answer({
     ...signedInAnswers(),
     searchUsers: searchUsers(members, 60),
+    searchUsersCounts: tabCounts,
     contactRefs: [contact],
     // the old admin asks for these on the page, and shows nothing of them
     adminOpenCreations: [],
@@ -52,6 +53,9 @@ const rows = (page: Page) => page.locator('.search-user-table tbody tr.pointer')
 const search = (page: Page) => page.locator('.test-input-criteria')
 const lastQuestion = (graphql: { sentFor: (field: string) => { variables: Variables }[] }) =>
   graphql.sentFor('searchUsers').at(-1)?.variables
+// the tabs by their words, each with its number behind it
+const tab = (page: Page, word: string) => page.getByRole('tab', { name: word })
+const openTab = (page: Page) => page.getByRole('tab', { selected: true })
 const kept = (page: Page) => page.evaluate((key) => localStorage.getItem(key), KEPT)
 const keep = (page: Page, value: object) =>
   page.addInitScript(
@@ -140,12 +144,178 @@ test('asks for the members of a tab, from the first page, and keeps it', async (
   await signIn(page, '/user')
   await page.getByRole('menuitem', { name: 'Go to page 3' }).click()
   await expect.poll(() => lastQuestion(graphql)).toEqual(question('', ALL, 3))
-  await page.getByRole('tab', { name: de.userSearch.tabs.unconfirmed }).click()
+  await tab(page, de.userSearch.tabs.unconfirmed).click()
 
   await expect.poll(() => lastQuestion(graphql)).toEqual(question('', UNCONFIRMED, 1))
-  await expect(page.getByRole('tab', { selected: true })).toHaveText(de.userSearch.tabs.unconfirmed)
+  await expect(openTab(page)).toContainText(de.userSearch.tabs.unconfirmed)
   expect(JSON.parse((await kept(page)) ?? '{}')).toEqual({
     [moderator.gradidoID]: { '/user#tab': 2 },
+  })
+})
+
+test('says at every tab how many the text finds there, asking anew with every list', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({
+    searchUsersCounts: ({ query }: Variables) =>
+      query === 'ab' ? { all: 3, activated: 2, unconfirmed: 1, deleted: 0, foreign: 0 } : tabCounts,
+  })
+  await signIn(page, '/user')
+  const { tabs } = de.userSearch
+  await expect(page.getByRole('tab')).toHaveText([
+    `${tabs.all} 6.140`,
+    `${tabs.enabled} 5.312`,
+    `${tabs.unconfirmed} 698`,
+    `${tabs.deleted} 130`,
+    `${tabs.foreign} 33`,
+  ])
+  await search(page).fill('ab')
+  await expect(page.getByRole('tab')).toHaveText([
+    `${tabs.all} 3`,
+    `${tabs.enabled} 2`,
+    `${tabs.unconfirmed} 1`,
+    `${tabs.deleted} 0`,
+    `${tabs.foreign} 0`,
+  ])
+
+  // somebody was deleted since: the number at the tab opened is the one of its list
+  graphql.answer({
+    searchUsersCounts: { all: 3, activated: 1, unconfirmed: 1, deleted: 1, foreign: 0 },
+  })
+  await tab(page, tabs.deleted).click()
+  await expect(page.getByRole('tab')).toHaveText([
+    `${tabs.all} 3`,
+    `${tabs.enabled} 1`,
+    `${tabs.unconfirmed} 1`,
+    `${tabs.deleted} 1`,
+    `${tabs.foreign} 0`,
+  ])
+  expect(graphql.sentFor('searchUsersCounts').map(({ variables }) => variables)).toEqual([
+    { query: '' },
+    { query: 'ab' },
+    { query: 'ab' },
+  ])
+})
+
+test('says the numbers of the text typed last, whichever answer comes last', async ({
+  page,
+  graphql,
+}) => {
+  const { all } = de.userSearch.tabs
+  const held: ((counts: object) => void)[] = []
+  graphql.answer({
+    searchUsersCounts: ({ query }: Variables) =>
+      query === 'a'
+        ? new Promise((resolve) => held.push(resolve))
+        : { ...tabCounts, all: query === 'ab' ? 4 : 60 },
+  })
+  await signIn(page, '/user')
+  await expect(tab(page, all)).toHaveText(`${all} 60`)
+  await search(page).fill('a')
+  await expect.poll(() => held.length).toBe(1)
+  await search(page).fill('ab')
+  await expect(tab(page, all)).toHaveText(`${all} 4`)
+  held[0]({ ...tabCounts, all: 77 })
+
+  await settled(page)
+  await expect(tab(page, all)).toHaveText(`${all} 4`)
+})
+
+test('shows a list and the numbers of its text together', async ({ page, graphql }) => {
+  const { all } = de.userSearch.tabs
+  const held: ((counts: object) => void)[] = []
+  graphql.answer({
+    searchUsers: ({ query }: Variables) =>
+      query === 'ab' ? searchUsers([member(4)], 1) : searchUsers(members, 60),
+    searchUsersCounts: ({ query }: Variables) =>
+      query === 'ab' ? new Promise((resolve) => held.push(resolve)) : { ...tabCounts, all: 60 },
+  })
+  await signIn(page, '/user')
+  await expect(tab(page, all)).toHaveText(`${all} 60`)
+  const listAnswered = page.waitForResponse((response) => {
+    const { query, variables } = response.request().postDataJSON() ?? {}
+    return String(query).includes('searchUsers(') && variables.query === 'ab'
+  })
+  await search(page).fill('ab')
+  await expect.poll(() => held.length).toBe(1)
+  // the list is answered, and the page has drawn what it draws from it: nothing of it yet
+  await (await listAnswered).finished()
+  await page.evaluate(
+    () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+  )
+  await expect(page.getByTestId('user-search-hits')).toHaveText('60 Treffer')
+  held[0]({ ...tabCounts, all: 1 })
+  await expect(page.getByTestId('user-search-hits')).toHaveText('1 Treffer')
+  await expect(tab(page, all)).toHaveText(`${all} 1`)
+})
+
+test('says no number at the tabs where the server could not count, and still lists', async ({
+  page,
+  graphql,
+}) => {
+  await signIn(page, '/user')
+  await expect(tab(page, de.userSearch.tabs.all)).toContainText('6.140')
+  graphql.answer({ searchUsersCounts: new Failure('database down') })
+  await search(page).fill('ab')
+
+  await expect(tab(page, de.userSearch.tabs.all)).toHaveText(de.userSearch.tabs.all)
+  await expect(rows(page)).toHaveCount(5)
+})
+
+test('lists the members of other communities under a tab of their own', async ({
+  page,
+  graphql,
+}) => {
+  const older = foreignUser(2, {
+    firstName: 'Fara',
+    lastName: 'Weg',
+    communityName: null,
+    deletedAt: '2026-05-01T00:00:00.000Z',
+  })
+  graphql.answer({ searchForeignUsers: { userCount: 33, userList: [foreignUser(1), older] } })
+  await signIn(page, '/user')
+  await expect(rows(page)).toHaveCount(5)
+  const askedBefore = graphql.sentFor('searchUsers').length
+  await tab(page, de.userSearch.tabs.foreign).click()
+
+  await expect(page.locator('.search-user-table thead th')).toHaveText([
+    de.userSearch.community,
+    de.firstname,
+    de.lastname,
+    de.username,
+    de.userSearch.knownSince,
+  ])
+  const foreignRows = page.locator('.search-user-table tbody tr')
+  await expect(foreignRows).toHaveCount(2)
+  const cells = foreignRows.nth(0).locator('td')
+  await expect(cells).toHaveText([
+    'Far Away',
+    '',
+    '',
+    'wanderer1',
+    'Donnerstag, 15. Januar 2026 um 11:00',
+  ])
+  // one stored with their name, of a community not known here any more
+  await expect(foreignRows.nth(1).locator('td').nth(0)).toHaveText(older.communityUuid)
+  await expect(foreignRows.nth(1).locator('td').nth(1)).toHaveText('Fara')
+  await expect(foreignRows.nth(1).locator('td').nth(2)).toHaveText('Weg')
+  await expect(foreignRows.nth(0).getByTestId('member-send-arrow')).toHaveCount(1)
+  // deleted here: said, and nobody to write to
+  await expect(foreignRows.nth(1).locator('td').nth(3)).toHaveText(`wanderer2 ${de.deleted}`)
+  await expect(foreignRows.nth(1).getByRole('button')).toHaveCount(0)
+  await expect(page.getByTestId('user-search-hits')).toHaveText('33 Treffer')
+  expect(graphql.sentFor('searchUsers')).toHaveLength(askedBefore)
+
+  // a row does not open, and the next page is one of theirs
+  await cells.nth(0).click()
+  await expect(foreignRows).toHaveCount(2)
+  await page.getByRole('menuitem', { name: 'Go to page 2' }).click()
+  await expect
+    .poll(() => graphql.sentFor('searchForeignUsers').map(({ variables }) => variables))
+    .toEqual([1, 2].map((currentPage) => ({ query: '', currentPage, pageSize: 25, order: 'DESC' })))
+  expect(JSON.parse((await kept(page)) ?? '{}')).toEqual({
+    [moderator.gradidoID]: { '/user#tab': 4 },
   })
 })
 
@@ -165,7 +335,7 @@ test('opens with the search and the tab kept', async ({ page, graphql }) => {
 
   await expect(rows(page)).toHaveCount(5)
   await expect(search(page)).toHaveValue('ab')
-  await expect(page.getByRole('tab', { selected: true })).toHaveText(de.userSearch.tabs.unconfirmed)
+  await expect(openTab(page)).toContainText(de.userSearch.tabs.unconfirmed)
   expect(graphql.sentFor('searchUsers').map((sent) => sent.variables)).toEqual([
     question('ab', UNCONFIRMED, 1),
   ])
@@ -181,11 +351,14 @@ test('gives way to everybody where what is kept finds nobody', async ({ page, gr
 
   await expect(rows(page)).toHaveCount(5)
   await expect(search(page)).toHaveValue('')
-  await expect(page.getByRole('tab', { selected: true })).toHaveText(de.userSearch.tabs.all)
+  await expect(openTab(page)).toContainText(de.userSearch.tabs.all)
   expect(graphql.sentFor('searchUsers').map((sent) => sent.variables)).toEqual([
     question('gone', UNCONFIRMED, 1),
     question('', ALL, 1),
   ])
+  await expect
+    .poll(() => graphql.sentFor('searchUsersCounts').at(-1)?.variables)
+    .toEqual({ query: '' })
 })
 
 test('keeps a search typed here, also where it finds nobody', async ({ page, graphql }) => {
@@ -206,7 +379,7 @@ test('opens an entry link on its search, under every member', async ({ page, gra
   await page.goto('user?search=member7')
 
   await expect(search(page)).toHaveValue('member7')
-  await expect(page.getByRole('tab', { selected: true })).toHaveText(de.userSearch.tabs.all)
+  await expect(openTab(page)).toContainText(de.userSearch.tabs.all)
   await expect.poll(() => lastQuestion(graphql)).toEqual(question('member7', ALL, 1))
 })
 
@@ -353,6 +526,24 @@ test.describe('on a phone', () => {
     await expect(card.locator('.badge')).toHaveText(de.enabled)
     await expect(rows(page).nth(2).locator('.badge')).toHaveText(de.deleted)
     await expect(page.getByRole('menuitem', { name: 'Go to first page' })).toHaveCount(0)
+  })
+
+  test('shows a member of another community as a card, with the community', async ({
+    page,
+    graphql,
+  }) => {
+    const older = foreignUser(2, { firstName: 'Fara', lastName: 'Weg' })
+    graphql.answer({ searchForeignUsers: { userCount: 2, userList: [foreignUser(1), older] } })
+    await signIn(page, '/user')
+    await tab(page, de.userSearch.tabs.foreign).click()
+    const cards = page.locator('.member-card')
+
+    // stored without their name, the username stands in its place, once
+    await expect(cards.nth(0)).toHaveText(`wanderer1 Far Away${de.userSearch.knownSince} 15.1.2026`)
+    await expect(cards.nth(1)).toHaveText(
+      `Fara Wegwanderer2 Far Away${de.userSearch.knownSince} 15.1.2026`,
+    )
+    await expect(cards.locator('.badge')).toHaveCount(0)
   })
 
   test('opens a card with its button', async ({ page, graphql }) => {

@@ -802,11 +802,14 @@
     "tabTitle": "Função do utilizador"
   },
   "userSearch": {
+    "community": "Comunidade",
     "hits": "{count} resultado | {count} resultados",
+    "knownSince": "Conhecido desde",
     "tabs": {
       "all": "Todos",
       "deleted": "Eliminados",
       "enabled": "Ativados",
+      "foreign": "Externos",
       "unconfirmed": "Não confirmados"
     }
   },

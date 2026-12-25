@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import {
   and,
+  asc,
   count,
   desc,
   eq,
@@ -14,6 +15,7 @@ import {
   like,
   ne,
   or,
+  type SQL,
   sql,
 } from 'drizzle-orm'
 
@@ -27,8 +29,10 @@ import {
   emailSchema,
   FirstCreationStatus,
   GradidoUnit,
+  Order,
   PasswordEncryptionType,
   Result,
+  searchWords,
   UserIdentifier,
   UserPublicInfo,
   Uuid,
@@ -48,6 +52,7 @@ import {
 } from '../errorTypes'
 import { AuthUser } from '../repositories'
 import {
+  communitiesTable,
   eventsTable,
   transactionsTable,
   UserInsert,
@@ -802,6 +807,9 @@ export async function findUserNamesByIds(userIds: number[]): Promise<Map<number,
  * by counts as much as the current one. `exists` rather than a join, which would name a member
  * once per matching row.
  *
+ * `user_aliases` holds the names of own members only: a member of another community is found by the
+ * one name stored with them.
+ *
  * `%` and `_` in the word act as wildcards.
  *
  * A condition on a row of `users`: the admin's member search asks it of every member, the
@@ -812,6 +820,7 @@ export const memberHasWord = (word: string) => {
   return or(
     like(usersTable.firstName, pattern),
     like(usersTable.lastName, pattern),
+    like(usersTable.alias, pattern),
     exists(
       drizzleDb()
         .select({ id: userContactsTable.id })
@@ -850,6 +859,67 @@ export async function dbFindUserIdsWithEveryWord(words: string[]): Promise<numbe
     .from(usersTable)
     .where(and(...words.map(memberHasWord)))
   return rows.map((row) => row.id)
+}
+
+/**
+ * How many members the admin's member search finds for this text under each of its tabs. The first
+ * four count own members by the filters the tabs hand to `dbFindUsers`: a deleted one is deleted,
+ * whatever became of their address. `foreign` counts what `dbSelectForeignUsersPage` lists.
+ */
+export async function dbCountSearchedUsers(searchText: string) {
+  const own = eq(usersTable.foreign, false)
+  const living = and(own, isNull(usersTable.deletedAt))
+  const having = (condition: SQL | undefined) => count(sql`case when ${condition} then 1 end`)
+  const [counts] = await drizzleDb()
+    .select({
+      all: having(own),
+      activated: having(and(living, eq(userContactsTable.emailChecked, true))),
+      unconfirmed: having(and(living, eq(userContactsTable.emailChecked, false))),
+      deleted: having(and(own, isNotNull(usersTable.deletedAt))),
+      foreign: having(eq(usersTable.foreign, true)),
+    })
+    .from(usersTable)
+    .leftJoin(userContactsTable, eq(userContactsTable.id, usersTable.emailId))
+    .where(and(...searchWords(searchText).map(memberHasWord)))
+  return counts
+}
+
+/**
+ * A page of the members of other communities this server has stored, in whom every word of the text
+ * turns up, and how many there are in all. One is stored with their username, the older ones with
+ * their name as well; `createdAt` is when this server first heard of them, `deletedAt` when an
+ * administrator deleted them here. The community's name is
+ * null where the community has none, or is not known here any more.
+ */
+export async function dbSelectForeignUsersPage(
+  searchText: string,
+  currentPage: number,
+  pageSize: number,
+  order: Order,
+) {
+  const where = and(eq(usersTable.foreign, true), ...searchWords(searchText).map(memberHasWord))
+  const [[total], users] = await Promise.all([
+    drizzleDb().select({ count: count() }).from(usersTable).where(where),
+    drizzleDb()
+      .select({
+        userId: usersTable.id,
+        gradidoID: usersTable.gradidoId,
+        communityUuid: usersTable.communityUuid,
+        communityName: communitiesTable.name,
+        alias: usersTable.alias,
+        firstName: usersTable.firstName,
+        lastName: usersTable.lastName,
+        createdAt: usersTable.createdAt,
+        deletedAt: usersTable.deletedAt,
+      })
+      .from(usersTable)
+      .leftJoin(communitiesTable, eq(communitiesTable.communityUuid, usersTable.communityUuid))
+      .where(where)
+      .orderBy(order === Order.ASC ? asc(usersTable.id) : desc(usersTable.id))
+      .limit(pageSize)
+      .offset((currentPage - 1) * pageSize),
+  ])
+  return { count: total.count, users }
 }
 
 /**

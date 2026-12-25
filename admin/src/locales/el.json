@@ -802,11 +802,14 @@
     "tabTitle": "Ρόλος χρήστη"
   },
   "userSearch": {
+    "community": "Κοινότητα",
     "hits": "{count} αποτέλεσμα | {count} αποτελέσματα",
+    "knownSince": "Γνωστός από",
     "tabs": {
       "all": "Όλοι",
       "deleted": "Διαγραμμένοι",
       "enabled": "Ενεργοί",
+      "foreign": "Εξωτερικοί",
       "unconfirmed": "Μη επιβεβαιωμένοι"
     }
   },

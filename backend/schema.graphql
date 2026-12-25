@@ -92,6 +92,8 @@ type Query {
   userLocation: UserLocationResult!
   searchAdminUsers(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): SearchAdminUsersResult!
   searchUsers(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC, filters: SearchUsersFilters, query: String!): SearchUsersResult!
+  searchForeignUsers(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC, query: String!): SearchForeignUsersResult!
+  searchUsersCounts(query: String!): SearchUsersCounts!
   user(identifier: String!, communityIdentifier: String): User!
 }
 
@@ -1132,6 +1134,31 @@ type UserAdmin {
 input SearchUsersFilters {
   byActivated: Boolean = null
   byDeleted: Boolean = null
+}
+
+type SearchForeignUsersResult {
+  userCount: Int!
+  userList: [ForeignUser!]!
+}
+
+type ForeignUser {
+  userId: Int!
+  gradidoID: String!
+  communityUuid: String!
+  communityName: String
+  alias: String!
+  firstName: String
+  lastName: String
+  createdAt: DateTime!
+  deletedAt: DateTime
+}
+
+type SearchUsersCounts {
+  all: Int!
+  activated: Int!
+  unconfirmed: Int!
+  deleted: Int!
+  foreign: Int!
 }
 
 type Mutation {

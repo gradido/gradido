@@ -802,11 +802,14 @@
     "tabTitle": "User Role"
   },
   "userSearch": {
+    "community": "Community",
     "hits": "{count} match | {count} matches",
+    "knownSince": "Known since",
     "tabs": {
       "all": "All",
       "deleted": "Deleted",
       "enabled": "Enabled",
+      "foreign": "External",
       "unconfirmed": "Unconfirmed"
     }
   },

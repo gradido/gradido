@@ -49,10 +49,10 @@ describe('the number of hits of the member search', () => {
     expect(await hits('fr', 0)).toBe('0 résultat')
   })
 
-  it('every language has four tabs of its own', async () => {
+  it('every language has five tabs of its own', async () => {
     for (const lang of LANGUAGES) {
       const { userSearch } = (await import(`./${lang}.json`)).default
-      expect(new Set(Object.values(userSearch.tabs)).size).toBe(4)
+      expect(new Set(Object.values(userSearch.tabs)).size).toBe(5)
     }
   })
 })

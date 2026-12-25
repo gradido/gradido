@@ -4,7 +4,7 @@ import de from '../src/locales/de.json' with { type: 'json' }
 import { expect, Failure, settled, test } from './fixtures/graphql'
 import { memberDetailsAnswers } from './fixtures/memberDetails'
 import { signedInAnswers, signIn } from './fixtures/signIn'
-import { member, searchUsers } from './fixtures/users'
+import { member, searchUsers, tabCounts } from './fixtures/users'
 
 // what is still open per month, the oldest first, as the server sends it
 const open = ['1000', '0', '250.5']
@@ -13,6 +13,7 @@ test.beforeEach(async ({ graphql }) => {
   graphql.answer({
     ...signedInAnswers(),
     ...memberDetailsAnswers,
+    searchUsersCounts: tabCounts,
     searchUsers: searchUsers([member(1, { creation: open })]),
     contactRefs: [],
   })

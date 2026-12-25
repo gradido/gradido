@@ -802,11 +802,14 @@
     "tabTitle": "Gebruikersrol"
   },
   "userSearch": {
+    "community": "Community",
     "hits": "{count} resultaat | {count} resultaten",
+    "knownSince": "Bekend sinds",
     "tabs": {
       "all": "Alle",
       "deleted": "Verwijderd",
       "enabled": "Geactiveerd",
+      "foreign": "Extern",
       "unconfirmed": "Onbevestigd"
     }
   },

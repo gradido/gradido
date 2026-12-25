@@ -802,11 +802,14 @@
     "tabTitle": "Kullanıcı rolü"
   },
   "userSearch": {
+    "community": "Topluluk",
     "hits": "{count} sonuç",
+    "knownSince": "İlk kayıt",
     "tabs": {
       "all": "Tümü",
       "deleted": "Silinmiş",
       "enabled": "Etkin",
+      "foreign": "Harici",
       "unconfirmed": "Onaylanmamış"
     }
   },
