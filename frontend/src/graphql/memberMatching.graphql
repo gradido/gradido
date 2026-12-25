@@ -14,11 +14,14 @@ fragment memberMatchingFields on MemberMatching {
     uuid
     matchingType
     summary
+    details
     remote
     active
     keyed
     exactSentence
     updatedAt
+    coreWords
+    otherWords
   }
 }
 

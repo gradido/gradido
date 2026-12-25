@@ -80,6 +80,28 @@ describe('adminOpenMemberMatching', () => {
     expect(mockDatabase.dbSelectMatchingEntriesByUserId).toHaveBeenCalledWith(17)
   })
 
+  // What or whom an entry is about counts more in the search, so it is told apart.
+  it('names the words of an entry, those it is about apart from the others', async () => {
+    mockDatabase.dbSelectMatchingEntriesByUserId.mockResolvedValue([
+      {
+        uuid: 'e1',
+        keyWords: ['fahrrad', 'rad', 'reparatur', 'fahrradmechaniker'],
+        keySubject: 'fahrrad',
+        keyActor: 'fahrradmechaniker',
+        keySoughtActor: null,
+      },
+      // not keyed yet
+      { uuid: 'e2', keyWords: null, keySubject: null, keyActor: null, keySoughtActor: null },
+    ])
+
+    expect(await open(CARLA.toString())).toMatchObject({
+      entries: [
+        { coreWords: ['fahrrad', 'fahrradmechaniker'], otherWords: ['rad', 'reparatur'] },
+        { coreWords: [], otherWords: [] },
+      ],
+    })
+  })
+
   it('asks for a member of this community and no other', async () => {
     await open(CARLA.toString())
 

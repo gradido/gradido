@@ -10,16 +10,20 @@ import { useWalletStore } from '@/store/useWalletStore'
 
 type GmsAccess = { url: string; token: string }
 
-/** One entry of the member, as adminOpenMemberMatching delivers it. */
-type MemberEntry = {
+/** One entry of the member, with the words the search finds it under. */
+export type MemberEntry = {
   uuid: string
   matchingType: string
   summary: string
+  details: string | null
   remote: boolean
   active: boolean
   keyed: boolean
   exactSentence: boolean
   updatedAt: string
+  /** what or whom it is about: counts more than the others */
+  coreWords: string[]
+  otherWords: string[]
 }
 
 /** The matching of another member, as the map reads it in place of the signed-in one's own. */

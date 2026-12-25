@@ -169,7 +169,11 @@
 /* Whose matching this is, where it is another member's (MatchingMap, `viewed`): the house's gold
    as a tint and an edge, the words in the page's own text colour. */
 .viewed-note {
+  display: flex;
   flex: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   margin: 0 0 0.5rem;
   padding: 0.4rem 0.75rem;
   border-left: 4px solid #c69130;
@@ -179,6 +183,21 @@
   font-size: 0.9375rem;
   line-height: 1.35;
   overflow-wrap: anywhere;
+}
+
+.viewed-entries {
+  flex: none;
+  padding: 0.3rem 0.9rem;
+  border: 1px solid #c69130;
+  border-radius: 1rem;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.viewed-entries:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
 }
 
 /* Without the menu the page starts at the very edge of the window, or under the bar back to the

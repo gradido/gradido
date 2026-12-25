@@ -1158,10 +1158,14 @@
       "searchRejected": "La recherche a été refusée."
     },
     "member": {
+      "entries": "Entrées de {name}",
       "loading": "Chargement du matching",
       "lookOnly": "Tu peux tout regarder, mais rien modifier ni écrire à personne.",
+      "noWords": "Aucun mot-clé.",
+      "sharedWords": "Mots-clés communs :",
       "title": "Tu vois le matching de {name}.",
-      "unavailable": "Le matching de ce membre ne peut pas être affiché pour le moment."
+      "unavailable": "Le matching de ce membre ne peut pas être affiché pour le moment.",
+      "wordsHint": "Sous chaque entrée figurent les mots-clés qui en ont été tirés, toujours en allemand. En gras : de quoi ou de qui il s’agit."
     },
     "new": {
       "cancel": "Annuler",

@@ -1158,10 +1158,14 @@
       "searchRejected": "Arama reddedildi."
     },
     "member": {
+      "entries": "{name} kişisinin girişleri",
       "loading": "Eşleşmeler yükleniyor",
       "lookOnly": "Her şeye bakabilirsin, ama hiçbir şeyi değiştiremez ve kimseye yazamazsın.",
+      "noWords": "Anahtar kelime yok.",
+      "sharedWords": "Ortak anahtar kelimeler:",
       "title": "{name} kişisinin eşleşmelerini görüyorsun.",
-      "unavailable": "Bu üyenin eşleşmeleri şu anda gösterilemiyor."
+      "unavailable": "Bu üyenin eşleşmeleri şu anda gösterilemiyor.",
+      "wordsHint": "Her girişin altında, ondan çıkarılan anahtar kelimeler her zaman Almanca olarak yer alır. Kalın olan, konunun ne ya da kim olduğudur."
     },
     "new": {
       "cancel": "İptal",

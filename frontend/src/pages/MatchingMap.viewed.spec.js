@@ -152,10 +152,24 @@ describe('MatchingMap with the matching of another member', () => {
   it('says whose matching it is, and offers no way into the entries of the viewer', async () => {
     await look()
 
-    expect(wrapper.find('[data-test="viewed-note"]').text()).toBe(
+    expect(wrapper.find('[data-test="viewed-note"] p').text()).toBe(
       'Du siehst das Matching von carla. Du kannst alles ansehen, aber nichts ändern und niemandem schreiben.',
     )
     expect(wrapper.find('.map-back').exists()).toBe(false)
+  })
+
+  it('opens all they entered from the note, the paused entry as well', async () => {
+    await look()
+    const window = () => wrapper.findComponent({ name: 'ViewedEntries' })
+    expect(window().props('modelValue')).toBe(false)
+
+    await wrapper.find('.viewed-entries').trigger('click')
+    expect(window().props()).toMatchObject({ modelValue: true, name: 'carla' })
+    expect(
+      window()
+        .props('entries')
+        .map(({ uuid }) => uuid),
+    ).toEqual(['a', 'b'])
   })
 
   // The place is the one the GMS shows: for somebody found "approximately", not their door.

@@ -1454,7 +1454,22 @@ type MemberMatching {
   gradidoID: String!
   alias: String!
   access: GmsUserAuthenticationResult!
-  entries: [MatchingEntry!]!
+  entries: [MemberMatchingEntry!]!
+}
+
+type MemberMatchingEntry {
+  uuid: String!
+  matchingType: String!
+  summary: String!
+  details: String
+  remote: Boolean!
+  active: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  keyed: Boolean!
+  exactSentence: Boolean!
+  coreWords: [String!]!
+  otherWords: [String!]!
 }
 
 input ProjectBrandingInput {

@@ -46,7 +46,9 @@ export type ProfileEntry = {
   details?: string | null
   strength: number | null
   remote?: boolean
-  matches?: { uuid: string; matchingType: string; summary: string }[]
+  matches?: { uuid: string; matchingType: string; summary: string; sharedWords?: string[] }[]
+  /** what it shares with a typed question, which has no entry behind it */
+  sharedWords?: string[]
 }
 export type ProfileMatch = {
   uuid?: string
@@ -428,6 +430,16 @@ export const MatchProfile = defineComponent({
       })
     }
 
+    // Why two entries match, for whoever looks at another member's matching: the words the search
+    // finds both under, the weightiest first. German, whatever the entries are written in.
+    const sharedWords = (words: string[] | undefined) =>
+      props.lookOnly && words?.length ? (
+        <div class={['shared-words', classes['shared-words']]} data-test='shared-words'>
+          {`${t('matching.member.sharedWords')} `}
+          <span lang='de'>{words.join(' · ')}</span>
+        </div>
+      ) : null
+
     const entryItem = (area: Area, entry: ProfileEntry) => (
       <li
         key={entry.uuid}
@@ -461,8 +473,10 @@ export const MatchProfile = defineComponent({
             <em class={['mine-sentence', classes['mine-sentence']]}>
               {`${t(`matching.type.${displayType(mine.matchingType)}.prefix`)} ${mine.summary}`}
             </em>
+            {sharedWords(mine.sharedWords)}
           </div>
         ))}
+        {entry.matches?.length ? null : sharedWords(entry.sharedWords)}
       </li>
     )
 
