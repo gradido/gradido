@@ -195,6 +195,41 @@ export const searchUsers = gql`
   }
 `
 
+export const searchForeignUsers = gql`
+  query ($query: String!, $currentPage: Int = 1, $pageSize: Int = 25, $order: Order = DESC) {
+    searchForeignUsers(
+      query: $query
+      currentPage: $currentPage
+      pageSize: $pageSize
+      order: $order
+    ) {
+      userCount
+      userList {
+        userId
+        gradidoID
+        communityUuid
+        communityName
+        alias
+        firstName
+        lastName
+        createdAt
+      }
+    }
+  }
+`
+
+export const searchUsersCounts = gql`
+  query ($query: String!) {
+    searchUsersCounts(query: $query) {
+      all
+      activated
+      unconfirmed
+      deleted
+      foreign
+    }
+  }
+`
+
 export const listGDTEntriesQuery = gql`
   query ($currentPage: Int!, $pageSize: Int!) {
     listGDTEntries(currentPage: $currentPage, pageSize: $pageSize) {

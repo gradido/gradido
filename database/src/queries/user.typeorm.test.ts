@@ -15,9 +15,11 @@ import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
 import { LOG4JS_QUERIES_CATEGORY_NAME } from '.'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
+import { dbInsertUser } from './user'
 import {
   dbFindAdminUsersPage,
   dbFindUnconfirmedVouchedAccounts,
+  dbFindUsers,
   dbFindUsersByIds,
   dbFindUsersWithEmailContactPage,
   dbGetUserWithRoleById,
@@ -207,6 +209,36 @@ describe('user.typeorm.queries', () => {
       const all = await dbFindUsersByIds([bibi.id, bob.id], { withDeleted: true })
       expect(all.map((row) => row.id).sort()).toEqual([bibi.id, bob.id].sort())
       expect(all.find((row) => row.id === bob.id)?.deletedAt).not.toBeNull()
+    })
+  })
+
+  // What the search finds in a member is `dbFindUserIdsWithEveryWord`'s test, its filters the
+  // resolver's.
+  describe('dbFindUsers', () => {
+    let bibi: DbUser
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+      bibi = await userFactory(bibiBloxberg, await createCommunity(false))
+      // a member of another community, stored with a name as they were at first
+      await dbInsertUser({
+        foreign: true,
+        accountState: AccountState.FOREIGN,
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000002'),
+        communityUuid: Uuid.parse('99999999-2222-4333-8444-555555555555'),
+        alias: 'bibiAway',
+        firstName: 'Bibi',
+        lastName: 'Away',
+      })
+    })
+
+    it.each(['', 'bibi'])('lists own members only for "%s"', async (text) => {
+      const [users, count] = await dbFindUsers(['id'], text, null, 1, 25, Order.DESC)
+      expect([count, users.map(({ id }) => id)]).toEqual([1, [bibi.id]])
+    })
+
+    it('finds nobody where a text turns up in a member of another community alone', async () => {
+      expect(await dbFindUsers(['id'], 'away', null, 1, 25, Order.DESC)).toEqual([[], 0])
     })
   })
 

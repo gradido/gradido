@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import {
   ContactOrigin,
   FirstCreationStatus,
@@ -38,6 +39,7 @@ import { getLastTransaction } from './transactions'
 import {
   aliasExists,
   dbClearGmsRegistration,
+  dbCountSearchedUsers,
   dbCountUnconfirmedVouchedAccounts,
   dbCountUsersDeleted,
   dbCountUsersDeletedByWeek,
@@ -61,6 +63,7 @@ import {
   dbMarkUsersGmsRegistered,
   dbRemoveUser,
   dbSelectForeignMemberGradidoIds,
+  dbSelectForeignUsersPage,
   dbSelectLatestUserBalances,
   dbSelectReferralContactsByUserId,
   dbSelectSignInEmails,
@@ -989,6 +992,121 @@ describe('user.queries', () => {
       await DbUser.update({ id: michaelMerz.id }, { deletedAt: new Date() })
       expect(await found('merz')).toEqual([michaelMerz.id])
       await DbUser.update({ id: michaelMerz.id }, { deletedAt: null })
+    })
+  })
+
+  describe('dbCountSearchedUsers and dbSelectForeignUsersPage', () => {
+    const NOWHERE = Uuid.parse('99999999-2222-4333-8444-555555555555')
+    let faraway: CommunitiesSelect
+    // stored as this server stores a member of another community today: by the username alone
+    let byAlias: number
+    // stored before, with the name; the community is not known here any more
+    let byName: number
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+      const homeCom = await createCommunity(false)
+      faraway = await createCommunity(true)
+      await userFactory(bibiBloxberg, homeCom)
+      await userFactory(peterLustig, homeCom)
+      await userFactory(garrickOllivander, homeCom)
+      await userFactory(stephenHawking, homeCom)
+      const stored = await dbUpsertForeignUser({
+        communityUuid: faraway.communityUuid,
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000001'),
+        alias: 'wanderer',
+      })
+      byAlias = stored.success ? stored.value : 0
+      await dbInsertUser({
+        foreign: true,
+        accountState: AccountState.FOREIGN,
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000002'),
+        communityUuid: NOWHERE,
+        alias: 'peterAway',
+        firstName: 'Peter',
+        lastName: 'Away',
+      })
+      byName = (await dbSelectForeignUsersPage('away', 1, 25, Order.DESC)).users[0].userId
+    })
+
+    it('counts each own member under their tabs, and one of another community under theirs only', async () => {
+      // Stephen is deleted and his address was confirmed: he counts as deleted, not as activated.
+      expect(await dbCountSearchedUsers('')).toEqual({
+        all: 4,
+        activated: 2,
+        unconfirmed: 1,
+        deleted: 1,
+        foreign: 2,
+      })
+    })
+
+    it('counts under every tab whom the text finds', async () => {
+      expect(await dbCountSearchedUsers('peter')).toEqual({
+        all: 1,
+        activated: 1,
+        unconfirmed: 0,
+        deleted: 0,
+        foreign: 1,
+      })
+      expect(await dbCountSearchedUsers('nobody-here')).toEqual({
+        all: 0,
+        activated: 0,
+        unconfirmed: 0,
+        deleted: 0,
+        foreign: 0,
+      })
+    })
+
+    it('counts a deleted member as deleted where the address was never confirmed as well', async () => {
+      const { userId } = (
+        await drizzleDb()
+          .select({ userId: userContactsTable.userId })
+          .from(userContactsTable)
+          .where(eq(userContactsTable.email, garrickOllivander.email!))
+      )[0]
+      await DbUser.update({ id: userId }, { deletedAt: new Date() })
+      expect(await dbCountSearchedUsers('')).toMatchObject({ all: 4, unconfirmed: 0, deleted: 2 })
+      await DbUser.update({ id: userId }, { deletedAt: null })
+    })
+
+    it('lists the members of other communities alone, with the community where it is known', async () => {
+      const { count, users } = await dbSelectForeignUsersPage('', 1, 25, Order.DESC)
+      expect(count).toBe(2)
+      expect(users).toMatchObject([
+        {
+          userId: byName,
+          communityUuid: NOWHERE,
+          communityName: null,
+          alias: 'peterAway',
+          firstName: 'Peter',
+          lastName: 'Away',
+        },
+        {
+          userId: byAlias,
+          communityUuid: faraway.communityUuid,
+          communityName: faraway.name,
+          alias: 'wanderer',
+          firstName: null,
+          lastName: null,
+        },
+      ])
+      expect(users[0].createdAt).toBeInstanceOf(Date)
+    })
+
+    it('finds one stored by the username alone by a part of it', async () => {
+      const { count, users } = await dbSelectForeignUsersPage('ander', 1, 25, Order.DESC)
+      expect([count, users.map(({ userId }) => userId)]).toEqual([1, [byAlias]])
+    })
+
+    it('pages in either order, and counts them all', async () => {
+      const page = async (currentPage: number, order: Order) => {
+        const { count, users } = await dbSelectForeignUsersPage('', currentPage, 1, order)
+        return [count, users.map(({ userId }) => userId)]
+      }
+      expect(await page(1, Order.DESC)).toEqual([2, [byName]])
+      expect(await page(2, Order.DESC)).toEqual([2, [byAlias]])
+      expect(await page(1, Order.ASC)).toEqual([2, [byAlias]])
+      expect(await page(3, Order.ASC)).toEqual([2, []])
     })
   })
 

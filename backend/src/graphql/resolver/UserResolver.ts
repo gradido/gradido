@@ -13,11 +13,12 @@ import { PublishNameType } from '@enum/PublishNameType'
 import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { AdminUser, SearchAdminUsersResult } from '@model/AdminUser'
 import { AliasStatus } from '@model/AliasStatus'
+import { SearchForeignUsersResult } from '@model/ForeignUser'
 import { GmsUserAuthenticationResult } from '@model/GmsUserAuthenticationResult'
 import { Location } from '@model/Location'
 import { MemberAvatar } from '@model/MemberAvatar'
 import { User } from '@model/User'
-import { SearchUsersResult, UserAdmin } from '@model/UserAdmin'
+import { SearchUsersCounts, SearchUsersResult, UserAdmin } from '@model/UserAdmin'
 import { UserContact } from '@model/UserContact'
 import { UserLocationResult } from '@model/UserLocationResult'
 import {
@@ -39,6 +40,7 @@ import {
   User as DbUserLegacy,
   DrizzleTransaction,
   dbCountChosenAliasesSince,
+  dbCountSearchedUsers,
   dbDeleteUserAvatar,
   dbEmailTaken,
   dbEndLiteSession,
@@ -67,6 +69,7 @@ import {
   dbRecoverUser,
   dbReleaseUnconfirmedEmailChangeFor,
   dbSaveUser,
+  dbSelectForeignUsersPage,
   dbSelectUserRole,
   dbSoftRemoveUser,
   dbUpsertUserAvatar,
@@ -1557,6 +1560,22 @@ export class UserResolver {
       userCount: count,
       userList: adminUsers,
     }
+  }
+
+  @Authorized([RIGHTS.SEARCH_USERS])
+  @Query(() => SearchForeignUsersResult)
+  async searchForeignUsers(
+    @Arg('query', () => String) query: string,
+    @Args() { currentPage, pageSize, order }: Paginated,
+  ): Promise<SearchForeignUsersResult> {
+    const { count, users } = await dbSelectForeignUsersPage(query, currentPage, pageSize, order)
+    return { userCount: count, userList: users }
+  }
+
+  @Authorized([RIGHTS.SEARCH_USERS])
+  @Query(() => SearchUsersCounts)
+  async searchUsersCounts(@Arg('query', () => String) query: string): Promise<SearchUsersCounts> {
+    return dbCountSearchedUsers(query)
   }
 
   @Authorized([RIGHTS.SET_USER_ROLE])

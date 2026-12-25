@@ -393,7 +393,8 @@ function deletedAtQuery(filters: SearchUsersFilters | null) {
 }
 
 /**
- * The admin's member search: every word of the text has to turn up in a member, see
+ * The admin's member search, own members only -- those of other communities are listed by
+ * `dbSelectForeignUsersPage`: every word of the text has to turn up in a member, see
  * `dbFindUserIdsWithEveryWord`.
  * Moved from `backend/src/graphql/resolver/util/findUsers.ts`.
  */
@@ -411,6 +412,7 @@ export const dbFindUsers = async (
     return [[], 0]
   }
   const status = {
+    foreign: false,
     deletedAt: deletedAtQuery(filters),
     // The "activated" filter still reads the current address.
     emailContact: filters
