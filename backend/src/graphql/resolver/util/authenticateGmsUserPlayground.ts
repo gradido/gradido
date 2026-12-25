@@ -12,7 +12,7 @@ const logger = getLogger(
 
 export async function authenticateGmsUserPlayground(
   apiKey: string,
-  dbUser: DbUser,
+  dbUser: Pick<DbUser, 'gradidoID'>,
 ): Promise<GmsUserAuthenticationResult> {
   const result = new GmsUserAuthenticationResult()
   const dashboardUrl = ensureUrlEndsWithSlash(CONFIG.GMS_DASHBOARD_URL)
