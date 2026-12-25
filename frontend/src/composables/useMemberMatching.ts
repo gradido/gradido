@@ -27,7 +27,7 @@ export type ViewedMember = {
   position: { lat: number; lng: number }
   precision: string
   /** The key the GMS answers this member's map with (useMatches). */
-  access: (client: unknown, fresh?: boolean) => Promise<GmsAccess>
+  access: (fresh?: boolean) => Promise<GmsAccess>
 }
 
 /**
@@ -64,7 +64,7 @@ export function useMemberMatching(gradidoID: string) {
     key = { access, at: Date.now() }
     return access
   }
-  const access: ViewedMember['access'] = async (_client, fresh = false) =>
+  const access: ViewedMember['access'] = async (fresh = false) =>
     !fresh && key && Date.now() - key.at < KEY_MAX_AGE_MS
       ? key.access
       : keep((await askServer()).access)

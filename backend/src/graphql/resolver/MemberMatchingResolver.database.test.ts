@@ -4,6 +4,7 @@ import {
   AppDatabase,
   dbInsertUserRoles,
   dbUpdateHomeCommunity,
+  dbUserUpdateFields,
   drizzleDb,
   EventType,
   eventsTable,
@@ -20,7 +21,6 @@ import { login } from '@/seeds/graphql/mutations'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { bobBaumeister } from '@/seeds/users/bob-baumeister'
 import { peterLustig } from '@/seeds/users/peter-lustig'
-import { Location2Point } from './util/Location2Point'
 
 /**
  * The whole way through the server and against a database: Peter, an administrator, looks at the
@@ -77,10 +77,10 @@ beforeAll(async () => {
   bibi = await userFactory(testEnv, bibiBloxberg)
   bob = await userFactory(testEnv, bobBaumeister)
   peter = await userFactory(testEnv, peterLustig)
-  await User.update(
-    { id: bibi.id },
-    { gmsAllowed: true, location: Location2Point({ longitude: 9.7, latitude: 49.28 }) },
-  )
+  await dbUserUpdateFields(bibi.id, {
+    gmsAllowed: true,
+    location: { type: 'Point', coordinates: [9.7, 49.28] },
+  })
   CONFIG.GMS_ACTIVE = true
   CONFIG.MATCHING_ACTIVE = true
   CONFIG.GMS_DASHBOARD_URL = 'https://gms.example.org'

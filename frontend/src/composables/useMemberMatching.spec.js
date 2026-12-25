@@ -3,6 +3,7 @@ import { flushPromises } from '@vue/test-utils'
 import { visit } from 'graphql'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { adminOpenMemberMatching } from '@/graphql/mutations'
+import { useMatches } from './useMatches'
 import { useMemberMatching } from './useMemberMatching'
 
 const mutate = vi.hoisted(() => vi.fn())
@@ -95,10 +96,26 @@ describe('useMemberMatching', () => {
     expect(mutate).toHaveBeenCalledTimes(2)
   })
 
+  // The search and the profiles ask at different times, and a key that is kept twice would live
+  // twice as long.
+  it('lets no key live longer than that in the profiles either', async () => {
+    const { viewed } = await openCarla()
+    const { profile } = useMatches(viewed.value.access)
+    const keyOfLastQuestion = () => fetchMock.mock.calls.at(-1)[1].headers.Authorization
+
+    vi.advanceTimersByTime(4 * 60 * 1000)
+    await profile('anna-id', 'our-community')
+    expect(keyOfLastQuestion()).toBe('Bearer key-1')
+
+    vi.advanceTimersByTime(60 * 1000)
+    await profile('anna-id', 'our-community')
+    expect(keyOfLastQuestion()).toBe('Bearer key-2')
+  })
+
   it('asks for another key at once where the GMS refuses the one it has', async () => {
     const { viewed } = await openCarla()
 
-    expect((await viewed.value.access({}, true)).token).toBe('key-2')
+    expect((await viewed.value.access(true)).token).toBe('key-2')
   })
 
   it.each([
