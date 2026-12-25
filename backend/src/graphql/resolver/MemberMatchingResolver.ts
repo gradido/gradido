@@ -13,8 +13,8 @@ import { Uuid } from 'shared'
 import { Arg, Authorized, Ctx, Int, Mutation, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { SUPPORT_TICKET_NOT_READ } from '@/data/SupportTicket.logic'
-import { MatchingEntry } from '@/graphql/model/MatchingEntry'
 import { MemberMatching } from '@/graphql/model/MemberMatching'
+import { MemberMatchingEntry } from '@/graphql/model/MemberMatchingEntry'
 import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlayground'
@@ -66,7 +66,7 @@ const openMatching = async (
     gradidoID: member.gradidoId,
     alias: member.alias,
     access,
-    entries: entries.map((entry) => new MatchingEntry(entry)),
+    entries: entries.map((entry) => new MemberMatchingEntry(entry)),
   }
 }
 

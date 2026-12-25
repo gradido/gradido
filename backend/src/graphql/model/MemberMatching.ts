@@ -2,7 +2,7 @@
 import { Uuid } from 'shared'
 import { Field, ObjectType } from 'type-graphql'
 import { GmsUserAuthenticationResult } from './GmsUserAuthenticationResult'
-import { MatchingEntry } from './MatchingEntry'
+import { MemberMatchingEntry } from './MemberMatchingEntry'
 
 /**
  * What the wallet's map needs to show the matching of another member. Not where they live: the
@@ -19,6 +19,6 @@ export class MemberMatching {
   @Field(() => GmsUserAuthenticationResult)
   access: GmsUserAuthenticationResult
 
-  @Field(() => [MatchingEntry])
-  entries: MatchingEntry[]
+  @Field(() => [MemberMatchingEntry])
+  entries: MemberMatchingEntry[]
 }
