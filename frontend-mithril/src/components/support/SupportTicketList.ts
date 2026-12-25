@@ -49,6 +49,20 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
     return this.#list.ensureLoaded(0, { currentPage: this.#page })
   }
 
+  // After a write the list is read anew, and whoever waits for that is told once the newest read is
+  // in: one that a later write overtook brought nothing.
+  #waiting: (() => void)[] = []
+  async #readAnew(onread?: () => void) {
+    if (onread) {
+      this.#waiting.push(onread)
+    }
+    if (await this.#list.askAnew()) {
+      for (const tell of this.#waiting.splice(0)) {
+        tell()
+      }
+    }
+  }
+
   view({ attrs: { page } }: m.Vnode<SupportTicketListAttrs>) {
     this.#page = page
     this.#list.ensureLoaded(undefined, { currentPage: page })
@@ -76,7 +90,7 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
                     ontoggle: () => {
                       this.#open = this.#open === ticket.id ? undefined : ticket.id
                     },
-                    onchanged: () => this.#load(),
+                    onchanged: (onread) => this.#readAnew(onread),
                   }),
                 ),
               ),

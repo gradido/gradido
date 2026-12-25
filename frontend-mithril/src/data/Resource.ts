@@ -76,6 +76,18 @@ export class Resource<T> implements Waitable {
   }
 
   /**
+   * Asks the last question now, also where it is still on its way: after a write, that one left
+   * before it. Answers whether this question brought the value: not where it failed, nor where a
+   * later one overtook it.
+   */
+  async askAnew() {
+    this.#pendingRequest = undefined
+    this.#answeredAt = null
+    const read = await this.ensureLoaded(0, this.#variables)
+    return read !== undefined && !this.hasErrors()
+  }
+
+  /**
    * Asks unless the last answer is not older than `maxAge` milliseconds: `ensureLoaded()` where an
    * answer of some minutes ago will do, `ensureLoaded(0)` where it must be the current one. Up to
    * 100 ms, the time an answer takes, an answer counts as current. `value` stays until the answer

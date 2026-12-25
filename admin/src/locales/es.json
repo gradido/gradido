@@ -676,6 +676,12 @@
     "failed": "No ha funcionado. Inténtalo de nuevo, por favor.",
     "hideResubmissionTooltip": "Oculta todas las consultas para las que un moderador ha establecido una fecha de recordatorio.",
     "loadFailed": "No se pudieron cargar las consultas. Inténtalo de nuevo, por favor.",
+    "matching": {
+      "allowed": "{name} ha dado acceso a su matching hasta que la consulta se cierre.",
+      "notAllowed": "{name} no ha dado acceso a su matching. Puedes pedírselo en tu respuesta.",
+      "notAllowedAdmin": "{name} no ha dado acceso a su matching. Como administrador puedes verlo igualmente; cada consulta queda registrada.",
+      "view": "Ver el matching"
+    },
     "messagesReached": "Esta consulta ya tiene {max} mensajes.",
     "notFound": "Esta consulta no existe o está fuera de tus grupos.",
     "notesReached": "Esta consulta ya tiene {max} notas.",

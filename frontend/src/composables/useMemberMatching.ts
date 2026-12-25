@@ -2,7 +2,10 @@
 import { useApolloClient } from '@vue/apollo-composable'
 import { shallowRef } from 'vue'
 import { isUsablePlace, useMatches } from '@/composables/useMatches'
-import { adminOpenMemberMatching } from '@/graphql/mutations'
+import {
+  adminOpenMemberMatching,
+  supportOpenMemberMatching,
+} from '@/graphql/memberMatching.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 
 type GmsAccess = { url: string; token: string }
@@ -30,6 +33,9 @@ export type ViewedMember = {
   access: (fresh?: boolean) => Promise<GmsAccess>
 }
 
+/** Whose matching: a member, for an administrator, or the one who filed this support request. */
+export type MatchingToView = { gradidoID: string } | { supportTicketId: number }
+
 /**
  * How long one key serves. Every key handed out leaves an event on the server -- who looked at
  * whose matching -- so the map does not ask for one with every search, as it does for its own
@@ -38,13 +44,14 @@ export type ViewedMember = {
 const KEY_MAX_AGE_MS = 5 * 60 * 1000
 
 /**
- * The matching of a member of this community, for an administrator to look at
- * (/matching/member/:gradidoID). `viewed` is null until it is there; `refused` says that it will
- * not come: not an administrator, not a member of this community, not on the map, no answer.
+ * The matching of a member of this community to look at (/matching/member/:gradidoID, and
+ * /matching/support/:supportTicketId with the member's leave). `viewed` is null until it is there;
+ * `refused` says that it will not come: no right to it, no leave, not a member of this community,
+ * not on the map, no answer.
  *
  * ⛔ Nothing of it goes into Apollo's cache: the wallet reads its own member's entries from there.
  */
-export function useMemberMatching(gradidoID: string) {
+export function useMemberMatching(whose: MatchingToView) {
   const { client } = useApolloClient()
   const store = useWalletStore()
   const viewed = shallowRef<ViewedMember | null>(null)
@@ -52,11 +59,11 @@ export function useMemberMatching(gradidoID: string) {
 
   const askServer = async () => {
     const { data } = await client.mutate({
-      mutation: adminOpenMemberMatching,
-      variables: { gradidoID },
+      mutation: 'gradidoID' in whose ? adminOpenMemberMatching : supportOpenMemberMatching,
+      variables: whose,
       fetchPolicy: 'no-cache',
     })
-    return data.adminOpenMemberMatching
+    return data.adminOpenMemberMatching ?? data.supportOpenMemberMatching
   }
 
   let key: { access: GmsAccess; at: number } | null = null
@@ -74,7 +81,7 @@ export function useMemberMatching(gradidoID: string) {
     try {
       const opened = await askServer()
       keep(opened.access)
-      const { position, precision } = await profile(gradidoID, String(store.communityUuid))
+      const { position, precision } = await profile(opened.gradidoID, String(store.communityUuid))
       if (!isUsablePlace(position)) {
         throw new Error('the GMS names no place for this member')
       }

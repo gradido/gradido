@@ -9,6 +9,7 @@ import {
   dbCountUnfinishedSupportTicketsOfUser,
   dbUpdateHomeCommunity,
   drizzleDb,
+  eventsTable,
   SupportTicketMessageType,
   supportTicketMessagesTable,
   supportTicketsTable,
@@ -67,14 +68,27 @@ let peter: DbUser
 let gardenId: number
 
 const createSupportTicket = gql`
-  mutation ($text: String!, $creationGroupId: Int) {
-    createSupportTicket(text: $text, creationGroupId: $creationGroupId) {
+  mutation ($text: String!, $creationGroupId: Int, $matchingVisible: Boolean) {
+    createSupportTicket(
+      text: $text
+      creationGroupId: $creationGroupId
+      matchingVisible: $matchingVisible
+    ) {
       id
       text
       status
       creationGroupTag
       creationGroupName
+      matchingVisible
     }
+  }
+`
+const setMatchingVisible = gql`
+  mutation ($supportTicketId: Int!, $matchingVisible: Boolean!) {
+    setSupportTicketMatchingVisible(
+      supportTicketId: $supportTicketId
+      matchingVisible: $matchingVisible
+    )
   }
 `
 const listSupportTickets = gql`
@@ -86,6 +100,7 @@ const listSupportTickets = gql`
         text
         status
         creationGroupTag
+        matchingVisible
       }
     }
   }
@@ -280,9 +295,49 @@ describe('SupportTicketResolver', () => {
             text: 'Wie schöpfe ich im Garten?',
             status: 'OPEN',
             creationGroupTag: 'garden',
+            matchingVisible: false,
           },
         ],
       })
+    })
+
+    // The tick "the support may look at my matching": never set by itself, noted with its moment,
+    // and over with the request.
+    it('lets the support look at the matching where the member ticks it, until the request closes', async () => {
+      const notes = async () =>
+        (await drizzleDb().select().from(eventsTable))
+          .filter(({ type }) => type.startsWith('SUPPORT_MATCHING_'))
+          .map(({ type, affectedUserId, actingUserId }) => [type, affectedUserId, actingUserId])
+      const tick = (supportTicketId: number, matchingVisible: boolean): Promise<any> =>
+        mutate({ mutation: setMatchingVisible, variables: { supportTicketId, matchingVisible } })
+
+      const plain = await fileOk('Wie schöpfe ich?')
+      expect((await statusOf(plain)).matchingVisible).toBe(false)
+      expect(await notes()).toEqual([])
+
+      const res: any = await mutate({
+        mutation: createSupportTicket,
+        variables: { text: 'Warum findet mich niemand?', matchingVisible: true },
+      })
+      const { id, matchingVisible } = res.data.createSupportTicket
+      expect(matchingVisible).toBe(true)
+
+      expect((await tick(id, false)).data.setSupportTicketMatchingVisible).toBe(false)
+      expect((await statusOf(id)).matchingVisible).toBe(false)
+      expect((await tick(id, true)).data.setSupportTicketMatchingVisible).toBe(true)
+      expect(await notes()).toEqual([
+        ['SUPPORT_MATCHING_ALLOW', bibi.id, bibi.id],
+        ['SUPPORT_MATCHING_WITHDRAW', bibi.id, bibi.id],
+        ['SUPPORT_MATCHING_ALLOW', bibi.id, bibi.id],
+      ])
+
+      await mutate({ mutation: closeSupportTicket, variables: { supportTicketId: id } })
+      expect((await statusOf(id)).matchingVisible).toBe(false)
+      await expect(tick(id, true)).resolves.toEqual(refusedWith('SUPPORT_TICKET_NOT_FOUND'))
+      // a message opens the request again, and not the matching
+      await write(id, 'Doch noch eine Frage')
+      expect(await statusOf(id)).toMatchObject({ status: 'OPEN', matchingVisible: false })
+      expect(await notes()).toHaveLength(3)
     })
 
     it('files a request without a group, for the support of the community', async () => {

@@ -141,6 +141,7 @@ const ticket = (more: Partial<ListedSupportTicket> = {}): ListedSupportTicket =>
   resubmissionAt: null,
   lastMessageType: null,
   lastMessageByModerator: null,
+  matchingVisible: false,
   ...more,
 })
 

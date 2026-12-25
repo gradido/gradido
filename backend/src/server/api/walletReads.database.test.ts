@@ -214,7 +214,7 @@ describe('the routes the wallet only reads answer as the GraphQL queries', () =>
     const { listSupportTickets, listSupportTicketMessages } = await graphql(`{
       listSupportTickets(currentPage: 1, pageSize: 25) {
         count
-        tickets { id text status creationGroupTag creationGroupName createdAt }
+        tickets { id text status creationGroupTag creationGroupName createdAt matchingVisible }
       }
       listSupportTicketMessages(supportTicketId: ${ticketId}) { ${message} }
     }`)

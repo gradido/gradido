@@ -1,8 +1,8 @@
 // AI-GENERATED — not an architecture reference
 // "Support": writing a request, the member's own requests with their threads, and what the
 // community says of itself.
-import type { Page } from '@playwright/test'
-import { expect, Failure, test } from './fixtures/graphql'
+import type { Locator, Page } from '@playwright/test'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { FACE, sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
@@ -34,6 +34,7 @@ const ticket = (id: number, more = {}) => ({
   createdAt: '2026-11-20T08:00:00.000Z',
   creationGroupTag: 'garten',
   creationGroupName: 'Gemeinschaftsgarten',
+  matchingVisible: false,
   ...more,
 })
 const tickets = (rows: ReturnType<typeof ticket>[], count = rows.length) => ({
@@ -53,6 +54,9 @@ const address = (page: Page) => page.getByTestId('gradido-address-host')
 const words = (page: Page) => page_(page).locator('[name="text"]')
 const send = (page: Page) => page_(page).getByTestId('support-send')
 const row = (page: Page, id: number) => page.locator(`#supportTicket-${id}`)
+// "the support may look at my matching", offered to a member on the map
+const matchingTick = (place: Locator) => place.getByTestId('support-matching')
+const ON_THE_MAP = { gmsAllowed: true, userLocation: { latitude: 49.28, longitude: 9.69 } }
 
 test.beforeEach(({ page }) => page.clock.install({ time: new Date('2026-11-27T10:00:00Z') }))
 
@@ -88,9 +92,39 @@ test.describe('writing', () => {
     await expect(page.getByText(text('support.sent'))).toBeVisible()
     await expect(page).toHaveURL(/\/support\/my-requests$/)
     expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
-      { text: 'Wie lade ich ein Bild hoch?', creationGroupId: 1 },
+      { text: 'Wie lade ich ein Bild hoch?', creationGroupId: 1, matchingVisible: false },
     ])
     await expect(row(page, 4)).toBeVisible()
+  })
+
+  test('lets the support look at the matching only where the member ticks it', async ({
+    page,
+    graphql,
+  }, info) => {
+    await enterWallet(
+      page,
+      graphql,
+      'support/write',
+      { ...PAGE, createSupportTicket: ticket(4, { matchingVisible: true }) },
+      bibi(ON_THE_MAP),
+    )
+    await expect(matchingTick(page_(page))).not.toBeChecked()
+    await sameElementPicture(page_(page), info, 'support-write-matching', [address(page)])
+    await words(page).fill('Warum findet mich niemand?')
+    await page_(page).getByText(text('support.matching.label')).click()
+    await expect(matchingTick(page_(page))).toBeChecked()
+    graphql.answer(tickets([ticket(4, { matchingVisible: true })]))
+    await send(page).click()
+    await expect(matchingTick(row(page, 4))).toBeChecked()
+    expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
+      { text: 'Warum findet mich niemand?', creationGroupId: null, matchingVisible: true },
+    ])
+  })
+
+  test('offers no such tick to a member who is not on the map', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, 'support/write', PAGE)
+    await expect(send(page)).toBeVisible()
+    await expect(matchingTick(page_(page))).toHaveCount(0)
   })
 
   test('waits for the group, and is sent without one where it could not be read', async ({
@@ -127,7 +161,7 @@ test.describe('writing', () => {
     await send(page).click()
     await expect(page).toHaveURL(/\/support\/my-requests$/)
     expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
-      { text: 'Wie lade ich ein Bild hoch?', creationGroupId: null },
+      { text: 'Wie lade ich ein Bild hoch?', creationGroupId: null, matchingVisible: false },
     ])
   })
 
@@ -292,6 +326,71 @@ test.describe('the own requests', () => {
     expect(graphql.sentFor('memberAvatars').map((sent) => sent.variables)).toEqual([
       { refs: [ref] },
     ])
+  })
+
+  test('let the look at the matching be taken back, until they are closed', async ({
+    page,
+    graphql,
+  }, info) => {
+    await enterWallet(page, graphql, MINE, {
+      ...PAGE,
+      ...tickets([ticket(3, { matchingVisible: true }), ticket(2, { status: 'CLOSED' })]),
+      setSupportTicketMatchingVisible: false,
+    })
+    await expect(matchingTick(row(page, 2))).toHaveCount(0)
+    await expect(matchingTick(row(page, 3))).toBeChecked()
+    await sameElementPicture(row(page, 3), info, 'support-row-matching', [address(page)])
+    graphql.answer(tickets([ticket(3), ticket(2, { status: 'CLOSED' })]))
+    await matchingTick(row(page, 3)).click()
+    await expect
+      .poll(() => graphql.sentFor('setSupportTicketMatchingVisible').map((sent) => sent.variables))
+      .toEqual([{ supportTicketId: 3, matchingVisible: false }])
+    // not on the map, and no longer ticked: nothing left to take back
+    await expect(matchingTick(row(page, 3))).toHaveCount(0)
+  })
+
+  test('keep the tick as pressed last while an older list is still on its way', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(
+      page,
+      graphql,
+      MINE,
+      {
+        ...PAGE,
+        ...tickets([ticket(3)]),
+        setSupportTicketMatchingVisible: ({ matchingVisible }: { matchingVisible: boolean }) =>
+          matchingVisible,
+      },
+      bibi(ON_THE_MAP),
+    )
+    const written = () => graphql.sentFor('setSupportTicketMatchingVisible').length
+    const read = () => graphql.sentFor('listSupportTickets').length
+    const older = Promise.withResolvers<unknown>()
+    graphql.answer({ listSupportTickets: () => older.promise })
+    const before = read()
+    await matchingTick(row(page, 3)).click()
+    await expect.poll(read).toBe(before + 1)
+    graphql.answer(tickets([ticket(3)]))
+    await matchingTick(row(page, 3)).click()
+    await expect.poll(written).toBe(2)
+    await expect.poll(read).toBe(before + 2)
+    // the list read after the first press: ticked
+    older.resolve(tickets([ticket(3, { matchingVisible: true })]).listSupportTickets)
+    await settled(page)
+    await expect(matchingTick(row(page, 3))).not.toBeChecked()
+  })
+
+  test('keep the tick where the server does not take the change', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, MINE, {
+      ...PAGE,
+      ...tickets([ticket(3, { matchingVisible: true })]),
+      setSupportTicketMatchingVisible: new Failure('SUPPORT_TICKET_NOT_STORED'),
+    })
+    await matchingTick(row(page, 3)).click()
+    await expect(page.getByText(text('support.failed'))).toBeVisible()
+    await expect(matchingTick(row(page, 3))).toBeChecked()
   })
 
   test('are closed with "Erledigt, danke"', async ({ page, graphql }) => {

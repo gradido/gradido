@@ -1677,6 +1677,10 @@
       "inProgress": "Hay una pregunta de los moderadores.",
       "open": "enviada, esperando respuesta"
     },
+    "matching": {
+      "hint": "Solo ver, no cambiar nada. Vale hasta que la consulta se cierre o quites la marca.",
+      "label": "El equipo de soporte puede ver mi matching"
+    },
     "messagesReached": "Esta consulta ya tiene {max} mensajes. Haz una nueva consulta, por favor.",
     "messagesReachedOff": "Esta consulta ya tiene {max} mensajes. Puedes contactar con el soporte en {mail}.",
     "myRequests": "Mis consultas",

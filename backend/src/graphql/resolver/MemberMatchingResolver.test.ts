@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
-// Unit test: whose matching is handed out, and that no key goes out without its event. That only an
-// administrator is let in is ROLES.test.ts's, the whole way through the server is in
+// Unit test: whose matching is handed out, and that no key goes out without its event. Who holds
+// which right is ROLES.test.ts's, which request the support may look with is the query's
+// (database/src/queries/supportTickets.test.ts), the whole way through the server is in
 // MemberMatchingResolver.database.test.ts.
 import { Uuid } from 'shared'
 import type { Context } from '@/server/context'
@@ -8,31 +9,46 @@ import type { Context } from '@/server/context'
 const mockDatabase = {
   EventType: { ADMIN_USER_MATCHING_VIEW: 'ADMIN_USER_MATCHING_VIEW' },
   dbFindUserByGradidoId: jest.fn(),
+  dbFindUserById: jest.fn(),
   dbInsertEvent: jest.fn(),
   dbSelectMatchingEntriesByUserId: jest.fn(),
+  dbSelectVisibleMatchingOwner: jest.fn(),
   getHomeCommunityDrizzle: jest.fn(),
 }
 const mockAccess = jest.fn()
 const mockFindable = jest.fn()
 jest.mock('database', () => mockDatabase)
-jest.mock('@/server/context', () => ({ getUser: () => ({ id: 1 }) }))
+const LOOKING = { id: 1, role: { role: 'MODERATOR' } }
+const SCOPE = { tags: ['garden'], seesAllCreationGroups: false, seesUntagged: false }
+const mockScope = jest.fn()
+jest.mock('@/server/context', () => ({ getUser: () => LOOKING }))
 jest.mock('./util/authenticateGmsUserPlayground', () => ({
   authenticateGmsUserPlayground: mockAccess,
 }))
 jest.mock('./util/findableOnMap', () => ({ isFindableOnMap: mockFindable }))
+jest.mock('./util/moderatorCreationGroupScope', () => ({
+  describeModeratorCreationGroups: mockScope,
+}))
 
 const HOME = Uuid.fromString('5a7c1f0e-3b2d-4c6a-9e8f-1a2b3c4d5e6f') as Uuid
 const CARLA = Uuid.fromString('4a7f3c2e-9b1d-4e8a-a6f0-1c2d3e4f5a6b') as Uuid
 const ACCESS = { url: 'https://gms.example.org/map', token: 'key of carla' }
 
-const carla = { id: 17, gradidoId: CARLA, alias: 'carla', foreign: false }
+const ELSEWHERE = Uuid.fromString('6b7c1f0e-3b2d-4c6a-9e8f-1a2b3c4d5e6f') as Uuid
+
+const carla = { id: 17, gradidoId: CARLA, alias: 'carla', foreign: false, communityUuid: HOME }
 
 let open: (gradidoID: string) => Promise<unknown>
+let openWith: (supportTicketId: number) => Promise<unknown>
 
 beforeAll(async () => {
   const { MemberMatchingResolver } = await import('./MemberMatchingResolver')
   open = (gradidoID) =>
     new MemberMatchingResolver().adminOpenMemberMatching(gradidoID, {} as Context)
+  openWith = (supportTicketId) =>
+    new MemberMatchingResolver().supportOpenMemberMatching(supportTicketId, {
+      requestBudget: { supportTicketReadsServed: 0 },
+    } as Context)
 })
 
 beforeEach(() => {
@@ -44,6 +60,9 @@ beforeEach(() => {
     .mockResolvedValue({ communityUuid: HOME, gmsApiKey: 'gms-test-key' })
   mockAccess.mockReset().mockResolvedValue(ACCESS)
   mockFindable.mockReset().mockReturnValue(true)
+  mockScope.mockReset().mockReturnValue(SCOPE)
+  mockDatabase.dbSelectVisibleMatchingOwner.mockReset().mockResolvedValue(17)
+  mockDatabase.dbFindUserById.mockReset().mockResolvedValue(carla)
 })
 
 describe('adminOpenMemberMatching', () => {
@@ -98,14 +117,6 @@ describe('adminOpenMemberMatching', () => {
         }),
     ],
     ['belongs to somebody who is not on the map', () => mockFindable.mockReturnValue(false)],
-    [
-      'cannot be told apart from another community, the home one having no id',
-      () =>
-        mockDatabase.getHomeCommunityDrizzle.mockResolvedValue({
-          communityUuid: null,
-          gmsApiKey: 'gms-test-key',
-        }),
-    ],
   ])('refuses an id that %s, with no key and no event', async (_name, given) => {
     given()
 
@@ -117,5 +128,46 @@ describe('adminOpenMemberMatching', () => {
   it('refuses what is no id without asking the database', async () => {
     await expect(open('carla')).rejects.toThrow('MEMBER_MATCHING_NOT_AVAILABLE')
     expect(mockDatabase.dbFindUserByGradidoId).not.toHaveBeenCalled()
+  })
+})
+
+describe('supportOpenMemberMatching', () => {
+  it('hands out the matching of the member who filed the request, and leaves the event', async () => {
+    expect(await openWith(24)).toMatchObject({ gradidoID: CARLA, alias: 'carla', access: ACCESS })
+    expect(mockDatabase.dbInsertEvent).toHaveBeenCalledWith({
+      type: 'ADMIN_USER_MATCHING_VIEW',
+      affectedUserId: 17,
+      actingUserId: 1,
+    })
+  })
+
+  it('asks with the groups of who looks, and with who they are', async () => {
+    await openWith(24)
+
+    expect(mockScope).toHaveBeenCalledWith(LOOKING.role)
+    expect(mockDatabase.dbSelectVisibleMatchingOwner).toHaveBeenCalledWith({
+      id: 24,
+      scope: SCOPE,
+      moderatorId: 1,
+    })
+  })
+
+  it.each([
+    [
+      'there is no such leave',
+      () => mockDatabase.dbSelectVisibleMatchingOwner.mockResolvedValue(null),
+    ],
+    ['the account is deleted', () => mockDatabase.dbFindUserById.mockResolvedValue(null)],
+    ['the member is not on the map', () => mockFindable.mockReturnValue(false)],
+    [
+      'the member belongs to another community',
+      () => mockDatabase.dbFindUserById.mockResolvedValue({ ...carla, communityUuid: ELSEWHERE }),
+    ],
+  ])('refuses where %s, with no key and no event', async (_name, given) => {
+    given()
+
+    await expect(openWith(24)).rejects.toThrow('MEMBER_MATCHING_NOT_AVAILABLE')
+    expect(mockDatabase.dbInsertEvent).not.toHaveBeenCalled()
+    expect(mockAccess).not.toHaveBeenCalled()
   })
 })

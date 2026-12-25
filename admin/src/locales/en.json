@@ -676,6 +676,12 @@
     "failed": "That did not work. Please try again.",
     "hideResubmissionTooltip": "Hides all requests for which a moderator has set a reminder date.",
     "loadFailed": "The requests could not be loaded. Please try again.",
+    "matching": {
+      "allowed": "{name} has shared their matching until the request is closed.",
+      "notAllowed": "{name} has not shared their matching. You can ask for it in your reply.",
+      "notAllowedAdmin": "{name} has not shared their matching. As an admin you can view it anyway; each view is recorded.",
+      "view": "View matching"
+    },
     "messagesReached": "This request already has {max} messages.",
     "notFound": "This request does not exist, or it is outside your groups.",
     "notesReached": "This request already has {max} notes.",

@@ -58,7 +58,9 @@ const matchingRoutes = CONFIG.MATCHING_ACTIVE
         // The matching of another member of this community, for an administrator to look at: the
         // map, laid out as its own route above. It asks nothing of the one who looks -- they need
         // not be findable themselves --, and who may open it the server decides.
+        // By the number of a support request it is the one of whoever filed it, with their leave.
         path: '/matching/member/:gradidoID',
+        alias: '/matching/support/:supportTicketId',
         component: () => import('@/pages/MemberMatching').then((page) => page.MemberMatching),
         meta: {
           requiresAuth: true,

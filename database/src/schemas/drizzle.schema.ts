@@ -1676,6 +1676,8 @@ export const supportTicketsTable = mysqlTable(
     creationGroupId: int('creation_group_id', { unsigned: true }).default(sql`NULL`),
     text: text().notNull(),
     status: varchar({ length: 12 }).$type<SupportTicketStatus>().default('OPEN').notNull(),
+    // the member lets the support look at their matching; no longer once the request is closed
+    matchingVisible: boolean('matching_visible').default(false).notNull(),
     resubmissionAt: datetime('resubmission_at', { mode: 'date', fsp: 3 }).default(sql`NULL`),
     createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)

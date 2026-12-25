@@ -12,7 +12,7 @@ const mockToastSuccess = vi.fn()
 const mockToastError = vi.fn()
 const mockFetchMemberAvatars = vi.fn()
 // the switch as the store holds it (K5): null -- not known yet --, true or false
-const mockStore = { supportTicketsActive: null }
+const mockStore = { supportTicketsActive: null, gmsAllowed: false, userLocation: null }
 
 vi.mock('@vue/apollo-composable', () => ({
   useApolloClient: () => ({ client: { query: mockQuery } }),
@@ -48,6 +48,7 @@ const TICKET = {
   createdAt: '2026-11-14T08:00:00.000Z',
   creationGroupTag: 'garden',
   creationGroupName: 'Garten',
+  matchingVisible: false,
 }
 const MODERATION = {
   id: 7,
@@ -75,6 +76,98 @@ describe('SupportTicketListItem', () => {
     vi.clearAllMocks()
     mockQuery.mockResolvedValue(answering([MODERATION]))
     mockStore.supportTicketsActive = null
+    mockStore.gmsAllowed = false
+    mockStore.userLocation = null
+  })
+
+  describe('the tick "the support may look at my matching"', () => {
+    const tick = (wrapper) => wrapper.find('[data-test="support-matching"]')
+    const onTheMap = () => {
+      CONFIG.MATCHING_ACTIVE = true
+      mockStore.gmsAllowed = true
+      mockStore.userLocation = { latitude: 49.28, longitude: 9.69 }
+    }
+
+    it.each([
+      ['OPEN', true],
+      ['IN_PROGRESS', true],
+      ['CLOSED', false],
+      ['DELETED', false],
+    ])('stands at a request in state %s: %s', (status, stands) => {
+      onTheMap()
+      expect(tick(mountRow({ status })).exists()).toBe(stands)
+    })
+
+    // Whoever left the map since can still take it back.
+    it('stands where it is ticked, also for a member who is not on the map', () => {
+      expect(tick(mountRow()).exists()).toBe(false)
+      expect(tick(mountRow({ matchingVisible: true })).element.checked).toBe(true)
+    })
+
+    it('tells the server, holds while it does, and has the list asked again', async () => {
+      onTheMap()
+      let done
+      mockMutate.mockImplementation(() => new Promise((resolve) => (done = resolve)))
+      const wrapper = mountRow()
+      await tick(wrapper).setValue(true)
+
+      expect(mockMutate).toHaveBeenCalledWith({ supportTicketId: 12, matchingVisible: true })
+      expect(tick(wrapper).attributes('aria-disabled')).toBe('true')
+      await tick(wrapper).trigger('click')
+      expect(mockMutate).toHaveBeenCalledTimes(1)
+      expect(tick(wrapper).element.checked).toBe(true)
+
+      done({ data: { setSupportTicketMatchingVisible: true } })
+      await flushPromises()
+      expect(tick(wrapper).attributes('aria-disabled')).toBeUndefined()
+      expect(tick(wrapper).element.checked).toBe(true)
+      expect(wrapper.emitted('ticket-changed')).toHaveLength(1)
+    })
+
+    it('goes back where the server does not take it, and says so', async () => {
+      mockMutate.mockRejectedValue(new Error('SUPPORT_TICKET_NOT_FOUND'))
+      const wrapper = mountRow({ matchingVisible: true })
+      await tick(wrapper).setValue(false)
+      await flushPromises()
+
+      expect(tick(wrapper).element.checked).toBe(true)
+      expect(mockToastError).toHaveBeenCalledTimes(1)
+    })
+
+    it('stays as pressed last until the list was read after that, and shows the list then', async () => {
+      onTheMap()
+      mockMutate.mockResolvedValue({ data: {} })
+      const wrapper = mountRow()
+      await tick(wrapper).setValue(true)
+      await flushPromises()
+      await tick(wrapper).setValue(false)
+      await flushPromises()
+      const [[firstRead], [secondRead]] = wrapper.emitted('ticket-changed')
+
+      // the list read after the first press alone
+      await wrapper.setProps({ matchingVisible: true })
+      firstRead()
+      await wrapper.vm.$nextTick()
+      expect(tick(wrapper).element.checked).toBe(false)
+
+      // the list read after the second one has the last word: another device ticked it since
+      secondRead()
+      await wrapper.vm.$nextTick()
+      expect(tick(wrapper).element.checked).toBe(true)
+    })
+
+    // The server ends the leave with the request; a message opens the request alone.
+    it('is empty on a request that was closed and opened again', async () => {
+      onTheMap()
+      mockMutate.mockResolvedValue({ data: {} })
+      const wrapper = mountRow()
+      await tick(wrapper).setValue(true)
+      await flushPromises()
+      await wrapper.setProps({ status: 'CLOSED' })
+      await wrapper.setProps({ status: 'OPEN' })
+
+      expect(tick(wrapper).element.checked).toBe(false)
+    })
   })
 
   it('heads the request with its number, its group and its words', () => {

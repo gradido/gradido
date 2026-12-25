@@ -17,8 +17,12 @@ const supportTicketMessage = gql`
 `
 
 export const createSupportTicket = gql`
-  mutation ($text: String!, $creationGroupId: Int) {
-    createSupportTicket(text: $text, creationGroupId: $creationGroupId) {
+  mutation ($text: String!, $creationGroupId: Int, $matchingVisible: Boolean!) {
+    createSupportTicket(
+      text: $text
+      creationGroupId: $creationGroupId
+      matchingVisible: $matchingVisible
+    ) {
       id
     }
   }
@@ -31,6 +35,15 @@ export const createSupportTicketMessage = gql`
     }
   }
   ${supportTicketMessage}
+`
+
+export const setSupportTicketMatchingVisible = gql`
+  mutation ($supportTicketId: Int!, $matchingVisible: Boolean!) {
+    setSupportTicketMatchingVisible(
+      supportTicketId: $supportTicketId
+      matchingVisible: $matchingVisible
+    )
+  }
 `
 
 export const closeSupportTicket = gql`

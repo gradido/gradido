@@ -85,7 +85,7 @@ const withWayBack = (page: string) => {
  * step of work: the sign-in lasts ten minutes from the last answer, and the window is handed the
  * token of the press.
  */
-const openInWallet = (page: string) => {
+export const openInWallet = (page: string) => {
   const address = `${handOverAddress(CONFIG.WALLET_AUTH_URL, adminStore.token)}&redirect=${encodeURIComponent(withWayBack(page))}`
   // never this window itself, which may carry the name (mapWindow.ts)
   dropMapWindowName()

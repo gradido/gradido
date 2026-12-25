@@ -64,6 +64,11 @@ export class AdminSupportTicket {
 
   @Field(() => Boolean, { nullable: true })
   lastMessageByModerator: boolean | null
+
+  // Whether the member lets the support look at their matching (supportOpenMemberMatching); never
+  // for a request that is closed or deleted.
+  @Field(() => Boolean)
+  matchingVisible: boolean
 }
 
 @ObjectType()

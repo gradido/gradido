@@ -30,6 +30,8 @@ export const listedSupportTicketSchema = v.object({
   // the newest message of the dialog, the notes left out
   lastMessageType: v.nullable(v.string()),
   lastMessageByModerator: v.nullable(v.boolean()),
+  // the member lets the support look at their matching with this request
+  matchingVisible: v.boolean(),
 })
 
 export type ListedSupportTicket = v.InferOutput<typeof listedSupportTicketSchema>

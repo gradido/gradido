@@ -676,6 +676,12 @@
     "failed": "Dat is niet gelukt. Probeer het nog eens.",
     "hideResubmissionTooltip": "Verbergt alle vragen waarvoor een moderator een herinneringsdatum heeft ingesteld.",
     "loadFailed": "De vragen konden niet worden geladen. Probeer het nog eens.",
+    "matching": {
+      "allowed": "{name} heeft de matching vrijgegeven tot de vraag gesloten is.",
+      "notAllowed": "{name} heeft de matching niet vrijgegeven. Je kunt er in je antwoord om vragen.",
+      "notAllowedAdmin": "{name} heeft de matching niet vrijgegeven. Als admin kun je die toch bekijken; elke keer wordt vastgelegd.",
+      "view": "Matching bekijken"
+    },
     "messagesReached": "Bij deze vraag staan al {max} berichten.",
     "notFound": "Deze vraag bestaat niet of valt buiten je groepen.",
     "notesReached": "Bij deze vraag staan al {max} notities.",

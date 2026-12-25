@@ -9,6 +9,7 @@ fragment supportTicketFields on SupportTicket {
   creationGroupTag
   creationGroupName
   createdAt
+  matchingVisible
 }
 
 # The nine fields the thread draws (ContributionMessagesListItem), as on a contribution's thread:
@@ -40,8 +41,12 @@ query listSupportTicketMessages($supportTicketId: Int!) {
   }
 }
 
-mutation createSupportTicket($text: String!, $creationGroupId: Int) {
-  createSupportTicket(text: $text, creationGroupId: $creationGroupId) {
+mutation createSupportTicket($text: String!, $creationGroupId: Int, $matchingVisible: Boolean!) {
+  createSupportTicket(
+    text: $text
+    creationGroupId: $creationGroupId
+    matchingVisible: $matchingVisible
+  ) {
     ...supportTicketFields
   }
 }
@@ -50,6 +55,14 @@ mutation createSupportTicketMessage($supportTicketId: Int!, $message: String!) {
   createSupportTicketMessage(supportTicketId: $supportTicketId, message: $message) {
     ...supportTicketMessageFields
   }
+}
+
+# The tick "the support may look at my matching", on a request that is not closed.
+mutation setSupportTicketMatchingVisible($supportTicketId: Int!, $matchingVisible: Boolean!) {
+  setSupportTicketMatchingVisible(
+    supportTicketId: $supportTicketId
+    matchingVisible: $matchingVisible
+  )
 }
 
 mutation closeSupportTicket($supportTicketId: Int!) {

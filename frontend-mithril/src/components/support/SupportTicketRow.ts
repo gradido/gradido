@@ -17,7 +17,11 @@ import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { SUPPORT_TICKET_SIGNS } from '@/data/Contribution.logic'
 import { supportTicketRefusal } from '@/data/SupportTicket.logic'
 import { request } from '@/graphql/client'
-import { closeSupportTicket, createSupportTicketMessage } from '@/graphql/supportTickets'
+import {
+  closeSupportTicket,
+  createSupportTicketMessage,
+  setSupportTicketMatchingVisible,
+} from '@/graphql/supportTickets'
 import { d, t } from '@/i18n'
 import { restClient, restRequest } from '@/rest/client'
 import {
@@ -29,6 +33,7 @@ import {
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
 import chatDots from '~icons/bi/chat-dots'
+import { SupportMatchingTick } from './SupportMatchingTick'
 import classes from './SupportTicketRow.module.css'
 
 // whole names: PurgeCSS keeps only names it finds
@@ -46,8 +51,8 @@ export type SupportTicketRowAttrs = {
   ticket: SupportTicket
   open: boolean
   ontoggle: () => void
-  /** after a reply or the close: the list asks again */
-  onchanged: () => void
+  /** after a write: the list is read anew, and then does what it is handed */
+  onchanged: (onread?: () => void) => void
 }
 
 /**
@@ -61,6 +66,11 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
   #status?: SupportTicketStatus
   #listed?: SupportTicketStatus
   #closing = false
+  // the tick as pressed, until the list was read anew after the write: one read before it may
+  // still come in after it
+  #pressed?: boolean
+  #presses = 0
+  #ticking = false
   // the answer to the newest question only
   #asked = 0
 
@@ -90,6 +100,10 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
     { attrs: { ticket, open } }: m.Vnode<SupportTicketRowAttrs>,
     old: m.VnodeDOM<SupportTicketRowAttrs>,
   ) {
+    // with the request the leave ends, and one opened again starts without
+    if (!CLOSABLE.includes(ticket.status)) {
+      this.#pressed = undefined
+    }
     if (ticket.status !== this.#listed) {
       this.#listed = ticket.status
       this.#status = undefined
@@ -104,7 +118,7 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
     }
   }
 
-  async #close(ticket: SupportTicket, onchanged: () => void) {
+  async #close(ticket: SupportTicket, onchanged: SupportTicketRowAttrs['onchanged']) {
     this.#closing = true
     const answer = await request(
       closeSupportTicket,
@@ -121,7 +135,39 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
     onchanged()
   }
 
-  async #reply(ticket: SupportTicket, words: string, onchanged: () => void) {
+  async #setMatchingVisible(
+    ticket: SupportTicket,
+    matchingVisible: boolean,
+    onchanged: SupportTicketRowAttrs['onchanged'],
+  ) {
+    if (this.#ticking) {
+      return
+    }
+    this.#ticking = true
+    const press = ++this.#presses
+    this.#pressed = matchingVisible
+    const answer = await request(
+      setSupportTicketMatchingVisible,
+      { supportTicketId: ticket.id, matchingVisible },
+      booleanAnswer('setSupportTicketMatchingVisible'),
+    )
+    this.#ticking = false
+    if (!answer.success) {
+      this.#pressed = undefined
+      toastError(supportTicketRefusal(answer.error.message))
+    }
+    onchanged(() => {
+      if (press === this.#presses) {
+        this.#pressed = undefined
+      }
+    })
+  }
+
+  async #reply(
+    ticket: SupportTicket,
+    words: string,
+    onchanged: SupportTicketRowAttrs['onchanged'],
+  ) {
     const answer = await request(
       createSupportTicketMessage,
       { supportTicketId: ticket.id, message: words },
@@ -170,6 +216,13 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
               m('br'),
               ` ${t('answerNow')}`,
             ),
+          CLOSABLE.includes(status) &&
+            m(SupportMatchingTick, {
+              id: `support-matching-${ticket.id}`,
+              checked: this.#pressed ?? ticket.matchingVisible,
+              held: this.#ticking,
+              onchange: (checked) => this.#setMatchingVisible(ticket, checked, onchanged),
+            }),
         ),
         m(
           '.col-md-1.col-lg-1.col-12.text-end.align-items-center',

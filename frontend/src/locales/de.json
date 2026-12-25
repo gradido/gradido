@@ -1677,6 +1677,10 @@
       "inProgress": "Es gibt eine Rückfrage der Moderatoren.",
       "open": "gesendet, wartet auf Antwort"
     },
+    "matching": {
+      "hint": "Nur ansehen, nichts ändern. Es gilt, bis die Anfrage geschlossen ist oder Du das Häkchen wegnimmst.",
+      "label": "Der Support darf mein Matching ansehen"
+    },
     "messagesReached": "In dieser Anfrage stehen schon {max} Nachrichten. Stell bitte eine neue Anfrage.",
     "messagesReachedOff": "In dieser Anfrage stehen schon {max} Nachrichten. Du erreichst den Support unter {mail}.",
     "myRequests": "Meine Anfragen",
