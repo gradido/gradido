@@ -77,13 +77,14 @@ export class Resource<T> implements Waitable {
 
   /**
    * Asks the last question now, also where it is still on its way: after a write, that one left
-   * before it. Answers whether the value was read.
+   * before it. Answers whether this question brought the value: not where it failed, nor where a
+   * later one overtook it.
    */
   async askAnew() {
     this.#pendingRequest = undefined
     this.#answeredAt = null
-    await this.ensureLoaded(0, this.#variables)
-    return !this.hasErrors()
+    const read = await this.ensureLoaded(0, this.#variables)
+    return read !== undefined && !this.hasErrors()
   }
 
   /**

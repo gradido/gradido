@@ -51,8 +51,8 @@ export type SupportTicketRowAttrs = {
   ticket: SupportTicket
   open: boolean
   ontoggle: () => void
-  /** after a write: the list is read anew, and says whether it was */
-  onchanged: () => Promise<boolean>
+  /** after a write: the list is read anew, and then does what it is handed */
+  onchanged: (onread?: () => void) => void
 }
 
 /**
@@ -156,9 +156,11 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
       this.#pressed = undefined
       toastError(supportTicketRefusal(answer.error.message))
     }
-    if ((await onchanged()) && press === this.#presses) {
-      this.#pressed = undefined
-    }
+    onchanged(() => {
+      if (press === this.#presses) {
+        this.#pressed = undefined
+      }
+    })
   }
 
   async #reply(

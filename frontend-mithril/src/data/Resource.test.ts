@@ -48,10 +48,18 @@ describe('Resource', () => {
     await before
     expect(fact.value).toEqual({ balance: 6 })
 
-    const again = fact.askAnew()
-    answers[2]({ success: false, error: new Error('kaputt') })
-    expect(await again).toBe(false)
+    const overtaken = fact.askAnew()
+    const newest = fact.askAnew()
+    answers[2](answer(7))
+    expect(await overtaken).toBe(false)
     expect(fact.value).toEqual({ balance: 6 })
+    answers[3](answer(8))
+    expect(await newest).toBe(true)
+
+    const failed = fact.askAnew()
+    answers[4]({ success: false, error: new Error('kaputt') })
+    expect(await failed).toBe(false)
+    expect(fact.value).toEqual({ balance: 8 })
   })
 
   it('asks again only once the answer is older than its limit, whatever was read', async () => {

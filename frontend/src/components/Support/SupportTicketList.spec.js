@@ -100,6 +100,32 @@ describe('SupportTicketList', () => {
     expect(mockPollChatNow).toHaveBeenCalledTimes(1)
   })
 
+  it('tells whoever wrote once the list was read after that, and not by a read that was overtaken', async () => {
+    answering(TICKETS)
+    const reads = []
+    mockRefetch.mockImplementation(
+      () => new Promise((resolve, reject) => reads.push({ resolve, reject })),
+    )
+    const wrapper = mount(SupportTicketList)
+    const [first, second] = [vi.fn(), vi.fn()]
+    rows(wrapper)[0].vm.$emit('ticket-changed', first)
+    rows(wrapper)[1].vm.$emit('ticket-changed', second)
+
+    reads[0].resolve()
+    await flushPromises()
+    expect(first).not.toHaveBeenCalled()
+    reads[1].reject(new Error('gone'))
+    await flushPromises()
+    expect(second).not.toHaveBeenCalled()
+
+    // the next read that comes in tells them both, once
+    rows(wrapper)[0].vm.$emit('ticket-changed')
+    reads[2].resolve()
+    await flushPromises()
+    expect(first).toHaveBeenCalledTimes(1)
+    expect(second).toHaveBeenCalledTimes(1)
+  })
+
   it('says so where the member has asked nothing yet', () => {
     answering([])
     expect(mount(SupportTicketList).text()).toContain('support.noRequests')

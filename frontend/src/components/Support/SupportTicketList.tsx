@@ -51,6 +51,29 @@ export const SupportTicketList = defineComponent({
       () => result.value?.listSupportTickets.tickets ?? [],
     )
 
+    // After a write the list is read anew, and whoever waits for that is told once the newest read
+    // is in: one that a later write overtook brought nothing.
+    const waiting: (() => void)[] = []
+    let reads = 0
+    const readAnew = (onRead?: () => void) => {
+      if (onRead) {
+        waiting.push(onRead)
+      }
+      const read = ++reads
+      refetch()?.then(
+        () => {
+          if (read === reads) {
+            for (const tell of waiting.splice(0)) {
+              tell()
+            }
+          }
+        },
+        () => {
+          // not read: the next turn of the poll asks again
+        },
+      )
+    }
+
     const toggle = (id: number) => {
       openTicketId.value = openTicketId.value === id ? null : id
     }
@@ -77,9 +100,7 @@ export const SupportTicketList = defineComponent({
                   messagesVisible={openTicketId.value === ticket.id}
                   onToggle-messages-visible={() => toggle(ticket.id)}
                   onTicket-changed={(onRead?: () => void) => {
-                    refetch()?.then(onRead, () => {
-                      // not read: the next turn of the poll asks again
-                    })
+                    readAnew(onRead)
                     // the mark in the menu as the member's write leaves it, not with the next beat
                     pollChatNow()
                   }}
