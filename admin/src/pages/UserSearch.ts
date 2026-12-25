@@ -99,7 +99,6 @@ export class UserSearch implements ClassComponent {
   private open: number | null = null
   // the question last asked: an answer to one before is dropped
   private asked = 0
-  private countsAsked = 0
 
   oninit() {
     const moderator = adminStore.moderator?.gradidoID
@@ -120,7 +119,6 @@ export class UserSearch implements ClassComponent {
   }
 
   private async load() {
-    this.countTabs()
     const asked = ++this.asked
     const { filters } = TABS[this.tab]
     const page = {
@@ -129,12 +127,20 @@ export class UserSearch implements ClassComponent {
       pageSize: PAGE_SIZE,
       order: 'DESC',
     }
-    const answer = await (filters
-      ? graphqlRequest(searchUsers, { ...page, filters })
-      : graphqlRequest(searchForeignUsers, page))
+    // The numbers at the tabs with every list, and shown with it: the one at the open tab is the
+    // list's own. A failed count leaves the tabs without one and the list as it is.
+    const [answer, counted] = await Promise.all([
+      filters
+        ? graphqlRequest(searchUsers, { ...page, filters })
+        : graphqlRequest(searchForeignUsers, page),
+      graphqlRequest(searchUsersCounts, { query: this.criteria }),
+    ])
     if (asked !== this.asked) {
       return
     }
+    this.counts = counted.success
+      ? v.parse(searchUsersCountsSchema, counted.value).searchUsersCounts
+      : null
     if (!answer.success) {
       // the rows stay those of the list before, and say no number
       this.answered = false
@@ -163,18 +169,6 @@ export class UserSearch implements ClassComponent {
     if (this.page > lastPage) {
       this.page = lastPage
       this.load()
-    }
-  }
-
-  // Asked with every list, also where the text stays: the number at the open tab is the list's own.
-  // A failed question leaves the tabs without one -- those of the text before would be wrong.
-  private async countTabs() {
-    const asked = ++this.countsAsked
-    const answer = await graphqlRequest(searchUsersCounts, { query: this.criteria })
-    if (asked === this.countsAsked) {
-      this.counts = answer.success
-        ? v.parse(searchUsersCountsSchema, answer.value).searchUsersCounts
-        : null
     }
   }
 

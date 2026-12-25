@@ -202,20 +202,52 @@ test('says the numbers of the text typed last, whichever answer comes last', asy
   page,
   graphql,
 }) => {
+  const { all } = de.userSearch.tabs
   const held: ((counts: object) => void)[] = []
   graphql.answer({
     searchUsersCounts: ({ query }: Variables) =>
-      query === 'a' ? new Promise((resolve) => held.push(resolve)) : { ...tabCounts, all: 3 },
+      query === 'a'
+        ? new Promise((resolve) => held.push(resolve))
+        : { ...tabCounts, all: query === 'ab' ? 4 : 60 },
   })
   await signIn(page, '/user')
+  await expect(tab(page, all)).toHaveText(`${all} 60`)
   await search(page).fill('a')
   await expect.poll(() => held.length).toBe(1)
   await search(page).fill('ab')
-  await expect(tab(page, de.userSearch.tabs.all)).toHaveText(`${de.userSearch.tabs.all} 3`)
+  await expect(tab(page, all)).toHaveText(`${all} 4`)
   held[0]({ ...tabCounts, all: 77 })
 
   await settled(page)
-  await expect(tab(page, de.userSearch.tabs.all)).toHaveText(`${de.userSearch.tabs.all} 3`)
+  await expect(tab(page, all)).toHaveText(`${all} 4`)
+})
+
+test('shows a list and the numbers of its text together', async ({ page, graphql }) => {
+  const { all } = de.userSearch.tabs
+  const held: ((counts: object) => void)[] = []
+  graphql.answer({
+    searchUsers: ({ query }: Variables) =>
+      query === 'ab' ? searchUsers([member(4)], 1) : searchUsers(members, 60),
+    searchUsersCounts: ({ query }: Variables) =>
+      query === 'ab' ? new Promise((resolve) => held.push(resolve)) : { ...tabCounts, all: 60 },
+  })
+  await signIn(page, '/user')
+  await expect(tab(page, all)).toHaveText(`${all} 60`)
+  const listAnswered = page.waitForResponse((response) => {
+    const { query, variables } = response.request().postDataJSON() ?? {}
+    return String(query).includes('searchUsers(') && variables.query === 'ab'
+  })
+  await search(page).fill('ab')
+  await expect.poll(() => held.length).toBe(1)
+  // the list is answered, and the page has drawn what it draws from it: nothing of it yet
+  await (await listAnswered).finished()
+  await page.evaluate(
+    () => new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn))),
+  )
+  await expect(page.getByTestId('user-search-hits')).toHaveText('60 Treffer')
+  held[0]({ ...tabCounts, all: 1 })
+  await expect(page.getByTestId('user-search-hits')).toHaveText('1 Treffer')
+  await expect(tab(page, all)).toHaveText(`${all} 1`)
 })
 
 test('says no number at the tabs where the server could not count, and still lists', async ({
