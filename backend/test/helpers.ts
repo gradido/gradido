@@ -6,6 +6,7 @@ import { dbDeleteAllRowsExceptMigrations, dbSelectCreationGroups } from 'databas
 import {
   AppDatabase,
   CREATION_GROUPS_CHANGED_CHANNEL,
+  FOREIGN_COMMUNITIES_CHANGED_CHANNEL,
   HOME_COMMUNITY_CHANGED_CHANNEL,
 } from 'database'
 
@@ -134,10 +135,11 @@ export async function cleanDB() {
   // table with or without a TypeORM entity, and one added tomorrow, alike.
   await dbDeleteAllRowsExceptMigrations()
   
-  // The rows are gone past the query functions, so nobody announced it: the cached home
-  // community and creation groups would outlive them. publish() reaches this process at once,
+  // The rows are gone past the query functions, so nobody announced it: the cached
+  // communities and creation groups would outlive them. publish() reaches this process at once,
   // Redis or not.
   AppDatabase.getInstance().publish(HOME_COMMUNITY_CHANGED_CHANNEL)
+  AppDatabase.getInstance().publish(FOREIGN_COMMUNITIES_CHANGED_CHANNEL)
   AppDatabase.getInstance().publish(CREATION_GROUPS_CHANGED_CHANNEL)
 }
 

@@ -48,7 +48,6 @@ import {
   PendingTransactionState,
   parseOrThrowFirstIssue,
   RECIPIENT_NOT_FOUND,
-  TransactionView,
   transactionListParameterSchema,
   Uuid,
 } from 'shared'
@@ -58,7 +57,7 @@ import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { TRANSACTION_PICTURES_MAX_PER_REQUEST } from '@/data/TransactionPicture.logic'
 import { transactionPictureSchema } from '@/data/TransactionPicture.schema'
-import { communityStandIn, readTransactionList } from '@/server/api/transactions'
+import { readTransactionList } from '@/server/api/transactions'
 import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { calculateBalance } from '@/util/validate'
@@ -74,7 +73,6 @@ import { getCommunityName, isHomeCommunity } from './util/communities'
 import { acceptedPassOnOrigin } from './util/transactionPassOn'
 
 const db = AppDatabase.getInstance()
-const communityView = new UserView(communityStandIn)
 const createLogger = () =>
   getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.TransactionResolver`)
 
@@ -428,8 +426,9 @@ export class TransactionResolver {
         transactions.push(links)
       }
     }
+    const communityView = new UserView(list.communityUser)
     for (const view of list.views) {
-      transactions.push(transactionOfView(view, self))
+      transactions.push(transactionOfView(view, self, communityView))
     }
 
     return new TransactionList(
@@ -708,7 +707,11 @@ export class TransactionResolver {
 }
 
 /** The GraphQL model of a row of the booking list. */
-function transactionOfView(view: TransactionView, self: User): Transaction {
+function transactionOfView(
+  view: Awaited<ReturnType<typeof readTransactionList>>['views'][number],
+  self: User,
+  communityView: UserView,
+): Transaction {
   const decay = new Decay()
   decay.balance = view.balance
   decay.decay = view.decay.decay

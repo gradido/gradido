@@ -8,17 +8,14 @@ import { Field, Int, ObjectType } from 'type-graphql'
  */
 @ObjectType()
 export class UserView {
-  constructor(member: NonNullable<TransactionView['linkedUser']>) {
-    this.foreign = member.foreign
+  constructor(member: NonNullable<TransactionView['linkedUser']> & { communityName?: string }) {
     this.communityUuid = member.communityUuid
     this.gradidoID = member.gradidoID
     this.alias = member.alias
     this.avatarColorIndex = member.avatarColorIndex
     this.avatarUpdatedAt = member.avatarUpdatedAt ?? null
+    this.communityName = member.communityName ?? null
   }
-
-  /** for communityName (UserViewResolver), not sent */
-  foreign: boolean
 
   @Field(() => String)
   communityUuid: Uuid
@@ -35,4 +32,7 @@ export class UserView {
   /** When their picture last changed, null where there is none to show. */
   @Field(() => Date, { nullable: true })
   avatarUpdatedAt: Date | null
+
+  @Field(() => String, { nullable: true })
+  communityName: string | null
 }

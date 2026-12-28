@@ -1,6 +1,8 @@
 import {
   dbCountTransactionsByUserId,
   dbTransactionLinkNotRedeemedCountFromUser,
+  getForeignCommunities,
+  getHomeCommunityDrizzle,
   transactionsRepro,
   usersRepro,
 } from 'database'
@@ -14,6 +16,9 @@ import {
 import * as v from 'valibot'
 import { bookingCounterparty } from '@/graphql/resolver/util/counterparty'
 import { communityDbUser } from '@/util/communityUser'
+
+/** The counterparty of a booking, with the name of their community. */
+type LinkedUser = NonNullable<TransactionView['linkedUser']> & { communityName?: string }
 
 // what a creation is booked with: the community, by its name
 export const communityStandIn = {
@@ -41,7 +46,9 @@ export async function readTransactionList(
   }: TransactionListParameter,
 ): Promise<{
   now: Date
-  views: TransactionView[]
+  views: (TransactionView & { linkedUser: LinkedUser | null })[]
+  /** communityStandIn with the name of the home community */
+  communityUser: LinkedUser
   count: number
   balance: GradidoUnit
   linkCount: number
@@ -61,15 +68,23 @@ export async function readTransactionList(
         communityUuid: counterpartyCommunityUuid,
       })
     : undefined
-  const [views, count, { balance, linkCount: openLinkCount, linkHold, linkAmount }, linkCount] =
-    await Promise.all([
-      counterparty
-        ? transactionsRepro().transactionsForViewDescFiltered(id, pageSize, offset, counterparty)
-        : transactionsRepro().transactionsForViewDesc(id, pageSize, offset),
-      dbCountTransactionsByUserId(id, counterparty),
-      usersRepro().balanceAt(id, now),
-      dbTransactionLinkNotRedeemedCountFromUser(id),
-    ])
+  const [
+    views,
+    count,
+    { balance, linkCount: openLinkCount, linkHold, linkAmount },
+    linkCount,
+    homeCommunity,
+    foreignCommunities,
+  ] = await Promise.all([
+    counterparty
+      ? transactionsRepro().transactionsForViewDescFiltered(id, pageSize, offset, counterparty)
+      : transactionsRepro().transactionsForViewDesc(id, pageSize, offset),
+    dbCountTransactionsByUserId(id, counterparty),
+    usersRepro().balanceAt(id, now),
+    dbTransactionLinkNotRedeemedCountFromUser(id),
+    getHomeCommunityDrizzle(),
+    getForeignCommunities(),
+  ])
   const wholeAccountFirstPage = currentPage === 1 && !counterparty && views.length > 0
   let openLinksAmount: GradidoUnit | undefined
   if (wholeAccountFirstPage) {
@@ -86,9 +101,19 @@ export async function readTransactionList(
       .subtract(view.amount)
       .subtract(view.previousBalance ?? new GradidoUnit(0n))
   }
+  const withCommunityName = (user: NonNullable<TransactionView['linkedUser']>): LinkedUser => ({
+    ...user,
+    communityName:
+      (user.foreign ? foreignCommunities.get(user.communityUuid.key) : homeCommunity)?.name ??
+      undefined,
+  })
   return {
     now,
-    views,
+    // in place: the type learns that every linked user has the community's name now
+    views: views.map((view) =>
+      Object.assign(view, { linkedUser: view.linkedUser && withCommunityName(view.linkedUser) }),
+    ),
+    communityUser: withCommunityName(communityStandIn),
     count,
     balance,
     linkCount,
@@ -127,7 +152,7 @@ export async function listTransactions(
     openLinksAmount: list.openLinksAmount,
     // in place: the type learns that every view has a user now
     transactions: list.views.map((view) =>
-      Object.assign(view, { linkedUser: view.linkedUser ?? communityStandIn }),
+      Object.assign(view, { linkedUser: view.linkedUser ?? list.communityUser }),
     ),
   }
 }
