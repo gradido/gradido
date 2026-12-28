@@ -1,5 +1,5 @@
-// esbuild.config.ts rewrites it into a literal `const BUILD_INFO = { commit, source }` computed at build time. See
-// esbuild.config.ts. `as const` narrows `source` to the BuildSource union.
+// esbuild/build.ts rewrites it into a literal `const BUILD_INFO = { commit, source }` computed at build time. See
+// esbuild/build.ts. `as const` narrows `source` to the BuildSource union.
 export const BUILD_INFO = { commit: 'dev', source: 'unknown' } as const
 
 /**
