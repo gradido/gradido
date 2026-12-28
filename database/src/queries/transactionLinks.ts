@@ -1,10 +1,10 @@
-import { and, asc, count, eq, gt, isNull, lte, sql } from 'drizzle-orm'
+import { and, asc, count, eq, getColumns, gt, isNull, lte, sql } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { Order } from 'shared'
 import { IsNull, LessThanOrEqual, MoreThan } from 'typeorm'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { DbUser } from '../data'
-import { TransactionLink as DbTransactionLink } from '../entity'
+import { TransactionLink as DbTransactionLinkLegacy } from '../entity'
 import {
   ThankYouGreetingSelect,
   TransactionLinksInsert,
@@ -18,21 +18,52 @@ import {
 } from '../schemas'
 import { ThankYouGreetingPictureInfo } from './thankYouGreetingPictures'
 
-export async function findTransactionLinkByCode(code: string): Promise<DbTransactionLink> {
-  return await DbTransactionLink.findOneOrFail({
-    where: { code },
-    withDeleted: true,
-  })
-}
-
 // A deleted link redeems nothing - TypeORM left it out on its own (`@DeleteDateColumn`).
 export async function dbFindTransactionLinkByCode(
   redeemCode: string,
+  withDeleted = false,
 ): Promise<TransactionLinksSelect | null> {
   const rows = await drizzleDb()
     .select()
     .from(transactionLinksTable)
-    .where(and(eq(transactionLinksTable.code, redeemCode), isNull(transactionLinksTable.deletedAt)))
+    .where(
+      and(
+        eq(transactionLinksTable.code, redeemCode),
+        withDeleted ? undefined : isNull(transactionLinksTable.deletedAt),
+      ),
+    )
+  return rows[0] ? rows[0] : null
+}
+
+export async function dbFindTransactionLinkByCodeWithUser(
+  redeemCode: string,
+  withDeleted = false,
+  withDeletedUser = false,
+) {
+  const rows = await drizzleDb()
+    .select({
+      ...getColumns(transactionLinksTable),
+      user: {
+        gradidoId: usersTable.gradidoId,
+        alias: usersTable.alias,
+        communityUuid: usersTable.communityUuid,
+        deletedAt: usersTable.deletedAt,
+      },
+    })
+    .from(transactionLinksTable)
+    .innerJoin(
+      usersTable,
+      and(
+        eq(usersTable.id, transactionLinksTable.userId),
+        withDeletedUser ? undefined : isNull(usersTable.deletedAt),
+      ),
+    )
+    .where(
+      and(
+        eq(transactionLinksTable.code, redeemCode),
+        withDeleted ? undefined : isNull(transactionLinksTable.deletedAt),
+      ),
+    )
   return rows[0] ? rows[0] : null
 }
 
@@ -267,8 +298,8 @@ export async function transactionLinksPendingFromUserOrderByIdASC(
   count: number,
   lastId: number = 0,
   date: Date = new Date(),
-): Promise<DbTransactionLink[]> {
-  const transactionLinks = await DbTransactionLink.find({
+): Promise<DbTransactionLinkLegacy[]> {
+  const transactionLinks = await DbTransactionLinkLegacy.find({
     where: {
       userId: userId,
       id: MoreThan(lastId),

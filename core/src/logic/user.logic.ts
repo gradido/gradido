@@ -1,10 +1,10 @@
 import {
-  DbUser,
   dbFindLastTransactionBalance,
   dbUpsertForeignMemberAvatarDates,
   dbUpsertForeignUser,
   TransactionLinksSelect,
   User,
+  UserSelect,
 } from 'database'
 import { Decay, GradidoUnit, InsufficientBalance, Result, UserPublicInfo, Uuid } from 'shared'
 import { transactionLinksDecayed } from './transactionLink.logic'
@@ -109,7 +109,7 @@ export async function storeForeignUser(foreignUser: UserPublicInfo): Promise<Res
  * an entity that has none was loaded without it, in which case neither branch has an id
  * to give.
  */
-export const isLegacyUser = (user: User | DbUser): user is User =>
+export const isLegacyUser = (user: User | UserSelect): user is User =>
   (user as User).gradidoID !== undefined
 
 /**
@@ -123,5 +123,5 @@ export const isLegacyUser = (user: User | DbUser): user is User =>
  * ⛔ To be deleted together with the entity, not extended. One place to look for when the
  * last `User` is gone.
  */
-export const gradidoIdOf = (user: User | DbUser): Uuid =>
+export const gradidoIdOf = (user: User | UserSelect): Uuid =>
   isLegacyUser(user) ? user.gradidoID : user.gradidoId

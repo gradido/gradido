@@ -6,7 +6,6 @@ import {
   DbUserCommunity,
   DltTransactionType,
   dbFindCommunityByUuid,
-  dbGetUserById,
   getHomeCommunityDrizzle,
   UserSelect,
 } from 'database'
@@ -186,8 +185,7 @@ export async function redeemDeferredTransferTransaction(
   // load user and communities if not already loaded
   try {
     if (!transactionLink.user) {
-      logger.debug('load sender user')
-      transactionLink.user = await dbGetUserById(transactionLink.userId)
+      throw new Error('Missing sender user')
     }
     let senderUserCom: CommunitiesSelect | null = await getHomeCommunityDrizzle()
     if (transactionLink.user.foreign) {

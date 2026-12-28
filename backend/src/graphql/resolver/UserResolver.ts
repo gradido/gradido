@@ -1766,8 +1766,8 @@ export class UserResolver {
   /**
    * The salutation is what the moderation noted about a person (E-013), not the person's
    * own data - and this ObjectType is shared with the wallet, which reaches it through
-   * `user()`, through `transactionList { linkedUser }` and, with no token at all, through
-   * `queryTransactionLink { senderUser }`. So it is guarded here, like emailContact.
+   * `user()` and through `transactionList { linkedUser }`. So it is guarded here, like
+   * emailContact.
    *
    * Returns null instead of throwing: the field is nullable by nature ("none set"), a
    * caller without the right should simply see nothing, and an error here would null the
@@ -1785,9 +1785,8 @@ export class UserResolver {
    * The member's real first name -- moderation and the member themselves, everyone else
    * reads null and speaks of the member by alias (NU-019). Guarded here for the same
    * reason as salutation: this ObjectType leaves through `user()` (any signed-in member,
-   * any identifier), `transactionList { linkedUser }`, and `queryTransactionLink
-   * { senderUser }` with no token at all. Without this resolver every display fix is one
-   * query away from being undone.
+   * any identifier) and `transactionList { linkedUser }`. Without this resolver every display
+   * fix is one query away from being undone.
    *
    * Who counts as those two is `maySeeRealName`, shared with lastName below -- a guard
    * that has to be edited twice is a guard that will one day be edited once.
@@ -1809,7 +1808,7 @@ export class UserResolver {
   /**
    * A member's own words about themselves. Guarded for the same reason as salutation:
    * this ObjectType is shared, and `user()` hands out any member by alias to anyone
-   * logged in, while `queryTransactionLink { senderUser }` needs no token at all.
+   * logged in.
    *
    * Own text only. Nobody else needs it from here — the wallet reads it through
    * `verifyLogin` to fill the member's own form, and the text of OTHER people arrives
@@ -1842,7 +1841,7 @@ export class UserResolver {
    * mayBeShownToMembers() in the query itself. That path was ADDED beside this guard, and
    * this guard stayed exactly as it was, which is the whole point: it is what keeps rows
    * whose owner could not possibly have set the switch from reading as consent HERE, on a
-   * User handed out by name lookups and by link queries that need no token at all.
+   * User handed out by name lookups.
    *
    * Whoever changes that must ADD the setting to the test below, never replace it. Rows
    * whose owner could not possibly have set it carry the column default, which is
@@ -1876,7 +1875,7 @@ export class UserResolver {
    * The switch that belongs to the avatar above, and guarded like it. Whether a member
    * shows their face is a decision about themselves, and what they decided is no more
    * anybody else's business than the face: `user` hands out any member by alias to
-   * everyone logged in, and `queryTransactionLink { senderUser }` needs no token at all.
+   * everyone logged in.
    *
    * Nothing is given up by this. The deliveries that put a face next to a booking read
    * the setting HERE, in the backend, where they decide whether to send the picture at
@@ -1965,16 +1964,13 @@ export class UserResolver {
    * The place a member has pinned for the member search. Theirs alone: no other member, not
    * the moderation, nobody without a login. Guarded for the same reason as aboutMe above --
    * this ObjectType is shared, `user()` finds any member by alias, gradido ID or confirmed
-   * address for anyone logged in, and `queryTransactionLink` names the member who made a
-   * link (`senderUser`) and the one who took it (`redeemedBy`) to whoever holds its code,
-   * with no token at all. Wherever else the type travels -- booking lists, contacts, the
-   * members of a chat -- the same holds: the guard decides, not what the query behind it
+   * address for anyone logged in. Wherever else the type travels -- booking lists, contacts,
+   * the members of a chat -- the same holds: the guard decides, not what the query behind it
    * happened to load.
    *
    * ⛔ Somebody has to be asking. Comparing the two ids alone reads a User without an id as
-   * the own view of a caller without a login -- undefined on both sides -- and such objects
-   * exist: a link from another community names its sender that way. None of them carries a
-   * position today; the guard does not rest on that.
+   * the own view of a caller without a login -- undefined on both sides -- and the
+   * model can be built that way (`new User(null)`).
    *
    * Neither wallet nor admin asks for it about anybody else. The wallet reads the member's
    * own position off `login` and `verifyLogin`, the map and the settings ask the
@@ -2005,7 +2001,7 @@ export class UserResolver {
    * hidden, whether they take part in the member search and in HumHub, and how they appear
    * there. Guarded like the two switches above and for the reason given there -- what a
    * member decided about their own account is nobody else's to read, and this type leaves
-   * through `user()` to anyone logged in and through `queryTransactionLink` with no token.
+   * through `user()` to anyone logged in.
    * As for the position: somebody has to be asking, and it has to be the member.
    *
    * Nobody asks for them about anybody else. The wallet reads five of them off `login` and

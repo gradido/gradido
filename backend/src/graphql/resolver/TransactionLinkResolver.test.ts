@@ -19,6 +19,7 @@ import {
   EventType,
   Transaction,
   transactionLinkFactory,
+  User,
   UserContact,
 } from 'database'
 import { GraphQLError } from 'graphql'
@@ -731,6 +732,26 @@ describe('TransactionLinkResolver', () => {
                 amount: GradidoUnit.fromNumber(200),
               }),
             )
+          })
+
+          it('refuses the link of a member whose account is deleted', async () => {
+            const { userId } = await UserContact.findOneOrFail({
+              where: { email: 'bibi@bloxberg.de' },
+            })
+            await mutate({
+              mutation: login,
+              variables: { email: 'peter@lustig.de', password: 'Aa12345_' },
+            })
+            await User.update({ id: userId }, { deletedAt: new Date() })
+            try {
+              await expect(
+                mutate({ mutation: redeemTransactionLink, variables: { code: myCode } }),
+              ).resolves.toMatchObject({
+                errors: [new GraphQLError('Linked user not found for given link')],
+              })
+            } finally {
+              await User.update({ id: userId }, { deletedAt: null })
+            }
           })
 
           describe('own link', () => {

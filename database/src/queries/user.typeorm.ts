@@ -34,31 +34,6 @@ import { dbFindAliasOwner } from './userAliases'
  */
 
 /**
- * ⚠️ Pass `manager` from inside a transaction. Without it this reads over its own
- * connection, so a caller that holds the member's row under `SELECT ... FOR UPDATE` and
- * then saves what it read here would be writing an entity it loaded from beside its own
- * transaction rather than from within it.
- *
- * Renamed from `getUserById` for AGENTS.md's `db…` rule, because this delivery touched it.
- * Four executing functions still carry no prefix - two in this file
- * (`findUserByUuids`, `findUserByIdentifier`), two in `./user`
- * (`aliasExists`, `findUserNamesByIds`) - together 68 call sites against this one's 6, so
- * they are their own mechanical change and not this one's. Until they follow, the files have
- * two conventions and this note is the only thing saying which way it is going.
- */
-export async function dbGetUserById(
-  id: number,
-  withEmailContact: boolean = false,
-  manager?: EntityManager,
-): Promise<DbUser> {
-  const options = {
-    where: { id },
-    relations: { emailContact: withEmailContact },
-  }
-  return manager ? manager.findOneOrFail(DbUser, options) : DbUser.findOneOrFail(options)
-}
-
-/**
  * A user together with the role row that isAuthorized reads for the logged-in person -
  * for somebody who is NOT logged in but acts through a stored id, the first-creation
  * signer. Deleted accounts come back too (`withDeleted`): the caller decides what a

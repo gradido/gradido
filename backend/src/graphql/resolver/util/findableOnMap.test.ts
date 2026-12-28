@@ -142,14 +142,13 @@ describe('findableOnMap', () => {
       expect(mayKnowFindable(caller(ROLE_USER, 8), BIBI)).toBe(false)
     })
 
-    // Whoever holds the code of a link reads the member who made it without a login.
     it('does not tell a caller without a login', () => {
       expect(mayKnowFindable(caller(ROLE_UNAUTHORIZED), BIBI)).toBe(false)
       expect(mayKnowFindable(caller(undefined), BIBI)).toBe(false)
     })
 
-    // ⛔ Somebody has to be asking. A member object without an id exists -- a link from
-    // another community names its sender that way -- and to a caller without a login the two
+    // ⛔ Somebody has to be asking. A member object can be built without an id
+    // (`new User(null)`), and to a caller without a login the two
     // ids compare as the same: undefined on both sides.
     it('does not take a member object without an id for the own view of nobody', () => {
       expect(mayKnowFindable(caller(ROLE_UNAUTHORIZED), {})).toBe(false)

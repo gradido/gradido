@@ -57,9 +57,8 @@ export const isFindableOnMap = (member: MemberRow): boolean =>
  * resolver has a single line to get wrong.
  *
  * ⛔ Somebody has to be asking, as for the guards on a member's own settings (UserResolver):
- * a member object without an id exists -- a link from another community names its sender
- * that way -- and against a caller without a login the two ids alone compare as equal,
- * undefined on both sides.
+ * a member object can be built without an id (`new User(null)`), and against a
+ * caller without a login the two ids alone compare as equal, undefined on both sides.
  */
 export const mayKnowFindable = (context: Context, member: { id?: number | null }): boolean =>
   context.role?.hasRight(RIGHTS.SEARCH_USERS) === true ||

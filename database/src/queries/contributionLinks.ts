@@ -1,7 +1,11 @@
 import { and, eq, isNull } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
-import { ContributionLinksInsert, contributionLinksTable } from '../schemas'
+import {
+  ContributionLinksInsert,
+  ContributionLinksSelect,
+  contributionLinksTable,
+} from '../schemas'
 
 // A deleted link redeems nothing - TypeORM left it out on its own (`@DeleteDateColumn`).
 export async function dbFindContributionLinkIdByCode(redeemCode: string): Promise<number | null> {
@@ -15,6 +19,22 @@ export async function dbFindContributionLinkIdByCode(redeemCode: string): Promis
       ),
     )
   return rows[0] ? rows[0].id : null
+}
+
+export async function dbFindContributionLinkByCode(
+  redeemCode: string,
+  withDeleted = false,
+): Promise<ContributionLinksSelect | null> {
+  const rows = await drizzleDb()
+    .select()
+    .from(contributionLinksTable)
+    .where(
+      and(
+        eq(contributionLinksTable.code, redeemCode),
+        withDeleted ? undefined : isNull(contributionLinksTable.deletedAt),
+      ),
+    )
+  return rows[0] ? rows[0] : null
 }
 
 /** Writes one contribution link and returns its id. */

@@ -1,5 +1,5 @@
 import { gradidoIdOf } from 'core'
-import { DbUser, User } from 'database'
+import { DbUser, User, UserSelect } from 'database'
 import XRegExp from 'xregexp'
 import { PublishNameType } from '@/graphql/enum/PublishNameType'
 
@@ -7,7 +7,7 @@ export class PublishNameLogic {
   // allowed characters for humhub usernames
   private usernameRegex: RegExp = XRegExp('[\\p{L}\\d_\\-@\\.]', 'g')
 
-  constructor(private user: DbUser | User) {}
+  constructor(private user: DbUser | User | UserSelect) {}
 
   private get gradidoId(): string {
     return gradidoIdOf(this.user).toString()

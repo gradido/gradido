@@ -8,6 +8,7 @@ import {
   UserContact as DbUserContact,
   dbFindOpenTransactionLinkWithCreatorByCode,
   dbFindTransactionLinkByCode,
+  dbFindTransactionLinkByCodeWithUser,
   dbFindTransactionLinkForCodeHolder,
   dbFindTransactionLinkForPreview,
   dbFindTransactionLinkWithOwner,
@@ -225,6 +226,50 @@ describe('dbFindTransactionLinkByCode', () => {
   it('finds no deleted link', async () => {
     await DbTransactionLink.update(link.id, { deletedAt: new Date() })
     expect(await dbFindTransactionLinkByCode(link.code)).toBeNull()
+  })
+
+  it('finds a deleted link where asked for', async () => {
+    await DbTransactionLink.update(link.id, { deletedAt: new Date() })
+    expect((await dbFindTransactionLinkByCode(link.code, true))?.id).toBe(link.id)
+  })
+})
+
+describe('dbFindTransactionLinkByCodeWithUser', () => {
+  let bibi: DbUser
+  let link: Awaited<ReturnType<typeof transactionLinkFactory>>
+
+  beforeEach(async () => {
+    await dbDeleteAllRowsExceptMigrations()
+    await createCommunity(false)
+    bibi = await userFactory(bibiBloxberg)
+    link = await transactionLinkFactory(
+      { email: bibi.emailContact.email, amount: 10, memo: 'for a newcomer' },
+      bibi.id,
+    )
+  })
+
+  it('finds the link with the member who made it', async () => {
+    expect(await dbFindTransactionLinkByCodeWithUser(link.code)).toMatchObject({
+      id: link.id,
+      code: link.code,
+      user: { gradidoId: bibi.gradidoID, alias: bibi.alias },
+    })
+  })
+
+  it('finds nothing for an unknown code', async () => {
+    expect(await dbFindTransactionLinkByCodeWithUser('unknown-code', true, true)).toBeNull()
+  })
+
+  it('finds a deleted link only where asked for', async () => {
+    await DbTransactionLink.update(link.id, { deletedAt: new Date() })
+    expect(await dbFindTransactionLinkByCodeWithUser(link.code)).toBeNull()
+    expect((await dbFindTransactionLinkByCodeWithUser(link.code, true))?.id).toBe(link.id)
+  })
+
+  it('finds the link of a deleted member only where asked for', async () => {
+    await DbUser.update(bibi.id, { deletedAt: new Date() })
+    expect(await dbFindTransactionLinkByCodeWithUser(link.code, true)).toBeNull()
+    expect((await dbFindTransactionLinkByCodeWithUser(link.code, false, true))?.id).toBe(link.id)
   })
 })
 

@@ -111,9 +111,6 @@ import {
   memberAvatarFull,
   memberAvatars,
   queryOptIn,
-  queryTransactionLinkFindableOnMap,
-  queryTransactionLinkOwnSettings,
-  queryTransactionLinkUserLocation,
   searchAdminUsers,
   searchForeignUsers,
   searchUsers,
@@ -4333,9 +4330,7 @@ describe('UserResolver', () => {
   // The place a member has pinned for the member search is theirs alone on this type: no
   // other member, not the moderation, and nobody without a login. The User ObjectType is
   // shared -- `user()` finds any member by alias, gradido ID or confirmed address for anyone
-  // logged in, and `queryTransactionLink` names the member who made a link and the one who
-  // took it to whoever holds its code, with no token at all. The member search does not read
-  // it from here: the server sends the position to the GMS itself, for members who take
+  // logged in. The member search does not read it from here: the server sends the position to the GMS itself, for members who take
   // part, along with their choice of exact or approximate. This field is the pinned point as
   // it is.
   describe('userLocation visibility', () => {
@@ -4345,8 +4340,6 @@ describe('UserResolver', () => {
     let homeCom: CommunitiesSelect
     let bibi: User
     let bob: User
-    let openLinkCode: string
-    let takenLinkCode: string
 
     const signIn = (email: string): Promise<any> =>
       mutate({ mutation: login, variables: { email, password: 'Aa12345_' } })
@@ -4367,25 +4360,11 @@ describe('UserResolver', () => {
       expect(stored.location).toEqual(Location2Point(place))
     }
 
-    const linkOfBibi = (more: Partial<TransactionLinkInterface> = {}) =>
-      dbTransactionLinkFactory(
-        { email: '', amount: 20, memo: 'Danke fuer die Hilfe im Garten.', ...more },
-        bibi.id,
-      )
-
     const asksForBibi = (): Promise<any> =>
       query({
         query: userUserLocation,
         variables: { identifier: bibi.gradidoID, communityIdentifier: homeCom.communityUuid },
       })
-
-    // Nobody is signed in: a link is read by whoever was handed its code.
-    const readsLinkWithoutLogin = async (code: string): Promise<any> => {
-      resetToken()
-      const res: any = await query({ query: queryTransactionLinkUserLocation, variables: { code } })
-      expect(res.errors).toBeUndefined()
-      return res.data.queryTransactionLink
-    }
 
     beforeAll(async () => {
       await cleanDB()
@@ -4395,8 +4374,6 @@ describe('UserResolver', () => {
       await userFactory(testEnv, peterLustig)
       await pins(bibi, 'bibi@bloxberg.de', BIBIS_PLACE)
       await pins(bob, 'bob@baumeister.de', BOBS_PLACE)
-      openLinkCode = (await linkOfBibi()).code
-      takenLinkCode = (await linkOfBibi({ redeemedAt: new Date(), redeemedBy: bob.id })).code
     })
 
     afterAll(async () => {
@@ -4443,24 +4420,9 @@ describe('UserResolver', () => {
       expect(res.data.user.userLocation).toBeNull()
     })
 
-    it('hides the position of the member who made a link from whoever holds its code', async () => {
-      const link = await readsLinkWithoutLogin(openLinkCode)
-      expect(link.senderUser.gradidoID).toEqual(bibi.gradidoID)
-      expect(link.senderUser.userLocation).toBeNull()
-    })
-
-    it('hides the position of the member who took the link as well', async () => {
-      const link = await readsLinkWithoutLogin(takenLinkCode)
-      expect(link.redeemedBy.gradidoID).toEqual(bob.gradidoID)
-      expect(link.redeemedBy.userLocation).toBeNull()
-      expect(link.senderUser.gradidoID).toEqual(bibi.gradidoID)
-      expect(link.senderUser.userLocation).toBeNull()
-    })
-
-    // ⛔ Somebody has to be asking. A member object without an id exists -- a link from
-    // another community names its sender that way -- and to a caller without a login the two
-    // ids compare as the same: undefined on both sides. No such object carries a position
-    // today, so no query can show it; the guard is asked directly.
+    // ⛔ Somebody has to be asking. A member object can be built without an id
+    // (`new User(null)`), and to a caller without a login the two ids compare as the same:
+    // undefined on both sides. No query hands out such an object; the guard is asked directly.
     it('hides a position on a member object without an id from a caller without a login', () => {
       const guard = new UserResolver()
       const withoutId = Object.assign(new UserModel(null), { userLocation: BIBIS_PLACE })
@@ -4474,7 +4436,7 @@ describe('UserResolver', () => {
   // Whether a member stands on the map of the member search: they allow being found and
   // have a place pinned. The moderation is told -- the admin interface shows a pin behind
   // the name of such a member, and the pin opens the wallet's map on them -- and so is the
-  // member; another member is not, nor whoever holds the code of a link. A yes or no and
+  // member; another member is not. A yes or no and
   // never the place: the block above holds that the position stays with the member, and
   // the moderation's case here asks for both in one question.
   describe('findableOnMap', () => {
@@ -4484,8 +4446,6 @@ describe('UserResolver', () => {
     let homeCom: CommunitiesSelect
     let bibi: User
     let bob: User
-    let openLinkCode: string
-    let takenLinkCode: string
 
     const signIn = (email: string): Promise<any> =>
       mutate({ mutation: login, variables: { email, password: 'Aa12345_' } })
@@ -4495,23 +4455,6 @@ describe('UserResolver', () => {
         query: userFindableOnMap,
         variables: { identifier: member.gradidoID, communityIdentifier: homeCom.communityUuid },
       })
-
-    const linkOfBibi = (more: Partial<TransactionLinkInterface> = {}) =>
-      dbTransactionLinkFactory(
-        { email: '', amount: 20, memo: 'Danke fuer die Hilfe im Garten.', ...more },
-        bibi.id,
-      )
-
-    // Nobody is signed in: a link is read by whoever was handed its code.
-    const readsLinkWithoutLogin = async (code: string): Promise<any> => {
-      resetToken()
-      const res: any = await query({
-        query: queryTransactionLinkFindableOnMap,
-        variables: { code },
-      })
-      expect(res.errors).toBeUndefined()
-      return res.data.queryTransactionLink
-    }
 
     // The member's row in the admin's search, as whoever is signed in is answered.
     const searchRowOf = async (member: User): Promise<any> => {
@@ -4546,8 +4489,6 @@ describe('UserResolver', () => {
       const bobsRow = await User.findOneOrFail({ where: { id: bob.id } })
       expect(bobsRow.gmsAllowed).toBe(true)
       expect(bobsRow.location ?? null).toBeNull()
-      openLinkCode = (await linkOfBibi()).code
-      takenLinkCode = (await linkOfBibi({ redeemedAt: new Date(), redeemedBy: bob.id })).code
       // Last, once the rows stand: with the GMS on, saving settings would reach out to it.
       // Nothing below saves any.
       CONFIG.GMS_ACTIVE = true
@@ -4589,20 +4530,6 @@ describe('UserResolver', () => {
       // work and not a lookup that failed.
       expect(res.data.user.gradidoID).toEqual(bibi.gradidoID)
       expect(res.data.user.findableOnMap).toBeNull()
-    })
-
-    it('does not tell whoever holds the code of a link the member made', async () => {
-      const link = await readsLinkWithoutLogin(openLinkCode)
-      expect(link.senderUser.gradidoID).toEqual(bibi.gradidoID)
-      expect(link.senderUser.findableOnMap).toBeNull()
-    })
-
-    it('nor about the member who took the link', async () => {
-      const link = await readsLinkWithoutLogin(takenLinkCode)
-      expect(link.redeemedBy.gradidoID).toEqual(bob.gradidoID)
-      expect(link.redeemedBy.findableOnMap).toBeNull()
-      expect(link.senderUser.gradidoID).toEqual(bibi.gradidoID)
-      expect(link.senderUser.findableOnMap).toBeNull()
     })
 
     // ⛔ Somebody has to be asking, as for the position: a member object without an id read
@@ -4710,8 +4637,7 @@ describe('UserResolver', () => {
   // Seven settings a member decides about their own account: whether the two balances are
   // hidden, whether they take part in the member search and in HumHub, and how they appear
   // there. Theirs alone, like the switch for the picture and the one for the transfers: not
-  // another member's, not the moderation's, and not for whoever holds the code of a link
-  // they made.
+  // another member's and not the moderation's.
   describe('the settings a member decides about their own account', () => {
     // What the member's row holds. Every one of them away from the value a new account
     // starts with, so that an answer made of defaults cannot pass for the member's own.
@@ -4744,7 +4670,6 @@ describe('UserResolver', () => {
     })
     let homeCom: CommunitiesSelect
     let owner: User
-    let linkCode: string
 
     const signIn = (email: string): Promise<any> =>
       mutate({ mutation: login, variables: { email, password: 'Aa12345_' } })
@@ -4761,11 +4686,6 @@ describe('UserResolver', () => {
       expect(await User.findOneOrFail({ where: { id: owner.id } })).toEqual(
         expect.objectContaining(OWN),
       )
-      const link = await dbTransactionLinkFactory(
-        { email: '', amount: 20, memo: 'Danke fuer die Hilfe im Garten.' },
-        owner.id,
-      )
-      linkCode = link.code
     })
 
     afterAll(async () => {
@@ -4822,20 +4742,6 @@ describe('UserResolver', () => {
       expect(res.data.user.gradidoID).toEqual(owner.gradidoID)
       expect(res.data.user[setting]).toBeNull()
     })
-
-    it.each(SETTINGS)(
-      'hides %s of the member who made a link from whoever holds its code',
-      async (setting) => {
-        resetToken()
-        const res: any = await query({
-          query: queryTransactionLinkOwnSettings,
-          variables: { code: linkCode },
-        })
-        expect(res.errors).toBeUndefined()
-        expect(res.data.queryTransactionLink.senderUser.gradidoID).toEqual(owner.gradidoID)
-        expect(res.data.queryTransactionLink.senderUser[setting]).toBeNull()
-      },
-    )
 
     // ⛔ Somebody has to be asking -- the case of the position above, for each of the seven.
     it.each(SETTINGS)(

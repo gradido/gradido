@@ -565,7 +565,7 @@ union QueryLinkResult = TransactionLink | ForeignTransactionLink | ContributionL
 
 type TransactionLink {
   id: Int!
-  senderUser: User!
+  senderUser: UserPublicIdentifier!
   amount: GradidoUnit!
   holdAvailableAmount: GradidoUnit!
   memo: String!
@@ -574,7 +574,6 @@ type TransactionLink {
   deletedAt: DateTime
   validUntil: DateTime!
   redeemedAt: DateTime
-  redeemedBy: User
   link: String!
   communityName: String!
   communities: [Community!]!
@@ -582,9 +581,14 @@ type TransactionLink {
   senderAvatar: String
 }
 
+type UserPublicIdentifier {
+  gradidoID: String!
+  alias: String!
+}
+
 type ForeignTransactionLink {
   senderCommunity: Community!
-  senderUser: User!
+  senderUser: UserPublicIdentifier!
   amount: GradidoUnit!
   memo: String!
   code: String!

@@ -46,6 +46,7 @@ export class User {
         this.gradidoID = dbUser.gradidoId
         this.hideAmountGDD = dbUser.hideAmountGdd ?? false
         this.hideAmountGDT = dbUser.hideAmountGdt ?? false
+
         this.role = dbUser.role?.role ?? null
         // Joined in by the same query, so the login answer carries the member's own face
         // without a second read. Base64 without a data URI prefix, like the field says.
@@ -100,9 +101,8 @@ export class User {
       this.seesAllCreationGroups = true
       this.seesUntagged = true
     }
-    // No by default, for everybody -- also for a member built without a row (the sender of a link
-    // from another community): the field is not nullable. verifyLogin answers it for the
-    // signed-in member alone.
+    // No by default, for everybody -- also for a member built without a row: the field
+    // is not nullable. verifyLogin answers it for the signed-in member alone.
     // ⛔ Never read off the role row here: this type leaves with every member a query hands out.
     this.handlesSupportTickets = false
     this.liteToken = liteToken

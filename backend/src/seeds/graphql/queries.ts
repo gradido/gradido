@@ -806,24 +806,7 @@ export const userUserLocation = gql`
   }
 `
 
-export const queryTransactionLinkUserLocation = gql`
-  query ($code: String!) {
-    queryTransactionLink(code: $code) {
-      ... on TransactionLink {
-        senderUser {
-          gradidoID
-          userLocation
-        }
-        redeemedBy {
-          gradidoID
-          userLocation
-        }
-      }
-    }
-  }
-`
-
-// Whether a member stands on the map of the member search, asked for over the same three ways
+// Whether a member stands on the map of the member search, asked for over the same two ways
 // as the position above -- and with the position next to it wherever somebody else is asked
 // about: the moderation is told the yes or no, never the place.
 export const verifyLoginFindableOnMap = gql`
@@ -845,24 +828,7 @@ export const userFindableOnMap = gql`
   }
 `
 
-export const queryTransactionLinkFindableOnMap = gql`
-  query ($code: String!) {
-    queryTransactionLink(code: $code) {
-      ... on TransactionLink {
-        senderUser {
-          gradidoID
-          findableOnMap
-        }
-        redeemedBy {
-          gradidoID
-          findableOnMap
-        }
-      }
-    }
-  }
-`
-
-// Seven settings a member decides about their own account, asked for over the same three
+// Seven settings a member decides about their own account, asked for over the same two
 // ways as the position above.
 export const verifyLoginOwnSettings = gql`
   query {
@@ -890,25 +856,6 @@ export const userOwnSettings = gql`
       gmsPublishLocation
       gmsPublishName
       humhubPublishName
-    }
-  }
-`
-
-export const queryTransactionLinkOwnSettings = gql`
-  query ($code: String!) {
-    queryTransactionLink(code: $code) {
-      ... on TransactionLink {
-        senderUser {
-          gradidoID
-          hideAmountGDD
-          hideAmountGDT
-          gmsAllowed
-          humhubAllowed
-          gmsPublishLocation
-          gmsPublishName
-          humhubPublishName
-        }
-      }
     }
   }
 `

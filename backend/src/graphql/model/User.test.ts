@@ -62,8 +62,8 @@ describe('User', () => {
       expect(new User(row()).findableOnMap).toBe(false)
     })
 
-    // A member object that was not built from a row -- the sender of a link from another
-    // community -- carries no answer at all, and the field resolver reads that as null.
+    // A member object that was not built from a row carries no answer at all, and the
+    // field resolver reads that as null.
     it('is not set on a member object without a row', () => {
       expect(new User(null).findableOnMap).toBeUndefined()
     })
@@ -88,8 +88,8 @@ describe('User', () => {
       expect(user.handlesSupportTickets).toBe(false)
     })
 
-    // The field is not nullable: a member object without a row -- the sender of a link from
-    // another community -- answers no as well, never nothing.
+    // The field is not nullable: a member object without a row answers no as well,
+    // never nothing.
     it('is no for a member object without a row', () => {
       expect(new User(null).handlesSupportTickets).toBe(false)
     })
