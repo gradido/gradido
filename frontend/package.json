@@ -31,7 +31,6 @@
     "@vee-validate/rules": "^4.14.1",
     "@vitejs/plugin-vue": "^5.2.3",
     "@vue/apollo-composable": "^4.0.2",
-    "autoprefixer": "^10.4.19",
     "barcode-detector": "^3.2.2",
     "bootstrap": "^5.3.3",
     "bootstrap-vue-next": "0.26.8",
@@ -63,7 +62,6 @@
   "devDependencies": {
     "@apollo/client": "^3.10.8",
     "@biomejs/biome": "2.5.15",
-    "@iconify-json/arcticons": "^1.2.20",
     "@iconify-json/bi": "^1.1.23",
     "@iconify-json/fa": "^1.2.1",
     "@iconify-json/humbleicons": "^1.2.6",
@@ -71,11 +69,9 @@
     "@iconify-json/mdi": "^1.2.3",
     "@iconify-json/tabler": "^1.2.0",
     "@intlify/eslint-plugin-vue-i18n": "^1.4.0",
-    "@intlify/unplugin-vue-i18n": "^6.0.5",
     "@typescript-eslint/parser": "8.67.0",
     "@vitejs/plugin-vue-jsx": "5.1.6",
     "@vitest/coverage-v8": "^2.0.5",
-    "@vue/eslint-config-prettier": "^10.2.0",
     "@vue/test-utils": "^2.4.6",
     "chokidar": "4.0.3",
     "concurrently": "^9.1.2",
@@ -87,14 +83,11 @@
     "eslint-config-standard": "^17.0.0",
     "eslint-plugin-import": "^2.25.2",
     "eslint-plugin-n": "^16",
-    "eslint-plugin-node": "^11.1.0",
     "eslint-plugin-prettier": "^5.2.3",
     "eslint-plugin-promise": "^6.1.1",
-    "eslint-plugin-vitest": "^0.5.4",
     "eslint-plugin-vue": "8.7.1",
     "jsdom": "^25.0.0",
     "lightningcss": "^1.30.1",
-    "mock-apollo-client": "^1.2.1",
     "postcss-html": "^1.8.0",
     "prettier": "^3.5.3",
     "sass": "1.83.4",
@@ -109,11 +102,6 @@
     "vite-plugin-html": "^3.2.2",
     "vitest": "^2.0.5",
     "vitest-canvas-mock": "^0.3.3"
-  },
-  "postcss": {
-    "plugins": {
-      "autoprefixer": {}
-    }
   },
   "browserslist": [
     "> 1%",

@@ -370,9 +370,10 @@ export class AppDatabase {
     if (existing) {
       return existing
     }
-    // while Redis is unreachable ioredis queues the command, so this may take a while
-    const subscription = this.redisSubscriber
-      .subscribe(this.redisChannel(channel))
+    // while Redis is unreachable this waits, so it may take a while
+    const subscriber = this.redisSubscriber
+    const subscription = redisReady(subscriber)
+      .then(() => subscriber.subscribe(this.redisChannel(channel)))
       .then(() => undefined)
     this.channelSubscriptions.set(channel, subscription)
     subscription.catch((error) => {
@@ -463,4 +464,27 @@ function parsePubSubMessage(raw: string): { sender?: string; message: string } {
     // not JSON, see above
   }
   return { message: raw }
+}
+
+/**
+ * Resolves once redis is ready, rejects if its connection ends before.
+ * ioredis writes a SUBSCRIBE already while it connects (Redis allows it while loading), ahead of
+ * its ready check: the INFO of that check then fails in subscriber mode and the connection drops.
+ */
+function redisReady(redis: Redis): Promise<void> {
+  if (redis.status === 'ready') {
+    return Promise.resolve()
+  }
+  return new Promise((resolve, reject) => {
+    function onReady() {
+      redis.off('end', onEnd)
+      resolve()
+    }
+    function onEnd() {
+      redis.off('ready', onReady)
+      reject(new Error('Redis connection ended before it was ready'))
+    }
+    redis.once('ready', onReady)
+    redis.once('end', onEnd)
+  })
 }
