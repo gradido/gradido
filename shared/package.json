@@ -7,6 +7,7 @@
   "exports": {
     ".": {
       "types": "./src/index.ts",
+      "source": "./src/index.ts",
       "import": "./build/index.js",
       "require": "./build/index.js"
     },

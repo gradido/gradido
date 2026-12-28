@@ -75,6 +75,8 @@ export const userViewWireSchema = v.object({
   alias: v.string(),
   avatarColorIndex: v.number(),
   avatarUpdatedAt: v.optional(dateStringSchema),
+  // left out where the community is unknown or has no name
+  communityName: v.optional(v.string()),
 })
 
 export const decayViewSchema = v.object({

@@ -8,7 +8,7 @@
   "license": "Apache-2.0",
   "private": false,
   "scripts": {
-    "build": "tsx esbuild.config.ts",
+    "build": "tsx esbuild/build.ts",
     "start": "cross-env TZ=UTC NODE_ENV=production node build/index.js",
     "dev": "cross-env TZ=UTC nodemon -w src --ext ts,json -r tsconfig-paths/register src/index.ts",
     "typecheck": "bun check",
@@ -23,9 +23,9 @@
     "sodium-universal": "4.0.1"
   },
   "devDependencies": {
+    "@anatine/esbuild-decorators": "^0.2.19",
     "@biomejs/biome": "2.5.15",
     "@hyperswarm/dht": "6.5.1",
-    "@swc/cli": "^0.7.3",
     "@swc/core": "^1.11.24",
     "@swc/helpers": "^0.5.17",
     "@swc/jest": "^0.2.38",
@@ -39,7 +39,6 @@
     "jest": "30.5.2",
     "log4js": "^6.9.1",
     "nodemon": "^2.0.7",
-    "prettier": "^2.8.8",
     "require-addon": "1.1.0",
     "shared": "*",
     "source-map-support": "^0.5.21",

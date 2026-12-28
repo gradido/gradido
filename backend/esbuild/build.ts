@@ -1,9 +1,10 @@
 import { execSync } from 'node:child_process'
 import fs from 'node:fs'
 import { esbuildDecorators } from '@anatine/esbuild-decorators'
+import { latestDbVersionPlugin } from 'database/esbuild/latestDbVersionPlugin'
 import { build } from 'esbuild'
 
-// Resolve the build commit ONCE, at build time (not per request — see src/server/version.ts).
+// Resolve the build commit ONCE, at build time (not per request — see src/server/api/version.ts).
 // BUILD_COMMIT is set for container builds (docker build-arg); a bare-metal deploy builds
 // inside the git checkout, so `git rev-parse HEAD` returns the deployed commit. The
 // Dockerfile default "0000000" (all-zero) counts as unset and falls through.
@@ -35,17 +36,23 @@ build({
   keepNames: true,
   entryNames: '[name]',
   // legalComments: 'inline',
+  // The workspace packages from their sources, not their CJS builds: a build's require('elysia')
+  // and this code's import would bundle two copies of elysia, and a status() of the one fails the
+  // instanceof checks of the other.
+  conditions: ['source'],
+  loader: { '.png': 'binary' },
   // @elysia/node: bundled, it reads import.meta.url, which a CommonJS bundle does not have
   external: ['email-templates', 'shared-native', '@elysia/node'],
   plugins: [
+    latestDbVersionPlugin,
     esbuildDecorators(),
     {
-      // Bake the build commit into server/version.ts as a literal, so the running backend
+      // Bake the build commit into server/api/version.ts as a literal, so the running backend
       // reports its commit at GET /api/version without any per-request child process.
-      // Mirrors database/esbuild.config.ts (latestDbVersion).
+      // Mirrors database/esbuild/latestDbVersionPlugin.ts.
       name: 'inline-build-info',
       setup(build) {
-        build.onLoad({ filter: /server[/\\]version\.ts$/ }, async (args) => {
+        build.onLoad({ filter: /server[/\\]api[/\\]version\.ts$/ }, async (args) => {
           let source = await fs.promises.readFile(args.path, 'utf8')
           source = source.replace(
             /export const BUILD_INFO = {[a-z:', ]*} as const/,

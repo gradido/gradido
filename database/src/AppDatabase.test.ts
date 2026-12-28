@@ -108,6 +108,28 @@ describe('AppDatabase pub/sub', () => {
     expect(after).toEqual(['after reinit'])
   })
 
+  it('subscribes while the connection is still connecting, without breaking it', async () => {
+    // biome-ignore lint/complexity/useLiteralKeys: the private connection, to catch it in the moment between connect and ready
+    const subscriber = db['redisSubscriber']
+    if (!subscriber) {
+      throw new Error('Redis subscriber not initialized')
+    }
+    const errors: Error[] = []
+    subscriber.on('error', (error) => errors.push(error))
+    const connected = new Promise<void>((resolve) => subscriber.once('connect', () => resolve()))
+    subscriber.disconnect(true)
+    await connected
+    expect(subscriber.status).toBe('connect')
+
+    const received: string[] = []
+    await db.subscribe('app_database_test_connecting', (message) => received.push(message))
+    await publishFromElsewhere('app_database_test_connecting', 'while connecting')
+    await everythingDelivered()
+
+    expect(errors).toEqual([])
+    expect(received).toEqual(['while connecting'])
+  })
+
   it('refuses to subscribe before init', async () => {
     await db.destroy()
     expect(() => db.subscribe('app_database_test_uninitialized', () => undefined)).toThrow(

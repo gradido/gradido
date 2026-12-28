@@ -6,21 +6,7 @@ import {
   foreignMemberAvatarDateKey,
 } from 'database'
 import { Uuid } from 'shared'
-import { getCommunityName, resolveCommunityUuid } from './communities'
-
-/** Community names by uuid, each asked once for the request it is made for; '' when unknown. */
-export function memoisedCommunityNames(): (communityUuid: Uuid) => Promise<string> {
-  const names = new Map<string, Promise<string>>()
-  return (communityUuid) => {
-    const known = names.get(communityUuid.key)
-    if (known) {
-      return known
-    }
-    const asked = getCommunityName(communityUuid)
-    names.set(communityUuid.key, asked)
-    return asked
-  }
-}
+import { resolveCommunityUuid } from './communities'
 
 /**
  * When each of these members of OTHER communities last changed the picture their community
