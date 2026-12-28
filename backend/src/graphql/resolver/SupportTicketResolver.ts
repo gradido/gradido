@@ -8,20 +8,23 @@ import {
   dbCountSupportTicketsOfUserSince,
   dbCountUnfinishedSupportTicketsOfUser,
   dbFindMemberAvatarTimestamps,
+  dbInsertEvent,
   dbInsertSupportTicket,
   dbIsSupportTicketsActive,
   dbLockUserRowDrizzle,
-  dbSelectCreationGroupByTag,
   dbSelectSupportTicketDialogOfOwner,
   dbSelectSupportTicketsOfUser,
+  dbUpdateSupportTicketMatchingVisible,
   dbUpdateSupportTicketOfOwner,
   drizzleDb,
+  EventType,
+  findCreationGroupById,
   SupportTicketDialogMessage,
   SupportTicketMessageType,
   SupportTicketStatus,
 } from 'database'
 import { getLogger } from 'log4js'
-import { avatarColorIndex, SUPPORT_TICKETS_PER_DAY_MAX } from 'shared'
+import { avatarColorIndex, SUPPORT_TICKETS_PER_DAY_MAX, supportTicketsPageSchema } from 'shared'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import * as v from 'valibot'
 import { RIGHTS } from '@/auth/RIGHTS'
@@ -38,14 +41,10 @@ import {
   supportTicketGroupName,
   supportTicketsWindowStart,
 } from '@/data/SupportTicket.logic'
-import {
-  supportTicketMessageSchema,
-  supportTicketsPageSchema,
-  supportTicketTextSchema,
-} from '@/data/SupportTicket.schema'
+import { supportTicketMessageSchema, supportTicketTextSchema } from '@/data/SupportTicket.schema'
 import { memberWriter } from '@/interactions/writeSupportTicketMessage/Member.role'
 import { writeSupportTicketMessage } from '@/interactions/writeSupportTicketMessage/WriteSupportTicketMessage.context'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { countSupportTicketRead, countSupportTicketWrite } from './util/countSupportTicket'
 import { fromDatabase } from './util/fromDatabase'
@@ -75,6 +74,34 @@ const messageOf = (
 })
 
 /**
+ * The thread of one of the member's own requests, the oldest message first, with the dates of the
+ * authors' pictures, in one query for the thread: the GraphQL query `listSupportTicketMessages`
+ * and GET /api/support-tickets/:id/messages answer with it. None where the request is not theirs.
+ */
+export async function supportTicketMessagesOf(
+  supportTicketId: number,
+  memberId: number,
+): Promise<SupportTicketMessage[]> {
+  const dialog = await dbSelectSupportTicketDialogOfOwner(supportTicketId, memberId)
+  const dates = await dbFindMemberAvatarTimestamps([...new Set(dialog.map((row) => row.authorId))])
+  return dialog.map((row) => messageOf(row, dates.get(row.authorId) ?? null))
+}
+
+/**
+ * When a member let the support look at their matching, and when they took it back. In the
+ * transaction of the request: the tick is not set without its note.
+ */
+const matchingLeaveNoted = (userId: number, allowed: boolean, tx: DrizzleTransaction) =>
+  dbInsertEvent(
+    {
+      type: allowed ? EventType.SUPPORT_MATCHING_ALLOW : EventType.SUPPORT_MATCHING_WITHDRAW,
+      affectedUserId: userId,
+      actingUserId: userId,
+    },
+    tx,
+  )
+
+/**
  * Files the request, unless the member filed SUPPORT_TICKETS_PER_DAY_MAX in the 24 hours before:
  * counted and filed in one transaction behind the member's row, so that two requests of one
  * moment count one after the other. Answers its number, or null where the limit is reached.
@@ -84,6 +111,7 @@ const ticketFiled = (
   creationGroupId: number | null,
   text: string,
   createdAt: Date,
+  matchingVisible: boolean,
 ): Promise<number | null> =>
   drizzleDb().transaction(async (tx: DrizzleTransaction) => {
     await dbLockUserRowDrizzle(userId, tx)
@@ -92,9 +120,13 @@ const ticketFiled = (
       supportTicketsWindowStart(createdAt),
       tx,
     )
-    return filed >= SUPPORT_TICKETS_PER_DAY_MAX
-      ? null
-      : dbInsertSupportTicket({ userId, creationGroupId, text, createdAt }, tx)
+    if (filed >= SUPPORT_TICKETS_PER_DAY_MAX) {
+      return null
+    }
+    if (matchingVisible) {
+      await matchingLeaveNoted(userId, true, tx)
+    }
+    return dbInsertSupportTicket({ userId, creationGroupId, text, createdAt, matchingVisible }, tx)
   })
 
 /**
@@ -109,7 +141,8 @@ const ticketFiled = (
  *
  * Nothing of the words reaches the log: the request log writes no variables, the answer of a
  * request that read or wrote stays out of it (countSupportTicket.ts), and a database error is
- * logged by its code (fromDatabase). No event either: the rows are the trace.
+ * logged by its code (fromDatabase). No event either, the rows are the trace -- but for the tick
+ * "the support may look at my matching" (matchingLeaveNoted), which goes when the request closes.
  */
 @Resolver()
 export class SupportTicketResolver {
@@ -124,7 +157,10 @@ export class SupportTicketResolver {
   @Mutation(() => SupportTicket)
   async createSupportTicket(
     @Arg('text', () => String) text: string,
-    @Arg('creationGroupTag', () => String, { nullable: true }) creationGroupTag: string | null,
+    @Arg('creationGroupId', () => Int, { nullable: true, defaultValue: null })
+    creationGroupId: number | null,
+    @Arg('matchingVisible', () => Boolean, { defaultValue: false })
+    matchingVisible: boolean,
     @Ctx() context: Context,
   ): Promise<SupportTicket> {
     const member = getUser(context)
@@ -136,12 +172,13 @@ export class SupportTicketResolver {
     if (!words.success) {
       throw new LogError(SUPPORT_TICKET_INVALID)
     }
-    const group = creationGroupTag
-      ? await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
-          dbSelectCreationGroupByTag(creationGroupTag),
-        )
-      : null
-    if (creationGroupTag && !group) {
+    const group =
+      creationGroupId === null
+        ? null
+        : await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
+            findCreationGroupById(creationGroupId),
+          )
+    if (creationGroupId !== null && !group) {
       throw new LogError(SUPPORT_TICKET_UNKNOWN_GROUP)
     }
     // Who hears of it, read before it is filed (never throws): what follows the filing without
@@ -149,7 +186,7 @@ export class SupportTicketResolver {
     const recipients = await readSupportTicketMailRecipients(group, [member.id])
     const createdAt = new Date()
     const id = await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
-      ticketFiled(member.id, group?.id ?? null, words.output, createdAt),
+      ticketFiled(member.id, group?.id ?? null, words.output, createdAt, matchingVisible),
     )
     if (id === null) {
       throw new LogError(SUPPORT_TICKETS_PER_DAY_REACHED)
@@ -169,7 +206,40 @@ export class SupportTicketResolver {
       creationGroupTag: group?.tag ?? null,
       creationGroupName: group?.name ?? null,
       createdAt,
+      matchingVisible,
     }
+  }
+
+  /**
+   * Lets the support look at the member's matching with one of their own requests, or takes that
+   * back -- as long as the request is not closed; with its closing the leave is over.
+   */
+  @Authorized([RIGHTS.USE_SUPPORT_TICKETS])
+  @Mutation(() => Boolean)
+  async setSupportTicketMatchingVisible(
+    @Arg('supportTicketId', () => Int) supportTicketId: number,
+    @Arg('matchingVisible', () => Boolean) matchingVisible: boolean,
+    @Ctx() context: Context,
+  ): Promise<boolean> {
+    const member = getUser(context)
+    countSupportTicketWrite(context)
+    const written = await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
+      drizzleDb().transaction(async (tx: DrizzleTransaction) => {
+        const done = await dbUpdateSupportTicketMatchingVisible(
+          { id: supportTicketId, userId: member.id },
+          matchingVisible,
+          tx,
+        )
+        if (done) {
+          await matchingLeaveNoted(member.id, matchingVisible, tx)
+        }
+        return done
+      }),
+    )
+    if (!written) {
+      throw new LogError(SUPPORT_TICKET_NOT_FOUND, supportTicketId)
+    }
+    return matchingVisible
   }
 
   /**
@@ -210,7 +280,10 @@ export class SupportTicketResolver {
   ): Promise<SupportTicketList> {
     const member = getUser(context)
     countSupportTicketRead(context)
-    const page = v.safeParse(supportTicketsPageSchema, { currentPage, pageSize })
+    const page = v.safeParse(supportTicketsPageSchema, {
+      currentPage,
+      pageSize,
+    })
     if (!page.success) {
       throw new LogError(SUPPORT_TICKET_INVALID)
     }
@@ -236,13 +309,9 @@ export class SupportTicketResolver {
   ): Promise<SupportTicketMessage[]> {
     const member = getUser(context)
     countSupportTicketRead(context)
-    return fromDatabase(SUPPORT_TICKET_NOT_READ, async () => {
-      const dialog = await dbSelectSupportTicketDialogOfOwner(supportTicketId, member.id)
-      const dates = await dbFindMemberAvatarTimestamps([
-        ...new Set(dialog.map((row) => row.authorId)),
-      ])
-      return dialog.map((row) => messageOf(row, dates.get(row.authorId) ?? null))
-    })
+    return fromDatabase(SUPPORT_TICKET_NOT_READ, () =>
+      supportTicketMessagesOf(supportTicketId, member.id),
+    )
   }
 
   /**
@@ -256,7 +325,7 @@ export class SupportTicketResolver {
     @Arg('message', () => String) message: string,
     @Ctx() context: Context,
   ): Promise<SupportTicketMessage> {
-    const member = getUser(context)
+    const member = getUserLegacy(context)
     countSupportTicketWrite(context)
     const words = v.safeParse(supportTicketMessageSchema, message)
     if (!words.success) {
@@ -300,7 +369,11 @@ export class SupportTicketResolver {
     countSupportTicketWrite(context)
     const closed = await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
       dbUpdateSupportTicketOfOwner(
-        { id: supportTicketId, userId: member.id, statusIn: MEMBER_CLOSES_FROM },
+        {
+          id: supportTicketId,
+          userId: member.id,
+          statusIn: MEMBER_CLOSES_FROM,
+        },
         {
           status: SupportTicketStatus.CLOSED,
           closedAt: new Date(),

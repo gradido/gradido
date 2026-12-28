@@ -1,10 +1,6 @@
-import { Contribution } from 'database'
+import { Contribution, contributionsRepro } from 'database'
 import { GradidoUnit } from 'shared'
-import {
-  getUserCreation,
-  updateCreations,
-  validateContribution,
-} from '@/graphql/resolver/util/creations'
+import { updateCreations, validateContribution } from '@/graphql/resolver/util/creations'
 import { LogError } from '@/server/LogError'
 
 export class ContributionLogic {
@@ -23,8 +19,11 @@ export class ContributionLogic {
     clientTimezoneOffset: number,
     putThisBack = false,
   ): Promise<GradidoUnit[]> {
-    // TODO: move code from getUserCreation and updateCreations inside this function/class
-    this.availableCreationSums = await getUserCreation(this.self.userId, clientTimezoneOffset)
+    // TODO: move code from updateCreations inside this function/class
+    this.availableCreationSums = await contributionsRepro().openCreationSums(
+      this.self.userId,
+      clientTimezoneOffset,
+    )
     if (putThisBack) {
       this.availableCreationSums = updateCreations(
         this.availableCreationSums,

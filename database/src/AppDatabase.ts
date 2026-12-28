@@ -6,8 +6,11 @@ import { getLogger } from 'log4js'
 import { createPool, Pool } from 'mysql2/promise'
 import {
   hasNativeMysql,
+  NativeContributionQueries,
+  NativeCreationGroupsQueries,
   NativeDatabase,
   NativeProjectBrandingQueries,
+  NativeTransactionQueries,
   NativeUserQueries,
 } from 'shared-native'
 import { DataSource as DBDataSource, FileLogger } from 'typeorm'
@@ -17,9 +20,15 @@ import { LOG4JS_BASE_CATEGORY_NAME } from './config/const'
 import { entities } from './entity'
 import { dbSelectLatestMigrationFileName } from './queries/migrations'
 import {
+  ContributionRepository,
+  CreationGroupsRepository,
+  NativeContributionRepository,
+  NativeCreationGroupsRepository,
   NativeProjectBrandingRepository,
+  NativeTransactionRepository,
   NativeUserRepository,
   ProjectBrandingRepository,
+  TransactionRepository,
   UserRepository,
 } from './repositories'
 
@@ -37,7 +46,13 @@ export class AppDatabase {
   // set with the drizzle pool: EXPERIMENTAL_NATIVE_DB picks the native ones
   private nativeDatabase: NativeDatabase | undefined
   private repositories:
-    | { users: UserRepository; projectBrandings: ProjectBrandingRepository }
+    | {
+        contributions: ContributionRepository
+        creationGroups: CreationGroupsRepository
+        projectBrandings: ProjectBrandingRepository
+        users: UserRepository
+        transactions: TransactionRepository
+      }
     | undefined
   private redisClient: Redis | undefined
   // A connection which has subscribed to a channel may only send subscribe commands, so
@@ -272,12 +287,27 @@ export class AppDatabase {
           : undefined
       this.repositories = this.nativeDatabase
         ? {
-            users: new NativeUserRepository(new NativeUserQueries(this.nativeDatabase)),
+            contributions: new NativeContributionRepository(
+              new NativeContributionQueries(this.nativeDatabase),
+            ),
+            creationGroups: new NativeCreationGroupsRepository(
+              new NativeCreationGroupsQueries(this.nativeDatabase),
+            ),
             projectBrandings: new NativeProjectBrandingRepository(
               new NativeProjectBrandingQueries(this.nativeDatabase),
             ),
+            users: new NativeUserRepository(new NativeUserQueries(this.nativeDatabase)),
+            transactions: new NativeTransactionRepository(
+              new NativeTransactionQueries(this.nativeDatabase),
+            ),
           }
-        : { users: new UserRepository(), projectBrandings: new ProjectBrandingRepository() }
+        : {
+            contributions: new ContributionRepository(),
+            creationGroups: new CreationGroupsRepository(),
+            projectBrandings: new ProjectBrandingRepository(),
+            users: new UserRepository(),
+            transactions: new TransactionRepository(),
+          }
     }
   }
 
@@ -402,8 +432,11 @@ export const prepared: AppDatabase['getPreparedQuery'] = (build, tx) =>
 export type DrizzleTransaction = MySql2Transaction<EmptyRelations>
 
 // Repositories
+export const contributionsRepro = () => AppDatabase.getInstance().repros.contributions
+export const creationGroupsRepro = () => AppDatabase.getInstance().repros.creationGroups
 export const projectBrandingsRepro = () => AppDatabase.getInstance().repros.projectBrandings
 export const usersRepro = () => AppDatabase.getInstance().repros.users
+export const transactionsRepro = () => AppDatabase.getInstance().repros.transactions
 
 type PreparedQuery = { execute(placeholders?: Record<string, unknown>): Promise<unknown> }
 type Preparable = { prepare(): PreparedQuery }

@@ -8,13 +8,15 @@ import { d, t } from '@/i18n'
 import { booleanAnswer } from '@/schema/Answer'
 import classes from './EmailConfirmationStrip.module.css'
 
+export type EmailConfirmationStripAttrs = { class?: string }
+
 /**
  * Inside the 24 hours after an account was made with an address not yet confirmed: a strip
  * where the page begins, with the mail sent again and the way to correct the address. Not on
  * the settings, where the address is. After the 24 hours the window of step 5 takes over. It
  * goes by itself as they pass.
  */
-export class EmailConfirmationStrip implements m.ClassComponent<{ class?: string }> {
+export class EmailConfirmationStrip implements m.ClassComponent<EmailConfirmationStripAttrs> {
   #sending = false
   #resent = false
   #gone?: ReturnType<typeof setTimeout>
@@ -52,7 +54,7 @@ export class EmailConfirmationStrip implements m.ClassComponent<{ class?: string
     )
   }
 
-  view({ attrs }: m.Vnode<{ class?: string }>) {
+  view({ attrs }: m.Vnode<EmailConfirmationStripAttrs>) {
     const { member } = session.state
     const deadline = member && confirmationDeadline(member)
     if (!deadline || Date.now() > deadline.getTime() || m.route.get().startsWith('/settings')) {

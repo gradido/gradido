@@ -389,4 +389,20 @@ describe('ContactRow', () => {
       })
     })
   })
+
+  // The mark of somebody taken out of the number at "Chat" (Bernd, 23.12.2026), before the dot,
+  // which stays at the end of the row.
+  it('shows the crossed bell for somebody who does not count in the menu, and the dot all the same', () => {
+    const row = mountWith({ ...CONTACT, countsInMenu: false, unreadChatMessages: 2 })
+    const mark = row.find('[data-test="contact-muted"]')
+    expect(mark.attributes('aria-label')).toBe('chatBell.uncounted')
+    expect(mark.element.nextElementSibling.className).toContain('contact-row-dot')
+    row.unmount()
+
+    expect(
+      mountWith({ ...CONTACT, countsInMenu: true })
+        .find('[data-test="contact-muted"]')
+        .exists(),
+    ).toBe(false)
+  })
 })

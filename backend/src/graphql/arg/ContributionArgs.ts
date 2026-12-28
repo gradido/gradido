@@ -1,6 +1,6 @@
 import { MaxLength, MinLength } from 'class-validator'
 import { GradidoUnit, MEMO_MAX_CHARS, MEMO_MIN_CHARS } from 'shared'
-import { ArgsType, Field, InputType } from 'type-graphql'
+import { ArgsType, Field, InputType, Int } from 'type-graphql'
 import { isValidDateString } from '@/graphql/validator/DateString'
 import { IsPositiveGradidoUnit } from '@/graphql/validator/GradidoUnit'
 
@@ -20,8 +20,9 @@ export class ContributionArgs {
   @isValidDateString()
   contributionDate: string
 
-  // Group functions: structured creation groups chosen on submission (canonical
-  // tags; unknown/invalid ones are ignored). Optional and non-blocking.
-  @Field(() => [String], { nullable: true, defaultValue: [] })
-  creationGroups?: string[] | null
+  // Group functions: the creation groups chosen, by id; unknown ones are ignored. Optional and
+  // non-blocking. Not sent: on submission none, on a change the groups stay as they are -- a
+  // client that sends none would otherwise empty them; `[]` takes them away.
+  @Field(() => [Int], { nullable: true })
+  creationGroupIds?: number[] | null
 }

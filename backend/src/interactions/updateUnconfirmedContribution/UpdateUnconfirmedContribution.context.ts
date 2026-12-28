@@ -1,10 +1,12 @@
 import { AdminUpdateContributionArgs } from '@arg/AdminUpdateContributionArgs'
 import { ContributionArgs } from '@arg/ContributionArgs'
-import { Contribution, ContributionMessage } from 'database'
+import { Contribution, ContributionMessage, CreationGroupSelect } from 'database'
 import { GradidoUnit } from 'shared'
 import { EntityManager, FindOneOptions, FindOptionsRelations } from 'typeorm'
 import { ContributionMessageArgs } from '@/graphql/arg/ContributionMessageArgs'
-import { Context } from '@/server/context'
+import { CreationGroup } from '@/graphql/model/CreationGroup'
+import { attachContributionCreationGroups } from '@/graphql/resolver/util/attachContributionCreationGroups'
+import { Context, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 import { AbstractUnconfirmedContributionRole } from './AbstractUnconfirmedContribution.role'
@@ -40,11 +42,14 @@ export class UpdateUnconfirmedContributionContext {
     availableCreationSums: GradidoUnit[]
     createdByUserChangedByModerator: boolean
     contributionChanged: boolean
+    /** the groups the member chose in the change; null where they stay */
+    creationGroups: CreationGroupSelect[] | null
   }> {
     let createdByUserChangedByModerator = false
-    if (!this.context.role || !this.context.user) {
-      throw new LogError("context didn't contain role or user")
+    if (!this.context.role) {
+      throw new LogError("context didn't contain role")
     }
+    const user = getUserLegacy(this.context)
     const options: FindOneOptions<Contribution> = { where: { id: this.id }, relations }
     let contributionToUpdate: Contribution | null
     if (transactionEntityManager) {
@@ -59,23 +64,31 @@ export class UpdateUnconfirmedContributionContext {
 
     // choose correct role
     let unconfirmedContributionRole: AbstractUnconfirmedContributionRole | null = null
+    let userRole: UnconfirmedContributionUserRole | null = null
     if (this.input instanceof ContributionArgs) {
-      unconfirmedContributionRole = new UnconfirmedContributionUserRole(
+      const before: { id: number; creationGroups: CreationGroup[] } = {
+        id: contributionToUpdate.id,
+        creationGroups: [],
+      }
+      await attachContributionCreationGroups([before])
+      userRole = new UnconfirmedContributionUserRole(
         contributionToUpdate,
         this.input,
+        before.creationGroups,
       )
+      unconfirmedContributionRole = userRole
     } else if (this.input instanceof AdminUpdateContributionArgs) {
       unconfirmedContributionRole = new UnconfirmedContributionAdminRole(
         contributionToUpdate,
         this.input,
-        this.context.user,
+        user,
       )
 
       if (unconfirmedContributionRole.isCreatedFromUser()) {
         createdByUserChangedByModerator = true
       }
     } else if (this.input instanceof ContributionMessageArgs) {
-      if (contributionToUpdate.userId !== this.context.user.id) {
+      if (contributionToUpdate.userId !== user.id) {
         unconfirmedContributionRole = new UnconfirmedContributionAdminAddMessageRole(
           contributionToUpdate,
           this.input,
@@ -93,7 +106,7 @@ export class UpdateUnconfirmedContributionContext {
 
     const contributionMessageBuilder = unconfirmedContributionRole.createContributionMessage()
     if (contributionMessageBuilder) {
-      contributionMessageBuilder.setUser(this.context.user)
+      contributionMessageBuilder.setUser(user)
     }
     // run steps
     // all possible cases not to be true are thrown in the next function
@@ -107,6 +120,7 @@ export class UpdateUnconfirmedContributionContext {
       availableCreationSums: unconfirmedContributionRole.getAvailableCreationSums(),
       createdByUserChangedByModerator,
       contributionChanged: unconfirmedContributionRole.isChanged(),
+      creationGroups: userRole?.getGroupsAfter() ?? null,
     }
   }
 

@@ -7,21 +7,26 @@ import IBiCopy from '~icons/bi/copy'
 import classes from './GradidoAddressCopy.module.scss'
 
 /**
- * The Gradido address of one member, shown and copyable in one control.
+ * The Gradido address of one member: a link to the page behind it, and a copy button behind
+ * the address (Bernd, 22.12.2026: "with one click straight to the page, and a copy icon behind
+ * it").
  *
- * Two shapes out of one call (see utils/gradidoAddress): shown without a scheme, copied with
- * one -- without it many phone cameras and chat clients do not offer to open the address at
- * all. Everything the eye sees and the clipboard gets comes from the same place, so a printed
- * address and a shown one cannot drift apart.
+ * Two shapes out of one call (see utils/gradidoAddress): shown without a scheme, linked and
+ * copied with one -- without it many phone cameras and chat clients do not offer to open the
+ * address at all. Everything the eye sees, the link opens and the clipboard gets comes from the
+ * same place, so a printed address and a shown one cannot drift apart.
  *
- * This used to sit inline in the navigation bar. It moved out when the public profile page
- * became the second place that needs it; the thank-you cheque is the third consumer of the
- * same address, through the utils module rather than through this component.
+ * The link opens a new tab: the address stands in windows and pages the member is in the middle
+ * of (a conversation, the menu), and they stay where they are.
+ *
+ * `linked: false` is for the page behind the address itself (the public profile): a link to the
+ * page one is on leads nowhere, so there the whole address is the copy button, as before.
  */
 export const GradidoAddressCopy = defineComponent({
   name: 'GradidoAddressCopy',
   props: {
     alias: { type: String, required: true },
+    linked: { type: Boolean, default: true },
   },
   setup(props) {
     const { t } = useI18n()
@@ -55,25 +60,68 @@ export const GradidoAddressCopy = defineComponent({
       }
     }
 
-    return () => (
-      <button
-        type='button'
-        class={['copy-clipboard-button', classes['copy-clipboard-button']]}
-        title={t('copy-to-clipboard')}
-        data-test='gradido-address-copy'
-        onClick={copy}
-      >
-        {/* Two parts, so that a place too narrow for the whole address breaks it before the
-            namespace and nowhere else: the community on one line, `/u/name` on the next. The
-            icon is inside the second part and so never ends up on a line of its own. No
-            whitespace between the parts -- it would show as a space inside the address. */}
-        <span class='address-part' data-test='gradido-address-host'>
-          {address.value.host}
-        </span>
-        <span class='address-part' data-test='gradido-address-path'>
-          {path.value} <IBiCopy />
-        </span>
-      </button>
+    /* Two parts, so that a place too narrow for the whole address breaks it before the
+       namespace and nowhere else: the community on one line, `/u/name` on the next. No
+       whitespace between the parts -- it would show as a space inside the address. */
+    const host = () => (
+      <span class='address-part' data-test='gradido-address-host'>
+        {address.value.host}
+      </span>
     )
+
+    return () =>
+      props.linked ? (
+        /* Two links to the same page, one per part, and the copy button inside the second part's
+           group: a flex row keeps it beside `/u/name` however that line wraps. The community's
+           link is for the mouse only; keyboard and screen reader get one link, named with the
+           whole address. */
+        <span class={['gradido-address', classes['gradido-address']]} data-test='gradido-address'>
+          <a
+            class='address-host-link'
+            href={address.value.link}
+            target='_blank'
+            rel='noopener'
+            tabindex={-1}
+            aria-hidden='true'
+          >
+            {host()}
+          </a>
+          <span class='address-rest'>
+            <a
+              class='address-link'
+              href={address.value.link}
+              target='_blank'
+              rel='noopener'
+              aria-label={address.value.display}
+              data-test='gradido-address-link'
+            >
+              <span data-test='gradido-address-path'>{path.value}</span>
+            </a>
+            <button
+              type='button'
+              class='address-copy'
+              title={t('copy-to-clipboard')}
+              aria-label={t('copy-to-clipboard')}
+              data-test='gradido-address-copy'
+              onClick={copy}
+            >
+              <IBiCopy aria-hidden='true' />
+            </button>
+          </span>
+        </span>
+      ) : (
+        <button
+          type='button'
+          class={['copy-clipboard-button', classes['copy-clipboard-button']]}
+          title={t('copy-to-clipboard')}
+          data-test='gradido-address-copy'
+          onClick={copy}
+        >
+          {host()}
+          <span class='address-part' data-test='gradido-address-path'>
+            {path.value} <IBiCopy />
+          </span>
+        </button>
+      )
   },
 })

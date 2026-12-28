@@ -90,6 +90,7 @@ src/
   store/               state that outlives a page (Session.ts, …); Resource.ts and DeviceStore.ts, what it is built with
   browser/             what wraps a facility of the browser and knows nothing of Gradido's data
   components/          what a page is built of, by kind and by field (below)
+  map/                 the maps, whole: components, MapLibre, the address search and its schema
   pages/               one file per route
   styles/              the global styles: Bootstrap and the template, in Sass
 tests/                 Playwright specs and fixtures
@@ -109,6 +110,10 @@ tests/                 Playwright specs and fixtures
 - `browser/` holds what wraps a facility of the browser: `timer.ts` (`repeatWhileVisible`, and
   any timer with other properties beside it), `viewport.ts`, `clipboard.ts`, and
   `newVersion.ts` (the reload on a stale chunk, the check for a new version).
+- `map/` is cut by its subject, not by kind: a subject gets a folder of its own here when it has
+  its own library, its own data and its own components, which mean nothing without each other.
+  `maplibre.ts` is fetched with the first map; the files outside of what it imports take only
+  types from `maplibre-gl`. What stands on a map is a class on MapLibre's (`HomeMarker`).
 - A file of functions is named after what they have in common (`timer.ts`), not after one of
   them: a second function of the kind goes into the same file, and its name says how it differs.
   No file for a single function where a group is in sight.
@@ -283,10 +288,16 @@ alike:
 - **An action gets no placeholder.** The button that was pressed (send, save) is locked and
   carries a small spinner until the answer is here. Placeholders are for content, spinners for
   something the member started.
-- The shimmer stands still under `prefers-reduced-motion`, and the region says `aria-busy`
-  while it waits.
+- The shimmer stands still under `prefers-reduced-motion`, and the placeholder says
+  `aria-busy` while it waits: nothing around it has to.
 
-`m(Placeholder, { type: PlaceholderType.Row, width?, height? })` (`components/ui/Placeholder.ts`) draws the shape,
+`m(Placeholder, { type: PlaceholderType.Row, width?, height?, waitFor })` (`components/ui/Placeholder.ts`) draws the shape,
+and its content once `waitFor` holds a value. `waitFor` is a `Waitable`: a `Resource` for a question to the server, an
+`Attempt` (`data/Attempt.ts`) for anything else that is awaited — a drawing (the Gradido card), a module loaded when first
+needed (the map). An `Attempt` keeps its last value while a new run is on its way, and the newest run wins.
+A question asked of what is typed into a field (whether a user name is free, the addresses that begin so) is a
+`TypeAhead` (`data/TypeAhead.ts`): asked once the typing rests, one at a time, then for what stands typed, an answer
+to what no longer stands typed dropped.
 with the styles of the old `SkeletonLoaderElement` in a sheet of its own
 (`Placeholder.module.css`): beside the delay it follows the theme, which the old one did not.
 `BusyButton` (`components/ui/BusyButton.ts`) is the locked button: it calls `onclick` and stays
@@ -392,8 +403,8 @@ today; what must not stay for the next member on this device is removed in one p
   `window`, `document` or `visualViewport`, an observer. One line each, next to each other. A
   request needs no stopping; an answer for a component that is gone assigns to an object nobody
   draws.
-- Two pieces of the wallet draw outside the page (`AppModal`, `AvatarZoom`, via `Teleport`):
-  they are mounted on `body` once, by the layout, and shown from a store.
+- Two pieces of the wallet draw outside the page (`AppModal`, `AvatarZoom`): `Modal` draws itself at
+  the end of `body`; the zoom is drawn once, by the layout, and shown from its store (`avatarZoom`).
 
 ### Forms
 
@@ -450,8 +461,8 @@ m(Form<typeof sendSchema>, { schema: sendSchema, submitBusyButton, onsubmit: sen
   `tests/browsers/amount.spec.ts` holds the text field in Chromium, Firefox and WebKit, in
   every language the wallet has.
 - A rule that asks the server (the user name is taken) is not part of the schema: the page asks
-  after the schema passed, and hands the field the sentence -- an attribute `Field` gets with
-  the first form that needs it.
+  after the schema passed, and hands the field that it asks (`pending`) and the sentence
+  (`refusal`), as `components/member/AliasField.ts` does.
 - The sentences stay the texts of today. Those the old wallet took from vee-validate's own
   dictionary (`required`, `email`, `min`, `max`) get keys in the wallet's files with the first
   form that needs them.
@@ -498,7 +509,7 @@ turns the table into Mithril's `RouteResolver`s:
 | `Session.ts` | `useWalletStore.js`, `store.js` | `session` (member, language) and `authToken` (the token both apps share), each a `DeviceStore` parsed by its schema; `login`, `logout` |
 | `Theme.ts` | `themeMode`, `darkMode`, `applyTheme` of the store, the watcher in `App.tsx` | `theme`, a `DeviceStore` on `gradido-theme-mode` that shows what it holds |
 | `chatBeat.ts` | `useChatUpdates.js`, `useSupportTicketsMenu.js`, `useContributionsInProgress.js`, `useModerationWaiting.js` | timer, unread counts, the menu's marks, `onMessages` / `onEdited` / `onReacted` / `watchRead` |
-| `pictures.ts` | `useMemberAvatars`, `useKeptPictures`, `useChatImages`, `memoryPictures` | `pictureCache({ fetch, atOnce, max, persistKey? })`, used three times |
+| `pictures.ts` | `useMemberAvatars`, `useKeptPictures`; with the chat `useChatImages`, `memoryPictures` | `faceOf(member)`: the face a circle shows, asked for as it is drawn, in one question a draw; the faces on the device per member, the kept pictures a `Resource`. The chat's pictures come as a cache of their own beside it |
 | `firstLoginWindow.ts` | `useFirstLoginWindow.js` | `wanted`, `undecided`, `held`, and `onScreen()` from the logic file |
 | `contactWindow.ts` | `useContactWindow`, `useContactsPanelHost` | which conversation is open; the window is drawn once, by the layout |
 | `appOutdated.ts`, theme, viewport | their composables | copied from the admin (`todo.md`, decisions of step 2) |

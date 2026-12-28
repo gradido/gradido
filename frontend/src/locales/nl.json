@@ -67,6 +67,7 @@
     "error-format": "De browser kan deze afbeelding niet openen. Kies een JPEG of PNG.",
     "error-heic": "De browser kan deze afbeelding niet openen. Het is een HEIC, het cameraformaat van de iPhone. Zet hem om naar JPEG of kies de afbeelding rechtstreeks op de iPhone.",
     "error-too-large": "Deze afbeelding is te groot. Kies er een van minder dan {limit} MB.",
+    "frame": "Uitsnede van de afbeelding: verplaats hem met de pijltjestoetsen",
     "measure": "Bronbestand {source} KB, er wordt {result} KB verzonden",
     "mirror": "Spiegelen",
     "pick-hint": "Sleep een afbeelding hierheen, plak hem of kies er hieronder een",
@@ -126,6 +127,11 @@
     },
     "text": "Lokale kringen, studiekringen, projecten, evenementen en congressen"
   },
+  "chatBell": {
+    "countsInMenu": "Nieuwe berichten tonen bij “Chat” in het menu",
+    "heading": "Meldingen: {name}",
+    "uncounted": "Wordt niet getoond bij “Chat” in het menu"
+  },
   "chatForward": {
     "byEmailMany": "Ook per e-mail aan de {count} contacten",
     "byEmailOne": "Ook per e-mail aan {name}",
@@ -149,6 +155,7 @@
     "announceTo": "Aankondiging per e-mail aan {n} lid | Aankondiging per e-mail aan alle {n} leden",
     "announced": "Ook per e-mail, als aankondiging",
     "announcement": "Aankondiging",
+    "announcementsByEmail": "Aankondigingen per e-mail ontvangen",
     "count": "{n} groep | {n} groepen",
     "create": "Groep aanmaken",
     "empty": "Nog geen berichten in deze groep.",
@@ -168,10 +175,6 @@
     "moderator": "Moderator",
     "moderatorOff": "Moderatorrol afnemen",
     "moderatorOn": "Moderator maken",
-    "muteOff": "Gedempt — geen aankondigingen per e-mail uit {name}",
-    "muteOn": "Groep {name} dempen",
-    "muted": "Gedempt",
-    "mutedHint": "Gedempt: geen aankondigingen per e-mail meer uit {name}. Nieuwe berichten zie je hier.",
     "name": "Groepsnaam",
     "namePlaceholder": "bijv. Gradido-café Berlijn",
     "new": "Nieuwe groep",
@@ -210,7 +213,6 @@
     "renameGo": "Opslaan",
     "renameTitle": "Naam van de groep wijzigen",
     "since": "Groep sinds {date}",
-    "unmutedHint": "Niet meer gedempt: aankondigingen uit {name} komen weer per e-mail.",
     "videoAskBody": "Iedereen in de groep krijgt de link als bericht.",
     "videoAskTitle": "Videogesprek in de groep {name} starten?",
     "videoByEmail": "Uitnodiging per e-mail aan iedereen",
@@ -341,9 +343,7 @@
     "mailed": "Ook per e-mail",
     "menuLabel": "Bericht",
     "menuMore": "Meer opties voor dit bericht",
-    "muteOff": "Gesprek gedempt — geen e-mails over chatberichten van {name}",
-    "muteOn": "{name} dempen",
-    "mutedHint": "Gesprek gedempt: geen e-mails meer over chatberichten van {name}. Nieuwe berichten zie je hier. Brieven via “E-mail versturen” komen nog steeds aan.",
+    "messagesByEmail": "E-mails over chatberichten ontvangen",
     "notMailedMuted": "Geen e-mail — {name} heeft e-mails over jullie gesprek uitgezet.",
     "notReachable": "De gespreksgeschiedenis kon niet worden geladen.",
     "notSent": "Het bericht kon niet worden verstuurd. Je tekst blijft hier staan.",
@@ -376,7 +376,6 @@
     "textNotCopied": "Je apparaat staat kopiëren helaas niet toe.",
     "transferReceived": "{name} heeft je {amount} Gradido gestuurd",
     "transferSent": "Je hebt {name} {amount} Gradido gestuurd",
-    "unmutedHint": "Gesprek niet meer gedempt: je krijgt weer e-mails over chatberichten van {name}.",
     "unreadBadge": "{n} gesprek met nieuwe berichten | {n} gesprekken met nieuwe berichten",
     "unreadDot": "Nieuwe berichten in de chat",
     "videoAddToCalendar": "Aan agenda toevoegen",
@@ -761,6 +760,7 @@
     "cancel": "Annuleren",
     "change": "Wijzigen",
     "check_now": "Nu controleren",
+    "clear": "Veld leegmaken",
     "close": "Sluiten",
     "collapse": "Inklappen",
     "community-not-reachable": "Deze gemeenschap is op dit moment niet bereikbaar. Controleer welke gemeenschap is gekozen.",
@@ -1156,6 +1156,16 @@
       "searchFailed": "Het zoeken is op dit moment niet bereikbaar.",
       "searchHere": "Hier zoeken",
       "searchRejected": "De zoekopdracht is geweigerd."
+    },
+    "member": {
+      "entries": "Vermeldingen van {name}",
+      "loading": "De matching wordt geladen",
+      "lookOnly": "Je kunt alles bekijken, maar niets wijzigen en niemand schrijven.",
+      "noWords": "Geen trefwoorden.",
+      "sharedWords": "Gemeenschappelijke trefwoorden:",
+      "title": "Je bekijkt de matching van {name}.",
+      "unavailable": "De matching van dit lid kan op dit moment niet worden getoond.",
+      "wordsHint": "Onder elke vermelding staan de trefwoorden die ervan zijn gemaakt, altijd in het Duits. Vet is waar het om gaat of om wie."
     },
     "new": {
       "cancel": "Annuleren",
@@ -1670,6 +1680,10 @@
       "deleted": "verwijderd",
       "inProgress": "De moderators hebben een vraag aan je.",
       "open": "verzonden, wacht op antwoord"
+    },
+    "matching": {
+      "hint": "Alleen bekijken, niets wijzigen. Dit geldt tot de vraag gesloten is of je het vinkje weghaalt.",
+      "label": "De support mag mijn matching bekijken"
     },
     "messagesReached": "Bij deze vraag staan al {max} berichten. Stel alsjeblieft een nieuwe vraag.",
     "messagesReachedOff": "Bij deze vraag staan al {max} berichten. Je bereikt de support via {mail}.",

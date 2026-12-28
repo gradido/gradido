@@ -1,5 +1,5 @@
-import { Transaction as dbTransaction, User as dbUser, LiteSession } from 'database'
-import { GradidoUnit, JwtPayloadSubject } from 'shared'
+import { DbFullUser, User as dbUser, fullUserToTypeOrmUser, LiteSession } from 'database'
+import { JwtPayloadSubject } from 'shared'
 
 import { Role } from '@/auth/Role'
 
@@ -127,7 +127,7 @@ export interface Context {
   token: string | null
   setHeaders: { key: string; value: string }[]
   role?: Role
-  user?: dbUser
+  user?: DbFullUser
   clientTimezoneOffset?: number
   gradidoID?: JwtPayloadSubject
   // false where the wallet asked on its own, without the member doing anything (the header
@@ -135,12 +135,6 @@ export interface Context {
   renewSession?: boolean
   // The device's long-lived sign-in the request came with, where it came with one (LiteSession.ts).
   liteSession?: LiteSession
-  // hack to use less DB calls for Balance Resolver
-  lastTransaction?: dbTransaction | null
-  balanceGDT?: number | null
-  transactionCount?: number
-  linkCount?: number
-  sumHoldAvailableDecayedAmount?: GradidoUnit
   // ⛔ Per HTTP request, not per field -- see RequestBudget. A cap written inside one resolver
   // call counts to one every time, because a document may ask for the same field under any
   // number of aliases. The batched reader next to it caps the LIST it is handed instead
@@ -166,12 +160,15 @@ export const context = ({ request }: { request: Request }): Context => {
   return context
 }
 
-export const getUser = (context: Context): dbUser => {
+export const getUser = (context: Context): DbFullUser => {
   if (context.user) {
     return context.user
   }
   throw new LogError('No user given in context')
 }
+
+// for code still on TypeORM: a new entity on every call, changes to it do not reach the context
+export const getUserLegacy = (context: Context): dbUser => fullUserToTypeOrmUser(getUser(context))
 
 export const getRole = (context: Context): Role => {
   if (context.role) {

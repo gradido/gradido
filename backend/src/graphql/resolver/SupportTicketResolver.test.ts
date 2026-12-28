@@ -9,6 +9,7 @@ import {
   dbCountUnfinishedSupportTicketsOfUser,
   dbUpdateHomeCommunity,
   drizzleDb,
+  eventsTable,
   SupportTicketMessageType,
   supportTicketMessagesTable,
   supportTicketsTable,
@@ -64,16 +65,30 @@ let query: ApolloServerTestClient['query']
 let bibi: DbUser
 let bob: DbUser
 let peter: DbUser
+let gardenId: number
 
 const createSupportTicket = gql`
-  mutation ($text: String!, $creationGroupTag: String) {
-    createSupportTicket(text: $text, creationGroupTag: $creationGroupTag) {
+  mutation ($text: String!, $creationGroupId: Int, $matchingVisible: Boolean) {
+    createSupportTicket(
+      text: $text
+      creationGroupId: $creationGroupId
+      matchingVisible: $matchingVisible
+    ) {
       id
       text
       status
       creationGroupTag
       creationGroupName
+      matchingVisible
     }
+  }
+`
+const setMatchingVisible = gql`
+  mutation ($supportTicketId: Int!, $matchingVisible: Boolean!) {
+    setSupportTicketMatchingVisible(
+      supportTicketId: $supportTicketId
+      matchingVisible: $matchingVisible
+    )
   }
 `
 const listSupportTickets = gql`
@@ -85,6 +100,7 @@ const listSupportTickets = gql`
         text
         status
         creationGroupTag
+        matchingVisible
       }
     }
   }
@@ -125,11 +141,12 @@ const loginAs = async (email: string): Promise<void> => {
   expect(errors).toBeUndefined()
 }
 
-const file = (text: string, creationGroupTag: string | null = null): Promise<any> =>
-  mutate({ mutation: createSupportTicket, variables: { text, creationGroupTag } })
+function file(text: string, creationGroupId: number | null = null): Promise<any> {
+  return mutate({ mutation: createSupportTicket, variables: { text, creationGroupId } })
+}
 
-const fileOk = async (text: string, creationGroupTag: string | null = null): Promise<number> => {
-  const res = await file(text, creationGroupTag)
+async function fileOk(text: string, creationGroupId: number | null = null): Promise<number> {
+  const res = await file(text, creationGroupId)
   expect(res.errors).toBeUndefined()
   return res.data.createSupportTicket.id
 }
@@ -174,7 +191,10 @@ beforeAll(async () => {
   bibi = await userFactoryDrizzle(bibiBloxberg)
   bob = await userFactoryDrizzle(bobBaumeister)
   peter = await userFactoryDrizzle(peterLustig)
-  await drizzleDb().insert(creationGroupsTable).values({ tag: 'garden', name: 'Garten' })
+  const [garden] = await drizzleDb()
+    .insert(creationGroupsTable)
+    .values({ tag: 'garden', tagKey: 'garden', name: 'Garten' })
+  gardenId = garden.insertId
 })
 
 afterAll(async () => {
@@ -216,7 +236,7 @@ describe('SupportTicketResolver', () => {
 
     it('mails the moderation once the request is filed: who asked, its number and group, no word of it', async () => {
       await loginAs('bibi@bloxberg.de')
-      const id = await fileOk('Wie giesse ich den Garten?', 'garden')
+      const id = await fileOk('Wie giesse ich den Garten?', gardenId)
       await mailsSent()
       expect(mail.mock.calls).toEqual([
         [
@@ -256,7 +276,7 @@ describe('SupportTicketResolver', () => {
     afterEach(clearTickets)
 
     it('files a request in a group, and finds it in the list', async () => {
-      const res = await file('  Wie schöpfe ich im Garten?  ', 'garden')
+      const res = await file('  Wie schöpfe ich im Garten?  ', gardenId)
       expect(res.data.createSupportTicket).toMatchObject({
         text: 'Wie schöpfe ich im Garten?',
         status: 'OPEN',
@@ -275,9 +295,49 @@ describe('SupportTicketResolver', () => {
             text: 'Wie schöpfe ich im Garten?',
             status: 'OPEN',
             creationGroupTag: 'garden',
+            matchingVisible: false,
           },
         ],
       })
+    })
+
+    // The tick "the support may look at my matching": never set by itself, noted with its moment,
+    // and over with the request.
+    it('lets the support look at the matching where the member ticks it, until the request closes', async () => {
+      const notes = async () =>
+        (await drizzleDb().select().from(eventsTable))
+          .filter(({ type }) => type.startsWith('SUPPORT_MATCHING_'))
+          .map(({ type, affectedUserId, actingUserId }) => [type, affectedUserId, actingUserId])
+      const tick = (supportTicketId: number, matchingVisible: boolean): Promise<any> =>
+        mutate({ mutation: setMatchingVisible, variables: { supportTicketId, matchingVisible } })
+
+      const plain = await fileOk('Wie schöpfe ich?')
+      expect((await statusOf(plain)).matchingVisible).toBe(false)
+      expect(await notes()).toEqual([])
+
+      const res: any = await mutate({
+        mutation: createSupportTicket,
+        variables: { text: 'Warum findet mich niemand?', matchingVisible: true },
+      })
+      const { id, matchingVisible } = res.data.createSupportTicket
+      expect(matchingVisible).toBe(true)
+
+      expect((await tick(id, false)).data.setSupportTicketMatchingVisible).toBe(false)
+      expect((await statusOf(id)).matchingVisible).toBe(false)
+      expect((await tick(id, true)).data.setSupportTicketMatchingVisible).toBe(true)
+      expect(await notes()).toEqual([
+        ['SUPPORT_MATCHING_ALLOW', bibi.id, bibi.id],
+        ['SUPPORT_MATCHING_WITHDRAW', bibi.id, bibi.id],
+        ['SUPPORT_MATCHING_ALLOW', bibi.id, bibi.id],
+      ])
+
+      await mutate({ mutation: closeSupportTicket, variables: { supportTicketId: id } })
+      expect((await statusOf(id)).matchingVisible).toBe(false)
+      await expect(tick(id, true)).resolves.toEqual(refusedWith('SUPPORT_TICKET_NOT_FOUND'))
+      // a message opens the request again, and not the matching
+      await write(id, 'Doch noch eine Frage')
+      expect(await statusOf(id)).toMatchObject({ status: 'OPEN', matchingVisible: false })
+      expect(await notes()).toHaveLength(3)
     })
 
     it('files a request without a group, for the support of the community', async () => {
@@ -286,7 +346,7 @@ describe('SupportTicketResolver', () => {
     })
 
     it('refuses a group the community does not have, with nothing filed', async () => {
-      await expect(file('Wie schöpfe ich?', 'imkerei')).resolves.toEqual(
+      await expect(file('Wie schöpfe ich?', gardenId + 1000)).resolves.toEqual(
         refusedWith('SUPPORT_TICKET_UNKNOWN_GROUP'),
       )
       expect(await drizzleDb().select().from(supportTicketsTable)).toEqual([])
@@ -509,7 +569,7 @@ describe('SupportTicketResolver', () => {
 
     it('files no new request, and says so', async () => {
       await dbUpdateHomeCommunity({ supportTicketsActive: false })
-      await expect(file('Geht das noch?', 'garden')).resolves.toEqual(
+      await expect(file('Geht das noch?', gardenId)).resolves.toEqual(
         refusedWith('SUPPORT_TICKETS_OFF'),
       )
       expect(await drizzleDb().select().from(supportTicketsTable)).toEqual([])
@@ -704,10 +764,10 @@ describe('SupportTicketResolver', () => {
 
     it('gets nothing of the words a member writes, also where a write is refused', async () => {
       clearLogs()
-      const id = await fileOk('Geheimnis: meine Tochter heisst Ramona', 'garden')
+      const id = await fileOk('Geheimnis: meine Tochter heisst Ramona', gardenId)
       await write(id, 'Ramona fragt auch')
       await thread(id)
-      await file('Ramona im falschen Garten', 'imkerei')
+      await file('Ramona im falschen Garten', gardenId + 1000)
       await write(id + 1000, 'Ramona nirgends')
       const lines: string[] = []
       const stdout = jest.spyOn(process.stdout, 'write').mockImplementation((line) => {

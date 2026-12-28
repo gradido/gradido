@@ -209,11 +209,11 @@ export enum RIGHTS {
   // with the tick "in the random choice" and the checks' findings. The whole community's calls
   // are sent to these servers of third parties -- an administrator's decision, like AI_SETTINGS.
   MANAGE_CHAT_VIDEO_SERVERS = 'MANAGE_CHAT_VIDEO_SERVERS',
-  // LEGACY-HASHTAG-ADOPTION -- removable with the feature.
-  // Adopting the legacy hashtags writes links onto OTHER members' contributions, in bulk.
-  // Managing the group list itself does not, so it gets a right of its own rather than
-  // riding along on MANAGE_CREATION_GROUPS -- a shared right cannot be withdrawn separately.
-  ADOPT_LEGACY_HASHTAGS = 'ADOPT_LEGACY_HASHTAGS',
+  // The matching map as a member of this community sees it (MemberMatchingResolver): their entries
+  // and the key the GMS answers them with. Reading only, and every call leaves an event. ⛔
+  // Administrator list only: the member is not asked. The support looks with the member's leave
+  // instead, by MANAGE_SUPPORT_TICKETS (supportOpenMemberMatching).
+  VIEW_MEMBER_MATCHING = 'VIEW_MEMBER_MATCHING',
 }
 
 export const rightsSet = new Set<string>(Object.values(RIGHTS) as string[])

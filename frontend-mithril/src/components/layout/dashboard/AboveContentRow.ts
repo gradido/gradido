@@ -7,11 +7,13 @@ import { CommunityMember } from './CommunityMember'
 import { GDDBalanceValue } from './GDDBalanceValue'
 import { GDTBalanceValue } from './GDTBalanceValue'
 
+export type AboveContentRowAttrs = { section: string }
+
 /**
  * The accounts over the four pages where a member checks the balance: the account of the page
  * in full colour, the other dimmed and a link to its page. Nothing over any other page.
  */
-export class AboveContentRow implements m.ClassComponent<{ section: string }> {
+export class AboveContentRow implements m.ClassComponent<AboveContentRowAttrs> {
   #gdtResource: Resource<GdtBalanceResult>
 
   constructor() {
@@ -47,7 +49,7 @@ export class AboveContentRow implements m.ClassComponent<{ section: string }> {
     )
   }
 
-  view({ attrs: { section } }: m.Vnode<{ section: string }>) {
+  view({ attrs: { section } }: m.Vnode<AboveContentRowAttrs>) {
     if (section === 'overview') {
       return m('.row', [
         this.#viewGdd(true, false, '/transactions', '.col-lg-5.col-12'),

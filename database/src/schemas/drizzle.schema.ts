@@ -183,6 +183,7 @@ export const contributionsTable = mysqlTable(
   },
   (table) => [
     index('idx_contributions_user_created').on(table.userId, table.createdAt),
+    index('idx_contributions_user_contribution_date').on(table.userId, table.contributionDate),
     index('idx_contributions_transaction_id').on(table.transactionId),
     index('idx_contributions_feed').on(
       table.status,
@@ -365,6 +366,8 @@ export const creationGroupsTable = mysqlTable(
   {
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
     tag: varchar({ length: 64 }).notNull(),
+    // creationGroupTagKey(tag): what decides which tags are the same group
+    tagKey: varchar('tag_key', { length: 128 }).collate('utf8mb4_bin').notNull(),
     name: varchar({ length: 255 }).default(sql`NULL`),
     createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)
@@ -373,10 +376,8 @@ export const creationGroupsTable = mysqlTable(
       .default(sql`current_timestamp(3)`)
       .onUpdateNow({ fsp: 3 })
       .notNull(),
-    hashtagsAdoptedAt: datetime('hashtags_adopted_at', { mode: 'date', fsp: 3 }).default(sql`NULL`),
-    hashtagsAdoptedCount: int('hashtags_adopted_count', { unsigned: true }).default(sql`NULL`),
   },
-  (table) => [unique('uniq_creation_groups_tag').on(table.tag)],
+  (table) => [unique('uniq_creation_groups_tag_key').on(table.tagKey)],
 )
 
 export type CreationGroupSelect = typeof creationGroupsTable.$inferSelect
@@ -576,25 +577,25 @@ export const pendingTransactionsTable = mysqlTable('pending_transactions', {
   id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
   state: int({ unsigned: true }).notNull(),
   previous: int({ unsigned: true }).default(sql`NULL`),
-  typeId: int('type_id', { unsigned: true }).default(sql`NULL`),
+  typeId: int('type_id', { unsigned: true }).notNull(),
   transactionLinkId: int('transaction_link_id', { unsigned: true }).default(sql`NULL`),
   amountLegacy: decimal('amount_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
     sql`NULL`,
   ),
-  amount: customGradidoUnit('amount_gdd4').default(sql`NULL`),
+  amount: customGradidoUnit('amount_gdd4').notNull(),
   balanceLegacy: decimal('balance_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
     sql`NULL`,
   ),
-  balance: customGradidoUnit('balance_gdd4').default(sql`NULL`),
+  balance: customGradidoUnit('balance_gdd4').notNull(),
   balanceDate: datetime('balance_date', { mode: 'date', fsp: 3 })
     .default(sql`current_timestamp(3)`)
     .notNull(),
   decayLegacy: decimal('decay_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
     sql`NULL`,
   ),
-  decay: customGradidoUnit('decay_gdd4').default(sql`NULL`),
+  decay: customGradidoUnit('decay_gdd4').notNull(),
   decayStart: datetime('decay_start', { mode: 'date', fsp: 3 }).default(sql`NULL`),
-  decayCalculationType: int('decay_calculation_type', { unsigned: true }).default(0),
+  decayCalculationType: int('decay_calculation_type', { unsigned: true }).default(0).notNull(),
   memo: varchar({ length: 512 }).notNull(),
   creationDate: datetime('creation_date', { mode: 'date', fsp: 3 }).default(sql`NULL`),
   userId: int('user_id', { unsigned: true }).notNull(),
@@ -637,7 +638,7 @@ export const transactionsTable = mysqlTable(
   {
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
     previous: int({ unsigned: true }).default(sql`NULL`),
-    typeId: int('type_id', { unsigned: true }).default(sql`NULL`),
+    typeId: int('type_id', { unsigned: true }).notNull(),
     transactionLinkId: int('transaction_link_id', { unsigned: true }).default(sql`NULL`),
     thankYouCardId: int('thank_you_card_id', { unsigned: true }).default(sql`NULL`),
     // The picture sent with a transfer (`transaction_pictures`, migration 0154), on both rows.
@@ -645,20 +646,20 @@ export const transactionsTable = mysqlTable(
     amountLegacy: decimal('amount_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
       sql`NULL`,
     ),
-    amount: customGradidoUnit('amount_gdd4').default(sql`NULL`),
+    amount: customGradidoUnit('amount_gdd4').notNull(),
     balanceLegacy: decimal('balance_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
       sql`NULL`,
     ),
-    balance: customGradidoUnit('balance_gdd4').default(sql`NULL`),
+    balance: customGradidoUnit('balance_gdd4').notNull(),
     balanceDate: datetime('balance_date', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)
       .notNull(),
     decayLegacy: decimal('decay_legacy', { precision: 40, scale: 20, mode: 'string' }).default(
       sql`NULL`,
     ),
-    decay: customGradidoUnit('decay_gdd4').default(sql`NULL`),
+    decay: customGradidoUnit('decay_gdd4').notNull(),
     decayStart: datetime('decay_start', { mode: 'date', fsp: 3 }).default(sql`NULL`),
-    decayCalculationType: int('decay_calculation_type', { unsigned: true }).default(0),
+    decayCalculationType: int('decay_calculation_type', { unsigned: true }).default(0).notNull(),
     memo: varchar({ length: 512 }).notNull(),
     creationDate: datetime('creation_date', { mode: 'date', fsp: 3 }).default(sql`NULL`),
     userId: int('user_id', { unsigned: true }).notNull(),
@@ -1164,7 +1165,6 @@ export const foreignMemberAvatarDatesTable = mysqlTable(
 
 export type ForeignMemberAvatarDateSelect = typeof foreignMemberAvatarDatesTable.$inferSelect
 export type ForeignMemberAvatarDateInsert = typeof foreignMemberAvatarDatesTable.$inferInsert
-export const foreignMemberAvatarDateSelectSchema = createSelectSchema(foreignMemberAvatarDatesTable)
 
 // Paying with a printed card. Three tables, split along who owns what: the PIN and the
 // limits belong to the person, the code and the failure counter belong to the card, and
@@ -1350,6 +1350,8 @@ export const chatConversationMembersTable = mysqlTable(
     // Unread: the messages of this conversation with a higher id, written by somebody else.
     lastReadMessageId: int('last_read_message_id', { unsigned: true }).default(sql`NULL`),
     mutedAt: datetime('muted_at', { mode: 'date', fsp: 3 }).default(sql`NULL`),
+    // Whether what waits unread here counts in the member's number at "Chat".
+    countsInMenu: boolean('counts_in_menu').default(true).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.conversationId, table.communityUuid, table.gradidoId] }),
@@ -1674,6 +1676,8 @@ export const supportTicketsTable = mysqlTable(
     creationGroupId: int('creation_group_id', { unsigned: true }).default(sql`NULL`),
     text: text().notNull(),
     status: varchar({ length: 12 }).$type<SupportTicketStatus>().default('OPEN').notNull(),
+    // the member lets the support look at their matching; no longer once the request is closed
+    matchingVisible: boolean('matching_visible').default(false).notNull(),
     resubmissionAt: datetime('resubmission_at', { mode: 'date', fsp: 3 }).default(sql`NULL`),
     createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)

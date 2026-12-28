@@ -1,6 +1,6 @@
 {
   "name": "core",
-  "version": "3.2.4",
+  "version": "3.2.6",
   "description": "Gradido Core Code, High-Level Shared Code, with dependencies on other modules",
   "main": "./build/index.js",
   "types": "./src/index.ts",
@@ -11,7 +11,8 @@
       "import": "./build/index.js",
       "require": "./build/index.js"
     },
-    "./apiClient": "./src/crossCommunity/ApiClientCache.ts"
+    "./apiClient": "./src/crossCommunity/ApiClientCache.ts",
+    "./test/*": "./test/*.ts"
   },
   "repository": "https://github.com/gradido/gradido/core",
   "author": "Gradido Academy - https://www.gradido.net",

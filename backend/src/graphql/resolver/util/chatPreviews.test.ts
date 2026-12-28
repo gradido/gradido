@@ -177,11 +177,6 @@ describe('bookingPreviews', () => {
     expect(preview?.senderUser).toBeNull()
     expect(preview?.at).toBe(line.balanceDate)
   })
-
-  it('makes no line of a row without an amount: it would name a wrong one', async () => {
-    mockDatabase.dbSelectBookingLinesOfUser.mockResolvedValue([bookingLine(4, { amount: null })])
-    expect((await bookingPreviews(42, [4])).size).toBe(0)
-  })
 })
 
 describe('contactChatPreviews', () => {

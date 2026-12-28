@@ -19,7 +19,7 @@ The codebase is mid-transition from an old to a new architecture. Both coexist. 
 | Concern | Old | New |
 | --- | --- | --- |
 | ORM | TypeORM (`database/src/entity`, active record) | Drizzle ORM (`database/src/schemas/drizzle.schema.ts`) |
-| Queries | scattered across resolvers/services | centralized in `database/src/queries/[tableName].ts` |
+| Queries | scattered across resolvers/services | centralized in `database/src/queries/[tableName].ts`; a query with a native path in its repository (`database/src/repositories/`) |
 | API | type-graphql + Apollo (GraphQL) | ElysiaJS where it fits better; GraphQL stays where it earns its place |
 | Validation | single-purpose validation functions | valibot schemas in `*.schema.ts` |
 | Logic placement | inline in TypeScript resolvers | `interactions/` for complex use cases, `data/*.logic.ts` for simple logic (see below) |
@@ -108,6 +108,7 @@ Turbo and `bun run` automatically invoke the correct test runner defined in the 
 - Moving code means moving it: every importer is changed in the same step and the old file is deleted. No re-exporting stub "for the existing callers" -- it is a dead file the next reader has to follow. Backend's Jest resolves `core` through its build, so after moving something into `core`, `bunx turbo build --filter=core` before running backend tests.
 - Naming: DB tables and columns are `snake_case`; the TypeScript representation is `camelCase`. A table `user_contacts` maps to the schema export `userContactsTable` and the query file `database/src/queries/userContacts.ts`. Existing singular file names (e.g. `queries/user.ts` for `users`) are legacy — new files follow the table name.
 - Queries: every DB access lives in `database/src/queries/[tableName].ts` — never inline in a resolver, service, or interaction. Co-located tests are `[tableName].test.ts`.
+- A query with a native path (C++ in `shared-native`, used with `EXPERIMENTAL_NATIVE_DB`) lives in its repository instead (`database/src/repositories/[Name]Repository.ts`): the Drizzle version as the method of the repository class, the native one as its override in `Native[Name]Repository`. Callers reach it through the repository (`usersRepro()`), and its test runs both versions in `[Name]Repository.test.ts`.
 - **A query belongs to the table it selects `from`**, regardless of what it joins or returns. `from users join transactions` is a user query. Specialized projections have no table of their own, so the return type cannot decide this — `from` can, and it is mechanically checkable.
 - Naming inside query files: `db…` for functions that execute (`dbInsertDltTransaction`, `dbSelect…`), `…Query` for builders that are returned for a caller to run (`dltTransactionContributionJoinsQuery`).
 - Return types, no hard rule — readability decides. Where a type already exists that describes the shape (an object, or later a valibot schema) and is used in more than one place, name it explicitly so the return type is visible at the call site. Infer it (`typeof someTable.$inferSelect`, `Awaited<ReturnType<typeof someJoinsQuery>>[number]`) where spelling it out would mean inventing a type that exists for no other reason — as with the join projections in `queries/dltTransactions.ts`, which are one-off shapes complex enough that a hand-written copy would only drift from the query.
@@ -160,7 +161,7 @@ A real database belongs in two places only: the query tests in `database`, and t
 - **What the database decides:** locks and transactions — a request that has to wait for a lock and see what was written meanwhile, a refusal that must not roll back what it released —, columns the database fills itself (`ON UPDATE`), constraints.
 - **Drift:** a mock that no longer matches the real signature, a URL built differently than the server routes it, a cache returning a stale object.
 
-Reference: `backend/src/graphql/resolver/EmailChangeResolver.database.test.ts`. A lock is tested by holding it, not by firing two requests at once and hoping they overlap: the test takes the lock in its own transaction, starts the request, waits with a bound until the process list shows the request's locking statement waiting (not a fixed delay: that proves nothing and slides on a slow machine; MariaDB does not show such a wait as `LOCK WAIT` in `INNODB_TRX`), writes what the request must see, commits, and only then awaits the request — awaiting it inside the transaction deadlocks until the lock wait timeout.
+Reference: `backend/src/graphql/resolver/EmailChangeResolver.database.test.ts`. A lock is tested by holding it, not by firing two requests at once and hoping they overlap: the test takes the lock in its own transaction, starts the request, waits with `dbWaitUntilRowLockAwaited` until InnoDB shows the request waiting for the lock (not a fixed delay: that proves nothing and slides on a slow machine; not a poll of one's own either: InnoDB's lock views are cached, and stay as they are while they are read more often than every 100 ms), writes what the request must see, commits, and only then awaits the request — awaiting it inside the transaction deadlocks until the lock wait timeout.
 
 Existing resolver tests that run every branch through Apollo against the database are the old style. When one is touched, its branches move into unit tests and a few runs stay behind as the integration test.
 
@@ -176,6 +177,19 @@ Existing resolver tests that run every branch through Apollo against the databas
 - Bun keeps a module mock for the rest of the process. A workspace whose Bun tests mock modules runs `bun test --isolate` so each file gets a fresh module registry. Without it, a mock leaks into every later file.
 - No `testEnvironment()`/`cleanDB()`: a unit test in `backend` runs in the parallel run, where the database is unreachable — which proves it does not need one.
 - Fake timers: plain `jest.useFakeTimers()`. No query runs, so the mysql2 problem above does not arise. Do not import `test/helpers.ts` into a unit test: it pulls in `database`, the server and Apollo.
+
+## Tests do not know how fast the machine is
+
+A test waits for an event, never for an assumed duration, and never assumes an order of requests the app does not guarantee. A CI runner is many times slower than a developer's machine, and a race that never shows there fails here.
+
+- **No `waitForTimeout`, `sleep` or `networkidle` to wait for something.** Wait for what the test is about: a visible effect, the request, a promise the mock resolves when it is called. A loop that polls has no count of attempts sized for a fast machine; the test's own timeout is its bound.
+- **What must not happen needs a point in time after which it would have happened.** `toHaveCount(0)` or `toEqual([])` right after a click passes before anything could show. In the Playwright specs `settled(page)` (`admin/tests/fixtures/graphql.ts`) is that point for what follows from an answer or directly from the click: every request sent is answered, and the app has drawn. It knows nothing of timers: what comes after a pause needs the clock moved past that pause first (`page.clock.runFor`, as for the signer search in `admin/tests/creaSettings.spec.ts`), or an event that comes later still. Nor does it see other work that is no request of the app, such as the import of a language's texts, which `authenticate` in the admin awaits after the answer to `verifyLogin`: what depends on such work is checked after an event that shows it is done (the page it leads to, a text in that language). Elsewhere send something after it that is sure to arrive later, and wait for that (`database/src/AppDatabase.test.ts`). The test has to fail without the code it guards.
+- **A mocked answer changes in reaction to the request that changes it**, inside the answer function of the mutation, not at a moment the test believes the app has already asked.
+- **Where seconds decide, the clock is the test's:** fake timers, or `page.clock` with `runFor`. `page.clock.install()` alone lets the time run on; where a few seconds more would change the outcome, stop it with `holdClock(page)`.
+- **A lock is waited for at the database** (`dbWaitUntilRowLockAwaited`), see above.
+- **A fixed time is right only as the bound of a failure**, generous, or where more time cannot change the result (two rows that need different timestamps).
+
+To try it: `taskset -c 0,1 bunx playwright test --workers=6` runs a Playwright suite on two cores with too many browsers.
 
 ## Mocking calls inside the same module
 
@@ -205,7 +219,7 @@ Always weigh performance and readability together — neither is traded away sil
 
 ## Migrations
 
-- Data migrations write in batches of 500 rows wherever possible.
+- A data migration that loads rows into JS, changes them there and writes them back does so in batches of 500 rows. A table that stays small by its nature (`creation_groups`, rows an admin creates by hand) may be written in one statement.
 - Import as little as possible. A migration must keep doing exactly what it did when it was written, so it carries a frozen copy of the rules it applies instead of importing helpers that keep evolving (see `0116`). Import only what cannot reasonably be rebuilt in plain TypeScript or SQL — `0102` needs the decay calculation from `shared-native`, `0116` the transliteration tables.
 
 # Error handling
@@ -292,12 +306,10 @@ Compact and readable beats visibly thorough. Volume is expensive three times ove
 
   ```ts
   // not this
-  const { alias, gradidoId, communityUuid, avatarUpdatedAt } = foreignUser
-  await dbUpsertForeignMemberAvatarDates([{ communityUuid, gradidoId, avatarUpdatedAt, checkedAt: new Date() }])
+  const { alias, gradidoId, communityUuid } = recipientUser
+  return { alias, gradidoId, communityUuid, avatarUpdatedAt }
   // this
-  await dbUpsertForeignMemberAvatarDates([
-    v.parse(foreignMemberAvatarDateSelectSchema, { ...foreignUser, checkedAt: new Date() }),
-  ])
+  return v.parse(userPublicInfoWireSchema, { ...recipientUser, avatarUpdatedAt })
   ```
 
 - **One decision per branch.** A `Result` is `success` or not: check it once, return early, go on with `value`. Do not add a branch for an error class only because the union names it; if the code cannot reach it, the branch is noise. Where the kind of failure does not change what happens next, do not branch on it to word a log -- log `error.message`.
@@ -312,6 +324,7 @@ Compact and readable beats visibly thorough. Volume is expensive three times ove
 
   Where none of the three fits, or it is not clear which does, inline.
 - **A comment describes the code as it is, not how it came to be.** It says what the code does and why it does it this way now. What it used to do, what was removed, which bug led to a line, who changed it -- that is history, and history is in git (`git log`, `git blame`). Not `// not m.Attributes any more: its index signature hid that busy was gone`. Where a comparison with an alternative explains the decision, name the alternative as it stands today, not as a former state. And no comment for what a TypeScript or Mithril developer knows anyway (that a type without an index signature rejects an unknown attribute): such a comment explains the language, not this code.
+- **A top-level function is declared with `function`**, not as `const name = () =>` or `const name = async () =>`: the keyword tells at a glance that a function is defined here. Callbacks written inline stay arrow functions.
 - **Read it back as the other person.** The question is not whether the code is thorough but whether a TypeScript developer sees in one pass what it does. Three dense lines that carry the whole decision beat ten that carry it in pieces.
 
 # Judgement calls

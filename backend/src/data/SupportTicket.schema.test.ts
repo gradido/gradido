@@ -5,7 +5,6 @@ import {
   adminSupportTicketsPageSchema,
   supportTicketMessageSchema,
   supportTicketResubmissionSchema,
-  supportTicketsPageSchema,
   supportTicketTextSchema,
 } from './SupportTicket.schema'
 
@@ -57,23 +56,6 @@ describe('supportTicketMessageSchema', () => {
   })
 })
 
-describe('supportTicketsPageSchema', () => {
-  it('takes a page from the first on, of at most 25 requests', () => {
-    expect(v.safeParse(supportTicketsPageSchema, { currentPage: 1, pageSize: 25 }).success).toBe(
-      true,
-    )
-    expect(v.safeParse(supportTicketsPageSchema, { currentPage: 0, pageSize: 25 }).success).toBe(
-      false,
-    )
-    expect(v.safeParse(supportTicketsPageSchema, { currentPage: 1, pageSize: 26 }).success).toBe(
-      false,
-    )
-    expect(v.safeParse(supportTicketsPageSchema, { currentPage: 1, pageSize: 0 }).success).toBe(
-      false,
-    )
-  })
-})
-
 describe('adminSupportTicketsPageSchema', () => {
   const page = (input: object) =>
     v.safeParse(adminSupportTicketsPageSchema, {
@@ -81,6 +63,7 @@ describe('adminSupportTicketsPageSchema', () => {
       pageSize: 25,
       query: '',
       creationGroup: '',
+      creationGroupId: null,
       hideResubmission: false,
       onlyResubmission: false,
       ...input,
@@ -105,6 +88,12 @@ describe('adminSupportTicketsPageSchema', () => {
     expect(page({ statuses: ['OPEN'], query: 'bibi garten', creationGroup: '*grouped' })).toBe(true)
     expect(page({ statuses: ['OPEN'], query: 5 })).toBe(false)
     expect(page({ statuses: ['OPEN'], creationGroup: null })).toBe(false)
+  })
+
+  it('takes one group by its positive id, and no token the filter does not know', async () => {
+    expect(page({ statuses: ['OPEN'], creationGroupId: 7 })).toBe(true)
+    expect(page({ statuses: ['OPEN'], creationGroupId: 0 })).toBe(false)
+    expect(page({ statuses: ['OPEN'], creationGroup: 'garden' })).toBe(false)
   })
 })
 

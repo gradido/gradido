@@ -185,6 +185,15 @@
   word-break: break-word;
 }
 
+/* The words two entries share (lookOnly): quieter than the sentences around them. */
+.shared-words {
+  margin-top: 2px;
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
 .mine-sentence {
   font-weight: 400;
 }

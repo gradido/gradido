@@ -1,11 +1,14 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import { Legend } from '@/components/ui/Legend'
+import { SUPPORT_TICKET_SIGNS } from '@/data/Contribution.logic'
 import { t } from '@/i18n'
 
+export type SupportInfoAttrs = { tab: string }
+
 /** Beside the support: what to write, and what the signs of the own requests say. */
-export class SupportInfo implements m.ClassComponent<{ tab: string }> {
-  view({ attrs: { tab } }: m.Vnode<{ tab: string }>) {
+export class SupportInfo implements m.ClassComponent<SupportInfoAttrs> {
+  view({ attrs: { tab } }: m.Vnode<SupportInfoAttrs>) {
     if (tab === 'write') {
       return m(
         '.text-dark',
@@ -21,10 +24,10 @@ export class SupportInfo implements m.ClassComponent<{ tab: string }> {
         m('p', t('support.info.myRequests')),
         m(Legend, {
           rows: [
-            [{ icon: 'bell-fill', variant: 'primary' }, t('support.legend.open')],
-            [{ icon: 'question', variant: 'primary' }, t('support.legend.inProgress')],
-            [{ icon: 'check', variant: 'success' }, t('support.legend.closed')],
-            [{ icon: 'trash', variant: 'danger' }, t('support.legend.deleted')],
+            [SUPPORT_TICKET_SIGNS.OPEN, t('support.legend.open')],
+            [SUPPORT_TICKET_SIGNS.IN_PROGRESS, t('support.legend.inProgress')],
+            [SUPPORT_TICKET_SIGNS.CLOSED, t('support.legend.closed')],
+            [SUPPORT_TICKET_SIGNS.DELETED, t('support.legend.deleted')],
           ],
         }),
       )

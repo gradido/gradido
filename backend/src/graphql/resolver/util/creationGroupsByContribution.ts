@@ -5,17 +5,11 @@
 // be tested without a database -- the two queries around it are plumbing, this is the part
 // that can be wrong.
 //
-// ⚠️ The sorting lives HERE, per contribution, and used to live on the query instead
-// (`order: { tag: 'ASC' }` when loading the canonical rows). There it did nothing: those
-// rows go into a Map keyed by id, and the per-contribution list is assembled by walking the
-// LINKS, whose query carries no ORDER BY. So the database paid for a sort nobody read, and a
-// contribution in several groups was displayed in link-insertion order -- which reaches the
-// screen, since neither the wallet nor the admin re-sorts before rendering.
+// In the order of the links: the clients sort by what they show.
 
 // The least this needs to know about a group row.
-interface Taggable {
+interface GroupRow {
   id: number
-  tag: string
 }
 
 interface Link {
@@ -23,10 +17,10 @@ interface Link {
   creationGroupId: number
 }
 
-export const creationGroupsByContribution = <T extends Taggable>(
+export function creationGroupsByContribution<T extends GroupRow>(
   links: Link[],
   canonical: T[],
-): Map<number, T[]> => {
+): Map<number, T[]> {
   const byId = new Map(canonical.map((tag) => [tag.id, tag]))
   const structured = new Map<number, T[]>()
 
@@ -41,10 +35,6 @@ export const creationGroupsByContribution = <T extends Taggable>(
     const list = structured.get(link.contributionId) ?? []
     list.push(tag)
     structured.set(link.contributionId, list)
-  }
-
-  for (const list of structured.values()) {
-    list.sort((a, b) => a.tag.localeCompare(b.tag))
   }
   return structured
 }

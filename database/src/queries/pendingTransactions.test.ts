@@ -1,5 +1,5 @@
-import { GradidoUnit, PendingTransactionState, Uuid } from 'shared'
-import { User as DbUser, TransactionTypeId } from '..'
+import { GradidoUnit, PendingTransactionState, TransactionTypeId, Uuid } from 'shared'
+import { User as DbUser } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { pendingTransactionsTable } from '../schemas'
 import { createCommunity } from '../seeds/community'
@@ -129,8 +129,11 @@ describe('dbInsertPendingTransaction', () => {
     await drizzleDb().delete(pendingTransactionsTable)
     const row = {
       state: PendingTransactionState.NEW,
+      typeId: TransactionTypeId.RECEIVE,
       memo: 'a memo',
       amount: GradidoUnit.fromNumber(12.5),
+      balance: GradidoUnit.fromNumber(20),
+      decay: GradidoUnit.fromNumber(-0.5),
       userId: 1,
       userGradidoId: Uuid.v4(),
       userCommunityUuid: Uuid.v4(),
@@ -157,6 +160,8 @@ describe('dbFindPendingTransaction', () => {
     typeId: TransactionTypeId.SEND,
     memo,
     amount: GradidoUnit.fromNumber(-12.5),
+    balance: new GradidoUnit(0n),
+    decay: new GradidoUnit(0n),
     balanceDate,
     userId: 1,
     userGradidoId: bibi.gradidoId,

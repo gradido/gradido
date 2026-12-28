@@ -1,8 +1,8 @@
 // AI-GENERATED — not an architecture reference
 
 export const creationGroups = [
-  { id: 1, tag: 'garden', name: 'Garten', hashtagsAdoptedAt: null, hashtagsAdoptedCount: 0 },
-  { id: 2, tag: 'bakery', name: null, hashtagsAdoptedAt: null, hashtagsAdoptedCount: 0 },
+  { id: 1, tag: 'garden', name: 'Garten' },
+  { id: 2, tag: 'bakery', name: null },
 ]
 
 /**

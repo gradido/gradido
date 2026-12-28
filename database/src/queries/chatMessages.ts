@@ -532,3 +532,11 @@ export async function dbSelectChatMessagesByConversationId(
     .where(eq(chatMessagesTable.conversationId, conversationId))
     .orderBy(asc(chatMessagesTable.id))
 }
+
+/** Many messages in one statement, with their ids given: for the seed. */
+export async function dbInsertChatMessages(rows: ChatMessageInsert[]): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(chatMessagesTable).values(rows)
+}

@@ -1,4 +1,3 @@
-// AI-GENERATED — not an architecture reference
 #pragma once
 
 #ifdef HAVE_TRILOGY

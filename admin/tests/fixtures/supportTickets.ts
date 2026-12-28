@@ -25,6 +25,7 @@ export const listedTicket = (id: number, userId = id, more: Record<string, unkno
   resubmissionAt: null,
   lastMessageType: null,
   lastMessageByModerator: null,
+  matchingVisible: false,
   ...more,
 })
 

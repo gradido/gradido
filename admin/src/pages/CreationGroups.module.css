@@ -19,8 +19,26 @@
   border-bottom-color: var(--bs-border-color-translucent);
 }
 
+/* The words of a row: they take what the button leaves, so the button keeps its width and its one
+   line. The tag goes below the name as a whole where both do not fit beside each other, and breaks
+   only where it alone is longer than the line. */
+.creationGroupWords {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 0.5rem;
+  min-width: 0;
+}
+
 .creationGroupName {
   font-weight: 400;
+}
+
+.creationGroupName,
+.creationGroup {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .creationGroup {
@@ -31,23 +49,8 @@
   max-width: 220px;
 }
 
-/* Discreet but present: adopting the old hashtags is a one-off tidy-up, not a state the
-   moderator has to live with. */
-.adoptionState {
-  font-size: 0.85em;
-}
-
-/* The end of the words of a row: at the desk nothing, on a phone the line its buttons start
-   below. */
-.creationGroupBreak {
-  display: none;
-}
-
-/* A phone: a row wraps, its buttons on a line of their own, an edited row's two fields each in
-   the whole width. The row did not wrap: at 320px the page was 601px wide, and the fields of an
-   edited row 44px (measured 23.10.2026). The name and the state wrap between their words; the
-   tag is one word and may break anywhere. At the desk the row stays as it was, on one line (a long
-   name squeezes its buttons there, measured 23.10.2026). */
+/* A phone: an edited row's two fields each in the whole width, its buttons on a line below. The
+   row did not wrap: at 320px the page was 601px wide, and the fields 44px (measured 23.10.2026). */
 @media (width < 992px) {
   .creationGroupRow {
     flex-wrap: wrap;
@@ -56,15 +59,5 @@
   .creationGroupInput {
     flex: 1 1 100%;
     max-width: none;
-  }
-
-  .creationGroupBreak {
-    display: block;
-    flex-basis: 100%;
-    height: 0;
-  }
-
-  .creationGroup {
-    overflow-wrap: anywhere;
   }
 }

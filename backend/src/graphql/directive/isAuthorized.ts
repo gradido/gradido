@@ -1,10 +1,4 @@
-import {
-  dbFindLiteSession,
-  dbTouchLiteSession,
-  fullUserToTypeOrmUser,
-  LiteSession,
-  usersRepro,
-} from 'database'
+import { dbFindLiteSession, dbTouchLiteSession, LiteSession, usersRepro } from 'database'
 import { AuthErrorType, isLiteToken, JwtPayloadSubject } from 'shared'
 import { AuthChecker } from 'type-graphql'
 import { verifyOrRenew } from '@/auth/JWT'
@@ -87,11 +81,9 @@ export const isAuthorized: AuthChecker<Context> = async ({ context }, rights) =>
     if (!fullUser) {
       throw new Error('401 Unauthorized')
     }
-    // the entity as long as the resolvers read context.user as one
-    const user = fullUserToTypeOrmUser(fullUser)
-    context.user = user
+    context.user = fullUser
     // the role row loaded above: its name, and for a moderator their tick (K6)
-    holderRole = roleOfHolder(user.userRole)
+    holderRole = roleOfHolder(fullUser.role)
   }
   context.role = lite ? liteRole(holderRole) : holderRole
 

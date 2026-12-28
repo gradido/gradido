@@ -1,5 +1,6 @@
 export * from './ChatMessage.logic'
 export * from './ChatMessageImage.logic'
+export * from './creationGroup.logic'
 export * from './JpegImage.logic'
 export * from './SenderAvatar.logic'
 export * from './ThankYouGreetingPicture.logic'

@@ -9,10 +9,9 @@ import {
   DbUser,
   dbInsertTransactionPassOn,
   dbSelectReceivedTransferOfUser,
-  TransactionTypeId,
   transactionPassOnsTable,
 } from 'database'
-import { Uuid } from 'shared'
+import { TransactionTypeId, Uuid } from 'shared'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { creations } from '@/seeds/creation/index'

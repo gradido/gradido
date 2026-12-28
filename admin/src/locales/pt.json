@@ -224,9 +224,8 @@
     "settings": {
       "adminOnly": "Estas definições só são visíveis para os administradores.",
       "effort": "Nível de esforço",
-      "effortDisabled": "Desligado (rápido)",
       "effortHigh": "Alto",
-      "effortHint": "Mais alto = mais minucioso e mais lento. «Desligado» é a definição rápida por omissão.",
+      "effortHint": "Mais alto = mais minucioso e mais lento. «Baixo» é a definição rápida por omissão.",
       "effortLow": "Baixo",
       "effortMax": "Máximo",
       "effortMedium": "Médio",
@@ -241,10 +240,10 @@
       "matchingKeyingHint": "A Crea procura, para cada entrada de matching, as palavras com que os outros a encontram. Cada entrada tem um custo: depois de ligares, a Crea trata das entradas sem palavras, até cem por passagem e cerca de uma passagem por minuto, até deixarem de existir entradas pendentes. Desligar tem efeito depois do lote que está a decorrer — no máximo mais dez entradas.",
       "matchingKeyingOff": "Desativado: as entradas de matching não recebem palavras-chave. Se o matching estiver ligado, os membros veem as suas entradas, mas nada corresponde.",
       "model": "Modelo de IA",
-      "modelHint": "Deixar vazio = modelo por omissão ({model}). Podes escrever um modelo novo diretamente.",
-      "modelPlaceholder": "Por omissão: {model}",
+      "modelDefault": "Por omissão: {model}",
+      "modelVersion": "Versão",
+      "modelVersionHint": "Escreve a versão, por exemplo 5.6.",
       "noSigner": "Nenhum signatário definido – a janela da primeira criação está desativada.",
-      "presetPlaceholder": "— escolhe uma predefinição —",
       "removedSigner": "Signatário removido – a janela da primeira criação está desativada.",
       "savedMatching": "Definição de matching guardada",
       "savedModeration": "Definições para a moderação guardadas",
@@ -317,22 +316,6 @@
     "add": "Criar",
     "addTitle": "Criar um novo grupo",
     "adminOnly": "Apenas para administradores.",
-    "adoption": {
-      "adopt": "Adotar {count}",
-      "check": "Hashtags antigas",
-      "done": "Hashtags antigas adotadas.",
-      "foundExact": "{count} contribuições mais antigas escrevem #{tag} no seu texto.",
-      "foundLoose": "Adotar também {count} contribuições escritas como «# {tag}» (com espaço).",
-      "foundNothing": "Nenhuma contribuição mais antiga nomeia este grupo no seu texto.",
-      "hint": "Só são adotadas contribuições que ainda não têm grupo nenhum. Uma palavra que não nomeia um grupo existente continua a ser texto comum.",
-      "markChecked": "Marcar como verificado",
-      "searchFailed": "A pesquisa falhou. Tenta novamente.",
-      "searching": "A procurar nas contribuições …",
-      "stateAdopted": "verificado em {date} — {count} adotadas",
-      "stateNothing": "verificado em {date} — nada encontrado",
-      "stateUnchecked": "hashtags antigas ainda não verificadas",
-      "title": "Adotar hashtags antigas em {group}"
-    },
     "cancel": "Cancelar",
     "created": "Grupo criado.",
     "edit": "Editar",
@@ -507,6 +490,7 @@
     "memberChat": "Ir para a conversa com {name}",
     "memberMap": "Mostrar {name} no mapa",
     "memberMapBlocked": "O navegador bloqueou a janela. Permite os pop-ups para esta página.",
+    "memberMatching": "Ver o matching de {name}",
     "memberSend": "Enviar um e-mail para {name}",
     "userSearch": "Ir para a pesquisa de utilizadores"
   },
@@ -692,6 +676,12 @@
     "failed": "Não resultou. Tenta de novo, por favor.",
     "hideResubmissionTooltip": "Oculta todos os pedidos para os quais um moderador definiu uma data de lembrete.",
     "loadFailed": "Não foi possível carregar os pedidos. Tenta de novo, por favor.",
+    "matching": {
+      "allowed": "{name} partilhou o seu matching até o pedido ser fechado.",
+      "notAllowed": "{name} não partilhou o seu matching. Podes pedi-lo na tua resposta.",
+      "notAllowedAdmin": "{name} não partilhou o seu matching. Como administrador podes vê-lo na mesma; cada consulta fica registada.",
+      "view": "Ver o matching"
+    },
     "messagesReached": "Este pedido já tem {max} mensagens.",
     "notFound": "Este pedido não existe ou não pertence aos teus grupos.",
     "notesReached": "Este pedido já tem {max} notas.",
@@ -812,11 +802,14 @@
     "tabTitle": "Função do utilizador"
   },
   "userSearch": {
+    "community": "Comunidade",
     "hits": "{count} resultado | {count} resultados",
+    "knownSince": "Conhecido desde",
     "tabs": {
       "all": "Todos",
       "deleted": "Eliminados",
       "enabled": "Ativados",
+      "foreign": "Externos",
       "unconfirmed": "Não confirmados"
     }
   },

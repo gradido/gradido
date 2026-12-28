@@ -5,6 +5,7 @@ import { Uuid, VoidResult } from 'shared'
 import { drizzleDb } from '../AppDatabase'
 import { DBNotFoundError } from '../errorTypes'
 import {
+  ChatConversationInsert,
   ChatConversationKind,
   ChatConversationSelect,
   chatConversationMembersTable,
@@ -94,7 +95,8 @@ export async function dbEnsureDirectChatConversation(
  *
  * `firstAt` and `lastAt` are when the first and the latest message arrived HERE (E-018).
  * `unreadChatMessages` counts the messages with an id above the member's own read pointer
- * that somebody else wrote -- the member's own messages are never unread to them.
+ * that somebody else wrote -- the member's own messages are never unread to them. `countsInMenu`
+ * is the member's own choice whether they count in the number at "Chat".
  * `lastMessageId` is the latest message itself, the one whose beginning the contact list shows
  * under the name (E-083): the highest id, as the thread orders its messages (E-018), read by
  * the same grouping at no further cost.
@@ -123,6 +125,7 @@ export async function dbSelectDirectChatContactsByMember(member: ChatMemberRef) 
       lastMessageId: sql`max(${chatMessagesTable.id})`.mapWith(Number),
       unreadChatMessages:
         sql`count(case when ${aboveMyPointer} and not (${writtenByMe}) then 1 end)`.mapWith(Number),
+      countsInMenu: me.countsInMenu,
     })
     .from(chatConversationsTable)
     .innerJoin(
@@ -148,7 +151,7 @@ export async function dbSelectDirectChatContactsByMember(member: ChatMemberRef) 
       ),
     )
     .where(eq(chatConversationsTable.kind, 'direct'))
-    .groupBy(chatConversationsTable.id, partner.communityUuid, partner.gradidoId)
+    .groupBy(chatConversationsTable.id, partner.communityUuid, partner.gradidoId, me.countsInMenu)
 
   const pairKey = (pair: ChatMemberRef) => pair.communityUuid.key + pair.gradidoId.key
   const usersByPair = new Map(
@@ -166,67 +169,8 @@ export async function dbSelectDirectChatContactsByMember(member: ChatMemberRef) 
       lastAt: conversation.lastAt,
       lastMessageId: conversation.lastMessageId,
       unreadChatMessages: conversation.unreadChatMessages,
+      countsInMenu: conversation.countsInMenu,
     }
-  })
-}
-
-/**
- * When this member last wrote to each of these partners in their direct conversation: the
- * moment the member's own newest message arrived here (E-018) -- one entry per partner the
- * member has written to, each with the partner as it was handed in. A partner without a
- * conversation, or one the member never wrote to, has none. What a booking list says a
- * thank-you was answered with (F E-046, ThanksAnswer.logic in the backend).
- *
- * The member's own messages only, and none marked deleted: what the partner wrote answers
- * nothing of the member's. Direct conversations only: a group is no conversation with one
- * person, whoever is in it.
- *
- * One statement for all partners. Each conversation is found by its pair key (a unique index,
- * built by directChatPairKey, so a pair written in capitals finds it too), and in it the
- * member's newest message is read from the end of the conversation's range in the index on
- * (conversation_id, id), backwards until a message of the member's own comes -- not max():
- * inside a correlated subquery MariaDB reads the whole range for that (dbSelectChatUnreadSummary).
- * In a conversation the member never wrote in, that is the whole range all the same.
- *
- * An empty list of partners asks nothing.
- */
-export async function dbSelectLastOwnDirectMessageAtByPartner(
-  member: ChatMemberRef,
-  partners: ChatMemberRef[],
-): Promise<Array<{ partner: ChatMemberRef; lastOwnMessageAt: Date }>> {
-  if (partners.length === 0) {
-    return []
-  }
-  const partnerByKey = new Map(
-    partners.map((partner) => [directChatPairKey(member, partner), partner] as const),
-  )
-  // Named pieces, wrapped once more where they become a field: drizzle writes a column that
-  // stands directly in a field of a one-table select without its table, and in the subquery
-  // every column should say which table it belongs to (dbSelectChatUnreadSummary).
-  const ofThisConversation = sql`${chatMessagesTable.conversationId} = ${chatConversationsTable.id}`
-  const writtenByTheMember = sql`${chatMessagesTable.senderCommunityUuid} = ${member.communityUuid} and ${chatMessagesTable.senderGradidoId} = ${member.gradidoId}`
-  const newestOwnMessageAt = sql`(select ${chatMessagesTable.createdAt} from ${chatMessagesTable} where ${ofThisConversation} and ${writtenByTheMember} and ${chatMessagesTable.deletedAt} is null order by ${chatMessagesTable.id} desc limit 1)`
-  const rows = await drizzleDb()
-    .select({
-      directPairKey: chatConversationsTable.directPairKey,
-      // Null where the member wrote nothing there: decoded the column's way where there is one.
-      lastOwnMessageAt: sql<Date | null>`${newestOwnMessageAt}`.mapWith(
-        chatMessagesTable.createdAt,
-      ),
-    })
-    .from(chatConversationsTable)
-    .where(
-      and(
-        eq(chatConversationsTable.kind, 'direct'),
-        inArray(chatConversationsTable.directPairKey, [...partnerByKey.keys()]),
-      ),
-    )
-  return rows.flatMap((row) => {
-    // The key as it is stored, matched without regard to case the way the column compares.
-    const partner = row.directPairKey ? partnerByKey.get(row.directPairKey.toLowerCase()) : null
-    return partner && row.lastOwnMessageAt
-      ? [{ partner, lastOwnMessageAt: row.lastOwnMessageAt }]
-      : []
   })
 }
 
@@ -242,8 +186,7 @@ export async function dbSelectLastOwnDirectMessageAtByPartner(
  * member's own pointer never comes back, however their pair is written. Direct conversations
  * only: the pointers of a group stay its members' own (E-008, invariant 2).
  *
- * One statement for all partners, as dbSelectLastOwnDirectMessageAtByPartner finds them: the
- * conversations by the unique pair key, their members by the primary key. An empty list of
+ * One statement for all partners: the conversations by the unique pair key, their members by the primary key. An empty list of
  * partners asks nothing.
  */
 export async function dbSelectDirectChatPartnersLastRead(
@@ -381,9 +324,10 @@ export async function dbSelectChatGroupUuids(
 
 /**
  * The groups this member is in (P5), with what the list and the group's window show of each: who
- * opened it, the member's own role and mute mark, since when they are in it, how many members it
- * has, how many messages wait unread for this member, when the latest one arrived here (E-018),
- * and which it is -- the message whose beginning the list shows under the group's name (E-083).
+ * opened it, the member's own role, mute mark and whether it counts in their menu, since when they
+ * are in it, how many members it has, how many messages wait unread for this member, when the
+ * latest one arrived here (E-018), and which it is -- the message whose beginning the list shows
+ * under the group's name (E-083).
  *
  * Unread as everywhere in the chat: above the member's own read pointer, written by somebody
  * else, not marked deleted (dbSelectChatUnreadSummary counts it per conversation, this per
@@ -410,6 +354,7 @@ export async function dbSelectChatGroupsByMember(member: ChatMemberRef) {
       role: me.role,
       joinedAt: me.joinedAt,
       mutedAt: me.mutedAt,
+      countsInMenu: me.countsInMenu,
       memberCount:
         sql`(select count(*) from ${chatConversationMembersTable} where ${chatConversationMembersTable.conversationId} = ${chatConversationsTable.id})`.mapWith(
           Number,
@@ -477,4 +422,12 @@ export async function dbCountChatConversationsOfKindByWeek(
     .where(and(eq(chatConversationsTable.kind, kind), gte(chatConversationsTable.createdAt, from)))
     .groupBy(week)
     .orderBy(week)
+}
+
+/** Many conversations in one statement, with their ids given: for the seed. */
+export async function dbInsertChatConversations(rows: ChatConversationInsert[]): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(chatConversationsTable).values(rows)
 }

@@ -1,6 +1,13 @@
 import { and, count, eq, inArray, or } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { Memo, PendingTransactionState, Result, UserPublicInfo, Uuid } from 'shared'
+import {
+  Memo,
+  PendingTransactionState,
+  Result,
+  TransactionTypeId,
+  UserPublicInfo,
+  Uuid,
+} from 'shared'
 import {
   DBInsertFailed,
   DrizzleTransaction,
@@ -8,7 +15,6 @@ import {
   PendingTransactionInsert,
   PendingTransactionSelect,
   pendingTransactionsTable,
-  TransactionTypeId,
 } from '..'
 
 const pendingTransactionInsertFailed = (row: PendingTransactionInsert) =>

@@ -12,7 +12,7 @@ import {
 } from '@/composables/useMapMemberCount'
 import { THANKS_ARRIVAL_PATIENCE_MS } from '@/composables/useThanksArrivals'
 import { listMatchingEntries, mapMemberCount } from '@/graphql/queries'
-import { transactionsQuery } from '@/graphql/transactions.graphql'
+import { thanksArrivals } from '@/graphql/transactions.graphql'
 import { createRouter, createWebHistory } from 'vue-router'
 import { createI18n } from 'vue-i18n'
 
@@ -109,7 +109,7 @@ describe('Overview', () => {
   beforeEach(() => {
     asked.clear()
     answered.clear()
-    answered.set(transactionsQuery, { data: { transactionList: { transactions: [] } } })
+    answered.set(thanksArrivals, { data: { thanksArrivals: [] } })
     window.localStorage.clear()
     device.iPhone = false
     config.HUMHUB_ACTIVE = false
@@ -410,7 +410,7 @@ describe('Overview', () => {
   })
 
   /**
-   * The thank-yous received in the last seven days that have no reaction yet (W3) stand above
+   * The thank-yous received in the last seven days that are not answered yet (W3) stand above
    * everything else, and the overview asks about them on every opening -- so on every opening it
    * holds ALL its tiles back for that one answer, and then paints them together. Which thank-yous,
    * and how long it waits, is the composable's own spec (useThanksArrivals); that the page obeys
@@ -418,13 +418,12 @@ describe('Overview', () => {
    */
   describe('the thank-yous received', () => {
     const tiles = (page) => page.find('[data-test="overview-tiles"]')
-    const question = () => asked.get(transactionsQuery)
-    const received = (id, extra = {}) => ({
+    const question = () => asked.get(thanksArrivals)
+    const received = (id) => ({
       id,
-      typeId: 'RECEIVE',
       amount: '10',
-      balanceDate: new Date(Date.now() - id * 60 * 1000).toISOString(),
       memo: '',
+      linkId: null,
       linkedUser: {
         alias: `giver${id}`,
         gradidoID: `giver-${id}`,
@@ -433,15 +432,11 @@ describe('Overview', () => {
       },
       greeting: null,
       picture: null,
-      reaction: null,
-      canReact: true,
-      ...extra,
     })
-    const answer = (transactions) =>
-      question().result({ data: { transactionList: { transactions } } })
+    const answer = (thanks) => question().result({ data: { thanksArrivals: thanks } })
 
     beforeEach(() => {
-      answered.delete(transactionsQuery)
+      answered.delete(thanksArrivals)
     })
 
     afterEach(() => {
@@ -501,7 +496,8 @@ describe('Overview', () => {
     it('hands on only what the rule chose', async () => {
       const page = mountOverview()
 
-      answer([received(1, { reaction: '❤️' }), received(2), received(3, { canReact: false })])
+      window.localStorage.setItem('thanks-nudge:member-1:arrival:1', '1')
+      answer([received(1), received(2)])
       await nextTick()
 
       expect(
@@ -515,7 +511,7 @@ describe('Overview', () => {
     it('puts nothing in their place where there is no thank-you to show', async () => {
       const page = mountOverview()
 
-      answer([received(1, { reaction: '❤️' })])
+      answer([])
       await nextTick()
 
       expect(tiles(page).exists()).toBe(true)

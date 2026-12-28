@@ -462,56 +462,63 @@
 }
 
 /* The reactions at the left end of the foot line, everything else of the line at its right end
-   as before (`margin-right: auto`). Not words of the message: marking its text takes none of
-   them along.
+   (`margin-right: auto`). Not words of the message: marking its text takes none of them along.
 
-   ⛔ They take no more of the line's height than the line has: the line is 0.7rem at the bubble's
-   line height of 1.4, and a reaction counts as 1.4em of that -- so a first reaction changes the
-   height of no bubble, and nothing below it moves. It is drawn 1.8em high: what is over hangs
-   into the room the bubble has around the line anyway, a little above (the line's own gap to the
-   words) and more below (the bubble's padding). A short message's bubble grows wider by them,
-   towards the free side. Where they are more than the widest bubble holds in a line -- four
-   different ones or more, in a group on a narrow phone -- they break into a second one, and
-   that bubble does grow. */
+   They are higher than the line's words, so a bubble with reactions is about 11 px higher than
+   one without: the emoji keeps air around it in its pill, and the pill keeps air to the bubble's
+   lower edge (Bernd, 20.12.2026). Where they are more than the widest bubble holds in a line, they
+   break into a second one. */
 .chat-bubble-reactions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5em 0.2rem;
-  margin-right: auto;
+  gap: 0.3rem;
+  margin: 0.1rem auto 0.1rem 0;
   padding-right: 0.35rem;
   user-select: none;
+}
+
+/* The hour and what stands with it at half the height of the reactions -- of their last row, where
+   they are more than one: the room below is the reactions' own 0.1rem and half of what a pill
+   (1.5rem) is higher than the line (0.98rem). */
+.chat-bubble-reactions ~ * {
+  align-self: flex-end;
+  margin-bottom: 0.36rem;
 }
 
 .chat-bubble-reaction {
   display: inline-flex;
   align-items: center;
-  gap: 0.15rem;
-  height: 1.8em;
-  margin: -0.15em 0 -0.25em;
-  padding: 0 0.35rem;
-  border-radius: 0.9em;
-  background: rgb(127 127 127 / 16%);
+  gap: 0.3rem;
+  height: 1.5rem;
+  padding: 0 0.5rem;
+  border-radius: 0.75rem;
+  background: rgb(60 70 90 / 8%);
   line-height: 1;
 }
 
-/* One's own: a rim of gold -- drawn inside, so that it adds no size. The gold of the menus' signs
-   (`--menu-icon`), which changes with the mode: the rim is all that tells the eye which
-   reaction is one's own, and the plain gold came to 2.6 : 1 on the light bubbles and to 2.2 on
-   the reaction's own grey. This one is 3.6 and 3.1 there, 6.2 and 5.2 on the dark ones
-   (measured 11.10.2026). */
-.chat-bubble-reaction.is-mine {
-  box-shadow: inset 0 0 0 1.5px var(--menu-icon, #a8732a);
+:global(.dark-mode) .chat-bubble-reaction {
+  background: rgb(255 255 255 / 9%);
 }
 
-/* The device's own coloured drawing, asked for by name (as EmojiPicker has it): 1.5em of the
-   line's 0.7rem, a little larger than an emoji among the message's words. */
+/* One's own: a fine rim in the gold of the menus' signs, which changes with the mode, drawn inside
+   so that it adds no size. On the same ground as the others: on a ground of gold the finer emoji
+   could not be made out, least of all in the light mode (Bernd, 20.12.2026). */
+.chat-bubble-reaction.is-mine {
+  box-shadow: inset 0 0 0 1px var(--menu-icon, #a8732a);
+}
+
+/* The device's own coloured drawing, asked for by name (as EmojiPicker has it), a little larger
+   than an emoji among the message's words. In a colour without transparency: an emoji is drawn as
+   faint as the colour it stands in, and the line's lets a quarter through in the light mode. */
 .chat-bubble-reaction-emoji {
+  color: var(--bs-body-color);
   font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
-  font-size: 1.5em;
+  font-size: 0.9375rem;
   line-height: 1;
 }
 
 .chat-bubble-reaction-count {
+  font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 
@@ -527,10 +534,13 @@
 
 /* The ticks as large as the envelope, in the colour of the time: no colour tells the two states
    apart, the form does (one tick, two) -- a colour would not carry for everybody's eyes. Both
-   signs are drawn in the same 24-unit box, so the box keeps its size when one becomes two. */
+   signs are drawn in the same 24-unit box, so the box keeps its size when one becomes two. As high
+   as the line of the time (0.7rem at 1.4), so that they stand level with it beside reactions. */
 .chat-bubble-mailed,
 .chat-bubble-receipt {
   display: inline-flex;
+  align-items: center;
+  height: 0.98rem;
   font-size: 0.85rem;
 }
 

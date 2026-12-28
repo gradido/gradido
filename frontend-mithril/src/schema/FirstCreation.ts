@@ -17,6 +17,10 @@ export const firstCreationSchema = v.object({
   skippedBefore: v.boolean(),
   referrerAlias: v.nullable(v.string()),
   functionTestsEnabled: v.boolean(),
+  // for an admin, where the function tests are on: what is left of the month's runs, and whether
+  // this account signs the first creations, and so cannot be the one to test them
+  testRunsLeft: v.nullable(v.number()),
+  isFirstCreationSigner: v.nullable(v.boolean()),
 })
 
 export type FirstCreation = v.InferOutput<typeof firstCreationSchema>

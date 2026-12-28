@@ -7,6 +7,7 @@ import { CONFIG } from '../config'
 import { dbDeleteAllRowsExceptMigrations } from '../queries/informationSchemaTables'
 import { dbFindLastTransactionBalance } from '../queries/transactions'
 import { dbUserUpdateField } from '../queries/user'
+import { dbUserContactUpdateField } from '../queries/userContacts'
 import { createCommunity } from '../seeds/community'
 import { creationFactory, nMonthsBefore } from '../seeds/factory/creation'
 import { transactionLinkFactory } from '../seeds/factory/transactionLink'
@@ -92,22 +93,34 @@ describe.each([
     ['with an open link', () => peter],
     ['without links', () => bob],
   ])('answers 0 for a member without bookings, %s', async (_, member) => {
-    expect(await make().balanceAt(member().id, time)).toMatchObject({ linkCount: 0 })
+    expect(await make().balanceAt(member().id, time)).toMatchObject({
+      linkCount: 0,
+      lastTransaction: false,
+    })
     expect((await make().balanceAt(member().id, time)).balance.toString()).toBe('0')
   })
 
   it('answers the last booking decayed, less the open link, to the cent', async () => {
-    const { balance, linkCount } = await make().balanceAt(bibi.id, time)
+    const { balance, linkCount, lastTransaction } = await make().balanceAt(bibi.id, time)
+    expect(lastTransaction).toBe(true)
     expect(balance.toString()).not.toBe('0')
     expect(balance.toString()).toBe((await reference.balanceAt(bibi.id, time)).balance.toString())
     expect(linkCount).toBe(1)
+  })
+
+  it('answers what the open link holds back, decayed, and its amount', async () => {
+    const { linkHold, linkAmount } = await make().balanceAt(bibi.id, time)
+    expect(linkAmount.toString()).toBe('100')
+    expect(linkHold.isPositive()).toBe(true)
+    expect(linkHold.toString()).toBe((await reference.balanceAt(bibi.id, time)).linkHold.toString())
   })
 
   it('leaves out a booking after the time asked for', async () => {
     // bibi's only booking: before it there is no balance, whatever links there are
     const booked = (await dbFindLastTransactionBalance(bibi.id))!.balanceDate
     const before = new Date(booked.getTime() - 60_000)
-    const { balance, linkCount } = await make().balanceAt(bibi.id, before)
+    const { balance, linkCount, lastTransaction } = await make().balanceAt(bibi.id, before)
+    expect(lastTransaction).toBe(false)
     expect(balance.toString()).toBe('0')
     expect(linkCount).toBe(0)
   })
@@ -137,14 +150,55 @@ describe.each([
     ['without a role row', () => bibi, null],
     ['with a role row', () => peter, 'ADMIN'],
   ])('answers the member %s with their role', async (_, member, role) => {
-    const { id, gradidoID } = member()
-    expect(await make().userRoleByGradidoId(gradidoID)).toEqual({ id, role, supportDuty: false })
+    const { id, gradidoID, createdAt } = member()
+    expect(await make().authUserByGradidoId(gradidoID)).toEqual({
+      id,
+      role,
+      supportDuty: false,
+      creationAllowed: true,
+      emailChecked: true,
+      createdAt,
+    })
+  })
+
+  it('answers whether the address is confirmed', async () => {
+    await dbUserContactUpdateField(bibi.emailId, 'emailChecked', false)
+    try {
+      expect((await make().authUserByGradidoId(bibi.gradidoID))?.emailChecked).toBe(false)
+    } finally {
+      await dbUserContactUpdateField(bibi.emailId, 'emailChecked', true)
+    }
   })
 
   it('answers null for a gradido id no member has', async () => {
     expect(
-      await make().userRoleByGradidoId(Uuid.parse('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11')),
+      await make().authUserByGradidoId(Uuid.parse('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11')),
     ).toBeNull()
+  })
+
+  it.each([
+    ['deleted', 'deletedAt', new Date(), null],
+    ['of another community', 'foreign', true, false],
+  ] as const)("counts the community's own accounts, not one %s", async (_, field, on, off) => {
+    expect(await make().countUsers()).toBe(3)
+    await dbUserUpdateField(bob.id, field, on)
+    try {
+      expect(await make().countUsers()).toBe(2)
+    } finally {
+      await dbUserUpdateField(bob.id, field, off)
+    }
+  })
+
+  it("counts the community's deleted accounts as well where asked to, not one of another community", async () => {
+    await dbUserUpdateField(bob.id, 'deletedAt', new Date())
+    await dbUserUpdateField(peter.id, 'foreign', true)
+    try {
+      expect(await make().countUsers(true)).toBe(2)
+      expect(await make().countUsers()).toBe(1)
+    } finally {
+      await dbUserUpdateField(bob.id, 'deletedAt', null)
+      await dbUserUpdateField(peter.id, 'foreign', false)
+    }
   })
 
   describe('findFullUserByGradidoId', () => {

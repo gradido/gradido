@@ -8,6 +8,7 @@ import {
   sendCustomEmail,
   storeChatMessage,
   storeChatMessageImages,
+  storeForeignUser,
 } from 'core'
 import { ChatMessageSelect, CommunitiesSelect, User as DbUser } from 'database'
 import { CHAT_IMAGE_MAX_BYTES, FEDERATION_REQUEST_MAX_BYTES, MESSAGE_MAX_CHARS, Uuid } from 'shared'
@@ -31,6 +32,7 @@ jest.mock('core', () => {
     sendCustomEmail: jest.fn(),
     storeChatMessageImages: jest.fn(),
     removeChatMessageImages: jest.fn(),
+    storeForeignUser: jest.fn(),
     ApiClientCache: { getInstance: () => ({ get: mockGetClient }) },
   }
 })
@@ -86,6 +88,7 @@ const recordMail = recordChatMessageMailState as jest.Mock
 const mail = sendCustomEmail as jest.Mock
 const storePictures = storeChatMessageImages as jest.Mock
 const removePictures = removeChatMessageImages as jest.Mock
+const fileForeignUser = storeForeignUser as jest.Mock
 
 /** What the transport reports for a mail that went out -- the mail functions pass it on. */
 const SENT = { accepted: ['ben@example.org'], response: '250 2.0.0 Ok: queued' }
@@ -97,6 +100,7 @@ beforeEach(() => {
   mail.mockResolvedValue(SENT)
   storePictures.mockResolvedValue(true)
   removePictures.mockResolvedValue(undefined)
+  fileForeignUser.mockResolvedValue({ success: true, value: 12 })
 })
 
 describe('deliverChatMessageLocally', () => {
@@ -398,6 +402,15 @@ describe('deliverChatMessageLocally with a picture', () => {
 
 describe('deliverChatMessageAcrossBorder', () => {
   const receiverCom = { communityUuid: PEER } as CommunitiesSelect
+  /** The recipient, as their server answers with them. */
+  const aboutBen = {
+    recipient: {
+      alias: 'ben',
+      gradidoId: BEN.toString(),
+      communityUuid: PEER.toString(),
+      avatarUpdatedAt: null,
+    },
+  }
   const answers = (data: unknown) => mockChatMessage.mockResolvedValue({ data, error: null })
   const refuses = (status: number, value: string) =>
     mockChatMessage.mockResolvedValue({ data: null, error: { status, value } })
@@ -431,7 +444,7 @@ describe('deliverChatMessageAcrossBorder', () => {
   it('files the own copy as pending, sends, and hands back the copy as delivered', async () => {
     const moment = new Date('2026-09-24T12:00:01.000Z')
     store.mockResolvedValue(row('pending'))
-    answers({ mailState: null })
+    answers({ ...aboutBen, mailState: null })
     record.mockResolvedValue(moment)
 
     const { stored, error } = await across(true)
@@ -457,6 +470,64 @@ describe('deliverChatMessageAcrossBorder', () => {
     })
   })
 
+  // As a transfer: the users row of the recipient from the answer, before the copy says delivered.
+  it('files the copy, sends, files the recipient from the answer, then marks the copy delivered', async () => {
+    const steps: string[] = []
+    store.mockImplementation(async () => {
+      steps.push('copy')
+      return row('pending')
+    })
+    mockChatMessage.mockImplementation(async () => {
+      steps.push('request')
+      return { data: { ...aboutBen, mailState: null }, error: null }
+    })
+    fileForeignUser.mockImplementation(async () => {
+      steps.push('recipient')
+      return { success: true, value: 12 }
+    })
+    record.mockImplementation(async () => {
+      steps.push('delivered')
+      return new Date()
+    })
+
+    await across(true)
+
+    expect(steps).toEqual(['copy', 'request', 'recipient', 'delivered'])
+    expect(fileForeignUser).toHaveBeenCalledWith({
+      alias: 'ben',
+      gradidoId: BEN,
+      communityUuid: PEER,
+      avatarUpdatedAt: null,
+    })
+  })
+
+  // ⚠️ The other server has the message: its copy here says so, recipient filed or not.
+  it('marks the copy delivered where the recipient could not be filed from the answer', async () => {
+    store.mockResolvedValue(row('pending'))
+    record.mockResolvedValue(new Date())
+    for (const [answer, failure] of [
+      [{ ...aboutBen, recipient: { ...aboutBen.recipient, gradidoId: ANNA.toString() } }, null],
+      [{}, null],
+      [aboutBen, () => fileForeignUser.mockRejectedValue(new Error('database gone'))],
+      [
+        aboutBen,
+        () =>
+          fileForeignUser.mockResolvedValue({ success: false, error: new Error('alias taken') }),
+      ],
+    ] as [unknown, (() => void) | null][]) {
+      record.mockClear()
+      fileForeignUser.mockReset()
+      failure?.()
+      answers({ mailState: null, ...(answer as object) })
+
+      const { stored, error } = await across(true)
+
+      expect(record.mock.calls).toEqual([[5, 'delivered', null]])
+      expect(stored?.deliveryState).toBe('delivered')
+      expect(error).toBeNull()
+    }
+  })
+
   // An older server answers 404 for a route it does not know: the copy says FAILED.
   it('hands back the copy as failed, with the status and answer of the other side, and throws nothing', async () => {
     store.mockResolvedValue(row('pending'))
@@ -466,6 +537,7 @@ describe('deliverChatMessageAcrossBorder', () => {
     const { stored, error } = await across(true)
 
     expect(record.mock.calls).toEqual([[5, 'failed', null]])
+    expect(fileForeignUser).not.toHaveBeenCalled()
     expect(stored).toMatchObject({ deliveryState: 'failed', mailState: null })
     expect(error).toBe('404: NOT_FOUND')
   })
@@ -473,7 +545,7 @@ describe('deliverChatMessageAcrossBorder', () => {
   // What the row says: where the state could not be recorded, the copy stays as it was filed.
   it('hands back the copy as filed where its state could not be recorded', async () => {
     store.mockResolvedValue(row('pending'))
-    answers({ mailState: null })
+    answers({ ...aboutBen, mailState: null })
     record.mockResolvedValue(null)
 
     expect((await across(true)).stored).toEqual(row('pending'))
@@ -489,7 +561,7 @@ describe('deliverChatMessageAcrossBorder', () => {
 
   it('sends the form message whether its copy could be filed or not', async () => {
     store.mockResolvedValue(null)
-    answers({ mailState: 'mailed' })
+    answers({ ...aboutBen, mailState: 'mailed' })
 
     expect(await across(false, 'email', true)).toEqual({ stored: null, error: null })
     expect(mockChatMessage).toHaveBeenCalledTimes(1)
@@ -536,7 +608,7 @@ describe('deliverChatMessageAcrossBorder', () => {
    */
   it('files the own copy with the message it answers, and sends the request without it', async () => {
     store.mockResolvedValue(row('pending'))
-    answers({ mailState: null })
+    answers({ ...aboutBen, mailState: null })
     const ANSWERED = Uuid.parse('abcdef00-0000-4000-8000-00000000aa01')
 
     await across(true, 'none', false, ANSWERED)
@@ -548,7 +620,7 @@ describe('deliverChatMessageAcrossBorder', () => {
   // E-034, A3: the receiving server mails a letter whatever the quiet -- it has to know it is one.
   it("sends notify 'letter' for the form, and files the copy as a wish for a mail", async () => {
     store.mockResolvedValue(row('pending'))
-    answers({ mailState: 'mailed' })
+    answers({ ...aboutBen, mailState: 'mailed' })
 
     await across(false, 'email', true)
 
@@ -562,9 +634,9 @@ describe('deliverChatMessageAcrossBorder', () => {
     record.mockResolvedValue(new Date())
 
     for (const [answer, noted] of [
-      [{ mailState: 'mailed' }, 'mailed'],
-      [{ mailState: 'muted' }, 'muted'],
-      [{ mailState: null }, null],
+      [{ ...aboutBen, mailState: 'mailed' }, 'mailed'],
+      [{ ...aboutBen, mailState: 'muted' }, 'muted'],
+      [{ ...aboutBen, mailState: null }, null],
       [{ mailState: 'something new' }, null],
       [true, null],
     ] as [unknown, string | null][]) {
@@ -619,7 +691,7 @@ describe('deliverChatMessageAcrossBorder', () => {
       })
       mockChatMessage.mockImplementation(async () => {
         steps.push('request')
-        return { data: { mailState: 'mailed' }, error: null }
+        return { data: { ...aboutBen, mailState: 'mailed' }, error: null }
       })
       record.mockResolvedValue(new Date())
 
@@ -654,7 +726,7 @@ describe('deliverChatMessageAcrossBorder', () => {
     // Cyrillic letters are two bytes each: the heaviest of the languages the wallet speaks.
     it("sends the wallet's picture with a text of full length in Cyrillic letters", async () => {
       store.mockResolvedValue(row('pending'))
-      answers({ mailState: null })
+      answers({ ...aboutBen, mailState: null })
       record.mockResolvedValue(new Date())
       const russian = 'Привет из Москвы, до встречи завтра утром! '
         .repeat(MESSAGE_MAX_CHARS)
@@ -670,7 +742,7 @@ describe('deliverChatMessageAcrossBorder', () => {
     // peer api the sealed command did not.
     it('sends a text of full length in Chinese beside the largest picture', async () => {
       store.mockResolvedValue(row('pending'))
-      answers({ mailState: null })
+      answers({ ...aboutBen, mailState: null })
       record.mockResolvedValue(new Date())
 
       await withPicture(Buffer.alloc(CHAT_IMAGE_MAX_BYTES, 1), '你'.repeat(MESSAGE_MAX_CHARS))

@@ -2,7 +2,7 @@
 import type { Locator, Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
 import { appBadge, recordAppBadge } from './fixtures/appBadge'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 import { serveWalletAssets } from './fixtures/walletAssets'
 
@@ -262,6 +262,7 @@ test('saves each tick at once, says so quietly, and asks the number at "Schöpfu
       support: { groupIds: [3], untagged: true, off: false },
     },
   ])
+  await settled(page)
   // no toast for a tick: the quiet line says it
   await expect(page.getByRole('alert')).toHaveCount(0)
   await expect(page.getByTestId('my-groups-saved')).toHaveText(de.myGroups.saved)
@@ -338,6 +339,7 @@ test('asks no number at "Support" after a save for a moderator without the suppo
   await expect(
     page.locator('nav.navbar').getByRole('link', { name: de.creation }).locator('.badge'),
   ).toHaveText('4')
+  await settled(page)
   expect(graphql.sentFor('adminCountOpenSupportTickets')).toEqual([])
   // the column it does not see goes back as it came
   expect(graphql.sentFor('setHandledGroups').map(({ variables }) => variables)).toEqual([
@@ -455,13 +457,8 @@ test('keeps the count and the choice of a save where the start page answers afte
     .locator('.badge')
   await expect(menuBadge).toHaveText('3')
 
-  const answered = page.waitForResponse((response) =>
-    (response.request().postData() ?? '').includes('adminOpenCreationCounts'),
-  )
   start.held[0]({ contributionCount: 8 })
-  await answered
-  // time for the page to read the answer
-  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)))
+  await settled(page)
 
   await expect(menuBadge).toHaveText('3')
   const kept = JSON.parse(
@@ -529,6 +526,7 @@ test('reports a failed save, and shows the ticks the server holds', async ({ pag
   await expect(box(page, 'Potsdam')).toBeChecked()
   await expect(rows(page)).toHaveText(order)
   await expect(page.getByTestId('my-groups-saved')).toHaveText('')
+  await settled(page)
   expect(graphql.sentFor('adminListContributions')).toHaveLength(0)
 })
 
@@ -555,6 +553,7 @@ test('waits with the boxes until the stored ticks are back, asking again where t
   await expect(box(page, 'Potsdam')).toBeEnabled()
   await expect(box(page, 'Amstetten')).not.toBeChecked()
   await expect(box(page, 'Potsdam')).toBeChecked()
+  await settled(page)
   // asked again without a word of its own
   await expect(page.getByRole('alert').filter({ hasText: 'question refused' })).toHaveCount(0)
 })
@@ -570,6 +569,7 @@ test('stops asking for the stored ticks once the page is left', async ({ page, g
     allOpen: { contributionCount: 0 },
     everythingOpen: { contributionCount: 0 },
   })
+  await page.clock.install()
   await signIn(page, '/my-groups')
   await expect(rows(page)).toHaveCount(5)
   await box(page, 'Amstetten').check()
@@ -578,7 +578,8 @@ test('stops asking for the stored ticks once the page is left', async ({ page, g
   await page.getByTestId('navbar-home').click()
   await expect(page).toHaveURL(/\/admin\/$/)
   // two seconds is the pause before the next question
-  await page.waitForTimeout(2500)
+  await page.clock.runFor(2500)
+  await settled(page)
   expect(asked).toBe(2)
 })
 

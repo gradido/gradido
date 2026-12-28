@@ -1,23 +1,42 @@
 // AI-GENERATED — not an architecture reference
-// jest: serial -- measures wall-clock time, which test files running beside it stretch
-import { AppContext, ResourceExhausted } from 'shared'
+import { AppContext, delay, ResourceExhausted } from 'shared'
 import { fakeVerifyPassword } from './PasswordEncryptor'
 
 // test/testSetup.ts initializes the app context at the minimal difficulty: idle, nothing queued
+
+jest.mock('shared', () => ({ ...jest.requireActual('shared'), delay: jest.fn() }))
 
 describe('fakeVerifyPassword', () => {
   afterEach(() => {
     jest.restoreAllMocks()
   })
 
-  it('takes the time a real verification takes and resolves', async () => {
-    const stats = AppContext.getInstance().getPasswordHashingStats()
-    const before = Date.now()
-    await expect(fakeVerifyPassword()).resolves.toBeUndefined()
-    // what the threads measure, with a tenth of scatter and the timer's own slack
-    expect(Date.now() - before).toBeLessThanOrEqual(
-      Math.ceil((stats.expectedWaitMs + stats.averageDurationMs) * 1.1) + 50,
+  it('answers only after the time a real verification takes', async () => {
+    const idle = AppContext.getInstance().getPasswordHashingStats()
+    jest
+      .spyOn(AppContext.prototype, 'getPasswordHashingStats')
+      .mockReturnValue({ ...idle, expectedWaitMs: 150, averageDurationMs: 50 })
+    let release!: () => void
+    jest.mocked(delay).mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        release = resolve
+      }),
     )
+    let answered = false
+    const verification = fakeVerifyPassword().then(() => {
+      answered = true
+    })
+    // without the wait it would have answered by now
+    await new Promise(setImmediate)
+    expect(answered).toBe(false)
+    release()
+    await verification
+
+    expect(delay).toHaveBeenCalledTimes(1)
+    const [waitedMs] = jest.mocked(delay).mock.calls[0]
+    // a tenth of scatter either way
+    expect(waitedMs).toBeGreaterThanOrEqual(180)
+    expect(waitedMs).toBeLessThanOrEqual(220)
   })
 
   it('fails the way a real verification fails while the hashing threads are saturated', async () => {

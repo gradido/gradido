@@ -20,6 +20,11 @@
   --row-pad: 1rem;
 }
 
+/* The list is the page: the rows run to the card's edge, and carry its side padding. */
+.settings-menu:global(.is-page) {
+  --row-pad: 1.5rem;
+}
+
 .settings-menu :global(.settings-menu-row) {
   position: relative;
   display: flex;

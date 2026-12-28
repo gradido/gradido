@@ -24,7 +24,7 @@ export class GDTBalanceValue implements m.ClassComponent<GDTBalanceValueAttrs> {
       {
         type: PlaceholderType.Line,
         width: '8rem',
-        resource: balance,
+        waitFor: balance,
       },
       balance.value?.balanceGDT == null
         ? m('span.text-muted', t('gdt.not-reachable'))

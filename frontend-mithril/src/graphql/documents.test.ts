@@ -12,49 +12,85 @@ import {
 } from 'graphql'
 import * as v from 'valibot'
 import {
+  avatarFullSchema,
   backendMemberSchema,
-  communityStatisticsSchema,
+  blockThankYouCardSchema,
   confirmEmailChangeSchema,
-  creationGroupSchema,
+  createContributionMessageSchema,
+  createContributionSchema,
+  createSupportTicketMessageSchema,
+  createSupportTicketSchema,
+  createThankYouCardSchema,
   firstCreationStatusSchema,
-  openCreationsSchema,
-  startLiteSessionSchema,
+  ownEmailSchema,
+  requestEmailChangeSchema,
+  resendEmailChangeSchema,
   submitFirstCreationSchema,
-  thankYouCardSettingsSchema,
-  thankYouCardsSchema,
+  thankYouCardSchema,
+  unblockThankYouCardSchema,
+  updateContributionSchema,
   verifyLoginSchema,
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
 import {
+  keptPictureFullSchema,
+  keptPicturesSchema,
+  memberAvatarFullSchema,
+  memberAvatarsSchema,
+} from '@/schema/Picture'
+import {
   authenticateHumhubAutoLogin,
+  cancelEmailChange,
   confirmEmail,
   confirmEmailChange,
   createUser,
   forgotPassword,
-  queryOptIn,
+  requestEmailChange,
   resendConfirmationEmail,
+  resendEmailChange,
   revokeEmailChange,
   setPassword,
+  subscribeNewsletter,
+  unsubscribeNewsletter,
   updateUserInfos,
 } from './account'
 import { adoptAlias, checkUsername, updateAlias } from './alias'
 import {
-  communityCreationGroups,
-  creationGroups,
-  myContributionCreationGroups,
-  suggestedCreationGroup,
-} from './creationGroups'
+  createContribution,
+  createContributionMessage,
+  deleteContribution,
+  updateContribution,
+} from './contributions'
 import {
   declareProjectAccount,
   firstCreationStatus,
+  requestCreationRight,
   skipFirstCreation,
+  startFirstCreationTest,
   submitFirstCreation,
 } from './firstCreation'
 import { settleEventMatchingArrival } from './matching'
-import { login, logout, startLiteSession, verifyLogin } from './member'
-import { openCreations } from './openCreations'
-import { thankYouCardSettings, thankYouCards } from './thankYouCard'
-import { communityStatistics } from './transactions'
+import { avatarFull, login, logout, ownEmail, verifyLogin } from './member'
+import {
+  keptPictureFull,
+  keptPictures,
+  memberAvatarFull,
+  memberAvatars,
+  removeUserAvatar,
+  setUserAvatar,
+} from './pictures'
+import {
+  closeSupportTicket,
+  createSupportTicket,
+  createSupportTicketMessage,
+} from './supportTickets'
+import {
+  blockThankYouCard,
+  createThankYouCard,
+  deleteThankYouCardSettings,
+  thankYouCard,
+  unblockThankYouCard,
+} from './thankYouCard'
 
 const server = buildSchema(
   readFileSync(new URL('../../../backend/schema.graphql', import.meta.url), 'utf8'),
@@ -62,8 +98,21 @@ const server = buildSchema(
 
 // Each document with the schema its answer is read through.
 const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
-  thankYouCardSettings: [thankYouCardSettings, thankYouCardSettingsSchema],
-  thankYouCards: [thankYouCards, thankYouCardsSchema],
+  createContribution: [createContribution, createContributionSchema],
+  updateContribution: [updateContribution, updateContributionSchema],
+  deleteContribution: [deleteContribution, booleanAnswer('deleteContribution')],
+  createContributionMessage: [createContributionMessage, createContributionMessageSchema],
+  createSupportTicket: [createSupportTicket, createSupportTicketSchema],
+  createSupportTicketMessage: [createSupportTicketMessage, createSupportTicketMessageSchema],
+  closeSupportTicket: [closeSupportTicket, booleanAnswer('closeSupportTicket')],
+  thankYouCard: [thankYouCard, thankYouCardSchema],
+  deleteThankYouCardSettings: [
+    deleteThankYouCardSettings,
+    booleanAnswer('deleteThankYouCardSettings'),
+  ],
+  createThankYouCard: [createThankYouCard, createThankYouCardSchema],
+  blockThankYouCard: [blockThankYouCard, blockThankYouCardSchema],
+  unblockThankYouCard: [unblockThankYouCard, unblockThankYouCardSchema],
   firstCreationStatus: [firstCreationStatus, firstCreationStatusSchema],
   submitFirstCreation: [submitFirstCreation, submitFirstCreationSchema],
   skipFirstCreation: [skipFirstCreation, booleanAnswer('skipFirstCreation')],
@@ -78,31 +127,29 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   verifyLogin: [verifyLogin, verifyLoginSchema],
   login: [login, v.object({ login: backendMemberSchema })],
   logout: [logout, booleanAnswer('logout')],
-  startLiteSession: [startLiteSession, startLiteSessionSchema],
   resendConfirmationEmail: [resendConfirmationEmail, booleanAnswer('resendConfirmationEmail')],
-  creationGroups: [creationGroups, v.object({ creationGroups: v.array(creationGroupSchema) })],
-  communityCreationGroups: [
-    communityCreationGroups,
-    v.object({ communityCreationGroups: v.array(creationGroupSchema) }),
-  ],
-  myContributionCreationGroups: [
-    myContributionCreationGroups,
-    v.object({ myContributionCreationGroups: v.array(creationGroupSchema) }),
-  ],
-  suggestedCreationGroup: [
-    suggestedCreationGroup,
-    v.object({ suggestedCreationGroup: v.nullable(creationGroupSchema) }),
-  ],
-  openCreations: [openCreations, openCreationsSchema],
   createUser: [createUser, booleanAnswer('createUser')],
   forgotPassword: [forgotPassword, booleanAnswer('forgotPassword')],
-  queryOptIn: [queryOptIn, booleanAnswer('queryOptIn')],
   setPassword: [setPassword, booleanAnswer('setPassword')],
   confirmEmail: [confirmEmail, booleanAnswer('confirmEmail')],
   confirmEmailChange: [confirmEmailChange, confirmEmailChangeSchema],
   revokeEmailChange: [revokeEmailChange, booleanAnswer('revokeEmailChange')],
   updateUserInfos: [updateUserInfos, booleanAnswer('updateUserInfos')],
-  communityStatistics: [communityStatistics, communityStatisticsSchema],
+  requestEmailChange: [requestEmailChange, requestEmailChangeSchema],
+  resendEmailChange: [resendEmailChange, resendEmailChangeSchema],
+  cancelEmailChange: [cancelEmailChange, booleanAnswer('cancelEmailChange')],
+  subscribeNewsletter: [subscribeNewsletter, booleanAnswer('subscribeNewsletter')],
+  unsubscribeNewsletter: [unsubscribeNewsletter, booleanAnswer('unsubscribeNewsletter')],
+  requestCreationRight: [requestCreationRight, booleanAnswer('requestCreationRight')],
+  startFirstCreationTest: [startFirstCreationTest, booleanAnswer('startFirstCreationTest')],
+  ownEmail: [ownEmail, ownEmailSchema],
+  avatarFull: [avatarFull, avatarFullSchema],
+  memberAvatars: [memberAvatars, memberAvatarsSchema],
+  memberAvatarFull: [memberAvatarFull, memberAvatarFullSchema],
+  keptPictures: [keptPictures, keptPicturesSchema],
+  keptPictureFull: [keptPictureFull, keptPictureFullSchema],
+  setUserAvatar: [setUserAvatar, booleanAnswer('setUserAvatar')],
+  removeUserAvatar: [removeUserAvatar, booleanAnswer('removeUserAvatar')],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,
     v.object({ authenticateHumhubAutoLogin: v.string() }),

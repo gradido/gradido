@@ -1,58 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { describe, expect, it } from 'bun:test'
 import type { ThreadMessage } from './Contribution.schema'
-import {
-  colleagueQuestion,
-  messageParts,
-  recordAmount,
-  recordDate,
-  threadAuthors,
-  withBold,
-} from './ContributionThread.logic'
-
-describe('messageParts', () => {
-  it('parts text and links', () => {
-    expect(messageParts('see https://gradido.net/x ok', 'DIALOG')).toEqual([
-      { type: 'text', text: 'see ' },
-      { type: 'link', text: 'https://gradido.net/x' },
-      { type: 'text', text: ' ok' },
-    ])
-  })
-
-  it("takes a change's record apart into date, text and amount", () => {
-    expect(messageParts('Thu Oct 01 2026\n---\nold --- memo\n---\n50.5', 'HISTORY')).toEqual([
-      { type: 'date', text: 'Thu Oct 01 2026' },
-      { type: 'text', text: 'old --- memo' },
-      { type: 'amount', text: '50.5' },
-    ])
-  })
-
-  it('shows a record of another shape, and a message that only looks like one, as it came', () => {
-    expect(messageParts('a\n---\nb', 'HISTORY')).toEqual([{ type: 'text', text: 'a\n---\nb' }])
-    expect(messageParts('a\n---\nb\n---\nc', 'DIALOG')).toEqual([
-      { type: 'text', text: 'a\n---\nb\n---\nc' },
-    ])
-  })
-})
-
-describe('withBold', () => {
-  it('sets bold runs bold, also across lines, and lets no markup through', () => {
-    expect(withBold('**a\nb** and **c** <b>x</b> &')).toBe(
-      '<strong>a\nb</strong> and <strong>c</strong> &lt;b&gt;x&lt;/b&gt; &amp;',
-    )
-  })
-})
-
-describe('recordDate and recordAmount', () => {
-  it('read only the forms a record is written in', () => {
-    expect(recordDate('Thu Oct 01 2026 00:00:00 GMT+0000 (UTC)')?.toISOString()).toBe(
-      '2026-10-01T00:00:00.000Z',
-    )
-    expect(recordDate('01/02/2024')).toBeNull()
-    expect(recordAmount('-50.5')).toBe(-50.5)
-    expect(recordAmount('0x10')).toBeNull()
-  })
-})
+import { colleagueQuestion, threadAuthors } from './ContributionThread.logic'
 
 describe('colleagueQuestion', () => {
   const me = { gradidoID: 'me', communityUuid: 'c' }

@@ -38,6 +38,7 @@ import {
   renameChatGroup,
   sendChatGroupMessage,
   sendChatMessage,
+  setChatGroupCountsInMenu,
   setChatGroupModerator,
   setChatGroupMuted,
 } from '@/seeds/graphql/mutations'
@@ -162,6 +163,15 @@ const mute = async (groupUuid: Uuid, muted: boolean) => {
   })
   expect(res.errors).toBeUndefined()
   return res.data.setChatGroupMuted
+}
+
+const countInMenu = async (groupUuid: Uuid, countsInMenu: boolean) => {
+  const res: any = await mutate({
+    mutation: setChatGroupCountsInMenu,
+    variables: { groupUuid: groupUuid.toString(), countsInMenu },
+  })
+  expect(res.errors).toBeUndefined()
+  return res.data.setChatGroupCountsInMenu
 }
 
 const markRead = async (groupUuid: Uuid, upToMessageId: number) => {
@@ -611,6 +621,7 @@ describe('reading a group', () => {
     await loginAs('raeuber@hotzenplotz.de')
     expect(await markRead(cafe.groupUuid, 1)).toBe(false)
     expect(await mute(cafe.groupUuid, true)).toBe(false)
+    expect(await countInMenu(cafe.groupUuid, false)).toBe(false)
     const res: any = await query({
       query: chatGroupMessages,
       variables: { groupUuid: cafe.groupUuid },
@@ -639,6 +650,7 @@ describe('the chat beat and the contact list', () => {
     query ($afterId: Int) {
       newChatMessagesSince(afterId: $afterId, limit: 100) {
         unreadConversations
+        unreadUncounted
         messages {
           body
           conversationId
@@ -677,6 +689,20 @@ describe('the chat beat and the contact list', () => {
     const res: any = await query({ query: beat, variables: { afterId: null } })
     // The thread with Bibi and the group.
     expect(res.data.newChatMessagesSince.unreadConversations).toBe(2)
+  })
+
+  it('counts it apart once the member took it out of the number', async () => {
+    expect(await countInMenu(cafe.groupUuid, false)).toBe(true)
+    const without: any = await query({ query: beat, variables: { afterId: null } })
+    expect(without.data.newChatMessagesSince).toMatchObject({
+      unreadConversations: 1,
+      unreadUncounted: 1,
+    })
+    const group = (await groupsOfCaller()).find(
+      (row: any) => String(row.groupUuid) === String(cafe.groupUuid),
+    )
+    expect(group).toMatchObject({ countsInMenu: false, mutedByMe: false, unreadMessages: 3 })
+    expect(await countInMenu(cafe.groupUuid, true)).toBe(true)
   })
 
   // A group makes nobody a contact: a contact is an event two people share (KF-012).

@@ -18,7 +18,7 @@ import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { canEmailResend, isEmailVerificationCodeValid } from '@/data/EmailVerificationCode.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { getTimeDurationObject, printTimeDuration } from '@/util/time'
 import { makeEventMatchingEntry } from './util/makeEventMatchingEntry'
@@ -130,7 +130,7 @@ export class AssistedRegistrationResolver {
   @Mutation(() => Boolean)
   async resendConfirmationEmail(@Ctx() context: Context): Promise<boolean> {
     const logger = createLogger('resendConfirmationEmail')
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     logger.addContext('user', user.id)
     logger.info('resendConfirmationEmail...')
     const contact = user.emailContact

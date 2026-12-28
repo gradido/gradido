@@ -224,9 +224,8 @@
     "settings": {
       "adminOnly": "Cette configuration est visible uniquement par les administrateurs.",
       "effort": "Niveau d'effort",
-      "effortDisabled": "Désactivé (rapide)",
       "effortHigh": "Élevé",
-      "effortHint": "Plus élevé = plus approfondi et plus lent. « Désactivé » est le réglage rapide par défaut.",
+      "effortHint": "Plus élevé = plus approfondi et plus lent. « Faible » est le réglage rapide par défaut.",
       "effortLow": "Faible",
       "effortMax": "Maximal",
       "effortMedium": "Moyen",
@@ -241,10 +240,10 @@
       "matchingKeyingHint": "Pour chaque entrée de matching, Crea détermine les mots par lesquels les autres la trouveront. Chaque entrée a un coût : après l'activation, Crea traite les entrées sans mots, jusqu'à cent par passage et environ un passage par minute, jusqu'à ce que le retard soit rattrapé. La désactivation prend effet après le lot en cours — au maximum dix entrées de plus.",
       "matchingKeyingOff": "Désactivé : les entrées de matching ne reçoivent pas de mots-clés. Si le matching est activé, les membres voient leurs entrées, mais rien ne correspond.",
       "model": "Modèle d'IA",
-      "modelHint": "Laisser vide = modèle par défaut ({model}). Tu peux saisir directement un nouveau modèle.",
-      "modelPlaceholder": "Par défaut : {model}",
+      "modelDefault": "Par défaut : {model}",
+      "modelVersion": "Version",
+      "modelVersionHint": "Saisis la version, par exemple 5.6.",
       "noSigner": "Aucun signataire configuré – la fenêtre de première création est désactivée.",
-      "presetPlaceholder": "— choisir un préréglage —",
       "removedSigner": "Signataire retiré – la fenêtre de première création est désactivée.",
       "savedMatching": "Configuration de matching enregistrée",
       "savedModeration": "Configuration de modération enregistrée",
@@ -317,22 +316,6 @@
     "add": "Créer",
     "addTitle": "Créer un nouveau groupe",
     "adminOnly": "Réservé aux administrateurs.",
-    "adoption": {
-      "adopt": "Reprendre {count}",
-      "check": "Anciens hashtags",
-      "done": "Anciens hashtags repris.",
-      "foundExact": "{count} contributions plus anciennes écrivent #{tag} dans leur texte.",
-      "foundLoose": "Reprendre aussi {count} contributions écrites « # {tag} » (avec une espace).",
-      "foundNothing": "Aucune contribution ancienne ne nomme ce groupe dans son texte.",
-      "hint": "Seules les contributions qui n’ont encore aucun groupe sont reprises. Un mot qui ne nomme aucun groupe existant reste du texte ordinaire.",
-      "markChecked": "Marquer comme vérifié",
-      "searchFailed": "La recherche a échoué. Merci de réessayer.",
-      "searching": "Recherche dans les contributions …",
-      "stateAdopted": "vérifié le {date} — {count} reprises",
-      "stateNothing": "vérifié le {date} — rien trouvé",
-      "stateUnchecked": "anciens hashtags pas encore vérifiés",
-      "title": "Reprendre les anciens hashtags dans {group}"
-    },
     "cancel": "Annuler",
     "created": "Groupe créé.",
     "edit": "Modifier",
@@ -507,6 +490,7 @@
     "memberChat": "Ouvrir la conversation avec {name}",
     "memberMap": "Afficher {name} sur la carte",
     "memberMapBlocked": "Le navigateur a bloqué la fenêtre. Autorise les fenêtres pop-up pour cette page.",
+    "memberMatching": "Voir le matching de {name}",
     "memberSend": "Envoyer un e-mail à {name}",
     "userSearch": "Aller à la recherche d'utilisateurs"
   },
@@ -692,6 +676,12 @@
     "failed": "Cela n'a pas fonctionné. Réessaie, s'il te plaît.",
     "hideResubmissionTooltip": "Masque toutes les demandes pour lesquelles un modérateur a défini une date de rappel.",
     "loadFailed": "Les demandes n'ont pas pu être chargées. Réessaie, s'il te plaît.",
+    "matching": {
+      "allowed": "{name} a autorisé l'accès à son matching jusqu'à la fermeture de la demande.",
+      "notAllowed": "{name} n'a pas autorisé l'accès à son matching. Tu peux le lui demander dans ta réponse.",
+      "notAllowedAdmin": "{name} n'a pas autorisé l'accès à son matching. En tant qu'admin, tu peux quand même le voir ; chaque consultation est enregistrée.",
+      "view": "Voir le matching"
+    },
     "messagesReached": "Cette demande contient déjà {max} messages.",
     "notFound": "Cette demande n'existe pas ou ne fait pas partie de tes groupes.",
     "notesReached": "Cette demande contient déjà {max} notes.",
@@ -812,11 +802,14 @@
     "tabTitle": "Rôle de l'utilisateur"
   },
   "userSearch": {
+    "community": "Communauté",
     "hits": "{count} résultat | {count} résultat | {count} résultats",
+    "knownSince": "Connu depuis",
     "tabs": {
       "all": "Tous",
       "deleted": "Supprimés",
       "enabled": "Activés",
+      "foreign": "Externes",
       "unconfirmed": "Non confirmés"
     }
   },

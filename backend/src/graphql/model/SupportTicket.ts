@@ -28,6 +28,10 @@ export class SupportTicket {
 
   @Field(() => Date)
   createdAt: Date
+
+  // Whether the member lets the support look at their matching with this request.
+  @Field(() => Boolean)
+  matchingVisible: boolean
 }
 
 @ObjectType()

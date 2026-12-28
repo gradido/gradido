@@ -5,7 +5,7 @@ import { t } from '@/i18n'
 // named whole: PurgeCSS keeps only the class names it finds in the sources
 const FULLSCREEN_BELOW = { sm: 'modal-fullscreen-sm-down', md: 'modal-fullscreen-md-down' }
 
-interface Attrs {
+export interface ModalAttrs {
   /** the head with this title and the ×; no head where not set */
   title?: m.Children
   /** the × in the head; on where not set */
@@ -53,9 +53,9 @@ let lastId = 0
  * As it opens the focus goes to what the caller marked `autofocus` inside, else to the window
  * itself, so that it is read from its start.
  */
-export class Modal implements m.ClassComponent<Attrs> {
+export class Modal implements m.ClassComponent<ModalAttrs> {
   // what the caller drew last, for the window at the end of <body>
-  #drawn!: m.Vnode<Attrs>
+  #drawn!: m.Vnode<ModalAttrs>
   readonly #id = `modal-${++lastId}`
   #pressedBeside = false
   readonly #container = document.createElement('div')
@@ -147,7 +147,7 @@ export class Modal implements m.ClassComponent<Attrs> {
   }
 
   // nothing where the caller stands
-  view(vnode: m.Vnode<Attrs>) {
+  view(vnode: m.Vnode<ModalAttrs>) {
     this.#drawn = vnode
     return null
   }

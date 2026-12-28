@@ -3,7 +3,7 @@ import { ChatImageInput } from '@input/ChatImageInput'
 import { acceptAndReencodeChatMessageImage, ChatMessageImageAccepted } from 'core'
 import { ChatMemberRef } from 'database'
 import { CHAT_IMAGES_ACCEPTED_MAX_PER_REQUEST } from '@/data/ChatConversation.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 /*
@@ -13,7 +13,7 @@ import { LogError } from '@/server/LogError'
 
 /** The caller as a conversation member knows them: the pair, never users.id. */
 export const callerOf = (context: Context): ChatMemberRef => {
-  const user = getUser(context)
+  const user = getUserLegacy(context)
   return { communityUuid: user.communityUuid, gradidoId: user.gradidoID }
 }
 

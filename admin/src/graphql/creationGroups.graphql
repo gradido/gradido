@@ -3,8 +3,6 @@ query creationGroups {
     id
     tag
     name
-    hashtagsAdoptedAt
-    hashtagsAdoptedCount
   }
 }
 
@@ -84,8 +82,8 @@ mutation setHandledGroups($creation: HandledGroupsInput!, $support: HandledGroup
   }
 }
 
-mutation setUserCreationGroups($userId: Int!, $tags: [String!]!) {
-  setUserCreationGroups(userId: $userId, tags: $tags) {
+mutation setUserCreationGroups($userId: Int!, $creationGroupIds: [Int!]!) {
+  setUserCreationGroups(userId: $userId, creationGroupIds: $creationGroupIds) {
     id
     tag
     name
@@ -112,29 +110,8 @@ mutation editCreationGroup($id: Int!, $tag: String, $name: String) {
   }
 }
 
-# How many contributions still name this group with a hashtag in their memo. Reads memos,
-# so it is asked only when the panel is opened -- never while rendering the list.
-query legacyHashtagCounts($id: Int!) {
-  legacyHashtagCounts(id: $id) {
-    exact
-    loose
-  }
-}
-
-# Link those contributions into the group. Returns the group with its new state, so the
-# list does not have to guess what happened.
-mutation adoptLegacyHashtags($id: Int!, $includeLoose: Boolean!) {
-  adoptLegacyHashtags(id: $id, includeLoose: $includeLoose) {
-    id
-    tag
-    name
-    hashtagsAdoptedAt
-    hashtagsAdoptedCount
-  }
-}
-
 # Move a contribution to another group (or to none). Only while it is still open;
 # the backend refuses once it is confirmed, denied or deleted.
-mutation assignContributionCreationGroups($contributionId: Int!, $tags: [String!]!) {
-  assignContributionCreationGroups(contributionId: $contributionId, tags: $tags)
+mutation assignContributionCreationGroups($contributionId: Int!, $creationGroupIds: [Int!]!) {
+  assignContributionCreationGroups(contributionId: $contributionId, creationGroupIds: $creationGroupIds)
 }

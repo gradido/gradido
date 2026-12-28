@@ -361,9 +361,10 @@ const message = (n, { day = '2026-09-22', mine = n % 2 === 0 } = {}) => ({
   mailState: null,
 })
 
-const page = (ids, { hasMore = false, day, mutedByMe = false } = {}) => ({
+const page = (ids, { hasMore = false, day, mutedByMe = false, countsInMenu } = {}) => ({
   hasMore,
   mutedByMe,
+  countsInMenu,
   messages: ids.map((n) => message(n, { day })),
 })
 
@@ -741,6 +742,7 @@ describe('ChatThread', () => {
       expect(wrapper.emitted('chatConversation').at(-1)[0]).toEqual({
         exists: false,
         mutedByMe: false,
+        countsInMenu: true,
       })
     })
 
@@ -2464,7 +2466,7 @@ describe('ChatThread', () => {
       expect(bubbleTexts()).toEqual(['message 1'])
       expect(bar().props('first')).toBe(false)
       expect(wrapper.emitted('chatConversation').at(-1)).toEqual([
-        { exists: true, mutedByMe: false },
+        { exists: true, mutedByMe: false, countsInMenu: true },
       ])
     })
 
@@ -3737,7 +3739,7 @@ describe('ChatThread', () => {
       await flushPromises()
 
       expect(wrapper.emitted('chatConversation').at(-1)).toEqual([
-        { exists: true, mutedByMe: false },
+        { exists: true, mutedByMe: false, countsInMenu: true },
       ])
     })
 
@@ -5539,20 +5541,34 @@ describe('ChatThread', () => {
 
       await arrive(page([1, 2], { mutedByMe: true }))
 
-      expect(wrapper.emitted('chatConversation')).toEqual([[{ exists: true, mutedByMe: true }]])
+      expect(wrapper.emitted('chatConversation')).toEqual([
+        [{ exists: true, mutedByMe: true, countsInMenu: true }],
+      ])
+    })
+
+    it('says whether it counts in the menu', async () => {
+      mountThread()
+      await arrive(page([1, 2], { countsInMenu: false }))
+      expect(wrapper.emitted('chatConversation')).toEqual([
+        [{ exists: true, mutedByMe: false, countsInMenu: false }],
+      ])
     })
 
     it('says there is none where nothing has been written, or the thread is out of reach', async () => {
       mountThread()
       await arrive(page([]))
-      expect(wrapper.emitted('chatConversation')).toEqual([[{ exists: false, mutedByMe: false }]])
+      expect(wrapper.emitted('chatConversation')).toEqual([
+        [{ exists: false, mutedByMe: false, countsInMenu: true }],
+      ])
       wrapper.unmount()
 
       mountThread()
       server.error.value = new Error('Network error')
       server.loading.value = false
       await flushPromises()
-      expect(wrapper.emitted('chatConversation')).toEqual([[{ exists: false, mutedByMe: false }]])
+      expect(wrapper.emitted('chatConversation')).toEqual([
+        [{ exists: false, mutedByMe: false, countsInMenu: true }],
+      ])
     })
 
     // The first message makes it exist -- and from then on the bell has something to mute.
@@ -5564,8 +5580,8 @@ describe('ChatThread', () => {
       await write('Hallo')
 
       expect(wrapper.emitted('chatConversation')).toEqual([
-        [{ exists: false, mutedByMe: false }],
-        [{ exists: true, mutedByMe: false }],
+        [{ exists: false, mutedByMe: false, countsInMenu: true }],
+        [{ exists: true, mutedByMe: false, countsInMenu: true }],
       ])
     })
 
@@ -5643,7 +5659,9 @@ describe('ChatThread', () => {
       const fields = top(chatMessagesWithMemberQuery).selectionSet.selections.map(
         (field) => field.name.value,
       )
-      expect(fields).toEqual(expect.arrayContaining(['hasMore', 'mutedByMe', 'messages']))
+      expect(fields).toEqual(
+        expect.arrayContaining(['hasMore', 'mutedByMe', 'countsInMenu', 'messages']),
+      )
     })
 
     const messagesOf = (document) =>

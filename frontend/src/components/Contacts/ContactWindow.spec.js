@@ -5,7 +5,11 @@ import { dirname, join } from 'node:path'
 import { flushPromises, mount } from '@vue/test-utils'
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { ContactWindow } from './ContactWindow'
-import { chatVideoRoom, chatVideoServerChoices } from '@/graphql/chat.graphql'
+import {
+  chatVideoRoom,
+  chatVideoServerChoices,
+  setChatConversationCountsInMenu,
+} from '@/graphql/chat.graphql'
 import { userNoteQuery } from '@/graphql/userNotes.graphql'
 import {
   forgetKeptPictures,
@@ -93,6 +97,15 @@ vi.mock('@/composables/useMatches', async (importOriginal) => ({
 
 /** What the server answers to `setChatConversationMuted`; a test decides, or makes it throw. */
 const serverMutes = vi.fn()
+/** The same for `setChatConversationCountsInMenu`. */
+const serverCounts = vi.fn()
+const refreshContactsPanel = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useContactsPanel', () => ({ refreshContactsPanel }))
+const pollChatNow = vi.hoisted(() => vi.fn())
+vi.mock('@/composables/useChatUpdates', async (importOriginal) => ({
+  ...(await importOriginal()),
+  pollChatNow,
+}))
 /**
  * What the server answers to the video room query (`client.query`): a test decides, or makes it
  * throw. Called with the whole options, so a test can say how it was asked.
@@ -111,7 +124,12 @@ const serverChoices = vi.fn()
 const serverNote = vi.hoisted(() => vi.fn())
 const serverNoteSaves = vi.hoisted(() => vi.fn())
 vi.mock('@vue/apollo-composable', () => ({
-  useMutation: () => ({ mutate: (variables) => serverMutes(variables) }),
+  useMutation: (document) => ({
+    mutate: (variables) =>
+      document === setChatConversationCountsInMenu
+        ? serverCounts(variables)
+        : serverMutes(variables),
+  }),
   useApolloClient: () => ({
     client: {
       query: (options) =>
@@ -607,7 +625,7 @@ describe('ContactWindow', () => {
         { fromGroup: GROUP, firstContact: true },
       )
       expect(magnifier().exists()).toBe(false)
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
       expect(magnifier().exists()).toBe(true)
     })
   })
@@ -650,7 +668,7 @@ describe('ContactWindow', () => {
 
       // The thread found no conversation: still the text and the button, and nothing to say --
       // the camera would come now in the whole window.
-      await threadSays({ exists: false, mutedByMe: false })
+      await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
       expect(sendButton().exists()).toBe(true)
       expect(marks()).toEqual([])
       expect(marksBox().element.children).toHaveLength(0)
@@ -659,11 +677,11 @@ describe('ContactWindow', () => {
 
     it('becomes the whole window with the first message, and says so once', async () => {
       mountWindow(MEMBER, { fromGroup: GROUP, firstContact: true })
-      await threadSays({ exists: false, mutedByMe: false })
+      await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
       const button = sendButton().element
       const meta = wrapper.find('[data-test="contact-window-meta"]').element
 
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
       // The same button and the same line over it, where they stood: the marks come in beside it,
       // the figures into the line once the page has the contact's row.
       expect(sendButton().element).toBe(button)
@@ -672,7 +690,7 @@ describe('ContactWindow', () => {
       expect(thread().attributes('data-text-only')).toBe('false')
       expect(wrapper.emitted('contactMade')).toHaveLength(1)
 
-      await threadSays({ exists: true, mutedByMe: true })
+      await threadSays({ exists: true, mutedByMe: true, countsInMenu: true })
       expect(wrapper.emitted('contactMade')).toHaveLength(1)
     })
 
@@ -680,7 +698,7 @@ describe('ContactWindow', () => {
     // page is told, so that it puts the server's row in.
     it('is the whole window at once where a conversation is there already', async () => {
       mountWindow(MEMBER, { fromGroup: GROUP, firstContact: true })
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
 
       expect(sendButton().exists()).toBe(true)
       expect(wrapper.emitted('contactMade')).toHaveLength(1)
@@ -694,7 +712,7 @@ describe('ContactWindow', () => {
       expect(thread().attributes('data-greeting')).toBe(
         'chatThread.firstContactGreeting {"name":"Carla-Sonne"}',
       )
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
       expect(wrapper.emitted('contactMade')).toBeUndefined()
     })
 
@@ -924,23 +942,24 @@ describe('ContactWindow', () => {
 
     // …and an answer about the bell that was on its way still lands: it is the same person.
     it('still hears the bell answer that was on its way while the community came in', async () => {
-      let answer
-      serverMutes.mockImplementation(
+      let fail
+      serverCounts.mockImplementation(
         () =>
-          new Promise((resolve) => {
-            answer = resolve
+          new Promise((_resolve, reject) => {
+            fail = reject
           }),
       )
       mountWindow({ user: { ...CONTACT.user, communityUuid: null } })
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
       await bell().trigger('click')
-
-      await wrapper.setProps({ contact: CONTACT })
-      answer({ data: { setChatConversationMuted: true } })
+      await wrapper.find('[data-test="chat-bell-counts"]').setValue(false)
       await flushPromises()
 
-      expect(bell().attributes('aria-pressed')).toBe('true')
-      expect(toastSuccess).toHaveBeenCalledWith('chatThread.mutedHint {"name":"Carla-Sonne"}')
+      await wrapper.setProps({ contact: CONTACT })
+      fail(new Error('Network error'))
+      await flushPromises()
+      expect(bell().classes()).not.toContain('is-muted')
+      expect(toastError).toHaveBeenCalledWith('Network error')
     })
   })
 
@@ -1176,7 +1195,7 @@ describe('ContactWindow', () => {
         { user: { ...CONTACT.user }, homeCommunity: true },
         { fromGroup: GROUP, firstContact: true },
       )
-      await threadSays({ exists: false, mutedByMe: false })
+      await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
       await sendButton().trigger('click')
       await flushPromises()
 
@@ -1232,7 +1251,7 @@ describe('ContactWindow', () => {
    */
   it('gives the name its line to itself', async () => {
     mountWindow()
-    await threadSays({ exists: true, mutedByMe: false })
+    await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
     const who = wrapper.find('.contact-window-who')
 
     expect(who.find('[data-test="contact-window-name"]').text()).toBe('Carla-Sonne')
@@ -1250,7 +1269,7 @@ describe('ContactWindow', () => {
    */
   it('puts camera, bell and heart at the right of the send button, in this order', async () => {
     mountWindow()
-    await threadSays({ exists: true, mutedByMe: false })
+    await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
 
     const [button, marks] = wrapper.find('.contact-window-send').element.children
     expect(button.getAttribute('data-test')).toBe('contact-window-send')
@@ -1266,7 +1285,7 @@ describe('ContactWindow', () => {
   // Before the first message there is no bell (E-024), and the heart stays at the right end.
   it('keeps the heart at the right end where there is no bell', async () => {
     mountWindow()
-    await threadSays({ exists: false, mutedByMe: false })
+    await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
 
     const marks = wrapper.find('[data-test="contact-window-marks"]').element
     expect([...marks.children].map((e) => e.getAttribute('data-test'))).toEqual([
@@ -1281,17 +1300,17 @@ describe('ContactWindow', () => {
     mountWindow()
     expect(bell().exists()).toBe(false)
 
-    await threadSays({ exists: false, mutedByMe: false })
+    await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
     expect(bell().exists()).toBe(false)
 
-    await threadSays({ exists: true, mutedByMe: false })
+    await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
     expect(bell().exists()).toBe(true)
   })
 
   // Another person is another conversation: nothing of the last one's bell stays up.
   it('forgets the bell of the person before', async () => {
     mountWindow()
-    await threadSays({ exists: true, mutedByMe: true })
+    await threadSays({ exists: true, mutedByMe: true, countsInMenu: true })
     expect(bell().exists()).toBe(true)
 
     await wrapper.setProps({ contact: STRANGER })
@@ -1307,7 +1326,7 @@ describe('ContactWindow', () => {
    */
   it('offers one way out, with its word, under the figures and above the thread', async () => {
     mountWindow()
-    await threadSays({ exists: true, mutedByMe: false })
+    await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
     const row = wrapper.find('.contact-window-send')
     const meta = wrapper.find('[data-test="contact-window-meta"]').element
     const thread = wrapper.find('[data-test="chat-thread"]').element
@@ -1365,7 +1384,7 @@ describe('ContactWindow', () => {
     }
 
     /** The thread's first word: with it the camera and the bell are there. */
-    const threadSpoke = () => threadSays({ exists: true, mutedByMe: false })
+    const threadSpoke = () => threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
     const marksNow = () =>
       [...wrapper.find('[data-test="contact-window-marks"]').element.children].map((e) =>
         e.getAttribute('data-test'),
@@ -1458,7 +1477,7 @@ describe('ContactWindow', () => {
       // still stands left of the camera.
       it('stands left of the camera where there is no bell', async () => {
         mountWindow()
-        await threadSays({ exists: false, mutedByMe: false })
+        await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
 
         expect(marksNow()).toEqual(['contact-window-map', 'contact-window-video', 'heart'])
       })
@@ -1508,7 +1527,7 @@ describe('ContactWindow', () => {
     ])('neither asks nor shows a pin for %s', async (_, without) => {
       without()
       mountWindow()
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
 
       expect(mapProfile).not.toHaveBeenCalled()
       expect(pin().exists()).toBe(false)
@@ -1594,215 +1613,203 @@ describe('ContactWindow', () => {
     // question.
     it('does not ask in the first form, and asks once the first message made a contact', async () => {
       mountWindow({ user: { ...CONTACT.user }, homeCommunity: true }, { firstContact: true })
-      await threadSays({ exists: false, mutedByMe: false })
+      await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
       expect(mapProfile).not.toHaveBeenCalled()
       expect(pin().exists()).toBe(false)
 
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
       expect(mapProfile).toHaveBeenCalledTimes(1)
       expect(mapProfile).toHaveBeenCalledWith('carla-id', 'home-uuid')
       expect(pin().exists()).toBe(true)
     })
   })
 
+  /** The same bell and choice as a group's (ChatBell; ChatGroupWindow.spec tries the rest). */
   describe('the bell', () => {
-    it('says whether the conversation is muted, in state and in name', async () => {
-      mountWindow()
-      await threadSays({ exists: true, mutedByMe: true })
-      expect(bell().attributes('aria-pressed')).toBe('true')
-      expect(bell().attributes('aria-label')).toBe('chatThread.muteOff {"name":"Carla-Sonne"}')
-      expect(bell().attributes('title')).toBe('chatThread.muteOff {"name":"Carla-Sonne"}')
-      expect(bell().classes()).toContain('is-muted')
-      wrapper.unmount()
+    const counts = () => wrapper.find('[data-test="chat-bell-counts"]')
+    const byEmail = () => wrapper.find('[data-test="chat-bell-email"]')
+    const openBell = async (said = {}) => {
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true, ...said })
+      await bell().trigger('click')
+      await flushPromises()
+    }
+    const held = (server) => {
+      const answers = []
+      server.mockImplementation(
+        () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
+      )
+      return answers
+    }
 
+    it('opens the choice about this person, as the thread delivered it', async () => {
       mountWindow()
-      await threadSays({ exists: true, mutedByMe: false })
-      expect(bell().attributes('aria-pressed')).toBe('false')
-      // Whom a tap mutes, as the camera beside it says whom it calls (Bernd, 09.10.2026).
-      expect(bell().attributes('aria-label')).toBe('chatThread.muteOn {"name":"Carla-Sonne"}')
-      expect(bell().attributes('title')).toBe('chatThread.muteOn {"name":"Carla-Sonne"}')
+      await openBell({ mutedByMe: true, countsInMenu: false })
+      const choice = wrapper.find('[data-test="chat-bell-choice"]')
+      expect(choice.text()).toContain('chatBell.heading {"name":"Carla-Sonne"}')
+      expect(choice.text()).toContain('chatThread.messagesByEmail')
+      expect(counts().element.checked).toBe(false)
+      expect(byEmail().element.checked).toBe(false)
+      expect(bell().classes()).toContain('is-muted')
+      expect(bell().attributes('aria-label')).toContain('chatBell.uncounted')
+    })
+
+    it('is not crossed for the mails alone', async () => {
+      mountWindow()
+      await threadSays({ exists: true, mutedByMe: true, countsInMenu: true })
+      expect(bell().classes()).not.toContain('is-muted')
+      expect(bell().attributes('aria-label')).toBe('chatBell.heading {"name":"Carla-Sonne"}')
+    })
+
+    it('takes the person out of the number by the pair, and has number and lists asked again', async () => {
+      const answers = held(serverCounts)
+      mountWindow()
+      await openBell()
+      await counts().setValue(false)
+      expect(bell().classes()).toContain('is-muted')
+      expect(serverCounts).toHaveBeenCalledWith({
+        ref: { gradidoID: 'carla-id', communityUuid: 'home-uuid' },
+        countsInMenu: false,
+      })
+      expect(refreshContactsPanel).not.toHaveBeenCalled()
+
+      answers[0].resolve({ data: { setChatConversationCountsInMenu: true } })
+      await flushPromises()
+      expect(pollChatNow).toHaveBeenCalledTimes(1)
+      expect(refreshContactsPanel).toHaveBeenCalledTimes(1)
+      expect(counts().element.checked).toBe(false)
+      expect(serverMutes).not.toHaveBeenCalled()
+    })
+
+    // The window takes the person from the page anew (useContactWindow's lookup): the thread has not
+    // spoken again, what it said before the change is no news.
+    it('keeps what was saved when the same person is handed in anew', async () => {
+      serverCounts.mockResolvedValue({ data: { setChatConversationCountsInMenu: true } })
+      mountWindow()
+      await openBell()
+      await counts().setValue(false)
+      await flushPromises()
+      await wrapper.setProps({ contact: { ...CONTACT, user: { ...CONTACT.user } } })
+      await flushPromises()
+      expect(bell().classes()).toContain('is-muted')
+    })
+
+    it('mutes the mails with the other box, and lifts it', async () => {
+      serverMutes.mockResolvedValue({ data: { setChatConversationMuted: true } })
+      mountWindow({ ...CONTACT, user: { ...CONTACT.user, communityUuid: null } })
+      await openBell()
+      await byEmail().setValue(false)
+      await byEmail().setValue(true)
+      await flushPromises()
+      const ref = { gradidoID: 'carla-id', communityUuid: null }
+      expect(serverMutes.mock.calls).toEqual([[{ ref, muted: true }], [{ ref, muted: false }]])
+      expect(serverCounts).not.toHaveBeenCalled()
       expect(bell().classes()).not.toContain('is-muted')
     })
 
-    /**
-     * Switched here first and confirmed by the server after, as the heart does it; what it
-     * means is said once, as a hint (E-031). The pair as the thread asks with it.
-     */
-    it('mutes by the pair, switches at once and says what it means', async () => {
-      let answer
-      serverMutes.mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            answer = resolve
-          }),
-      )
-      mountWindow()
-      await threadSays({ exists: true, mutedByMe: false })
-
-      await bell().trigger('click')
-      expect(bell().attributes('aria-pressed')).toBe('true')
-      expect(serverMutes).toHaveBeenCalledWith({
-        ref: { gradidoID: 'carla-id', communityUuid: 'home-uuid' },
-        muted: true,
-      })
-
-      answer({ data: { setChatConversationMuted: true } })
-      await flushPromises()
-      expect(toastSuccess).toHaveBeenCalledWith('chatThread.mutedHint {"name":"Carla-Sonne"}')
-      expect(bell().attributes('aria-pressed')).toBe('true')
-    })
-
-    it('lifts it the same way, and says that too', async () => {
-      serverMutes.mockResolvedValue({ data: { setChatConversationMuted: true } })
-      mountWindow({ ...CONTACT, user: { ...CONTACT.user, communityUuid: null } })
-      await threadSays({ exists: true, mutedByMe: true })
-
-      await bell().trigger('click')
-      await flushPromises()
-
-      expect(serverMutes).toHaveBeenCalledWith({
-        ref: { gradidoID: 'carla-id', communityUuid: null },
-        muted: false,
-      })
-      expect(bell().attributes('aria-pressed')).toBe('false')
-      expect(toastSuccess).toHaveBeenCalledWith('chatThread.unmutedHint {"name":"Carla-Sonne"}')
-    })
-
     it('goes back and says so where the server fails', async () => {
-      serverMutes.mockRejectedValue(new Error('Network error'))
+      serverCounts.mockRejectedValue(new Error('Network error'))
       mountWindow()
-      await threadSays({ exists: true, mutedByMe: false })
-
-      await bell().trigger('click')
+      await openBell()
+      await counts().setValue(false)
       await flushPromises()
-
-      expect(bell().attributes('aria-pressed')).toBe('false')
+      expect(counts().element.checked).toBe(true)
       expect(toastError).toHaveBeenCalledWith('Network error')
-      expect(toastSuccess).not.toHaveBeenCalled()
     })
 
-    // `false` is no error but no change: there was no conversation to mark. Back, without a
-    // hint that would claim a change.
-    it('goes back without a word where the server changed nothing', async () => {
-      serverMutes.mockResolvedValue({ data: { setChatConversationMuted: false } })
+    // Pressed twice while nothing gets through: back to what the server holds.
+    it('ends at what the server holds where two changes in a row fail', async () => {
+      serverCounts.mockRejectedValue(new Error('Network error'))
       mountWindow()
-      await threadSays({ exists: true, mutedByMe: false })
-
-      await bell().trigger('click')
+      await openBell()
+      await counts().setValue(false)
+      await counts().setValue(true)
       await flushPromises()
-
-      expect(bell().attributes('aria-pressed')).toBe('false')
-      expect(toastSuccess).not.toHaveBeenCalled()
-      expect(toastError).not.toHaveBeenCalled()
-    })
-
-    // One switch at a time: a second tap while the first is on its way is turned away.
-    it('takes no second tap while the first is on its way', async () => {
-      serverMutes.mockImplementation(() => new Promise(() => {}))
-      mountWindow()
-      await threadSays({ exists: true, mutedByMe: false })
-
-      await bell().trigger('click')
-      await bell().trigger('click')
-
-      expect(serverMutes).toHaveBeenCalledTimes(1)
-      expect(bell().attributes('aria-pressed')).toBe('true')
+      expect(counts().element.checked).toBe(true)
     })
 
     /**
-     * The window stays and the person in it changes: an answer about the bell of the person
-     * before that comes back late changes nothing here, neither the bell nor a word
+     * The window stays and the person in it changes -- also to the same id in another community
+     * (KF-004): an answer about the person before changes nothing here and holds up nothing here
      * (coderabbit, PR #3974).
      */
-    it('lets a late answer for the person before change nothing', async () => {
-      const answers = []
-      serverMutes.mockImplementation(
-        () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
-      )
+    it.each([
+      ['another person', () => STRANGER],
+      [
+        'the same id in another community',
+        () => ({ ...CONTACT, user: { ...CONTACT.user, communityUuid: 'provence-uuid' } }),
+      ],
+    ])('is not touched by a late answer, now showing %s', async (_, next) => {
+      const answers = held(serverCounts)
       mountWindow()
-      await threadSays({ exists: true, mutedByMe: true })
-      await bell().trigger('click')
-
-      await wrapper.setProps({ contact: STRANGER })
-      await threadSays({ exists: true, mutedByMe: false })
-      answers[0].reject(new Error('Network error'))
+      await openBell()
+      await counts().setValue(false)
       await flushPromises()
 
-      expect(bell().attributes('aria-pressed')).toBe('false')
-      expect(toastError).not.toHaveBeenCalled()
-      expect(toastSuccess).not.toHaveBeenCalled()
-    })
-
-    // …and it holds up nothing here, nor lets go of the one switch at a time for the next person.
-    it('is not held up by the answer for the person before, nor let go by it', async () => {
-      const answers = []
-      serverMutes.mockImplementation(() => new Promise((resolve) => answers.push(resolve)))
-      mountWindow()
-      await threadSays({ exists: true, mutedByMe: false })
-      await bell().trigger('click')
-
-      await wrapper.setProps({ contact: STRANGER })
-      await threadSays({ exists: true, mutedByMe: false })
-      await bell().trigger('click')
-      expect(serverMutes).toHaveBeenCalledTimes(2)
-      expect(serverMutes).toHaveBeenLastCalledWith({
-        ref: { gradidoID: 'sarah-id', communityUuid: 'provence-uuid' },
-        muted: true,
-      })
-
-      answers[0]({ data: { setChatConversationMuted: true } })
-      await flushPromises()
-      await bell().trigger('click')
-
-      expect(serverMutes).toHaveBeenCalledTimes(2)
-      expect(bell().attributes('aria-pressed')).toBe('true')
-      expect(toastSuccess).not.toHaveBeenCalled()
-    })
-
-    // The window knows the conversation by the pair the thread is keyed by (KF-004): the same
-    // id in another community is another conversation (coderabbit, PR #3974).
-    it('takes the same id in another community for another conversation', async () => {
-      const answers = []
-      serverMutes.mockImplementation(
-        () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
-      )
-      mountWindow()
-      await threadSays({ exists: true, mutedByMe: true })
-      await bell().trigger('click')
-
-      await wrapper.setProps({
-        contact: { ...CONTACT, user: { ...CONTACT.user, communityUuid: 'provence-uuid' } },
-      })
+      await wrapper.setProps({ contact: next() })
       expect(bell().exists()).toBe(false)
-      await threadSays({ exists: true, mutedByMe: false })
+      await openBell()
+      expect(counts().element.checked).toBe(true)
+      await counts().setValue(false)
+      await flushPromises()
+      expect(serverCounts).toHaveBeenCalledTimes(2)
+      expect(serverCounts.mock.calls[1][0].ref.communityUuid).toBe('provence-uuid')
+
       answers[0].reject(new Error('Network error'))
       await flushPromises()
-
-      expect(bell().attributes('aria-pressed')).toBe('false')
+      expect(counts().element.checked).toBe(false)
       expect(toastError).not.toHaveBeenCalled()
     })
 
-    /**
-     * ⚠️ A window that only closed lets the contact go (useContactWindow), and that is no other
-     * person: the hint still says what became of the person just seen.
-     */
-    it('still says what became of the bell when the window only closed', async () => {
-      let answer
-      serverMutes.mockImplementation(
-        () =>
-          new Promise((resolve) => {
-            answer = resolve
-          }),
-      )
+    // Else two saves for one row are on their way at once, and the older may arrive last.
+    it('sends the next change only after the one still on its way, back at the same person', async () => {
+      const answers = held(serverCounts)
       mountWindow()
-      await threadSays({ exists: true, mutedByMe: false })
-      await bell().trigger('click')
-
-      await wrapper.setProps({ contact: null })
-      answer({ data: { setChatConversationMuted: true } })
+      await openBell()
+      await counts().setValue(false)
       await flushPromises()
+      await wrapper.setProps({ contact: STRANGER })
+      await wrapper.setProps({ contact: CONTACT })
+      await openBell()
+      expect(counts().element.checked).toBe(false)
+      await counts().setValue(true)
+      await flushPromises()
+      expect(serverCounts).toHaveBeenCalledTimes(1)
 
-      expect(toastSuccess).toHaveBeenCalledWith('chatThread.mutedHint {"name":"Carla-Sonne"}')
+      answers[0].resolve({ data: { setChatConversationCountsInMenu: true } })
+      await flushPromises()
+      expect(serverCounts.mock.calls.map(([sent]) => sent.countsInMenu)).toEqual([false, true])
+      expect(counts().element.checked).toBe(true)
+    })
+
+    it('keeps a newer press where an older one with the same value fails', async () => {
+      const answers = held(serverCounts)
+      mountWindow()
+      await openBell()
+      await counts().setValue(false)
+      await counts().setValue(true)
+      await counts().setValue(false)
+      await flushPromises()
+      answers[0].reject(new Error('Network error'))
+      await flushPromises()
+      expect(counts().element.checked).toBe(false)
+      for (const next of [1, 2]) {
+        answers[next].resolve({ data: { setChatConversationCountsInMenu: true } })
+        await flushPromises()
+      }
+      expect(counts().element.checked).toBe(false)
+    })
+
+    // A window that only closed is no other person: a refusal is still said.
+    it('still says what went wrong when the window only closed', async () => {
+      const answers = held(serverCounts)
+      mountWindow()
+      await openBell()
+      await counts().setValue(false)
+      await flushPromises()
+      await wrapper.setProps({ contact: null })
+      answers[0].reject(new Error('Network error'))
+      await flushPromises()
+      expect(toastError).toHaveBeenCalledWith('Network error')
     })
   })
 
@@ -1839,7 +1846,7 @@ describe('ContactWindow', () => {
     /** The question open, for a person with or without a conversation so far. */
     const asked = async ({ exists = true } = {}) => {
       mountWindow()
-      await threadSays({ exists, mutedByMe: false })
+      await threadSays({ exists, mutedByMe: false, countsInMenu: true })
       await camera().trigger('click')
     }
 
@@ -1864,11 +1871,11 @@ describe('ContactWindow', () => {
       mountWindow()
       expect(camera().exists()).toBe(false)
 
-      await threadSays({ exists: false, mutedByMe: false })
+      await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
       expect(camera().exists()).toBe(true)
       expect(bell().exists()).toBe(false)
 
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
       expect(camera().exists()).toBe(true)
     })
 
@@ -1894,13 +1901,13 @@ describe('ContactWindow', () => {
 
     it('is gone again for the next person, until their thread has spoken', async () => {
       mountWindow()
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
       expect(camera().exists()).toBe(true)
 
       await wrapper.setProps({ contact: STRANGER })
       expect(camera().exists()).toBe(false)
 
-      await threadSays({ exists: false, mutedByMe: false })
+      await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
       expect(camera().exists()).toBe(true)
     })
 
@@ -1909,7 +1916,7 @@ describe('ContactWindow', () => {
     // reader.
     it('is a button a keyboard reaches, named by what it starts and with whom', async () => {
       mountWindow()
-      await threadSays({ exists: false, mutedByMe: false })
+      await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
 
       expect(camera().element.tagName).toBe('BUTTON')
       expect(camera().attributes('type')).toBe('button')
@@ -3124,7 +3131,7 @@ describe('ContactWindow', () => {
         }
         const handedOver = async () => {
           mountWindow()
-          await threadSays({ exists: true, mutedByMe: false })
+          await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
           await wrapper
             .findComponent({ name: 'ChatThread' })
             .vm.$emit('editVideo', { message: { messageUuid: 'uuid-7' }, invitation: INVITATION })
@@ -3188,7 +3195,7 @@ describe('ContactWindow', () => {
       describe('a duplicated invitation', () => {
         const duplicated = async (invitation) => {
           mountWindow()
-          await threadSays({ exists: true, mutedByMe: false })
+          await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
           await wrapper.findComponent({ name: 'ChatThread' }).vm.$emit('duplicateVideo', invitation)
           await flushPromises()
         }
@@ -4159,7 +4166,7 @@ describe('ContactWindow', () => {
       /** The window open, and the thread handing it the link of an invitation. */
       const clicked = async (roomUrl = ROOM_WITH_DEFAULT) => {
         mountWindow()
-        await threadSays({ exists: true, mutedByMe: false })
+        await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
         wrapper.findComponent({ name: 'ChatThread' }).vm.join(roomUrl, 'uuid-7')
         await flushPromises()
       }
@@ -4344,7 +4351,7 @@ describe('ContactWindow', () => {
         // (ChatMessageText): the thread stand-in hands it on as the text of a message does.
         it('notes the invitation where the link opened the room itself', async () => {
           mountWindow()
-          await threadSays({ exists: true, mutedByMe: false })
+          await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
 
           wrapper.findComponent({ name: 'ChatThread' }).vm.joined(ROOM_WITH_DEFAULT, 'uuid-7')
 
@@ -4356,7 +4363,7 @@ describe('ContactWindow', () => {
         it('notes nothing where the thread finds no invitation for the link', async () => {
           threadRooms.mockImplementation(() => null)
           mountWindow()
-          await threadSays({ exists: true, mutedByMe: false })
+          await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
 
           wrapper.findComponent({ name: 'ChatThread' }).vm.joined(ROOM_WITH_DEFAULT, 'uuid-7')
 
@@ -4389,7 +4396,7 @@ describe('ContactWindow', () => {
   // reaches the bell and the way out.
   it('makes the bell and the send button buttons a keyboard reaches', async () => {
     mountWindow()
-    await threadSays({ exists: true, mutedByMe: false })
+    await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
     for (const mark of [bell(), sendButton()]) {
       expect(mark.element.tagName).toBe('BUTTON')
       expect(mark.attributes('type')).toBe('button')
@@ -4810,7 +4817,7 @@ describe('ContactWindow', () => {
 
     const openWithMarks = async () => {
       mountWindow()
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
     }
 
     it('keeps the row in its own measure where the marks fit beside the button', async () => {
@@ -4999,7 +5006,7 @@ describe('ContactWindow', () => {
         { user: { ...CONTACT.user }, homeCommunity: true },
         { fromGroup: GROUP, firstContact: true },
       )
-      await threadSays({ exists: false, mutedByMe: false })
+      await threadSays({ exists: false, mutedByMe: false, countsInMenu: true })
       const row = wrapper.find('.contact-window-send').element
       const box = row.querySelector('.contact-window-marks')
       const [observer] = observers
@@ -5007,7 +5014,7 @@ describe('ContactWindow', () => {
       expect(observer.watched).toEqual([row, ...row.children])
       expect(observer.watched).toContain(box)
 
-      await threadSays({ exists: true, mutedByMe: false })
+      await threadSays({ exists: true, mutedByMe: false, countsInMenu: true })
       expect(wrapper.find('.contact-window-marks').element).toBe(box)
       expect(box.children.length).toBeGreaterThan(0)
       layOut({ row: 272 })

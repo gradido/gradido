@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 import { sendChatGroupMessageEmail } from 'core'
+import { fullUser } from 'core/test/fullUser'
 import {
   ChatConversationMemberRole,
   ChatConversationMemberSelect,
@@ -79,7 +80,14 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lena,
+  user: fullUser({
+    id: 1,
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: 'lena',
+    firstName: 'Lena',
+    lastName: 'Near',
+  }),
 })
 
 const group = {
@@ -106,6 +114,7 @@ const memberRow = (
   joinedAt: new Date('2026-09-29T08:00:00.000Z'),
   lastReadMessageId: null,
   mutedAt,
+  countsInMenu: true,
 })
 
 const findGroup = dbFindChatGroupByUuid as jest.Mock

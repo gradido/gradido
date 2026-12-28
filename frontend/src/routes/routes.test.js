@@ -62,6 +62,9 @@ describe('the right-hand column is a property of the route', () => {
     expect(byPath['/matching/karte'].meta.bareChrome).toBe(true)
     expect(byPath['/matching/karte'].meta.rightSide).toBeNull()
     expect(byPath['/matching/:tab'].meta.rightSide).toBe('matching')
+    // Another member's matching is the same map, so it is laid out as the map is.
+    expect(byPath['/matching/member/:gradidoID'].meta.bareChrome).toBe(true)
+    expect(byPath['/matching/member/:gradidoID'].meta.rightSide).toBeNull()
   })
 
   /**
@@ -199,10 +202,11 @@ describe('the settings are one flag on the route', () => {
 
 describe('routes', () => {
   describe('with MATCHING_ACTIVE on', () => {
-    it('registers all three matching routes', async () => {
+    it('registers all four matching routes', async () => {
       expect(matchingPathsOf(await loadRoutes(true))).toEqual([
         '/matching',
         '/matching/karte',
+        '/matching/member/:gradidoID',
         '/matching/:tab',
       ])
     })

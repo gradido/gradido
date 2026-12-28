@@ -1,4 +1,3 @@
-// AI-GENERATED — not an architecture reference
 #include "user/UserQueries.h"
 
 #ifdef HAVE_TRILOGY
@@ -10,11 +9,14 @@ namespace gradido::user {
     namespace {
         using db::Error;
 
-        // dbFindUserRoleByGradidoId
-        const db::Statement USER_ROLE(
-            "SELECT u.id, r.role, r.support_duty FROM users u"
+        // dbFindAuthUserByGradidoId
+        const db::Statement AUTH_USER(
+            "SELECT u.id, r.role, r.support_duty, u.creation_allowed, c.email_checked, u.created_at FROM users u"
+            " JOIN user_contacts c ON c.id = u.email_id"
             " LEFT JOIN user_roles r ON r.user_id = u.id"
             " WHERE u.gradido_id = ? AND u.`foreign` = 0 AND u.deleted_at IS NULL LIMIT 1");
+        // dbCountUsers
+        const db::Statement COUNT_USERS("SELECT COUNT(*) FROM users WHERE `foreign` = 0 AND (? OR deleted_at IS NULL)");
         // dbSelectLastBalanceAndOpenLinkHolds: one statement, so booking and links see the same
         // committed state; the booking (kind 0) first. Every ? after the first user id is the time.
         const db::Statement LAST_BALANCE_AND_OPEN_LINK_HOLDS(
@@ -80,6 +82,7 @@ namespace gradido::user {
             connection.finish();
             return answer;
         }
+        answer.lastTransaction = true;
         db::integerOf(row[1], lastId);
         // TODO: remove after make balance column not null in db
         if (row[2].is_null || !db::integerOf(row[2], total)) {
@@ -87,32 +90,33 @@ namespace gradido::user {
         }
         total = decayed(total, decaySeconds(db::toMillis(row[4]), timeMs, "transaction", lastId), "transaction", lastId);
         while (connection.next(row)) {
-            int64_t linkId = 0, hold = 0;
+            int64_t linkId = 0, hold = 0, amount = 0;
             db::integerOf(row[1], linkId);
-            if (row[3].is_null || row[2].is_null || !db::integerOf(row[2], hold)) {
+            if (row[3].is_null || row[2].is_null || !db::integerOf(row[2], hold) || !db::integerOf(row[3], amount)) {
                 throw Error("NULL amount and/or holdAvailableAmount on transaction_links: " + std::to_string(linkId));
             }
-            total -= decayed(hold, decaySeconds(db::toMillis(row[4]), timeMs, "transaction link", linkId), "transaction link", linkId);
+            answer.linkHold += decayed(hold, decaySeconds(db::toMillis(row[4]), timeMs, "transaction link", linkId), "transaction link", linkId);
+            answer.linkAmount += amount;
             ++answer.linkCount;
         }
 
-        if (!grdd_unit_round_to_precision(&answer.balance, total, 2)) {
+        if (!grdd_unit_round_to_precision(&answer.balance, total - answer.linkHold, 2)) {
             throw Error("rounding the balance failed");
         }
         return answer;
     }
 
-    MemberRole roleByGradidoId(db::Connection& connection, const Uuid& gradidoId)
+    AuthUser authUserByGradidoId(db::Connection& connection, const Uuid& gradidoId)
     {
-        MemberRole member;
+        AuthUser member;
         trilogy_binary_value_t bind;
         db::bindBytes(bind, gradidoId.data(), ARNM_UUID_BINARY_SIZE);
-        connection.execute(USER_ROLE, &bind);
+        connection.execute(AUTH_USER, &bind);
         db::Row row;
         if (!connection.next(row)) {
             return member;
         }
-        int64_t id = 0, supportDuty = 0;
+        int64_t id = 0, supportDuty = 0, creationAllowed = 0;
         if (!db::integerOf(row[0], id) || id <= 0 || id > UINT32_MAX) {
             throw Error("users: unexpected id");
         }
@@ -123,8 +127,28 @@ namespace gradido::user {
             member.role.assign(static_cast<const char*>(row[1].as.str.data), row[1].as.str.len);
         }
         member.supportDuty = !row[2].is_null && db::integerOf(row[2], supportDuty) && supportDuty != 0;
+        if (!db::integerOf(row[3], creationAllowed)) {
+            throw Error("users: unexpected creation_allowed");
+        }
+        member.creationAllowed = creationAllowed != 0;
+        db::read(row[4], member.emailChecked);
+        db::readMillis(row[5], member.createdAtMs);
         connection.finish();
         return member;
+    }
+
+    uint32_t countUsers(db::Connection& connection, bool withDeleted)
+    {
+        trilogy_binary_value_t bind;
+        db::bindInteger(bind, withDeleted ? 1 : 0);
+        connection.execute(COUNT_USERS, &bind);
+        db::Row row;
+        int64_t users = 0;
+        if (!connection.next(row) || !db::integerOf(row[0], users) || users < 0 || users > UINT32_MAX) {
+            throw Error("users: unexpected count");
+        }
+        connection.finish();
+        return static_cast<uint32_t>(users);
     }
 
     void fullUserByGradidoId(db::Connection& connection, const Uuid& gradidoId, FullUser& out)

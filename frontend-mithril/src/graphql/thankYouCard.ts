@@ -1,21 +1,51 @@
 // AI-GENERATED — not an architecture reference
 import gql from 'graphql-tag'
 
-// shortcut: only what the settings menu reads of the two; the card's page (step 9) asks more of
-// these same documents
-export const thankYouCardSettings = gql`
+/**
+ * The member's limits and cards. No settings are the card function switched off: they come with
+ * the PIN and go with it.
+ */
+export const thankYouCard = gql`
   query {
     thankYouCardSettings {
-      updatedAt
+      maxPerPayment
+      maxPerDay
+    }
+    thankYouCards {
+      id
+      code
+      label
+      blockedAt
     }
   }
 `
 
-export const thankYouCards = gql`
-  query {
-    thankYouCards {
+export const deleteThankYouCardSettings = gql`
+  mutation {
+    deleteThankYouCardSettings
+  }
+`
+
+export const createThankYouCard = gql`
+  mutation ($label: String!) {
+    createThankYouCard(label: $label) {
       id
-      blockedAt
+    }
+  }
+`
+
+export const blockThankYouCard = gql`
+  mutation ($cardId: Int!) {
+    blockThankYouCard(cardId: $cardId) {
+      id
+    }
+  }
+`
+
+export const unblockThankYouCard = gql`
+  mutation ($cardId: Int!) {
+    unblockThankYouCard(cardId: $cardId) {
+      id
     }
   }
 `

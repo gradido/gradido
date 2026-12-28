@@ -23,6 +23,7 @@ import {
 } from 'core'
 import {
   AppDatabase,
+  contributionsRepro,
   Contribution as DbContribution,
   dbCountContributionsInProgressByUserId,
   dbFindMemberAvatarTimestamps,
@@ -43,12 +44,15 @@ import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { colleagueNoteOnQuestion } from '@/data/ContributionConversation.logic'
 import { CREATION_NOT_ALLOWED } from '@/data/ProjectAccount.logic'
 import { UpdateUnconfirmedContributionContext } from '@/interactions/updateUnconfirmedContribution/UpdateUnconfirmedContribution.context'
-import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { attachContributionCreationGroups } from './util/attachContributionCreationGroups'
 import { attachMessageAvatarDates } from './util/attachMessageAvatarDates'
 import { confirmContributionAs } from './util/confirmContributionAs'
-import { setContributionCreationGroups } from './util/contributionCreationGroups'
+import {
+  replaceContributionCreationGroups,
+  setContributionCreationGroups,
+} from './util/contributionCreationGroups'
 import {
   COMMUNITY_WINDOW_MONTHS,
   contributionFrontendLink,
@@ -56,7 +60,7 @@ import {
   loadUserContributions,
 } from './util/contributions'
 import { createUserContribution } from './util/createUserContribution'
-import { getOpenCreations, getUserCreation, validateContribution } from './util/creations'
+import { getOpenCreations, validateContribution } from './util/creations'
 import { extractGraphQLFieldPaths, extractGraphQLFields } from './util/extractGraphQLFields'
 import { findContributions, HANDLED_FILTER } from './util/findContributions'
 import {
@@ -77,6 +81,64 @@ export const CREATION_GROUPS_EDITABLE_STATUS: string[] = [
   ContributionStatus.IN_PROGRESS,
 ]
 
+/**
+ * A page of the member's own contributions, those a moderator asked back first, with their
+ * threads without the moderators' notes: the GraphQL query `listContributions` and
+ * GET /api/contributions/own answer with it.
+ */
+export async function ownContributionsPage(
+  userId: number,
+  pagination: Paginated,
+  filter?: ContributionFilterArgs | null,
+): Promise<ContributionListResult> {
+  const [dbContributions, count] = await loadUserContributions(userId, pagination, filter)
+
+  // show contributions in progress first
+  const inProgressContributions = dbContributions.filter(
+    (contribution) => contribution.contributionStatus === ContributionStatus.IN_PROGRESS,
+  )
+  const notInProgressContributions = dbContributions.filter(
+    (contribution) => contribution.contributionStatus !== ContributionStatus.IN_PROGRESS,
+  )
+
+  const result = new ContributionListResult(
+    count,
+    [...inProgressContributions, ...notInProgressContributions].map((contribution) => {
+      // filter out moderator messages for this call
+      contribution.messages = contribution.messages?.filter(
+        (message) =>
+          (message.type as ContributionMessageType) !== ContributionMessageType.MODERATOR,
+      )
+      return contribution
+    }),
+  )
+  await attachContributionCreationGroups(result.contributionList)
+  // ⛔ HERE, and not only in listContributionMessages: this list is what the wallet's
+  // contribution page really reads -- the thread arrives embedded in the contribution, and
+  // the other one is called by nothing. A picture date put only there would have been
+  // written, tested and shipped without a single screen ever reading it.
+  await attachMessageAvatarDates(result.contributionList.flatMap((item) => item.messages ?? []))
+  return result
+}
+
+/**
+ * A page of the community's contributions of the months it shows, never with a name: the GraphQL
+ * query `listAllContributions` and GET /api/contributions/community answer with it.
+ */
+export async function communityContributionsPage(
+  pagination: Paginated,
+  filter?: ContributionFilterArgs | null,
+): Promise<CommunityContributionListResult> {
+  const [dbContributions, count] = await loadAllContributions(pagination, filter)
+  const result = new CommunityContributionListResult(
+    count,
+    dbContributions,
+    COMMUNITY_WINDOW_MONTHS,
+  )
+  await attachContributionCreationGroups(result.contributionList)
+  return result
+}
+
 @Resolver(() => Contribution)
 export class ContributionResolver {
   @Authorized([RIGHTS.ADMIN_LIST_CONTRIBUTIONS])
@@ -87,7 +149,7 @@ export class ContributionResolver {
   ): Promise<Contribution> {
     // Reading one contribution by id is a way past the list, so it carries the same group
     // scope as the list and as every action taken by id.
-    await assertContributionInModeratorScope(id, context.user?.userRole)
+    await assertContributionInModeratorScope(id, getUser(context).role)
     // The member comes along, with the address in force: the admin replaces a list row with
     // this answer, and without the relation the row came back with `user: null`. Deleted
     // members stay out, as they do in the list - its joins are built before its
@@ -113,7 +175,7 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<UnconfirmedContribution> {
     const clientTimezoneOffset = getClientTimezoneOffset(context)
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     const contribution = await createUserContribution(user, contributionArgs, clientTimezoneOffset)
     return new UnconfirmedContribution(contribution)
   }
@@ -124,10 +186,10 @@ export class ContributionResolver {
   @Mutation(() => Boolean)
   async assignContributionCreationGroups(
     @Arg('contributionId', () => Int) contributionId: number,
-    @Arg('tags', () => [String]) tags: string[],
+    @Arg('creationGroupIds', () => [Int]) creationGroupIds: number[],
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(contributionId, context.user?.userRole)
+    await assertContributionInModeratorScope(contributionId, getUser(context).role)
     const contribution = await DbContribution.findOne({ where: { id: contributionId } })
     if (!contribution) {
       throw new LogError('Contribution not found', contributionId)
@@ -141,9 +203,9 @@ export class ContributionResolver {
         contribution.contributionStatus,
       )
     }
-    // strict: a moderator moving a contribution onto a tag that does not exist would
+    // strict: a moderator moving a contribution onto a group that does not exist would
     // otherwise empty its group and still report success.
-    await setContributionCreationGroups(contribution.id, tags, { strict: true })
+    await setContributionCreationGroups(contribution.id, creationGroupIds, { strict: true })
     return true
   }
 
@@ -188,35 +250,7 @@ export class ContributionResolver {
     @Arg('filter', () => ContributionFilterArgs, { nullable: true })
     filter?: ContributionFilterArgs | null,
   ): Promise<ContributionListResult> {
-    const user = getUser(context)
-    const [dbContributions, count] = await loadUserContributions(user.id, pagination, filter)
-
-    // show contributions in progress first
-    const inProgressContributions = dbContributions.filter(
-      (contribution) => contribution.contributionStatus === ContributionStatus.IN_PROGRESS,
-    )
-    const notInProgressContributions = dbContributions.filter(
-      (contribution) => contribution.contributionStatus !== ContributionStatus.IN_PROGRESS,
-    )
-
-    const result = new ContributionListResult(
-      count,
-      [...inProgressContributions, ...notInProgressContributions].map((contribution) => {
-        // filter out moderator messages for this call
-        contribution.messages = contribution.messages?.filter(
-          (message) =>
-            (message.type as ContributionMessageType) !== ContributionMessageType.MODERATOR,
-        )
-        return contribution
-      }),
-    )
-    await attachContributionCreationGroups(result.contributionList)
-    // ⛔ HERE, and not only in listContributionMessages: this is the query the wallet's
-    // contribution page really uses -- the thread arrives embedded in the contribution, and
-    // the other one is called by nothing. A picture date put only there would have been
-    // written, tested and shipped without a single screen ever reading it.
-    await attachMessageAvatarDates(result.contributionList.flatMap((item) => item.messages ?? []))
-    return result
+    return ownContributionsPage(getUser(context).id, pagination, filter)
   }
 
   /**
@@ -246,14 +280,7 @@ export class ContributionResolver {
     @Arg('filter', () => ContributionFilterArgs, { nullable: true })
     filter?: ContributionFilterArgs | null,
   ): Promise<CommunityContributionListResult> {
-    const [dbContributions, count] = await loadAllContributions(pagination, filter)
-    const result = new CommunityContributionListResult(
-      count,
-      dbContributions,
-      COMMUNITY_WINDOW_MONTHS,
-    )
-    await attachContributionCreationGroups(result.contributionList)
-    return result
+    return communityContributionsPage(pagination, filter)
   }
 
   @Authorized([RIGHTS.UPDATE_CONTRIBUTION])
@@ -269,11 +296,19 @@ export class ContributionResolver {
       contributionArgs,
       context,
     )
-    const { contribution, contributionMessage } = await updateUnconfirmedContributionContext.run()
+    const { contribution, contributionMessage, creationGroups } =
+      await updateUnconfirmedContributionContext.run()
     await db.getDataSource().transaction(async (transactionalEntityManager: EntityManager) => {
       await transactionalEntityManager.save(contribution)
       if (contributionMessage) {
         await transactionalEntityManager.save(contributionMessage)
+      }
+      if (creationGroups) {
+        await replaceContributionCreationGroups(
+          contribution.id,
+          creationGroups,
+          transactionalEntityManager,
+        )
       }
     })
     const user = getUser(context)
@@ -323,7 +358,10 @@ export class ContributionResolver {
 
     const moderator = getUser(context)
     logger.trace('moderator: ', moderator.id)
-    const creations = await getUserCreation(emailContact.userId, clientTimezoneOffset)
+    const creations = await contributionsRepro().openCreationSums(
+      emailContact.userId,
+      clientTimezoneOffset,
+    )
     logger.trace('creations:', creations)
     const creationDateObj = new Date(creationDate)
     logger.trace('creationDateObj:', creationDateObj)
@@ -354,7 +392,7 @@ export class ContributionResolver {
       amountGdd4: amount,
     })
 
-    return getUserCreation(emailContact.userId, clientTimezoneOffset)
+    return contributionsRepro().openCreationSums(emailContact.userId, clientTimezoneOffset)
   }
 
   @Authorized([RIGHTS.ADMIN_UPDATE_CONTRIBUTION])
@@ -363,7 +401,7 @@ export class ContributionResolver {
     @Args() adminUpdateContributionArgs: AdminUpdateContributionArgs,
     @Ctx() context: Context,
   ): Promise<AdminUpdateContribution> {
-    await assertContributionInModeratorScope(adminUpdateContributionArgs.id, context.user?.userRole)
+    await assertContributionInModeratorScope(adminUpdateContributionArgs.id, getUser(context).role)
     const logger = createLogger()
     logger.addContext('contribution', adminUpdateContributionArgs.id)
     const updateUnconfirmedContributionContext = new UpdateUnconfirmedContributionContext(
@@ -466,7 +504,7 @@ export class ContributionResolver {
     // covers BOTH moderator kinds — a MODERATOR_AI is a moderator who may additionally use
     // Crea, so the same visibility scope applies (see isScopedModeratorRole).
     // Admins (and other roles) are unrestricted -> scope null.
-    const activeRole = context.user?.userRole
+    const activeRole = getUser(context).role
     const moderatorScope = moderatorScopeOfRole(activeRole)
     // "Meine Gruppen" (MG1), from the role row loaded with the request: no query of its own.
     const handled =
@@ -550,7 +588,7 @@ export class ContributionResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(id, context.user?.userRole)
+    await assertContributionInModeratorScope(id, getUser(context).role)
     const contribution = await DbContribution.findOne({ where: { id } })
     if (!contribution) {
       throw new LogError('Contribution not found', id)
@@ -599,8 +637,8 @@ export class ContributionResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(id, context.user?.userRole)
-    const moderatorUser = getUser(context)
+    await assertContributionInModeratorScope(id, getUser(context).role)
+    const moderatorUser = getUserLegacy(context)
     const clientTimezoneOffset = getClientTimezoneOffset(context)
     await confirmContributionAs(id, moderatorUser, clientTimezoneOffset)
     return true
@@ -627,7 +665,7 @@ export class ContributionResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    await assertContributionInModeratorScope(id, context.user?.userRole)
+    await assertContributionInModeratorScope(id, getUser(context).role)
     const contributionToUpdate = await DbContribution.findOne({
       where: {
         id,

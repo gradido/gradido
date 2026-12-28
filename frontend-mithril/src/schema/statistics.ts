@@ -1,6 +1,5 @@
-import * as v from 'valibot'
+import { type CommunityStatisticsResult, communityStatisticsResultSchema } from 'shared/browser'
 
-export const communityStatisticsSchema = v.object({
-  communityStatistics: v.object({ totalUsers: v.number() }),
-})
-export type CommunityStatistics = v.InferOutput<typeof communityStatisticsSchema>
+/** The answer of GET /api/community-statistics. */
+export type CommunityStatistics = CommunityStatisticsResult
+export { communityStatisticsResultSchema as communityStatisticsSchema }

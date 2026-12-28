@@ -439,13 +439,13 @@ describe('Navbar', () => {
       vi.unstubAllGlobals()
     })
 
-    // A button, not an anchor. An anchor without a target is in no tab order, so the
-    // address could not be copied by anybody working without a mouse.
-    it('offers the copy control to the keyboard', () => {
+    // A link to the page behind the address and a copy button behind it (Bernd, 22.12.2026),
+    // both in the tab order: the link with a target, the button as a button.
+    it('offers the link and the copy control to the keyboard', () => {
       const control = addressLine().find('button')
       expect(control.exists()).toBe(true)
       expect(control.attributes('type')).toBe('button')
-      expect(addressLine().find('a').exists()).toBe(false)
+      expect(addressLine().find('a').attributes('href')).toMatch(/\/u\/username$/)
     })
 
     // Bernd's decision on the mockup: the icon sits behind the address, not in front of it.

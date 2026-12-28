@@ -26,6 +26,7 @@ export type Contact = {
   bookings: number
   origin?: string | null
   unreadChatMessages?: number
+  countsInMenu?: boolean
   chatPreview?: { unread?: boolean; [field: string]: unknown } | null
   homeCommunity?: boolean
   [field: string]: unknown

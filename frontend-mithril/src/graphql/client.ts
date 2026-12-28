@@ -1,12 +1,13 @@
 import CONFIG from '@frontend/config'
 import { type DocumentNode, print } from 'graphql'
 import m from 'mithril'
-import type { Result } from 'shared/browser'
+import { PASSWORD_CONFIRMATION_REQUIRED, type Result } from 'shared/browser'
 import * as v from 'valibot'
 import { toastErrorAfterReload } from '@/components/ui/Toasts'
 import { session } from '@/data/Session'
 import { t } from '@/i18n'
 import { appOutdated } from '@/store/appOutdated'
+import { passwordConfirmation } from '@/store/passwordConfirmation'
 
 // What a GraphQL server answers with, whatever was asked.
 const answerSchema = v.object({
@@ -28,11 +29,14 @@ const REVOKED = '403.13 - Client certificate revoked'
  * Sends `document` to the backend as the member signed in, and reads the answer through `schema`:
  * what the caller uses of it, with defaults where the server may send null.
  *
+ * Where the server wants the password first, the member is asked for it, and the question goes again.
+ *
  * A failure the wallet is not to blame for -- no network, an error of the server, an answer that
  * does not fit -- is returned. A mistake of the caller throws: a variable `document` does not
  * declare.
  *
- * `background`: no redraw.
+ * `background`: asked by the wallet on its own, not by the member (a poll): no redraw, and the
+ * token's successor is not taken, so that an open tab does not keep the session alive.
  * `anonymous`: asked as nobody, whatever token lies on the device (the sign-in, a new account, a
  * forgotten password): with another member's token the server would judge the answer by their role.
  * `signingOut`: the sign-out's own question. A revoked certificate does not end the session here:
@@ -108,10 +112,15 @@ export async function request<const TSchema extends v.GenericSchema>(
     // logout loads the page anew, at the sign-in: said there
     toastErrorAfterReload(t('error.session-expired'))
     session.revoke(bearer)
-  } else if (token) {
+  } else if (token && !background) {
     session.updateToken(token, askingMemberId)
   }
 
+  if (answer.errors?.[0]?.message === PASSWORD_CONFIRMATION_REQUIRED && !background) {
+    return (await passwordConfirmation.ask())
+      ? request(document, variables, schema)
+      : { success: false, error: new Error(t('lite.not-confirmed')) }
+  }
   if (answer.errors) {
     return {
       success: false,

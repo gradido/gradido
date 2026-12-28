@@ -97,3 +97,17 @@ test('sends nothing by Enter straight after a field stopped fitting', async ({ p
   await expect(page.getByTestId('sent')).toHaveText('[]')
   expect(errors).toEqual([])
 })
+
+test('gives up by its cancel button, which is locked while it sends', async ({ page }) => {
+  const cancel = page.getByTestId('button-cancel')
+  await cancel.click()
+  await expect(page.getByTestId('cancelled')).toHaveText('1')
+
+  await page.getByLabel('Memo').fill('Danke!')
+  await page.getByLabel('Amount').fill('1.5')
+  await page.getByRole('button', { name: 'Send' }).click()
+  await expect(cancel).toBeDisabled()
+  await page.getByTestId('answer').click()
+  await expect(cancel).toBeEnabled()
+  await expect(page.getByTestId('cancelled')).toHaveText('1')
+})

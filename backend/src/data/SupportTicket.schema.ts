@@ -3,10 +3,15 @@ import { SupportTicketResubmission, SupportTicketStatus } from 'database'
 import {
   messageSchemaWithMessages,
   positiveIntegerSchema,
+  supportTicketsPageSchema,
   supportTicketTextSchemaWithMessages,
 } from 'shared'
 import * as v from 'valibot'
-import { SUPPORT_TICKETS_PAGE_SIZE_MAX } from './SupportTicket.logic'
+import {
+  GROUPED_FILTER,
+  HANDLED_FILTER,
+  UNTAGGED_FILTER,
+} from '@/graphql/resolver/util/findContributions'
 
 // ⛔ The messages quote nothing of what was sent: a message can end up in the error log.
 const TEXT_REFUSED = 'Support request: the text is too short or too long'
@@ -48,12 +53,6 @@ export const supportTicketResubmissionSchema = v.pipe(
   v.transform((moment): SupportTicketResubmission => (moment === undefined ? 'keep' : moment)),
 )
 
-/** A page of the member's own requests. */
-export const supportTicketsPageSchema = v.object({
-  currentPage: positiveIntegerSchema,
-  pageSize: v.pipe(positiveIntegerSchema, v.maxValue(SUPPORT_TICKETS_PAGE_SIZE_MAX)),
-})
-
 /**
  * A page of the moderation's list: the states of a tab -- never none --, the page, the search as
  * it was typed and the group filter as the admin's choice sends it, both may be empty, and whether
@@ -63,7 +62,8 @@ export const adminSupportTicketsPageSchema = v.object({
   statuses: v.pipe(v.array(v.enum(SupportTicketStatus)), v.nonEmpty()),
   ...supportTicketsPageSchema.entries,
   query: v.string(),
-  creationGroup: v.string(),
+  creationGroup: v.picklist(['', GROUPED_FILTER, UNTAGGED_FILTER, HANDLED_FILTER]),
+  creationGroupId: v.nullable(positiveIntegerSchema),
   hideResubmission: v.boolean(),
   onlyResubmission: v.boolean(),
 })

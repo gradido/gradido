@@ -23,3 +23,56 @@
 .copy-clipboard-button:hover {
   text-decoration: underline;
 }
+
+/* ---- The address as a link, with its copy button behind it (the same rules as the old
+   wallet's GradidoAddressCopy.module.scss) ---- */
+
+/* Two boxes that each stay whole; the second is a flex row, so the copy button stays beside
+   the end of the name however the line wraps. */
+.gradido-address :global(.address-host-link) {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.gradido-address :global(.address-rest) {
+  display: inline-flex;
+  align-items: last baseline;
+  max-width: 100%;
+}
+
+.gradido-address :global(.address-link) {
+  min-width: 0;
+}
+
+/* The colour of the place around it; `:global(.dark-mode)` for the dark sheet's rule on every
+   `a` (0-2-1). */
+.gradido-address a,
+:global(.dark-mode) .gradido-address a {
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+/* Both links underline together: they are one address. */
+.gradido-address:has(a:hover) a,
+:global(.dark-mode) .gradido-address:has(a:hover) a {
+  color: inherit;
+  text-decoration: underline;
+}
+
+.gradido-address :global(.address-copy) {
+  flex: none;
+  padding: 0 0.1em;
+  margin-left: 0.35em;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: 1;
+}
+
+.gradido-address :global(.address-copy:focus-visible) {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+  border-radius: 2px;
+}

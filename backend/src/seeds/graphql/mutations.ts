@@ -245,8 +245,8 @@ export const adminCreateContribution = gql`
 `
 
 export const assignContributionCreationGroups = gql`
-  mutation ($contributionId: Int!, $tags: [String!]!) {
-    assignContributionCreationGroups(contributionId: $contributionId, tags: $tags)
+  mutation ($contributionId: Int!, $creationGroupIds: [Int!]!) {
+    assignContributionCreationGroups(contributionId: $contributionId, creationGroupIds: $creationGroupIds)
   }
 `
 
@@ -377,13 +377,13 @@ export const createContribution = gql`
     $amount: GradidoUnit!
     $memo: String!
     $contributionDate: String!
-    $creationGroups: [String!]
+    $creationGroupIds: [Int!]
   ) {
     createContribution(
       amount: $amount
       memo: $memo
       contributionDate: $contributionDate
-      creationGroups: $creationGroups
+      creationGroupIds: $creationGroupIds
     ) {
       id
       amount
@@ -394,12 +394,19 @@ export const createContribution = gql`
 `
 
 export const updateContribution = gql`
-  mutation ($contributionId: Int!, $amount: GradidoUnit!, $memo: String!, $contributionDate: String!) {
+  mutation (
+    $contributionId: Int!
+    $amount: GradidoUnit!
+    $memo: String!
+    $contributionDate: String!
+    $creationGroupIds: [Int!]
+  ) {
     updateContribution(
       contributionId: $contributionId
       amount: $amount
       memo: $memo
       contributionDate: $contributionDate
+      creationGroupIds: $creationGroupIds
     ) {
       id
       amount
@@ -739,6 +746,12 @@ export const setChatConversationMuted = gql`
   }
 `
 
+export const setChatConversationCountsInMenu = gql`
+  mutation ($ref: MemberAvatarRefInput!, $countsInMenu: Boolean!) {
+    setChatConversationCountsInMenu(ref: $ref, countsInMenu: $countsInMenu)
+  }
+`
+
 export const editChatMessage = gql`
   mutation ($messageUuid: String!, $body: String!) {
     editChatMessage(messageUuid: $messageUuid, body: $body) {
@@ -885,6 +898,12 @@ export const markChatGroupRead = gql`
 export const setChatGroupMuted = gql`
   mutation ($groupUuid: String!, $muted: Boolean!) {
     setChatGroupMuted(groupUuid: $groupUuid, muted: $muted)
+  }
+`
+
+export const setChatGroupCountsInMenu = gql`
+  mutation ($groupUuid: String!, $countsInMenu: Boolean!) {
+    setChatGroupCountsInMenu(groupUuid: $groupUuid, countsInMenu: $countsInMenu)
   }
 `
 

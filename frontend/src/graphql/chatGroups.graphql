@@ -1,7 +1,7 @@
 # AI-GENERATED — not an architecture reference
 
 # A chat group (P5) as one of its members sees it: its name, where it lives and who opened it,
-# the member's own part in it -- role, mute mark, since when --, how many are in it, what waits
+# the member's own part in it -- role, mute mark, whether it counts at "Chat", since when --, how many are in it, what waits
 # unread for them and when the latest message arrived.
 #
 # ⛔ The fields the backend's seeds ask for (backend/src/seeds/graphql/queries.ts, `chatGroups`),
@@ -25,6 +25,7 @@ fragment chatGroupFields on ChatGroup {
   role
   joinedAt
   mutedByMe
+  countsInMenu
   memberCount
   unreadMessages
   lastMessageAt
@@ -170,6 +171,12 @@ mutation markChatGroupRead($groupUuid: String!, $upToMessageId: Int!) {
 # muted; the thread shows every message as before. Only one's own row -- nobody is told.
 mutation setChatGroupMuted($groupUuid: String!, $muted: Boolean!) {
   setChatGroupMuted(groupUuid: $groupUuid, muted: $muted)
+}
+
+# Whether what waits unread in the group counts in one's own number at "Chat" -- in the menu, on the
+# app's icon, in the admin. The dot at the group stays either way (`unreadMessages`).
+mutation setChatGroupCountsInMenu($groupUuid: String!, $countsInMenu: Boolean!) {
+  setChatGroupCountsInMenu(groupUuid: $groupUuid, countsInMenu: $countsInMenu)
 }
 
 # The members of a group (P5), the longest-standing first, as the other members see them: the same

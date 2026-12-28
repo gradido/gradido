@@ -539,6 +539,56 @@ describe('MatchProfile', () => {
     }
   })
 
+  // The words are for whoever looks at another member's matching; a member's own window never
+  // shows them, whatever it was handed.
+  it('names the shared words under the sentence they belong to, only where it is to look at', () => {
+    const matched = {
+      ...entry('e1', 'Räder flicken', 0.73),
+      matches: [
+        {
+          uuid: 'm1',
+          matchingType: 'need',
+          summary: 'Fahrrad kaputt',
+          sharedWords: ['fahrrad', 'rad'],
+        },
+        { uuid: 'm2', matchingType: 'need', summary: 'Hilfe', sharedWords: undefined },
+      ],
+    }
+    const typed = { ...entry('e2', 'Rad leihen', 0.6), sharedWords: ['rad'] }
+    const match = baseMatch({ channels: { angebot: [matched, typed] } })
+    const lines = () => wrapper.findAll('[data-test="shared-words"]').map((line) => line.text())
+
+    mountProfile(match, { props: { lookOnly: true } })
+    expect(lines()).toEqual(['Gemeinsame Stichworte: fahrrad · rad', 'Gemeinsame Stichworte: rad'])
+    wrapper.unmount()
+    mountProfile(match)
+    expect(lines()).toEqual([])
+  })
+
+  // Where the map shows another member's matching (MatchingMap, `viewed`): whatever went out from
+  // this window would go out from the one who looks. The house's own dialog, not the stand-in: that
+  // one renders a foot whatever it is told.
+  it('has no foot where it is only to look at, and asks the server nothing', async () => {
+    const open = async (lookOnly) => {
+      mountProfile(baseMatch(), {
+        props: { lookOnly },
+        global: { stubs: { ...stubs, BModal: false, Teleport: true, Transition: true } },
+      })
+      await flushPromises()
+      return wrapper.find('.modal-footer').exists()
+    }
+
+    expect(await open(false)).toBe(true)
+    expect(wrapper.text()).toContain('Gradido senden')
+    wrapper.unmount()
+    apollo.query.mockClear()
+
+    expect(await open(true)).toBe(false)
+    expect(wrapper.text()).toContain('Ich lebe für Musik und den Garten.')
+    expect(wrapper.find('button.send-btn').exists()).toBe(false)
+    expect(apollo.query).not.toHaveBeenCalled()
+  })
+
   /**
    * The first word, right in the profile (Bernd, 09.10.2026, E-065): the chat's compose bar in
    * the foot, the words already in its field (E-068), one press on its arrow.

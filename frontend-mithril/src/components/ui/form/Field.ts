@@ -1,8 +1,11 @@
 import m from 'mithril'
 import * as v from 'valibot'
+import { icon } from '@/components/ui/icon'
+import { t } from '@/i18n'
+import xCircle from '~icons/bi/x-circle'
 import { FormField } from './Form'
 
-type Attrs<TSchema extends v.GenericSchema<string, unknown>> = m.Attributes & {
+export type FieldAttrs<TSchema extends v.GenericSchema<string, unknown>> = m.Attributes & {
   label: string
   /** the key of the value in what the form sends */
   name: string
@@ -12,8 +15,28 @@ type Attrs<TSchema extends v.GenericSchema<string, unknown>> = m.Attributes & {
   schema: TSchema
   /** what stands in the field at first; the field holds what is typed after */
   defaultValue?: string
-  /** for a page that reckons while the member types */
-  oninput?: (value: v.InferOutput<TSchema> | undefined) => void
+  /**
+   * for a page that reckons while the member types: the value where it fits the schema, and what
+   * is typed -- which may fit later, where the schema changes (a new bound) without a key
+   */
+  oninput?: (value: v.InferOutput<TSchema> | undefined, typed: string) => void
+  /** what is to stand in the field instead of what was typed, at every key */
+  corrected?: (typed: string) => string
+  /** words of more than a line: a `<textarea>` with its `rows` */
+  textarea?: boolean
+  /**
+   * what else is wrong with a value that fits the schema, as only the server knows: it is taken.
+   * Red at once: the server is asked only once the typing rests
+   */
+  refusal?: string
+  /** the server has yet to say so: neither green nor red, and the form stays locked */
+  pending?: boolean
+  /** what stands in the place of that sentence while nothing is wrong: the name is free */
+  status?: m.Children
+  /** keeps the place of so many lines under the field: nothing moves as a sentence comes or goes */
+  keptLines?: number
+  /** a button at its end that empties it */
+  clearable?: boolean
 }
 
 /**
@@ -61,7 +84,8 @@ export abstract class TypedField<
     schema: TSchema,
     id: string,
     feedbackId: string,
-    typed: (parsed: v.SafeParseResult<TSchema>) => void,
+    typed?: (parsed: v.SafeParseResult<TSchema>) => void,
+    corrected = (value: string) => value,
   ) {
     return {
       id,
@@ -69,9 +93,10 @@ export abstract class TypedField<
       'aria-invalid': String(this.state === 'invalid'),
       'aria-describedby': feedbackId,
       oninput: (event: InputEvent & { target: HTMLInputElement }) => {
-        this.typed = event.target.value
+        this.typed = corrected(event.target.value)
         // at once: Enter may come before the next draw
-        typed(this.check(schema))
+        const parsed = this.check(schema)
+        typed?.(parsed)
       },
       onblur: () => this.setTouched(),
     }
@@ -95,36 +120,91 @@ export abstract class TypedField<
  */
 export class Field<TSchema extends v.GenericSchema<string, unknown>>
   extends TypedField<TSchema>
-  implements m.ClassComponent<Attrs<TSchema>>
+  implements m.ClassComponent<FieldAttrs<TSchema>>
 {
-  oninit({ attrs: { defaultValue } }: m.Vnode<Attrs<TSchema>>) {
+  #refusal?: string
+  #pending?: boolean
+
+  oninit({ attrs: { defaultValue } }: m.Vnode<FieldAttrs<TSchema>>) {
     this.typed = defaultValue ?? ''
   }
 
+  isValid() {
+    return super.isValid() && !this.#refusal && !this.#pending
+  }
+
+  protected get state() {
+    if (super.isValid() && (this.#refusal || this.#pending)) {
+      return this.#refusal ? 'invalid' : undefined
+    }
+    return super.state
+  }
+
   view({
-    attrs: { label, schema, oninput, 'data-test': dataTest, ...input },
-  }: m.Vnode<Attrs<TSchema>>) {
+    attrs: {
+      label,
+      schema,
+      oninput,
+      corrected,
+      textarea,
+      refusal,
+      pending,
+      status,
+      keptLines,
+      clearable,
+      'data-test': dataTest,
+      ...input
+    },
+  }: m.Vnode<FieldAttrs<TSchema>>) {
+    this.#refusal = refusal
+    this.#pending = pending
     const parsed = this.check(schema)
     const state = this.state
     const id = input.id ?? `${input.name}-input-field`
     const feedbackId = `${input.id ?? input.name}-feedback`
+    const typed = (now: v.SafeParseResult<TSchema>) =>
+      oninput?.(now.success ? now.output : undefined, this.typed)
+    const control = m(textarea ? 'textarea.form-control' : 'input.form-control', {
+      ...input,
+      ...this.inputAttrs(schema, id, feedbackId, typed, corrected),
+      class: [this.stateClass, input.class].join(' '),
+      // the template's height of a field would override `rows`; as bootstrap-vue-next drew it
+      style: textarea ? { height: 'auto', resize: 'none' } : undefined,
+    })
     return m(
       'div',
       m(
         '.b-form-group',
         { role: 'group', 'data-test': dataTest },
         m('label.form-label.d-block', { for: id }, label),
-        m('input.form-control', {
-          ...input,
-          ...this.inputAttrs(schema, id, feedbackId, (now) =>
-            oninput?.(now.success ? now.output : undefined),
-          ),
-          class: [this.stateClass, input.class].join(' '),
-        }),
+        clearable
+          ? m(
+              '.input-group',
+              control,
+              m(
+                'button.btn.btn-md.btn-secondary',
+                {
+                  type: 'button',
+                  'aria-label': t('form.clear'),
+                  onclick: () => {
+                    this.typed = ''
+                    typed(this.check(schema))
+                  },
+                },
+                icon(xCircle, { width: '17px', height: '17px' }),
+              ),
+            )
+          : control,
         m(
           '.invalid-feedback',
-          { id: feedbackId },
-          state === 'invalid' ? parsed.issues?.[0].message : undefined,
+          {
+            id: feedbackId,
+            // Bootstrap shows it beside an input that is invalid: not behind the button, nor before
+            class: clearable || keptLines ? 'd-block' : undefined,
+            style: keptLines ? { minHeight: `${keptLines * 1.5}em` } : undefined,
+            'aria-live': status === undefined ? undefined : 'polite',
+          },
+          state === 'invalid' ? (parsed.issues?.[0].message ?? refusal) : status,
         ),
       ),
     )

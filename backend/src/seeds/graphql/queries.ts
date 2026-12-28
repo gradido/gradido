@@ -123,12 +123,11 @@ export const transactionsQuery = gql`
         balanceDate
         memo
         linkedUser {
-          firstName
-          lastName
           communityUuid
           communityName
           gradidoID
           alias
+          avatarColorIndex
           avatarUpdatedAt
         }
         decay {
@@ -143,7 +142,7 @@ export const transactionsQuery = gql`
         greeting {
           motif
           line
-          recipientName
+          hasPicture
         }
         picture {
           motif
@@ -192,6 +191,42 @@ export const searchUsers = gql`
         communityUuid
         findableOnMap
       }
+    }
+  }
+`
+
+export const searchForeignUsers = gql`
+  query ($query: String!, $currentPage: Int = 1, $pageSize: Int = 25, $order: Order = DESC) {
+    searchForeignUsers(
+      query: $query
+      currentPage: $currentPage
+      pageSize: $pageSize
+      order: $order
+    ) {
+      userCount
+      userList {
+        userId
+        gradidoID
+        communityUuid
+        communityName
+        alias
+        firstName
+        lastName
+        createdAt
+        deletedAt
+      }
+    }
+  }
+`
+
+export const searchUsersCounts = gql`
+  query ($query: String!) {
+    searchUsersCounts(query: $query) {
+      all
+      activated
+      unconfirmed
+      deleted
+      foreign
     }
   }
 `
@@ -1171,6 +1206,7 @@ const chatGroupFields = `
   role
   joinedAt
   mutedByMe
+  countsInMenu
   memberCount
   unreadMessages
   lastMessageAt

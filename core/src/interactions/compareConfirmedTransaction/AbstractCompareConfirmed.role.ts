@@ -149,8 +149,6 @@ export abstract class AbstractCompareConfirmedRole {
       error = new CompareError('tx.user is not the same as linkedTx.linkedUserId')
     } else if (tx.linkedUserId !== linkedTx.userId) {
       error = new CompareError('tx.linkedUserId is not the same as linkedTx.userId')
-    } else if (!tx.amount || !linkedTx.amount) {
-      error = new CompareError('tx.amount or linkedTx.amount are missing')
     } else if (tx.amount.comparedTo(linkedTx.amount.negated()) !== 0n) {
       // in db on tx pair one has a reverted amount
       error = new CompareError('tx.amount is not the same as linkedTx.amount')

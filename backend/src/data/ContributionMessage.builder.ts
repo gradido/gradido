@@ -45,17 +45,22 @@ export class ContributionMessageBuilder {
   }
 
   /**
-   * set contribution message type to history and create message from contribution
-   * @param contribution
+   * set contribution message type to history and create message from contribution: its date,
+   * words and amount before the change, with `groups` its groups then as a fourth part, each as
+   * `#tag`, empty for none (messageParts in shared reads both forms)
    * @returns ContributionMessageBuilder for chaining function calls
    */
-  public setHistoryType(contribution: Contribution): this {
+  public setHistoryType(contribution: Contribution, groups?: { tag: string }[]): this {
     const changeMessage = `${contribution.contributionDate.toString()}
     ---
     ${contribution.memo}
     ---
     ${contribution.amount.toString()}`
-    this.contributionMessage.message = changeMessage
+    this.contributionMessage.message = groups
+      ? `${changeMessage}
+    ---
+    ${groups.map(({ tag }) => `#${tag}`).join(' ')}`
+      : changeMessage
     this.contributionMessage.type = ContributionMessageType.HISTORY
     return this
   }

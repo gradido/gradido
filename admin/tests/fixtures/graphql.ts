@@ -94,39 +94,200 @@ const schemaObjections = async (
     .map(({ path, message }) => `${path ? path.join('.') : 'variables'}: ${message}`)
 }
 
+/** A GraphQL field a REST route is answered from: recorded under `field`, answered by `answeredBy`. */
+type RestField = { field: string; answeredBy?: string; variables?: Variables }
+
+// the page and the filter of a list of contributions, as the GraphQL field takes them
+function contributionsVariables(query: URLSearchParams): Variables {
+  return {
+    pagination: {
+      currentPage: Number(query.get('currentPage')),
+      pageSize: Number(query.get('pageSize')),
+      order: 'DESC',
+    },
+    filter: {
+      query: query.get('query'),
+      creationGroup: query.get('creationGroup'),
+      creationGroupId: query.has('creationGroupId') ? Number(query.get('creationGroupId')) : null,
+    },
+  }
+}
+
+type ContributionList = { contributionCount: number; contributionList: unknown[] }
+
 /**
  * The backend's REST routes the Mithril wallet asks (shared/src/api), each answered from the
- * answer of the GraphQL field the old wallet asks for the same: one answer serves both wallets.
- * Recorded under `field`, with the variables the GraphQL field would have had. `null` from `body`
- * is a 404.
+ * answers of the GraphQL fields the old wallet asks for the same: one answer serves both wallets.
+ * Each field is recorded on its own, with the variables it would have had. `body` builds the
+ * route's answer from the fields' answers, by field; `null` is a 404.
  */
 const REST_ROUTES: {
   path: RegExp
-  field: string
-  answeredBy: string
-  variables: (match: RegExpMatchArray) => Variables
-  body: (value: unknown) => unknown
+  fields: (match: RegExpMatchArray, query: URLSearchParams, body: Variables) => RestField[]
+  body: (values: Record<string, unknown>) => unknown
+  // the status a Failure answers with, its message the text: 500 where the route refuses nothing
+  refusal?: number
 }[] = [
   {
+    path: /\/api\/opt-in\/([^/]+)$/,
+    fields: (match) => [
+      { field: 'queryOptIn', variables: { optIn: decodeURIComponent(match[1]) } },
+    ],
+    body: () => ({ valid: true }),
+    refusal: 404,
+  },
+  {
     path: /\/api\/balance$/,
-    field: 'balance',
-    answeredBy: 'balance',
-    variables: () => ({}),
-    body: (value) => ({ balance: (value as { balance: string }).balance }),
+    fields: () => [{ field: 'balance' }],
+    body: ({ balance }) => ({ balance: (balance as { balance: string }).balance }),
   },
   {
     path: /\/api\/gdt-balance$/,
-    field: 'gdtBalance',
-    answeredBy: 'balance',
-    variables: () => ({}),
-    body: (value) => ({ balanceGDT: (value as { balanceGDT: number | null }).balanceGDT }),
+    fields: () => [{ field: 'gdtBalance', answeredBy: 'balance' }],
+    body: ({ gdtBalance }) => ({
+      balanceGDT: (gdtBalance as { balanceGDT: number | null }).balanceGDT,
+    }),
   },
   {
     path: /\/api\/project-branding-banner\/([^/]+)$/,
-    field: 'projectBrandingBanner',
-    answeredBy: 'projectBrandingBanner',
-    variables: (match) => ({ project: decodeURIComponent(match[1]) }),
-    body: (value) => (value === null ? null : { logoUrl: value }),
+    fields: (match) => [
+      { field: 'projectBrandingBanner', variables: { project: decodeURIComponent(match[1]) } },
+    ],
+    body: ({ projectBrandingBanner }) =>
+      projectBrandingBanner === null ? null : { logoUrl: projectBrandingBanner },
+  },
+  {
+    path: /\/api\/contributions\/own$/,
+    fields: (_match, query) => [
+      ...(query.get('withGroups') === 'true' ? [{ field: 'myContributionCreationGroups' }] : []),
+      { field: 'listContributions', variables: contributionsVariables(query) },
+    ],
+    body: ({ listContributions, myContributionCreationGroups }) => {
+      const list = listContributions as ContributionList
+      return {
+        count: list.contributionCount,
+        contributions: list.contributionList,
+        groups: myContributionCreationGroups,
+      }
+    },
+  },
+  {
+    path: /\/api\/contributions\/community$/,
+    fields: (_match, query) => [
+      ...(query.get('withGroups') === 'true' ? [{ field: 'communityCreationGroups' }] : []),
+      { field: 'listAllContributions', variables: contributionsVariables(query) },
+    ],
+    body: ({ listAllContributions, communityCreationGroups }) => {
+      const list = listAllContributions as ContributionList & { windowMonths: number }
+      return {
+        count: list.contributionCount,
+        windowMonths: list.windowMonths,
+        contributions: list.contributionList,
+        groups: communityCreationGroups,
+      }
+    },
+  },
+  {
+    path: /\/api\/contributions\/in-progress-count$/,
+    fields: () => [{ field: 'countContributionsInProgress' }],
+    body: ({ countContributionsInProgress }) => ({ count: countContributionsInProgress }),
+  },
+  {
+    path: /\/api\/open-creations$/,
+    fields: () => [{ field: 'openCreations' }],
+    body: ({ openCreations }) => openCreations,
+  },
+  {
+    path: /\/api\/contribution-form$/,
+    fields: () => [
+      { field: 'openCreations' },
+      { field: 'creationGroups' },
+      { field: 'suggestedCreationGroup' },
+    ],
+    body: (values) => values,
+  },
+  {
+    path: /\/api\/creation-group-choice$/,
+    fields: () => [{ field: 'creationGroups' }, { field: 'suggestedCreationGroup' }],
+    body: (values) => values,
+  },
+  {
+    path: /\/api\/community-statistics$/,
+    fields: () => [{ field: 'communityStatistics' }],
+    body: ({ communityStatistics }) => communityStatistics,
+  },
+  {
+    path: /\/api\/community-facts$/,
+    fields: () => [
+      { field: 'creationGroups' },
+      {
+        field: 'searchAdminUsers',
+        variables: { pageSize: 100, currentPage: 1, order: 'ASC' },
+      },
+    ],
+    body: ({ creationGroups, searchAdminUsers }) => ({
+      creationGroups,
+      staff: (searchAdminUsers as { userList: unknown[] }).userList,
+    }),
+  },
+  {
+    path: /\/api\/account-settings$/,
+    // the address is in no answer of its own: `verifyLogin` as the old wallet asks it
+    fields: () => [
+      { field: 'verifyLogin' },
+      { field: 'pendingEmailChange' },
+      { field: 'aliasStatus' },
+    ],
+    body: ({ verifyLogin, pendingEmailChange, aliasStatus }) => ({
+      email: (verifyLogin as { emailContact: { email: string } }).emailContact.email,
+      pendingEmailChange,
+      aliasStatus,
+    }),
+  },
+  {
+    path: /\/api\/support-tickets$/,
+    fields: (_match, query) => [
+      {
+        field: 'listSupportTickets',
+        variables: {
+          currentPage: Number(query.get('currentPage')),
+          pageSize: Number(query.get('pageSize')),
+        },
+      },
+    ],
+    body: ({ listSupportTickets }) => listSupportTickets,
+  },
+  {
+    path: /\/api\/support-tickets\/(\d+)\/messages$/,
+    fields: (match) => [
+      { field: 'listSupportTicketMessages', variables: { supportTicketId: Number(match[1]) } },
+    ],
+    body: ({ listSupportTicketMessages }) => listSupportTicketMessages,
+  },
+  {
+    // the old wallet changes it with `updateUserInfos` and starts the sign-in with its own question
+    path: /\/api\/password$/,
+    fields: (_match, _query, { password, passwordNew, keepSignedIn }) => [
+      { field: 'updateUserInfos', variables: { password, passwordNew } },
+      ...(keepSignedIn ? [{ field: 'startLiteSession' }] : []),
+    ],
+    body: ({ startLiteSession }) => ({ liteToken: startLiteSession ?? null }),
+    refusal: 400,
+  },
+  {
+    // the old wallet sets a PIN with the limits, and the limits alone with a question of their own
+    path: /\/api\/thank-you-card\/settings$/,
+    fields: (_match, _query, body) => [
+      { field: body.pin ? 'setThankYouCardSettings' : 'setThankYouCardLimits', variables: body },
+    ],
+    body: ({ setThankYouCardSettings, setThankYouCardLimits }) => {
+      const { maxPerPayment, maxPerDay } = (setThankYouCardSettings ?? setThankYouCardLimits) as {
+        maxPerPayment: string
+        maxPerDay: string
+      }
+      return { maxPerPayment, maxPerDay }
+    },
+    refusal: 400,
   },
 ]
 
@@ -142,6 +303,8 @@ const mockGraphql = async (page: Page) => {
   const answers: Record<string, Answer> = {}
   const sent: SentRequest[] = []
   const unanswered: string[] = []
+  // root fields a spec let go: answered with an error, but not reported
+  const letGo = new Set<string>()
   const objections: string[] = []
   // what the server sends with every answer to a member signed in: the token, renewed
   let token: string | undefined
@@ -163,7 +326,9 @@ const mockGraphql = async (page: Page) => {
     for (const field of fields) {
       sent.push({ field, variables })
       if (!(field in answers)) {
-        unanswered.push(field)
+        if (!letGo.has(field)) {
+          unanswered.push(field)
+        }
         errors.push({ message: `not mocked: ${field}`, path: [field] })
         continue
       }
@@ -195,24 +360,32 @@ const mockGraphql = async (page: Page) => {
   await page.route(
     (url) => REST_ROUTES.some(({ path }) => path.test(url.pathname)),
     async (route) => {
-      const { pathname } = new URL(route.request().url())
+      const { pathname, searchParams } = new URL(route.request().url())
       const rest = REST_ROUTES.find(({ path }) => path.test(pathname))
       const match = rest && pathname.match(rest.path)
       if (!rest || !match) {
         return route.fallback()
       }
-      const variables = rest.variables(match)
-      sent.push({ field: rest.field, variables })
-      if (!(rest.answeredBy in answers)) {
-        unanswered.push(rest.field)
-        return route.fulfill({ status: 500, body: `not mocked: ${rest.answeredBy}` })
+      const fields = rest.fields(match, searchParams, route.request().postDataJSON() ?? {})
+      for (const { field, variables = {} } of fields) {
+        sent.push({ field, variables })
       }
-      const answer = answers[rest.answeredBy]
-      const value = typeof answer === 'function' ? await answer(variables) : answer
-      if (value instanceof Failure) {
-        return route.fulfill({ status: 500, body: value.message })
+      const values: Record<string, unknown> = {}
+      for (const { field, answeredBy = field, variables = {} } of fields) {
+        if (!(answeredBy in answers)) {
+          if (!letGo.has(field)) {
+            unanswered.push(field)
+          }
+          return route.fulfill({ status: 500, body: `not mocked: ${answeredBy}` })
+        }
+        const answer = answers[answeredBy]
+        const value = typeof answer === 'function' ? await answer(variables) : answer
+        if (value instanceof Failure) {
+          return route.fulfill({ status: rest.refusal ?? 500, body: value.message })
+        }
+        values[field] = value
       }
-      const body = rest.body(value)
+      const body = rest.body(values)
       return body === null
         ? route.fulfill({ status: 404, body: 'Not Found' })
         : route.fulfill({ json: body })
@@ -229,6 +402,12 @@ const mockGraphql = async (page: Page) => {
     renewToken: (renewed: string) => {
       token = renewed
     },
+    /** From here on these root fields are not reported where they have no answer. */
+    letGo: (fields: string[]) => {
+      for (const field of fields) {
+        letGo.add(field)
+      }
+    },
     /** The requests sent so far. */
     sent: () => [...sent],
     /** The requests sent so far for `field`. */
@@ -238,7 +417,80 @@ const mockGraphql = async (page: Page) => {
   }
 }
 
+declare global {
+  interface Window {
+    /** the app's requests it has not dealt with yet, its own fetch and m.request alike */
+    openRequests: number
+  }
+}
+
+/** Runs in the page before the app, and keeps `openRequests`. */
+const countOpenRequests = () => {
+  window.openRequests = 0
+  // In a task of its own: after everything the app does with the answer at once. Not setTimeout,
+  // which page.clock stops.
+  const dealtWith = () => {
+    const { port1, port2 } = new MessageChannel()
+    port1.onmessage = () => {
+      window.openRequests--
+      port1.close()
+    }
+    port2.postMessage(null)
+  }
+  const counted = <T>(answer: Promise<T>) => {
+    window.openRequests++
+    answer.then(dealtWith, dealtWith)
+    return answer
+  }
+  window.fetch = new Proxy(window.fetch, {
+    apply: (fetch, _self, request) => counted(Reflect.apply(fetch, window, request)),
+  })
+  for (const read of ['json', 'text'] as const) {
+    const body = Response.prototype[read]
+    Response.prototype[read] = function () {
+      return counted(body.call(this))
+    }
+  }
+  const { send } = XMLHttpRequest.prototype
+  XMLHttpRequest.prototype.send = function (body) {
+    window.openRequests++
+    this.addEventListener('loadend', dealtWith)
+    send.call(this, body)
+  }
+}
+
+/**
+ * Waits until the app has dealt with the answer to every request it sent, and has drawn. For what
+ * must not happen because of an answer, or directly because of a click. It knows nothing of
+ * timers: for what comes after a pause, move page.clock past the pause first. Nor of an import, as
+ * of a language's texts: wait for what shows that it is done first. Not while an answer is held
+ * back or page.clock is paused: it would wait for them.
+ */
+export const settled = (page: Page) =>
+  page.evaluate(async () => {
+    const frame = () => new Promise(requestAnimationFrame)
+    do {
+      while (window.openRequests > 0) {
+        await frame()
+      }
+      // the app draws in the next one, and may ask for more
+      await frame()
+    } while (window.openRequests > 0)
+  })
+
+/**
+ * Stops the clock page.clock.install() set going: from here on only runFor moves it, however long
+ * the machine takes between two steps. For what is told apart by the seconds it comes after.
+ */
+export const holdClock = (page: Page) =>
+  // pauseAt takes no time already past: asked again where the machine was slower than the half second
+  expect(async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 500))).toPass()
+
 export const test = base.extend<{ graphql: Awaited<ReturnType<typeof mockGraphql>> }>({
+  page: async ({ page }, use) => {
+    await page.addInitScript(countOpenRequests)
+    await use(page)
+  },
   graphql: async ({ page }, use) => {
     const graphql = await mockGraphql(page)
     await use(graphql)

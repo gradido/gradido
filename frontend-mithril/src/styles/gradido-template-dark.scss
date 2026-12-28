@@ -273,14 +273,14 @@ html:has(body.dark-mode) {
   color: var(--gold) !important;
 }
 
-// Contributions tab bar (NavContributions): same light-grey control (#d1d1d1)
+// The segments of a page (SegmentedNav): same light-grey control (#d1d1d1)
 // with black inactive labels as the Matching / Send bars -> dark surface, light
-// inactive labels. The active tab keeps its teal router-link-active styling.
-#app.dark-mode .nav-contributions-btn-wrapper {
+// inactive labels. The active segment keeps its teal styling.
+#app.dark-mode .segmented-nav {
   background-color: var(--nav-track) !important;
 }
 
-#app.dark-mode .nav-contributions-btn-wrapper > :not(.router-link-active) {
+#app.dark-mode .segmented-nav-link:not(.is-active) {
   color: var(--text) !important;
 }
 
@@ -289,7 +289,7 @@ html:has(body.dark-mode) {
 // dark mode lift them to the light label text: invert(0.894) of black == #e4e4e4
 // == --text. Active icons stay white via the component's own invert(1) rule.
 #app.dark-mode .nav-send-btn-wrapper > :not(.router-link-active) .svg-icon,
-#app.dark-mode .nav-contributions-btn-wrapper > :not(.router-link-active) .svg-icon {
+#app.dark-mode .segmented-nav-link:not(.is-active) .svg-icon {
   filter: brightness(0) invert(0.894) !important;
 }
 

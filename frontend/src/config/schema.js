@@ -11,6 +11,7 @@ const {
   DLT_ACTIVE,
   decayStartTimeSchema,
   GMS_ACTIVE,
+  GMS_DASHBOARD_URL,
   GRAPHQL_URI,
   HUMHUB_ACTIVE,
   hostSchema,
@@ -77,6 +78,7 @@ const environment = v.object({
 
   DLT_ACTIVE: v.optional(DLT_ACTIVE, false),
   GMS_ACTIVE: v.optional(GMS_ACTIVE, false),
+  GMS_DASHBOARD_URL: v.optional(GMS_DASHBOARD_URL, 'http://localhost:8080/'),
   MATCHING_ACTIVE: v.optional(MATCHING_ACTIVE, false),
   HUMHUB_ACTIVE: v.optional(HUMHUB_ACTIVE, false),
   AUTO_POLL_INTERVAL: v.optional(

@@ -13,14 +13,15 @@ export const transferPersonKey = (pair: ChatMemberRef): string =>
   `${pair.communityUuid}/${pair.gradidoId}`.toLowerCase()
 
 /**
- * How many persons with an unread transfer the conversations do not count already: the mark in
- * the menu counts a person once, whether a message or a transfer of theirs waits, or both.
+ * How many persons with an unread transfer are still to be counted: the mark in the menu counts a
+ * person once, whether a message or a transfer of theirs waits, or both -- and one whose
+ * conversation the member took out of the number not at all.
  */
 export const personsWithOnlyTransfersUnread = (
   transfers: Map<string, UnreadReceivedTransfers>,
-  partnersWithUnreadMessages: ChatMemberRef[],
+  settled: ChatMemberRef[],
 ): number => {
-  const counted = new Set(partnersWithUnreadMessages.map(transferPersonKey))
+  const counted = new Set(settled.map(transferPersonKey))
   return [...transfers.keys()].filter((key) => !counted.has(key)).length
 }
 

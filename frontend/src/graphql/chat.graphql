@@ -97,7 +97,8 @@ fragment chatMessageFields on ChatMessage {
 # `mutedByMe` is one's OWN mark on this conversation (E-024): no mails about the other
 # person's messages while it is set; false where there is no conversation yet. It comes
 # with the thread, so the bell needs no question of its own (E-017: one question on
-# opening).
+# opening). `countsInMenu` beside it: whether what waits unread here counts in one's own number at
+# "Chat" (setChatConversationCountsInMenu); true where there is no conversation yet.
 #
 # `images` (P7): the picture a message carries, named -- what to fetch it by (the server's
 # chatMessageImage) and its size, which the bubble takes its room from before it has come. Never
@@ -115,6 +116,7 @@ query chatMessagesWithMemberQuery($ref: MemberAvatarRefInput!, $before: Int, $li
   chatMessagesWithMember(ref: $ref, before: $before, limit: $limit) {
     hasMore
     mutedByMe
+    countsInMenu
     partnerReadUpTo
     messages {
       ...chatMessageFields
@@ -131,7 +133,8 @@ query chatMessagesWithMemberQuery($ref: MemberAvatarRefInput!, $before: Int, $li
 # messages above that id, ascending, one's own included (`mine`), deleted ones left out; `limit`
 # defaults to 50 on the server and stops at 100. `latestId` is where the next question goes on
 # from -- under `hasMore` the last message delivered, not the highest. `unreadConversations`
-# counts conversations, not messages, and a muted one still counts (E-024).
+# counts conversations, not messages, and a muted one still counts (E-024). A conversation the member
+# took out of the number (setChatConversationCountsInMenu, setChatGroupCountsInMenu) is in `unreadUncounted` instead: for the dot at it.
 #
 # ⚠️ A known limit, accepted (P4a, #3977): two messages written at the same moment can become
 # visible in the reverse order of their ids, and then the marker passes over the older one. It
@@ -183,6 +186,7 @@ query newChatMessagesSince(
   ) {
     latestId
     unreadConversations
+    unreadUncounted
     hasMore
     messages {
       ...chatMessageFields
@@ -291,6 +295,13 @@ mutation sendChatMessage(
 # a mail, from `mailState` MUTED on its own message. False where there is no conversation yet.
 mutation setChatConversationMuted($ref: MemberAvatarRefInput!, $muted: Boolean!) {
   setChatConversationMuted(ref: $ref, muted: $muted)
+}
+
+# Whether what waits unread from the person named by the pair -- messages and transfers -- counts in
+# one's own number at "Chat": in the menu, on the app's icon, in the admin. The dot at the person
+# stays either way, and the other side never learns of it. False where there is no conversation yet.
+mutation setChatConversationCountsInMenu($ref: MemberAvatarRefInput!, $countsInMenu: Boolean!) {
+  setChatConversationCountsInMenu(ref: $ref, countsInMenu: $countsInMenu)
 }
 
 # A fresh video room for a call (V2): on one of the Jitsi servers that passed the server's last

@@ -345,7 +345,12 @@ export async function dbTransactionLinkNotRedeemedCountFromUser(userId: number):
       .select({ count: count() })
       .from(transactionLinksTable)
       .where(
-        and(eq(transactionLinksTable.userId, userId), isNull(transactionLinksTable.redeemedAt)),
+        and(
+          eq(transactionLinksTable.userId, userId),
+          isNull(transactionLinksTable.redeemedAt),
+          // a deleted link is gone from the list of links this count pages
+          isNull(transactionLinksTable.deletedAt),
+        ),
       )
   }).execute({ userId })
   return rows[0]?.count ?? 0
@@ -360,6 +365,13 @@ export async function dbTransactionLinkRedeemed(
   const rows = await tx
     .update(transactionLinksTable)
     .set({ redeemedBy, redeemedAt })
-    .where(eq(transactionLinksTable.id, id))
+    // only an open link: 0 rows tells the caller it was redeemed or deleted meanwhile
+    .where(
+      and(
+        eq(transactionLinksTable.id, id),
+        isNull(transactionLinksTable.redeemedAt),
+        isNull(transactionLinksTable.deletedAt),
+      ),
+    )
   return rows[0] ? rows[0].affectedRows : 0
 }

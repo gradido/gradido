@@ -105,6 +105,12 @@ describe('amountSchema', () => {
     await setLocale('en')
   })
 
+  it('takes any positive amount without a bound, and says so of a word', () => {
+    const unbounded = amountSchema(Number.POSITIVE_INFINITY)
+    expect(read(unbounded, '1.000.000.000')).toBe(1_000_000_000)
+    expect(firstOf(unbounded, 'abc')).not.toContain('Infinity')
+  })
+
   it('speaks of hours where it is asked for hours', () => {
     expect(read(amountSchema(40, 'hours'), '41')).toEqual([
       'The hours should not be larger than 40.',

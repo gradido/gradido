@@ -28,6 +28,7 @@ const member = (
   joinedAt: new Date(joinedAt),
   lastReadMessageId: null,
   mutedAt: null,
+  countsInMenu: true,
 })
 
 describe('the size of a group', () => {

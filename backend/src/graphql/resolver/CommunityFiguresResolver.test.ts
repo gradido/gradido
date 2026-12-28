@@ -17,7 +17,6 @@ import {
   dbUpsertForeignUser,
   dbUserUpdateField,
   EventType,
-  TransactionTypeId,
   thankYouGreetingPicturesTable,
   thankYouGreetingsTable,
   transactionLinksTable,
@@ -27,7 +26,7 @@ import {
 } from 'database'
 import { eq } from 'drizzle-orm'
 import { GraphQLError } from 'graphql'
-import { GradidoUnit, Uuid } from 'shared'
+import { GradidoUnit, TransactionTypeId, Uuid } from 'shared'
 import { mapMemberCount } from '@/apis/gms/mapMemberCount'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { ROLE_ADMIN, ROLE_MODERATOR, ROLE_MODERATOR_AI, ROLE_USER } from '@/auth/ROLES'
@@ -80,6 +79,8 @@ const book = async (
       userGradidoId: user.gradidoID,
       userCommunityUuid: user.communityUuid,
       amount: new GradidoUnit(gddCent),
+      balance: new GradidoUnit(0n),
+      decay: new GradidoUnit(0n),
       memo: 'Danke',
       balanceDate: daysAgo(days),
       transactionPictureId,

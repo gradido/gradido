@@ -10,15 +10,15 @@ import classes from './VariantIcon.module.css'
 
 const ICONS = { 'bell-fill': bell, check, question, trash, 'x-circle': xCircle }
 
-type Attrs = {
+export type VariantIconAttrs = {
   icon: keyof typeof ICONS
   /** A colour of Bootstrap's: success, danger, … */
   variant: string
 }
 
 /** An icon in the colour of a Bootstrap variant. Each icon comes with its first caller. */
-export class VariantIcon implements m.ClassComponent<Attrs> {
-  view({ attrs }: m.Vnode<Attrs>) {
+export class VariantIcon implements m.ClassComponent<VariantIconAttrs> {
+  view({ attrs }: m.Vnode<VariantIconAttrs>) {
     return icon(ICONS[attrs.icon], {
       class: `icon-variant ${classes.icon}`,
       style: `--variant-icon-color: var(--bs-${attrs.variant})`,

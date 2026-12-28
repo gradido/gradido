@@ -89,7 +89,8 @@ const COLOR_GREEN = '#4a6741'
 const COLOR_MUTED = '#8a8a8a'
 const COLOR_BORDER = '#d8d8d8'
 
-const LOGO_PATH = '/img/brand/gradido-logo.png'
+const LOGO_PATH = `${import.meta.env.BASE_URL}img/brand/gradido-logo.png`
+const COIN_PATH = `${import.meta.env.BASE_URL}img/gdd-coin.png`
 
 const loadImage = (source) =>
   new Promise((resolve, reject) => {
@@ -136,7 +137,7 @@ export const drawThankYouCard = async ({ url, label, community, title, slogan })
   // the text decides which subsets of the font are fetched (printFont.js).
   const [logo, qr] = await Promise.all([
     loadImage(LOGO_PATH),
-    renderQrCodeCanvas(url),
+    renderQrCodeCanvas(url, COIN_PATH),
     printFontReady([slogan, titleText, label, community]),
   ])
 

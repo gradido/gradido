@@ -20,6 +20,8 @@ import {
   dbSelectSupportTicketOwnerInScope,
   dbSelectSupportTicketsInScope,
   dbSelectSupportTicketsOfUser,
+  dbSelectVisibleMatchingOwner,
+  dbUpdateSupportTicketMatchingVisible,
   dbUpdateSupportTicketOfModerator,
   dbUpdateSupportTicketOfOwner,
   SupportTicketFilter,
@@ -62,7 +64,9 @@ beforeAll(async () => {
   await createCommunity(false)
   bibi = await userFactoryDrizzle(bibiBloxberg)
   peter = await userFactoryDrizzle(peterLustig)
-  const [garden] = await db.insert(creationGroupsTable).values({ tag: 'garden', name: 'Garten' })
+  const [garden] = await db
+    .insert(creationGroupsTable)
+    .values({ tag: 'garden', tagKey: 'garden', name: 'Garten' })
   gardenId = garden.insertId
 })
 afterAll(async () => {
@@ -174,6 +178,7 @@ describe('supportTickets query test', () => {
             createdAt: NOON,
             creationGroupTag: null,
             creationGroupName: null,
+            matchingVisible: false,
           },
           {
             id: first,
@@ -182,6 +187,7 @@ describe('supportTickets query test', () => {
             createdAt: MORNING,
             creationGroupTag: 'garden',
             creationGroupName: 'Garten',
+            matchingVisible: false,
           },
         ],
       })
@@ -288,7 +294,9 @@ describe('supportTickets query test, the moderation side', () => {
     db.update(supportTicketsTable).set(set).where(eq(supportTicketsTable.id, id))
 
   beforeAll(async () => {
-    const [choir] = await db.insert(creationGroupsTable).values({ tag: 'choir', name: 'Chor' })
+    const [choir] = await db
+      .insert(creationGroupsTable)
+      .values({ tag: 'choir', tagKey: 'choir', name: 'Chor' })
     choirId = choir.insertId
   })
 
@@ -356,6 +364,7 @@ describe('supportTickets query test, the moderation side', () => {
             deletedAt: null,
             deletedBy: null,
             resubmissionAt: null,
+            matchingVisible: false,
           },
           expect.objectContaining({
             id: open,
@@ -439,15 +448,16 @@ describe('supportTickets query test, the moderation side', () => {
       expect(await found({ words: ['StephenH'] })).toEqual([])
     })
 
-    it('narrows to some group, to none, and to the group of a tag', async () => {
+    it('narrows to some group, to none, and to one group', async () => {
       const inGarden = await file(bibi.id, 'in the garden', MORNING, gardenId)
       const inChoir = await file(bibi.id, 'in the choir', MORNING, choirId)
       const ungrouped = await file(bibi.id, 'no group', MORNING)
       expect(await found({ group: null })).toEqual([ungrouped, inChoir, inGarden])
       expect(await found({ group: 'GROUPED' })).toEqual([inChoir, inGarden])
       expect(await found({ group: 'UNGROUPED' })).toEqual([ungrouped])
-      expect(await found({ group: { tag: 'garden' } })).toEqual([inGarden])
-      expect(await found({ group: { tag: 'nobody-moderates-this' } })).toEqual([])
+      expect(await found({ group: { groupIds: [gardenId], untagged: false, off: false } })).toEqual(
+        [inGarden],
+      )
       // and together with words
       expect(await found({ group: 'GROUPED', words: ['choir'] })).toEqual([inChoir])
     })
@@ -486,8 +496,8 @@ describe('supportTickets query test, the moderation side', () => {
         { words: ['Bibi'] },
         { group: 'GROUPED' },
         { group: 'UNGROUPED' },
-        { group: { tag: 'garden' } },
-        { group: { tag: 'choir' } },
+        { group: { groupIds: [gardenId], untagged: false, off: false } },
+        { group: { groupIds: [choirId], untagged: false, off: false } },
         { group: { groupIds: [choirId], untagged: true, off: false } },
         { group: { groupIds: [gardenId, choirId], untagged: false } },
       ]
@@ -704,6 +714,74 @@ describe('supportTickets query test, the moderation side', () => {
   })
 
   // peter moderates; bibi asks, and peter asks once himself (K3)
+  // The member's tick "the support may look at my matching".
+  describe('the leave to look at the matching', () => {
+    const allowed = async (creationGroupId: number | null = null) => {
+      const id = await file(bibi.id, 'look at it', MORNING, creationGroupId)
+      expect(await dbUpdateSupportTicketMatchingVisible({ id, userId: bibi.id }, true)).toBe(true)
+      return id
+    }
+    const ownerFor = (id: number, within = EVERYTHING, moderatorId = peter.id) =>
+      dbSelectVisibleMatchingOwner({ id, scope: within, moderatorId })
+
+    it('is the member own to give and to take back', async () => {
+      const id = await file(bibi.id, 'look at it', MORNING)
+      expect(await ownerFor(id)).toBeNull()
+      expect(await dbUpdateSupportTicketMatchingVisible({ id, userId: peter.id }, true)).toBe(false)
+      expect(await ownerFor(id)).toBeNull()
+
+      await dbUpdateSupportTicketMatchingVisible({ id, userId: bibi.id }, true)
+      expect(await ownerFor(id)).toBe(bibi.id)
+      await dbUpdateSupportTicketMatchingVisible({ id, userId: bibi.id }, false)
+      expect(await ownerFor(id)).toBeNull()
+    })
+
+    it('holds within the groups of the moderator, and not for the member themself', async () => {
+      const id = await allowed(gardenId)
+      expect(await ownerFor(id, scope(['garden'], false))).toBe(bibi.id)
+      expect(await ownerFor(id, scope(['choir'], false))).toBeNull()
+      expect(await ownerFor(id, EVERYTHING, bibi.id)).toBeNull()
+    })
+
+    it.each(['CLOSED', 'DELETED'] as const)(
+      'is over once the moderation set the request %s, also where it is opened again',
+      async (status) => {
+        const id = await allowed()
+        await dbUpdateSupportTicketOfModerator(
+          { id, statusIn: ['OPEN', 'IN_PROGRESS'], scope: EVERYTHING, moderatorId: peter.id },
+          { status, resubmissionAt: null },
+        )
+        expect(await ownerFor(id)).toBeNull()
+        expect(await dbUpdateSupportTicketMatchingVisible({ id, userId: bibi.id }, true)).toBe(
+          false,
+        )
+        await setState(id, { status: 'OPEN' })
+        expect(await ownerFor(id)).toBeNull()
+      },
+    )
+
+    it('is over once the member closed the request, and stays with every other write', async () => {
+      const id = await allowed()
+      const memberSets = (status: SupportTicketStatus) =>
+        dbUpdateSupportTicketOfOwner(
+          { id, userId: bibi.id, statusIn: ALL },
+          { status, closedAt: null, closedBy: null, resubmissionAt: null },
+        )
+      const moderator = { id, statusIn: ALL, scope: EVERYTHING, moderatorId: peter.id }
+      await dbUpdateSupportTicketOfModerator(moderator, { resubmissionAt: LATER })
+      await dbUpdateSupportTicketOfModerator(moderator, {
+        status: 'IN_PROGRESS',
+        resubmissionAt: null,
+      })
+      await memberSets('OPEN')
+      expect(await ownerFor(id)).toBe(bibi.id)
+
+      await memberSets('CLOSED')
+      await memberSets('OPEN')
+      expect(await ownerFor(id)).toBeNull()
+    })
+  })
+
   describe('acting on a request', () => {
     const ANSWERS_FROM: SupportTicketStatus[] = ['OPEN', 'IN_PROGRESS', 'CLOSED']
     const A_QUESTION_BACK = {

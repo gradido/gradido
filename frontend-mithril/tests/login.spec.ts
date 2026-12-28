@@ -3,7 +3,7 @@
 import type { Page } from '@playwright/test'
 import { devices } from '@playwright/test'
 import { BIBI, BOB, tokenOf } from '../test/member'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { samePicture } from './fixtures/picture'
 import { BIBI_TOKEN, bibi, landAt, signIn, signInAndLandAt } from './fixtures/session'
 import { text } from './fixtures/texts'
@@ -22,6 +22,25 @@ test('offers the sign-in, and takes nothing before something is entered', async 
   // on a desk and on Android: nothing until the browser offers to install (see below)
   await expect(page.getByTestId('home-screen-hint')).toHaveCount(0)
   await samePicture(page, info, 'login')
+})
+
+test('tells a browser too old for the wallet so, instead of an empty page', async ({
+  page,
+  graphql: _backend,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet has no such note')
+  const note = page.locator('#browser-too-old')
+  await page.goto('login')
+  await expect(page.locator('#email-input-field')).toBeVisible()
+  await expect(note).toBeHidden()
+  // a browser that parses the wallet but lacks what it uses
+  await page.addInitScript(() => {
+    // @ts-expect-error: taken away, as an older browser does not have it
+    delete Array.prototype.at
+  })
+  await page.reload()
+  await expect(note).toContainText('Your browser is too old for the Gradido wallet')
+  await expect(page.locator('body > #app')).toBeHidden()
 })
 
 test('the start of the wallet leads to the sign-in', async ({ page, graphql: _backend }) => {
@@ -150,10 +169,10 @@ test('is sent by Enter', async ({ page, graphql }) => {
   await page.locator('#email-input-field').fill('bibi@bloxberg.de')
   await page.locator('#password-input-field').fill('Aa12345_')
   await expect(page.locator('form button[type="submit"]')).toBeEnabled()
-  await page.locator('#password-input-field').press('Enter')
-  await expect.poll(() => graphql.sentFor('login').length).toBe(1)
-  await page.waitForLoadState('networkidle')
-  graphql.unanswered.length = 0
+  await landAt(page, graphql, /\/overview$/, () =>
+    page.locator('#password-input-field').press('Enter'),
+  )
+  expect(graphql.sentFor('login')).toHaveLength(1)
 })
 
 test('goes on to the page that was asked for before the sign-in, with its query', async ({
@@ -170,6 +189,8 @@ test('goes on to the page a short address leads to, with its query and hash', as
   page,
   graphql,
 }) => {
+  // what the page itself asks is not this spec's
+  graphql.letGo(['creationGroups', 'suggestedCreationGroup'])
   await page.goto('support?from=mail#some-anchor')
   await expect(page).toHaveURL(/\/login$/)
   await signInAndLandAt(page, graphql, /\/support\/write\?from=mail#some-anchor$/)
@@ -423,6 +444,7 @@ test.describe('where the browser offers to install the app', () => {
     await page.reload()
     await expect(page.locator('#email-input-field')).toBeVisible()
     await page.evaluate(announceInstall)
+    await settled(page)
     await expect(hint).toHaveCount(0)
   })
 })

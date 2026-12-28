@@ -3,15 +3,16 @@ import {
   cleanDB,
   contributionDateFormatter,
   testEnvironment,
+  useFakeTimersForDrizzle,
 } from '@test/helpers'
-import { AppDatabase, Contribution, DbUser } from 'database'
+import { AppDatabase, Contribution, contributionsRepro, DbUser } from 'database'
 import { GradidoUnit } from 'shared'
 import { CONFIG } from '@/config'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import { adminCreateContribution, createContribution, login } from '@/seeds/graphql/mutations'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { peterLustig } from '@/seeds/users/peter-lustig'
-import { getOpenCreations, getUserCreation } from './creations'
+import { getOpenCreations, updateCreations, validateContribution } from './creations'
 
 CONFIG.HUMHUB_ACTIVE = false
 
@@ -50,7 +51,7 @@ describe('util/creation', () => {
     admin = await userFactoryDrizzle(peterLustig)
   })
 
-  describe('getUserCreations', () => {
+  describe('openCreationSums', () => {
     beforeAll(async () => {
       await mutate({
         mutation: login,
@@ -161,9 +162,9 @@ describe('util/creation', () => {
       ])
     })
 
-    describe('call getUserCreation now', () => {
+    describe('call openCreationSums now', () => {
       it('returns the expected open contributions', async () => {
-        await expect(getUserCreation(user.id, 0)).resolves.toEqual([
+        await expect(contributionsRepro().openCreationSums(user.id, 0)).resolves.toEqual([
           GradidoUnit.fromNumber(550),
           GradidoUnit.fromNumber(340),
           GradidoUnit.fromNumber(350),
@@ -175,7 +176,7 @@ describe('util/creation', () => {
 
         beforeAll(() => {
           const halfMsToRun = (targetDate.getTime() - now.getTime()) / 2
-          jest.useFakeTimers()
+          useFakeTimersForDrizzle()
           setTimeout(jest.fn(), halfMsToRun)
           jest.runAllTimers()
           setTimeout(jest.fn(), halfMsToRun)
@@ -194,9 +195,9 @@ describe('util/creation', () => {
           )
         })
 
-        describe('call getUserCreation with UTC', () => {
+        describe('call openCreationSums with UTC', () => {
           it('returns the expected open contributions', async () => {
-            await expect(getUserCreation(user.id, 0)).resolves.toEqual([
+            await expect(contributionsRepro().openCreationSums(user.id, 0)).resolves.toEqual([
               GradidoUnit.fromNumber(550),
               GradidoUnit.fromNumber(340),
               GradidoUnit.fromNumber(350),
@@ -204,9 +205,11 @@ describe('util/creation', () => {
           })
         })
 
-        describe('call getUserCreation with JST (GMT+0900)', () => {
+        describe('call openCreationSums with JST (GMT+0900)', () => {
           it('returns the expected open contributions', async () => {
-            await expect(getUserCreation(user.id, -540, true)).resolves.toEqual([
+            await expect(
+              contributionsRepro().openCreationSums(user.id, -540, true),
+            ).resolves.toEqual([
               GradidoUnit.fromNumber(340),
               GradidoUnit.fromNumber(350),
               GradidoUnit.fromNumber(1000),
@@ -214,9 +217,11 @@ describe('util/creation', () => {
           })
         })
 
-        describe('call getUserCreation with PST (GMT-0800)', () => {
+        describe('call openCreationSums with PST (GMT-0800)', () => {
           it('returns the expected open contributions', async () => {
-            await expect(getUserCreation(user.id, 480, true)).resolves.toEqual([
+            await expect(
+              contributionsRepro().openCreationSums(user.id, 480, true),
+            ).resolves.toEqual([
               GradidoUnit.fromNumber(550),
               GradidoUnit.fromNumber(340),
               GradidoUnit.fromNumber(350),
@@ -241,9 +246,11 @@ describe('util/creation', () => {
             )
           })
 
-          describe('call getUserCreation with UTC', () => {
+          describe('call openCreationSums with UTC', () => {
             it('returns the expected open contributions', async () => {
-              await expect(getUserCreation(user.id, 0, true)).resolves.toEqual([
+              await expect(
+                contributionsRepro().openCreationSums(user.id, 0, true),
+              ).resolves.toEqual([
                 GradidoUnit.fromNumber(340),
                 GradidoUnit.fromNumber(350),
                 GradidoUnit.fromNumber(1000),
@@ -251,9 +258,11 @@ describe('util/creation', () => {
             })
           })
 
-          describe('call getUserCreation with JST (GMT+0900)', () => {
+          describe('call openCreationSums with JST (GMT+0900)', () => {
             it('returns the expected open contributions', async () => {
-              await expect(getUserCreation(user.id, -540, true)).resolves.toEqual([
+              await expect(
+                contributionsRepro().openCreationSums(user.id, -540, true),
+              ).resolves.toEqual([
                 GradidoUnit.fromNumber(340),
                 GradidoUnit.fromNumber(350),
                 GradidoUnit.fromNumber(1000),
@@ -261,9 +270,11 @@ describe('util/creation', () => {
             })
           })
 
-          describe('call getUserCreation with PST (GMT-0800)', () => {
+          describe('call openCreationSums with PST (GMT-0800)', () => {
             it('returns the expected open contributions', async () => {
-              await expect(getUserCreation(user.id, 450, true)).resolves.toEqual([
+              await expect(
+                contributionsRepro().openCreationSums(user.id, 450, true),
+              ).resolves.toEqual([
                 GradidoUnit.fromNumber(550),
                 GradidoUnit.fromNumber(340),
                 GradidoUnit.fromNumber(350),
@@ -275,10 +286,42 @@ describe('util/creation', () => {
     })
   })
 
+  describe('a date in an open month, but of another year', () => {
+    const open = () => [1000, 1000, 1000].map((amount) => GradidoUnit.fromNumber(amount))
+    const inYear = (years: number) => new Date(now.getFullYear() + years, now.getMonth(), 1)
+
+    it.each([-1, 1])('is refused for a contribution (%i year)', (years) => {
+      expect(() =>
+        validateContribution(open(), GradidoUnit.fromNumber(1), inYear(years), 0),
+      ).toThrow('No information for available creations for the given date')
+    })
+
+    it.each([-1, 1])('gives nothing back to the open month (%i year)', (years) => {
+      const contribution = Contribution.create({
+        amount: GradidoUnit.fromNumber(500),
+        contributionDate: inYear(years),
+      })
+      expect(() => updateCreations(open(), contribution, 0)).toThrow(
+        'You cannot create GDD for a month older than the last three months',
+      )
+    })
+
+    it('is neither refused nor held back in the open month itself', () => {
+      const contribution = Contribution.create({
+        amount: GradidoUnit.fromNumber(500),
+        contributionDate: inYear(0),
+      })
+      expect(updateCreations(open(), contribution, 0)[2]).toEqual(GradidoUnit.fromNumber(1500))
+      expect(() =>
+        validateContribution(open(), GradidoUnit.fromNumber(1000), inYear(0), 0),
+      ).not.toThrow()
+    })
+  })
+
   describe('getOpenCreations', () => {
     beforeAll(() => {
       // enable Fake timers
-      jest.useFakeTimers()
+      useFakeTimersForDrizzle()
       // jest.setSystemTime(new Date('2022-01-01T00:00:00Z'))
     })
 

@@ -14,6 +14,7 @@ import { attachRemark, detachRemark, type RemarkCard, takeRemark } from '@/store
 import { MemberLine } from '../creationConfirm/MemberLine'
 import { ThreadMessageItem } from '../creationConfirm/ThreadMessageItem'
 import { SupportAnswerForm } from './SupportAnswerForm'
+import { SupportMatchingLine } from './SupportMatchingLine'
 
 /** A request whose member is there to be shown; a deleted member's request does not open. */
 export type TicketWithMember = ListedSupportTicket & {
@@ -94,6 +95,7 @@ export class SupportTicketThread implements ClassComponent<Attrs> {
           '.list-group-item',
           `${t('support.number', { number: ticket.id })}, ${t('registered')}: ${d(new Date(ticket.user.createdAt))}, ${t('support.sent')}: ${d(new Date(ticket.createdAt))}`,
         ),
+        m(SupportMatchingLine, { ticket }),
       ]),
       m(
         '.container',

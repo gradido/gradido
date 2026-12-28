@@ -1,7 +1,8 @@
-import { Contribution, User } from 'database'
+import { Contribution, CreationGroupSelect, User } from 'database'
 import { ContributionMessageBuilder } from '@/data/ContributionMessage.builder'
 import { ContributionArgs } from '@/graphql/arg/ContributionArgs'
 import { ContributionStatus } from '@/graphql/enum/ContributionStatus'
+import { resolveContributionCreationGroups } from '@/graphql/resolver/util/contributionCreationGroups'
 import { LogError } from '@/server/LogError'
 import { AbstractUnconfirmedContributionRole } from './AbstractUnconfirmedContribution.role'
 
@@ -10,9 +11,14 @@ import { AbstractUnconfirmedContributionRole } from './AbstractUnconfirmedContri
  * independent from there role, because the own contribution can only be edited in user role
  */
 export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContributionRole {
+  // the groups sent, as they resolve; null where none were sent: they stay
+  private groupsAfter: CreationGroupSelect[] | null = null
+
+  /** @param groupsBefore the contribution's groups before the change, for its record */
   public constructor(
     contribution: Contribution,
     private updateData: ContributionArgs,
+    private groupsBefore: { id: number; tag: string }[],
   ) {
     super(contribution, updateData.amount, new Date(updateData.contributionDate))
     this.logger.debug('use UnconfirmedContributionUserRole')
@@ -54,20 +60,39 @@ export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContribu
 
   protected async validate(clientTimezoneOffset: number): Promise<void> {
     await super.validate(clientTimezoneOffset)
+    const sent = this.updateData.creationGroupIds
+    this.groupsAfter = sent ? await resolveContributionCreationGroups(sent) : null
     // creation date is currently not changeable
     if (
       this.self.memo === this.updateData.memo &&
       this.self.amount.comparedTo(this.updateData.amount) === 0n &&
-      this.self.contributionDate.getTime() === new Date(this.updatedCreationDate).getTime()
+      this.self.contributionDate.getTime() === new Date(this.updatedCreationDate).getTime() &&
+      !this.groupsChanged()
     ) {
       throw new LogError("the contribution wasn't changed at all")
     }
   }
 
+  private groupsChanged(): boolean {
+    if (!this.groupsAfter) {
+      return false
+    }
+    const before = new Set(this.groupsBefore.map(({ id }) => id))
+    return (
+      this.groupsAfter.length !== before.size || this.groupsAfter.some(({ id }) => !before.has(id))
+    )
+  }
+
+  /** The groups the contribution is to belong to after the change; null: they stay. */
+  public getGroupsAfter(): CreationGroupSelect[] | null {
+    return this.groupsAfter
+  }
+
+  // the record of the change holds the groups before it as well, a change of them alone too
   public createContributionMessage(): ContributionMessageBuilder | undefined {
     const builder = super.createContributionMessage()
     if (builder) {
-      return builder.setIsModerator(false)
+      return builder.setHistoryType(this.self, this.groupsBefore).setIsModerator(false)
     }
   }
 }

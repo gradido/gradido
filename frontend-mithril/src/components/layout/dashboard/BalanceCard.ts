@@ -81,7 +81,7 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
   }
 
   view({ attrs, children }: m.CVnode<BalanceCardAttrs<T>>) {
-    const { currency, active, resource, href } = attrs
+    const { currency, active, href } = attrs
     const variant = balanceCardVariants[currency]
     const hidden = session.state.member?.[variant.hideField] === true
 
@@ -91,7 +91,6 @@ export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
         '.wallet-amount.bg-white.app-box-shadow.gradido-border-radius.gradido-global-border-current.p-4',
         {
           class: active ? 'gradido-global-border-color-accent' : 'border-light opacity-05',
-          'aria-busy': String(!resource.value && !resource.error),
         },
         m('.row', m('.col.h4', variant.title())),
         m(

@@ -8,6 +8,7 @@ import '@/styles/open-sans.css'
 import { catchInstallOffer, watchInstallOffer } from '@frontend/utils/installOffer'
 import m from 'mithril'
 import { AppOutdatedBar } from '@/components/layout/AppOutdatedBar'
+import { PasswordConfirmation } from '@/components/layout/PasswordConfirmation'
 import { Toasts } from '@/components/ui/Toasts'
 import { reloadOnStaleChunk, watchForNewVersion } from './browser/newVersion'
 import { session } from './data/Session'
@@ -31,6 +32,7 @@ watchInstallOffer(m.redraw)
 // TODO: show at least a placeholder
 setLocale(session.state.language ?? navigator.language).then(() => {
   m.mount(document.body.appendChild(document.createElement('div')), Toasts)
+  m.mount(document.body.appendChild(document.createElement('div')), PasswordConfirmation)
   // above the pages, which own #app
   m.mount(document.body.insertBefore(document.createElement('div'), root), AppOutdatedBar)
   m.route.prefix = BASE_PATH

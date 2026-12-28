@@ -1,11 +1,13 @@
 // AI-GENERATED — not an architecture reference
 import {
   and,
+  asc,
   count,
   desc,
   eq,
   exists,
   getColumns,
+  gt,
   gte,
   inArray,
   isNotNull,
@@ -13,6 +15,7 @@ import {
   like,
   ne,
   or,
+  type SQL,
   sql,
 } from 'drizzle-orm'
 
@@ -26,8 +29,10 @@ import {
   emailSchema,
   FirstCreationStatus,
   GradidoUnit,
+  Order,
   PasswordEncryptionType,
   Result,
+  searchWords,
   UserIdentifier,
   UserPublicInfo,
   Uuid,
@@ -45,8 +50,9 @@ import {
   DBNotFoundError,
   isDuplicateEntry,
 } from '../errorTypes'
-import { MemberRole } from '../repositories'
+import { AuthUser } from '../repositories'
 import {
+  communitiesTable,
   eventsTable,
   transactionsTable,
   UserInsert,
@@ -312,14 +318,15 @@ export async function dbFindUserByGradidoId(
 }
 
 /**
- * The signed-in member of a session token and their role row, in one statement and nothing
- * more: what a route needs that checks a right without the whole user (backend
- * server/balance.ts). A home member not deleted, like isAuthorized loads; null for anybody else.
+ * The signed-in member of a session token, their role row and their address's confirmation, in
+ * one statement and nothing more: what a route needs that checks a right without the whole user
+ * (backend authGuard). A home member not deleted, like isAuthorized loads; null for anybody else.
+ * Every home member has an address: registering writes both in one transaction.
  */
-export async function dbFindUserRoleByGradidoId(
+export async function dbFindAuthUserByGradidoId(
   gradidoId: Uuid,
   tx?: DrizzleTransaction,
-): Promise<MemberRole | null> {
+): Promise<AuthUser | null> {
   const [row] = await prepared((tx) => {
     const gradidoId = sql.placeholder('gradidoId')
     return tx
@@ -327,8 +334,12 @@ export async function dbFindUserRoleByGradidoId(
         id: usersTable.id,
         role: userRolesTable.role,
         supportDuty: userRolesTable.supportDuty,
+        creationAllowed: usersTable.creationAllowed,
+        emailChecked: userContactsTable.emailChecked,
+        createdAt: usersTable.createdAt,
       })
       .from(usersTable)
+      .innerJoin(userContactsTable, eq(userContactsTable.id, usersTable.emailId))
       .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
       .where(
         and(
@@ -340,7 +351,7 @@ export async function dbFindUserRoleByGradidoId(
       .limit(1)
   }, tx).execute({ gradidoId })
   if (row) {
-    return { id: row.id, role: row.role, supportDuty: row.supportDuty ?? false }
+    return { ...row, supportDuty: row.supportDuty ?? false }
   }
   return null
 }
@@ -572,13 +583,10 @@ export async function dbSelectUsersByUuids(
  * (migration 0164) - and `dbUpdateForeignUserAlias` brings an existing row up to date.
  *
  * Hands back the id of the foreign row that holds the pair afterwards. A pair that is on file
- * already stays as it is (`uuid_key` turns the insert into a no-op, the alias included), so
- * two first messages arriving at once end up with one row. Nothing is filed, and DBInsertFailed
- * comes back, in two cases: a pair held by a member of THIS community is not turned into a
- * foreign one, and an alias another row of that community still holds (`alias_key`; that row
- * has not caught up with a rename over there) is not taken from it.
+ * already gets the alias sent, so two first messages arriving at once end up with one row.
+ * An alias another row of that community holds (`alias_key`) is not taken from it:
+ * DBDuplicateEntryError. An alias stays its member's for good, so that community broke the rule.
  */
-
 export async function dbUpsertForeignUser(
   member: UserPublicInfo,
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
@@ -598,7 +606,11 @@ export async function dbUpsertForeignUser(
       .insert(usersTable)
       .values(row)
       .onDuplicateKeyUpdate({
-        set: { alias: sql`IF(gradido_id = VALUES(gradido_id), VALUES(alias), alias)` },
+        set: {
+          // without LAST_INSERT_ID the insert id is 0 where the alias did not change either
+          id: sql`IF(gradido_id = VALUES(gradido_id), LAST_INSERT_ID(id), id)`,
+          alias: sql`IF(gradido_id = VALUES(gradido_id), VALUES(alias), alias)`,
+        },
       })
       .$returningId()
     if (!rows[0]) {
@@ -621,9 +633,9 @@ export async function dbUpsertForeignUser(
  * transfer does (federation's `storeForeignUser`). Only a foreign row is written: the condition
  * names `foreign`, and a row of this community comes back as DBNotFoundError, unchanged.
  *
- * An alias another row of that community still holds (`alias_key` is alias + community; that
- * row has not caught up with a rename over there) comes back as DBDuplicateEntryError, and the
- * row keeps the alias it had. Writing the alias it has already is a success: mysql2 connects with
+ * An alias another row of that community holds (`alias_key` is alias + community) comes back as
+ * DBDuplicateEntryError, and the row keeps the alias it had. An alias stays its member's for good,
+ * so that community broke the rule. Writing the alias it has already is a success: mysql2 connects with
  * FOUND_ROWS, so `affectedRows` counts the matched row.
  */
 export async function dbUpdateForeignUserAlias(
@@ -795,6 +807,9 @@ export async function findUserNamesByIds(userIds: number[]): Promise<Map<number,
  * by counts as much as the current one. `exists` rather than a join, which would name a member
  * once per matching row.
  *
+ * `user_aliases` holds the names of own members only: a member of another community is found by the
+ * one name stored with them.
+ *
  * `%` and `_` in the word act as wildcards.
  *
  * A condition on a row of `users`: the admin's member search asks it of every member, the
@@ -805,6 +820,7 @@ export const memberHasWord = (word: string) => {
   return or(
     like(usersTable.firstName, pattern),
     like(usersTable.lastName, pattern),
+    like(usersTable.alias, pattern),
     exists(
       drizzleDb()
         .select({ id: userContactsTable.id })
@@ -843,6 +859,67 @@ export async function dbFindUserIdsWithEveryWord(words: string[]): Promise<numbe
     .from(usersTable)
     .where(and(...words.map(memberHasWord)))
   return rows.map((row) => row.id)
+}
+
+/**
+ * How many members the admin's member search finds for this text under each of its tabs. The first
+ * four count own members by the filters the tabs hand to `dbFindUsers`: a deleted one is deleted,
+ * whatever became of their address. `foreign` counts what `dbSelectForeignUsersPage` lists.
+ */
+export async function dbCountSearchedUsers(searchText: string) {
+  const own = eq(usersTable.foreign, false)
+  const living = and(own, isNull(usersTable.deletedAt))
+  const having = (condition: SQL | undefined) => count(sql`case when ${condition} then 1 end`)
+  const [counts] = await drizzleDb()
+    .select({
+      all: having(own),
+      activated: having(and(living, eq(userContactsTable.emailChecked, true))),
+      unconfirmed: having(and(living, eq(userContactsTable.emailChecked, false))),
+      deleted: having(and(own, isNotNull(usersTable.deletedAt))),
+      foreign: having(eq(usersTable.foreign, true)),
+    })
+    .from(usersTable)
+    .leftJoin(userContactsTable, eq(userContactsTable.id, usersTable.emailId))
+    .where(and(...searchWords(searchText).map(memberHasWord)))
+  return counts
+}
+
+/**
+ * A page of the members of other communities this server has stored, in whom every word of the text
+ * turns up, and how many there are in all. One is stored with their username, the older ones with
+ * their name as well; `createdAt` is when this server first heard of them, `deletedAt` when an
+ * administrator deleted them here. The community's name is
+ * null where the community has none, or is not known here any more.
+ */
+export async function dbSelectForeignUsersPage(
+  searchText: string,
+  currentPage: number,
+  pageSize: number,
+  order: Order,
+) {
+  const where = and(eq(usersTable.foreign, true), ...searchWords(searchText).map(memberHasWord))
+  const [[total], users] = await Promise.all([
+    drizzleDb().select({ count: count() }).from(usersTable).where(where),
+    drizzleDb()
+      .select({
+        userId: usersTable.id,
+        gradidoID: usersTable.gradidoId,
+        communityUuid: usersTable.communityUuid,
+        communityName: communitiesTable.name,
+        alias: usersTable.alias,
+        firstName: usersTable.firstName,
+        lastName: usersTable.lastName,
+        createdAt: usersTable.createdAt,
+        deletedAt: usersTable.deletedAt,
+      })
+      .from(usersTable)
+      .leftJoin(communitiesTable, eq(communitiesTable.communityUuid, usersTable.communityUuid))
+      .where(where)
+      .orderBy(order === Order.ASC ? asc(usersTable.id) : desc(usersTable.id))
+      .limit(pageSize)
+      .offset((currentPage - 1) * pageSize),
+  ])
+  return { count: total.count, users }
 }
 
 /**
@@ -898,7 +975,7 @@ export async function dbSelectForeignMemberGradidoIds(communityUuid: Uuid): Prom
  * with both balances in the sums. Production had one such member.
  */
 export async function dbSelectLatestUserBalances(): Promise<
-  { balance: GradidoUnit | null; balanceDate: Date }[]
+  { balance: GradidoUnit; balanceDate: Date }[]
 > {
   const latest = aliasedTable(transactionsTable, 't')
   return drizzleDb()
@@ -923,6 +1000,41 @@ export async function dbSelectLatestUserBalances(): Promise<
       ),
     )
     .orderBy(desc(transactionsTable.balanceDate), desc(transactionsTable.id))
+}
+
+/**
+ * The addresses of the members who can sign in, for the load tests (`backend/loadtest`). With
+ * `balanceOver` only those whose latest booking left them more than that, before decay.
+ */
+export async function dbSelectSignInEmails(balanceOver?: GradidoUnit): Promise<string[]> {
+  const latest = aliasedTable(transactionsTable, 't')
+  const rows = await drizzleDb()
+    .select({ email: userContactsTable.email })
+    .from(usersTable)
+    .innerJoin(userContactsTable, eq(userContactsTable.id, usersTable.emailId))
+    .leftJoin(
+      transactionsTable,
+      eq(
+        transactionsTable.id,
+        drizzleDb()
+          .select({ id: latest.id })
+          .from(latest)
+          .where(eq(latest.userId, usersTable.id))
+          .orderBy(desc(latest.balanceDate), desc(latest.id))
+          .limit(1),
+      ),
+    )
+    .where(
+      and(
+        eq(usersTable.foreign, false),
+        isNull(usersTable.deletedAt),
+        ne(usersTable.password, 0n),
+        eq(userContactsTable.emailChecked, true),
+        balanceOver && gt(transactionsTable.balance, balanceOver),
+      ),
+    )
+    .orderBy(usersTable.id)
+  return rows.map((row) => row.email)
 }
 
 /**
@@ -1373,15 +1485,6 @@ export async function dbSelectReferralContactsByUserId(
 // The figures of the admin's start page (CommunityFiguresResolver): sums, never who. An account
 // is one of this community's own: a row the federation stores for a member of another community
 // (`foreign`) is nobody's account here.
-
-/** How many accounts this community has: its own, not deleted. */
-export async function dbCountUsers(): Promise<number> {
-  const [row] = await drizzleDb()
-    .select({ accounts: count() })
-    .from(usersTable)
-    .where(and(eq(usersTable.foreign, false), isNull(usersTable.deletedAt)))
-  return row?.accounts ?? 0
-}
 
 /**
  * How many of this community's accounts were deleted, from each moment on -- one number per

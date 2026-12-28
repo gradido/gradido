@@ -1,17 +1,11 @@
 // AI-GENERATED — not an architecture reference
 import '@/components/ContributionMessages/slots/ContributionMessagesListItem.css'
 import m, { type ClassComponent, type Vnode } from 'mithril'
+import { type MessagePart, messageParts } from 'shared/browser'
 import parseClasses from '@/components/ContributionMessages/ParseMessage.module.css'
 import { icon } from '@/components/icon'
 import { MemberAvatar } from '@/components/MemberAvatar'
 import type { ThreadMessage } from '@/data/Contribution.schema'
-import {
-  type MessagePart,
-  messageParts,
-  recordAmount,
-  recordDate,
-  withBold,
-} from '@/data/ContributionThread.logic'
 import { reassignedFromTo } from '@/data/SupportTicket.logic'
 import { d, n, t } from '@/i18n'
 import { memberAvatarSource } from '@/store/memberAvatars.store'
@@ -27,26 +21,32 @@ interface Attrs {
   contributionUserId: number | null
 }
 
-const part = ({ type, text }: MessagePart) => {
-  if (type === 'link') {
-    return m('a', { href: text, target: '_blank', rel: 'noopener' }, text)
+const part = (piece: MessagePart) => {
+  switch (piece.type) {
+    case 'link':
+      return m('a', { href: piece.text, target: '_blank', rel: 'noopener' }, piece.text)
+    case 'bold':
+      return m('strong', piece.text)
+    case 'date':
+      return m('span', [`${piece.date ? d(piece.date) : piece.text} `, m('br')])
+    case 'amount':
+      return m('span', [
+        m('br'),
+        ` ${piece.amount === null ? piece.text : n(piece.amount, 'decimal')} GDD`,
+      ])
+    case 'groups':
+      return m('span', [m('br'), ` ${piece.text || t('contribution.noGroup')}`])
+    default:
+      return m('span', piece.text)
   }
-  if (type === 'date') {
-    const date = recordDate(text)
-    return m('span', [`${date ? d(date) : text} `, m('br')])
-  }
-  if (type === 'amount') {
-    const amount = recordAmount(text)
-    return m('span', [m('br'), ` ${amount === null ? text : n(amount, 'decimal')} GDD`])
-  }
-  return m('span', m.trust(withBold(text)))
 }
 
 /**
  * A message of the thread, leaning to the side of who wrote it: the moderation's to the right,
  * the member's to the left, all in one grey. A note and a change say what they are in their head;
- * a change's record shows the old date, text and amount. A support request's thread has one kind
- * more (K4): the line a handing on left, from which group to which.
+ * a change's record shows the old date, text and amount, and the old groups where it holds them (a
+ * moderator's change and older records do not). A support request's thread has one kind more (K4):
+ * the line a handing on left, from which group to which.
  */
 export class ThreadMessageItem implements ClassComponent<Attrs> {
   view({ attrs: { message, contributionUserId } }: Vnode<Attrs>) {

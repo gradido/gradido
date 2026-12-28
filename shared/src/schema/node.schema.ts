@@ -80,8 +80,6 @@ export const x25519PrivateKeySchema = v.pipe(
 
 // node:crypto KeyObject of any type (secret, public, private), narrow it where the type matters
 export const nodeCryptoKeyObjectSchema = v.custom<KeyObject>((val) => val instanceof KeyObject)
-// a Duration instance, a string like "10m" must be converted first: Duration.fromString
-export const durationSchema = v.custom<Duration>((val) => val instanceof Duration)
 
 export const gddAmountSchema = v.pipe(
   v.union([v.string(), v.instance(GradidoUnit)]),

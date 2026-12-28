@@ -7,11 +7,15 @@ import { CONFIG } from '@/config'
 // for all moderators. Read on every Crea call so a change takes effect at once; the
 // env ANTHROPIC_MODEL is the fallback when no model is stored.
 
-export const CREA_EFFORTS = ['disabled', 'low', 'medium', 'high', 'xhigh', 'max'] as const
+export const CREA_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 export type CreaEffort = (typeof CREA_EFFORTS)[number]
 
-function normalizeEffort(value: string | null | undefined): CreaEffort {
-  return CREA_EFFORTS.includes(value as CreaEffort) ? (value as CreaEffort) : 'disabled'
+/**
+ * Anything that is no level counts as 'low'. That includes a stored 'disabled': the newer
+ * models refuse a call that switches thinking off.
+ */
+export function toCreaEffort(value: string | null | undefined): CreaEffort {
+  return CREA_EFFORTS.find((effort) => effort === value) ?? 'low'
 }
 
 export interface StoredCreaSettings {
@@ -25,7 +29,7 @@ export async function readCreaSettings(): Promise<StoredCreaSettings> {
   const row = await dbSelectCreaSettings()
   return {
     model: row?.model ?? null,
-    effort: normalizeEffort(row?.effort),
+    effort: toCreaEffort(row?.effort),
     fastMode: row?.fastMode ?? false,
   }
 }
@@ -49,32 +53,26 @@ export function defaultCreaModel(): string {
 
 export interface CreaModelParams {
   model: string
-  thinking: { type: 'disabled' } | { type: 'adaptive' }
-  effort?: Exclude<CreaEffort, 'disabled'>
+  thinking: { type: 'adaptive' }
+  effort: CreaEffort
   maxTokens: number
   fastMode: boolean
 }
 
 /**
  * The effective request parameters (model + thinking/effort + fast mode) for one
- * Anthropic call. effort 'disabled' keeps thinking off (the lean single-JSON default,
- * fastest); any level switches on adaptive thinking at that effort and raises
- * max_tokens to leave room for the reasoning before the JSON.
+ * Anthropic call: adaptive thinking at the chosen effort.
  *
- * On the 8192: Crea's structured JSON output is usually small, but a contribution with
- * many activities (e.g. a long, semicolon-separated list) yields a longer activities
- * array plus reasoning and reply. At 2048 such a case was truncated mid-JSON and
- * reached the moderator as a parse error. This is only a ceiling — normal calls stop
- * well before it, so the generous limit costs nothing.
+ * On the 16000: it holds the reasoning and the JSON after it. That JSON is usually small, but
+ * a contribution with many activities (e.g. a long, semicolon-separated list) yields a longer
+ * activities array plus reasoning and reply, and cut off mid-JSON it reaches the moderator as
+ * a parse error. This is only a ceiling — normal calls stop well before it, so the generous
+ * limit costs nothing.
  */
 export async function resolveCreaModelParams(): Promise<CreaModelParams> {
   const { model, effort, fastMode } = await readCreaSettings()
-  const effectiveModel = model ?? CONFIG.ANTHROPIC_MODEL
-  if (effort === 'disabled') {
-    return { model: effectiveModel, thinking: { type: 'disabled' }, maxTokens: 8192, fastMode }
-  }
   return {
-    model: effectiveModel,
+    model: model ?? CONFIG.ANTHROPIC_MODEL,
     thinking: { type: 'adaptive' },
     effort,
     maxTokens: 16000,

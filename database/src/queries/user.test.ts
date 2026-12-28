@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 import {
   ContactOrigin,
   FirstCreationStatus,
@@ -30,13 +31,16 @@ import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
 import { stephenHawking } from '../seeds/users/stephen-hawking'
 import { dbInsertEvent } from './events'
-import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
+import {
+  dbDeleteAllRowsExceptMigrations,
+  dbWaitUntilRowLockAwaited,
+} from './informationSchemaTables'
 import { getLastTransaction } from './transactions'
 import {
   aliasExists,
   dbClearGmsRegistration,
+  dbCountSearchedUsers,
   dbCountUnconfirmedVouchedAccounts,
-  dbCountUsers,
   dbCountUsersDeleted,
   dbCountUsersDeletedByWeek,
   dbCountUsersFindable,
@@ -59,8 +63,10 @@ import {
   dbMarkUsersGmsRegistered,
   dbRemoveUser,
   dbSelectForeignMemberGradidoIds,
+  dbSelectForeignUsersPage,
   dbSelectLatestUserBalances,
   dbSelectReferralContactsByUserId,
+  dbSelectSignInEmails,
   dbSelectUsersByUuids,
   dbUpdateForeignUserAlias,
   dbUpdateUserFirstCreationStatus,
@@ -567,7 +573,7 @@ describe('user.queries', () => {
   })
 
   describe('dbSelectUsersByUuids', () => {
-    const OTHER = Uuid.parse('99999999-9999-9999-9999-999999999999')
+    const OTHER = Uuid.parse('99999999-9999-4999-8999-999999999999')
     let bibi: DbUser
     let bob: DbUser
     let stored: DbUser
@@ -738,6 +744,23 @@ describe('user.queries', () => {
       expect((await rowOf(TWICE)).alias).toBe('twiceAgain')
     })
 
+    // Every further transfer with the same member: nothing on the row changes.
+    it('hands back the id of a pair that is on file with the same alias', async () => {
+      const member = { communityUuid: PEER, gradidoId: Uuid.v4(), alias: 'unchanged' }
+      const first = await dbUpsertForeignUser(member)
+
+      expect(first).toEqual({ success: true, value: expect.any(Number) })
+      // somebody else in between: the id must be the member's, not the last one inserted
+      const other = await dbUpsertForeignUser({
+        communityUuid: PEER,
+        gradidoId: Uuid.v4(),
+        alias: 'inBetween',
+      })
+      expect(other).toEqual({ success: true, value: expect.any(Number) })
+      expect(other).not.toEqual(first)
+      expect(await dbUpsertForeignUser(member)).toEqual(first)
+    })
+
     // A member of this community is a programmer error on the caller's side, not a runtime case.
     it('never turns a member of this community into a foreign one', async () => {
       await expect(
@@ -765,7 +788,7 @@ describe('user.queries', () => {
       expect((await rowOf(RENAMED)).alias).toBe('annaFar')
     })
 
-    // A rename over there that this server has not seen yet: the old row still holds the name.
+    // An alias stays its member's for good: a community that sends it for another one broke the rule.
     it('keeps the alias a row had when another row of that community holds the new one', async () => {
       const holder = await dbUpsertForeignUser({
         communityUuid: PEER,
@@ -972,6 +995,130 @@ describe('user.queries', () => {
     })
   })
 
+  describe('dbCountSearchedUsers and dbSelectForeignUsersPage', () => {
+    const NOWHERE = Uuid.parse('99999999-2222-4333-8444-555555555555')
+    let faraway: CommunitiesSelect
+    // stored as this server stores a member of another community today: by the username alone
+    let byAlias: number
+    // stored before, with the name; the community is not known here any more
+    let byName: number
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+      const homeCom = await createCommunity(false)
+      faraway = await createCommunity(true)
+      await userFactory(bibiBloxberg, homeCom)
+      await userFactory(peterLustig, homeCom)
+      await userFactory(garrickOllivander, homeCom)
+      await userFactory(stephenHawking, homeCom)
+      const stored = await dbUpsertForeignUser({
+        communityUuid: faraway.communityUuid,
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000001'),
+        alias: 'wanderer',
+      })
+      byAlias = stored.success ? stored.value : 0
+      await dbInsertUser({
+        foreign: true,
+        accountState: AccountState.FOREIGN,
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000002'),
+        communityUuid: NOWHERE,
+        alias: 'peterAway',
+        firstName: 'Peter',
+        lastName: 'Away',
+      })
+      byName = (await dbSelectForeignUsersPage('away', 1, 25, Order.DESC)).users[0].userId
+    })
+
+    it('counts each own member under their tabs, and one of another community under theirs only', async () => {
+      // Stephen is deleted and his address was confirmed: he counts as deleted, not as activated.
+      expect(await dbCountSearchedUsers('')).toEqual({
+        all: 4,
+        activated: 2,
+        unconfirmed: 1,
+        deleted: 1,
+        foreign: 2,
+      })
+    })
+
+    it('counts under every tab whom the text finds', async () => {
+      expect(await dbCountSearchedUsers('peter')).toEqual({
+        all: 1,
+        activated: 1,
+        unconfirmed: 0,
+        deleted: 0,
+        foreign: 1,
+      })
+      expect(await dbCountSearchedUsers('nobody-here')).toEqual({
+        all: 0,
+        activated: 0,
+        unconfirmed: 0,
+        deleted: 0,
+        foreign: 0,
+      })
+    })
+
+    it('counts a deleted member as deleted where the address was never confirmed as well', async () => {
+      const { userId } = (
+        await drizzleDb()
+          .select({ userId: userContactsTable.userId })
+          .from(userContactsTable)
+          .where(eq(userContactsTable.email, garrickOllivander.email!))
+      )[0]
+      await DbUser.update({ id: userId }, { deletedAt: new Date() })
+      expect(await dbCountSearchedUsers('')).toMatchObject({ all: 4, unconfirmed: 0, deleted: 2 })
+      await DbUser.update({ id: userId }, { deletedAt: null })
+    })
+
+    it('lists the members of other communities alone, with the community where it is known', async () => {
+      const { count, users } = await dbSelectForeignUsersPage('', 1, 25, Order.DESC)
+      expect(count).toBe(2)
+      expect(users).toMatchObject([
+        {
+          userId: byName,
+          communityUuid: NOWHERE,
+          communityName: null,
+          alias: 'peterAway',
+          firstName: 'Peter',
+          lastName: 'Away',
+        },
+        {
+          userId: byAlias,
+          communityUuid: faraway.communityUuid,
+          communityName: faraway.name,
+          alias: 'wanderer',
+          firstName: null,
+          lastName: null,
+        },
+      ])
+      expect(users[0].createdAt).toBeInstanceOf(Date)
+    })
+
+    it('finds one stored by the username alone by a part of it', async () => {
+      const { count, users } = await dbSelectForeignUsersPage('ander', 1, 25, Order.DESC)
+      expect([count, users.map(({ userId }) => userId)]).toEqual([1, [byAlias]])
+    })
+
+    it('keeps one deleted here among them, and says so', async () => {
+      await DbUser.update({ id: byAlias }, { deletedAt: new Date() })
+      const { count, users } = await dbSelectForeignUsersPage('', 1, 25, Order.DESC)
+      expect(count).toBe(2)
+      expect(users.map(({ deletedAt }) => deletedAt)).toEqual([null, expect.any(Date)])
+      expect(await dbCountSearchedUsers('')).toMatchObject({ all: 4, deleted: 1, foreign: 2 })
+      await DbUser.update({ id: byAlias }, { deletedAt: null })
+    })
+
+    it('pages in either order, and counts them all', async () => {
+      const page = async (currentPage: number, order: Order) => {
+        const { count, users } = await dbSelectForeignUsersPage('', currentPage, 1, order)
+        return [count, users.map(({ userId }) => userId)]
+      }
+      expect(await page(1, Order.DESC)).toEqual([2, [byName]])
+      expect(await page(2, Order.DESC)).toEqual([2, [byAlias]])
+      expect(await page(1, Order.ASC)).toEqual([2, [byAlias]])
+      expect(await page(3, Order.ASC)).toEqual([2, []])
+    })
+  })
+
   describe('dbFindGmsAllowedLocalUserIds and dbMarkUsersGmsRegistered', () => {
     let bibi: DbUser
     let peter: DbUser
@@ -1061,16 +1208,52 @@ describe('user.queries', () => {
     })
   })
 
+  describe('dbSelectSignInEmails', () => {
+    beforeAll(async () => {
+      await clearDatabase()
+      await createCommunity(false)
+      const bibi = await userFactory(bibiBloxberg)
+      const peter = await userFactory(peterLustig)
+      // No password, an address never confirmed, a deleted account: none of them can sign in.
+      await userFactory(bobBaumeister)
+      const garrick = await userFactory(garrickOllivander)
+      const stephen = await userFactory(stephenHawking)
+      for (const user of [bibi, peter, garrick, stephen]) {
+        await dbUserUpdatePassword(user.id, PasswordEncryptionType.GRADIDO_ID, 1n)
+      }
+      await creationFactory(
+        {
+          email: 'bibi@bloxberg.de',
+          amount: 1000,
+          memo: 'Herzlich Willkommen bei Gradido!',
+          contributionDate: nMonthsBefore(new Date()),
+          confirmed: true,
+        },
+        bibi,
+        peter,
+      )
+      await transferGradidos(bibi, peter, GradidoUnit.fromNumber(50), 'one', new Date())
+    })
+
+    it('answers the members who can sign in', async () => {
+      expect(await dbSelectSignInEmails()).toEqual([bibiBloxberg.email, peterLustig.email])
+    })
+
+    it('answers only those with more than the balance asked for', async () => {
+      expect(await dbSelectSignInEmails(GradidoUnit.fromNumber(100))).toEqual([bibiBloxberg.email])
+    })
+  })
+
   // Two bookings at the very same moment - production had a member like that. Matching on
   // `balance_date = MAX(balance_date)` answered both rows, so the statistics counted the
   // member twice as active and added both balances.
   describe('dbSelectLatestUserBalances with two bookings at the same moment', () => {
-    const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
+    const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-4999-8999-999999999999')
     const moment = new Date(Date.UTC(2026, 7, 7, 12, 0, 0))
     const fromAfar = (gradidoID: Uuid) => ({
       communityUuid: FOREIGN_COMMUNITY,
       gradidoID,
-      name: 'Sarah',
+      alias: `sarah${gradidoID.toString().slice(0, 4)}`,
     })
     let bibi: DbUser
 
@@ -1080,18 +1263,18 @@ describe('user.queries', () => {
       bibi = await userFactory(bibiBloxberg)
       await foreignReceive(
         bibi,
-        fromAfar(Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd')),
+        fromAfar(Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd')),
         new Date(Date.UTC(2026, 7, 1, 12, 0, 0)),
       )
       await foreignReceive(
         bibi,
-        fromAfar(Uuid.parse('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee')),
+        fromAfar(Uuid.parse('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')),
         moment,
         new GradidoUnit(20000n),
       )
       await foreignReceive(
         bibi,
-        fromAfar(Uuid.parse('ffffffff-ffff-ffff-ffff-ffffffffffff')),
+        fromAfar(Uuid.parse('ffffffff-ffff-4fff-8fff-ffffffffffff')),
         moment,
         new GradidoUnit(30000n),
       )
@@ -1601,10 +1784,14 @@ describe('user.queries', () => {
           await dbLockUserRowDrizzle(peter.id, tx)
           order.push('second holds')
         })
-        await pause(300)
-        expect(order).toEqual(['first holds'])
-
-        release()
+        try {
+          await dbWaitUntilRowLockAwaited('users')
+          expect(order).toEqual(['first holds'])
+        } finally {
+          // also where the wait fails: the transactions end with this test
+          release()
+          await Promise.allSettled([first, second])
+        }
         await Promise.all([first, second])
         expect(order).toEqual(['first holds', 'first ends', 'second holds'])
       })
@@ -1651,8 +1838,12 @@ describe('user.queries', () => {
           },
           { isolationLevel: 'repeatable read' },
         )
-        await pause(200)
-        release()
+        try {
+          await dbWaitUntilRowLockAwaited('users')
+        } finally {
+          release()
+          await Promise.allSettled([first, second])
+        }
 
         await first
         expect(await second).toBe(before + 1)
@@ -1801,8 +1992,9 @@ describe('user.queries', () => {
   })
 
   // The counts of the admin's start page: this community's own accounts, never a row the
-  // federation stores for a member of another community.
-  describe('dbCountUsers and dbCountUsersDeleted', () => {
+  // federation stores for a member of another community. The accounts in force:
+  // UserRepository.countUsers.
+  describe('dbCountUsersDeleted', () => {
     const now = Date.now()
     const daysAgo = (days: number): Date => new Date(now - days * 24 * 60 * 60 * 1000)
     const PEER = Uuid.parse('66666666-6666-4666-8666-666666666666')
@@ -1827,10 +2019,6 @@ describe('user.queries', () => {
         throw gone.error
       }
       await dbUserUpdateField(gone.value, 'deletedAt', daysAgo(1))
-    })
-
-    it('counts the accounts of this community that are not deleted', async () => {
-      expect(await dbCountUsers()).toBe(2)
     })
 
     it('counts the deleted accounts of this community, once from each moment on', async () => {

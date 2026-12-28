@@ -46,7 +46,9 @@ export type ProfileEntry = {
   details?: string | null
   strength: number | null
   remote?: boolean
-  matches?: { uuid: string; matchingType: string; summary: string }[]
+  matches?: { uuid: string; matchingType: string; summary: string; sharedWords?: string[] }[]
+  /** what it shares with a typed question, which has no entry behind it */
+  sharedWords?: string[]
 }
 export type ProfileMatch = {
   uuid?: string
@@ -149,6 +151,12 @@ export const MatchProfile = defineComponent({
      */
     ownPosition: { type: Object as PropType<Position | null>, default: null },
     ownReachKm: { type: Number, default: 0 },
+    /**
+     * The map shows another member's matching (MatchingMap, `viewed`): the window has no foot then.
+     * What stands there -- the hello, the conversation, "Gradido senden" -- would go out from the
+     * one who looks.
+     */
+    lookOnly: { type: Boolean, default: false },
   },
   emits: ['update:modelValue'],
   setup(props, { emit }) {
@@ -236,13 +244,14 @@ export const MatchProfile = defineComponent({
     /**
      * Whom a first word from here would go to: the person the open window shows, by the pair a
      * chat message is addressed with -- the GMS holds a member under their Gradido ID. Nobody
-     * while the window is shut, for a ring without a pair, and for the member's own ring: the
-     * map draws the seeker too, and nobody says hello to themselves.
+     * while the window is shut, for a ring without a pair, where the window is only to look at,
+     * and for the member's own ring: the map draws the seeker too, and nobody says hello to
+     * themselves.
      */
     const helloPerson = computed(() => {
       const gradidoID = props.match?.uuid
       const communityUuid = props.match?.community?.uuid
-      if (!props.modelValue || !gradidoID || !communityUuid) {
+      if (!props.modelValue || props.lookOnly || !gradidoID || !communityUuid) {
         return null
       }
       const own = String(store.gradidoID ?? '').toLowerCase()
@@ -421,6 +430,16 @@ export const MatchProfile = defineComponent({
       })
     }
 
+    // Why two entries match, for whoever looks at another member's matching: the words the search
+    // finds both under, the weightiest first. German, whatever the entries are written in.
+    const sharedWords = (words: string[] | undefined) =>
+      props.lookOnly && words?.length ? (
+        <div class={['shared-words', classes['shared-words']]} data-test='shared-words'>
+          {`${t('matching.member.sharedWords')} `}
+          <span lang='de'>{words.join(' · ')}</span>
+        </div>
+      ) : null
+
     const entryItem = (area: Area, entry: ProfileEntry) => (
       <li
         key={entry.uuid}
@@ -454,8 +473,10 @@ export const MatchProfile = defineComponent({
             <em class={['mine-sentence', classes['mine-sentence']]}>
               {`${t(`matching.type.${displayType(mine.matchingType)}.prefix`)} ${mine.summary}`}
             </em>
+            {sharedWords(mine.sharedWords)}
           </div>
         ))}
+        {entry.matches?.length ? null : sharedWords(entry.sharedWords)}
       </li>
     )
 
@@ -640,6 +661,7 @@ export const MatchProfile = defineComponent({
           aria-label={match ? t('matching.profile.aria', { name: match.name }) : ''}
           scrollable
           centered
+          noFooter={props.lookOnly}
           body-class='profile-body'
           onUpdate:modelValue={(open: boolean) => emit('update:modelValue', open)}
           v-slots={{

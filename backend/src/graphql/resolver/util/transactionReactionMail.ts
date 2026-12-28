@@ -76,9 +76,9 @@ export async function notifyGiverOfReaction({
       logger.debug(`transaction reaction mail not sent: ${where} ${withoutGiver}`)
       return withoutGiver
     }
-    // A transfer booked here names its giver and its amount; a transfer from afar never gets
+    // A transfer booked here names its giver; a transfer from afar never gets
     // here (OTHER_COMMUNITY). Said rather than assumed, for a row this server did not write.
-    if (received.senderUserId === null || received.amount === null) {
+    if (received.senderUserId === null) {
       logger.warn(`transaction reaction mail not sent: ${where} NO_GIVER`)
       return 'NO_GIVER'
     }

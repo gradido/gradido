@@ -13,6 +13,7 @@ import { computed, defineComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { I18nText } from '@/components/I18nText'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
+import { SupportMatchingTick } from '@/components/Support/SupportMatchingTick'
 import { ThemedSelect } from '@/components/ThemedSelect'
 import { pollChatNow } from '@/composables/useChatUpdates'
 import { useCreationGroupChoice } from '@/composables/useCreationGroupChoice'
@@ -41,10 +42,11 @@ export const SupportForm = defineComponent({
     const { t } = useI18n()
     const { toastSuccess, toastError } = useAppToast()
     const store = useWalletStore()
-    const { selected, options, selectedLabel } = useCreationGroupChoice()
+    const { selected, options, selectedLabel, pending } = useCreationGroupChoice()
     const { mutate: createSupportTicketMutation } = useMutation(createSupportTicket)
 
     const text = ref('')
+    const matchingVisible = ref(false)
     const sending = ref(false)
     // A new field after "Abbrechen": the field shows whether its words are valid only once the
     // member has typed in it.
@@ -53,7 +55,8 @@ export const SupportForm = defineComponent({
     // new requests switched off (K5): the server would refuse a request, so nothing is sent
     const off = computed(() => store.supportTicketsActive === false)
     const disabled = computed(
-      () => off.value || sending.value || !supportTicketText.isValidSync(text.value),
+      () =>
+        off.value || sending.value || pending.value || !supportTicketText.isValidSync(text.value),
     )
     const readBy = computed(() =>
       selectedLabel.value
@@ -70,10 +73,12 @@ export const SupportForm = defineComponent({
       try {
         await createSupportTicketMutation({
           text: text.value,
-          creationGroupTag: selected.value || null,
+          creationGroupId: selected.value,
+          matchingVisible: matchingVisible.value,
         })
         toastSuccess(t('support.sent'))
         text.value = ''
+        matchingVisible.value = false
         emit('sent')
       } catch (error) {
         toastError(supportTicketRefusal(t, error))
@@ -86,6 +91,7 @@ export const SupportForm = defineComponent({
 
     const reset = () => {
       text.value = ''
+      matchingVisible.value = false
       field.value += 1
     }
 
@@ -124,8 +130,9 @@ export const SupportForm = defineComponent({
               <ThemedSelect
                 modelValue={selected.value}
                 options={options.value}
+                disabled={pending.value}
                 data-test='support-creation-group'
-                onUpdate:modelValue={(value: string) => {
+                onUpdate:modelValue={(value: number | null) => {
                   selected.value = value
                 }}
               />
@@ -144,6 +151,14 @@ export const SupportForm = defineComponent({
               disabled={sending.value}
               onUpdate:modelValue={(value: string) => {
                 text.value = value
+              }}
+            />
+            <SupportMatchingTick
+              id='support-matching'
+              modelValue={matchingVisible.value}
+              held={sending.value}
+              onUpdate:modelValue={(value: boolean) => {
+                matchingVisible.value = value
               }}
             />
             <BRow class='mt-4'>

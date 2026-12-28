@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import de from '../src/locales/de.json' with { type: 'json' }
 import { foreignCommunity, homeCommunity } from './fixtures/communities'
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { signedInAnswers, signIn } from './fixtures/signIn'
 import { serveWalletAssets } from './fixtures/walletAssets'
 
@@ -153,7 +153,7 @@ test('drops the answer to a page left before it came', async ({ page, graphql })
 
   // the late answer of page 2 changes nothing: page 1 stays, with both
   await expect(page.locator('.page-item.active')).toHaveText('1')
-  await page.waitForTimeout(200)
+  await settled(page)
   await expect(rows(page)).toHaveCount(2)
 })
 
@@ -242,6 +242,7 @@ test('closing an edit takes back what was typed', async ({ page, graphql }) => {
   await home.getByRole('button', { name: de.close }).click()
 
   await expect(home).toContainText(`${de.federation.gmsApiKey} gms-key`)
+  await settled(page)
   expect(graphql.sentFor('updateHomeCommunity')).toEqual([])
 })
 

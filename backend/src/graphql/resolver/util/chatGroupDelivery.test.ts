@@ -99,6 +99,7 @@ const memberRow = (gradidoId: Uuid, mutedAt: Date | null = null): ChatConversati
   joinedAt: new Date('2026-09-29T08:00:00.000Z'),
   lastReadMessageId: null,
   mutedAt,
+  countsInMenu: true,
 })
 
 const stored = (): ChatMessageSelect => ({

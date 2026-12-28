@@ -1,4 +1,3 @@
-// AI-GENERATED — not an architecture reference
 #pragma once
 
 #ifdef HAVE_TRILOGY
@@ -21,25 +20,41 @@ namespace gradido::user {
         grdd_unit balance = 0;
         // the open links held back from the balance
         uint32_t linkCount = 0;
+        // what they hold back, decayed to the time asked for, not rounded
+        grdd_unit linkHold = 0;
+        // their amounts
+        grdd_unit linkAmount = 0;
+        // whether the member has a booking up to the time asked for
+        bool lastTransaction = false;
     };
 
     /**
      * UserRepository.balanceAt: the last booking up to @p timeMs decayed to @p timeMs, less what
-     * the member's links open at @p timeMs hold back, to the cent, and how many links that are.
-     * 0 and 0 without a booking by then.
+     * the member's links open at @p timeMs hold back, to the cent, how many links that are, what
+     * they hold back and their amounts.
+     * 0, 0 and no lastTransaction without a booking by then.
      */
     Balance balanceAt(db::Connection& connection, uint32_t userId, int64_t timeMs);
 
-    struct MemberRole {
+    struct AuthUser {
         bool found = false;
         uint32_t id = 0;
         bool hasRole = false;
         std::string role;
         bool supportDuty = false;
+        bool creationAllowed = false;
+        bool emailChecked = false;
+        int64_t createdAtMs = 0;
     };
 
-    /** UserRepository.roleByGradidoId: the member of this community with the gradido id and their role row. */
-    MemberRole roleByGradidoId(db::Connection& connection, const Uuid& gradidoId);
+    /**
+     * UserRepository.authUserByGradidoId: the member of this community with the gradido id, their
+     * role row, whether they may create, and whether their address is confirmed and since when they are.
+     */
+    AuthUser authUserByGradidoId(db::Connection& connection, const Uuid& gradidoId);
+
+    /** UserRepository.countUsers: how many accounts this community has, its own, with @p withDeleted the deleted ones too. */
+    uint32_t countUsers(db::Connection& connection, bool withDeleted);
 
     // ---------- the full profile ----------
 

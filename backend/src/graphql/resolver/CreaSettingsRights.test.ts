@@ -70,14 +70,14 @@ const unauthorized = expect.objectContaining({
 
 // Distinctive on every field, because the neutral state is also what `readCreaSettings`
 // answers when no row exists - so a save asserted with `{model: null, effort:
-// 'disabled', fastMode: false}` cannot tell a write from a write that never happened.
+// 'low', fastMode: false}` cannot tell a write from a write that never happened.
 const SETTINGS = { input: { model: 'claude-probe-value', effort: 'high', fastMode: true } }
 
 // ⛔ Its own constant, and deliberately the neutral one. `model` means something else
 // to the probe than to the save - `CreaResolver` reads `input.model?.trim() ||
 // defaultCreaModel()` - so anyone strengthening the save above by putting a real model
 // into it must not thereby arm a paid probe down here.
-const PROBE = { input: { model: null, effort: 'disabled', fastMode: false } }
+const PROBE = { input: { model: null, effort: 'low', fastMode: false } }
 
 describe('the Crea settings — only administrators', () => {
   let moderator: DbUser

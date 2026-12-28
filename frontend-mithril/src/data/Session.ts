@@ -194,6 +194,7 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   #authToken: AuthToken
   #liteToken = new DeviceStore(LITE_TOKEN_KEY, liteTokenSchema, DeviceStoreBasicType.Object)
   #memberId: Uuidv4String | undefined
+  readonly #namesRemovedOnLogout = new Set<string>()
 
   constructor() {
     super(STATE_KEY, sessionStateSchema, DeviceStoreBasicType.Object)
@@ -259,6 +260,20 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     if (kept.member) {
       this.set({ ...kept, member: { ...kept.member, ...changes } })
     }
+  }
+
+  /**
+   * Saves what the member changed of themselves, and takes it here once the server has. Says
+   * whether it did; why it did not is told.
+   */
+  async saveMember(changes: Partial<Member>) {
+    const answer = await request(updateUserInfos, changes, booleanAnswer('updateUserInfos'))
+    if (answer.success) {
+      this.updateMember(changes)
+    } else {
+      toastError(answer.error.message)
+    }
+    return answer.success
   }
 
   /**
@@ -393,6 +408,20 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     }
   }
 
+  /**
+   * A new password ends every long-lived sign-in of the member, this device's as well: a device
+   * that kept them signed in keeps them anew with `token`, the one the change answered with. Only
+   * while the one it replaces is still kept: signed out meanwhile, and in again, the answer would
+   * keep a sign-in nobody asked for.
+   */
+  replaceLiteToken(replaced: string, token: string | null) {
+    if (this.authTokenLite?.token === replaced) {
+      this.#liteToken.set(
+        v.parse(liteTokenSchema, token && { token, member: this.state.member?.gradidoID }),
+      )
+    }
+  }
+
   #updateTimer() {
     if (this.#authTokenTimeoutTimer) {
       clearTimeout(this.#authTokenTimeoutTimer)
@@ -507,14 +536,22 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     // reloads for it, AuthTokenStore)
     const currentMemberId = this.getMember({ untilExpiry: true })?.gradidoID
     if (currentMemberId === askingMemberId) {
-      this.#authToken.set(null)
-      this.#liteToken.set(null)
+      this.#removeMemberValues()
+      // Not those of somebody the admin interface signed in before: it shares the tokens, not the
+      // member. Where no member is kept, a token nobody signed in with is put away.
+      const { member } = this.state
+      for (const store of [this.#authToken, this.#liteToken]) {
+        if (!member || this.#isTokenMember(store.state, member)) {
+          store.set(null)
+        }
+      }
       this.#memberId = undefined
       location.assign(`${BASE_PATH}/login`)
     }
   }
 
   revoke(token = session.validToken(), leaveTo = `${BASE_PATH}/login`) {
+    this.#removeMemberValues()
     this.set(v.parse(sessionStateSchema, { ...this.state, member: null }))
     this.#memberId = undefined
     if (token === this.#authToken.state?.token) {
@@ -523,6 +560,31 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       this.#liteToken.set(null)
     }
     location.assign(leaveTo)
+  }
+
+  /** What a `MemberStore` of this name keeps for a member goes when they sign out. */
+  removeOnLogout(name: string) {
+    this.#namesRemovedOnLogout.add(name)
+  }
+
+  // by the member of the state, not `getMember()`: that one is nobody once the token has expired
+  #removeMemberValues() {
+    const { member } = this.state
+    if (!member) {
+      return
+    }
+    // all keys first: removing one moves the others up
+    const keys = Array.from({ length: localStorage.length }, (_, index) => localStorage.key(index))
+    for (const key of keys) {
+      if (!key) {
+        continue
+      }
+      // as `MemberStore` builds it: `<name>:<gradidoID>`, key parts may follow
+      const [name, gradidoID] = key.split(':') ?? []
+      if (gradidoID === member.gradidoID && this.#namesRemovedOnLogout.has(name)) {
+        localStorage.removeItem(key)
+      }
+    }
   }
 
   getSessionStateType(): SessionStateType {

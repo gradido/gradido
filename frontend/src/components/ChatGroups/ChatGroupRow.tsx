@@ -16,14 +16,14 @@ type ChatGroup = {
   communityName?: string | null
   chatPreview?: { mine?: boolean } | null
   unreadMessages?: number
-  mutedByMe?: boolean
+  countsInMenu?: boolean
 }
 
 /**
  * One chat group (P5) in the list on "Kontakte & Chat": its square, its name, its community, how
  * many are in it and when the latest message came -- and last the beginning of that message, which
  * then stands instead of the community (E-083, E-085) --, the gold dot while one waits unread, the
- * crossed bell where the member muted it.
+ * crossed bell where the member took it out of the number at "Chat".
  *
  * `group` is one of `chatGroupsQuery` (graphql/chatGroups.graphql). The row says which group was
  * tapped; the page owns the window, as it does for the contacts.
@@ -94,24 +94,24 @@ export const ChatGroupRow = defineComponent({
                 />
               ) : null}
             </span>
-            {/* What waits unread for the member -- also in a muted group: muting holds back the
-                mails, not the messages, and the mark in the menu counts it too (E-024). Beside the
-                last line, the latest message, as in the contact row (E-085). */}
+            {/* What waits unread for the member -- also in a group that does not count at "Chat" in
+                the menu: here one sees where something is new (Bernd, 23.12.2026). Beside the last
+                line, the latest message, as in the contact row (E-085). */}
             <ChatUnreadDot
               count={props.group.unreadMessages}
               class={['chat-group-row-dot', classes['chat-group-row-dot'], 'ms-2']}
             />
           </button>
         </BCol>
-        {/* Where a contact has its heart: the crossed bell of a group the member muted (E-024), a
-            mark and not a control -- the bell to switch it is in the group's window. */}
+        {/* Where a contact has its heart: the crossed bell of a group that does not count at
+            "Chat" in the menu, a mark and not a control -- the choice is in the group's window. */}
         <BCol cols='auto' class={['chat-group-row-end', classes['chat-group-row-end']]}>
-          {props.group.mutedByMe ? (
+          {props.group.countsInMenu === false ? (
             <span
               class={['chat-group-row-muted', classes['chat-group-row-muted']]}
               role='img'
-              aria-label={t('chatGroup.muted')}
-              title={t('chatGroup.muted')}
+              aria-label={t('chatBell.uncounted')}
+              title={t('chatBell.uncounted')}
               data-test='chat-group-muted'
             >
               <IMdiBellOffOutline

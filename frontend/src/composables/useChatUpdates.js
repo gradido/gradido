@@ -83,7 +83,7 @@ const unread = ref(0)
 
 /**
  * How many conversations hold something unread, as the server counted them in its last answer
- * -- conversations, not messages; a muted one counts too (E-024). 0 before the first answer and
+ * -- conversations, not messages; without the ones the member took out of it. 0 before the first answer and
  * after the logout. Read-only outside this module.
  */
 export const chatUnreadConversations = readonly(unread)
@@ -121,6 +121,11 @@ const idle = () => ({
    * answer.
    */
   transfers: null,
+  /**
+   * In how many conversations the member took out of the number something waits, as the last answer
+   * counted them. Null until the first answer.
+   */
+  uncounted: null,
   /** The pause before the next question. */
   delay: CHAT_POLL_INTERVAL_MS,
   timer: null,
@@ -241,6 +246,10 @@ const cycle = async (mine) => {
       const transfers = `${update.unreadTransfers ?? 0}:${update.latestUnreadTransferId ?? ''}`
       if (beat.transfers !== null && transfers !== beat.transfers) moved = true
       beat.transfers = transfers
+      // The same for the conversations the member took out of the number: their dots come and go as well.
+      const uncounted = update.unreadUncounted ?? 0
+      if (beat.uncounted !== null && uncounted !== beat.uncounted) moved = true
+      beat.uncounted = uncounted
       beat.marker = update.latestId
       unread.value = update.unreadConversations
       if (update.messages.length > 0) {

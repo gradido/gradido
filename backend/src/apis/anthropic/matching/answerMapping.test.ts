@@ -3,6 +3,8 @@ import type Anthropic from '@anthropic-ai/sdk'
 import { AnthropicClient, CreaTruncatedError } from '../AnthropicClient'
 import {
   KEYING_INSTRUCTION,
+  KEYING_INSTRUCTION_VERSION,
+  KEYING_SCHEMA,
   type KeyingAnswerRecord,
   keyingUserMessage,
   vocabularyAppendix,
@@ -29,6 +31,7 @@ const record = (nr: number, wort: string): KeyingAnswerRecord => ({
 function answering(
   records: KeyingAnswerRecord[],
   stopReason: Anthropic.Message['stop_reason'] = 'end_turn',
+  content: unknown[] = [{ type: 'text', text: JSON.stringify({ eintraege: records }) }],
 ): { client: AnthropicClient; sent: Anthropic.MessageCreateParamsNonStreaming[] } {
   const sent: Anthropic.MessageCreateParamsNonStreaming[] = []
   const client = Object.create(AnthropicClient.prototype) as AnthropicClient
@@ -36,7 +39,7 @@ function answering(
   client.createMessage = async (body: Anthropic.MessageCreateParamsNonStreaming) => {
     sent.push(body)
     return {
-      content: [{ type: 'text', text: JSON.stringify({ eintraege: records }) }],
+      content,
       usage: {
         input_tokens: 1,
         output_tokens: 1,
@@ -149,6 +152,15 @@ describe('mapping a keying answer back to the one entry it was asked about', () 
       CreaTruncatedError,
     )
   })
+
+  // A declined entry comes back as a 200 without a word of an answer in it. It is an answer
+  // about this one sentence: thrown, it would count as a failing API, and two of them in a
+  // row end the pass before anybody behind them is keyed.
+  it('answers nothing, and does not throw, when the model declines the entry', async () => {
+    const { client } = answering([], 'refusal', [])
+
+    await expect(client.keyMatchingEntry(entry, [], alone)).resolves.toBeUndefined()
+  })
 })
 
 /**
@@ -157,9 +169,28 @@ describe('mapping a keying answer back to the one entry it was asked about', () 
  * The keying numbers are numbers about THIS request - the instruction and the
  * vocabulary as one system block, one entry as the message. A different message or a
  * split system text would be a new experiment, and it needs a new instruction version,
- * which keys every entry again - as the details line did (gms214-1).
+ * which keys every entry again - as the details line did (gms214-1), and the change of
+ * the model (gms234-1).
  */
 describe('what a keying call sends', () => {
+  // ⛔ The model and how it answers are part of what the version names. If this fails,
+  // raise KEYING_INSTRUCTION_VERSION as well, or the entries already keyed keep the words
+  // of the old model - and measure first, as GMS-234 did.
+  it('asks the measured model, without thinking and at low effort', async () => {
+    const { client, sent } = answering([record(1, 'fahrrad')])
+
+    await client.keyMatchingEntry(entry, [], alone)
+
+    expect(KEYING_INSTRUCTION_VERSION).toBe('gms234-1')
+    expect(sent[0].model).toBe('claude-haiku-5-5')
+    // Both have to be in the request: left out, this model thinks, at medium effort.
+    expect(sent[0].thinking).toEqual({ type: 'disabled' })
+    expect(sent[0].output_config).toEqual({
+      effort: 'low',
+      format: { type: 'json_schema', schema: KEYING_SCHEMA },
+    })
+  })
+
   it('sends an entry without details in the message the keying has always sent', async () => {
     const { client, sent } = answering([record(1, 'fahrrad')])
 

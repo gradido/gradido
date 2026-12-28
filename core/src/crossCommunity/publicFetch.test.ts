@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from 'bun:test'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { peerHttpAgent } from '../apis/ConnectionAgents'
@@ -89,8 +89,9 @@ describe('publicFetch', () => {
     // one socket, so one port on the client's side
     expect(new Set(socketPorts).size).toBe(1)
     // not in the agent of everything else, whose sockets went through no check
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(Object.keys(peerHttpAgent.freeSockets)).toContain(`localhost:${port}:`)
+    while (!(`localhost:${port}:` in peerHttpAgent.freeSockets)) {
+      await new Promise((resolve) => setTimeout(resolve, 1))
+    }
     expect(Object.keys(http.globalAgent.freeSockets)).toEqual([])
   })
 
@@ -162,9 +163,12 @@ describe('publicFetch', () => {
     const reason = new Error('given up before')
     const request = new Request(`http://localhost:${port}/`, { signal: AbortSignal.abort(reason) })
 
-    await expect(publicFetch(request, allowAll)).rejects.toBe(reason)
-    // what a request sent would have needed to arrive
-    await new Promise((resolve) => setTimeout(resolve, 100))
-    expect(received).toEqual([])
+    const send = spyOn(http, 'request')
+    try {
+      await expect(publicFetch(request, allowAll)).rejects.toBe(reason)
+      expect(send).not.toHaveBeenCalled()
+    } finally {
+      send.mockRestore()
+    }
   })
 })

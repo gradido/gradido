@@ -399,7 +399,6 @@ export async function verifyAuthToken(apiKey: string, token: string): Promise<st
   }
   try {
     const result = await axios.get(baseUrl.concat(service), config)
-    logger.debug('GET-Response of verify-auth-token:', result)
     if (result.status !== 200) {
       throw new LogError(
         'HTTP Status Error in verify-auth-token:',
@@ -407,10 +406,7 @@ export async function verifyAuthToken(apiKey: string, token: string): Promise<st
         result.statusText,
       )
     }
-    logger.debug('data:', result.data)
-
     const token: string = result.data
-    logger.debug('verifyAuthToken=', token)
     return token
   } catch (error: unknown) {
     logger.error('Error in verifyAuthToken:', error)

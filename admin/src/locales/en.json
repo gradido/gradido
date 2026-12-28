@@ -224,9 +224,8 @@
     "settings": {
       "adminOnly": "These settings are visible to administrators only.",
       "effort": "Effort level",
-      "effortDisabled": "Off (fast)",
       "effortHigh": "High",
-      "effortHint": "Higher = more thorough and slower. \"Off\" is the fast default.",
+      "effortHint": "Higher = more thorough and slower. \"Low\" is the fast default.",
       "effortLow": "Low",
       "effortMax": "Maximum",
       "effortMedium": "Medium",
@@ -241,10 +240,10 @@
       "matchingKeyingHint": "Crea works out the words each matching entry can be found under. It costs per entry: after switching on, Crea works through the entries that have no words, up to a hundred per pass and about a pass a minute, until the backlog is gone. Switching off takes effect after the batch that is running — at most ten more entries.",
       "matchingKeyingOff": "Off: matching entries get no key words. Where the matching is switched on, members see their entries, but nothing matches.",
       "model": "AI model",
-      "modelHint": "Leave empty = default model ({model}). You can type a new model directly.",
-      "modelPlaceholder": "Default: {model}",
+      "modelDefault": "Default: {model}",
+      "modelVersion": "Version",
+      "modelVersionHint": "Enter the version, for example 5.6.",
       "noSigner": "No signer configured – the first-creation window is off.",
-      "presetPlaceholder": "— choose a preset —",
       "removedSigner": "Signer removed – the first-creation window is off.",
       "savedMatching": "Matching setting saved",
       "savedModeration": "Moderation settings saved",
@@ -317,22 +316,6 @@
     "add": "Create",
     "addTitle": "Create a new group",
     "adminOnly": "Administrators only.",
-    "adoption": {
-      "adopt": "Adopt {count}",
-      "check": "Old hashtags",
-      "done": "Old hashtags adopted.",
-      "foundExact": "{count} older contributions write #{tag} in their text.",
-      "foundLoose": "Also adopt {count} contributions written as “# {tag}” (with a blank).",
-      "foundNothing": "No older contribution names this group in its text.",
-      "hint": "Only contributions that have no group at all are adopted. A word that names no existing group stays ordinary text.",
-      "markChecked": "Mark as checked",
-      "searchFailed": "The search failed. Please try again.",
-      "searching": "Searching the contributions …",
-      "stateAdopted": "checked on {date} — {count} adopted",
-      "stateNothing": "checked on {date} — nothing found",
-      "stateUnchecked": "old hashtags not checked yet",
-      "title": "Adopt old hashtags into {group}"
-    },
     "cancel": "Cancel",
     "created": "Group created.",
     "edit": "Edit",
@@ -507,6 +490,7 @@
     "memberChat": "To the conversation with {name}",
     "memberMap": "Show {name} on the map",
     "memberMapBlocked": "The browser blocked the window. Please allow pop-ups for this site.",
+    "memberMatching": "View the matching of {name}",
     "memberSend": "Send an email to {name}",
     "userSearch": "Go to user search"
   },
@@ -692,6 +676,12 @@
     "failed": "That did not work. Please try again.",
     "hideResubmissionTooltip": "Hides all requests for which a moderator has set a reminder date.",
     "loadFailed": "The requests could not be loaded. Please try again.",
+    "matching": {
+      "allowed": "{name} has shared their matching until the request is closed.",
+      "notAllowed": "{name} has not shared their matching. You can ask for it in your reply.",
+      "notAllowedAdmin": "{name} has not shared their matching. As an admin you can view it anyway; each view is recorded.",
+      "view": "View matching"
+    },
     "messagesReached": "This request already has {max} messages.",
     "notFound": "This request does not exist, or it is outside your groups.",
     "notesReached": "This request already has {max} notes.",
@@ -812,11 +802,14 @@
     "tabTitle": "User Role"
   },
   "userSearch": {
+    "community": "Community",
     "hits": "{count} match | {count} matches",
+    "knownSince": "Known since",
     "tabs": {
       "all": "All",
       "deleted": "Deleted",
       "enabled": "Enabled",
+      "foreign": "External",
       "unconfirmed": "Unconfirmed"
     }
   },

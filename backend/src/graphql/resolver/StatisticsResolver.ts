@@ -2,8 +2,9 @@ import { CommunityStatistics, DynamicStatisticsFields } from '@model/CommunitySt
 import {
   AppDatabase,
   Transaction as DbTransaction,
-  dbCountUsersLegacy,
+  dbCountUsersDeleted,
   dbSelectLatestUserBalances,
+  usersRepro,
 } from 'database'
 import { GradidoUnit } from 'shared'
 import { Authorized, FieldResolver, Query, Resolver } from 'type-graphql'
@@ -19,19 +20,22 @@ export class StatisticsResolver {
     return new CommunityStatistics()
   }
 
+  // the community's own accounts: a row the federation stores for a member of another community
+  // counts in none of the three
   @FieldResolver(() => Number)
-  async allUsers(): Promise<number> {
-    return await dbCountUsersLegacy({ withDeleted: true })
+  allUsers(): Promise<number> {
+    return usersRepro().countUsers(true)
   }
 
   @FieldResolver()
-  async totalUsers(): Promise<number> {
-    return await dbCountUsersLegacy()
+  totalUsers(): Promise<number> {
+    return usersRepro().countUsers()
   }
 
   @FieldResolver()
   async deletedUsers(): Promise<number> {
-    return (await this.allUsers()) - (await this.totalUsers())
+    const [deleted] = await dbCountUsersDeleted([null])
+    return deleted
   }
 
   @FieldResolver()
@@ -61,7 +65,6 @@ export class StatisticsResolver {
         .createQueryBuilder()
         .select('SUM(transaction.decay) AS totalGradidoDecayed')
         .from(DbTransaction, 'transaction')
-        .where('transaction.decay IS NOT NULL')
         .getRawOne()
       // A sum of no rows is NULL: without a booking nothing has decayed yet.
       return GradidoUnit.fromGradidoCent(BigInt(totalGradidoDecayed ?? 0))
@@ -82,12 +85,10 @@ export class StatisticsResolver {
     const activeUsers = lastUserTransactions.length
 
     lastUserTransactions.forEach(({ balance, balanceDate }) => {
-      if (balance) {
-        const decay = balance.calculateDecay(new Date(balanceDate), receivedCallDate)
-        if (decay) {
-          totalGradidoAvailable = totalGradidoAvailable.add(decay.balance)
-          totalGradidoUnbookedDecayed = totalGradidoUnbookedDecayed.add(decay.decay)
-        }
+      const decay = balance.calculateDecay(new Date(balanceDate), receivedCallDate)
+      if (decay) {
+        totalGradidoAvailable = totalGradidoAvailable.add(decay.balance)
+        totalGradidoUnbookedDecayed = totalGradidoUnbookedDecayed.add(decay.decay)
       }
     })
 

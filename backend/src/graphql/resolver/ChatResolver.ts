@@ -7,6 +7,7 @@ import { MarkChatTransfersSeenArgs } from '@arg/MarkChatTransfersSeenArgs'
 import { MarkTransferSeenArgs } from '@arg/MarkTransferSeenArgs'
 import { NewChatMessagesSinceArgs } from '@arg/NewChatMessagesSinceArgs'
 import { SendChatMessageArgs } from '@arg/SendChatMessageArgs'
+import { SetChatConversationCountsInMenuArgs } from '@arg/SetChatConversationCountsInMenuArgs'
 import { SetChatConversationMutedArgs } from '@arg/SetChatConversationMutedArgs'
 import { ChatMessageOrigin } from '@enum/ChatMessageOrigin'
 import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
@@ -33,7 +34,8 @@ import {
   dbSelectChatMessagesSince,
   dbSelectChatUnreadSummary,
   dbSelectDirectChatPartnersLastRead,
-  dbSelectDirectChatPartnersWithUnread,
+  dbSelectDirectChatPartnersUnreadOrUncounted,
+  dbUpdateChatConversationMemberCountsInMenu,
   dbUpdateChatConversationMemberLastRead,
   dbUpdateChatConversationMemberMuted,
   EventType,
@@ -65,7 +67,7 @@ import {
   ChatVideoServer,
   chatVideoRoomName,
 } from '@/data/ChatVideoServer.logic'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
   deliverChatMessageAcrossBorder,
@@ -190,6 +192,7 @@ export class ChatResolver {
       page.hasMore,
       Boolean(mine?.mutedAt),
       partnerReadUpTo(caller, partner, theirs?.lastReadMessageId),
+      mine?.countsInMenu,
     )
   }
 
@@ -274,7 +277,7 @@ export class ChatResolver {
         ? 0
         : personsWithOnlyTransfersUnread(
             transfers,
-            await dbSelectDirectChatPartnersWithUnread(caller),
+            await dbSelectDirectChatPartnersUnreadOrUncounted(caller),
           )
     const unreadTransfers = unreadTransfersSummary(transfers)
     const settled = new Date(summary.now.getTime() - CHAT_EDITS_SETTLE_MS)
@@ -314,6 +317,7 @@ export class ChatResolver {
       // goes on right after it.
       last ? last.id : summary.latestId,
       summary.unreadConversations + transfersOnly,
+      summary.unreadUncounted,
       await chatMessagesOf(news.messages, caller),
       news.hasMore,
       await chatMessagesOf(changes.messages, caller),
@@ -429,10 +433,10 @@ export class ChatResolver {
    * ⛔ The row IS the message. What could not be filed was not sent, and no mail goes out for
    * it -- unlike the form "send an e-mail", where the mail is the message and the row an extra.
    *
-   * A delivery to another community that failed is not an error for the sender: the copy comes
-   * back FAILED (E-019: written first, then delivered), and the wallet says so under it. An error
-   * is that there is no way to deliver at all -- no community authenticated through the
-   * handshake, no uuid to name the recipient by -- and then nothing is filed. No silent true (D V03, section 1).
+   * A delivery to another community that failed is not sent: CHAT_MESSAGE_NOT_SENT: NOT_DELIVERED.
+   * The copy stays FAILED (E-019: written first, then delivered) -- what a retry starts from
+   * (#4409). No way to deliver at all -- no community authenticated through the handshake, no
+   * uuid to name the recipient by -- files nothing. No silent true (D V03, section 1).
    *
    * `replyTo`: the message of their conversation this one answers (checkedReplyTo); anything
    * else is refused, CHAT_MESSAGE_NOT_SENT: UNKNOWN_REPLY, before anything is filed. The copy
@@ -451,7 +455,7 @@ export class ChatResolver {
     @Ctx() context: Context,
   ): Promise<ChatMessage> {
     const images = image ? [await acceptedPicture(image, context)] : []
-    const senderUser = getUser(context)
+    const senderUser = getUserLegacy(context)
     const caller = callerOf(context)
     const { communityUuid, gradidoID } = memberRefOf(ref)
     const other = { communityUuid: await resolveCommunityUuid(communityUuid), gradidoId: gradidoID }
@@ -509,18 +513,16 @@ export class ChatResolver {
       images,
       replyToMessageUuid,
     })
+    if (error !== null) {
+      createLogger().warn(`chat message not delivered (${error})`)
+      throw new LogError('CHAT_MESSAGE_NOT_SENT: NOT_DELIVERED')
+    }
     if (!stored) {
       throw new LogError('CHAT_MESSAGE_NOT_SENT: NOT_STORED')
     }
     if (helloFromMap) {
-      // Filed here as the sender's copy, also where the delivery failed (E-019). The recipient is a
-      // member of another community: the row names nobody for them.
+      // The recipient is a member of another community: the row names nobody for them.
       await insertHelloFromMapEvent(senderUser.id, null)
-    }
-    if (error !== null) {
-      createLogger().warn(
-        `chat message not delivered: message_uuid=${stored.messageUuid} (${error})`,
-      )
     }
     const [copy] = await chatMessagesOf([stored], caller)
     return copy
@@ -586,6 +588,28 @@ export class ChatResolver {
       muted ? new Date() : null,
     )
     return result.success
+  }
+
+  /**
+   * Whether what waits unread in the conversation with `ref` counts in the caller's number at
+   * "Chat" -- in the menu, on the app's icon, at their face in the admin --, their transfers
+   * included. The dot at the person stays either way. The caller's own choice, beside the mute
+   * mark, which is about the mails; the other member never learns of it. False where there is no
+   * conversation yet, and nothing is written.
+   */
+  @Authorized([RIGHTS.READ_OWN_CHAT])
+  @Mutation(() => Boolean)
+  async setChatConversationCountsInMenu(
+    @Args() { ref, countsInMenu }: SetChatConversationCountsInMenuArgs,
+    @Ctx() context: Context,
+  ): Promise<boolean> {
+    const caller = callerOf(context)
+    const conversation = await directChatConversationWith(caller, ref)
+    if (!conversation) {
+      return false
+    }
+    return (await dbUpdateChatConversationMemberCountsInMenu(conversation.id, caller, countsInMenu))
+      .success
   }
 
   /**

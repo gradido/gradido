@@ -1,6 +1,6 @@
 import m from 'mithril'
 
-interface Attrs {
+export interface TabsAttrs {
   tabs: { title: m.Children; content: m.Children }[]
   active: number
   onchange: (index: number) => void
@@ -19,10 +19,10 @@ let lastId = 0
  * again. ←, →, Home and End move the focus from tab to tab; only the active tab is in the
  * tab order.
  */
-export class Tabs implements m.ClassComponent<Attrs> {
+export class Tabs implements m.ClassComponent<TabsAttrs> {
   readonly #id = `tabs-${++lastId}`
 
-  view({ attrs: { tabs, active, onchange, label, class: classes, navClass } }: m.Vnode<Attrs>) {
+  view({ attrs: { tabs, active, onchange, label, class: classes, navClass } }: m.Vnode<TabsAttrs>) {
     // Only the focus moves: a tab is shown by Enter, Space or a click, since showing it may
     // ask the server. From the last tab → goes to the first, from the first ← to the last.
     const onkeydown = (event: KeyboardEvent & { currentTarget: Element; redraw?: boolean }) => {

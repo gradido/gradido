@@ -1,12 +1,27 @@
 // AI-GENERATED — not an architecture reference
 // The frame around every page for somebody not signed in: the bar with the logo, the picture
 // on the desk, the card with language and letter size, the footer.
-import { expect, Failure, test } from './fixtures/graphql'
+import type { Page } from '@playwright/test'
+import { expect, Failure, holdClock, settled, test } from './fixtures/graphql'
 import { samePicture } from './fixtures/picture'
 import { bibi, signIn, signInAndLandAt } from './fixtures/session'
 import { text } from './fixtures/texts'
 
 const isPhone = (project: string) => project.endsWith('-phone')
+
+/**
+ * Waits until the test has heard of every picture the page asked for: they are reported in the
+ * order asked, so once a request sent last is here, so are they.
+ */
+async function everythingAsked(page: Page) {
+  // a new address each time: what the browser has already it does not ask for
+  const picture = `/img/gdd-coin.png?${Math.random()}`
+  const last = page.waitForRequest((request) => request.url().endsWith(picture))
+  await page.evaluate((address) => {
+    new Image().src = address
+  }, picture)
+  await last
+}
 
 test('the bar leads to the registration, and the logo to the community’s start', async ({
   page,
@@ -83,6 +98,7 @@ test('shows the language chosen, keeps it, and saves it to the account at the si
   await expect(languages.locator('.ls-menu')).toBeHidden()
   await expect(languages.locator('.ls-current')).toHaveText('English')
   await expect(page.locator('form button[type="submit"]')).toHaveText(text('login', {}, 'en'))
+  await settled(page)
   // nobody is signed in: nothing is saved to an account
   expect(graphql.sent()).toEqual([])
 
@@ -149,11 +165,19 @@ test('sets the size of the letters in the card', async ({ page, graphql: _backen
   await expect(page.locator('.popover')).toBeVisible()
   await samePicture(page, info, 'auth-letter-size')
 
-  await page.locator('.popover').getByText(text('125')).click()
+  // the old wallet's popover is open only while the pointer is on it or on the sign, and the page
+  // moves under the pointer: a picture is taken, the letters change. Where it closed before the
+  // click, the pointer goes back to the sign.
+  const choose = (size: string) =>
+    expect(async () => {
+      await page.locator('#popover-target-1').hover({ timeout: 3_000 })
+      await page.locator('.popover').getByText(size).click({ timeout: 3_000 })
+    }).toPass()
+  await choose(text('125'))
   await expect(card).toHaveCSS('font-size', '20px')
-  await page.locator('.popover').getByText(text('85')).click()
+  await choose(text('85'))
   await expect(card).toHaveCSS('font-size', '13.6px')
-  await page.locator('.popover').getByText(text('100')).click()
+  await choose(text('100'))
   await expect(card).toHaveCSS('font-size', '16px')
 
   await page.locator('.auth-card .card-body').click({ position: { x: 5, y: 5 } })
@@ -210,6 +234,7 @@ test('shows the three triads one after the other, twice, and stops where somebod
   await expect(page.getByTestId('triad-sizer')).toHaveCount(3)
 
   await expect(page.getByTestId('triad-slogan')).toBeVisible()
+  await holdClock(page)
   const onStage = page.locator('[data-test="triad-stage"] > :not([data-test="triad-sizer"])')
   for (const shown of ['design', 'purpose', 'slogan', 'design', 'purpose', 'slogan']) {
     await page.clock.runFor(7000)
@@ -282,16 +307,21 @@ test('fetches a picture of the carousel only shortly before its turn', async ({
   // the event of a request may come after the picture is shown
   await expect.poll(() => fetched).toEqual(['Foto_01_2400_small.jpg'])
   // a second before: the page's time runs on while it loads
-  await page.clock.runFor(9_000)
+  await holdClock(page)
+  await page.clock.runFor(8_000)
+  await everythingAsked(page)
   expect(fetched).toEqual(['Foto_01_2400_small.jpg'])
   // three seconds before the turn
-  await page.clock.runFor(1_000)
+  await page.clock.runFor(2_000)
   await expect.poll(() => fetched).toEqual(['Foto_01_2400_small.jpg', 'Foto_05_2400_small.jpg'])
   await page.clock.runFor(3_000)
+  // the picture is drawn once it is loaded, on a running clock
+  await page.clock.resume()
   await expect(page.locator('.carousel-item.active .caption-first-text')).toHaveText(
     text('auth.left.dignity'),
   )
   // the third only shortly before its own turn
+  await everythingAsked(page)
   expect(fetched).toEqual(['Foto_01_2400_small.jpg', 'Foto_05_2400_small.jpg'])
 })
 
@@ -316,7 +346,8 @@ test('does not turn the carousel at the first sight of a tab opened behind anoth
     document.dispatchEvent(new Event('visibilitychange'))
   })
   await page.clock.runFor(1_000)
-  await page.waitForLoadState('networkidle')
+  await settled(page)
+  await everythingAsked(page)
   await expect(page.locator('.carousel-item.active .caption-first-text')).toHaveText(
     text('auth.left.gratitude'),
   )
@@ -336,15 +367,16 @@ test('fetches no picture the window does not show', async ({ page, graphql: _bac
   await expect(page.locator('.svg-type')).toBeVisible()
   // past the turn of the carousel, and the picture fetched ahead of it
   await page.clock.runFor(13_000)
-  await page.waitForLoadState('networkidle')
+  await settled(page)
+  await everythingAsked(page)
   // the sign of the letter size comes with the page
   expect(fetched).not.toContain('svg/type.svg')
   if (isPhone(info.project.name)) {
     // the blob behind the logo and the carousel stand beside the form on the desk only
     expect(fetched.filter((path) => path.startsWith('template/'))).toEqual([])
   } else {
-    expect(fetched).toContain('template/gradido_background_header.png')
-    expect(fetched).toContain('template/Foto_01_2400_small.jpg')
+    await expect.poll(() => fetched).toContain('template/gradido_background_header.png')
+    await expect.poll(() => fetched).toContain('template/Foto_01_2400_small.jpg')
   }
 })
 
@@ -381,6 +413,7 @@ test('says at the sign-in why a session ended', async ({ page, graphql }, info) 
     text('error.session-expired', {}, 'en'),
   )
   await expect(page.locator('#email-input-field')).toBeVisible()
+  await settled(page)
   await expect(page.getByTestId('auth-to-account')).toHaveCount(0)
 })
 
@@ -453,6 +486,7 @@ test("draws the page of a project's link with its banner, never with the greetin
   release?.()
   await expect(page.getByAltText('project banner').first()).toBeAttached()
   await expect(page.locator('#email-input-field')).toBeVisible()
+  await settled(page)
   await expect(page.locator('.auth-greeting')).toHaveCount(0)
 })
 
@@ -474,6 +508,7 @@ test('goes into the wallet where the project cannot take the member over', async
 test('asks for no banner where the address names no project', async ({ page, graphql }) => {
   await page.goto('login?project[]=garden')
   await expect(page.locator('.auth-greeting')).toBeVisible()
+  await settled(page)
   expect(graphql.sentFor('projectBrandingBanner')).toHaveLength(0)
 })
 

@@ -232,7 +232,7 @@ describe('ContributionList', () => {
     // three answers -- this tab was missed once, and the label it used had already been
     // renamed. BFormSelect is registered app-wide rather than imported, so the test puts
     // its own stand-in there to read the options off.
-    it('offers all, all groups and no group before the real groups', () => {
+    it('offers all, all groups and no group before the real groups, those by label', () => {
       const SelectStub = {
         name: 'ThemedSelect',
         props: ['options', 'modelValue'],
@@ -244,13 +244,7 @@ describe('ContributionList', () => {
       const options = localWrapper.findComponent(SelectStub).props('options')
       // The real groups are asserted too: the three reserved answers alone would still
       // pass if the dropdown read the community-wide list instead of the member's own.
-      expect(options.map((option) => option.value)).toEqual([
-        null,
-        '*grouped',
-        '*untagged',
-        'choir',
-        'fire',
-      ])
+      expect(options.map((option) => option.value)).toEqual([null, '*grouped', '*untagged', 2, 1])
     })
 
     describe('pagination', () => {

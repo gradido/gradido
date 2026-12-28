@@ -37,7 +37,7 @@ const NAMES = ['Anna-Sonne', '7oaks']
 const PERSON_MARKS = [
   'contacts.showOnMap',
   'chatThread.videoCall',
-  'chatThread.muteOn',
+  'chatBell.heading',
   'contacts.heart.add',
   'contacts.heart.remove',
 ]
@@ -63,33 +63,30 @@ describe('the marks beside a person, in ten languages', () => {
     expect(add).not.toBe(remove)
   })
 
-  it.each(LANGUAGES)(
-    'tells the two states of the bell apart, both about the person (%s)',
-    (locale) => {
-      const on = say(locale, 'chatThread.muteOn', { name: 'Anna-Sonne' })
-      const off = say(locale, 'chatThread.muteOff', { name: 'Anna-Sonne' })
-
-      expect(on).not.toBe(off)
-      expect(off).toContain('Anna-Sonne')
-    },
-  )
-
   // A group's title is free text: any script, with spaces.
-  it.each(LANGUAGES)('names the group in its bell, in both states (%s)', (locale) => {
-    for (const key of ['chatGroup.muteOn', 'chatGroup.muteOff']) {
-      const text = say(locale, key, { name: 'Gradido-Café Берлин' })
-      expect(text, `${locale} ${key}`).toContain('Gradido-Café Берлин')
-      expect(text, `${locale} ${key}`).not.toMatch(/[{}]/)
+  it.each(LANGUAGES)('names the group at its bell (%s)', (locale) => {
+    const text = say(locale, 'chatBell.heading', { name: 'Gradido-Café Берлин' })
+    expect(text).toContain('Gradido-Café Берлин')
+    expect(text).not.toMatch(/[{}]/)
+  })
+
+  // The two boxes behind the bell speak of the menu item by the name it has in the menu.
+  it.each(LANGUAGES)('calls the menu item at the bell as the menu does (%s)', (locale) => {
+    for (const key of ['chatBell.countsInMenu', 'chatBell.uncounted']) {
+      expect(say(locale, key), `${locale} ${key}`).toContain(say(locale, 'navigation.contacts'))
     }
-    expect(say(locale, 'chatGroup.muteOn', { name: 'Café' })).not.toBe(
-      say(locale, 'chatThread.muteOn', { name: 'Café' }),
-    )
   })
 
   it.each(LANGUAGES.filter((locale) => locale !== 'en'))(
     'does not silently speak English (%s)',
     (locale) => {
-      for (const key of [...PERSON_MARKS, 'chatGroup.muteOn']) {
+      for (const key of [
+        ...PERSON_MARKS,
+        'chatThread.messagesByEmail',
+        'chatBell.countsInMenu',
+        'chatGroup.announcementsByEmail',
+        'chatBell.uncounted',
+      ]) {
         expect(say(locale, key, { name: 'Anna-Sonne' }), `${locale} ${key}`).not.toBe(
           say('en', key, { name: 'Anna-Sonne' }),
         )

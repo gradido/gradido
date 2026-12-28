@@ -13,11 +13,12 @@ import { PublishNameType } from '@enum/PublishNameType'
 import { MemberAvatarRefInput, memberRefOf } from '@input/MemberAvatarRefInput'
 import { AdminUser, SearchAdminUsersResult } from '@model/AdminUser'
 import { AliasStatus } from '@model/AliasStatus'
+import { SearchForeignUsersResult } from '@model/ForeignUser'
 import { GmsUserAuthenticationResult } from '@model/GmsUserAuthenticationResult'
 import { Location } from '@model/Location'
 import { MemberAvatar } from '@model/MemberAvatar'
 import { User } from '@model/User'
-import { SearchUsersResult, UserAdmin } from '@model/UserAdmin'
+import { SearchUsersCounts, SearchUsersResult, UserAdmin } from '@model/UserAdmin'
 import { UserContact } from '@model/UserContact'
 import { UserLocationResult } from '@model/UserLocationResult'
 import {
@@ -33,11 +34,13 @@ import {
   ASSIGNABLE_ROLE_NAMES,
   aliasOriginIsSettled,
   CommunitiesSelect,
+  contributionsRepro,
   DBNotFoundError,
   DbLoginUser,
   User as DbUserLegacy,
   DrizzleTransaction,
   dbCountChosenAliasesSince,
+  dbCountSearchedUsers,
   dbDeleteUserAvatar,
   dbEmailTaken,
   dbEndLiteSession,
@@ -45,7 +48,6 @@ import {
   dbFindAdminUsersPage,
   dbFindAliasesByUser,
   dbFindAuthenticatedForeignCommunityByIdentifier,
-  dbFindCommunityByUuid,
   dbFindEmailContactByUserId,
   dbFindMemberAvatarFull,
   dbFindMemberAvatarsSmall,
@@ -60,7 +62,6 @@ import {
   dbFindUserLoginByEmail,
   dbFindUsers,
   dbFindUserWithContactByEmail,
-  dbGetUserById,
   dbInsertEvent,
   dbInsertUserAlias,
   dbLockUserRowDrizzle,
@@ -68,6 +69,7 @@ import {
   dbRecoverUser,
   dbReleaseUnconfirmedEmailChangeFor,
   dbSaveUser,
+  dbSelectForeignUsersPage,
   dbSelectUserRole,
   dbSoftRemoveUser,
   dbUpsertUserAvatar,
@@ -100,6 +102,7 @@ import {
   Uuid,
   uint64StringSchema,
   updateAllDefinedAndChanged,
+  VoidResult,
   XComRequestError,
 } from 'shared'
 import {
@@ -142,15 +145,14 @@ import { isEligible } from '@/interactions/firstCreation/FirstCreation.context'
 import { createUserSchema } from '@/interactions/registerUser'
 import { registerUser } from '@/interactions/registerUser/registerUser.context'
 import { encryptPassword, fakeVerifyPassword, verifyPassword } from '@/password/PasswordEncryptor'
-import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { durationInMinutesFromDates, getTimeDurationObject, printTimeDuration } from '@/util/time'
 import { startLiteSession } from './LiteSessionResolver'
 import { acceptAvatarRenditions } from './util/acceptAvatarRenditions'
 import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlayground'
-import { resolveCommunityUuid } from './util/communities'
+import { communityNameOf, resolveCommunityUuid } from './util/communities'
 import { compareGmsRelevantUserSettings } from './util/compareGmsRelevantUserSettings'
-import { getFullUserCreation, getUserCreations } from './util/creations'
 import { mayKnowFindable } from './util/findableOnMap'
 import { getKlicktippState } from './util/getKlicktippState'
 import { Location2Point, Point2Location } from './util/Location2Point'
@@ -226,6 +228,88 @@ const holdsSettledAlias = (
   )
 }
 
+/** What `aliasStatus` and GET /api/account-settings answer (AliasStatus). */
+export async function aliasStatusOf(user: {
+  id: number
+  alias?: string | null
+}): Promise<AliasStatus> {
+  const since = new Date(Date.now() - ALIAS_QUOTA_WINDOW_MS)
+  const picked = await dbCountChosenAliasesSince(user.id, since)
+  const owned = await dbFindAliasesByUser(user.id)
+
+  const status = new AliasStatus()
+  status.changesLeft = Math.max(0, ALIAS_QUOTA_PER_WINDOW - picked)
+  status.ownAliases = owned.map((row) => row.alias)
+  status.aliasSettled = holdsSettledAlias(owned, user.alias)
+  status.nextChangeAt = null
+  if (status.changesLeft === 0) {
+    // The window rolls, so it is the oldest pick still inside it that frees the next
+    // slot - a year after it was made, not a year from today.
+    const oldest = await dbFindOldestChosenAliasSince(user.id, since)
+    if (oldest) {
+      status.nextChangeAt = new Date(oldest.createdAt.getTime() + ALIAS_QUOTA_WINDOW_MS)
+    }
+  }
+  return status
+}
+
+/**
+ * Whether the code of a mailed link still sets a password: refused with the text that goes out to
+ * whoever asks. The GraphQL query `queryOptIn` and GET /api/opt-in/:code ask it.
+ */
+export async function checkOptInCode(optIn: string): Promise<VoidResult> {
+  const logger = createLogger('queryOptIn')
+  logger.addContext('optIn', optIn.substring(0, 4))
+  logger.info(`queryOptIn...`)
+  // ⛔ The refusals below have to be ONE answer, and this message goes out to the
+  // caller - whoever asks must not learn which of them they hit, the way `setPassword`
+  // funnels its own cases into one sentence. The wording is the one TypeORM's lookup
+  // used to throw.
+  const unknownCode = () => ({
+    success: false as const,
+    error: new EntityNotFoundError('UserContact', { where: { emailVerificationCode: optIn } }),
+  })
+  // validate code - before BigInt(), which would throw on it
+  const validCode = v.safeParse(uint64StringSchema, optIn)
+  if (!validCode.success) {
+    return unknownCode()
+  }
+  // The same types `setPassword` takes: a change code answers nothing here - and it
+  // answers it exactly the way an unknown code does. Neither does a code `setPassword`
+  // would refuse anyway, or the form would appear only for the submit to fail.
+  const userContact = await dbFindUserContactByCodeAndTypes(BigInt(validCode.output), [
+    OptInType.EMAIL_OPT_IN_REGISTER,
+    OptInType.EMAIL_OPT_IN_RESET_PASSWORD,
+  ])
+  // ⛔ And the third place that has to ask the same thing. `userContact.user` is joined
+  // over `users.email_id`, so it is empty for a row that is no longer the member's
+  // address - and such a row keeps its verification code when the account moves on. Two
+  // paths already refuse it (`setPassword`, `AssistedRegistrationResolver.confirmEmail`);
+  // this one said "valid", the form appeared, and the submit button then refused. A dead
+  // end at the END of the road is worse than a refusal at its start, so it refuses here
+  // too - and exactly the way an unknown code is refused.
+  if (!userContact) {
+    return unknownCode()
+  }
+  if (!userContact.user) {
+    logger.warn('optIn belongs to an address the member has left behind')
+    return unknownCode()
+  }
+  logger.addContext('user', userContact.userId)
+  logger.debug('found optInCode', userContact.id)
+  // Code is only valid for `CONFIG.EMAIL_CODE_VALID_TIME` minutes
+  if (!isEmailVerificationCodeValid(userContact.updatedAt || userContact.createdAt)) {
+    return {
+      success: false,
+      error: new LogError(
+        `Email was sent more than ${printTimeDuration(CONFIG.EMAIL_CODE_VALID_TIME)} ago`,
+      ),
+    }
+  }
+  logger.info(`queryOptIn successful...`)
+  return { success: true }
+}
+
 @Resolver(() => User)
 export class UserResolver {
   @Authorized([RIGHTS.VERIFY_LOGIN])
@@ -234,7 +318,7 @@ export class UserResolver {
     const logger = createLogger('verifyLogin')
     logger.info('verifyLogin...')
     // TODO refactor and do not have duplicate code with login(see below)
-    const userEntity = getUser(context)
+    const userEntity = getUserLegacy(context)
     logger.addContext('user', userEntity.id)
     const user = new User(userEntity)
     // Group functions: hand the admin interface the moderator's visibility scope
@@ -369,9 +453,6 @@ export class UserResolver {
     }
     logger.debug('validation of login credentials successful...')
 
-    // One entity, read once, for the two things that still insist on one: the context
-    // below and the login event. Needed only as long as those are on TypeORM.
-    const legacyUser = await dbGetUserById(dbUser.id)
     // Login runs on an inalienable right, so no authenticated caller exists while this
     // answer is serialised -- but the member HAS just proven who they are, and from here
     // on everything below is entitled to know it. Without this line the
@@ -379,7 +460,7 @@ export class UserResolver {
     // the wallet's own store would fill with null names. Same for the own-view-only
     // fields: the picture and its visibility switch travel with the login answer because
     // this line is what lets their guards recognise the owner.
-    context.user = legacyUser
+    context.user = dbUser
 
     const user = new User(dbUser, keepSignedIn ? await startLiteSession(context) : undefined)
 
@@ -390,8 +471,8 @@ export class UserResolver {
 
     await dbInsertEvent({
       type: EventType.USER_LOGIN,
-      affectedUserId: legacyUser.id,
-      actingUserId: legacyUser.id,
+      affectedUserId: dbUser.id,
+      actingUserId: dbUser.id,
     })
     const projectBrandingSpaceId = await projectBrandingSpaceIdPromise
     logger.debug('project branding: ', projectBrandingSpaceId)
@@ -680,50 +761,10 @@ export class UserResolver {
   @Authorized([RIGHTS.QUERY_OPT_IN])
   @Query(() => Boolean)
   async queryOptIn(@Arg('optIn') optIn: string): Promise<boolean> {
-    const logger = createLogger('queryOptIn')
-    logger.addContext('optIn', optIn.substring(0, 4))
-    logger.info(`queryOptIn...`)
-    // ⛔ The refusals below have to be ONE answer, and this message goes out to the
-    // caller - whoever asks must not learn which of them they hit, the way `setPassword`
-    // funnels its own cases into one sentence. The wording is the one TypeORM's lookup
-    // used to throw.
-    const unknownCode = () =>
-      new EntityNotFoundError('UserContact', { where: { emailVerificationCode: optIn } })
-    // validate code - before BigInt(), which would throw on it
-    const validCode = v.safeParse(uint64StringSchema, optIn)
-    if (!validCode.success) {
-      throw unknownCode()
+    const checked = await checkOptInCode(optIn)
+    if (!checked.success) {
+      throw checked.error
     }
-    // The same types `setPassword` takes: a change code answers nothing here - and it
-    // answers it exactly the way an unknown code does. Neither does a code `setPassword`
-    // would refuse anyway, or the form would appear only for the submit to fail.
-    const userContact = await dbFindUserContactByCodeAndTypes(BigInt(validCode.output), [
-      OptInType.EMAIL_OPT_IN_REGISTER,
-      OptInType.EMAIL_OPT_IN_RESET_PASSWORD,
-    ])
-    // ⛔ And the third place that has to ask the same thing. `userContact.user` is joined
-    // over `users.email_id`, so it is empty for a row that is no longer the member's
-    // address - and such a row keeps its verification code when the account moves on. Two
-    // paths already refuse it (`setPassword`, `AssistedRegistrationResolver.confirmEmail`);
-    // this one said "valid", the form appeared, and the submit button then refused. A dead
-    // end at the END of the road is worse than a refusal at its start, so it refuses here
-    // too - and exactly the way an unknown code is refused.
-    if (!userContact) {
-      throw unknownCode()
-    }
-    if (!userContact.user) {
-      logger.warn('optIn belongs to an address the member has left behind')
-      throw unknownCode()
-    }
-    logger.addContext('user', userContact.userId)
-    logger.debug('found optInCode', userContact.id)
-    // Code is only valid for `CONFIG.EMAIL_CODE_VALID_TIME` minutes
-    if (!isEmailVerificationCodeValid(userContact.updatedAt || userContact.createdAt)) {
-      throw new LogError(
-        `Email was sent more than ${printTimeDuration(CONFIG.EMAIL_CODE_VALID_TIME)} ago`,
-      )
-    }
-    logger.info(`queryOptIn successful...`)
     return true
   }
 
@@ -767,7 +808,7 @@ export class UserResolver {
       gmsPublishLocation,
       aboutMe,
     } = updateUserInfosArgs
-    let user = getUser(context)
+    let user = getUserLegacy(context)
     const logger = createLogger('updateUserInfos')
     logger.addContext('user', user.id)
     // log only if a value is set
@@ -1259,25 +1300,7 @@ export class UserResolver {
   @Authorized([RIGHTS.UPDATE_USER_INFOS])
   @Query(() => AliasStatus)
   async aliasStatus(@Ctx() context: Context): Promise<AliasStatus> {
-    const user = getUser(context)
-    const since = new Date(Date.now() - ALIAS_QUOTA_WINDOW_MS)
-    const picked = await dbCountChosenAliasesSince(user.id, since)
-    const owned = await dbFindAliasesByUser(user.id)
-
-    const status = new AliasStatus()
-    status.changesLeft = Math.max(0, ALIAS_QUOTA_PER_WINDOW - picked)
-    status.ownAliases = owned.map((row) => row.alias)
-    status.aliasSettled = holdsSettledAlias(owned, user.alias)
-    status.nextChangeAt = null
-    if (status.changesLeft === 0) {
-      // The window rolls, so it is the oldest pick still inside it that frees the next
-      // slot - a year after it was made, not a year from today.
-      const oldest = await dbFindOldestChosenAliasSince(user.id, since)
-      if (oldest) {
-        status.nextChangeAt = new Date(oldest.createdAt.getTime() + ALIAS_QUOTA_WINDOW_MS)
-      }
-    }
-    return status
+    return aliasStatusOf(getUser(context))
   }
 
   /**
@@ -1315,7 +1338,7 @@ export class UserResolver {
   @Authorized([RIGHTS.GMS_USER_PLAYGROUND])
   @Query(() => GmsUserAuthenticationResult)
   async authenticateGmsUserSearch(@Ctx() context: Context): Promise<GmsUserAuthenticationResult> {
-    const dbUser = getUser(context)
+    const dbUser = getUserLegacy(context)
     const logger = createLogger('authenticateGmsUserSearch')
     logger.addContext('user', dbUser.id)
     logger.info(`authenticateGmsUserSearch()...`)
@@ -1327,7 +1350,6 @@ export class UserResolver {
         throw new LogError('authenticateGmsUserSearch missing HomeCommunity GmsApiKey')
       }
       result = await authenticateGmsUserPlayground(homeCom.gmsApiKey, dbUser)
-      logger.info('authenticateGmsUserSearch=', result)
     } else {
       throw new LogError('authenticateGmsUserSearch missing valid user login-token')
     }
@@ -1510,7 +1532,7 @@ export class UserResolver {
       }
     }
 
-    const creations = await getUserCreations(
+    const creations = await contributionsRepro().openCreationSumPerUser(
       users.map((u) => u.id),
       clientTimezoneOffset,
     )
@@ -1526,10 +1548,10 @@ export class UserResolver {
           emailConfirmationSend = user.emailContact?.createdAt.toISOString()
         }
       }
-      const userCreations = creations.find((c) => c.id === user.id)
       return new UserAdmin(
         user,
-        userCreations ? userCreations.creations : getFullUserCreation(),
+        // every id asked for is in the answer
+        creations.get(user.id)!,
         emailConfirmationSend,
         readsSupportDuty,
       )
@@ -1538,6 +1560,22 @@ export class UserResolver {
       userCount: count,
       userList: adminUsers,
     }
+  }
+
+  @Authorized([RIGHTS.SEARCH_USERS])
+  @Query(() => SearchForeignUsersResult)
+  async searchForeignUsers(
+    @Arg('query', () => String) query: string,
+    @Args() { currentPage, pageSize, order }: Paginated,
+  ): Promise<SearchForeignUsersResult> {
+    const { count, users } = await dbSelectForeignUsersPage(query, currentPage, pageSize, order)
+    return { userCount: count, userList: users }
+  }
+
+  @Authorized([RIGHTS.SEARCH_USERS])
+  @Query(() => SearchUsersCounts)
+  async searchUsersCounts(@Arg('query', () => String) query: string): Promise<SearchUsersCounts> {
+    return dbCountSearchedUsers(query)
   }
 
   @Authorized([RIGHTS.SET_USER_ROLE])
@@ -1920,7 +1958,7 @@ export class UserResolver {
     if (!context.user || context.user.id !== user.id) {
       return null
     }
-    return isEligible(context.user)
+    return isEligible(getUserLegacy(context))
   }
 
   /**
@@ -2080,11 +2118,8 @@ export class UserResolver {
    * their uuid. Only a member cached by the federation is looked up by uuid.
    */
   @FieldResolver(() => String, { nullable: true })
-  async communityName(@Root() user: User): Promise<string | null> {
-    const community = !user.foreign
-      ? await getHomeCommunityDrizzle()
-      : await dbFindCommunityByUuid(user.communityUuid)
-    return community?.name ?? null
+  communityName(@Root() user: User): Promise<string | null> {
+    return communityNameOf(user)
   }
 }
 

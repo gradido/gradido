@@ -40,11 +40,13 @@ const mockDatabase = {
   dbCountTransactionPassOns: jest.fn(),
   dbCountTransactionReactions: jest.fn(),
   dbCountTransactionsWithPicture: jest.fn(),
-  dbCountUsers: jest.fn(),
   dbCountUsersDeleted: jest.fn(),
   dbCountUsersFindable: jest.fn(),
   dbCountUsersWithHome: jest.fn(),
+  usersRepro: () => mockUsers,
 }
+// The repository of the members, of which only the count of the accounts is asked.
+const mockUsers = { countUsers: jest.fn() }
 // The GMS's number of members on the map, as the process holds it.
 const mockMapMemberCount = { known: jest.fn() }
 
@@ -102,7 +104,6 @@ const answers: Record<string, (...args: never[]) => Promise<unknown>> = {
   dbCountDistinctAffectedUsersOfType: async (type: string) => membersByType[type],
   dbCountFirstCreationMembers: async (type: string) => firstCreationsByType[type],
   dbCountUsersDeleted: async () => [91, 92, 93],
-  dbCountUsers: async () => 101,
   dbCountAndSumTransactionsOfType: async (typeId: number) => bookingsByType[typeId],
   dbCountFirstSenders: async () => [301, 302, 303],
   // Asked for the SEND rows: anything else answers nothing.
@@ -135,6 +136,7 @@ beforeEach(() => {
   for (const [name, answer] of Object.entries(answers)) {
     countsOf[name].mockImplementation(answer)
   }
+  mockUsers.countUsers.mockResolvedValue(101)
   mockMapMemberCount.known.mockReturnValue(271)
 })
 

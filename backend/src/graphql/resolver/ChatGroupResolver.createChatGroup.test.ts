@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 import { sendChatGroupAddedEmail } from 'core'
+import { fullUser } from 'core/test/fullUser'
 import {
   ChatConversationSelect,
   ContactRow,
@@ -69,7 +70,14 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lena,
+  user: fullUser({
+    id: 1,
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: 'lena',
+    firstName: 'Lena',
+    lastName: 'Near',
+  }),
 })
 
 const contact = (gradidoId: Uuid, communityUuid: Uuid | null = HOME): ContactRow => ({
@@ -83,6 +91,7 @@ const contact = (gradidoId: Uuid, communityUuid: Uuid | null = HOME): ContactRow
   bookings: 1,
   origin: null,
   unreadChatMessages: 0,
+  countsInMenu: true,
   lastChatMessageAt: null,
   lastChatMessageId: null,
   lastBookingId: null,
@@ -167,6 +176,7 @@ beforeEach(() => {
       role: 'owner',
       joinedAt: group.createdAt,
       mutedAt: null,
+      countsInMenu: true,
       memberCount: 3,
       unreadMessages: 0,
       lastMessageAt: null,

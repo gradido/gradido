@@ -2,10 +2,14 @@
 import * as v from 'valibot'
 import { gddSchema } from './Transaction'
 
-/** The answer to `graphql/openCreations.ts`: the months from the oldest to the current one. */
-export const openCreationsSchema = v.pipe(
-  v.object({
-    openCreations: v.array(v.object({ year: v.number(), month: v.number(), amount: gddSchema })),
-  }),
-  v.transform(({ openCreations }) => openCreations),
-)
+/** What may still be created in one month (`month` from 0). */
+export const openCreationSchema = v.object({
+  year: v.number(),
+  month: v.number(),
+  amount: gddSchema,
+})
+
+export type OpenCreation = v.InferOutput<typeof openCreationSchema>
+
+/** The answer of GET /api/open-creations: the months from the oldest to the current one. */
+export const openCreationsSchema = v.array(openCreationSchema)

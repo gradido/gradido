@@ -15,17 +15,17 @@ import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
 import { LOG4JS_QUERIES_CATEGORY_NAME } from '.'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
+import { dbInsertUser } from './user'
 import {
   dbFindAdminUsersPage,
-  dbFindForeignUsersByGradidoIds,
   dbFindUnconfirmedVouchedAccounts,
+  dbFindUsers,
   dbFindUsersByIds,
   dbFindUsersWithEmailContactPage,
   dbGetUserWithRoleById,
   dbLockUserRow,
   dbSaveUser,
   dbSetCreationAllowed,
-  findForeignUserByUuids,
   findUserByIdentifier,
 } from './user.typeorm'
 import { dbInsertUserAlias } from './userAliases'
@@ -212,42 +212,33 @@ describe('user.typeorm.queries', () => {
     })
   })
 
-  describe('findForeignUserByUuids', () => {
-    const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
-    let sarah: DbUser
+  // What the search finds in a member is `dbFindUserIdsWithEveryWord`'s test, its filters the
+  // resolver's.
+  describe('dbFindUsers', () => {
+    let bibi: DbUser
 
     beforeAll(async () => {
       await dbDeleteAllRowsExceptMigrations()
-      await createCommunity(false)
-      // A local member with the same gradido id as the foreign one: only the foreign row
-      // may come back, whichever way the pair is asked for.
-      const local = await userFactory(peterLustig)
-      sarah = await userFactory(bibiBloxberg)
-      await DbUser.update({ id: sarah.id }, { foreign: true, communityUuid: FOREIGN_COMMUNITY })
-      await DbUser.update({ id: local.id }, { gradidoID: sarah.gradidoID })
+      bibi = await userFactory(bibiBloxberg, await createCommunity(false))
+      // a member of another community, stored with a name as they were at first
+      await dbInsertUser({
+        foreign: true,
+        accountState: AccountState.FOREIGN,
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000002'),
+        communityUuid: Uuid.parse('99999999-2222-4333-8444-555555555555'),
+        alias: 'bibiAway',
+        firstName: 'Bibi',
+        lastName: 'Away',
+      })
     })
 
-    it('finds the foreign row by the pair', async () => {
-      const found = await findForeignUserByUuids(FOREIGN_COMMUNITY, sarah.gradidoID)
-      expect(found?.id).toBe(sarah.id)
-      expect(
-        await findForeignUserByUuids(
-          Uuid.parse('00000000-0000-0000-0000-000000000000'),
-          sarah.gradidoID,
-        ),
-      ).toBeNull()
+    it.each(['', 'bibi'])('lists own members only for "%s"', async (text) => {
+      const [users, count] = await dbFindUsers(['id'], text, null, 1, 25, Order.DESC)
+      expect([count, users.map(({ id }) => id)]).toEqual([1, [bibi.id]])
     })
 
-    it('goes by the gradido id alone when the booking carries no community uuid', async () => {
-      const found = await findForeignUserByUuids(null, sarah.gradidoID)
-      expect(found?.id).toBe(sarah.id)
-      expect(await findForeignUserByUuids(null, Uuid.v4())).toBeNull()
-    })
-
-    it('answers a whole set of ids at once, foreign rows only', async () => {
-      const rows = await dbFindForeignUsersByGradidoIds([sarah.gradidoID, Uuid.v4()])
-      expect(rows.map((row) => row.id)).toEqual([sarah.id])
-      expect(await dbFindForeignUsersByGradidoIds([])).toEqual([])
+    it('finds nobody where a text turns up in a member of another community alone', async () => {
+      expect(await dbFindUsers(['id'], 'away', null, 1, 25, Order.DESC)).toEqual([[], 0])
     })
   })
 

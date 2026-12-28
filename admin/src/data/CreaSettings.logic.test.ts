@@ -3,6 +3,8 @@ import { describe, expect, it } from 'bun:test'
 import {
   fastModeNoteKey,
   maySign,
+  modelChoice,
+  modelName,
   refusedSignerCode,
   signerName,
   signerReasonKey,
@@ -57,6 +59,43 @@ describe('maySign', () => {
   it('offers no member', () => {
     expect(maySign('USER')).toBe(false)
     expect(maySign(null)).toBe(false)
+  })
+})
+
+describe('modelChoice', () => {
+  it('takes a name apart into family and version', () => {
+    expect(modelChoice('claude-opus-5-6')).toEqual({ family: 'Opus', version: '5.6' })
+    expect(modelChoice('claude-sonnet-5')).toEqual({ family: 'Sonnet', version: '5' })
+  })
+
+  it('is empty for the default of the server', () => {
+    expect(modelChoice(null)).toEqual({ family: '', version: '' })
+  })
+
+  it('keeps any other name whole, so that saving does not change it', () => {
+    for (const name of ['claude-haiku-4-5-20251001', 'claude-other-5', 'nonsense']) {
+      expect(modelChoice(name)).toEqual({ family: name, version: '' })
+      expect(modelName(modelChoice(name))).toBe(name)
+    }
+  })
+})
+
+describe('modelName', () => {
+  it('reads the version however it is typed', () => {
+    for (const version of ['5.6', '5-6', '5,6', ' 5.6 ']) {
+      expect(modelName({ family: 'Opus', version })).toBe('claude-opus-5-6')
+    }
+    expect(modelName({ family: 'Opus', version: '5' })).toBe('claude-opus-5')
+  })
+
+  it('is empty for the default of the server', () => {
+    expect(modelName({ family: '', version: '' })).toBe('')
+  })
+
+  it('is null while the version is missing or none', () => {
+    for (const version of ['', '5.', 'latest', '5.6.1']) {
+      expect(modelName({ family: 'Opus', version })).toBeNull()
+    }
   })
 })
 

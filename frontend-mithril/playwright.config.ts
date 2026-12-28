@@ -10,18 +10,27 @@ const PORTED_TO_MITHRIL: string[] = [
   'admin.spec.ts',
   'auth.spec.ts',
   'authenticate.spec.ts',
+  'avatar.spec.ts',
   'balance.spec.ts',
+  'calculator.spec.ts',
   'columns.spec.ts',
+  'contributions.spec.ts',
   'emailConfirmation.spec.ts',
   'firstCreation.spec.ts',
   'firstLogin.spec.ts',
   'login.spec.ts',
   'mailLinks.spec.ts',
+  'map.spec.ts',
   'password.spec.ts',
   'publicPages.spec.ts',
   'register.spec.ts',
+  'scanner.spec.ts',
   'session.spec.ts',
+  'settings.spec.ts',
+  'settingsAccount.spec.ts',
+  'settingsCards.spec.ts',
   'shell.spec.ts',
+  'support.spec.ts',
 ]
 
 // Ports of their own, so that a dev server on 3000 is neither reused nor in the way, and apart
@@ -45,13 +54,20 @@ const environment = (port: number) => ({
   GMS_ACTIVE: 'true',
   MATCHING_ACTIVE: 'true',
   HUMHUB_ACTIVE: 'true',
+  // answered by the spec of the map
+  GMS_DASHBOARD_URL: `http://localhost:${port}/dashboard/`,
+  MAP_TILES_URL: `http://localhost:${port}/tiles/planet.pmtiles`,
+  MAP_ASSETS_URL: `http://localhost:${port}/tiles`,
   // no request on a clock: a spec that wants one asks for it
   AUTO_POLL_INTERVAL_SECONDS: '0',
 })
 
-// The Mithril wallet is tested as it ships: built, and served as files. Built anew for every run,
-// so that no run tests an older state.
+// Both wallets are tested as they ship: built, and served as files. Built anew for every run, so
+// that no run tests an older state. A dev server hands out every module by itself: on two cores
+// the old wallet took 15 s for one page.
 const BUILT = 'test-build'
+// seen from frontend/
+const OLD_BUILT = '../frontend-mithril/test-build-old'
 
 // Specs of a building block on its own, on a page built beside the wallet (tests/blocks): they
 // have nothing to say about the old wallet, and run against the Mithril wallet from the start.
@@ -84,7 +100,8 @@ export default defineConfig({
     // machine: a CI runner is English and on UTC.
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',
-    trace: process.env.CI ? 'on-first-retry' : 'off',
+    // locally the trace of a failure stays, so that a test that wobbles once can be read afterwards
+    trace: process.env.CI ? 'on-first-retry' : 'retain-on-failure',
   },
   // one picture for both wallets: the old one takes it, the new one is held to it (fixtures/picture.ts)
   snapshotPathTemplate: '{testDir}/pictures/{testFileName}/{arg}{ext}',
@@ -126,18 +143,21 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // not `bun run dev`: that watches the styles as well; `test:compare` has compiled them
-      command: `bunx vite --port ${OLD_PORT} --strictPort`,
+      // not `bun run build`: that packs for nginx as well. The styles `test:compare` has compiled
+      command: [
+        `bunx vite build --outDir ${OLD_BUILT} --emptyOutDir`,
+        `bunx vite preview --outDir ${OLD_BUILT} --port ${OLD_PORT} --strictPort`,
+      ].join(' && '),
       cwd: '../frontend',
       url: `http://localhost:${OLD_PORT}/`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: false,
       env: environment(OLD_PORT),
     },
     {
       command: [
         `bunx vite build --base / --outDir ${BUILT} --emptyOutDir`,
         `bunx vite build tests/blocks --config vite.config.ts --base /blocks/ --outDir ../../${BUILT}/blocks`,
-        `bunx vite preview --outDir ${BUILT} --port ${NEW_PORT} --strictPort`,
+        `bunx vite preview --base / --outDir ${BUILT} --port ${NEW_PORT} --strictPort`,
       ].join(' && '),
       url: `http://localhost:${NEW_PORT}/`,
       reuseExistingServer: false,

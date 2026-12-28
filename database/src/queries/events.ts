@@ -399,3 +399,11 @@ export async function dbFindLastEventDatesWithEmail(
   // MAX over a NOT NULL column of a non-empty group, and the email IS NOT NULL above
   return rows as { email: string; value: Date }[]
 }
+
+/** Many events in one statement, for the seed. */
+export async function dbInsertEvents(rows: EventInsert[]): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(eventsTable).values(rows)
+}

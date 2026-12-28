@@ -168,6 +168,7 @@ type ThreadPage = {
   messages: ChatMessage[]
   hasMore: boolean
   mutedByMe?: boolean | null
+  countsInMenu?: boolean | null
   partnerReadUpTo?: number | null
 }
 type ThreadData = Record<string, ThreadPage>
@@ -249,7 +250,7 @@ export const ChatThread = defineComponent({
   },
   /**
    * `chatConversation`: what the thread knows about the conversation once its first page is in --
-   * `{ exists, mutedByMe }`, and again whenever either changes (the first message makes it
+   * `{ exists, mutedByMe, countsInMenu }`, and again whenever either changes (the first message makes it
    * exist). The window draws its bell from it: one question on opening answers both the thread
    * and the bell (E-017), the window does not ask a second time.
    *
@@ -1189,7 +1190,7 @@ export const ChatThread = defineComponent({
     /**
      * What the thread knows about the conversation, told to the window (see `emit` above).
      *
-     * ⚠️ Three values watched one by one, not one object: the window keeps the bell's state
+     * ⚠️ The values watched one by one, not one object: the window keeps the bell's state
      * itself once it is known, and an object made anew on every page would tell it the opening's
      * `mutedByMe` again after every message sent -- undoing a bell the member has just switched.
      * The conversation exists where the thread has messages; the first one sent makes it so.
@@ -1197,11 +1198,15 @@ export const ChatThread = defineComponent({
     const chatConversationKnown = computed(() => state.value !== 'loading')
     const chatConversationExists = computed(() => state.value === 'thread')
     const mutedByMe = computed(() => Boolean(page.value?.mutedByMe))
-    watch([chatConversationKnown, chatConversationExists, mutedByMe], ([known, exists, muted]) => {
-      if (known) {
-        emit('chatConversation', { exists, mutedByMe: muted })
-      }
-    })
+    const countsInMenu = computed(() => page.value?.countsInMenu !== false)
+    watch(
+      [chatConversationKnown, chatConversationExists, mutedByMe, countsInMenu],
+      ([known, exists, muted, counts]) => {
+        if (known) {
+          emit('chatConversation', { exists, mutedByMe: muted, countsInMenu: counts })
+        }
+      },
+    )
 
     /** The scrolling box and what it holds, once the thread is on screen. */
     const scroller = ref<HTMLElement | null>(null)

@@ -887,7 +887,7 @@ export class AuthContext {
  *
  * False where the addon is built without Trilogy: on Windows (its socket layer is POSIX only) and
  * on targets the pinned LibreSSL does not build for, such as 32 bit ARM (build.zig,
- * trilogyBuilds). The three classes below are not exported there, and the repositories take
+ * trilogyBuilds). The classes below are not exported there, and the repositories take
  * their TypeScript path.
  */
 export const hasNativeMysql: boolean
@@ -917,13 +917,31 @@ export class NativeDatabase {
 /** The reads of database's NativeUserRepository; see UserRepository for what they answer. */
 export class NativeUserQueries {
   constructor(db: NativeDatabase)
-  /** balance in gdd units (GradidoUnit's bigint), rounded to the cent; linkCount: the open links held back */
-  balanceAt(userId: number, timeMs: number): Promise<{ balance: bigint; linkCount: number }>
+  /**
+   * balance in gdd units (GradidoUnit's bigint), rounded to the cent; linkCount: the open links
+   * held back; linkHold: what they hold back, decayed to timeMs, not rounded; linkAmount: their
+   * amounts; lastTransaction: whether the member has a booking up to timeMs
+   */
+  balanceAt(
+    userId: number,
+    timeMs: number,
+  ): Promise<{
+    balance: bigint
+    linkCount: number
+    linkHold: bigint
+    linkAmount: bigint
+    lastTransaction: boolean
+  }>
   /** null where no member of this community has the gradido id */
   /** @param gradidoId - the 16 bytes of the uuid */
-  roleByGradidoId(
-    gradidoId: Uint8Array,
-  ): Promise<{ id: number; role: string | null; supportDuty: boolean } | null>
+  authUserByGradidoId(gradidoId: Uint8Array): Promise<{
+    id: number
+    role: string | null
+    supportDuty: boolean
+    creationAllowed: boolean
+    emailChecked: boolean
+    createdAt: Date
+  } | null>
   /**
    * The home member with the gradido id, not deleted: every column of the users row, with
    * `emailContact` (the address in force) and `role` (null without one), keyed and typed as
@@ -931,6 +949,66 @@ export class NativeUserQueries {
    * Null for anybody else.
    */
   fullUserByGradidoId(gradidoId: Uint8Array): Promise<Record<string, unknown> | null>
+  /** how many accounts this community has: its own, with `withDeleted` the deleted ones too */
+  countUsers(withDeleted: boolean): Promise<number>
+}
+
+/**
+ * A row of the booking list, keyed as TransactionRepository's select reads it, except the amounts
+ * (GradidoUnit's bigint) and the uuids (their 16 bytes as Buffer).
+ */
+export type NativeTransactionRow = {
+  amount: bigint
+  balance: bigint
+  previousBalance: bigint | null
+  decay: { decay: bigint; start: Date | null; end: Date; duration: number | null }
+  [column: string]: unknown
+}
+
+/** The reads of database's NativeTransactionRepository; see TransactionRepository for what they answer. */
+export class NativeTransactionQueries {
+  constructor(db: NativeDatabase)
+  /** The member's bookings from `offset` on, at most `limit`, the newest first */
+  transactionsForViewDesc(
+    userId: number,
+    limit: number,
+    offset: number,
+  ): Promise<NativeTransactionRow[]>
+  /** transactionsForViewDesc, only the transfers with the member of the two uuids (16 bytes each) */
+  transactionsForViewDescFiltered(
+    userId: number,
+    limit: number,
+    offset: number,
+    counterpartyGradidoId: Uint8Array,
+    counterpartyCommunityUuid: Uint8Array,
+  ): Promise<NativeTransactionRow[]>
+}
+
+/** The reads of database's NativeContributionRepository. */
+export class NativeContributionQueries {
+  constructor(db: NativeDatabase)
+  /**
+   * What the member can still create in each of three months: max less their contributions of
+   * that month, in gdd units. Three amounts, oldest month first.
+   * Denied and deleted contributions do not count, pending ones only with includePending.
+   * @param startMs - the first day of the oldest month, as Date.prototype.getTime() answers it
+   */
+  openCreationSums(
+    userId: number,
+    startMs: number,
+    max: bigint,
+    includePending: boolean,
+  ): Promise<[bigint, bigint, bigint]>
+}
+
+/** The reads of database's NativeCreationGroupsRepository. */
+export class NativeCreationGroupsQueries {
+  constructor(db: NativeDatabase)
+  /**
+   * the group of the member's newest contribution that made a statement about its group, null for
+   * "no group", undefined where no contribution made one
+   */
+  newestCreationGroupIdForUser(userId: number): Promise<number | null | undefined>
 }
 
 /** The reads of database's NativeProjectBrandingRepository. */

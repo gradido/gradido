@@ -1,0 +1,19 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* bootstrap-vue-next's avatar holding an icon, as its stylesheet draws it */
+.contribution-list-item :global(.b-avatar-custom) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+/* The sign in the circle at the size of the old wallet's (`size='4.55em'`). Shared by the
+   member's own row and the community row. */
+.contribution-list-item :global(.b-avatar-custom > svg) {
+  width: 2.5em;
+  height: 2.5em;
+}

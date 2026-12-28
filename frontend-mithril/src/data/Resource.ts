@@ -1,12 +1,14 @@
 import { balanceResultSchema, projectBrandingBannerResultSchema, type Result } from 'shared/browser'
+import type { Waitable } from '@/components/ui/Placeholder'
 import { RESOURCE_RELOAD_MIN_AGE_MS } from '@/data/const'
 import { SessionStateType, session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { firstCreationStatus } from '@/graphql/firstCreation'
-import { thankYouCardSettings, thankYouCards } from '@/graphql/thankYouCard'
+import { thankYouCard as thankYouCardDocument } from '@/graphql/thankYouCard'
 import { restClient, restRequest } from '@/rest/client'
+import { accountSettingsSchema } from '@/schema/Account'
 import { firstCreationStatusSchema } from '@/schema/FirstCreation'
-import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/schema/ThankYouCard'
+import { thankYouCardSchema } from '@/schema/ThankYouCard'
 
 /**
  * A fact more than one place reads (ARCHITECTURE.md, "A shared fact"): the last answer `ask`
@@ -18,7 +20,7 @@ import { thankYouCardSettingsSchema, thankYouCardsSchema } from '@/schema/ThankY
  * server refuses it: backend LITE_RIGHTS) is not asked for while only that holds; once the hour's
  * token is back it is asked anew, what was kept is from before.
  */
-export class Resource<T> {
+export class Resource<T> implements Waitable {
   /** Why the last question failed, until one succeeds. */
   error?: Error
   #errorRequestsInARow: number = 0
@@ -56,6 +58,11 @@ export class Resource<T> {
     return this.error !== undefined
   }
 
+  /** Whether a question was answered, also with an error; a question asked again keeps it. */
+  wasAnswered() {
+    return this.#answeredAt !== null
+  }
+
   getMinAgeMs() {
     // the wait after errors in a row: 2^(6+1) = 128 ms, 2^(6+2) = 256 ms and so on, at most maxAge
     return !this.hasErrors()
@@ -66,6 +73,18 @@ export class Resource<T> {
   /** Asks the last question again, with its variables. */
   retry() {
     return this.ensureLoaded(0, this.#variables)
+  }
+
+  /**
+   * Asks the last question now, also where it is still on its way: after a write, that one left
+   * before it. Answers whether this question brought the value: not where it failed, nor where a
+   * later one overtook it.
+   */
+  async askAnew() {
+    this.#pendingRequest = undefined
+    this.#answeredAt = null
+    const read = await this.ensureLoaded(0, this.#variables)
+    return read !== undefined && !this.hasErrors()
   }
 
   /**
@@ -138,15 +157,22 @@ export const balance = new Resource(() =>
 )
 
 /** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
-export const cardSettings = new Resource((variables) =>
-  request(thankYouCardSettings, variables, thankYouCardSettingsSchema),
+export const thankYouCard = new Resource(
+  (variables) => request(thankYouCardDocument, variables, thankYouCardSchema),
+  { updatableInLiteMode: false },
 )
-export const cards = new Resource((variables) =>
-  request(thankYouCards, variables, thankYouCardsSchema),
+
+/** What the account's page shows that is not the member's own: the address, the names left. */
+export const accountSettings = new Resource(
+  () =>
+    restRequest(
+      (headers) => restClient.api['account-settings'].get({ headers }),
+      accountSettingsSchema,
+    ),
+  { updatableInLiteMode: false },
 )
 
 /** Where the member stands with the first creation: read by its window and the settings menu. */
-// TODO: move into member
 export const firstCreation = new Resource((variables) =>
   request(firstCreationStatus, variables, firstCreationStatusSchema),
 )

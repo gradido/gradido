@@ -38,6 +38,7 @@ import {
   dbInsertUserAlias,
   transactionLinkFactory as dbTransactionLinkFactory,
   dbUpdateHomeCommunity,
+  dbUpsertForeignUser,
   dbUpsertUserRole,
   userFactory as dbUserFactory,
   dbUserUpdatePassword,
@@ -114,7 +115,9 @@ import {
   queryTransactionLinkOwnSettings,
   queryTransactionLinkUserLocation,
   searchAdminUsers,
+  searchForeignUsers,
   searchUsers,
+  searchUsersCounts,
   userAboutMe,
   userAvatar,
   userEmailContact,
@@ -3749,6 +3752,15 @@ describe('UserResolver', () => {
             }),
           )
         })
+
+        it.each([
+          ['searchForeignUsers', searchForeignUsers],
+          ['searchUsersCounts', searchUsersCounts],
+        ])('refuses %s as well', async (_name, document) => {
+          await expect(query({ query: document, variables: { query: '' } })).resolves.toEqual(
+            expect.objectContaining({ errors: [new GraphQLError('401 Unauthorized')] }),
+          )
+        })
       })
 
       describe('with admin rights', () => {
@@ -3979,6 +3991,71 @@ describe('UserResolver', () => {
 
           it('reads a text of nothing but spaces as no text', async () => {
             expect((await searched('   ')).userCount).toBe(4)
+          })
+        })
+
+        // One of another community, stored by the username alone as the federation stores them: no
+        // name, no address. What the queries find and count is their own test; here it is what
+        // comes back through the schema, and that the member search keeps them out.
+        describe('members of other communities', () => {
+          const GRADIDO_ID = Uuid.parse('66666666-6666-4666-8666-000000000001')
+          let farAway: CommunitiesSelect
+
+          beforeAll(async () => {
+            farAway = await createCommunity(true, { name: 'Far Away' })
+            const stored = await dbUpsertForeignUser({
+              communityUuid: farAway.communityUuid,
+              gradidoId: GRADIDO_ID,
+              alias: 'wanderer',
+            })
+            expect(stored.success).toBe(true)
+          })
+
+          afterAll(async () => {
+            await User.delete({ foreign: true })
+            await dbDeleteForeignCommunity(farAway.id)
+          })
+
+          it('are listed on their own, with their community', async () => {
+            const res: any = await query({
+              query: searchForeignUsers,
+              variables: { query: 'wander' },
+            })
+            expect(res.errors).toBeUndefined()
+            expect(res.data.searchForeignUsers).toEqual({
+              userCount: 1,
+              userList: [
+                expect.objectContaining({
+                  gradidoID: GRADIDO_ID.toString(),
+                  communityUuid: farAway.communityUuid.toString(),
+                  communityName: 'Far Away',
+                  alias: 'wanderer',
+                  firstName: null,
+                  lastName: null,
+                }),
+              ],
+            })
+          })
+
+          it('are not among the members the search lists', async () => {
+            const res: any = await query({
+              query: searchUsers,
+              variables: { ...variablesWithoutTextAndFilters, query: 'wander' },
+            })
+            expect(res.errors).toBeUndefined()
+            expect(res.data.searchUsers).toEqual({ userCount: 0, userList: [] })
+          })
+
+          it('are counted beside the tabs of the own members', async () => {
+            const res: any = await query({ query: searchUsersCounts, variables: { query: '' } })
+            expect(res.errors).toBeUndefined()
+            expect(res.data.searchUsersCounts).toEqual({
+              all: 4,
+              activated: 2,
+              unconfirmed: 1,
+              deleted: 1,
+              foreign: 1,
+            })
           })
         })
 

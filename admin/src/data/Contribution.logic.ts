@@ -7,8 +7,6 @@ import { creationGroupOption } from '@/utils/creationGroupLabel'
 import type { ListedContribution } from './Contribution.schema'
 import type { HandledCreationGroups, NumberedCreationGroup } from './CreationGroup.schema'
 
-type CreationGroup = { tag: string; name: string | null }
-
 /**
  * "Meine Gruppen" (MG1): the token the server reads as the groups the signed-in moderator handles
  * themself, and for one who chose nothing as everything they see.
@@ -119,10 +117,10 @@ export const memoComment = (contribution: ListedContribution) =>
  * scoped to groups: all of theirs, the ungrouped where the scope covers them, and each of theirs;
  * scoped to no group, the ungrouped alone.
  */
-export const groupFilterOptions = (
+export function groupFilterOptions(
   moderator: Pick<Moderator, 'seesAllCreationGroups' | 'visibleCreationGroups' | 'seesUntagged'>,
-  groups: CreationGroup[],
-): Option[] => {
+  groups: NumberedCreationGroup[],
+): Option[] {
   const untagged = { value: '*untagged', text: t('creationGroupFilter.untagged') }
   const grouped = { value: '*grouped', text: t('creationGroupFilter.grouped') }
   if (moderator.seesAllCreationGroups) {
@@ -158,12 +156,12 @@ export const groupFilterOptions = (
  * knows the choice (another device): the first list is right. The answer changes the words, and
  * whether "(mit und ohne Gruppe)" is "" or HANDLED_FILTER (CreationConfirm follows that).
  */
-export const creationGroupFilterOptions = (
+export function creationGroupFilterOptions(
   moderator: Pick<Moderator, 'seesAllCreationGroups' | 'visibleCreationGroups' | 'seesUntagged'>,
   groups: NumberedCreationGroup[],
   chosen: HandledCreationGroups | null,
   off = false,
-): Option[] => {
+): Option[] {
   if (!moderator.seesAllCreationGroups) {
     const options = groupFilterOptions(moderator, groups)
     return moderator.seesUntagged && moderator.visibleCreationGroups.length > 0
@@ -182,4 +180,14 @@ export const creationGroupFilterOptions = (
         ...groups.filter(({ id }) => chosen.groupIds.includes(id)).map(creationGroupOption),
       ]
     : [{ ...all, value: HANDLED_FILTER }, ...fixed, ...groups.map(creationGroupOption)]
+}
+
+/**
+ * A value of the group filter as the server reads it: '' and the `*…` tokens as they are, a single
+ * group by its id.
+ */
+export function creationGroupFilterArguments(value: string) {
+  return value === '' || value.startsWith('*')
+    ? { creationGroup: value }
+    : { creationGroup: '', creationGroupId: Number(value) }
 }

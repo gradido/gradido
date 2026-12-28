@@ -16,17 +16,6 @@
 namespace gradido {
 
     namespace {
-        // what JavaScript hands in as a time: Date.prototype.getTime()
-        bool readMillis(Napi::Env env, Napi::Value value, const char* where, int64_t& out)
-        {
-            if (!value.IsNumber()) {
-                throwTypeError(env, where, "Expected timeMs to be a number");
-                return false;
-            }
-            out = value.As<Napi::Number>().Int64Value();
-            return true;
-        }
-
         // a uuid as the Uuid of shared hands it in: its 16 bytes
         bool readUuid(Napi::Env env, Napi::Value value, const char* where, Uuid& out)
         {
@@ -53,6 +42,9 @@ namespace gradido {
                 Napi::Object answer = Napi::Object::New(env);
                 answer.Set("balance", Napi::BigInt::New(env, mBalance.balance));
                 answer.Set("linkCount", Napi::Number::New(env, mBalance.linkCount));
+                answer.Set("linkHold", Napi::BigInt::New(env, mBalance.linkHold));
+                answer.Set("linkAmount", Napi::BigInt::New(env, mBalance.linkAmount));
+                answer.Set("lastTransaction", Napi::Boolean::New(env, mBalance.lastTransaction));
                 return answer;
             }
 
@@ -61,15 +53,15 @@ namespace gradido {
             user::Balance mBalance;
         };
 
-        class RoleByGradidoIdRead : public DatabaseRead {
+        class AuthUserByGradidoIdRead : public DatabaseRead {
         public:
-            RoleByGradidoIdRead(Napi::Env env, NativeDatabase& database, const char* where, const Uuid& gradidoId)
+            AuthUserByGradidoIdRead(Napi::Env env, NativeDatabase& database, const char* where, const Uuid& gradidoId)
                 : DatabaseRead(env, database, where), mGradidoId(gradidoId)
             {
             }
 
         private:
-            void read(db::Connection& connection) override { mMember = user::roleByGradidoId(connection, mGradidoId); }
+            void read(db::Connection& connection) override { mMember = user::authUserByGradidoId(connection, mGradidoId); }
 
             Napi::Value answer(Napi::Env env) override
             {
@@ -80,11 +72,30 @@ namespace gradido {
                 answer.Set("id", Napi::Number::New(env, mMember.id));
                 answer.Set("role", mMember.hasRole ? Napi::String::New(env, mMember.role) : env.Null());
                 answer.Set("supportDuty", Napi::Boolean::New(env, mMember.supportDuty));
+                answer.Set("creationAllowed", Napi::Boolean::New(env, mMember.creationAllowed));
+                answer.Set("emailChecked", Napi::Boolean::New(env, mMember.emailChecked));
+                answer.Set("createdAt", Napi::Date::New(env, static_cast<double>(mMember.createdAtMs)));
                 return answer;
             }
 
             Uuid mGradidoId;
-            user::MemberRole mMember;
+            user::AuthUser mMember;
+        };
+
+        class CountUsersRead : public DatabaseRead {
+        public:
+            CountUsersRead(Napi::Env env, NativeDatabase& database, const char* where, bool withDeleted)
+                : DatabaseRead(env, database, where), mWithDeleted(withDeleted)
+            {
+            }
+
+        private:
+            void read(db::Connection& connection) override { mUsers = user::countUsers(connection, mWithDeleted); }
+
+            Napi::Value answer(Napi::Env env) override { return Napi::Number::New(env, mUsers); }
+
+            bool mWithDeleted;
+            uint32_t mUsers = 0;
         };
 
         class FullUserByGradidoIdRead : public DatabaseRead {
@@ -123,8 +134,9 @@ namespace gradido {
     {
         exports.Set("NativeUserQueries", DefineClass(env, "NativeUserQueries", {
             InstanceMethod("balanceAt", &NativeUserQueries::BalanceAt),
-            InstanceMethod("roleByGradidoId", &NativeUserQueries::RoleByGradidoId),
+            InstanceMethod("authUserByGradidoId", &NativeUserQueries::AuthUserByGradidoId),
             InstanceMethod("fullUserByGradidoId", &NativeUserQueries::FullUserByGradidoId),
+            InstanceMethod("countUsers", &NativeUserQueries::CountUsers),
         }));
         return exports;
     }
@@ -141,27 +153,26 @@ namespace gradido {
     {
         constexpr const char* where = "NativeUserQueries.balanceAt";
         Napi::Env env = info.Env();
-        const int64_t userId = info[0].IsNumber() ? info[0].As<Napi::Number>().Int64Value() : 0;
-        if (userId < 1 || userId > UINT32_MAX) {
-            throwTypeError(env, where, "Expected userId to be a positive integer");
+        uint32_t userId = 0;
+        if (!readPositiveUint32(env, info[0], where, "userId", userId)) {
             return env.Undefined();
         }
         int64_t timeMs = 0;
-        if (!readMillis(env, info[1], where, timeMs)) {
+        if (!readMillis(env, info[1], where, "timeMs", timeMs)) {
             return env.Undefined();
         }
-        return (new BalanceAtRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, static_cast<uint32_t>(userId), timeMs))->start();
+        return (new BalanceAtRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, userId, timeMs))->start();
     }
 
-    Napi::Value NativeUserQueries::RoleByGradidoId(const Napi::CallbackInfo& info)
+    Napi::Value NativeUserQueries::AuthUserByGradidoId(const Napi::CallbackInfo& info)
     {
-        constexpr const char* where = "NativeUserQueries.roleByGradidoId";
+        constexpr const char* where = "NativeUserQueries.authUserByGradidoId";
         Napi::Env env = info.Env();
         Uuid gradidoId;
         if (!readUuid(env, info[0], where, gradidoId)) {
             return env.Undefined();
         }
-        return (new RoleByGradidoIdRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, gradidoId))->start();
+        return (new AuthUserByGradidoIdRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, gradidoId))->start();
     }
 
     Napi::Value NativeUserQueries::FullUserByGradidoId(const Napi::CallbackInfo& info)
@@ -173,6 +184,18 @@ namespace gradido {
             return env.Undefined();
         }
         return (new FullUserByGradidoIdRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, gradidoId))->start();
+    }
+
+    Napi::Value NativeUserQueries::CountUsers(const Napi::CallbackInfo& info)
+    {
+        constexpr const char* where = "NativeUserQueries.countUsers";
+        Napi::Env env = info.Env();
+        if (!info[0].IsBoolean()) {
+            throwTypeError(env, where, "Expected withDeleted to be a boolean");
+            return env.Undefined();
+        }
+        return (new CountUsersRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, info[0].As<Napi::Boolean>().Value()))
+            ->start();
     }
 
 } // namespace gradido

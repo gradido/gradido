@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
 import { groups } from './fixtures/contributions'
-import { type Answer, expect, Failure, test } from './fixtures/graphql'
+import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 import { listedTicket, supportMember, ticketList, ticketMessage } from './fixtures/supportTickets'
 
@@ -247,6 +247,7 @@ test('keeps the tab for the moderator on this device', async ({ page, graphql })
 
   const kept = await page.evaluate((key) => localStorage.getItem(key), KEPT)
   expect(JSON.parse(kept ?? '{}')[moderator.gradidoID]).toEqual({ '/support#tab': 1 })
+  await settled(page)
   // the tab changed without a count of the open one
   expect(openCounted(graphql)).toEqual([])
   await page.reload()
@@ -474,7 +475,7 @@ test('lets a refusal of an earlier count, arriving late, take nothing away', asy
   release()
   await expect.poll(() => refused).toBe(true)
   // Taking nothing away shows nothing: give a wrong taking-away the time to show.
-  await page.waitForTimeout(300)
+  await settled(page)
   await expect(supportLink).toBeVisible()
   await expect(supportLink.locator('.badge')).toHaveText('6')
 })
@@ -747,14 +748,8 @@ test('lets no answer to an earlier count put back a count from before a write', 
   await dialog(page).getByRole('button', { name: de.support.confirmClose.yes }).click()
   await expect(entry.locator('.badge')).toHaveText('5')
 
-  const late = page.waitForResponse((response) =>
-    (response.request().postData() ?? '').includes('adminCountOpenSupportTickets'),
-  )
   release()
-  await late
-  // two frames: the late answer is read and drawn
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+  await settled(page)
   await expect(entry.locator('.badge')).toHaveText('5')
 })
 
@@ -941,6 +936,7 @@ test('keeps the number at "Offen" beside another tab, and counts it there with t
   await tab(page, de.support.tab.closed).click()
   await expect(rows(page)).toHaveCount(2)
   await expect(openNumber(page)).toHaveText('30')
+  await settled(page)
   // the tab changed without a count
   expect(openCounted(graphql)).toEqual([])
 
@@ -1161,15 +1157,15 @@ test('filters by group from the first page, and opens on all the moderator sees'
     de.creationGroupFilter.all,
     de.creationGroupFilter.grouped,
     de.creationGroupFilter.untagged,
-    'Garten',
     '#kueche',
+    'Garten',
     // below a divider, a way and no choice (MG2)
     de.creationGroupFilter.chooseMine,
   ])
   await groupFilter(page).locator('.dropdown-item', { hasText: 'Garten' }).click()
   await expect
     .poll(() => listAsked(graphql).at(-1))
-    .toEqual({ ...OPEN_TAB, query: '', creationGroup: 'garten' })
+    .toEqual({ ...OPEN_TAB, query: '', creationGroup: '', creationGroupId: 1 })
   await expect(groupFilter(page).locator('.dropdown-toggle')).toHaveText('Garten')
 
   // the filter is not kept: the page opens on all again -- "Meine Gruppen", which for one who
@@ -1254,8 +1250,8 @@ test('opens on "Meine Gruppen" for whoever chose, and offers their groups alone 
   await row(page, 0).locator('.group-select .dropdown-toggle').click()
   await expect(row(page, 0).locator('.group-select .dropdown-item')).toHaveText([
     de.contribution.noGroup,
-    'Garten',
     '#kueche',
+    'Garten',
   ])
 })
 
@@ -1277,8 +1273,8 @@ test('follows the column "Support" alone, whatever the column "Schöpfung" holds
     de.creationGroupFilter.all,
     de.creationGroupFilter.grouped,
     de.creationGroupFilter.untagged,
-    'Garten',
     '#kueche',
+    'Garten',
     de.creationGroupFilter.chooseMine,
   ])
   expect(graphql.sentFor('handledSupportGroups')).toHaveLength(1)
@@ -1302,8 +1298,8 @@ test('opens on everything, without "Meine Gruppen", where the support is switche
     de.creationGroupFilter.all,
     de.creationGroupFilter.grouped,
     de.creationGroupFilter.untagged,
-    'Garten',
     '#kueche',
+    'Garten',
     de.creationGroupFilter.editMine,
   ])
 
@@ -1448,6 +1444,7 @@ test('hides on the open tab what waits for a resubmission, at every opening, and
   // the other tabs hide nothing, and have no box
   await tab(page, de.support.tab.closed).click()
   await expect(rows(page)).toHaveCount(2)
+  await settled(page)
   await expect(hideBox(page)).toHaveCount(0)
   expect(listAsked(graphql).at(-1)).toMatchObject({ hideResubmission: false })
   // not kept: the next opening hides again
@@ -1680,7 +1677,7 @@ test('hands an open request on to another group once asked, then asks for the li
   await expect(dialog(page)).toHaveCount(0)
   await expect(toast(page, de.support.reassigned)).toBeVisible()
   expect(asked(graphql, 'adminReassignSupportTicket')).toEqual([
-    { supportTicketId: 1, creationGroupTag: 'kueche' },
+    { supportTicketId: 1, creationGroupId: 2 },
   ])
   // whether the request is still in the list is the server's to say
   await expect.poll(() => asked(graphql, 'adminListSupportTickets').length).toBe(2)
@@ -1710,14 +1707,8 @@ test('keeps the number of the search last typed, also where the first list answe
   await expect(rows(page)).toHaveCount(1)
   await expect(openNumber(page)).toHaveText('1')
 
-  const late = page.waitForResponse((response) =>
-    (response.request().postData() ?? '').includes('"query":""'),
-  )
   held[0](ticketList([...tickets, own], 30))
-  await late
-  // two frames: the late answer is read and drawn
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+  await settled(page)
   await expect(openNumber(page)).toHaveText('1')
   await expect(rows(page)).toHaveCount(1)
 })
@@ -1746,13 +1737,8 @@ test('keeps the number of the search last typed beside another tab, also where a
   await page.getByPlaceholder(de.user_memo_search).fill('Garten')
   await expect(openNumber(page)).toHaveText('1')
 
-  const late = page.waitForResponse((response) =>
-    (response.request().postData() ?? '').includes('"query":"Gar"'),
-  )
   held[0](ticketList([tickets[0]], 17))
-  await late
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)))
+  await settled(page)
   await expect(openNumber(page)).toHaveText('1')
 })
 
@@ -1765,6 +1751,7 @@ test('counts the number at "Offen" anew after handing a request on beside anothe
   await open(page)
   await tab(page, de.support.tab.all).click()
   await expect(rows(page)).toHaveCount(9)
+  await settled(page)
   expect(openCounted(graphql)).toEqual([])
 
   graphql.answer({
@@ -1805,9 +1792,9 @@ test('hands on from "(ohne Gruppe)" and to it, a deleted member\'s request too',
   await expect
     .poll(() => asked(graphql, 'adminReassignSupportTicket'))
     .toEqual([
-      { supportTicketId: 2, creationGroupTag: 'garten' },
-      { supportTicketId: 5, creationGroupTag: 'garten' },
-      { supportTicketId: 1, creationGroupTag: '' },
+      { supportTicketId: 2, creationGroupId: 1 },
+      { supportTicketId: 5, creationGroupId: 1 },
+      { supportTicketId: 1, creationGroupId: null },
     ])
 })
 
@@ -1843,6 +1830,7 @@ test('puts the dropdown back where the question is answered no, or the server re
   await dialog(page).getByRole('button', { name: de.overlay.cancel }).click()
   await expect(dialog(page)).toHaveCount(0)
   await expect(shownGroup(page, 0)).toHaveText('Garten')
+  await settled(page)
   expect(asked(graphql, 'adminReassignSupportTicket')).toEqual([])
 
   await pickGroup(page, 0, '#kueche')
@@ -1884,7 +1872,7 @@ test('sends a handing on once: while it goes, its dropdown takes no other pick',
   release()
   await expect(toast(page, de.support.reassigned)).toBeVisible()
   expect(asked(graphql, 'adminReassignSupportTicket')).toEqual([
-    { supportTicketId: 1, creationGroupTag: 'kueche' },
+    { supportTicketId: 1, creationGroupId: 2 },
   ])
 })
 
@@ -2016,6 +2004,7 @@ test.describe('the line of new requests switched off (K5)', () => {
     page,
   }) => {
     await open(page)
+    await settled(page)
     await expect(box(page)).toHaveCount(0)
     await expect(line(page)).toHaveCount(0)
   })
@@ -2034,6 +2023,7 @@ test.describe('the line of new requests switched off (K5)', () => {
   test('shows a moderator nothing while new requests are on', async ({ page, graphql }) => {
     graphql.answer(signedInAnswers(asModerator))
     await openAsModerator(page)
+    await settled(page)
     await expect(line(page)).toHaveCount(0)
     await expect(box(page)).toHaveCount(0)
   })
@@ -2041,6 +2031,7 @@ test.describe('the line of new requests switched off (K5)', () => {
   test('shows nothing where the server could not say', async ({ page, graphql }) => {
     graphql.answer({ supportTicketsMenu: null })
     await open(page)
+    await settled(page)
     await expect(box(page)).toHaveCount(0)
     await expect(line(page)).toHaveCount(0)
   })
@@ -2115,4 +2106,74 @@ test.describe('opened from a line of the start page', () => {
       .poll(() => openCounted(graphql).at(-1))
       .toEqual({ ...OPEN_TAB, ...asOpened, pageSize: 1 })
   })
+})
+
+test.describe('the matching of whoever asks', () => {
+  const line = (page: Page) => card(page).getByTestId('support-matching')
+  const view = (page: Page) => line(page).getByRole('button', { name: de.support.matching.view })
+  const words = (text: string) => text.replace('{name}', 'member1')
+  // the first request, from a member on the map unless a test says otherwise
+  const openFirst = async (
+    page: Page,
+    graphql: { answer: (answers: Record<string, unknown>) => void },
+    more: Record<string, unknown>,
+    role = 'MODERATOR',
+  ) => {
+    await page.addInitScript(() => {
+      const opened: unknown[] = []
+      Object.assign(window, { opened })
+      window.open = (...args: unknown[]) => {
+        opened.push(args)
+        return { focus: () => undefined } as unknown as Window
+      }
+    })
+    const who = { ...moderator, role }
+    graphql.answer({
+      verifyLogin: who,
+      adminListSupportTickets: ticketList([
+        listedTicket(24, 1, { user: supportMember(1, { findableOnMap: true }), ...more }),
+      ]),
+    })
+    await signIn(page, '/support', who)
+    await details(page, 0).click()
+    await expect(card(page)).toContainText('24')
+  }
+  const redirect = async (page: Page) => {
+    const [[address]] = await page.evaluate(
+      () => (window as unknown as { opened: string[][] }).opened,
+    )
+    return new URL(address).searchParams.get('redirect')
+  }
+
+  test('opens with their leave, by the number of the request', async ({ page, graphql }) => {
+    await openFirst(page, graphql, { matchingVisible: true })
+    await expect(line(page)).toContainText(words(de.support.matching.allowed))
+    await view(page).click()
+    expect(await redirect(page)).toBe('/matching/support/24?admin=%2Fsupport')
+  })
+
+  test('is not opened by a moderator without it, who is told to ask', async ({ page, graphql }) => {
+    await openFirst(page, graphql, {})
+    await expect(line(page)).toHaveText(words(de.support.matching.notAllowed))
+    await expect(view(page)).toHaveCount(0)
+  })
+
+  test('opens for an administrator without it as well', async ({ page, graphql }) => {
+    await openFirst(page, graphql, {}, 'ADMIN')
+    await expect(line(page)).toContainText(words(de.support.matching.notAllowedAdmin))
+    await view(page).click()
+    expect(await redirect(page)).toBe(
+      `/matching/member/${supportMember(1).gradidoID}?admin=%2Fsupport`,
+    )
+  })
+
+  for (const [name, more] of [
+    ['of a member who is not on the map', { user: supportMember(1), matchingVisible: true }],
+    ['at a closed request', { status: 'CLOSED' }],
+  ] as const) {
+    test(`is not spoken of ${name}`, async ({ page, graphql }) => {
+      await openFirst(page, graphql, more)
+      await expect(line(page)).toHaveCount(0)
+    })
+  }
 })

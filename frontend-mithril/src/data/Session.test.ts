@@ -131,6 +131,19 @@ describe('the session', () => {
     expect(location.assign).not.toHaveBeenCalled()
   })
 
+  // the admin interface shares the tokens, not the member, and signed Bob in
+  it("logout leaves another member's tokens alone that were there before it", async () => {
+    signIn()
+    const liteOfBob = JSON.stringify({ token: 'lite_bob', member: BOB })
+    otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BOB)))
+    otherTabStores('gradido-lite-token', liteOfBob)
+    await session.logout()
+    expect(request).not.toHaveBeenCalled()
+    expect(keptToken()?.token).toBe(tokenOf(BOB))
+    expect(localStorage.getItem('gradido-lite-token')).toBe(liteOfBob)
+    expect(location.assign).toHaveBeenCalledWith('/login')
+  })
+
   it('logout ends the session where the token was only renewed meanwhile', async () => {
     signIn()
     request.mockImplementationOnce(async () => {
@@ -548,6 +561,28 @@ describe('the long-lived sign-in', () => {
     expect(session.getSessionStateType()).toBe(SessionStateType.None)
     expect(session.authTokenLite).toBeNull()
     expect(session.validToken()).toBeNull()
+  })
+
+  it('is replaced by the one the new password came with', () => {
+    signIn()
+    otherTabStores('gradido-lite-token', JSON.stringify({ token: 'before', member: BIBI }))
+    session.replaceLiteToken('before', 'after')
+    expect(session.authTokenLite?.token).toBe('after')
+  })
+
+  it('is none where the change brought none', () => {
+    signIn()
+    otherTabStores('gradido-lite-token', JSON.stringify({ token: 'before', member: BIBI }))
+    session.replaceLiteToken('before', null)
+    expect(session.authTokenLite).toBeNull()
+  })
+
+  // signed out meanwhile, and in again: the new one keeps a sign-in nobody asked for
+  it('stays away where another took the place of the one replaced', () => {
+    signIn()
+    otherTabStores('gradido-lite-token', JSON.stringify({ token: 'since', member: BIBI }))
+    session.replaceLiteToken('before', 'after')
+    expect(session.authTokenLite?.token).toBe('since')
   })
 
   it('is kept for the member as ticked at the sign-in', async () => {

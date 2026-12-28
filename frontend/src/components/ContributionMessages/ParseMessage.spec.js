@@ -7,6 +7,7 @@ import { ParseMessage } from './ParseMessage'
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({
     d: (date) => String(date),
+    t: (key) => key,
   }),
 }))
 
@@ -52,5 +53,17 @@ describe('ParseMessage', () => {
     expect(html).not.toContain('<img')
     expect(html).toContain('&lt;img')
     expect(html).toContain('<strong>bold</strong>')
+  })
+
+  it('shows the groups a history entry holds behind its amount, and none as none', () => {
+    const record = 'Thu Oct 01 2026 00:00:00 GMT+0000\n---\nalt\n---\n20'
+    const history = (message) =>
+      mount(ParseMessage, {
+        props: { message, type: 'HISTORY' },
+        global: { stubs: { BLink: true }, mocks: { $filters: { GDD: (value) => value } } },
+      }).text()
+    expect(history(`${record}\n---\n#garten`)).toContain('#garten')
+    expect(history(`${record}\n---\n`)).toContain('contribution.creationGroup.none')
+    expect(history(record)).not.toContain('contribution.creationGroup.none')
   })
 })

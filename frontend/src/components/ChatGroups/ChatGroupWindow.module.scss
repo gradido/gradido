@@ -188,6 +188,7 @@
 /* The row under the figures, as the contact window's send row: its parts in one line, and on a
    second only where the window is too narrow for them. */
 .chat-group-window-row {
+  position: relative; /* The bell's choice hangs from the row (ChatBell). */
   display: flex;
   flex-wrap: wrap;
   align-items: center;

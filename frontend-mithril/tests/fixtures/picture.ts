@@ -58,6 +58,8 @@ export const sameElementPicture = async (
   await page.addStyleTag({ content: '.modal-backdrop { opacity: 1 !important }' })
   // measured once fonts and images are there: a late one moves what stands under it
   await loaded(page)
+  // from the top: where the page stood decides which end of an element higher than the window is seen
+  await page.evaluate(() => scrollTo(0, 0))
   await element.scrollIntoViewIfNeeded()
   // a window still sliding in: the old wallet's picture would take the end of the slide in the
   // place measured at its start
@@ -91,4 +93,20 @@ export const sameElementPicture = async (
   } else {
     await expect(page).toHaveScreenshot(file, { clip, mask })
   }
+}
+
+/** A member's face as the server answers it: a JPEG of 8 by 8 pixels, in base64. */
+export const FACE =
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAwb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCUAyjf/9k='
+/** Another face: the one the member keeps of somebody. */
+export const KEPT_FACE =
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAX/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAgX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCeACO//9k='
+/** A picture as the member chooses it on their device: wider than high, its colour changing across. */
+export const CHOSEN_PICTURE = {
+  name: 'face.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwEAIAAAB+uTcLAAABBklEQVR42u3RzXHDIBQA4SRixo1A+dCD65FKAD0fkGLFds572e/E6OchtN8R9/vtNkrUZeslWlp73ms61yVq2nrZa1pHiZa2nqOmtZe9pa2XuY52PtNz1GUbx7uXOfk553w+alrHnHPcfZtWoi3HjuPvjnPaZfJzx3Gdky9zyuuXj/w755+znJPHy1mWD2eZ65Hfr3/4Dy2t85//fAllAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYA9eBu9Qvja8RgAAAABJRU5ErkJggg==',
+    'base64',
+  ),
 }

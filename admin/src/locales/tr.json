@@ -224,9 +224,8 @@
     "settings": {
       "adminOnly": "Bu ayarlar yalnızca yöneticiler tarafından görülebilir.",
       "effort": "Çaba düzeyi",
-      "effortDisabled": "Kapalı (hızlı)",
       "effortHigh": "Yüksek",
-      "effortHint": "Daha yüksek = daha titiz ve daha yavaş. “Kapalı” hızlı olan varsayılan ayardır.",
+      "effortHint": "Daha yüksek = daha titiz ve daha yavaş. “Düşük” hızlı olan varsayılan ayardır.",
       "effortLow": "Düşük",
       "effortMax": "Azami",
       "effortMedium": "Orta",
@@ -241,10 +240,10 @@
       "matchingKeyingHint": "Crea her eşleşme girişi için, başkalarının onu bulabileceği kelimeleri belirler. Giriş başına ücretlendirilir: açtıktan sonra Crea kelimesi olmayan girişleri işler, tur başına en fazla yüz giriş ve dakikada yaklaşık bir tur, birikmiş iş bitene kadar. Kapatmak, işlenmekte olan gruptan sonra etkili olur — en fazla on giriş daha.",
       "matchingKeyingOff": "Kapalı: eşleşme girişleri anahtar kelime almaz. Eşleşme açıksa üyeler girişlerini görür, ama hiçbir eşleşme oluşmaz.",
       "model": "Yapay zekâ modeli",
-      "modelHint": "Boş bırak = varsayılan model ({model}). Yeni bir modeli doğrudan yazabilirsin.",
-      "modelPlaceholder": "Varsayılan: {model}",
+      "modelDefault": "Varsayılan: {model}",
+      "modelVersion": "Sürüm",
+      "modelVersionHint": "Sürümü yaz, örneğin 5.6.",
       "noSigner": "İmzalayan ayarlanmadı – ilk yaratım penceresi kapalı.",
-      "presetPlaceholder": "— bir şablon seç —",
       "removedSigner": "İmzalayan kaldırıldı – ilk yaratım penceresi kapalı.",
       "savedMatching": "Eşleşme ayarı kaydedildi",
       "savedModeration": "Moderasyon ayarları kaydedildi",
@@ -317,22 +316,6 @@
     "add": "Oluştur",
     "addTitle": "Yeni grup oluştur",
     "adminOnly": "Yalnızca yöneticiler için.",
-    "adoption": {
-      "adopt": "{count} tanesini aktar",
-      "check": "Eski etiketler",
-      "done": "Eski etiketler aktarıldı.",
-      "foundExact": "{count} eski katkı metninde #{tag} yazıyor.",
-      "foundLoose": "“# {tag}” şeklinde (boşlukla) yazılmış {count} katkıyı da aktar.",
-      "foundNothing": "Hiçbir eski katkı metninde bu grubu anmıyor.",
-      "hint": "Yalnızca henüz hiçbir grubu olmayan katkılar aktarılır. Var olan bir grubu adlandırmayan bir kelime sıradan metin olarak kalır.",
-      "markChecked": "Denetlendi olarak işaretle",
-      "searchFailed": "Arama başarısız oldu. Lütfen tekrar dene.",
-      "searching": "Katkılarda aranıyor …",
-      "stateAdopted": "{date} tarihinde denetlendi — {count} aktarıldı",
-      "stateNothing": "{date} tarihinde denetlendi — bir şey bulunamadı",
-      "stateUnchecked": "eski etiketler henüz denetlenmedi",
-      "title": "Eski etiketleri {group} grubuna aktar"
-    },
     "cancel": "İptal",
     "created": "Grup oluşturuldu.",
     "edit": "Düzenle",
@@ -507,6 +490,7 @@
     "memberChat": "{name} ile sohbete git",
     "memberMap": "{name} kişisini haritada göster",
     "memberMapBlocked": "Tarayıcı pencereyi engelledi. Lütfen bu sayfa için açılır pencerelere (pop-up) izin ver.",
+    "memberMatching": "{name} kişisinin eşleşmelerini göster",
     "memberSend": "{name} kişisine e-posta gönder",
     "userSearch": "Kullanıcı aramasına git"
   },
@@ -692,6 +676,12 @@
     "failed": "Olmadı. Lütfen tekrar dene.",
     "hideResubmissionTooltip": "Bir moderatörün hatırlatma tarihi belirlediği tüm talepleri gizler.",
     "loadFailed": "Talepler yüklenemedi. Lütfen tekrar dene.",
+    "matching": {
+      "allowed": "{name}, talep kapanana kadar eşleşmelerini paylaştı.",
+      "notAllowed": "{name} eşleşmelerini paylaşmadı. Yanıtında bunu rica edebilirsin.",
+      "notAllowedAdmin": "{name} eşleşmelerini paylaşmadı. Yönetici olarak yine de bakabilirsin; her bakış kaydedilir.",
+      "view": "Eşleşmeleri göster"
+    },
     "messagesReached": "Bu talepte zaten {max} mesaj var.",
     "notFound": "Bu talep mevcut değil ya da senin gruplarının dışında.",
     "notesReached": "Bu talepte zaten {max} not var.",
@@ -812,11 +802,14 @@
     "tabTitle": "Kullanıcı rolü"
   },
   "userSearch": {
+    "community": "Topluluk",
     "hits": "{count} sonuç",
+    "knownSince": "İlk kayıt",
     "tabs": {
       "all": "Tümü",
       "deleted": "Silinmiş",
       "enabled": "Etkin",
+      "foreign": "Harici",
       "unconfirmed": "Onaylanmamış"
     }
   },

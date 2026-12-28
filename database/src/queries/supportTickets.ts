@@ -18,6 +18,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { creationGroupTagKey } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import {
   creationGroupsTable,
@@ -28,9 +29,24 @@ import {
 } from '../schemas/drizzle.schema'
 import { memberHasWord } from './user'
 
+/** The states of a request that is not over. */
+const UNFINISHED: SupportTicketStatus[] = [
+  SupportTicketStatus.OPEN,
+  SupportTicketStatus.IN_PROGRESS,
+]
+
+/**
+ * What a write that ends a request does to the member's leave to look at their matching: it ends
+ * with it. In the two updates and not with their callers, so that a request opened again by a
+ * later message never brings an old leave back.
+ */
+const leaveAfter = (status: SupportTicketStatus | undefined) =>
+  status === undefined || UNFINISHED.includes(status) ? {} : { matchingVisible: false }
+
 /**
  * A member's own request as the member reads it (migration 0173): its number, its words, its
- * state, its group and when it was filed -- nothing of who closed or deleted it.
+ * state, its group, when it was filed and whether the support may look at their matching --
+ * nothing of who closed or deleted it.
  */
 export interface SupportTicketOfMember {
   id: number
@@ -39,11 +55,18 @@ export interface SupportTicketOfMember {
   createdAt: Date
   creationGroupTag: string | null
   creationGroupName: string | null
+  matchingVisible: boolean
 }
 
 /** Files a request and answers its number. The time is the caller's, so that it can answer it. */
 export async function dbInsertSupportTicket(
-  row: { userId: number; creationGroupId: number | null; text: string; createdAt: Date },
+  row: {
+    userId: number
+    creationGroupId: number | null
+    text: string
+    createdAt: Date
+    matchingVisible?: boolean
+  },
   tx: DrizzleTransaction,
 ): Promise<number> {
   const [result] = await tx.insert(supportTicketsTable).values(row)
@@ -80,13 +103,7 @@ export async function dbCountUnfinishedSupportTicketsOfUser(
     })
     .from(supportTicketsTable)
     .where(
-      and(
-        eq(supportTicketsTable.userId, userId),
-        inArray(supportTicketsTable.status, [
-          SupportTicketStatus.OPEN,
-          SupportTicketStatus.IN_PROGRESS,
-        ]),
-      ),
+      and(eq(supportTicketsTable.userId, userId), inArray(supportTicketsTable.status, UNFINISHED)),
     )
   return row
 }
@@ -110,6 +127,7 @@ export async function dbSelectSupportTicketsOfUser(
         createdAt: supportTicketsTable.createdAt,
         creationGroupTag: creationGroupsTable.tag,
         creationGroupName: creationGroupsTable.name,
+        matchingVisible: supportTicketsTable.matchingVisible,
       })
       .from(supportTicketsTable)
       .leftJoin(
@@ -138,7 +156,8 @@ export interface SupportTicketScope {
 /**
  * The condition that keeps a moderator to their scope (SUA-005), one for the list, its count and
  * the check of a single request, so that what a moderator sees and what they reach cannot differ.
- * None where they see everything; else the requests of a group with one of their tags, and with
+ * None where they see everything; else the requests of a group with one of their tags (compared by
+ * creationGroupTagKey), and with
  * `seesUntagged` those of no group besides.
  *
  * ⛔ A scope of no tag and no "untagged" reaches nothing -- stricter on purpose than the
@@ -146,17 +165,17 @@ export interface SupportTicketScope {
  *
  * Closed in itself, a subquery on the groups: it leans on no join of the query it stands in.
  */
-export const supportTicketsInScope = ({
+export function supportTicketsInScope({
   tags,
   seesAllCreationGroups,
   seesUntagged,
-}: SupportTicketScope): SQL | undefined => {
+}: SupportTicketScope): SQL | undefined {
   if (seesAllCreationGroups) {
     return undefined
   }
   const inGroups =
     tags.length > 0
-      ? sql`${supportTicketsTable.creationGroupId} in (select ${creationGroupsTable.id} from ${creationGroupsTable} where ${inArray(creationGroupsTable.tag, tags)})`
+      ? sql`${supportTicketsTable.creationGroupId} in (select ${creationGroupsTable.id} from ${creationGroupsTable} where ${inArray(creationGroupsTable.tagKey, tags.map(creationGroupTagKey))})`
       : undefined
   const untagged = seesUntagged ? isNull(supportTicketsTable.creationGroupId) : undefined
   return or(inGroups, untagged) ?? sql`false`
@@ -183,7 +202,7 @@ export interface SupportTicketHandledGroups {
  */
 export interface SupportTicketFilter {
   words: string[]
-  group: 'GROUPED' | 'UNGROUPED' | { tag: string } | SupportTicketHandledGroups | null
+  group: 'GROUPED' | 'UNGROUPED' | SupportTicketHandledGroups | null
   hideResubmissionsAfter: Date | null
   onlyResubmissionsAfter?: Date | null
 }
@@ -235,25 +254,21 @@ const inHandledGroups = ({ groupIds, untagged, off }: SupportTicketHandledGroups
         untagged ? isNull(supportTicketsTable.creationGroupId) : undefined,
       )
 
-/** The group of the filter, at the column; a tag in a subquery closed in itself, as the scope. */
-const inFilterGroup = (group: SupportTicketFilter['group']) => {
+/** The group of the filter, at the column. */
+function inFilterGroup(group: SupportTicketFilter['group']) {
   if (group === 'GROUPED') {
     return isNotNull(supportTicketsTable.creationGroupId)
   }
   if (group === 'UNGROUPED') {
     return isNull(supportTicketsTable.creationGroupId)
   }
-  if (group && 'groupIds' in group) {
-    return inHandledGroups(group)
-  }
-  return group
-    ? sql`${supportTicketsTable.creationGroupId} in (select ${creationGroupsTable.id} from ${creationGroupsTable} where ${eq(creationGroupsTable.tag, group.tag)})`
-    : undefined
+  return group ? inHandledGroups(group) : undefined
 }
 
 /**
  * A request as the moderation lists it: whose it is by number, its words, its state, its group,
- * when it was filed, and when and by whom it was closed and deleted.
+ * when it was filed, when and by whom it was closed and deleted, and whether the member lets the
+ * support look at their matching.
  */
 export interface SupportTicketOfModeration {
   id: number
@@ -268,6 +283,7 @@ export interface SupportTicketOfModeration {
   deletedAt: Date | null
   deletedBy: number | null
   resubmissionAt: Date | null
+  matchingVisible: boolean
 }
 
 /**
@@ -300,6 +316,7 @@ export async function dbSelectSupportTicketsInScope(
         createdAt: supportTicketsTable.createdAt,
         creationGroupTag: creationGroupsTable.tag,
         creationGroupName: creationGroupsTable.name,
+        matchingVisible: supportTicketsTable.matchingVisible,
         closedAt: supportTicketsTable.closedAt,
         closedBy: supportTicketsTable.closedBy,
         deletedAt: supportTicketsTable.deletedAt,
@@ -331,6 +348,25 @@ export async function dbSelectSupportTicketOwnerInScope(
     .select({ userId: supportTicketsTable.userId })
     .from(supportTicketsTable)
     .where(and(eq(supportTicketsTable.id, id), supportTicketsInScope(scope)))
+  return row?.userId ?? null
+}
+
+/**
+ * The member whose matching a moderator may look at with this request: it is theirs to act on
+ * (supportTicketOfModerator), not over, and the member ticked it. Null otherwise.
+ */
+export async function dbSelectVisibleMatchingOwner(
+  where: Omit<SupportTicketOfModerator, 'statusIn'>,
+): Promise<number | null> {
+  const [row] = await drizzleDb()
+    .select({ userId: supportTicketsTable.userId })
+    .from(supportTicketsTable)
+    .where(
+      and(
+        supportTicketOfModerator({ ...where, statusIn: UNFINISHED }),
+        eq(supportTicketsTable.matchingVisible, true),
+      ),
+    )
   return row?.userId ?? null
 }
 
@@ -406,15 +442,7 @@ export async function dbCountOpenSupportTicketsInScope(
       waiting: count(sql`case when ${waitsBeyond(now)} then 1 end`),
     })
     .from(supportTicketsTable)
-    .where(
-      and(
-        inArray(supportTicketsTable.status, [
-          SupportTicketStatus.OPEN,
-          SupportTicketStatus.IN_PROGRESS,
-        ]),
-        supportTicketsInScope(scope),
-      ),
-    )
+    .where(and(inArray(supportTicketsTable.status, UNFINISHED), supportTicketsInScope(scope)))
   const { forModeration, forMember, onResubmission, open, waiting } = row
   return {
     forModeration,
@@ -490,6 +518,7 @@ export async function dbUpdateSupportTicketOfModerator(
     .update(supportTicketsTable)
     .set({
       ...set,
+      ...leaveAfter(set.status),
       resubmissionAt:
         resubmissionAt === 'keep' ? sql`${supportTicketsTable.resubmissionAt}` : resubmissionAt,
     })
@@ -547,12 +576,35 @@ export async function dbUpdateSupportTicketOfOwner(
 ): Promise<boolean> {
   const [result] = await tx
     .update(supportTicketsTable)
-    .set(set)
+    .set({ ...set, ...leaveAfter(set.status) })
     .where(
       and(
         eq(supportTicketsTable.id, where.id),
         eq(supportTicketsTable.userId, where.userId),
         inArray(supportTicketsTable.status, where.statusIn),
+      ),
+    )
+  return result.affectedRows === 1
+}
+
+/**
+ * Lets the support look at the member's matching with this request of theirs, or takes that back,
+ * and answers whether it did: the owner and a request that is not over are the condition of the
+ * write. True also where nothing changes, as above.
+ */
+export async function dbUpdateSupportTicketMatchingVisible(
+  where: { id: number; userId: number },
+  matchingVisible: boolean,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<boolean> {
+  const [result] = await tx
+    .update(supportTicketsTable)
+    .set({ matchingVisible })
+    .where(
+      and(
+        eq(supportTicketsTable.id, where.id),
+        eq(supportTicketsTable.userId, where.userId),
+        inArray(supportTicketsTable.status, UNFINISHED),
       ),
     )
   return result.affectedRows === 1

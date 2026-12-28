@@ -55,6 +55,16 @@ describe('what stands behind a member reads, and what the documents ask for', ()
     }
   })
 
+  // Whether one of another community stands on the map their own community knows: no pin for them.
+  it('is asked for on every row of the members of other communities, but for the pin', () => {
+    const rows = read('./searchForeignUsers.ts').match(/userList \{([^}]*)\}/)?.[1]
+
+    expect(fieldsOf(rows)).toContain('alias')
+    for (const field of readOffTheMember().filter((read) => read !== 'findableOnMap')) {
+      expect(fieldsOf(rows)).toContain(field)
+    }
+  })
+
   it('is asked for with the member of a contribution', () => {
     const fragment = read('./fragments.graphql').match(
       /fragment UserCommonFields on User \{([^}]*)\}/,

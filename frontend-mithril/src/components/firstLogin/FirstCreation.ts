@@ -4,6 +4,7 @@ import CONFIG from '@frontend/config'
 import m from 'mithril'
 import { FirstCreationStatus, MEMO_MAX_CHARS } from 'shared/browser'
 import { repeatWhileVisible } from '@/browser/timer'
+import { ProjectAccountConfirm } from '@/components/member/ProjectAccountConfirm'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Modal } from '@/components/ui/Modal'
 import {
@@ -29,7 +30,6 @@ import {
 } from '@/schema/FirstCreation'
 import { TabStore } from '@/store/TabStore'
 import classes from './FirstCreation.module.css'
-import { ProjectAccountConfirm } from './ProjectAccountConfirm'
 
 const COMMON_GOOD_URL = 'https://gradido.net/gemeinwohl-was-ist-das/'
 
@@ -39,9 +39,11 @@ const SETTLED_STATES = [
   FirstCreationStatus.DONE_UNBOOKED,
   FirstCreationStatus.IN_REVIEW,
 ] as const
-const isSettled = (
+function isSettled(
   state: FirstCreationState['state'] | undefined,
-): state is (typeof SETTLED_STATES)[number] => SETTLED_STATES.some((settled) => settled === state)
+): state is (typeof SETTLED_STATES)[number] {
+  return SETTLED_STATES.some((settled) => settled === state)
+}
 // a creation whose request is not this window's: asked after every five seconds, two minutes long
 const POLL_MS = 5000
 const POLL_TIMES = 24
@@ -98,7 +100,7 @@ type Screen = { body: m.Children; footer?: m.Children }
 const keptDraft = new TabStore('gradido-first-creation-draft', firstCreationDraftSchema)
 
 // what the member signed in wrote before; nothing of another member's in the same tab
-const keptDraftOf = (gradidoID: string | undefined) => {
+function keptDraftOf(gradidoID: string | undefined) {
   const kept = keptDraft.state
   return kept && kept.gradidoID === gradidoID ? kept : undefined
 }

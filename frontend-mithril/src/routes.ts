@@ -8,21 +8,34 @@ import { DashboardLayout } from '@/components/layout/dashboard/DashboardLayout'
 import { authWay } from '@/data/AuthWayAttrs'
 import { projectBranding } from '@/data/Resource'
 import { SessionStateType, session } from '@/data/Session'
-import { request } from '@/graphql/client'
 import { t } from '@/i18n'
+import { Calculator } from '@/pages/Calculator'
 import { ConfirmEmail } from '@/pages/ConfirmEmail'
+import { Contributions } from '@/pages/Contributions'
 import { ContributionsInfo } from '@/pages/ContributionsInfo'
 import { EmailChange } from '@/pages/EmailChange'
 import { MatchingInfo } from '@/pages/MatchingInfo'
+import { MyGradidoCard } from '@/pages/MyGradidoCard'
 import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
+import { Scanner } from '@/pages/Scanner'
+import { Support } from '@/pages/Support'
 import { SupportInfo } from '@/pages/SupportInfo'
-import { authWayAttrsSchema } from '@/schema'
-import { booleanAnswer } from '@/schema/Answer'
+import { Account } from '@/pages/settings/Account'
+import { Appearance } from '@/pages/settings/Appearance'
+import { Communities } from '@/pages/settings/Communities'
+import { FunctionTests } from '@/pages/settings/FunctionTests'
+import { GradidoCard } from '@/pages/settings/GradidoCard'
+import { Notifications } from '@/pages/settings/Notifications'
+import { SettingsList } from '@/pages/settings/SettingsList'
+import { ThankYouCard } from '@/pages/settings/ThankYouCard'
+import { Visibility } from '@/pages/settings/Visibility'
+import { restClient, restRequest } from '@/rest/client'
+import { authWayAttrsSchema, optInSchema } from '@/schema'
+import { passwordConfirmation } from '@/store/passwordConfirmation'
 import { redirectPath } from '@/store/TabStore'
 import { toastError } from './components/ui/Toasts'
 import { FORGOT_PASSWORD_LINK } from './data/const'
-import { queryOptIn } from './graphql/account'
 import { ForgotPassword } from './pages/ForgotPassword'
 import { Login, LoginAttrs } from './pages/Login'
 import { Register, RegisterAttrs } from './pages/Register'
@@ -79,10 +92,9 @@ async function validateOptInCode(attrs: ResetPasswordAttrs) {
   // would lead away from a page opened meanwhile (the way back, a link of the page before)
   const asked = location.href
   const banner = projectBanner(attrs)
-  const validOptInCode = await request(
-    queryOptIn,
-    { optIn: attrs.optin },
-    booleanAnswer('queryOptIn'),
+  const validOptInCode = await restRequest(
+    (headers) => restClient.api['opt-in']({ code: attrs.optin }).get({ headers }),
+    optInSchema,
   )
   if (!validOptInCode.success) {
     if (location.href === asked) {
@@ -126,6 +138,8 @@ async function authGuard() {
 
 type TabAttrs = {
   tab: string
+  /** the page of the tab's list, from 1 */
+  page?: string
 }
 
 const contributionsResolver: m.RouteResolver<TabAttrs> = {
@@ -136,7 +150,7 @@ const contributionsResolver: m.RouteResolver<TabAttrs> = {
       m.route.set('/overview')
     }
   },
-  render: ({ attrs: { tab } }) =>
+  render: ({ attrs: { tab, page } }) =>
     m(
       DashboardLayout,
       {
@@ -144,24 +158,35 @@ const contributionsResolver: m.RouteResolver<TabAttrs> = {
         aside: m(ContributionsInfo, { tab }),
         asideOnPhone: true,
       },
-      m(notPortedYet),
+      m(Contributions, { tab, page }),
     ),
 }
 
 const supportResolver: m.RouteResolver<TabAttrs> = {
   onmatch: authGuard,
-  render: ({ attrs: { tab } }) =>
+  render: ({ attrs: { tab, page } }) =>
     m(
       DashboardLayout,
       { title: t('pageTitle.support'), aside: m(SupportInfo, { tab }) },
-      m(notPortedYet),
+      m(Support, { tab, page }),
     ),
 }
 
-const settingsResolver: m.RouteResolver = {
-  onmatch: authGuard,
-  render: () =>
-    m(DashboardLayout, { title: t('pageTitle.settings'), settingsMenu: true }, m(notPortedYet)),
+/**
+ * The settings take the session of the hour: the device's long-lived sign-in is asked for the
+ * password first. Without it the wallet stays where it was.
+ */
+async function settingsGuard() {
+  const asked = location.href
+  const shown = m.route.get() as string | undefined
+  await authGuard()
+  if (
+    session.getSessionStateType() === SessionStateType.Lite &&
+    !(await passwordConfirmation.ask()) &&
+    location.href === asked
+  ) {
+    m.route.set(shown ?? '/overview', null, { replace: true })
+  }
 }
 
 export const routes: m.RouteDefs = {
@@ -301,17 +326,20 @@ export const routes: m.RouteDefs = {
   // the tools held out to somebody else: on a phone the page needs the whole width
   '/calculator': {
     onmatch: authGuard,
-    render: () => m(DashboardLayout, { bare: 'phone' }, m(notPortedYet)),
+    render: () => m(DashboardLayout, { bare: 'phone', atHeading: true }, m(Calculator)),
   },
   '/scan': {
     onmatch: authGuard,
-    render: () =>
-      m(DashboardLayout, { title: t('pageTitle.scanner'), bare: 'phone' }, m(notPortedYet)),
+    render: () => m(DashboardLayout, { title: t('pageTitle.scanner'), bare: 'phone' }, m(Scanner)),
   },
   '/my-gradido-card': {
     onmatch: authGuard,
     render: () =>
-      m(DashboardLayout, { title: t('pageTitle.my-gradido-card'), bare: 'phone' }, m(notPortedYet)),
+      m(
+        DashboardLayout,
+        { title: t('pageTitle.my-gradido-card'), bare: 'phone' },
+        m(MyGradidoCard),
+      ),
   },
   '/my-thank-you-card': {
     onmatch: authGuard,
@@ -322,15 +350,63 @@ export const routes: m.RouteDefs = {
         m(notPortedYet),
       ),
   },
-  '/settings': settingsResolver,
-  '/settings/account': settingsResolver,
-  '/settings/appearance': settingsResolver,
-  '/settings/gradido-card': settingsResolver,
-  '/settings/thank-you-card': settingsResolver,
-  '/settings/visibility': settingsResolver,
-  '/settings/notifications': settingsResolver,
-  '/settings/function-tests': settingsResolver,
-  ...(CONFIG.HUMHUB_ACTIVE ? { '/settings/communities': settingsResolver } : {}),
+  '/settings': {
+    onmatch: settingsGuard,
+    render: () =>
+      m(DashboardLayout, { title: t('pageTitle.settings'), settingsMenu: true }, m(SettingsList)),
+  },
+  '/settings/account': {
+    onmatch: settingsGuard,
+    render: () =>
+      m(DashboardLayout, { title: t('pageTitle.settings'), settingsMenu: true }, m(Account)),
+  },
+  '/settings/appearance': {
+    onmatch: settingsGuard,
+    render: () =>
+      m(DashboardLayout, { title: t('pageTitle.settings'), settingsMenu: true }, m(Appearance)),
+  },
+  '/settings/gradido-card': {
+    onmatch: settingsGuard,
+    render: () =>
+      m(DashboardLayout, { title: t('pageTitle.settings'), settingsMenu: true }, m(GradidoCard)),
+  },
+  '/settings/thank-you-card': {
+    onmatch: settingsGuard,
+    render: ({ attrs: { block } }) =>
+      m(
+        DashboardLayout,
+        { title: t('pageTitle.settings'), settingsMenu: true },
+        m(ThankYouCard, { block }),
+      ),
+  },
+  '/settings/visibility': {
+    onmatch: settingsGuard,
+    render: () =>
+      m(DashboardLayout, { title: t('pageTitle.settings'), settingsMenu: true }, m(Visibility)),
+  },
+  '/settings/notifications': {
+    onmatch: settingsGuard,
+    render: () =>
+      m(DashboardLayout, { title: t('pageTitle.settings'), settingsMenu: true }, m(Notifications)),
+  },
+  '/settings/function-tests': {
+    onmatch: settingsGuard,
+    render: () =>
+      m(DashboardLayout, { title: t('pageTitle.settings'), settingsMenu: true }, m(FunctionTests)),
+  },
+  ...(CONFIG.HUMHUB_ACTIVE
+    ? {
+        '/settings/communities': {
+          onmatch: settingsGuard,
+          render: () =>
+            m(
+              DashboardLayout,
+              { title: t('pageTitle.settings'), settingsMenu: true },
+              m(Communities),
+            ),
+        },
+      }
+    : {}),
   // the one address of the settings that works in every community: the news link to it
   // TODO: check if still needed
   '/settings/extern': {

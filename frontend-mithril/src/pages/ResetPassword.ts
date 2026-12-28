@@ -14,7 +14,9 @@ import { booleanAnswer } from '@/schema/Answer'
 import type { AuthWayAttrs } from '@/schema/AuthWayAttrs'
 import { newPasswordSchema } from '@/schema/Form'
 
-const passwordFormSchema = () => v.object({ newPassword: newPasswordSchema() })
+function passwordFormSchema() {
+  return v.object({ newPassword: newPasswordSchema() })
+}
 // where a link that is of no use any more leads: to a new mail, which says why
 export interface ResetPasswordAttrs extends AuthWayAttrs {
   optin: string

@@ -5,7 +5,7 @@ import { expect, Failure, test } from './fixtures/graphql'
 import { memberDetailsAnswers } from './fixtures/memberDetails'
 import { contribution, transactionLink } from './fixtures/memberLists'
 import { signedInAnswers, signIn } from './fixtures/signIn'
-import { member, searchUsers } from './fixtures/users'
+import { member, searchUsers, tabCounts } from './fixtures/users'
 
 const unconfirmed = member(1, {
   emailChecked: false,
@@ -25,6 +25,7 @@ test.beforeEach(async ({ graphql }) => {
     ...signedInAnswers(),
     ...memberDetailsAnswers,
     adminEmailStatus: status,
+    searchUsersCounts: tabCounts,
     searchUsers: searchUsers([unconfirmed, neverSent, confirmed]),
     contactRefs: [],
   })

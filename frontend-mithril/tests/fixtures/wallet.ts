@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import type { Page } from '@playwright/test'
-import type { test } from './graphql'
+import { settled, type test } from './graphql'
 import { bibi, signIn } from './session'
 
 type Graphql = Parameters<Parameters<typeof test>[2]>[0]['graphql']
@@ -25,6 +25,7 @@ export const WALLET = {
     },
     transactions: [],
   },
+  thanksArrivals: [],
   // the Mithril wallet's: the balance alone
   balance: { __typename: 'Balance', balance: '100', balanceGDT: 12.5 },
   communityStatistics: { totalUsers: 5 },
@@ -34,6 +35,7 @@ export const WALLET = {
   newChatMessagesSince: {
     latestId: 0,
     unreadConversations: 0,
+    unreadUncounted: 0,
     messages: [],
     hasMore: false,
     edited: [],
@@ -48,7 +50,7 @@ export const WALLET = {
   countContributionsInProgress: 0,
   moderationWaiting: { creations: null, supportTickets: null },
   firstCreationStatus: {
-    state: 'done',
+    state: 'DONE',
     eligible: false,
     message: null,
     entries: [],
@@ -120,5 +122,7 @@ export async function enterWallet(
   if (address !== 'overview') {
     await page.goto(address)
   }
-  await page.waitForLoadState('networkidle')
+  // the frame is there once the page is drawn, and the page has asked for what it shows
+  await page.getByTestId('navbar-item-username').first().waitFor({ state: 'attached' })
+  await settled(page)
 }

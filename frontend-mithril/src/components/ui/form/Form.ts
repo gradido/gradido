@@ -1,6 +1,7 @@
 import m from 'mithril'
 import * as v from 'valibot'
 import type { BusyButtonAttrs } from '@/components/ui/BusyButton'
+import { t } from '@/i18n'
 
 /**
  * What a form asks of a field it draws. A component that is one extends this: by that the
@@ -18,7 +19,8 @@ export type FromAttrs<TSchema extends v.GenericSchema> = m.Attributes & {
   onsubmit: (values: v.InferOutput<TSchema>) => unknown
   /**
    * The button that sends: `m(BusyButton, { class: 'btn-primary' }, t('form.send_now'))`. The form
-   * draws it after the fields, and makes it the one that submits, locks and waits.
+   * draws it after the fields, and makes it the one that submits, locks and waits. `disabled` at
+   * it locks it as well: what a field needs is still loading.
    */
   submitBusyButton: m.Vnode<BusyButtonAttrs, unknown>
   /**
@@ -26,12 +28,33 @@ export type FromAttrs<TSchema extends v.GenericSchema> = m.Attributes & {
    * width: `col-12 col-lg-6` in a form that is a `row`.
    */
   submitPlaceClass?: string
+  /**
+   * "Abbrechen", left of the button in a row of their own: what it does. Locked while the form
+   * sends. Without it the button stands alone.
+   */
+  oncancel?: () => void
+  /** the words of that button, "Abbrechen" where not set */
+  cancel?: string
+  /**
+   * Classes of that row: one button at each end with `mt-4` where not set, `d-none` where nothing
+   * can be sent.
+   */
+  buttonRowClass?: string
 }
 
 // What Mithril leaves at a vnode once it is drawn: `state` is a component's instance,
 // `instance` what its view gave. Mithril's own types lack `instance` and call a child `any`,
 // which would go through unchecked: here each is unknown until it is looked at.
 type Drawn = { state?: unknown; children?: unknown; instance?: unknown }
+
+type SubmitButtonAttrs = { button: m.Vnode<BusyButtonAttrs, unknown>; fit: () => boolean }
+
+// Mithril draws in order: drawn after the fields, the button asks each as it was drawn just now.
+class SubmitButton implements m.ClassComponent<SubmitButtonAttrs> {
+  view({ attrs: { button, fit } }: m.Vnode<SubmitButtonAttrs>) {
+    return { ...button, attrs: { ...button.attrs, disabled: !fit() || button.attrs.disabled } }
+  }
+}
 
 /**
  * The `<form>` around its fields, with the button that sends it. The button is locked until
@@ -45,8 +68,8 @@ type Drawn = { state?: unknown; children?: unknown; instance?: unknown }
 export class Form<const TSchema extends v.GenericSchema>
   implements m.ClassComponent<FromAttrs<TSchema>>
 {
-  #fields: FormField[] = []
-  #valid = false
+  // what the view gave last: the fields are found in it
+  #drawn?: Drawn
   #sending = false
   // The place of the button, and whether the pointer was seen outside it since the form came.
   // A pointer resting where the button is drawn (the sign-in, under the button of the page
@@ -71,19 +94,15 @@ export class Form<const TSchema extends v.GenericSchema>
       : this.#fieldsIn(vnode.instance ?? vnode.children)
   }
 
-  // The fields exist only once they are drawn: the form looks after each draw, and draws
-  // once more where the button has to change.
-  #check({ instance }: Drawn) {
-    this.#fields = this.#fieldsIn(instance)
-    const valid = this.#fields.every((field) => field.isValid())
-    if (valid !== this.#valid) {
-      this.#valid = valid
-      m.redraw()
-    }
+  #fields() {
+    return this.#fieldsIn(this.#drawn)
   }
 
-  oncreate(vnode: m.VnodeDOM<FromAttrs<TSchema>>) {
-    this.#check(vnode)
+  #fit() {
+    return this.#fields().every((field) => field.isValid())
+  }
+
+  oncreate() {
     document.addEventListener('pointermove', this.#moved)
   }
 
@@ -91,30 +110,53 @@ export class Form<const TSchema extends v.GenericSchema>
     document.removeEventListener('pointermove', this.#moved)
   }
 
-  onupdate(vnode: m.VnodeDOM<FromAttrs<TSchema>>) {
-    this.#check(vnode)
-  }
-
   #touchAll() {
-    for (const field of this.#fields) {
+    for (const field of this.#fields()) {
       field.setTouched()
     }
   }
 
   view({
-    attrs: { schema, onsubmit, submitBusyButton, submitPlaceClass, ...form },
+    attrs: {
+      schema,
+      onsubmit,
+      submitBusyButton,
+      submitPlaceClass,
+      oncancel,
+      cancel,
+      buttonRowClass,
+      ...form
+    },
     children,
   }: m.Vnode<FromAttrs<TSchema>>) {
-    return m(
+    // a locked button tells of no pointer: the span around it does
+    const place = m(
+      'span.d-inline-block',
+      {
+        class: submitPlaceClass,
+        oncreate: ({ dom }: m.VnodeDOM) => {
+          this.#place = dom
+        },
+        onpointerenter: () => this.#pointerCame && this.#touchAll(),
+        onpointerdown: () => this.#touchAll(),
+      },
+      m(SubmitButton, {
+        button: {
+          ...submitBusyButton,
+          attrs: { ...submitBusyButton.attrs, type: 'submit', busy: this.#sending },
+        },
+        fit: () => this.#fit(),
+      }),
+    )
+    const drawn = m(
       'form',
       {
         ...form,
         onsubmit: async (event: SubmitEvent & { currentTarget: HTMLFormElement }) => {
           event.preventDefault()
           this.#touchAll()
-          // asked of the fields now: `#valid` is as of the last draw, and Enter may come
-          // before the next
-          if (this.#sending || !this.#fields.every((field) => field.isValid())) {
+          // asked of the fields now: Enter may come before the next draw
+          if (this.#sending || !this.#fit()) {
             return
           }
           // throws where the fields let through what the form's schema does not: the two
@@ -132,27 +174,25 @@ export class Form<const TSchema extends v.GenericSchema>
         },
       },
       children,
-      // a locked button tells of no pointer: the span around it does
-      m(
-        'span.d-inline-block',
-        {
-          class: submitPlaceClass,
-          oncreate: ({ dom }: m.VnodeDOM) => {
-            this.#place = dom
-          },
-          onpointerenter: () => this.#pointerCame && this.#touchAll(),
-          onpointerdown: () => this.#touchAll(),
-        },
-        {
-          ...submitBusyButton,
-          attrs: {
-            ...submitBusyButton.attrs,
-            type: 'submit',
-            busy: this.#sending,
-            disabled: !this.#valid,
-          },
-        },
-      ),
+      oncancel
+        ? m(
+            '.d-flex',
+            { class: buttonRowClass ?? 'justify-content-between mt-4' },
+            m(
+              'button.btn.btn-secondary',
+              {
+                type: 'button',
+                'data-test': 'button-cancel',
+                disabled: this.#sending,
+                onclick: oncancel,
+              },
+              cancel ?? t('form.cancel'),
+            ),
+            place,
+          )
+        : place,
     )
+    this.#drawn = drawn
+    return drawn
   }
 }

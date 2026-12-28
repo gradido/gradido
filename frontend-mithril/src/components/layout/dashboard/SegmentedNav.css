@@ -1,0 +1,55 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The grey track, its segments a third each. */
+.segmented-nav {
+  background-color: #d1d1d1;
+}
+
+.segmented-nav-link {
+  width: calc(100% / 3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
+  font-size: 14px;
+
+  /* A label that does not fit wraps inside its third, rather than running across its
+     neighbours or widening the column; where it needs two lines or more, lines of about the
+     same length. */
+  text-align: center;
+  line-height: 1.15;
+  text-wrap: balance;
+  color: black !important;
+  border-radius: 25px;
+
+  /* 8px at each side, for the active segment as for the others: of a third of a phone, 42px
+     were padding and border. */
+  padding-right: 8px;
+  padding-left: 8px;
+}
+
+/* An icon keeps its size: left to shrink, it gave way as soon as the word needed the room.
+   Black, a mix of pictures and inline SVGs, which `color` cannot reach all of. */
+.segmented-nav .svg-icon {
+  flex-shrink: 0;
+  filter: brightness(0) invert(0);
+}
+
+.segmented-nav-link.is-active {
+  background-color: rgb(23 141 129);
+  color: white !important;
+  font-weight: bold;
+  padding: 0.625rem 8px;
+}
+
+.segmented-nav-link.is-active .svg-icon {
+  filter: brightness(0) invert(1);
+}
+
+/* On a phone the word stands under the icon. */
+@media (width <= 575.98px) {
+  .segmented-nav-link {
+    flex-direction: column;
+    row-gap: 3px;
+  }
+}

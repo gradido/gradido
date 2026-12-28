@@ -1,0 +1,10 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* the colour of the way back in the desk's menu (SettingsMenu.module.css) */
+a.back {
+  display: flex;
+  align-items: center;
+  margin-bottom: 1rem;
+  font-weight: bold;
+  color: var(--text) !important;
+}

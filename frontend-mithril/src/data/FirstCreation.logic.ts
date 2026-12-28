@@ -69,7 +69,9 @@ export type FirstCreationEntry = {
   opening: string
 }
 
-const wordCount = (text: string) => text.trim().split(/\s+/).filter(Boolean).length
+function wordCount(text: string) {
+  return text.trim().split(/\s+/).filter(Boolean).length
+}
 
 /**
  * What the member writes: ticks, and entries that start with the beginning of their sentence,

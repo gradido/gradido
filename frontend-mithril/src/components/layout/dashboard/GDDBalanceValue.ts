@@ -21,7 +21,7 @@ export class GDDBalanceValue implements m.ClassComponent<GDDBalanceValueAttrs> {
       {
         type: PlaceholderType.Line,
         width: '8rem',
-        resource: balance,
+        waitFor: balance,
       },
       m(
         'span.fw-bold.gradido-global-color-accent',

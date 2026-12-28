@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import * as v from 'valibot'
-import { creationGroupNameSchema } from './CreationGroup.schema'
+import { numberedCreationGroupSchema } from './CreationGroup.schema'
 
 /** The member of a contribution, as its row, its face and its opened card read them. */
 export const contributorSchema = v.object({
@@ -29,7 +29,7 @@ export const listedContributionSchema = v.object({
   // GradidoUnit: a decimal as a string
   amount: v.string(),
   memo: v.string(),
-  creationGroups: v.array(creationGroupNameSchema),
+  creationGroups: v.array(numberedCreationGroupSchema),
   contributionDate: v.string(),
   createdAt: v.string(),
   closedAt: v.nullable(v.string()),

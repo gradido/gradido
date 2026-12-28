@@ -9,8 +9,9 @@ import { FIRST_CREATION_TIMEOUT_MS } from './crea/firstCreation'
 jest.mock('./crea/settings', () => ({
   resolveCreaModelParams: async () => ({
     model: 'claude-test',
-    thinking: { type: 'disabled' },
-    maxTokens: 8192,
+    thinking: { type: 'adaptive' },
+    effort: 'low',
+    maxTokens: 16000,
     fastMode: false,
   }),
 }))

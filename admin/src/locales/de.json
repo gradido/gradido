@@ -224,9 +224,8 @@
     "settings": {
       "adminOnly": "Diese Einstellungen sind nur für Administratoren sichtbar.",
       "effort": "Aufwandsstufe",
-      "effortDisabled": "Aus (schnell)",
       "effortHigh": "Hoch",
-      "effortHint": "Höher = gründlicher und langsamer. „Aus“ ist die schnelle Standardeinstellung.",
+      "effortHint": "Höher = gründlicher und langsamer. „Niedrig“ ist die schnelle Standardeinstellung.",
       "effortLow": "Niedrig",
       "effortMax": "Maximal",
       "effortMedium": "Mittel",
@@ -241,10 +240,10 @@
       "matchingKeyingHint": "Crea sucht zu jedem Matching-Eintrag die Wörter, unter denen andere ihn finden. Kostet pro Eintrag: nach dem Einschalten arbeitet Crea die Einträge ohne Wörter ab, bis zu hundert je Durchgang und etwa ein Durchgang pro Minute, bis der Rückstand weg ist. Ausschalten wirkt nach dem gerade laufenden Stapel — höchstens zehn weitere Einträge.",
       "matchingKeyingOff": "Aus: Matching-Einträge bekommen keine Schlüsselwörter. Ist das Matching eingeschaltet, sehen Mitglieder ihre Einträge, aber nichts matcht.",
       "model": "KI-Modell",
-      "modelHint": "Leer lassen = Standardmodell ({model}). Ein neues Modell kannst Du direkt eintragen.",
-      "modelPlaceholder": "Standard: {model}",
+      "modelDefault": "Standard: {model}",
+      "modelVersion": "Version",
+      "modelVersionHint": "Trage die Version ein, zum Beispiel 5.6.",
       "noSigner": "Kein Unterzeichner eingestellt – das Erst-Schöpfungsfenster ist aus.",
-      "presetPlaceholder": "— Vorlage wählen —",
       "removedSigner": "Unterzeichner entfernt – das Erst-Schöpfungsfenster ist aus.",
       "savedMatching": "Matching-Einstellung gespeichert",
       "savedModeration": "Einstellungen für die Moderation gespeichert",
@@ -317,22 +316,6 @@
     "add": "Anlegen",
     "addTitle": "Neue Gruppe anlegen",
     "adminOnly": "Nur für Administratoren.",
-    "adoption": {
-      "adopt": "{count} übernehmen",
-      "check": "Alt-Hashtags",
-      "done": "Alte Hashtags übernommen.",
-      "foundExact": "{count} ältere Beiträge schreiben #{tag} im Text.",
-      "foundLoose": "Auch {count} Beiträge mit „# {tag}“ übernehmen (mit Leerzeichen geschrieben).",
-      "foundNothing": "Kein älterer Beitrag nennt diese Gruppe im Text.",
-      "hint": "Übernommen werden nur Beiträge, die noch gar keine Gruppe haben. Ein Wort, das keine angelegte Gruppe benennt, bleibt gewöhnlicher Text.",
-      "markChecked": "Als geprüft markieren",
-      "searchFailed": "Die Suche ist fehlgeschlagen. Bitte noch einmal versuchen.",
-      "searching": "Suche in den Beiträgen …",
-      "stateAdopted": "geprüft am {date} — {count} übernommen",
-      "stateNothing": "geprüft am {date} — nichts gefunden",
-      "stateUnchecked": "Alt-Hashtags noch nicht geprüft",
-      "title": "Alte Hashtags in {group} übernehmen"
-    },
     "cancel": "Abbrechen",
     "created": "Gruppe angelegt.",
     "edit": "Bearbeiten",
@@ -507,6 +490,7 @@
     "memberChat": "Zum Gespräch mit {name}",
     "memberMap": "{name} auf der Karte zeigen",
     "memberMapBlocked": "Der Browser hat das Fenster blockiert. Bitte Pop-ups für diese Seite erlauben.",
+    "memberMatching": "Matching von {name} ansehen",
     "memberSend": "E-Mail an {name} senden",
     "userSearch": "Zur Nutzersuche gehen"
   },
@@ -692,6 +676,12 @@
     "failed": "Das hat nicht geklappt. Versuch es bitte noch einmal.",
     "hideResubmissionTooltip": "Verbirgt alle Anfragen, für die ein Moderator eine Wiedervorlage gesetzt hat.",
     "loadFailed": "Die Anfragen konnten nicht geladen werden. Versuch es bitte noch einmal.",
+    "matching": {
+      "allowed": "{name} hat das Matching freigegeben, bis die Anfrage geschlossen ist.",
+      "notAllowed": "{name} hat das Matching nicht freigegeben. Du kannst in Deiner Antwort darum bitten.",
+      "notAllowedAdmin": "{name} hat das Matching nicht freigegeben. Als Admin kannst Du es trotzdem ansehen, der Aufruf wird vermerkt.",
+      "view": "Matching ansehen"
+    },
     "messagesReached": "In dieser Anfrage stehen schon {max} Nachrichten.",
     "notFound": "Diese Anfrage gibt es nicht, oder sie liegt außerhalb Deiner Gruppen.",
     "notesReached": "In dieser Anfrage stehen schon {max} Notizen.",
@@ -812,11 +802,14 @@
     "tabTitle": "Nutzer-Rolle"
   },
   "userSearch": {
+    "community": "Community",
     "hits": "{count} Treffer",
+    "knownSince": "Bekannt seit",
     "tabs": {
       "all": "Alle",
       "deleted": "Gelöscht",
       "enabled": "Aktiviert",
+      "foreign": "Fremd",
       "unconfirmed": "Unbestätigt"
     }
   },

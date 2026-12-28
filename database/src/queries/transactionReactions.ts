@@ -1,7 +1,11 @@
 // AI-GENERATED — not an architecture reference
 import { count, eq, gte, inArray } from 'drizzle-orm'
 import { drizzleDb } from '../AppDatabase'
-import { transactionReactionsTable, transactionsTable } from '../schemas/drizzle.schema'
+import {
+  TransactionReactionInsert,
+  transactionReactionsTable,
+  transactionsTable,
+} from '../schemas/drizzle.schema'
 import { countFields, countsOfRow, rowsFrom, WeeklyCount, weekStartOf } from './figureCounts'
 
 /**
@@ -22,6 +26,16 @@ export async function dbUpsertTransactionReaction(
     .insert(transactionReactionsTable)
     .values({ transactionId, emoji })
     .onDuplicateKeyUpdate({ set: { emoji } })
+}
+
+/** Reactions written as they are, for the seed. */
+export async function dbInsertTransactionReactions(
+  rows: TransactionReactionInsert[],
+): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(transactionReactionsTable).values(rows)
 }
 
 /**

@@ -446,19 +446,42 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
     communityUuid: home.communityUuid,
   }
   const avatarUpdatedAt = '2026-09-15T06:00:00.000Z'
+  let insertSpy: ReturnType<typeof spyOn<typeof database, 'dbInsertPendingTransaction'>>
+  let storeSpy: ReturnType<typeof spyOn<typeof logic, 'storeForeignUser'>>
   // the pending transaction is written, the balance and the picture date are read elsewhere
   beforeEach(() => {
     userSpy.mockResolvedValue(recipient as never)
+    insertSpy = spyOn(database, 'dbInsertPendingTransaction').mockResolvedValue({
+      success: true,
+      value: 1,
+    })
+    storeSpy = spyOn(logic, 'storeForeignUser').mockResolvedValue({ success: true, value: 31 })
     spies.push(
+      insertSpy,
+      storeSpy,
       spyOn(database, 'countOpenPendingTransactions').mockResolvedValue(0),
       spyOn(logic, 'calculateRecipientBalance').mockResolvedValue({
         balance: tx.amount,
         lastTransactionId: null,
         decay: { decay: GradidoUnit.fromGradidoCent(0n), start: null },
       } as never),
-      spyOn(apis, 'memberAvatarDateForTransfer').mockResolvedValue(avatarUpdatedAt),
-      spyOn(database, 'dbInsertPendingTransaction').mockResolvedValue({ success: true, value: 1 }),
+      spyOn(apis, 'getUserAvatarDateCatched').mockResolvedValue(avatarUpdatedAt),
     )
+  })
+
+  it('names the sender by the row filed for them', async () => {
+    expect((await app.handle(await sendSealed(sender, wire(), prepareUrl))).status).toBe(200)
+    expect(storeSpy.mock.calls[0][0]).toMatchObject({ gradidoId: tx.sender.gradidoId })
+    expect(insertSpy.mock.calls[0][0]).toMatchObject({
+      linkedUserId: 31,
+      linkedUserGradidoId: tx.sender.gradidoId,
+    })
+  })
+
+  it('refuses the transaction where the sender could not be stored', async () => {
+    storeSpy.mockResolvedValue({ success: false, error: new Error('alias taken') })
+    expect((await app.handle(await sendSealed(sender, wire(), prepareUrl))).status).toBe(500)
+    expect(insertSpy).not.toHaveBeenCalled()
   })
 
   it("answers the recipient's public info sealed for the sender, and nothing else of the row", async () => {
@@ -536,6 +559,7 @@ describe('POST peer-api/v1/prepareSendCoins', () => {
           decay: { decay: GradidoUnit.fromGradidoCent(0n), start: null },
         },
       } as never),
+      spyOn(database, 'dbFindMemberAvatarTimestamp').mockResolvedValue(null),
     )
     // client and server share this process, each of them is its own home community while it works
     fetchSpy.mockImplementation((async (request: Request) => {
@@ -771,9 +795,16 @@ describe('the chat message routes', () => {
       spyOn(database, 'findUserByUuids').mockImplementation((async (_c: Uuid, gradidoId: Uuid) =>
         gradidoId.equals(ANNA)
           ? { gradidoID: ANNA, communityUuid: sender.communityUuid, alias: 'anna' }
-          : { gradidoID: BEN, communityUuid: home.communityUuid, emailContact: {} }) as never),
+          : {
+              id: 9,
+              gradidoID: BEN,
+              communityUuid: home.communityUuid,
+              alias: 'ben',
+              emailContact: {},
+            }) as never),
       spyOn(chatMessageLogic, 'readChatMemberMutedAt').mockResolvedValue(null),
       spyOn(mails, 'sendCustomEmail').mockResolvedValue(true as never),
+      spyOn(apis, 'getUserAvatarDateCatched').mockResolvedValue(null),
     )
 
     const { data, error } = await client().chatMessage({
@@ -785,7 +816,15 @@ describe('the chat message routes', () => {
       notify: database.ChatMessageNotify.EMAIL,
     })
     expect(error).toBeNull()
-    expect(data).toEqual({ mailState: database.ChatMessageMailState.MAILED })
+    expect(data).toEqual({
+      mailState: database.ChatMessageMailState.MAILED,
+      recipient: {
+        alias: 'ben',
+        gradidoId: BEN.toString(),
+        communityUuid: home.communityUuid.toString(),
+        avatarUpdatedAt: null,
+      },
+    })
     expect(store).toHaveBeenCalledTimes(1)
     expect(store.mock.calls[0][0]).toMatchObject({
       messageUuid: MESSAGE_UUID,

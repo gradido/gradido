@@ -43,7 +43,12 @@ vi.mock('@/composables/useToast', () => ({
 // The group field is the contribution form's (useCreationGroupChoice has its own spec there).
 vi.mock('@/composables/useCreationGroupChoice', async () => {
   const { ref } = await import('vue')
-  const choice = { selected: ref(''), options: ref([]), selectedLabel: ref('') }
+  const choice = {
+    selected: ref(null),
+    options: ref([]),
+    selectedLabel: ref(''),
+    pending: ref(false),
+  }
   return { useCreationGroupChoice: () => choice, __choice: choice }
 })
 vi.mock('@/components/Inputs/ValidatedInput', () => ({
@@ -67,7 +72,7 @@ const sendButton = (wrapper) => wrapper.find('[data-test="support-send"]')
 describe('SupportForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    __choice.selected.value = ''
+    __choice.selected.value = null
     __choice.selectedLabel.value = ''
     __store.supportTicketsActive = null
   })
@@ -75,7 +80,7 @@ describe('SupportForm', () => {
   it('says who reads the request, by the group chosen', async () => {
     const wrapper = mountForm()
     expect(wrapper.text()).toContain('support.readBy.none')
-    __choice.selected.value = 'garden'
+    __choice.selected.value = 3
     __choice.selectedLabel.value = 'Garten'
     await flushPromises()
     expect(wrapper.text()).toContain('support.readBy.group {"group":"Garten"}')
@@ -95,18 +100,58 @@ describe('SupportForm', () => {
 
   it('files the request in the group chosen, says so, and moves on', async () => {
     mockMutate.mockResolvedValue({ data: { createSupportTicket: { id: 12 } } })
-    __choice.selected.value = 'garden'
+    __choice.selected.value = 3
     const wrapper = mountForm()
     await wrapper.find('textarea').setValue('Wie schöpfe ich?')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(mockMutate).toHaveBeenCalledWith({
       text: 'Wie schöpfe ich?',
-      creationGroupTag: 'garden',
+      creationGroupId: 3,
+      matchingVisible: false,
     })
     expect(mockToastSuccess).toHaveBeenCalledWith('support.sent')
     expect(wrapper.emitted('sent')).toHaveLength(1)
     expect(wrapper.find('textarea').element.value).toBe('')
+  })
+
+  describe('the tick "the support may look at my matching"', () => {
+    const tick = (wrapper) => wrapper.find('[data-test="support-matching"]')
+    beforeEach(() => {
+      CONFIG.MATCHING_ACTIVE = true
+      __store.gmsAllowed = true
+      __store.userLocation = { latitude: 49.28, longitude: 9.69 }
+    })
+
+    it.each([
+      ['the community has no matching', () => (CONFIG.MATCHING_ACTIVE = false)],
+      ['the member is not to be found', () => (__store.gmsAllowed = false)],
+      ['the member has no place', () => (__store.userLocation = null)],
+    ])('is not offered where %s', (_name, given) => {
+      expect(tick(mountForm()).exists()).toBe(true)
+      given()
+      expect(tick(mountForm()).exists()).toBe(false)
+    })
+
+    it('is empty until the member ticks it, goes with the request, and is empty again', async () => {
+      mockMutate.mockResolvedValue({ data: { createSupportTicket: { id: 12 } } })
+      const wrapper = mountForm()
+      expect(tick(wrapper).element.checked).toBe(false)
+      await tick(wrapper).setValue(true)
+      await wrapper.find('textarea').setValue('Warum findet mich niemand?')
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+
+      expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ matchingVisible: true }))
+      expect(tick(wrapper).element.checked).toBe(false)
+    })
+
+    it('is taken away with "Abbrechen"', async () => {
+      const wrapper = mountForm()
+      await tick(wrapper).setValue(true)
+      await wrapper.find('form').trigger('reset')
+      expect(tick(wrapper).element.checked).toBe(false)
+    })
   })
 
   it('sends once, however often it is pressed while it sends, and is closed meanwhile', async () => {
@@ -131,7 +176,11 @@ describe('SupportForm', () => {
     await wrapper.find('textarea').setValue('Wie schöpfe ich?')
     await wrapper.find('form').trigger('submit')
     await flushPromises()
-    expect(mockMutate).toHaveBeenCalledWith({ text: 'Wie schöpfe ich?', creationGroupTag: null })
+    expect(mockMutate).toHaveBeenCalledWith({
+      text: 'Wie schöpfe ich?',
+      creationGroupId: null,
+      matchingVisible: false,
+    })
   })
 
   it('words a refusal, and keeps the words', async () => {

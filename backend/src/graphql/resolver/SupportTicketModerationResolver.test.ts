@@ -154,6 +154,13 @@ const unauthorized = expect.objectContaining({ errors: [new GraphQLError('401 Un
 let gardenId: number
 let choirId: number
 
+/** The group filter as the page sends it: a token, or one group by its id. */
+function groupFilter(creationGroup: string | number) {
+  return typeof creationGroup === 'number'
+    ? { creationGroup: '', creationGroupId: creationGroup }
+    : { creationGroup, creationGroupId: null }
+}
+
 const file = async (
   userId: number,
   text: string,
@@ -232,11 +239,11 @@ beforeAll(async () => {
   await moderate(raeuber, ['*untagged'])
   const [garden] = await drizzleDb()
     .insert(creationGroupsTable)
-    .values({ tag: 'garden', name: 'Garten' })
+    .values({ tag: 'garden', tagKey: 'garden', name: 'Garten' })
   gardenId = garden.insertId
   const [choir] = await drizzleDb()
     .insert(creationGroupsTable)
-    .values({ tag: 'choir', name: 'Chor' })
+    .values({ tag: 'choir', tagKey: 'choir', name: 'Chor' })
   choirId = choir.insertId
 
   gardenAnswered = await file(bibi.id, 'Wie giesse ich den Garten?', 1, gardenId)
@@ -1065,6 +1072,7 @@ describe('SupportTicketModerationResolver, the search and the group filter (K4)'
       $pageSize: Int!
       $query: String!
       $creationGroup: String!
+      $creationGroupId: Int
     ) {
       adminListSupportTickets(
         statuses: $statuses
@@ -1072,6 +1080,7 @@ describe('SupportTicketModerationResolver, the search and the group filter (K4)'
         pageSize: $pageSize
         query: $query
         creationGroup: $creationGroup
+        creationGroupId: $creationGroupId
       ) {
         count
         tickets {
@@ -1080,13 +1089,23 @@ describe('SupportTicketModerationResolver, the search and the group filter (K4)'
       }
     }
   `
-  const search = (words: string, creationGroup = '', pageSize = 25): Promise<any> =>
+  const search = (
+    words: string,
+    creationGroup: string | number = '',
+    pageSize = 25,
+  ): Promise<any> =>
     query({
       query: adminListSupportTicketsFiltered,
-      variables: { statuses: ALL, currentPage: 1, pageSize, query: words, creationGroup },
+      variables: {
+        statuses: ALL,
+        currentPage: 1,
+        pageSize,
+        query: words,
+        ...groupFilter(creationGroup),
+      },
     })
   // the ids found, the count agreeing with them
-  const found = async (words: string, creationGroup = ''): Promise<number[]> => {
+  const found = async (words: string, creationGroup: string | number = ''): Promise<number[]> => {
     const res = await search(words, creationGroup)
     expect(res.errors).toBeUndefined()
     const { count, tickets } = res.data.adminListSupportTickets
@@ -1129,12 +1148,12 @@ describe('SupportTicketModerationResolver, the search and the group filter (K4)'
     expect(all.data.adminListSupportTickets.count).toBeGreaterThan(4)
   })
 
-  it('narrows to some group, to none and to the group of a tag', async () => {
+  it('narrows to some group, to none and to one group by its id', async () => {
     await loginAs('peter@lustig.de')
     expect(await found('Hochbeet', '*grouped')).toEqual([peters, inChoir, inGarden])
     expect(await found('Hochbeet', '*untagged')).toEqual([ungrouped])
-    expect(await found('Hochbeet', 'garden')).toEqual([peters, inGarden])
-    expect(await found('Hochbeet', 'nobody-moderates-this')).toEqual([])
+    expect(await found('Hochbeet', gardenId)).toEqual([peters, inGarden])
+    expect(await found('Hochbeet', choirId + 1000)).toEqual([])
   })
 
   // Each role with each value of the filter: what it finds lies in its scope, the count agrees,
@@ -1146,15 +1165,15 @@ describe('SupportTicketModerationResolver, the search and the group filter (K4)'
     ['a moderator of a group and of those without', 'carla@sonne.de', () => [ungrouped, inChoir]],
   ])('%s finds nothing outside the scope, with any filter', async (_role, email, reaches) => {
     await loginAs(email)
-    const of: Record<string, number[]> = {
-      '': [peters, ungrouped, inChoir, inGarden],
-      '*grouped': [peters, inChoir, inGarden],
-      '*untagged': [ungrouped],
-      garden: [peters, inGarden],
-      choir: [inChoir],
-      'nobody-moderates-this': [],
-    }
-    for (const [creationGroup, inFilter] of Object.entries(of)) {
+    const of: [string | number, number[]][] = [
+      ['', [peters, ungrouped, inChoir, inGarden]],
+      ['*grouped', [peters, inChoir, inGarden]],
+      ['*untagged', [ungrouped]],
+      [gardenId, [peters, inGarden]],
+      [choirId, [inChoir]],
+      [choirId + 1000, []],
+    ]
+    for (const [creationGroup, inFilter] of of) {
       const expected = inFilter.filter((id) => reaches().includes(id))
       expect([creationGroup, await found('Hochbeet', creationGroup)]).toEqual([
         creationGroup,
@@ -1167,7 +1186,7 @@ describe('SupportTicketModerationResolver, the search and the group filter (K4)'
   it('gets nothing of the search in the log, also where the list is refused', async () => {
     await loginAs('bob@baumeister.de')
     clearLogs()
-    await search('Kartoffelacker', 'choir')
+    await search('Kartoffelacker', choirId)
     await search('Rhabarberbeet', '', 26)
     const lines: string[] = []
     const stdout = jest.spyOn(process.stdout, 'write').mockImplementation((line) => {
@@ -1432,10 +1451,10 @@ describe('SupportTicketModerationResolver, the resubmission (K4)', () => {
 // K4: handing a request on to another group, or to none, with the line it leaves in the thread
 describe('SupportTicketModerationResolver, handing on (K4)', () => {
   const adminReassignSupportTicket = gql`
-    mutation ($supportTicketId: Int!, $creationGroupTag: String!) {
+    mutation ($supportTicketId: Int!, $creationGroupId: Int) {
       adminReassignSupportTicket(
         supportTicketId: $supportTicketId
-        creationGroupTag: $creationGroupTag
+        creationGroupId: $creationGroupId
       )
     }
   `
@@ -1466,10 +1485,10 @@ describe('SupportTicketModerationResolver, handing on (K4)', () => {
       }
     }
   `
-  const handOn = (supportTicketId: number, creationGroupTag: string): Promise<any> =>
+  const handOn = (supportTicketId: number, creationGroupId: number | null): Promise<any> =>
     mutate({
       mutation: adminReassignSupportTicket,
-      variables: { supportTicketId, creationGroupTag },
+      variables: { supportTicketId, creationGroupId },
     })
   const rowOf = async (id: number) =>
     (await drizzleDb().select().from(supportTicketsTable).where(eq(supportTicketsTable.id, id)))[0]
@@ -1489,9 +1508,9 @@ describe('SupportTicketModerationResolver, handing on (K4)', () => {
   it('hands nothing on without a login, or without the right', async () => {
     const id = await file(bibi.id, 'Weiterreichen?', 400, gardenId)
     resetToken()
-    await expect(handOn(id, '')).resolves.toEqual(unauthorized)
+    await expect(handOn(id, null)).resolves.toEqual(unauthorized)
     await loginAs('bibi@bloxberg.de')
-    await expect(handOn(id, '')).resolves.toEqual(unauthorized)
+    await expect(handOn(id, null)).resolves.toEqual(unauthorized)
     expect((await rowOf(id)).creationGroupId).toBe(gardenId)
     expect(await linesOf(id)).toEqual([])
   })
@@ -1502,7 +1521,7 @@ describe('SupportTicketModerationResolver, handing on (K4)', () => {
       status: 'IN_PROGRESS',
       resubmissionAt: LATER,
     })
-    const res = await handOn(id, '')
+    const res = await handOn(id, null)
     expect(res.errors).toBeUndefined()
     expect(res.data.adminReassignSupportTicket).toBe(true)
     expect(await rowOf(id)).toMatchObject({
@@ -1519,7 +1538,7 @@ describe('SupportTicketModerationResolver, handing on (K4)', () => {
       }),
     ])
     // and back into a group, named by its name
-    expect((await handOn(id, 'choir')).errors).toBeUndefined()
+    expect((await handOn(id, choirId)).errors).toBeUndefined()
     expect((await rowOf(id)).creationGroupId).toBe(choirId)
     expect((await linesOf(id)).map((line) => line.message)).toEqual(['Garten\n', '\nChor'])
     expect(mail).not.toHaveBeenCalled()
@@ -1528,15 +1547,15 @@ describe('SupportTicketModerationResolver, handing on (K4)', () => {
   it('lets a moderator hand on out of the own groups, and reach the request no more after', async () => {
     const id = await file(bibi.id, 'Eher etwas für den Chor', 402, gardenId)
     await loginAs('bob@baumeister.de')
-    expect((await handOn(id, 'choir')).errors).toBeUndefined()
+    expect((await handOn(id, choirId)).errors).toBeUndefined()
     expect((await rowOf(id)).creationGroupId).toBe(choirId)
     // out of reach: its thread answers as a missing one -- a list of all would be pages by now
     await expect(threadOf(id)).resolves.toEqual(refusedWith('SUPPORT_TICKET_NOT_FOUND'))
-    await expect(handOn(id, 'garden')).resolves.toEqual(refusedWith('SUPPORT_TICKET_NOT_FOUND'))
+    await expect(handOn(id, gardenId)).resolves.toEqual(refusedWith('SUPPORT_TICKET_NOT_FOUND'))
     // a moderator of the requests of no group hands one into a group
     const ungrouped = await file(bibi.id, 'Ohne Gruppe', 403, null)
     await loginAs('raeuber@hotzenplotz.de')
-    expect((await handOn(ungrouped, 'garden')).errors).toBeUndefined()
+    expect((await handOn(ungrouped, gardenId)).errors).toBeUndefined()
     expect((await rowOf(ungrouped)).creationGroupId).toBe(gardenId)
   })
 
@@ -1555,12 +1574,12 @@ describe('SupportTicketModerationResolver, handing on (K4)', () => {
     const inChoir = await file(bibi.id, 'im Chor', 409, choirId)
     await loginAs('bob@baumeister.de')
     for (const id of [closed, deleted, bobs, inChoir, inChoir + 1000]) {
-      await expect(handOn(id, '')).resolves.toEqual(refusedWith('SUPPORT_TICKET_NOT_FOUND'))
+      await expect(handOn(id, null)).resolves.toEqual(refusedWith('SUPPORT_TICKET_NOT_FOUND'))
     }
-    // whatever the tag: a group that does not exist, or the one it stands in
+    // whatever the group: one that does not exist, or the one it stands in
     for (const id of [closed, deleted]) {
-      for (const tag of ['nobody-moderates-this', 'garden']) {
-        await expect(handOn(id, tag)).resolves.toEqual(refusedWith('SUPPORT_TICKET_NOT_FOUND'))
+      for (const groupId of [choirId + 1000, gardenId]) {
+        await expect(handOn(id, groupId)).resolves.toEqual(refusedWith('SUPPORT_TICKET_NOT_FOUND'))
       }
     }
     for (const [id, group] of [
@@ -1577,10 +1596,10 @@ describe('SupportTicketModerationResolver, handing on (K4)', () => {
   it('refuses a group that does not exist, and the group the request is in', async () => {
     await loginAs('peter@lustig.de')
     const id = await file(bibi.id, 'Wohin?', 410, gardenId)
-    await expect(handOn(id, 'nobody-moderates-this')).resolves.toEqual(
+    await expect(handOn(id, choirId + 1000)).resolves.toEqual(
       refusedWith('SUPPORT_TICKET_UNKNOWN_GROUP'),
     )
-    await expect(handOn(id, 'garden')).resolves.toEqual(refusedWith('SUPPORT_TICKET_INVALID'))
+    await expect(handOn(id, gardenId)).resolves.toEqual(refusedWith('SUPPORT_TICKET_INVALID'))
     expect((await rowOf(id)).creationGroupId).toBe(gardenId)
     expect(await linesOf(id)).toEqual([])
   })
@@ -1600,7 +1619,7 @@ describe('SupportTicketModerationResolver, handing on (K4)', () => {
           createdAt: at(412),
         })),
       )
-    await expect(handOn(id, '')).resolves.toEqual(refusedWith('SUPPORT_TICKET_MESSAGES_REACHED'))
+    await expect(handOn(id, null)).resolves.toEqual(refusedWith('SUPPORT_TICKET_MESSAGES_REACHED'))
     expect((await rowOf(id)).creationGroupId).toBe(gardenId)
   })
 
@@ -1626,8 +1645,8 @@ describe('SupportTicketModerationResolver, handing on (K4)', () => {
     const id = await file(bibi.id, 'Zweimal?', 414, gardenId)
     const res: any = await mutate({
       mutation: gql(`mutation {
-        first: adminReassignSupportTicket(supportTicketId: ${id}, creationGroupTag: "")
-        second: adminReassignSupportTicket(supportTicketId: ${id}, creationGroupTag: "choir")
+        first: adminReassignSupportTicket(supportTicketId: ${id}, creationGroupId: null)
+        second: adminReassignSupportTicket(supportTicketId: ${id}, creationGroupId: ${choirId})
       }`),
     })
     expect(res.errors).toEqual([
@@ -1640,7 +1659,7 @@ describe('SupportTicketModerationResolver, handing on (K4)', () => {
     await loginAs('peter@lustig.de')
     const id = await file(bibi.id, 'Meine Frage', 415, gardenId)
     await writes(id, peter, 'Intern: an den Chor', 416, 'MODERATOR')
-    expect((await handOn(id, 'choir')).errors).toBeUndefined()
+    expect((await handOn(id, choirId)).errors).toBeUndefined()
     await loginAs('bibi@bloxberg.de')
     const res: any = await query({
       query: listSupportTicketMessages,
@@ -1785,17 +1804,17 @@ describe('SupportTicketModerationResolver, the mail and the list agree (K5)', ()
 // only where the group has nobody left.
 describe('SupportTicketModerationResolver, the mail when a request is handed on (K5)', () => {
   const adminReassignSupportTicket = gql`
-    mutation ($supportTicketId: Int!, $creationGroupTag: String!) {
+    mutation ($supportTicketId: Int!, $creationGroupId: Int) {
       adminReassignSupportTicket(
         supportTicketId: $supportTicketId
-        creationGroupTag: $creationGroupTag
+        creationGroupId: $creationGroupId
       )
     }
   `
-  const handOn = (supportTicketId: number, creationGroupTag: string): Promise<any> =>
+  const handOn = (supportTicketId: number, creationGroupId: number | null): Promise<any> =>
     mutate({
       mutation: adminReassignSupportTicket,
-      variables: { supportTicketId, creationGroupTag },
+      variables: { supportTicketId, creationGroupId },
     })
   const moderatorsMail = sendNewSupportTicketEmail as jest.Mock
   const memberMail = sendAddedSupportTicketMessageEmail as jest.Mock
@@ -1820,7 +1839,7 @@ describe('SupportTicketModerationResolver, the mail when a request is handed on 
   it('mails the moderators of the group it goes to: who handed it on, its number and group', async () => {
     const id = await file(bibi.id, 'Eher etwas für den Chor', 600, gardenId)
     await loginAs('peter@lustig.de')
-    expect((await handOn(id, 'choir')).data.adminReassignSupportTicket).toBe(true)
+    expect((await handOn(id, choirId)).data.adminReassignSupportTicket).toBe(true)
     await mailsSent()
     // the group's own; not bob, whose garden it left, and not alma, the next step only
     expect(mailedTo()).toEqual(['carla@sonne.de'])
@@ -1839,7 +1858,7 @@ describe('SupportTicketModerationResolver, the mail when a request is handed on 
   it('mails those with "no group" for a request handed on to no group', async () => {
     const id = await file(bibi.id, 'Wohin damit?', 601, choirId)
     await loginAs('peter@lustig.de')
-    expect((await handOn(id, '')).errors).toBeUndefined()
+    expect((await handOn(id, null)).errors).toBeUndefined()
     await mailsSent()
     expect(mailedTo()).toEqual(['raeuber@hotzenplotz.de', 'carla@sonne.de'])
     expect(moderatorsMail.mock.calls[0][0]).toMatchObject({ groupName: null, reassigned: true })
@@ -1850,7 +1869,7 @@ describe('SupportTicketModerationResolver, the mail when a request is handed on 
     // alma who handed on, so the staircase goes on to the administrators
     const id = await file(bob.id, 'Eher etwas für den Garten', 602, choirId)
     await loginAs('alma@all.de')
-    expect((await handOn(id, 'garden')).errors).toBeUndefined()
+    expect((await handOn(id, gardenId)).errors).toBeUndefined()
     await mailsSent()
     expect(mailedTo()).toEqual(['peter@lustig.de'])
     expect(moderatorsMail.mock.calls[0][0]).toMatchObject({
@@ -1869,7 +1888,7 @@ describe('SupportTicketModerationResolver, the mail when a request is handed on 
     }
     const id = await file(carla.userId, 'Meine eigene Frage', 603, gardenId)
     await loginAs('peter@lustig.de')
-    expect((await handOn(id, 'choir')).errors).toBeUndefined()
+    expect((await handOn(id, choirId)).errors).toBeUndefined()
     await mailsSent()
     expect(mailedTo()).toEqual(['alma@all.de'])
   })
@@ -1878,7 +1897,7 @@ describe('SupportTicketModerationResolver, the mail when a request is handed on 
     const id = await file(bibi.id, 'Und ohne Mail?', 604, gardenId)
     await loginAs('peter@lustig.de')
     moderatorsMail.mockRejectedValueOnce(new Error('the mail server is gone'))
-    const res = await handOn(id, 'choir')
+    const res = await handOn(id, choirId)
     await mailsSent()
     expect(res.errors).toBeUndefined()
     expect(res.data.adminReassignSupportTicket).toBe(true)
@@ -1889,8 +1908,10 @@ describe('SupportTicketModerationResolver, the mail when a request is handed on 
   it('mails nobody where the handing on is refused', async () => {
     const id = await file(bibi.id, 'Bleibt im Garten', 605, gardenId)
     await loginAs('peter@lustig.de')
-    expect((await handOn(id, 'garden')).errors?.[0].message).toBe('SUPPORT_TICKET_INVALID')
-    expect((await handOn(id, 'nowhere')).errors?.[0].message).toBe('SUPPORT_TICKET_UNKNOWN_GROUP')
+    expect((await handOn(id, gardenId)).errors?.[0].message).toBe('SUPPORT_TICKET_INVALID')
+    expect((await handOn(id, choirId + 1000)).errors?.[0].message).toBe(
+      'SUPPORT_TICKET_UNKNOWN_GROUP',
+    )
     await mailsSent()
     expect(moderatorsMail).not.toHaveBeenCalled()
   })
@@ -2020,10 +2041,10 @@ describe('SupportTicketModerationResolver, the tick "may handle support requests
     }
   `
   const adminReassignSupportTicket = gql`
-    mutation ($supportTicketId: Int!, $creationGroupTag: String!) {
+    mutation ($supportTicketId: Int!, $creationGroupId: Int) {
       adminReassignSupportTicket(
         supportTicketId: $supportTicketId
-        creationGroupTag: $creationGroupTag
+        creationGroupId: $creationGroupId
       )
     }
   `
@@ -2128,7 +2149,7 @@ describe('SupportTicketModerationResolver, the tick "may handle support requests
     await expect(
       mutate({
         mutation: adminReassignSupportTicket,
-        variables: { supportTicketId: inGarden, creationGroupTag: 'choir' },
+        variables: { supportTicketId: inGarden, creationGroupId: choirId },
       }),
     ).resolves.toEqual(unauthorized)
     expect(await statusOf(inGarden)).toMatchObject({
@@ -2260,6 +2281,7 @@ describe('SupportTicketModerationResolver, "Meine Gruppen" (MG2)', () => {
       $statuses: [SupportTicketStatus!]!
       $query: String!
       $creationGroup: String!
+      $creationGroupId: Int
       $hideResubmission: Boolean!
     ) {
       adminListSupportTickets(
@@ -2268,6 +2290,7 @@ describe('SupportTicketModerationResolver, "Meine Gruppen" (MG2)', () => {
         pageSize: 25
         query: $query
         creationGroup: $creationGroup
+        creationGroupId: $creationGroupId
         hideResubmission: $hideResubmission
       ) {
         count
@@ -2301,34 +2324,34 @@ describe('SupportTicketModerationResolver, "Meine Gruppen" (MG2)', () => {
     }
   `
   const adminReassignSupportTicket = gql`
-    mutation ($supportTicketId: Int!, $creationGroupTag: String!) {
+    mutation ($supportTicketId: Int!, $creationGroupId: Int) {
       adminReassignSupportTicket(
         supportTicketId: $supportTicketId
-        creationGroupTag: $creationGroupTag
+        creationGroupId: $creationGroupId
       )
     }
   `
   const LATER = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
   const WORD = 'Giesskannenwagen'
   const listOf = async (
-    creationGroup: string,
+    creationGroup: string | number,
     { words = WORD, statuses = ALL, hideResubmission = false } = {},
   ) => {
     const res = await query({
       query: adminListSupportTicketsHandled,
-      variables: { statuses, query: words, creationGroup, hideResubmission },
+      variables: { statuses, query: words, ...groupFilter(creationGroup), hideResubmission },
     })
     expect(res.errors).toBeUndefined()
     return res.data.adminListSupportTickets
   }
   // the ids of this block's requests the filter leaves, the count agreeing with them
-  const found = async (creationGroup: string): Promise<number[]> => {
+  const found = async (creationGroup: string | number): Promise<number[]> => {
     const { count, tickets } = await listOf(creationGroup)
     expect(count).toBe(tickets.length)
     return tickets.map((ticket: { id: number }) => ticket.id)
   }
   // how many the open tab lists with this filter, as it opens: no search, resubmissions hidden
-  const openTabCount = async (creationGroup: string): Promise<number> =>
+  const openTabCount = async (creationGroup: string | number): Promise<number> =>
     (await listOf(creationGroup, { words: '', statuses: OPEN_TAB, hideResubmission: true })).count
   const counted = async () => {
     const res = await query({ query: adminCountOpenSupportTickets })
@@ -2398,7 +2421,7 @@ describe('SupportTicketModerationResolver, "Meine Gruppen" (MG2)', () => {
     // the two halves are the open tab of "Meine Gruppen", as it opens
     expect(counts.forModeration + counts.forMember).toBe(await openTabCount('*handled'))
     // and what is open beyond it is the choir's: this file has no other group
-    expect(counts.elsewhere).toBe(await openTabCount('choir'))
+    expect(counts.elsewhere).toBe(await openTabCount(choirId))
     expect(counts.elsewhere).toBeGreaterThan(0)
     expect(counts.elsewhereOnResubmission).toBeGreaterThan(0)
     // no request counts twice or nowhere: the five add up to the three without the choice
@@ -2421,7 +2444,7 @@ describe('SupportTicketModerationResolver, "Meine Gruppen" (MG2)', () => {
     const counts = await counted()
     expect(counts.forModeration + counts.forMember).toBe(await openTabCount('*handled'))
     expect(counts.elsewhere).toBe(
-      (await openTabCount('garden')) + (await openTabCount('*untagged')),
+      (await openTabCount(gardenId)) + (await openTabCount('*untagged')),
     )
     await choose(peter, null)
   })
@@ -2443,8 +2466,8 @@ describe('SupportTicketModerationResolver, "Meine Gruppen" (MG2)', () => {
   it('finds with every other value of the filter what it found before the choice', async () => {
     await choose(peter, null)
     await loginAs('peter@lustig.de')
-    const values = ['', '*grouped', '*untagged', 'garden', 'choir']
-    const before: Record<string, number[]> = {}
+    const values = ['', '*grouped', '*untagged', gardenId, choirId]
+    const before: Record<string | number, number[]> = {}
     for (const value of values) {
       before[value] = await found(value)
     }
@@ -2471,7 +2494,7 @@ describe('SupportTicketModerationResolver, "Meine Gruppen" (MG2)', () => {
     expect(await found('*handled')).toEqual([ungrouped, inGarden])
     const counts = await counted()
     expect(counts.forModeration + counts.forMember).toBe(await openTabCount('*handled'))
-    expect(counts.elsewhere).toBe(await openTabCount('choir'))
+    expect(counts.elsewhere).toBe(await openTabCount(choirId))
     expect(counts.elsewhere).toBeGreaterThan(0)
   })
 
@@ -2488,7 +2511,7 @@ describe('SupportTicketModerationResolver, "Meine Gruppen" (MG2)', () => {
     expect(answered.errors).toBeUndefined()
     const handedOn = await mutate({
       mutation: adminReassignSupportTicket,
-      variables: { supportTicketId: toHandOn, creationGroupTag: '' },
+      variables: { supportTicketId: toHandOn, creationGroupId: null },
     })
     expect(handedOn.errors).toBeUndefined()
     expect(handedOn.data.adminReassignSupportTicket).toBe(true)

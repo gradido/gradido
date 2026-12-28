@@ -54,7 +54,7 @@ export async function setLocale(language: string) {
   return true
 }
 
-function textOf(all: Texts, key: string) {
+export function textOf(all: Texts, key: string) {
   let found: string | Texts | undefined = all
   for (const part of key.split('.')) {
     found = typeof found === 'object' ? found[part] : undefined
@@ -119,6 +119,8 @@ export function d(date: Date, format: keyof typeof DATE_FORMATS) {
 const NUMBER_FORMATS = {
   decimal: { minimumFractionDigits: 2, maximumFractionDigits: 2 },
   ungroupedDecimal: { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false },
+  // a rate, not a sum
+  rate: { minimumFractionDigits: 4, maximumFractionDigits: 4 },
 } satisfies Record<string, Intl.NumberFormatOptions>
 
 /** `value` in the language shown: as it comes, or with two places (the sums of GDD). */

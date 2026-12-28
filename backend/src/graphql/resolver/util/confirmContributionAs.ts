@@ -3,6 +3,7 @@ import { ContributionStatus } from '@enum/ContributionStatus'
 import { contributionTransaction, sendContributionConfirmedEmail, TransactionTypeId } from 'core'
 import {
   AppDatabase,
+  contributionsRepro,
   Contribution as DbContribution,
   Transaction as DbTransaction,
   User as DbUser,
@@ -19,7 +20,7 @@ import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { LogError } from '@/server/LogError'
 
 import { contributionFrontendLink } from './contributions'
-import { getUserCreation, validateContribution } from './creations'
+import { validateContribution } from './creations'
 
 const db = AppDatabase.getInstance()
 
@@ -80,7 +81,11 @@ export const confirmContributionAs = async (
       typeOrmUserToUserSelect(signer),
       receivedCallDate,
     )
-    const creations = await getUserCreation(contribution.userId, clientTimezoneOffset, false)
+    const creations = await contributionsRepro().openCreationSums(
+      contribution.userId,
+      clientTimezoneOffset,
+      false,
+    )
     validateContribution(
       creations,
       contribution.amount,

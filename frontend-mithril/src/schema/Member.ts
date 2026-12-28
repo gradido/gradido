@@ -43,5 +43,10 @@ export const backendMemberSchema = v.object({
 
 export type BackendMember = v.InferOutput<typeof backendMemberSchema>
 
+/** The answer of `ownEmail`. */
+export const ownEmailSchema = v.object({
+  verifyLogin: v.object({ emailContact: v.object({ email: v.string() }) }),
+})
+
 /** The answer of `verifyLogin`: the member the token is of. */
 export const verifyLoginSchema = v.object({ verifyLogin: memberSchema })

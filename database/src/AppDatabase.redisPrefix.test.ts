@@ -32,14 +32,17 @@ describe('AppDatabase in Redis', () => {
 
   it('hears the channel of its database only', async () => {
     const received: string[] = []
-    await db.subscribe('app_database_test_prefix', (message) => received.push(message))
+    const { promise: heard, resolve } = Promise.withResolvers<void>()
+    await db.subscribe('app_database_test_prefix', (message) => {
+      received.push(message)
+      resolve()
+    })
     // the same channel as another database, or a program without a prefix, would name it
     await plain.publish('app_database_test_prefix', 'no prefix')
     await plain.publish('another_database:app_database_test_prefix', 'another database')
     await plain.publish(`${CONFIG.DB_DATABASE}:app_database_test_prefix`, 'this database')
-    for (let attempt = 0; attempt < 50 && received.length === 0; attempt++) {
-      await new Promise((resolve) => setTimeout(resolve, 10))
-    }
+    // published last: one of the others would have come before it
+    await heard
     expect(received).toEqual(['this database'])
   })
 })

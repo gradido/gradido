@@ -14,6 +14,7 @@ import { useI18n } from 'vue-i18n'
 import { ContributionMessagesList } from '@/components/ContributionMessages/ContributionMessagesList'
 import type { ContributionMessage } from '@/components/ContributionMessages/ContributionMessagesListItem'
 import contributionRowClasses from '@/components/Contributions/ContributionListItem.module.scss'
+import { SupportMatchingTick } from '@/components/Support/SupportMatchingTick'
 import { CollapseIcon } from '@/components/TransactionRows/CollapseIcon'
 import { VariantIcon } from '@/components/VariantIcon'
 import { fetchMemberAvatars } from '@/composables/useMemberAvatars'
@@ -22,6 +23,7 @@ import {
   closeSupportTicket,
   createSupportTicketMessage,
   listSupportTicketMessages,
+  setSupportTicketMatchingVisible,
 } from '@/graphql/supportTickets.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 import { creationGroupLabel } from '@/utils/creationGroupLabel'
@@ -39,6 +41,7 @@ export type SupportTicketRow = {
   createdAt: string
   creationGroupTag: string | null
   creationGroupName: string | null
+  matchingVisible: boolean
 }
 
 // The member writes into an open request, one with a question back and a closed one -- writing
@@ -60,8 +63,10 @@ export const SupportTicketListItem = defineComponent({
     createdAt: { type: String, required: true },
     creationGroupTag: { type: String as PropType<string | null>, default: null },
     creationGroupName: { type: String as PropType<string | null>, default: null },
+    matchingVisible: { type: Boolean, default: false },
     messagesVisible: { type: Boolean, default: false },
   },
+  /** `ticket-changed` may carry what to do once the list was read anew. */
   emits: ['toggle-messages-visible', 'ticket-changed'],
   setup(props, { emit, expose }) {
     const { t, d } = useI18n()
@@ -73,6 +78,7 @@ export const SupportTicketListItem = defineComponent({
     const { client: apolloClient } = useApolloClient()
     const { mutate: createMessageMutation } = useMutation(createSupportTicketMessage)
     const { mutate: closeMutation } = useMutation(closeSupportTicket)
+    const { mutate: matchingMutation } = useMutation(setSupportTicketMatchingVisible)
 
     const localStatus = ref(props.status)
     watch(
@@ -191,6 +197,41 @@ export const SupportTicketListItem = defineComponent({
       }
     }
 
+    // The tick as pressed, until the list was read anew after the write: one read before it may
+    // still come in after it. With the request the leave ends, and one opened again starts without.
+    const pressed = ref<boolean | null>(null)
+    let presses = 0
+    watch(
+      () => props.status,
+      (status) => {
+        if (!CLOSABLE.includes(status)) {
+          pressed.value = null
+        }
+      },
+    )
+    const ticking = ref(false)
+    const setMatchingVisible = async (visible: boolean) => {
+      if (ticking.value) {
+        return
+      }
+      ticking.value = true
+      const press = ++presses
+      pressed.value = visible
+      try {
+        await matchingMutation({ supportTicketId: props.id, matchingVisible: visible })
+      } catch (error) {
+        pressed.value = null
+        toastError(refusal(error))
+      } finally {
+        ticking.value = false
+        emit('ticket-changed', () => {
+          if (press === presses) {
+            pressed.value = null
+          }
+        })
+      }
+    }
+
     const toggleMessages = () => emit('toggle-messages-visible')
 
     // The row's actions look as a contribution's do; role and keys make them reachable and usable
@@ -247,6 +288,14 @@ export const SupportTicketListItem = defineComponent({
               >
                 {t('support.answerQuestion')} <br /> {t('answerNow')}
               </div>
+            ) : null}
+            {closable.value ? (
+              <SupportMatchingTick
+                id={`support-matching-${props.id}`}
+                modelValue={pressed.value ?? props.matchingVisible}
+                held={ticking.value}
+                onUpdate:modelValue={setMatchingVisible}
+              />
             ) : null}
           </BCol>
           <BCol cols='12' md='1' lg='1' class='text-end align-items-center'>

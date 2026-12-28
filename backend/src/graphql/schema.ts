@@ -29,6 +29,7 @@ import { KeptPictureResolver } from './resolver/KeptPictureResolver'
 import { KlicktippResolver } from './resolver/KlicktippResolver'
 import { LiteSessionResolver } from './resolver/LiteSessionResolver'
 import { MatchingEntryResolver } from './resolver/MatchingEntryResolver'
+import { MemberMatchingResolver } from './resolver/MemberMatchingResolver'
 import { ModerationWaitingResolver } from './resolver/ModerationWaitingResolver'
 import { ProjectAccountResolver } from './resolver/ProjectAccountResolver'
 import { ProjectBrandingResolver } from './resolver/ProjectBrandingResolver'
@@ -36,6 +37,7 @@ import { ShowFriendsResolver } from './resolver/ShowFriendsResolver'
 import { StatisticsResolver } from './resolver/StatisticsResolver'
 import { SupportTicketModerationResolver } from './resolver/SupportTicketModerationResolver'
 import { SupportTicketResolver } from './resolver/SupportTicketResolver'
+import { ThanksArrivalResolver } from './resolver/ThanksArrivalResolver'
 import { ThankYouCardPaymentResolver } from './resolver/ThankYouCardPaymentResolver'
 import { ThankYouCardResolver } from './resolver/ThankYouCardResolver'
 import { TransactionLinkResolver } from './resolver/TransactionLinkResolver'
@@ -45,6 +47,7 @@ import { UserCreationGroupResolver } from './resolver/UserCreationGroupResolver'
 import { UserNoteResolver } from './resolver/UserNoteResolver'
 import { UserRemarkResolver } from './resolver/UserRemarkResolver'
 import { UserResolver } from './resolver/UserResolver'
+import { UserViewResolver } from './resolver/UserViewResolver'
 import { DurationScalar } from './scalar/Duration'
 import { LocationScalar } from './scalar/Location'
 
@@ -79,6 +82,7 @@ export const schema = (): Promise<GraphQLSchema> => {
       GdtResolver,
       CreationGroupResolver,
       MatchingEntryResolver,
+      MemberMatchingResolver,
       LiteSessionResolver,
       ModerationWaitingResolver,
       KlicktippResolver,
@@ -90,6 +94,7 @@ export const schema = (): Promise<GraphQLSchema> => {
       StatisticsResolver,
       SupportTicketResolver,
       SupportTicketModerationResolver,
+      ThanksArrivalResolver,
       ThankYouCardPaymentResolver,
       ThankYouCardResolver,
       TransactionLinkResolver,
@@ -99,6 +104,7 @@ export const schema = (): Promise<GraphQLSchema> => {
       UserNoteResolver,
       UserRemarkResolver,
       UserResolver,
+      UserViewResolver,
     ],
     authChecker: isAuthorized,
     scalarsMap: [

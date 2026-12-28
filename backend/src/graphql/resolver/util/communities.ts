@@ -48,6 +48,20 @@ export async function isHomeCommunity(communityIdentifier: CommunityIdentifier):
  * @returns A promise that resolves to the name of the community. If the community does not exist or has no name,
  *          an empty string is returned.
  */
+/**
+ * The name of the community a member belongs to. A local member's comes from the cached home
+ * community; only a member of another community is looked up by uuid.
+ */
+export async function communityNameOf(member: {
+  foreign: boolean
+  communityUuid: Uuid
+}): Promise<string | null> {
+  const community = !member.foreign
+    ? await getHomeCommunityDrizzle()
+    : await dbFindCommunityByUuid(member.communityUuid)
+  return community?.name ?? null
+}
+
 export async function getCommunityName(communityUuid: Uuid): Promise<string> {
   const homeCom = await getHomeCommunityDrizzle()
   if (homeCom.communityUuid.equals(communityUuid)) {

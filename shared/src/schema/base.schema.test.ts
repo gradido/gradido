@@ -2,13 +2,14 @@ import { describe, expect, it } from 'bun:test'
 import { createSecretKey, generateKeyPairSync } from 'node:crypto'
 import { v4 as npmUuidv4 } from 'uuid'
 import * as v from 'valibot'
-import { Duration } from '../data/Duration'
 import { Uuid } from '../data/Uuid'
 import {
   blankAsNull,
   emailSchema,
   emailSchemaWithMessages,
+  jsonTextSchema,
   positiveIntegerSchema,
+  positiveIntegerTextSchema,
   uint32Schema,
   uint64StringSchema,
   urlSchema,
@@ -16,7 +17,7 @@ import {
   uuidv4Schema,
   uuidv4StringSchema,
 } from './base.schema'
-import { durationSchema, hexBytesSchema, nodeCryptoKeyObjectSchema } from './node.schema'
+import { hexBytesSchema, nodeCryptoKeyObjectSchema } from './node.schema'
 
 describe('uuidSchema', () => {
   const uuid = Uuid.v4()
@@ -238,20 +239,6 @@ describe('nodeCryptoKeyObject schema', () => {
   })
 })
 
-describe('duration schema', () => {
-  it('should accept a Duration instance', () => {
-    const duration = Duration.minutes(10)
-    expect(v.parse(durationSchema, duration)).toBe(duration)
-  })
-
-  it('should reject anything that is no Duration instance', () => {
-    expect(v.safeParse(durationSchema, '10m').success).toBe(false)
-    expect(v.safeParse(durationSchema, 600).success).toBe(false)
-    expect(v.safeParse(durationSchema, 600n).success).toBe(false)
-    expect(v.safeParse(durationSchema, undefined).success).toBe(false)
-  })
-})
-
 describe('positiveInteger schema', () => {
   it('should accept positive integers', () => {
     expect(v.safeParse(positiveIntegerSchema, 1).success).toBe(true)
@@ -278,5 +265,33 @@ describe('urlSchema', () => {
   it('rejects a url of 256 bytes, also when it is shorter in characters', () => {
     expect(v.safeParse(urlSchema, base.padEnd(256, 'a')).success).toBe(false)
     expect(v.safeParse(urlSchema, base.padEnd(254, 'a') + 'ä').success).toBe(false)
+  })
+})
+
+describe('positiveIntegerTextSchema', () => {
+  it('takes a positive integer as number or as the text of a query string', () => {
+    expect(v.parse(positiveIntegerTextSchema, '3')).toBe(3)
+    expect(v.parse(positiveIntegerTextSchema, 3)).toBe(3)
+    for (const refused of ['0', '-1', '1.5', 'drei', '']) {
+      expect(v.safeParse(positiveIntegerTextSchema, refused).success).toBe(false)
+    }
+  })
+})
+
+describe('jsonTextSchema', () => {
+  it('takes what JSON writes as a text: a string, a Date, a Uuid', () => {
+    for (const taken of [
+      'Beete',
+      new Date('2026-11-20T00:00:00.000Z'),
+      Uuid.parse('6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11'),
+    ]) {
+      expect(v.is(jsonTextSchema, taken)).toBe(true)
+    }
+  })
+
+  it('takes no number, no plain object and no null', () => {
+    for (const refused of [3, {}, null]) {
+      expect(v.safeParse(jsonTextSchema, refused).success).toBe(false)
+    }
   })
 })

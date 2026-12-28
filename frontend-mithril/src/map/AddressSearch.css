@@ -1,0 +1,69 @@
+/* AI-GENERATED — not an architecture reference */
+
+.address-search {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+}
+
+/* the size and shape of the zoom buttons it stands with (HomeMap.css) */
+.address-search-lens {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 2px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  background-clip: padding-box;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* leaves map beside it on a phone */
+.address-search-box {
+  position: relative;
+  width: 220px;
+  max-width: 60vw;
+}
+
+.address-search-input {
+  width: 100%;
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+}
+
+.address-search-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 18%);
+}
+
+.address-search-item {
+  padding: 7px 9px;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+
+  &.is-active {
+    background: rgb(23 141 129 / 12%);
+  }
+}

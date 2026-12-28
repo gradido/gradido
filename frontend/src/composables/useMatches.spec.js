@@ -623,6 +623,20 @@ describe('useMatches', () => {
       ])
     })
 
+    // Asked for only where somebody looks at another member's matching.
+    it('hands on the words a match shares with each entry of mine', () => {
+      const person = answeringTwo()
+      person.channels.angebot.forEach((pair) => {
+        pair.sharedWords = pair.matchedEntryUuid === UUID.mine ? ['mechaniker', 'rad'] : ['rad']
+      })
+      const [offer] = withMine(forWindow(person), myEntries).channels.angebot
+
+      expect(offer.matches.map(({ uuid, sharedWords }) => [uuid, sharedWords])).toEqual([
+        [UUID.mineToo, ['rad']],
+        [UUID.mine, ['mechaniker', 'rad']],
+      ])
+    })
+
     it('passes over an entry of mine that is gone since the search', () => {
       const [offer] = withMine(forWindow(answeringTwo()), [myEntries[0]]).channels.angebot
 
@@ -980,6 +994,21 @@ describe('useMatches', () => {
 
     afterEach(() => {
       vi.unstubAllGlobals()
+    })
+
+    // The words are German whatever an entry is written in: no member's own map asks for them.
+    it('asks for the shared words with the key of another member, and not with the own', async () => {
+      const search = { center: { lat: 49.28, lng: 9.69 }, radius: 25 }
+      const askedForWords = () =>
+        fetchMock.mock.calls
+          .map(([url]) => new URL(url))
+          .filter(({ pathname }) => pathname.endsWith('/matches'))
+          .map(({ searchParams }) => searchParams.get('words'))
+
+      await useMatches().load(search)
+      expect(askedForWords()).toEqual([null])
+      await useMatches(async () => ACCESS).load(search)
+      expect(askedForWords()).toEqual([null, 'true'])
     })
 
     /**

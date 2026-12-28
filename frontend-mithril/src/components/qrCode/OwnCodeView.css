@@ -1,0 +1,33 @@
+/* AI-GENERATED — not an architecture reference */
+
+.own-code-view .own-code-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 8px 16px 32px;
+}
+
+.own-code-view .own-code-frame {
+  position: relative;
+  width: min(86vw, 380px);
+  max-width: 100%;
+}
+
+/* White behind the code, always. A dark page would leave a scanner nothing to read, and
+   the surroundings are not this component's to guess. */
+.own-code-view .own-code-picture {
+  width: 100%;
+  background: #fff;
+  border-radius: 8px;
+  padding: 8px;
+}
+
+/* 38 % of the code without its padding, as qrcanvas lays a logo: the code is still read */
+.own-code-view .own-code-coin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc((100% - 16px) * 0.38);
+  transform: translate(-50%, -50%);
+}

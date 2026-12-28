@@ -231,8 +231,8 @@ const COLOR_HAIRLINE = '#e4e4e4'
 const COLOR_CUT_LINE = '#a8a8a8'
 
 const IMAGES = {
-  logo: '/img/brand/gradido-logo.png',
-  watermark: '/img/svg/Gradido_Blaetter_Mainpage.svg',
+  logo: `${import.meta.env.BASE_URL}img/brand/gradido-logo.png`,
+  watermark: `${import.meta.env.BASE_URL}img/svg/Gradido_Blaetter_Mainpage.svg`,
 }
 
 const loadImage = (source) =>

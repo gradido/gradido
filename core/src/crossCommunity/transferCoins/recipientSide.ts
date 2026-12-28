@@ -6,14 +6,13 @@ import {
   dbInsertPendingTransaction,
   dbRemovePendingTransaction,
   getHomeCommunityDrizzle,
-  TransactionTypeId,
   UserSelect,
 } from 'database'
 import { status } from 'elysia'
 import { getLogger } from 'log4js'
-import { PendingTransactionState } from 'shared'
+import { PendingTransactionState, TransactionTypeId } from 'shared'
 import * as v from 'valibot'
-import { memberAvatarDateForTransfer } from '../../apis'
+import { getUserAvatarDateCatched } from '../../apis'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../config/const'
 import { sendTransactionReceivedEmail } from '../../emails'
 import { calculateRecipientBalance, storeForeignUser } from '../../logic'
@@ -87,19 +86,26 @@ export async function prepareSendCoins({
       return status('Service Unavailable')
     }
 
-    const [receiveBalance, avatarUpdatedAt] = await Promise.all([
+    const [receiveBalance, avatarUpdatedAt, storedSender] = await Promise.all([
       calculateRecipientBalance(recipientUser.id, tx.amount, tx.balanceDate),
       // The recipient's picture date for the sender's lists, read before the pending
       // transaction is written. Null when the recipient has nothing members may see;
-      // memberAvatarDateForTransfer answers null for a failed read as well.
-      memberAvatarDateForTransfer(recipientUser.id),
+      // undefined, and so left out of the answer, where the read failed.
+      getUserAvatarDateCatched(recipientUser.id),
+      // Filed with their picture date before the pending row, so that the booking names the
+      // sender by their row.
+      storeForeignUser(tx.sender),
     ])
+    if (!storedSender.success) {
+      throw storedSender.error
+    }
 
     const pendingTx = mapToPendingTx(
       tx,
       receiveBalance,
       recipientUser,
       recipientUser.id,
+      storedSender.value,
       TransactionTypeId.RECEIVE,
     )
     await dbInsertPendingTransaction(pendingTx)
@@ -157,7 +163,7 @@ export async function settleSendCoins({
     tx.memo,
   )
 
-  if (!pendingTx || !pendingTx.amount || tx.amount.comparedTo(pendingTx.amount) !== 0n) {
+  if (!pendingTx || tx.amount.comparedTo(pendingTx.amount) !== 0n) {
     if (logger.isDebugEnabled()) {
       logger.debug(`didn't find a pending Tx with:`, mapTxToLog(tx))
     }
@@ -172,9 +178,6 @@ export async function settleSendCoins({
     logger.warn(result.error.message)
     return status('Internal Server Error')
   }
-  // after successful x-com-tx store the recipient as foreign user
-  await storeForeignUser(tx.sender)
-
   return status('OK')
 }
 
@@ -195,7 +198,7 @@ export async function revertSettledSendCoins({
     tx.memo,
   )
 
-  if (!pendingTx || !pendingTx.amount || tx.amount.comparedTo(pendingTx.amount) !== 0n) {
+  if (!pendingTx || tx.amount.comparedTo(pendingTx.amount) !== 0n) {
     if (logger.isDebugEnabled()) {
       logger.debug(`didn't find a pending Tx with:`, mapTxToLog(tx))
     }

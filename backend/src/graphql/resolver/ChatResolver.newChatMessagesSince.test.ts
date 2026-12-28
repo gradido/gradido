@@ -1,9 +1,9 @@
 // AI-GENERATED — not an architecture reference
 
+import { fullUser } from 'core/test/fullUser'
 import {
   ChatMessageReactionSelect,
   ChatMessageSelect,
-  User as DbUser,
   dbSelectChatMessageImageInfos,
   dbSelectChatMessageReactions,
   dbSelectChatMessagesEditedAfter,
@@ -11,7 +11,7 @@ import {
   dbSelectChatMessagesSince,
   dbSelectChatUnreadSummary,
   dbSelectDirectChatPartnersLastRead,
-  dbSelectDirectChatPartnersWithUnread,
+  dbSelectDirectChatPartnersUnreadOrUncounted,
   dbSelectUnreadReceivedTransfers,
 } from 'database'
 import { Uuid } from 'shared'
@@ -42,7 +42,7 @@ jest.mock('database', () => {
     dbSelectChatGroupUuids: jest.fn(async () => new Map()),
     // The transfers the caller has not seen (Chat E-086): none unless a test says so.
     dbSelectUnreadReceivedTransfers: jest.fn(async () => []),
-    dbSelectDirectChatPartnersWithUnread: jest.fn(async () => []),
+    dbSelectDirectChatPartnersUnreadOrUncounted: jest.fn(async () => []),
     // How far the members named in `readBy` have read (Chat E-093): nobody unless a test says so.
     dbSelectDirectChatPartnersLastRead: jest.fn(async () => []),
   }
@@ -79,8 +79,8 @@ const reactionRows = dbSelectChatMessageReactions as jest.MockedFunction<
 const unreadTransfers = dbSelectUnreadReceivedTransfers as jest.MockedFunction<
   typeof dbSelectUnreadReceivedTransfers
 >
-const partnersWithUnread = dbSelectDirectChatPartnersWithUnread as jest.MockedFunction<
-  typeof dbSelectDirectChatPartnersWithUnread
+const partnersWithUnread = dbSelectDirectChatPartnersUnreadOrUncounted as jest.MockedFunction<
+  typeof dbSelectDirectChatPartnersUnreadOrUncounted
 >
 const partnersLastRead = dbSelectDirectChatPartnersLastRead as jest.MockedFunction<
   typeof dbSelectDirectChatPartnersLastRead
@@ -91,7 +91,7 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: { communityUuid: HOME, gradidoID: LENA } as unknown as DbUser,
+  user: fullUser({ id: 1, gradidoId: LENA, communityUuid: HOME, alias: 'lena' }),
 })
 
 /** A message Max wrote to Lena, filed under this id. */
@@ -156,6 +156,7 @@ const ask = (
 const standing = (latestId: number, unreadConversations: number) => ({
   latestId,
   unreadConversations,
+  unreadUncounted: 3,
   now: NOW,
 })
 
@@ -219,6 +220,7 @@ describe('newChatMessagesSince, what the resolver decides itself', () => {
     expect(await ask(60)).toEqual({
       latestId: 60,
       unreadConversations: 0,
+      unreadUncounted: 3,
       messages: [],
       hasMore: false,
       edited: [],
@@ -237,6 +239,7 @@ describe('newChatMessagesSince, what the resolver decides itself', () => {
     expect(await ask(null)).toEqual({
       latestId: 33,
       unreadConversations: 2,
+      unreadUncounted: 3,
       messages: [],
       hasMore: false,
       edited: [],
@@ -595,7 +598,13 @@ describe('newChatMessagesSince, the transfers not seen', () => {
   /** Lena's request with her users id and her switch "Überweisungen im Chat". */
   const lenaWith = (transfersInChat: boolean): Context => ({
     ...lenasRequest(),
-    user: { id: 17, communityUuid: HOME, gradidoID: LENA, transfersInChat } as unknown as DbUser,
+    user: fullUser({
+      id: 17,
+      gradidoId: LENA,
+      communityUuid: HOME,
+      alias: 'lena',
+      transfersInChat,
+    }),
   })
   const askAs = (context: Context) =>
     new ChatResolver().newChatMessagesSince(
@@ -676,7 +685,7 @@ describe('newChatMessagesSince, how far the members named have read', () => {
     token: null,
     setHeaders: [],
     requestBudget: newRequestBudget(),
-    user: { communityUuid: HERE, gradidoID: RITA } as unknown as DbUser,
+    user: fullUser({ id: 2, gradidoId: RITA, communityUuid: HERE, alias: 'rita' }),
   })
   const askAbout = (readBy: { communityUuid?: Uuid | null; gradidoID: Uuid }[] | null) =>
     new ChatResolver().newChatMessagesSince(

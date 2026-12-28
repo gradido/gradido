@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 // The way in for somebody the admin interface hands over: it shares the wallet's origin, and
 // with it the token (`auth-token` in localStorage).
-import { expect, Failure, test } from './fixtures/graphql'
+import { expect, Failure, settled, test } from './fixtures/graphql'
 import { BIBI_TOKEN, bibi, landAt, signInAndLandAt } from './fixtures/session'
 import { text } from './fixtures/texts'
 
@@ -47,6 +47,8 @@ test('signs in the member of a token the admin interface left, on a page for mem
   graphql.renewToken(BIBI_TOKEN)
   await page.addInitScript(handedOver, BIBI_TOKEN)
   await landAt(page, graphql, /\/transactions$/, () => page.goto('transactions'))
+  // the address is the page's from the start: the member named is what says the sign-in is done
+  await expect(page.getByTestId('navbar-item-username').first()).toContainText('Bibi Bloxberg')
   expect(graphql.sentFor('verifyLogin')).toHaveLength(1)
   // the token is kept: the admin interface stays signed in
   expect(await page.evaluate(() => localStorage.getItem('auth-token'))).not.toBeNull()
@@ -92,6 +94,7 @@ test('opens the page the address names, where the session has run out and the pa
   graphql.answer({ verifyLogin: new Failure('401 Unauthorized') })
   await page.addInitScript(handedOver, BIBI_TOKEN)
   // what the page itself asks is not this spec's
+  graphql.letGo(['queryTransactionLink'])
   await landAt(page, graphql, /\/redeem\/abc123$/, () =>
     page.goto(`authenticate?redirect=${encodeURIComponent('/redeem/abc123')}`),
   )
@@ -107,6 +110,7 @@ test('asks for the sign-in where no token was handed over, and goes on to the pa
   await page.goto(`authenticate?redirect=${encodeURIComponent('/transactions')}`)
   await expect(page).toHaveURL(/\/login$/)
   await signInAndLandAt(page, graphql, /\/transactions$/)
+  await settled(page)
   expect(graphql.sentFor('verifyLogin')).toHaveLength(0)
 })
 
@@ -144,7 +148,7 @@ test('leads nowhere where another page was opened while the token was asked abou
     .click()
   await expect(page).toHaveURL(/\/register$/)
   release?.()
-  await page.waitForTimeout(500)
+  await settled(page)
   await expect(page).toHaveURL(/\/register$/)
   // nor does the sign-in go on to the page left
   expect(await page.evaluate(() => sessionStorage.getItem('gradido-redirect-path'))).toBeNull()

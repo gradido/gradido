@@ -101,3 +101,22 @@ export class SearchUsersResult {
   @Field(() => [UserAdmin])
   userList: UserAdmin[]
 }
+
+/** How many members the search finds under each tab of the admin's member search. */
+@ObjectType()
+export class SearchUsersCounts {
+  @Field(() => Int)
+  all: number
+
+  @Field(() => Int)
+  activated: number
+
+  @Field(() => Int)
+  unconfirmed: number
+
+  @Field(() => Int)
+  deleted: number
+
+  @Field(() => Int)
+  foreign: number
+}

@@ -659,6 +659,21 @@ describe('the matching keying run and the switch it hangs on', () => {
       expect(postWords.mock.calls[0][2]).toEqual(expect.arrayContaining(['dazwischen']))
     })
 
+    // An entry the model declines comes back as nothing (`keyMatchingEntry`), and nothing is
+    // not a failing API: two of them next to each other must not keep everybody behind them
+    // from getting their words.
+    it('goes on behind two entries in a row the model has no answer for', async () => {
+      oneEntryWaiting(waitingEntry('e-1'), waitingEntry('e-2'), waitingEntry('e-3'))
+      keyEntry
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(undefined)
+        .mockResolvedValueOnce(recordWith('dahinter'))
+
+      await new MatchingKeyingRun().run()
+
+      expect(writeKeying.mock.calls.map(([asRead]) => asRead.uuid)).toEqual(['e-3'])
+    })
+
     it('counts the failures in a row across the end of a group', async () => {
       pending.mockReset()
       pending

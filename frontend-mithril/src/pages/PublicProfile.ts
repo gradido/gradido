@@ -72,7 +72,8 @@ export class PublicProfile implements m.ClassComponent<PublicProfileAttrs> {
       m(
         '.mt-4',
         m('.small', t('public-profile.address')),
-        m(GradidoAddressCopy, { alias: identifier }),
+        // the page behind the address: a link would lead here again, so it only copies
+        m(GradidoAddressCopy, { alias: identifier, linked: false }),
       ),
       m(
         'p.small.mt-4.mb-0',

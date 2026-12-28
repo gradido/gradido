@@ -34,7 +34,9 @@ export type ContributionFormModel = {
   memo: string
   hours?: number | string
   amount: number | string
-  creationGroups?: string[]
+  creationGroupIds?: number[]
+  /** the groups of a contribution to edit, as its row names them */
+  creationGroups?: { tag: string }[]
   [field: string]: unknown
 }
 
@@ -66,11 +68,19 @@ export const ContributionForm = defineComponent({
 
     const form = reactive<ContributionFormModel>({ ...entityDataToForm.value })
 
-    // Group functions: the creation-group field (create only), as the support form has it.
-    // Optional / non-blocking. Not pre-filled where a contribution is edited, where the field is
-    // hidden (`!form.id`) -- asking there would cost a query whose answer is thrown away.
-    const { selected: selectedCreationGroup, options: creationGroupSelectOptions } =
-      useCreationGroupChoice({ initial: form.creationGroups?.[0] ?? '', suggest: !form.id })
+    // Group functions: the creation-group field, as the support form has it. Optional /
+    // non-blocking. Where a contribution is edited it starts with the contribution's group, and
+    // nothing is suggested -- asking there would cost a query whose answer is thrown away.
+    const {
+      selected: selectedCreationGroup,
+      options: creationGroupSelectOptions,
+      startedWith: startedWithCreationGroup,
+      pending: creationGroupPending,
+    } = useCreationGroupChoice({
+      initial: form.creationGroupIds?.[0] ?? null,
+      initialTag: form.creationGroups?.[0]?.tag ?? null,
+      suggest: !form.id,
+    })
 
     const now = ref(new Date()) // checked every minute, updated if day, month or year changed
     const disableSmartValidState = ref(false)
@@ -152,7 +162,10 @@ export const ContributionForm = defineComponent({
       })
     })
 
-    const disabled = computed(() => !validationSchema.value.isValidSync(form) || submitted.value)
+    const disabled = computed(
+      () =>
+        !validationSchema.value.isValidSync(form) || submitted.value || creationGroupPending.value,
+    )
 
     // decide message if no open creation exists
     const noOpenCreation = computed(() => {
@@ -201,7 +214,14 @@ export const ContributionForm = defineComponent({
 
     const submit = () => {
       submitted.value = true
-      form.creationGroups = selectedCreationGroup.value ? [selectedCreationGroup.value] : []
+      // an edit sends the group only where another is chosen: not sent, it stays, a second one a
+      // moderator gave it too
+      form.creationGroupIds =
+        form.id && selectedCreationGroup.value === startedWithCreationGroup.value
+          ? undefined
+          : selectedCreationGroup.value === null
+            ? []
+            : [selectedCreationGroup.value]
       emit('upsert-contribution', toRaw(form))
     }
     // The parent sends what `submit` handed up; when that fails, the button is freed again for a
@@ -258,23 +278,22 @@ export const ContributionForm = defineComponent({
               </div>
             ) : (
               <div>
-                {!form.id ? (
-                  <BFormGroup
-                    id='contribution-creation-group-group'
-                    class='mb-4'
-                    label={t('contribution.creationGroup.label')}
-                    description={t('contribution.creationGroup.help')}
-                  >
-                    <ThemedSelect
-                      modelValue={selectedCreationGroup.value}
-                      options={creationGroupSelectOptions.value}
-                      data-test='contribution-creation-group'
-                      onUpdate:modelValue={(value: string) => {
-                        selectedCreationGroup.value = value
-                      }}
-                    />
-                  </BFormGroup>
-                ) : null}
+                <BFormGroup
+                  id='contribution-creation-group-group'
+                  class='mb-4'
+                  label={t('contribution.creationGroup.label')}
+                  description={t('contribution.creationGroup.help')}
+                >
+                  <ThemedSelect
+                    modelValue={selectedCreationGroup.value}
+                    options={creationGroupSelectOptions.value}
+                    disabled={creationGroupPending.value}
+                    data-test='contribution-creation-group'
+                    onUpdate:modelValue={(value: number | null) => {
+                      selectedCreationGroup.value = value
+                    }}
+                  />
+                </BFormGroup>
                 <ValidatedInput
                   id='contribution-memo'
                   modelValue={form.memo}

@@ -1,12 +1,7 @@
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, TransactionTypeId } from 'shared'
 import { LedgerAnchor } from 'shared-native'
 import { clearDatabase } from '../../migration/clear'
-import {
-  Contribution as DbContribution,
-  User as DbUser,
-  DltTransactionType,
-  TransactionTypeId,
-} from '..'
+import { Contribution as DbContribution, User as DbUser, DltTransactionType } from '..'
 import { AppDatabase } from '../AppDatabase'
 import { resolveDltTransactionByLedgerAnchor } from '../data'
 import { createCommunity } from '../seeds/community'

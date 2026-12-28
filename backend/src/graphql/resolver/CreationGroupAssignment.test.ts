@@ -1,5 +1,11 @@
 import { RoleNames } from '@enum/RoleNames'
-import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
+import {
+  ApolloServerTestClient,
+  cleanDB,
+  creationGroupIdsOf,
+  resetToken,
+  testEnvironment,
+} from '@test/helpers'
 import {
   AppDatabase,
   Contribution as DbContribution,
@@ -23,8 +29,7 @@ import { peterLustig } from '@/seeds/users/peter-lustig'
 // Group functions: the group field is the ONLY thing that puts a contribution into a
 // group. A "#word" in the memo is ordinary text -- it must not pull a contribution into a
 // group's search results, nor into that group's moderator scope, which is a real access
-// boundary. The hashtags that predate the field are adopted into real links per group from
-// the admin; nothing reads the memo for a group.
+// boundary. Nothing reads the memo for a group.
 
 jest.mock('core', () => {
   const originalModule = jest.requireActual('core')
@@ -74,24 +79,34 @@ const loginAs = async (email: string): Promise<void> => {
 
 // Fail loudly when a fixture does not get created — a silently missing contribution turns
 // every assertion below into a puzzle about the wrong thing.
-const submit = async (memo: string, creationGroups: string[]): Promise<void> => {
+async function submit(memo: string, creationGroups: string[]): Promise<void> {
   const { errors } = await mutate({
     mutation: createContribution,
-    variables: { amount: '100', memo, contributionDate: new Date().toString(), creationGroups },
+    variables: {
+      amount: '100',
+      memo,
+      contributionDate: new Date().toString(),
+      creationGroupIds: await creationGroupIdsOf(creationGroups),
+    },
   })
   if (errors) {
     throw new Error(`could not create fixture "${memo}": ${JSON.stringify(errors)}`)
   }
 }
 
-const listMemos = async (creationGroup?: string): Promise<string[]> => {
+async function listMemos(creationGroup?: string): Promise<string[]> {
   const {
     data: {
       adminListContributions: { contributionList },
     },
   } = await query({
     query: adminListContributions,
-    variables: { paginated: { pageSize: 100 }, filter: creationGroup ? { creationGroup } : {} },
+    variables: {
+      paginated: { pageSize: 100 },
+      filter: creationGroup
+        ? { creationGroupId: (await creationGroupIdsOf([creationGroup]))[0] }
+        : {},
+    },
   })
   return contributionList.map((contribution: { memo: string }) => contribution.memo)
 }
@@ -148,8 +163,7 @@ describe('only the group field puts a contribution into a group', () => {
     resetToken()
   })
 
-  // The counterpart of adopting the old stock in the admin: everything else goes through
-  // the field. A hashtag on its own means nothing any more.
+  // Everything goes through the field. A hashtag on its own means nothing any more.
   it('does not put a contribution into a group just because its memo names one', async () => {
     expect(await listMemos('music')).not.toContain(UNCONVERTED)
     expect(await groupsShownFor(UNCONVERTED)).toEqual([])
@@ -159,12 +173,11 @@ describe('only the group field puts a contribution into a group', () => {
     expect(await listMemos('music')).toContain(ASSIGNED_MUSIC)
   })
 
-  // The stamp is what tells "deliberately no group" apart from "never said anything". Two
-  // features read it and neither would complain if it went missing: the submission field
-  // pre-fills from the last contribution that carries one, and the legacy-hashtag adoption
-  // deliberately passes over any contribution that has one. Submitting writes it either way
-  // -- a group was chosen, or none was -- and it rides along on the insert, so a change to
-  // that path could drop it without a single other test noticing.
+  // The stamp is what tells "deliberately no group" apart from "never said anything". The
+  // submission field pre-fills from the last contribution that carries one, and would not
+  // complain if it went missing. Submitting writes it either way -- a group was chosen, or none
+  // was -- and it rides along on the insert, so a change to that path could drop it without a
+  // single other test noticing.
   it('stamps every submission, whether or not a group was chosen', async () => {
     const withGroup = await DbContribution.findOneOrFail({ where: { memo: ASSIGNED_MUSIC } })
     const withoutGroup = await DbContribution.findOneOrFail({ where: { memo: DELIBERATELY_NONE } })
@@ -202,16 +215,17 @@ describe('only the group field puts a contribution into a group', () => {
     expect(await groupsShownFor(WRITTEN_BY_MODERATOR)).toEqual([])
   })
 
-  // A moderator moving a contribution onto a tag that no longer exists -- an admin page
-  // still holding the list from before a rename -- used to empty its group and report
-  // success, taking it out of every group queue at once. Now it refuses, and the
-  // contribution keeps the group it had.
+  // A move onto a group that does not exist is refused, and the contribution keeps the group it
+  // had: emptying its groups would take it out of every group queue at once.
   it('refuses to move a contribution onto a group that does not exist', async () => {
     await loginAs('peter@lustig.de')
     const contribution = await DbContribution.findOneOrFail({ where: { memo: ASSIGNED_MUSIC } })
     const { errors } = await mutate({
       mutation: assignContributionCreationGroups,
-      variables: { contributionId: contribution.id, tags: ['muusic'] },
+      variables: {
+        contributionId: contribution.id,
+        creationGroupIds: [(await creationGroupIdsOf(['music']))[0] + 1000],
+      },
     })
     expect(errors?.[0]?.message).toContain('Unknown creation group(s)')
     expect(await groupsShownFor(ASSIGNED_MUSIC)).toEqual(['music'])

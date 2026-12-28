@@ -5,19 +5,23 @@ import { t } from '@/i18n'
 import type { newPasswordSchema } from '@/schema/Form'
 import { PasswordField } from './PasswordField'
 
+export type NewPasswordFieldsAttrs = {
+  schema: ReturnType<typeof newPasswordSchema>
+  /** beside the field of the old password: the labels say which is the new one */
+  replacing?: boolean
+}
+
 /**
  * The password an account is given, typed twice: `newPassword` with every rule a password
  * keeps, and `newPasswordRepeat`, which has to say the same. The browser offers to make one
  * up, and puts no saved one in. `schema` is the entry of the form's own schema
  * (`newPasswordSchema`): field and form check with one and the same.
  */
-export class NewPasswordFields
-  implements m.ClassComponent<{ schema: ReturnType<typeof newPasswordSchema> }>
-{
+export class NewPasswordFields implements m.ClassComponent<NewPasswordFieldsAttrs> {
   #typed = ''
 
-  view({ attrs: { schema } }: m.CVnode<{ schema: ReturnType<typeof newPasswordSchema> }>) {
-    const repeatLabel = t('form.passwordRepeat')
+  view({ attrs: { schema, replacing } }: m.CVnode<NewPasswordFieldsAttrs>) {
+    const repeatLabel = replacing ? t('form.password_new_repeat') : t('form.passwordRepeat')
     const repeatSchema = v.pipe(
       v.string(),
       v.nonEmpty(() => t('form.validation.requiredField', { fieldName: repeatLabel })),
@@ -34,7 +38,7 @@ export class NewPasswordFields
         m(
           '.col',
           m(PasswordField<typeof schema>, {
-            label: t('form.password'),
+            label: replacing ? t('form.password_new') : t('form.password'),
             name: 'newPassword',
             schema,
             autocomplete: 'new-password',

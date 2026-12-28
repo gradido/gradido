@@ -2,12 +2,12 @@
 
 import { getLogger } from 'config-schema/test/testSetup'
 import { sendChatGroupAddedEmail } from 'core'
+import { fullUser } from 'core/test/fullUser'
 import {
   ChatConversationMemberRole,
   ChatConversationMemberSelect,
   ChatConversationSelect,
   ContactRow,
-  User as DbUser,
   dbDeleteChatConversationMember,
   dbFindChatGroupByUuid,
   dbInsertChatConversationMembers,
@@ -84,22 +84,19 @@ const OLE = Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd')
 const PIA = Uuid.parse('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee')
 const GROUP = Uuid.parse('30000000-0000-4000-8000-000000000009')
 
-const lena = {
-  id: 1,
-  communityUuid: HOME,
-  gradidoID: LENA,
-  alias: 'lena',
-  firstName: 'Lena',
-  lastName: 'Near',
-  foreign: false,
-} as unknown as DbUser
-
 /** A request of Lena's, with a budget of its own. */
 const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lena,
+  user: fullUser({
+    id: 1,
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: 'lena',
+    firstName: 'Lena',
+    lastName: 'Near',
+  }),
 })
 
 const group = {
@@ -127,6 +124,7 @@ const row = (
   joinedAt,
   lastReadMessageId: null,
   mutedAt: null,
+  countsInMenu: true,
 })
 // a ref as the wallet sends it: text
 const ref = (gradidoID: Uuid) => ({
@@ -146,6 +144,7 @@ const contact = (gradidoId: Uuid): ContactRow => ({
   bookings: 1,
   origin: null,
   unreadChatMessages: 0,
+  countsInMenu: true,
   lastChatMessageAt: null,
   lastChatMessageId: null,
   lastBookingId: null,
@@ -212,6 +211,7 @@ beforeEach(() => {
       role: 'owner',
       joinedAt: at(1),
       mutedAt: null,
+      countsInMenu: true,
       memberCount: 4,
       unreadMessages: 0,
       lastMessageAt: null,

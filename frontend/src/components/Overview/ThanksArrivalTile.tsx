@@ -15,7 +15,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { AppAvatar } from '@/components/AppAvatar'
 import { ChatReactionChoice } from '@/components/Chat/ChatReactionChoice'
-import type { TransactionRow } from '@/components/GddTransactionList'
+import type { LinkedUser } from '@/components/GddTransactionList'
 import { I18nText } from '@/components/I18nText'
 import { ThanksNudge } from '@/components/ThanksNudge'
 import { ThankYouGreetingPhoto } from '@/components/ThankYouGreeting/ThankYouGreetingPhoto'
@@ -44,14 +44,16 @@ import IIonLayersSharp from '~icons/ion/layers-sharp'
 import IMdiEmoticonHappyOutline from '~icons/mdi/emoticon-happy-outline'
 import classes from './ThanksArrivalTile.module.scss'
 
-/** A picture as the booking list names it with the booking (utils/transactionPicture). */
+/** A picture as the server names it with a thank-you (utils/transactionPicture). */
 type TransactionPicture = { motif: string | null; hasPicture: boolean }
 
-/** A thank-you received, as the booking list carries it (utils/thanksNudge, `arrivalItems`). */
-export type ThanksBooking = TransactionRow & {
+/** A thank-you received and not answered yet, as the server answers it (`thanksArrivals`). */
+export type ThanksBooking = {
+  id: number
+  amount: string
   memo: string
   linkId: number | null
-  canReact: boolean
+  linkedUser: LinkedUser
   greeting: TransactionPicture | null
   picture: TransactionPicture | null
 }
@@ -79,8 +81,7 @@ export const ThanksArrivalTile = defineComponent({
   name: 'ThanksArrivalTile',
   props: {
     /**
-     * The thank-yous to show, newest first (utils/thanksNudge, `arrivalItems`) -- bookings as the
-     * booking list carries them. ⛔ Decided once by the overview before this tile is painted, and
+     * The thank-yous to show, newest first (utils/thanksNudge, `arrivalItems`). ⛔ Decided once by the overview before this tile is painted, and
      * never changed afterwards.
      */
     thanks: { type: Array as PropType<ThanksBooking[]>, default: () => [] },
@@ -202,7 +203,7 @@ export const ThanksArrivalTile = defineComponent({
       mine.add(booking.id)
       let done
       try {
-        done = await reactToTransaction(apolloClient, { ...booking, reaction: null }, emoji)
+        done = await reactToTransaction(apolloClient, { id: booking.id, canReact: true }, emoji)
       } catch {
         toastError(t('chatThread.reactionFailed'))
         return
@@ -246,7 +247,7 @@ export const ThanksArrivalTile = defineComponent({
     /**
      * A message written to a giver while the overview stands -- in a conversation opened over it from
      * the column beside it: the thank-you is answered (F E-046), and leaves the tile, as the server
-     * will leave it out on the next opening (`answered`). Every thank-you of that person, named the
+     * will leave it out on the next opening. Every thank-you of that person, named the
      * way the chat names a person: without regard to case, a missing community being this one
      * (chatMemberKey). As with a reaction from elsewhere, not one the member reacted to here: there
      * "Dank weitergeben?" stands, a question of its own. Not through `leave`: the keyboard is in the
@@ -409,7 +410,7 @@ export const ThanksArrivalTile = defineComponent({
                         choice the opened booking row has, with the same small heading -- and the same
                         behaviour, `reactToTransaction`, so that a reaction here is the reaction there,
                         mails the giver the first time (W1) and counts the transfer as seen (E-086). */}
-                    {!reacted.has(booking.id) && booking.canReact ? (
+                    {!reacted.has(booking.id) ? (
                       <div class='thanks-arrival-react' data-test='thanks-arrival-react'>
                         <div class='mb-2' aria-hidden='true'>
                           <IMdiEmoticonHappyOutline class='me-2' />
@@ -422,7 +423,7 @@ export const ThanksArrivalTile = defineComponent({
                           onReact={(emoji: string) => react(booking, emoji)}
                         />
                       </div>
-                    ) : reacted.has(booking.id) ? (
+                    ) : (
                       // After the tap, in its place: "Dank weitergeben?", the line of the opened booking
                       // row (W2), under the same key on this device, so that the row is quiet about it
                       // afterwards. Outwards, to somebody -- never back to the giver.
@@ -435,7 +436,7 @@ export const ThanksArrivalTile = defineComponent({
                           onNo={() => notNow(booking)}
                         />
                       </div>
-                    ) : null}
+                    )}
                     {/* Two quiet ways, at the right: into the conversation with the giver, and "Später" --
                         the tile on this device shows it no more, the booking row is left as it is. Once
                         reacted, "Nicht jetzt" of the line above is the way to put it aside, and two ways

@@ -1,5 +1,8 @@
 import {
+  ALIAS_MAX_CHARS,
+  ALIAS_MIN_CHARS,
   AMOUNT_MIN,
+  aliasSchemaWithMessages,
   amountSchemaWithMessages,
   emailSchemaWithMessages,
   FIRST_NAME_MIN_CHARS,
@@ -21,7 +24,7 @@ import {
   supportTicketTextSchemaWithMessages,
 } from 'shared/browser'
 import * as v from 'valibot'
-import { locale, t } from '@/i18n'
+import { d, locale, t } from '@/i18n'
 
 // The rules of the wallet's form fields, for the schema of a form (`components/ui/form/Form.ts`). A
 // rule's sentence is a function: it is said in the language shown when the value is checked. The
@@ -54,7 +57,8 @@ export function amountSchema(max: number, of: keyof typeof AMOUNT_TEXTS = 'amoun
   const texts = AMOUNT_TEXTS[of]
   return amountSchemaWithMessages(max, locale, {
     required: texts.required(),
-    noNumber: texts.noNumber(max),
+    // without a bound the sentence of a number between two would end in "Infinity"
+    noNumber: Number.isFinite(max) ? texts.noNumber(max) : texts.tooSmall(),
     tooSmall: texts.tooSmall(),
     tooLarge: texts.tooLarge(max),
     decimals: texts.decimals(),
@@ -62,15 +66,48 @@ export function amountSchema(max: number, of: keyof typeof AMOUNT_TEXTS = 'amoun
 }
 
 // a memo, a message and a support request share their sentences: those texts say "message"
-const textMessages = (min: number, max: number) => ({
-  required: t('form.validation.memo.required'),
-  tooShort: t('form.validation.memo.min', { min }),
-  tooLong: t('form.validation.memo.max', { max }),
-})
+function textMessages(min: number, max: number) {
+  return {
+    required: t('form.validation.memo.required'),
+    tooShort: t('form.validation.memo.min', { min }),
+    tooLong: t('form.validation.memo.max', { max }),
+  }
+}
 
 /** What a transaction is for: shared's `memoSchemaWithMessages`. */
 export function memoSchema() {
   return memoSchemaWithMessages(textMessages(MEMO_MIN_CHARS, MEMO_MAX_CHARS))
+}
+
+/** What a contribution is for: a memo, its sentences saying "description of the activity". */
+export function contributionMemoSchema() {
+  return memoSchemaWithMessages({
+    required: t('form.validation.contributionMemo.required'),
+    tooShort: t('form.validation.contributionMemo.min', { min: MEMO_MIN_CHARS }),
+    tooLong: t('form.validation.contributionMemo.max', { max: MEMO_MAX_CHARS }),
+  })
+}
+
+/** A day as a date input holds it, at its local midnight: `new Date(day)` is UTC's. */
+function localDay(day: string) {
+  return new Date(`${day}T00:00`)
+}
+
+/** The day of a contribution as a date input holds it (`2026-11-20`), from `min` to `max`. */
+export function contributionDateSchema(min: string, max: string) {
+  return v.pipe(
+    v.string(),
+    v.nonEmpty(() => t('form.validation.contributionDate.required')),
+    // ISO days compare as text
+    v.check(
+      (day) => day >= min,
+      () => t('form.validation.contributionDate.min', { min: d(localDay(min), 'short') }),
+    ),
+    v.check(
+      (day) => day <= max,
+      () => t('form.validation.contributionDate.max', { max: d(localDay(max), 'short') }),
+    ),
+  )
 }
 
 /** A message to a contribution or in a conversation: shared's `messageSchemaWithMessages`. */
@@ -128,6 +165,19 @@ export function lastNameFieldSchema() {
     required: t('form.validation.requiredField', { fieldName }),
     tooShort: t('form.validation.minLength', { fieldName, min: LAST_NAME_MIN_CHARS }),
     tooLong: t('form.validation.maxLength', { fieldName, max: NAME_MAX_CHARS }),
+  })
+}
+
+/** A user name, as shared's `aliasSchema`. Whether it is free the server says (`AliasField`). */
+export function aliasFieldSchema() {
+  const fieldName = t('form.username')
+  return aliasSchemaWithMessages({
+    tooShort: t('form.validation.minLength', { fieldName, min: ALIAS_MIN_CHARS }),
+    tooLong: t('form.validation.maxLength', { fieldName, max: ALIAS_MAX_CHARS }),
+    characters: t('form.validation.username-allowed-chars'),
+    hyphens: t('form.validation.username-hyphens'),
+    // a word the wallet keeps for itself: to the member it is taken
+    notAllowed: t('form.validation.username-unique'),
   })
 }
 

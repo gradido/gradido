@@ -184,18 +184,15 @@ describe('notifyGiverOfReaction, what reads nothing', () => {
     nothingLoaded()
   })
 
-  // A transfer booked here names its giver and its amount; a row this server did not write
+  // A transfer booked here names its giver; a row this server did not write
   // is said, not mailed about.
-  it('a booking that names no giver, or no amount', async () => {
+  it('a booking that names no giver', async () => {
     expect(
       await notifyGiverOfReaction({ ...first, received: { ...received, senderUserId: null } }),
     ).toBe('NO_GIVER')
-    expect(await notifyGiverOfReaction({ ...first, received: { ...received, amount: null } })).toBe(
-      'NO_GIVER',
-    )
 
     nothingLoaded()
-    expect(logger.warn).toHaveBeenCalledTimes(2)
+    expect(logger.warn).toHaveBeenCalledTimes(1)
   })
 })
 

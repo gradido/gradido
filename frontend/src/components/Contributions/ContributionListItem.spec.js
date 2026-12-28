@@ -251,6 +251,7 @@ describe('ContributionListItem', () => {
                 contributionDate: '07/06/2022',
                 memo: 'Ich habe 10 Stunden die Elbwiesen von Müll befreit.',
                 amount: '200',
+                creationGroups: [],
               },
             ],
           ])

@@ -10,8 +10,9 @@ import * as v from 'valibot'
 
 // What the address bar carries is somebody's input: a value of a shape none of these has is
 // no part of the way, and the rest goes on without it.
-const wayPart = <TSchema extends v.GenericSchema<string>>(schema: TSchema) =>
-  v.fallback(v.optional(schema), undefined)
+function wayPart<TSchema extends v.GenericSchema<string>>(schema: TSchema) {
+  return v.fallback(v.optional(schema), undefined)
+}
 
 /** What a way into the wallet carries from page to page: the code of a link, and why one came. */
 export const authWayAttrsSchema = v.pipe(

@@ -14,7 +14,7 @@ import {
 import { supportIsTheirs } from '@/data/Moderator.logic'
 import { graphqlRequest } from '@/graphql/client'
 import { myGroupsChoice, setHandledGroups } from '@/graphql/creationGroups.graphql'
-import { currentLocale, t } from '@/i18n'
+import { t } from '@/i18n'
 import classes from '@/pages/MyGroups.module.css'
 import {
   adminStore,
@@ -25,7 +25,7 @@ import {
 } from '@/store/admin.store'
 import { askOpenCreations } from '@/store/openCreations.store'
 import { askOpenSupportTickets } from '@/store/openSupportTickets.store'
-import { creationGroupLabel } from '@/utils/creationGroupLabel'
+import { creationGroupLabel, creationGroupsByLabel } from '@/utils/creationGroupLabel'
 import { isPhone } from '@/viewport'
 
 const savedSchema = v.object({ setHandledGroups: handledGroupsSchema })
@@ -142,9 +142,7 @@ export class MyGroups implements ClassComponent {
     // by name. The order stays while the moderator ticks: a row must not move away under the finger.
     const ticked = (id: number) =>
       this.ticks.creation.groupIds.has(id) || this.ticks.support.groupIds.has(id)
-    const sorted = [...creationGroups].sort((a, b) =>
-      creationGroupLabel(a).localeCompare(creationGroupLabel(b), currentLocale()),
-    )
+    const sorted = creationGroupsByLabel(creationGroups)
     this.groups = [
       ...sorted.filter(({ id }) => ticked(id)),
       ...sorted.filter(({ id }) => !ticked(id)),

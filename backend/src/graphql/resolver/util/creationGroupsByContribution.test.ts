@@ -23,37 +23,16 @@ describe('creationGroupsByContribution', () => {
     expect(result.get(11)?.map((t) => t.tag)).toEqual(['sports'])
   })
 
-  // ★ The point of the whole change. The links arrive in insertion order, so without the
-  // sort a contribution in several groups is displayed in whatever order the rows happen to
-  // carry -- and nothing downstream re-sorts. The old code did ask the database to sort, but
-  // threw that away: those rows went into a Map keyed by id while the output was built by
-  // walking the links.
-  it('sorts the groups of one contribution alphabetically, whatever order the links came in', () => {
+  it('keeps the order of the links', () => {
     const result = creationGroupsByContribution(
       [
         { contributionId: 10, creationGroupId: 3 },
         { contributionId: 10, creationGroupId: 1 },
-        { contributionId: 10, creationGroupId: 2 },
       ],
       tags,
     )
 
-    expect(result.get(10)?.map((t) => t.tag)).toEqual(['amstetten', 'music', 'sports'])
-  })
-
-  it('sorts every contribution, not just the first', () => {
-    const result = creationGroupsByContribution(
-      [
-        { contributionId: 10, creationGroupId: 3 },
-        { contributionId: 10, creationGroupId: 2 },
-        { contributionId: 11, creationGroupId: 1 },
-        { contributionId: 11, creationGroupId: 2 },
-      ],
-      tags,
-    )
-
-    expect(result.get(10)?.map((t) => t.tag)).toEqual(['amstetten', 'sports'])
-    expect(result.get(11)?.map((t) => t.tag)).toEqual(['amstetten', 'music'])
+    expect(result.get(10)?.map((t) => t.tag)).toEqual(['sports', 'music'])
   })
 
   // A link whose group is gone must be skipped, not rendered as a hole.

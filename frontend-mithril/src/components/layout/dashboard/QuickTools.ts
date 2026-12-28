@@ -8,12 +8,14 @@ import qrcode from '~icons/mdi/qrcode'
 import scan from '~icons/mdi/qrcode-scan'
 import classes from './QuickTools.module.css'
 
+export type QuickToolsAttrs = { place: 'navbar' | 'sidebar' }
+
 /**
  * The four tools of somebody who runs a till, two by two: reading a code above, showing one
  * below. In the navbar on a phone, beside the heading on the desk; the open one says so
  * (`aria-current`), as the router's link did.
  */
-export class QuickTools implements m.ClassComponent<{ place: 'navbar' | 'sidebar' }> {
+export class QuickTools implements m.ClassComponent<QuickToolsAttrs> {
   // a code with an arrow: the member's own, held out (up) or to be paid into (down)
   #code(arrow: string, direction: 'in' | 'out') {
     return m(
@@ -24,7 +26,7 @@ export class QuickTools implements m.ClassComponent<{ place: 'navbar' | 'sidebar
     )
   }
 
-  view({ attrs: { place } }: m.Vnode<{ place: 'navbar' | 'sidebar' }>) {
+  view({ attrs: { place } }: m.Vnode<QuickToolsAttrs>) {
     const tool = (href: string, label: string, test: string, glyph: m.Children) =>
       m(
         m.route.Link,

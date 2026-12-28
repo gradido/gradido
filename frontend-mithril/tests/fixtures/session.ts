@@ -14,6 +14,7 @@ export const bibi = (more = {}) => ({
   klickTipp: { newsletterState: false },
   // asked for by the old wallet's verifyLogin
   aboutMe: null,
+  emailContact: { email: 'bibi@bloxberg.de' },
   ...more,
 })
 
@@ -33,34 +34,40 @@ export async function signIn(
   await page.locator('form button[type="submit"]').click()
 }
 
+// what a wallet asks at once on landing: the Mithril wallet's frame (BalanceCards), the old
+// wallet's shell and overview
+const LANDING_ASKS = [
+  'balance',
+  'gdtBalance',
+  'communityStatistics',
+  'transactionList',
+  'thanksArrivals',
+  'keptPicturePairs',
+  'keptPictures',
+  'favoriteList',
+  'newChatMessagesSince',
+  'supportTicketsMenu',
+  'countContributionsInProgress',
+  'moderationWaiting',
+]
+
 /**
  * Does `how` and waits for the page for members it leads to: waited for after `how`, so that
  * the address shown before it does not count. The old wallet's shell asks at once (the
  * balance, the chat's beat, …) and is told that nothing of it is mocked. None of that is what a
- * spec of the sign-in is about, so what was asked from the landing on is let go; what was
- * asked on the way there is kept for the fixture to report.
+ * spec of the sign-in is about, so it is let go whenever it is asked, before the address is seen
+ * or long after it; every other question is reported. Nothing here waits for the network to be
+ * quiet: a busy runner may draw the page later than any such wait.
  */
-// what the Mithril wallet's frame asks over the pages for members (BalanceCards)
-const FRAME_ASKS = ['balance', 'gdtBalance', 'communityStatistics']
-
 export async function landAt(
   page: Page,
   graphql: Graphql,
   address: RegExp,
   how: () => Promise<unknown>,
 ) {
+  graphql.letGo(LANDING_ASKS)
   await how()
   await page.waitForURL(address)
-  const { length: unanswered } = graphql.unanswered
-  const { length: objections } = graphql.objections
-  await page.waitForLoadState('networkidle')
-  // The Mithril wallet's frame may ask before the address is seen here (the balance, on a fast
-  // runner): what it asks is let go wherever it stands, the rest of the way there kept.
-  const onTheWay = graphql.unanswered
-    .slice(0, unanswered)
-    .filter((name) => !FRAME_ASKS.includes(name))
-  graphql.unanswered.splice(0, graphql.unanswered.length, ...onTheWay)
-  graphql.objections.length = objections
 }
 
 /** Signs in and waits for the page the sign-in leads to. */

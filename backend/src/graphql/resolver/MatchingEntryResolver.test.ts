@@ -419,15 +419,16 @@ describe('MatchingEntryResolver', () => {
       const { dbSelectMatchingEntriesByUserId: read } = jest.requireActual('database')
       let release: () => void = () => undefined
       const held = new Promise<void>((resolve) => (release = resolve))
+      const { promise: reading, resolve: firstReads } = Promise.withResolvers<void>()
       select.mockImplementationOnce(async (...args: unknown[]) => {
+        firstReads()
         const rows = await read(...args)
         await held
         return rows
       })
       const first = accept(offered)
-      for (let i = 0; i < 200 && select.mock.calls.length === 0; i++) {
-        await new Promise((resolve) => setTimeout(resolve, 10))
-      }
+      // or it ended without reading
+      await Promise.race([reading, first])
       expect(select).toHaveBeenCalled()
       const second = accept(offered)
       await Promise.race([second, new Promise((resolve) => setTimeout(resolve, 1000))])

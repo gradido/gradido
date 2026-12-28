@@ -43,7 +43,6 @@ type Query {
   creationGroups: [CreationGroup!]!
   communityCreationGroups: [CreationGroup!]!
   myContributionCreationGroups: [CreationGroup!]!
-  legacyHashtagCounts(id: Int!): LegacyHashtagCounts!
   pendingEmailChange: PendingEmailChange
   adminEmailStatus(userId: Int!): AdminEmailStatus!
   firstCreationStatus: FirstCreationStatus!
@@ -61,12 +60,13 @@ type Query {
   spaces(limit: Int! = 20, page: Int! = 1): SpaceList!
   showFriends: ShowFriends!
   communityStatistics: CommunityStatistics!
-  adminListSupportTickets(onlyResubmission: Boolean! = false, hideResubmission: Boolean! = false, creationGroup: String! = "", query: String! = "", pageSize: Int!, currentPage: Int!, statuses: [SupportTicketStatus!]!): AdminSupportTicketList!
+  adminListSupportTickets(onlyResubmission: Boolean! = false, hideResubmission: Boolean! = false, creationGroupId: Int = null, creationGroup: String! = "", query: String! = "", pageSize: Int!, currentPage: Int!, statuses: [SupportTicketStatus!]!): AdminSupportTicketList!
   adminListSupportTicketMessages(supportTicketId: Int!): [AdminSupportTicketMessage!]!
   adminCountOpenSupportTickets: AdminOpenSupportTickets!
   supportTicketsMenu: SupportTicketsMenu
   listSupportTickets(pageSize: Int!, currentPage: Int!): SupportTicketList!
   listSupportTicketMessages(supportTicketId: Int!): [SupportTicketMessage!]!
+  thanksArrivals: [ThanksArrival!]!
   thankYouCardPaymentTarget(code: String!): ThankYouCardPaymentTarget!
   thankYouCardSettings: ThankYouCardSettings
   thankYouCards: [ThankYouCard!]!
@@ -92,6 +92,8 @@ type Query {
   userLocation: UserLocationResult!
   searchAdminUsers(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): SearchAdminUsersResult!
   searchUsers(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC, filters: SearchUsersFilters, query: String!): SearchUsersResult!
+  searchForeignUsers(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC, query: String!): SearchForeignUsersResult!
+  searchUsersCounts(query: String!): SearchUsersCounts!
   user(identifier: String!, communityIdentifier: String): User!
 }
 
@@ -155,6 +157,7 @@ type ChatGroup {
   role: ChatGroupRole!
   joinedAt: DateTime!
   mutedByMe: Boolean!
+  countsInMenu: Boolean!
   memberCount: Int!
   unreadMessages: Int!
   lastMessageAt: DateTime
@@ -279,6 +282,7 @@ type ChatMessagePage {
   hasMore: Boolean!
   mutedByMe: Boolean!
   partnerReadUpTo: Int
+  countsInMenu: Boolean!
 }
 
 type ChatMessage {
@@ -361,6 +365,7 @@ input MemberAvatarRefInput {
 type ChatUpdate {
   latestId: Int!
   unreadConversations: Int!
+  unreadUncounted: Int!
   messages: [ChatMessage!]!
   hasMore: Boolean!
   edited: [ChatMessage!]!
@@ -478,6 +483,7 @@ type Contact {
   unreadChatMessages: Int!
   lastChatMessageAt: DateTime
   chatPreview: ChatPreview
+  countsInMenu: Boolean!
 }
 
 """What made two members contacts, where it was not a booking"""
@@ -503,7 +509,7 @@ type Transaction {
   decay: Decay!
   memo: String!
   creationDate: DateTime
-  linkedUser: User
+  linkedUser: UserView
   linkedTransactionId: Int
   linkId: Int
   viaThankYouCard: Boolean!
@@ -512,7 +518,6 @@ type Transaction {
   picture: TransactionPicture
   reaction: String
   canReact: Boolean!
-  answered: Boolean!
 }
 
 """Type of the transaction"""
@@ -534,6 +539,15 @@ type Decay {
 
 """The `Duration` scalar type to represent time durations"""
 scalar Duration
+
+type UserView {
+  communityUuid: String!
+  gradidoID: String!
+  alias: String!
+  avatarColorIndex: Int!
+  avatarUpdatedAt: DateTime
+  communityName: String
+}
 
 type ThankYouGreeting {
   motif: String
@@ -671,8 +685,6 @@ type CreationGroup {
   id: Int!
   tag: String!
   name: String
-  hashtagsAdoptedAt: DateTime
-  hashtagsAdoptedCount: Int
 }
 
 type ContributionListResult {
@@ -683,6 +695,7 @@ type ContributionListResult {
 input ContributionFilterArgs {
   query: String = null
   creationGroup: String = null
+  creationGroupId: Int = null
 }
 
 input Paginated {
@@ -704,6 +717,7 @@ input SearchContributionsFilterArgs {
   hideResubmission: Boolean
   onlyResubmission: Boolean
   creationGroup: String = null
+  creationGroupId: Int = null
 }
 
 """Name of the Type of the Contribution Status"""
@@ -745,11 +759,6 @@ type FirstCreationSigner {
   role: String
   eligible: Boolean!
   reason: String!
-}
-
-type LegacyHashtagCounts {
-  exact: Int!
-  loose: Int!
 }
 
 type PendingEmailChange {
@@ -907,6 +916,7 @@ type AdminSupportTicket {
   resubmissionAt: DateTime
   lastMessageType: SupportTicketMessageType
   lastMessageByModerator: Boolean
+  matchingVisible: Boolean!
 }
 
 """
@@ -969,6 +979,7 @@ type SupportTicket {
   creationGroupTag: String
   creationGroupName: String
   createdAt: DateTime!
+  matchingVisible: Boolean!
 }
 
 type SupportTicketMessage {
@@ -981,6 +992,24 @@ type SupportTicketMessage {
   userGradidoID: String
   userCommunityUuid: String
   userAvatarUpdatedAt: DateTime
+}
+
+type ThanksArrival {
+  id: Int!
+  amount: GradidoUnit!
+  memo: String!
+  linkId: Int
+  linkedUser: ThanksGiver!
+  greeting: ThankYouGreeting
+  picture: TransactionPicture
+}
+
+type ThanksGiver {
+  communityUuid: String!
+  gradidoID: String!
+  alias: String!
+  avatarColorIndex: Int!
+  avatarUpdatedAt: DateTime
 }
 
 type ThankYouCardPaymentTarget {
@@ -1107,6 +1136,31 @@ input SearchUsersFilters {
   byDeleted: Boolean = null
 }
 
+type SearchForeignUsersResult {
+  userCount: Int!
+  userList: [ForeignUser!]!
+}
+
+type ForeignUser {
+  userId: Int!
+  gradidoID: String!
+  communityUuid: String!
+  communityName: String
+  alias: String!
+  firstName: String
+  lastName: String
+  createdAt: DateTime!
+  deletedAt: DateTime
+}
+
+type SearchUsersCounts {
+  all: Int!
+  activated: Int!
+  unconfirmed: Int!
+  deleted: Int!
+  foreign: Int!
+}
+
 type Mutation {
   confirmEmail(code: String!): Boolean!
   resendConfirmationEmail: Boolean!
@@ -1121,12 +1175,14 @@ type Mutation {
   renameChatGroup(groupUuid: String!, title: String!): ChatGroup!
   markChatGroupRead(groupUuid: String!, upToMessageId: Int!): Boolean!
   setChatGroupMuted(groupUuid: String!, muted: Boolean!): Boolean!
+  setChatGroupCountsInMenu(groupUuid: String!, countsInMenu: Boolean!): Boolean!
   setChatMessageReaction(messageUuid: String!, emoji: String): ChatMessage!
   markChatConversationRead(ref: MemberAvatarRefInput!, upToMessageId: Int!): Boolean!
   markChatTransfersSeen(ref: MemberAvatarRefInput!, upToTransactionId: Int!): Int!
   markTransferSeen(transactionId: Int!): Boolean!
   sendChatMessage(ref: MemberAvatarRefInput!, body: String!, notify: ChatMessageNotify!, image: ChatImageInput, replyTo: String, origin: ChatMessageOrigin): ChatMessage!
   setChatConversationMuted(ref: MemberAvatarRefInput!, muted: Boolean!): Boolean!
+  setChatConversationCountsInMenu(ref: MemberAvatarRefInput!, countsInMenu: Boolean!): Boolean!
   createChatVideoServer(input: ChatVideoServerInput!): ChatVideoServerRow!
   updateChatVideoServer(input: ChatVideoServerInput!, id: Int!): ChatVideoServerRow!
   deleteChatVideoServer(id: Int!): Boolean!
@@ -1146,10 +1202,10 @@ type Mutation {
   updateContributionLink(id: Int!, amount: GradidoUnit!, name: String!, memo: String!, cycle: String!, validFrom: String, validTo: String, maxAmountPerMonth: GradidoUnit, maxPerCycle: Int!): ContributionLink!
   createContributionMessage(contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
   adminCreateContributionMessage(contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
-  createContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroups: [String!] = []): UnconfirmedContribution!
-  assignContributionCreationGroups(tags: [String!]!, contributionId: Int!): Boolean!
+  createContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!]): UnconfirmedContribution!
+  assignContributionCreationGroups(creationGroupIds: [Int!]!, contributionId: Int!): Boolean!
   deleteContribution(id: Int!): Boolean!
-  updateContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroups: [String!] = [], contributionId: Int!): UnconfirmedContribution!
+  updateContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!], contributionId: Int!): UnconfirmedContribution!
   adminCreateContribution(email: String!, amount: GradidoUnit!, memo: String!, creationDate: String!): [GradidoUnit!]!
   adminUpdateContribution(id: Int!, amount: GradidoUnit, memo: String, creationDate: String, resubmissionAt: String): AdminUpdateContribution!
   adminDeleteContribution(id: Int!): Boolean!
@@ -1168,7 +1224,6 @@ type Mutation {
   testCreaModel(input: CreaSettingsInput!): CreaModelTestResult!
   addCreationGroup(name: String, tag: String!): CreationGroup!
   editCreationGroup(name: String, tag: String, id: Int!): CreationGroup!
-  adoptLegacyHashtags(includeLoose: Boolean!, id: Int!): CreationGroup!
   requestEmailChange(password: String!, email: String!): PendingEmailChange!
   resendEmailChange: PendingEmailChange!
   confirmEmailChange(code: String!): String!
@@ -1190,6 +1245,8 @@ type Mutation {
   setMatchingEntryActive(active: Boolean!, uuid: String!): MatchingEntry!
   setMatchingEntryExactSentence(exactSentence: Boolean!, uuid: String!): MatchingEntry!
   deleteMatchingEntry(uuid: String!): Boolean!
+  adminOpenMemberMatching(gradidoID: String!): MemberMatching!
+  supportOpenMemberMatching(supportTicketId: Int!): MemberMatching!
   declareProjectAccount: Boolean!
   requestCreationRight: Boolean!
   setCreationAllowed(allowed: Boolean!, userId: Int!): Boolean!
@@ -1200,8 +1257,9 @@ type Mutation {
   adminDeleteSupportTicket(supportTicketId: Int!): Boolean!
   adminSetSupportTicketsActive(active: Boolean!): Boolean!
   adminSetSupportDuty(supportDuty: Boolean!, userId: Int!): Boolean!
-  adminReassignSupportTicket(creationGroupTag: String!, supportTicketId: Int!): Boolean!
-  createSupportTicket(creationGroupTag: String, text: String!): SupportTicket!
+  adminReassignSupportTicket(creationGroupId: Int = null, supportTicketId: Int!): Boolean!
+  createSupportTicket(matchingVisible: Boolean! = false, creationGroupId: Int = null, text: String!): SupportTicket!
+  setSupportTicketMatchingVisible(matchingVisible: Boolean!, supportTicketId: Int!): Boolean!
   createSupportTicketMessage(message: String!, supportTicketId: Int!): SupportTicketMessage!
   closeSupportTicket(supportTicketId: Int!): Boolean!
   createThankYouCardPayment(code: String!, amount: GradidoUnit!, memo: String!): ThankYouCardPayment!
@@ -1213,8 +1271,8 @@ type Mutation {
   blockThankYouCard(cardId: Int!): ThankYouCard!
   unblockThankYouCard(cardId: Int!): ThankYouCard!
   setTransactionReaction(transactionId: Int!, emoji: String): String
-  setMyCreationGroups(tags: [String!]!): [CreationGroup!]!
-  setUserCreationGroups(tags: [String!]!, userId: Int!): [CreationGroup!]!
+  setMyCreationGroups(creationGroupIds: [Int!]!): [CreationGroup!]!
+  setUserCreationGroups(creationGroupIds: [Int!]!, userId: Int!): [CreationGroup!]!
   setModeratorCreationGroupScope(scope: [String!]!, userId: Int!): [String!]!
   setHandledGroups(support: HandledGroupsInput!, creation: HandledGroupsInput!): HandledGroups!
   setUserNote(about: UserNoteSubjectInput!, note: String!): Boolean!
@@ -1417,6 +1475,28 @@ input EventMatchingEntryInput {
   summary: String!
   details: String
   remote: Boolean!
+}
+
+type MemberMatching {
+  gradidoID: String!
+  alias: String!
+  access: GmsUserAuthenticationResult!
+  entries: [MemberMatchingEntry!]!
+}
+
+type MemberMatchingEntry {
+  uuid: String!
+  matchingType: String!
+  summary: String!
+  details: String
+  remote: Boolean!
+  active: Boolean!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  keyed: Boolean!
+  exactSentence: Boolean!
+  coreWords: [String!]!
+  otherWords: [String!]!
 }
 
 input ProjectBrandingInput {

@@ -2,7 +2,7 @@ import m from 'mithril'
 import { t } from '@/i18n'
 import { Modal } from './Modal'
 
-type Attrs = {
+export type ConfirmModalAttrs = {
   title: string
   /** the words of the button that agrees */
   yes: string
@@ -21,8 +21,8 @@ const BUTTON_CLASS = { primary: 'btn-primary', danger: 'btn-danger', success: 'b
  * The question before a step that cannot simply be taken back: its children in the middle of
  * the screen, a button that agrees and one that does not. Escape and a click beside it are a no.
  */
-export class ConfirmModal implements m.ClassComponent<Attrs> {
-  view({ attrs, children }: m.Vnode<Attrs>) {
+export class ConfirmModal implements m.ClassComponent<ConfirmModalAttrs> {
+  view({ attrs, children }: m.Vnode<ConfirmModalAttrs>) {
     return m(
       Modal,
       {

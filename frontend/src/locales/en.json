@@ -67,6 +67,7 @@
     "error-format": "Your browser cannot open this image. Please choose a JPEG or PNG.",
     "error-heic": "Your browser cannot open this image. It is a HEIC, the iPhone camera format. Convert it to JPEG, or choose the picture directly on your iPhone.",
     "error-too-large": "This image is too large. Please choose one under {limit} MB.",
+    "frame": "Image section: move it with the arrow keys",
     "measure": "Source file {source} KB, {result} KB will be sent",
     "mirror": "Mirror",
     "pick-hint": "Drag an image here, paste it or choose one below",
@@ -126,6 +127,11 @@
     },
     "text": "Local circles, study circles, projects, events and congresses"
   },
+  "chatBell": {
+    "countsInMenu": "Show new messages at “Chat” in the menu",
+    "heading": "Notifications: {name}",
+    "uncounted": "Not shown at “Chat” in the menu"
+  },
   "chatForward": {
     "byEmailMany": "Also by e-mail to the {count} contacts",
     "byEmailOne": "Also by e-mail to {name}",
@@ -149,6 +155,7 @@
     "announceTo": "Announcement by e-mail to {n} member | Announcement by e-mail to all {n} members",
     "announced": "Also by e-mail, as an announcement",
     "announcement": "Announcement",
+    "announcementsByEmail": "Get announcements by e-mail",
     "count": "{n} group | {n} groups",
     "create": "Create group",
     "empty": "No messages in this group yet.",
@@ -168,10 +175,6 @@
     "moderator": "Moderator",
     "moderatorOff": "Remove as moderator",
     "moderatorOn": "Make moderator",
-    "muteOff": "Muted — no announcements by e-mail from {name}",
-    "muteOn": "Mute the group {name}",
-    "muted": "Muted",
-    "mutedHint": "Muted: no more announcements by e-mail from {name}. You will see new messages here.",
     "name": "Name of the group",
     "namePlaceholder": "e.g. Gradido Café Berlin",
     "new": "New group",
@@ -210,7 +213,6 @@
     "renameGo": "Save",
     "renameTitle": "Rename the group",
     "since": "Group since {date}",
-    "unmutedHint": "No longer muted: announcements from {name} come by e-mail again.",
     "videoAskBody": "Everyone in the group will get the link as a message.",
     "videoAskTitle": "Start a video call in the group {name}?",
     "videoByEmail": "Invitation by e-mail to everyone",
@@ -341,9 +343,7 @@
     "mailed": "Also by e-mail",
     "menuLabel": "Message",
     "menuMore": "Options for this message",
-    "muteOff": "Muted — no e-mails about chat messages from {name}",
-    "muteOn": "Mute {name}",
-    "mutedHint": "Muted: no more e-mails about chat messages from {name}. You will see new messages here. Letters sent with “Send email” still arrive.",
+    "messagesByEmail": "Get e-mails about chat messages",
     "notMailedMuted": "No e-mail — {name} has turned off e-mails for your conversation.",
     "notReachable": "The conversation history could not be loaded.",
     "notSent": "The message could not be sent. Your text stays here.",
@@ -376,7 +376,6 @@
     "textNotCopied": "Unfortunately, your device does not allow copying.",
     "transferReceived": "{name} has sent you {amount} Gradido",
     "transferSent": "You have sent {name} {amount} Gradido",
-    "unmutedHint": "No longer muted: you will get e-mails about chat messages from {name} again.",
     "unreadBadge": "{n} conversation with new messages | {n} conversations with new messages",
     "unreadDot": "New chat messages",
     "videoAddToCalendar": "Add to calendar",
@@ -761,6 +760,7 @@
     "cancel": "Cancel",
     "change": "Change",
     "check_now": "Check now",
+    "clear": "Clear the field",
     "close": "Close",
     "collapse": "Collapse",
     "community-not-reachable": "This community cannot be reached right now. Please check which community is selected.",
@@ -1156,6 +1156,16 @@
       "searchFailed": "The search is not reachable right now.",
       "searchHere": "Search here",
       "searchRejected": "The search was refused."
+    },
+    "member": {
+      "entries": "Entries of {name}",
+      "loading": "Loading the matching",
+      "lookOnly": "You can look at everything, but change nothing and write to nobody.",
+      "noWords": "No keywords.",
+      "sharedWords": "Shared keywords:",
+      "title": "You are viewing the matching of {name}.",
+      "unavailable": "The matching of this member cannot be shown right now.",
+      "wordsHint": "Under each entry are the keywords made of it, always in German. Bold is what or whom it is about."
     },
     "new": {
       "cancel": "Cancel",
@@ -1670,6 +1680,10 @@
       "deleted": "deleted",
       "inProgress": "There is a question from the moderators.",
       "open": "sent, waiting for an answer"
+    },
+    "matching": {
+      "hint": "Only look, change nothing. It applies until the request is closed or you remove the tick.",
+      "label": "The support team may look at my matching"
     },
     "messagesReached": "This request already has {max} messages. Please start a new request.",
     "messagesReachedOff": "This request already has {max} messages. You can reach the support team at {mail}.",

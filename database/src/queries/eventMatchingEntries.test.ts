@@ -10,6 +10,7 @@ import {
   dbInsertEventMatchingEntry,
   dbTakeEventMatchingEntry,
 } from './eventMatchingEntries'
+import { dbWaitUntilRowLockAwaited } from './informationSchemaTables'
 import { dbInsertMatchingEntry } from './matchingEntries'
 
 // the rows by name, each a uuid of its own for the whole run
@@ -318,9 +319,9 @@ describe('eventMatchingEntries query test', () => {
           if (!taken) {
             return false
           }
-          // Held for a moment with the note taken and nothing written for good yet, so that
-          // the other one arrives while this one is under way.
-          await new Promise((resolve) => setTimeout(resolve, 150))
+          // Held with the note taken and nothing written for good yet, until the other one
+          // waits for it.
+          await dbWaitUntilRowLockAwaited('event_matching_entries')
           await dbInsertMatchingEntry(
             {
               uuid: uuidOf(`event-entry-${n}`),
@@ -356,7 +357,7 @@ describe('eventMatchingEntries query test', () => {
         .transaction(async (tx: DrizzleTransaction) => {
           await dbTakeEventMatchingEntry(MAREN, tx)
           firstHoldsTheNote()
-          await new Promise((resolve) => setTimeout(resolve, 150))
+          await dbWaitUntilRowLockAwaited('event_matching_entries')
           throw new Undone()
         })
         .catch((error) => {

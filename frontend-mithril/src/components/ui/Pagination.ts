@@ -3,7 +3,7 @@ import m from 'mithril'
 import './Pagination.css'
 import { t } from '@/i18n'
 
-type Attrs = {
+export type PaginationAttrs = {
   /** the page shown, from 1 */
   page: number
   pages: number
@@ -19,7 +19,7 @@ type Attrs = {
  * the list items are no part of it, the page shown says `aria-current`, and an arrow that
  * leads nowhere is still reached by the keys.
  */
-export class Pagination implements m.ClassComponent<Attrs> {
+export class Pagination implements m.ClassComponent<PaginationAttrs> {
   /**
    * The pages a pager of `limit` places shows around `page`, as bootstrap-vue-next laid them
    * out: `page` in the middle where the ends allow it. On a small screen (`smHidden`) the page
@@ -62,17 +62,17 @@ export class Pagination implements m.ClassComponent<Attrs> {
   // the last page leads nowhere now, and is no button any more. It goes to the page shown.
   #hadFocus = false
 
-  onbeforeupdate(_vnode: m.Vnode<Attrs>, old: m.VnodeDOM<Attrs>) {
+  onbeforeupdate(_vnode: m.Vnode<PaginationAttrs>, old: m.VnodeDOM<PaginationAttrs>) {
     this.#hadFocus = old.dom.contains(document.activeElement)
   }
 
-  onupdate({ dom }: m.VnodeDOM<Attrs>) {
+  onupdate({ dom }: m.VnodeDOM<PaginationAttrs>) {
     if (this.#hadFocus && !dom.contains(document.activeElement)) {
       dom.querySelector<HTMLElement>('[aria-current]')?.focus()
     }
   }
 
-  view({ attrs: { page, pages, onpage, limit, class: classes } }: m.Vnode<Attrs>) {
+  view({ attrs: { page, pages, onpage, limit, class: classes } }: m.Vnode<PaginationAttrs>) {
     const arrow = (to: number, text: string, label: string) =>
       to < 1 || to > pages
         ? m(

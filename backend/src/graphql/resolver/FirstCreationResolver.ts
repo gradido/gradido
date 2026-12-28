@@ -9,7 +9,7 @@ import {
   startFirstCreationTest,
   submitFirstCreation,
 } from '@/interactions/firstCreation/FirstCreation.context'
-import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 /**
@@ -22,7 +22,7 @@ export class FirstCreationResolver {
   @Authorized([RIGHTS.FIRST_CREATION])
   @Query(() => FirstCreationStatus)
   async firstCreationStatus(@Ctx() context: Context): Promise<FirstCreationStatus> {
-    return readFirstCreationStatus(getUser(context), getClientTimezoneOffset(context))
+    return readFirstCreationStatus(getUserLegacy(context), getClientTimezoneOffset(context))
   }
 
   @Authorized([RIGHTS.FIRST_CREATION])
@@ -32,7 +32,7 @@ export class FirstCreationResolver {
     @Ctx() context: Context,
   ): Promise<FirstCreationStatus> {
     const result = await submitFirstCreation(
-      getUser(context),
+      getUserLegacy(context),
       entries,
       getClientTimezoneOffset(context),
     )
@@ -45,7 +45,7 @@ export class FirstCreationResolver {
   @Authorized([RIGHTS.FIRST_CREATION])
   @Mutation(() => Boolean)
   async skipFirstCreation(@Ctx() context: Context): Promise<boolean> {
-    await skipFirstCreation(getUser(context))
+    await skipFirstCreation(getUserLegacy(context))
     return true
   }
 
@@ -61,7 +61,7 @@ export class FirstCreationResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const result = await startFirstCreationTest(
-      getUser(context),
+      getUserLegacy(context),
       withBooking,
       getClientTimezoneOffset(context),
     )

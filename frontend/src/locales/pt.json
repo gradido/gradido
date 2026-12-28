@@ -67,6 +67,7 @@
     "error-format": "O navegador não consegue abrir esta imagem. Escolhe um JPEG ou PNG.",
     "error-heic": "O navegador não consegue abrir esta imagem. É um HEIC, o formato da câmara do iPhone. Converte-a para JPEG ou escolhe a imagem diretamente no iPhone.",
     "error-too-large": "Esta imagem é demasiado grande. Escolhe uma com menos de {limit} MB.",
+    "frame": "Recorte da imagem: move-o com as teclas de seta",
     "measure": "Ficheiro original {source} KB, serão enviados {result} KB",
     "mirror": "Espelhar",
     "pick-hint": "Arrasta uma imagem para aqui, cola-a ou escolhe uma abaixo",
@@ -126,6 +127,11 @@
     },
     "text": "Círculos locais, círculos de estudo, projetos, eventos e congressos"
   },
+  "chatBell": {
+    "countsInMenu": "Mostrar as novas mensagens em «Chat» no menu",
+    "heading": "Notificações: {name}",
+    "uncounted": "Não é mostrado em «Chat» no menu"
+  },
   "chatForward": {
     "byEmailMany": "Também por e-mail para os {count} contactos",
     "byEmailOne": "Também por e-mail para {name}",
@@ -149,6 +155,7 @@
     "announceTo": "Anúncio por e-mail a {n} membro | Anúncio por e-mail a todos os {n} membros",
     "announced": "Também por e-mail, como anúncio",
     "announcement": "Anúncio",
+    "announcementsByEmail": "Receber os anúncios por e-mail",
     "count": "{n} grupo | {n} grupos",
     "create": "Criar grupo",
     "empty": "Ainda não há mensagens neste grupo.",
@@ -168,10 +175,6 @@
     "moderator": "Moderador",
     "moderatorOff": "Retirar o papel de moderador",
     "moderatorOn": "Tornar moderador",
-    "muteOff": "Silenciado — sem anúncios por e-mail de {name}",
-    "muteOn": "Silenciar o grupo {name}",
-    "muted": "Silenciado",
-    "mutedHint": "Silenciado: deixas de receber anúncios por e-mail de {name}. Vês as novas mensagens aqui.",
     "name": "Nome do grupo",
     "namePlaceholder": "p. ex. Café Gradido Berlim",
     "new": "Novo grupo",
@@ -210,7 +213,6 @@
     "renameGo": "Guardar",
     "renameTitle": "Mudar o nome do grupo",
     "since": "Grupo desde {date}",
-    "unmutedHint": "Já não está silenciado: voltas a receber os anúncios de {name} por e-mail.",
     "videoAskBody": "Todos os membros do grupo recebem a ligação numa mensagem.",
     "videoAskTitle": "Iniciar uma videochamada no grupo {name}?",
     "videoByEmail": "Convite por e-mail a todos",
@@ -341,9 +343,7 @@
     "mailed": "Também por e-mail",
     "menuLabel": "Mensagem",
     "menuMore": "Mais opções para esta mensagem",
-    "muteOff": "Conversa silenciada — sem e-mails sobre as mensagens de chat de {name}",
-    "muteOn": "Silenciar {name}",
-    "mutedHint": "Conversa silenciada: deixas de receber e-mails sobre as mensagens de chat de {name}. Vês as novas mensagens aqui. As cartas enviadas com «Enviar e-mail» continuam a chegar.",
+    "messagesByEmail": "Receber e-mails sobre as mensagens de chat",
     "notMailedMuted": "Sem e-mail — {name} desativou os e-mails da vossa conversa.",
     "notReachable": "Não foi possível carregar o histórico da conversa.",
     "notSent": "Não foi possível enviar a mensagem. O teu texto fica aqui.",
@@ -376,7 +376,6 @@
     "textNotCopied": "Infelizmente, o teu dispositivo não permite copiar.",
     "transferReceived": "{name} enviou-te {amount} Gradido",
     "transferSent": "Enviaste {amount} Gradido a {name}",
-    "unmutedHint": "Conversa já não silenciada: voltas a receber e-mails sobre as mensagens de chat de {name}.",
     "unreadBadge": "{n} conversa com novas mensagens | {n} conversas com novas mensagens",
     "unreadDot": "Novas mensagens no chat",
     "videoAddToCalendar": "Adicionar ao calendário",
@@ -761,6 +760,7 @@
     "cancel": "Cancelar",
     "change": "Alterar",
     "check_now": "Verificar agora",
+    "clear": "Limpar o campo",
     "close": "Fechar",
     "collapse": "Recolher",
     "community-not-reachable": "Esta comunidade não está acessível neste momento. Verifica que comunidade está selecionada.",
@@ -1156,6 +1156,16 @@
       "searchFailed": "A pesquisa não está acessível neste momento.",
       "searchHere": "Procurar aqui",
       "searchRejected": "A pesquisa foi recusada."
+    },
+    "member": {
+      "entries": "Entradas de {name}",
+      "loading": "A carregar o matching",
+      "lookOnly": "Podes ver tudo, mas não alterar nada nem escrever a ninguém.",
+      "noWords": "Sem palavras-chave.",
+      "sharedWords": "Palavras-chave em comum:",
+      "title": "Estás a ver o matching de {name}.",
+      "unavailable": "Neste momento não é possível mostrar o matching deste membro.",
+      "wordsHint": "Por baixo de cada entrada estão as palavras-chave que dela foram tiradas, sempre em alemão. A negrito, de que ou de quem se trata."
     },
     "new": {
       "cancel": "Cancelar",
@@ -1670,6 +1680,10 @@
       "deleted": "eliminado",
       "inProgress": "Há uma questão dos moderadores.",
       "open": "enviado, à espera de resposta"
+    },
+    "matching": {
+      "hint": "Só ver, sem alterar nada. É válido até o pedido ser fechado ou tirares o visto.",
+      "label": "O suporte pode ver o meu matching"
     },
     "messagesReached": "Este pedido já tem {max} mensagens. Faz um novo pedido, por favor.",
     "messagesReachedOff": "Este pedido já tem {max} mensagens. Podes contactar o suporte através de {mail}.",

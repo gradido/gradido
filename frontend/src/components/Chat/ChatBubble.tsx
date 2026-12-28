@@ -1182,10 +1182,10 @@ export const ChatBubble = defineComponent({
           <div class={c('chat-bubble-meta')}>
             {/* The reactions to the message (Bernd, 11.10.2026): each emoji once, with how many
                 reacted where it is more than one, one's own set apart -- at the left end of the
-                foot line, in its height. ⛔ In the line that is there already, not in one of their
-                own under the bubble: a reaction arrives with the beat, at any time, and a new line
-                would move every message below it under a reading eye or a finger. Not buttons:
-                what is set here is set in the menu, where one's own is the pressed one.
+                foot line, beside the hour and not in a line of their own: a reaction arrives with
+                the beat, at any time, and moves the messages below it by as little as its height
+                over the line's. Not buttons: what is set here is set in the menu, where one's own
+                is the pressed one.
 
                 For the ear a lead, and then each reaction in ONE piece (`reactionSaid`): the emoji,
                 which says its own name, how many, and that it is one's own -- what the eye gets is

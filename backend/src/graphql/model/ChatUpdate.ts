@@ -19,6 +19,7 @@ export class ChatUpdate {
   constructor(
     latestId: number,
     unreadConversations: number,
+    unreadUncounted: number,
     messages: ChatMessage[],
     hasMore: boolean,
     edited: ChatMessage[],
@@ -31,6 +32,7 @@ export class ChatUpdate {
   ) {
     this.latestId = latestId
     this.unreadConversations = unreadConversations
+    this.unreadUncounted = unreadUncounted
     this.messages = messages
     this.hasMore = hasMore
     this.edited = edited
@@ -55,12 +57,21 @@ export class ChatUpdate {
   /**
    * In how many of the caller's conversations something waits unread: people, not messages --
    * three unread messages from Lena are one thing to see to. A muted conversation counts
-   * (E-024: mute is about mail, not about seeing). A person who sent the caller a transfer they
+   * (E-024: mute is about mail, not about seeing), one the caller took out of the number does
+   * not (`unreadUncounted`). A person who sent the caller a transfer they
    * have not seen counts too, and once, whether a message of theirs waits as well or not (Chat
    * E-086).
    */
   @Field(() => Int)
   unreadConversations: number
+
+  /**
+   * In how many conversations something waits unread that the caller took out of the number
+   * (setChatGroupCountsInMenu). Shown nowhere as a number: the wallet asks its list again when it
+   * moves, for the dot at the group.
+   */
+  @Field(() => Int)
+  unreadUncounted: number
 
   /** The new messages of all the caller's conversations, oldest first, the caller's own too. */
   @Field(() => [ChatMessage])

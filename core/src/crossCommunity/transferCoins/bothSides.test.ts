@@ -1,8 +1,14 @@
 // AI-GENERATED — not an architecture reference
 import { beforeEach, describe, expect, it, mock } from 'bun:test'
 import * as database from 'database'
-import { PendingTransactionSelect, TransactionTypeId } from 'database'
-import { GradidoUnit, PendingTransactionState, UserPublicInfo, Uuid } from 'shared'
+import { PendingTransactionSelect } from 'database'
+import {
+  GradidoUnit,
+  PendingTransactionState,
+  TransactionTypeId,
+  UserPublicInfo,
+  Uuid,
+} from 'shared'
 import { getLogger } from '../../../../config-schema/test/testSetup.bun'
 import { LOG4JS_BASE_CATEGORY_NAME } from '../../config/const'
 import { UserBalance } from '../../logic'
@@ -56,9 +62,10 @@ const sameAmount = (a: GradidoUnit | null, b: GradidoUnit) => a !== null && a.co
 
 describe('mapToPendingTx', () => {
   it('writes the SEND row from the sender with the recipient linked, the amount leaving', () => {
-    const row = mapToPendingTx(tx, balance, recipientUser, 5, TransactionTypeId.SEND)
+    const row = mapToPendingTx(tx, balance, recipientUser, 5, 31, TransactionTypeId.SEND)
     expect(row).toMatchObject({
       userId: 5,
+      linkedUserId: 31,
       userCommunityUuid: HOME,
       userGradidoId: tx.sender.gradidoId,
       userName: 'bibi',
@@ -72,15 +79,16 @@ describe('mapToPendingTx', () => {
       previous: 7,
       decayStart: balance.decay.start,
     })
-    expect(sameAmount(row.amount!, GradidoUnit.fromNumber(-12.5))).toBe(true)
-    expect(sameAmount(row.balance!, balance.balance)).toBe(true)
-    expect(sameAmount(row.decay!, balance.decay.decay)).toBe(true)
+    expect(sameAmount(row.amount, GradidoUnit.fromNumber(-12.5))).toBe(true)
+    expect(sameAmount(row.balance, balance.balance)).toBe(true)
+    expect(sameAmount(row.decay, balance.decay.decay)).toBe(true)
   })
 
   it('writes the RECEIVE row from the recipient with the sender linked, the amount arriving', () => {
-    const row = mapToPendingTx(tx, balance, recipientUser, 9, TransactionTypeId.RECEIVE)
+    const row = mapToPendingTx(tx, balance, recipientUser, 9, null, TransactionTypeId.RECEIVE)
     expect(row).toMatchObject({
       userId: 9,
+      linkedUserId: null,
       userCommunityUuid: PEER,
       userGradidoId: recipientUser.gradidoId,
       userName: 'peter',
@@ -89,7 +97,7 @@ describe('mapToPendingTx', () => {
       linkedUserName: 'bibi',
       typeId: TransactionTypeId.RECEIVE,
     })
-    expect(sameAmount(row.amount!, GradidoUnit.fromNumber(12.5))).toBe(true)
+    expect(sameAmount(row.amount, GradidoUnit.fromNumber(12.5))).toBe(true)
   })
 })
 
@@ -98,7 +106,7 @@ describe('findPendingTransaction', () => {
   const written = (typeId: TransactionTypeId.SEND | TransactionTypeId.RECEIVE) =>
     ({
       id: 42,
-      ...mapToPendingTx(tx, balance, recipientUser, 5, typeId),
+      ...mapToPendingTx(tx, balance, recipientUser, 5, null, typeId),
     }) as PendingTransactionSelect
 
   beforeEach(() => {

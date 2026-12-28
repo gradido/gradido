@@ -32,7 +32,7 @@ export interface ThankYouGreetingPictureInfo {
  * What of a link decides who gets the picture of its greeting. Only columns this community
  * writes itself: the member who made the link (createTransactionLink), until when it waits, who
  * accepted it and when (executeTransaction; for a link accepted from another community
- * storeLinkAsRedeemed writes the id of that member's mirror row here), and when it was deleted.
+ * settlePendingTransaction writes the id of that member's mirror row here), and when it was deleted.
  */
 export type ThankYouGreetingPictureLink = Pick<
   TransactionLinksSelect,

@@ -154,7 +154,9 @@ export const PublicProfile = defineComponent({
 
         <div class='mt-4'>
           <div class='small'>{t('public-profile.address')}</div>
-          <GradidoAddressCopy alias={alias.value} />
+          {/* The page behind the address: a link to it would lead here again, so the whole
+              address only copies. */}
+          <GradidoAddressCopy alias={alias.value} linked={false} />
         </div>
 
         {/* The community is named here and not in the button: "Create an account with

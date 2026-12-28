@@ -8,6 +8,7 @@ import {
   storeChatMessage,
   storeChatMessageImages,
 } from 'core'
+import { fullUser } from 'core/test/fullUser'
 import {
   ChatConversationMemberSelect,
   ChatConversationSelect,
@@ -122,7 +123,14 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: user(LENA),
+  user: fullUser({
+    id: IDS[LENA.toString()],
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: ALIASES[LENA.toString()],
+    firstName: ALIASES[LENA.toString()],
+    lastName: 'Near',
+  }),
 })
 
 const group = {
@@ -145,6 +153,7 @@ const lenasRow = {
   joinedAt: new Date('2026-09-29T08:00:00.000Z'),
   lastReadMessageId: null,
   mutedAt: null,
+  countsInMenu: true,
 } as ChatConversationMemberSelect
 
 const row = (rest: Partial<ChatMessageSelect> = {}): ChatMessageSelect => ({

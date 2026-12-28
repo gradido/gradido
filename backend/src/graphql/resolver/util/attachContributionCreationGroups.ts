@@ -1,6 +1,6 @@
 import {
   ContributionCreationGroup as DbContributionCreationGroup,
-  dbSelectCreationGroupsByIds,
+  findCreationGroupsByIds,
 } from 'database'
 import { In } from 'typeorm'
 import { CreationGroup } from '@/graphql/model/CreationGroup'
@@ -16,12 +16,12 @@ export interface HasCreationGroups {
 
 // Group functions: fill in the groups a contribution belongs to, for display.
 // A contribution belongs to the groups it is linked to — nothing else. A "#word" in a memo
-// is ordinary text; the inline convention that predates the group field is adopted into
-// real links per group, from the admin.
-// Batched: two queries for the whole page, not one per contribution.
-export const attachContributionCreationGroups = async (
+// is ordinary text.
+// Batched: one query for the links of the whole page, the groups come from the cache; only a
+// group the cache does not know yet is asked for.
+export async function attachContributionCreationGroups(
   contributions: HasCreationGroups[],
-): Promise<void> => {
+): Promise<void> {
   if (contributions.length === 0) {
     return
   }
@@ -34,8 +34,10 @@ export const attachContributionCreationGroups = async (
     }
     return
   }
-  const canonical = await dbSelectCreationGroupsByIds(links.map((link) => link.creationGroupId))
-  const structured = creationGroupsByContribution(links, canonical)
+  const structured = creationGroupsByContribution(
+    links,
+    await findCreationGroupsByIds([...new Set(links.map((link) => link.creationGroupId))]),
+  )
 
   for (const contribution of contributions) {
     contribution.creationGroups = (structured.get(contribution.id) ?? []).map(

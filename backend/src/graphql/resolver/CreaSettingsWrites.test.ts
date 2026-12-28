@@ -20,7 +20,7 @@ jest.mock('database', () => ({
   dbSetFirstCreationSignerUserId: jest.fn(),
 }))
 jest.mock('@/apis/anthropic/crea/settings', () => ({
-  CREA_EFFORTS: ['disabled', 'low', 'medium', 'high', 'xhigh', 'max'],
+  ...jest.requireActual('@/apis/anthropic/crea/settings'),
   defaultCreaModel: () => 'claude-sonnet-5',
   readCreaSettings: jest.fn(),
   writeCreaSettings: jest.fn(),
@@ -68,6 +68,12 @@ describe('the two writes behind the Crea settings', () => {
     // a paid run, or restart one that had been deliberately stopped.
     expect(writeSettings).toHaveBeenCalled()
     expect(updateHomeCommunity).not.toHaveBeenCalled()
+  })
+
+  it("stores the 'disabled' of an admin tab opened before the deploy as 'low'", async () => {
+    await resolver.setCreaSettings(input({ effort: 'disabled' }))
+
+    expect(writeSettings).toHaveBeenCalledWith('claude-opus-5', 'low', true)
   })
 
   it('reads the signer BEFORE the settings write, like the switch', async () => {

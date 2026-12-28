@@ -1,5 +1,6 @@
 build
 test-build
+test-build-old
 test-results
 playwright-report
 tests/pictures

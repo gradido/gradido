@@ -41,7 +41,12 @@ export const printSheet = async ({ style, build }) => {
     frame = document.createElement('iframe')
     frame.setAttribute('aria-hidden', 'true')
     frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'
+    // A document of its own, loaded: Firefox cannot clone the frame's first, blank one for
+    // printing ("Clone operation for printing failed").
+    frame.srcdoc = '<!DOCTYPE html><html><head></head><body></body></html>'
+    const loaded = new Promise((resolve) => frame.addEventListener('load', resolve, { once: true }))
     document.body.appendChild(frame)
+    await loaded
 
     const doc = frame.contentDocument
     const sheetStyle = doc.createElement('style')

@@ -358,8 +358,8 @@ describe('the video call in every language', () => {
   /**
    * ...and in the marks the file puts around a button's name. Two of the files keep two kinds of
    * marks apart -- one for a button's name, one for words a member typed (nl “ ” and ‘ ’, tr « »
-   * and “ ”) --, so the measure is taken from a sentence of the same file that names a button:
-   * "muted" names "Send email".
+   * and “ ”) --, so the measure is taken from a sentence of the same file that names something to
+   * press: the box behind the bell names "Chat" in the menu.
    */
   it.each(languages)('puts the button’s name in the marks the file uses for one, in %s', (lang) => {
     const texts = chatThreadIn(lang)
@@ -368,8 +368,9 @@ describe('the video call in every language', () => {
       return quoted ? `${quoted[1]}${quoted[2]}` : null
     }
 
-    expect(marksAround(texts.mutedHint), `${lang}: no button named in mutedHint`).not.toBeNull()
-    expect(marksAround(texts.videoRescheduledNotSent)).toBe(marksAround(texts.mutedHint))
+    const measure = marksAround(i18n.global.t('chatBell.countsInMenu', {}, { locale: lang }))
+    expect(measure, `${lang}: nothing named in countsInMenu`).not.toBeNull()
+    expect(marksAround(texts.videoRescheduledNotSent)).toBe(measure)
   })
 
   // The sentence where an invitation could not be changed is the one where it could not be sent,

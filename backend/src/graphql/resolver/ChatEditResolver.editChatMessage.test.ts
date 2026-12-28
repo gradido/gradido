@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 import { getLogger } from 'config-schema/test/testSetup'
+import { fullUser } from 'core/test/fullUser'
 import {
   ChatConversationMemberSelect,
   ChatMessageSelect,
@@ -79,7 +80,14 @@ const lenasRequest = (): Context => ({
   token: null,
   setHeaders: [],
   requestBudget: newRequestBudget(),
-  user: lenaUser,
+  user: fullUser({
+    id: 1,
+    gradidoId: LENA,
+    communityUuid: HOME,
+    alias: 'lena',
+    firstName: 'Lena',
+    lastName: 'Near',
+  }),
 })
 
 /** A message Lena wrote to Max. */
@@ -118,6 +126,7 @@ const member = (
   joinedAt: new Date('2026-09-29T08:00:00.000Z'),
   lastReadMessageId: null,
   mutedAt: null,
+  countsInMenu: true,
 })
 
 const source = dbSelectChatMessageForMember as jest.Mock

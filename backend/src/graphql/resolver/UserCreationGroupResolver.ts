@@ -1,5 +1,10 @@
 import { HandledGroupsInput } from '@input/HandledGroupsInput'
-import { dbSelectCreationGroupIdsIn, dbUpdateUserRoleHandledGroups } from 'database'
+import { suggestCreationGroupForUser } from 'core'
+import {
+  dbUpdateUserRoleHandledGroups,
+  findCreationGroupById,
+  findCreationGroupsByIds,
+} from 'database'
 import { getLogger } from 'log4js'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
@@ -11,7 +16,7 @@ import {
 import { CreationGroup } from '@/graphql/model/CreationGroup'
 import { HandledCreationGroups } from '@/graphql/model/HandledCreationGroups'
 import { HandledGroups } from '@/graphql/model/HandledGroups'
-import { Context, getUser } from '@/server/context'
+import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
   describeModeratorCreationGroups,
@@ -20,11 +25,23 @@ import {
   loadModeratorScope,
   saveModeratorScope,
 } from './util/moderatorCreationGroupScope'
-import { suggestCreationGroupForUser } from './util/suggestCreationGroup'
 import { loadUserCreationGroups, saveUserCreationGroups } from './util/userCreationGroups'
 
 // What the queries of "Meine Gruppen" answer where no choice counts.
 const NO_CHOICE = { groupIds: [], untagged: false, off: false }
+
+/**
+ * The group a group field starts with: the GraphQL query `suggestedCreationGroup` and
+ * GET /api/creation-group-choice answer with it.
+ */
+export async function suggestedCreationGroupOf(userId: number): Promise<CreationGroup | null> {
+  const suggestedCreationGroupId = await suggestCreationGroupForUser(userId)
+  if (suggestedCreationGroupId) {
+    const group = await findCreationGroupById(suggestedCreationGroupId)
+    return group ? new CreationGroup(group) : null
+  }
+  return null
+}
 
 // Group functions: a user's personal creation-group list. Users manage their own
 // list (first tag = main tag, pre-filled on submission); moderators may edit any user's
@@ -44,18 +61,19 @@ export class UserCreationGroupResolver {
   @Authorized([RIGHTS.MANAGE_OWN_CREATION_GROUPS])
   @Query(() => CreationGroup, { nullable: true })
   async suggestedCreationGroup(@Ctx() context: Context): Promise<CreationGroup | null> {
-    const user = getUser(context)
-    return suggestCreationGroupForUser(user.id)
+    return suggestedCreationGroupOf(getUser(context).id)
   }
 
   @Authorized([RIGHTS.MANAGE_OWN_CREATION_GROUPS])
   @Mutation(() => [CreationGroup])
   async setMyCreationGroups(
-    @Arg('tags', () => [String]) tags: string[],
+    @Arg('creationGroupIds', () => [Int]) creationGroupIds: number[],
     @Ctx() context: Context,
   ): Promise<CreationGroup[]> {
     const user = getUser(context)
-    return (await saveUserCreationGroups(user.id, tags)).map((tag) => new CreationGroup(tag))
+    return (await saveUserCreationGroups(user.id, creationGroupIds)).map(
+      (group) => new CreationGroup(group),
+    )
   }
 
   @Authorized([RIGHTS.MANAGE_USER_CREATION_GROUPS])
@@ -68,9 +86,11 @@ export class UserCreationGroupResolver {
   @Mutation(() => [CreationGroup])
   async setUserCreationGroups(
     @Arg('userId', () => Int) userId: number,
-    @Arg('tags', () => [String]) tags: string[],
+    @Arg('creationGroupIds', () => [Int]) creationGroupIds: number[],
   ): Promise<CreationGroup[]> {
-    return (await saveUserCreationGroups(userId, tags)).map((tag) => new CreationGroup(tag))
+    return (await saveUserCreationGroups(userId, creationGroupIds)).map(
+      (group) => new CreationGroup(group),
+    )
   }
 
   // --- Moderator visibility scope (stored on user_roles; enforced in findContributions) ---
@@ -102,7 +122,7 @@ export class UserCreationGroupResolver {
   @Query(() => HandledCreationGroups)
   handledCreationGroups(@Ctx() context: Context): HandledCreationGroups {
     return new HandledCreationGroups(
-      handledCreationGroupsOfRole(getUser(context).userRole) ?? NO_CHOICE,
+      handledCreationGroupsOfRole(getUser(context).role) ?? NO_CHOICE,
     )
   }
 
@@ -110,9 +130,7 @@ export class UserCreationGroupResolver {
   @Authorized([RIGHTS.HANDLED_CREATION_GROUPS])
   @Query(() => HandledCreationGroups)
   handledSupportGroups(@Ctx() context: Context): HandledCreationGroups {
-    return new HandledCreationGroups(
-      handledSupportGroupsOfRole(getUser(context).userRole) ?? NO_CHOICE,
-    )
+    return new HandledCreationGroups(handledSupportGroupsOfRole(getUser(context).role) ?? NO_CHOICE)
   }
 
   // Saves both columns at once, in one statement, and answers them as stored: each group once,
@@ -127,7 +145,7 @@ export class UserCreationGroupResolver {
     @Arg('support', () => HandledGroupsInput) supportInput: HandledGroupsInput,
     @Ctx() context: Context,
   ): Promise<HandledGroups> {
-    const user = getUser(context)
+    const user = getUserLegacy(context)
     if (!describeModeratorCreationGroups(user.userRole).seesAllCreationGroups) {
       throw new LogError('An assigned scope leaves no creation groups to choose', user.id)
     }
@@ -148,7 +166,7 @@ export class UserCreationGroupResolver {
       throw new LogError(support.error.message, user.id)
     }
     const named = [...new Set([...creation.value.groupIds, ...support.value.groupIds])]
-    const known = await dbSelectCreationGroupIdsIn(named)
+    const known = (await findCreationGroupsByIds(named)).map(({ id }) => id)
     if (known.length !== named.length) {
       const unknown = named.filter((id) => !known.includes(id))
       throw new LogError('Unknown creation group(s)', unknown.join(', '))

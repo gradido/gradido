@@ -2,9 +2,6 @@ import * as v from 'valibot'
 import { AVAILABLE_LOCALS, DEFAULT_LANGUAGE } from '../const/constants'
 import { Uuid } from '../data/Uuid'
 
-// v.custom, not v.instance: the constructor of Uuid is private
-const uuidInstanceSchema = v.custom<Uuid>((value) => value instanceof Uuid, 'Invalid uuid')
-
 /**
  * A uuid as text in the 8-4-4-4-12 form (any case and version), as its 16 bytes (a Uint8Array or
  * a node buffer, as the native reads hand a binary(16) column over) or as a Uuid -- always as Uuid.
@@ -13,7 +10,14 @@ const uuidInstanceSchema = v.custom<Uuid>((value) => value instanceof Uuid, 'Inv
  * out (`v.parse(wireSchema, data)`, Elysia's response check), and JSON.stringify writes it as text.
  */
 export const uuidSchema = v.pipe(
-  v.union([v.string(), v.instance(Uint8Array), uuidInstanceSchema], 'Invalid uuid'),
+  v.union(
+    [
+      v.string(),
+      v.instance(Uint8Array),
+      v.custom<Uuid>((value) => value instanceof Uuid, 'Invalid uuid'),
+    ],
+    'Invalid uuid',
+  ),
   v.rawTransform(({ dataset, addIssue, NEVER }) => {
     const value = dataset.value
     const uuid =
@@ -108,6 +112,27 @@ export const nonNegativeIntegerSchema = v.pipe(v.number(), v.integer(), v.minVal
 export const integerSchema = v.pipe(v.number(), v.integer())
 // integer > 0
 export const positiveIntegerSchema = v.pipe(v.number(), v.integer(), v.gtValue(0))
+// integer > 0, also as the text of a query string carries it
+export const positiveIntegerTextSchema = v.pipe(
+  v.union([v.number(), v.string()]),
+  v.transform(Number),
+  positiveIntegerSchema,
+)
+
+/**
+ * What JSON writes as a text: a string, or an object that writes itself as one (`toJSON`: a Date,
+ * a GradidoUnit, a Uuid). For the answer of a REST route: the server hands over its own objects.
+ */
+export const jsonTextSchema = v.union([
+  v.string(),
+  v.custom<{ toJSON(): string }>(
+    (value) =>
+      typeof value === 'object' &&
+      value !== null &&
+      'toJSON' in value &&
+      typeof value.toJSON === 'function',
+  ),
+])
 
 // whatever `new Date()` makes a date of: a Date, a timestamp, a date string
 export const dateSchema = v.pipe(

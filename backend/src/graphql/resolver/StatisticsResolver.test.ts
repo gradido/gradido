@@ -22,11 +22,11 @@ import { peterLustig } from '@/seeds/users/peter-lustig'
 
 CONFIG.DLT_ACTIVE = false
 
-const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-9999-9999-999999999999')
+const FOREIGN_COMMUNITY = Uuid.parse('99999999-9999-4999-8999-999999999999')
 const fromAfar = (gradidoID: Uuid) => ({
   communityUuid: FOREIGN_COMMUNITY,
   gradidoID,
-  name: 'Sarah',
+  alias: `sarah${gradidoID.toString().slice(0, 4)}`,
 })
 const daysAgo = (days: number): Date => new Date(Date.now() - days * 24 * 60 * 60 * 1000)
 
@@ -48,13 +48,13 @@ beforeAll(async () => {
 
   await foreignReceive(
     peter,
-    fromAfar(Uuid.parse('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')),
+    fromAfar(Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')),
     daysAgo(3),
     new GradidoUnit(1000000n),
   )
   await foreignReceive(
     bibi,
-    fromAfar(Uuid.parse('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb')),
+    fromAfar(Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')),
     daysAgo(2),
     new GradidoUnit(1000000n),
   )
@@ -62,13 +62,13 @@ beforeAll(async () => {
   const moment = daysAgo(1)
   await foreignReceive(
     bibi,
-    fromAfar(Uuid.parse('cccccccc-cccc-cccc-cccc-cccccccccccc')),
+    fromAfar(Uuid.parse('cccccccc-cccc-4ccc-8ccc-cccccccccccc')),
     moment,
     new GradidoUnit(200000n),
   )
   await foreignReceive(
     bibi,
-    fromAfar(Uuid.parse('dddddddd-dddd-dddd-dddd-dddddddddddd')),
+    fromAfar(Uuid.parse('dddddddd-dddd-4ddd-8ddd-dddddddddddd')),
     moment,
     new GradidoUnit(300000n),
   )

@@ -2,7 +2,7 @@
 // The frame of the pages for members: menu, heading, footer and the way out. The pages inside
 // it come with later steps, so the pictures are of the frame's parts.
 import type { Page } from '@playwright/test'
-import { expect, test } from './fixtures/graphql'
+import { expect, settled, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
 import { text } from './fixtures/texts'
 import { enterWallet } from './fixtures/wallet'
@@ -116,8 +116,13 @@ test('opens the menu of a phone in a drawer, and shuts it again', async ({
     document.body.style.minHeight = '3000px'
   })
   // the page behind it stays where it is
+  const wheeled = page.evaluate(
+    () =>
+      new Promise<void>((resolve) => addEventListener('wheel', () => resolve(), { once: true })),
+  )
   await page.mouse.wheel(0, 400)
-  await page.waitForTimeout(200)
+  await wheeled
+  await settled(page)
   expect(await page.evaluate(() => scrollY)).toBe(0)
 
   await page.getByTestId('mobile-sidebar-overlay').click({ position: { x: 100, y: 300 } })

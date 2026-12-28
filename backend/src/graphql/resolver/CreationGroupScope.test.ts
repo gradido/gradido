@@ -1,5 +1,11 @@
 import { RoleNames } from '@enum/RoleNames'
-import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
+import {
+  ApolloServerTestClient,
+  cleanDB,
+  creationGroupIdsOf,
+  resetToken,
+  testEnvironment,
+} from '@test/helpers'
 import {
   AppDatabase,
   Contribution as DbContribution,
@@ -109,7 +115,7 @@ let moderator: DbUser
 
 describe('adminListContributions — moderator visibility scope', () => {
   beforeAll(async () => {
-    for (const tag of ['firefighter', 'music', 'grünwald-süd']) {
+    for (const tag of ['firefighter', 'music', 'Grünwald-Süd']) {
       await dbInsertCreationGroup({ tag })
     }
     await userFactoryDrizzle(peterLustig) // administrator
@@ -124,7 +130,12 @@ describe('adminListContributions — moderator visibility scope', () => {
     ] as Array<[string, string[]]>) {
       await mutate({
         mutation: createContribution,
-        variables: { amount: '100', memo, contributionDate: new Date().toString(), creationGroups },
+        variables: {
+          amount: '100',
+          memo,
+          contributionDate: new Date().toString(),
+          creationGroupIds: await creationGroupIdsOf(creationGroups),
+        },
       })
     }
     resetToken()
@@ -209,13 +220,13 @@ describe('adminListContributions — moderator visibility scope', () => {
         amount: '100',
         memo: UMLAUT,
         contributionDate: new Date().toString(),
-        creationGroups: ['Grünwald-Süd'],
+        creationGroupIds: await creationGroupIdsOf(['Grünwald-Süd']),
       },
     })
     resetToken()
 
     // … while the moderator is scoped to the very same tag written all in lower case.
-    // The tables are utf8mb4_unicode_ci, so the comparison ignores case and the two match.
+    // The scope compares by creationGroupTagKey, so case does not count and the two match.
     const roleId = await dbUpsertUserRole(moderator.id, RoleNames.MODERATOR)
     await dbUpdateUserRoleVisibleCreationGroups(roleId, JSON.stringify(['grünwald-süd']))
 

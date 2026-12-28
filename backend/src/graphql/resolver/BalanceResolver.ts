@@ -9,7 +9,7 @@ import { GradidoUnit } from 'shared'
 import { Authorized, Ctx, Query, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { Context, getUser } from '@/server/context'
-import { GdtResolver } from './GdtResolver'
+import { gdtBalanceOfUser } from './GdtResolver'
 
 @Resolver()
 export class BalanceResolver {
@@ -19,19 +19,11 @@ export class BalanceResolver {
     const user = getUser(context)
     const now = new Date()
 
-    let balanceGDT: number | null = null
-    if (context.role?.hasRight(RIGHTS.GDT_BALANCE)) {
-      if (!context.balanceGDT) {
-        const gdtResolver = new GdtResolver()
-        balanceGDT = await gdtResolver.gdtBalance(context)
-      } else {
-        balanceGDT = context.balanceGDT
-      }
-    }
+    const balanceGDT = context.role?.hasRight(RIGHTS.GDT_BALANCE)
+      ? await gdtBalanceOfUser(user.id)
+      : null
 
-    const lastTransaction = context.lastTransaction
-      ? context.lastTransaction
-      : await getLastTransaction(user.id)
+    const lastTransaction = await getLastTransaction(user.id)
 
     // No balance found
     if (!lastTransaction) {
@@ -45,9 +37,7 @@ export class BalanceResolver {
     }
 
     const [count, { balance, linkCount: openLinkCount }, linkCount] = await Promise.all([
-      context.transactionCount != null
-        ? context.transactionCount
-        : dbTransactionCountFromUser(user.id),
+      dbTransactionCountFromUser(user.id),
       usersRepro().balanceAt(user.id, now),
       // Deliberately unfiltered by validUntil: this is the number the list of links pages
       // against, and that list shows the expired ones as well. The count of links that can

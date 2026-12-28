@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import {
+  contributionsRepro,
   Contribution as DbContribution,
   User as DbUser,
   dbCountUserTypedContributionsByUserId,
@@ -19,7 +20,7 @@ import {
   splitFirstCreationAmount,
 } from '@/data/FirstCreation.logic'
 import { createUserContribution } from '@/graphql/resolver/util/createUserContribution'
-import { getUserCreation, validateContribution } from '@/graphql/resolver/util/creations'
+import { validateContribution } from '@/graphql/resolver/util/creations'
 import {
   FirstCreationEntriesInvalid,
   FirstCreationNotEligible,
@@ -121,7 +122,7 @@ export async function checkQuota(
   userId: number,
   clientTimezoneOffset: number,
 ): Promise<VoidResult<FirstCreationQuotaExceeded>> {
-  const creations = await getUserCreation(userId, clientTimezoneOffset)
+  const creations = await contributionsRepro().openCreationSums(userId, clientTimezoneOffset)
   try {
     validateContribution(
       creations,
@@ -141,9 +142,9 @@ export async function checkQuota(
 /**
  * How many whole first-creation bundles the member's current month still has room for
  * (ES-015). Reads the SAME numbers as checkQuota above, so the count on the screen and the
- * refusal behind it cannot drift apart: getUserCreation answers with what is still free in
+ * refusal behind it cannot drift apart: openCreationSums answers with what is still free in
  * [two months back, one month back, now] — the last entry is the current month, because
- * getCreationDates builds that one from `clientNow` (creations.ts).
+ * getCreationDates builds that one from `clientNow` (shared/src/data/creation.logic.ts).
  *
  * Integer division on gddCent (bigint) is the floor for anything not negative, and a
  * quota that somehow went past its ceiling counts as zero runs rather than a negative one.
@@ -152,7 +153,7 @@ export async function countRemainingTestRuns(
   userId: number,
   clientTimezoneOffset: number,
 ): Promise<number> {
-  const creations = await getUserCreation(userId, clientTimezoneOffset)
+  const creations = await contributionsRepro().openCreationSums(userId, clientTimezoneOffset)
   const free = creations[creations.length - 1]
   if (!free || free.gddCent <= 0n) {
     return 0
@@ -180,7 +181,7 @@ export async function fileContributions(
     filed.push(
       await createUserContribution(
         user,
-        { amount: entry.amount, memo: entry.memo, contributionDate, creationGroups: [] },
+        { amount: entry.amount, memo: entry.memo, contributionDate, creationGroupIds: [] },
         clientTimezoneOffset,
         true,
       ),

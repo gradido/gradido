@@ -74,7 +74,7 @@ const requestOf = (row: { role: string; supportDuty: boolean } | null): Context 
   ({
     token: null,
     setHeaders: [],
-    user: { id: 1, userRole: row },
+    user: { id: 1, role: row },
     role: roleOfHolder(row),
   }) as unknown as Context
 

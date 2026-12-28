@@ -3,25 +3,11 @@ import {
   dbFindLastTransactionBalance,
   dbUpsertForeignMemberAvatarDates,
   dbUpsertForeignUser,
-  foreignMemberAvatarDateSelectSchema,
   TransactionLinksSelect,
   User,
 } from 'database'
-import { getLogger } from 'log4js'
-import {
-  Decay,
-  GradidoUnit,
-  InsufficientBalance,
-  Result,
-  ResultNoError,
-  UserPublicInfo,
-  Uuid,
-} from 'shared'
-import * as v from 'valibot'
-import { LOG4JS_BASE_CATEGORY_NAME } from '../config/const'
+import { Decay, GradidoUnit, InsufficientBalance, Result, UserPublicInfo, Uuid } from 'shared'
 import { transactionLinksDecayed } from './transactionLink.logic'
-
-const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.logic.user`)
 
 export type UserBalance = {
   balance: GradidoUnit
@@ -43,10 +29,6 @@ export async function calculateSenderBalance(
       success: false,
       error: new InsufficientBalance(userId, GradidoUnit.fromGradidoCent(0n), amount),
     }
-  }
-  // TODO: remove after make balance column not null in db
-  if (!lastTransaction.balance) {
-    throw new Error('Empty balance in transaction')
   }
   const decay = lastTransaction.balance.calculateDecay(lastTransaction.balanceDate, time)
 
@@ -90,10 +72,6 @@ export async function calculateRecipientBalance(
       },
     }
   }
-  // TODO: remove after make balance column not null in db
-  if (!lastTransaction.balance) {
-    throw new Error('Empty balance in transaction')
-  }
   const decay = lastTransaction.balance.calculateDecay(lastTransaction.balanceDate, time)
 
   // recipient, add to his account
@@ -101,31 +79,18 @@ export async function calculateRecipientBalance(
   return { balance, lastTransactionId: lastTransaction.id, decay }
 }
 
-export async function storeForeignUser(
-  foreignUser: UserPublicInfo,
-): Promise<ResultNoError<number>> {
-  try {
-    const [existingUserResult, _] = await Promise.all([
-      dbUpsertForeignUser(foreignUser),
-      // The recipient's picture date came with the answer to the vote, and that answer was
-      // verified with recipientCom's JWT key (processXComPendingSendCoins) -- so the date is
-      // filed under recipientCom's uuid, with the id the mirror row was just stored or found
-      // under. storeForeignMemberAvatarDate logs a failed write and returns; an answer without
-      // the field (a recipient server that does not send it) writes nothing.
-      dbUpsertForeignMemberAvatarDates([
-        v.parse(foreignMemberAvatarDateSelectSchema, { ...foreignUser, checkedAt: new Date() }),
-      ]),
-    ])
-    if (!existingUserResult.success) {
-      // warn instead of error, because input data came from outside
-      logger.warn(`couldn't upsert foreign user: ${existingUserResult.error.message}`)
-      return { success: false }
-    }
-    return { success: true, value: existingUserResult.value }
-  } catch (err) {
-    logger.error('error in storeForeignUser;', err)
-  }
-  return { success: false }
+/**
+ * Files a member of another community with the picture date it sent. The data came with a request
+ * or an answer verified with that community's key. A failed write throws.
+ */
+export async function storeForeignUser(foreignUser: UserPublicInfo): Promise<Result<number>> {
+  const [storedUser] = await Promise.all([
+    dbUpsertForeignUser(foreignUser),
+    // null is a withdrawal and clears the stored date, a date left out says nothing about it
+    foreignUser.avatarUpdatedAt !== undefined &&
+      dbUpsertForeignMemberAvatarDates([{ ...foreignUser, checkedAt: new Date() }]),
+  ])
+  return storedUser
 }
 
 /**

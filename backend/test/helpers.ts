@@ -2,9 +2,10 @@ import { Uuid } from 'shared'
 import { deflateSync } from 'node:zlib'
 import { ApolloServer, HTTPGraphQLHead } from '@apollo/server'
 import { DocumentNode, GraphQLError } from 'graphql'
-import { dbDeleteAllRowsExceptMigrations } from 'database'
+import { dbDeleteAllRowsExceptMigrations, dbSelectCreationGroups } from 'database'
 import {
   AppDatabase,
+  CREATION_GROUPS_CHANGED_CHANNEL,
   HOME_COMMUNITY_CHANGED_CHANNEL,
 } from 'database'
 
@@ -128,14 +129,29 @@ export const createTestClient = (server: ApolloServer<any>): ApolloServerTestCli
   return { query: test, mutate: test }
 }
 
-export const cleanDB = async () => {
+export async function cleanDB() {
   // Every table except `migrations`, in one statement that reads the table list itself - a
   // table with or without a TypeORM entity, and one added tomorrow, alike.
   await dbDeleteAllRowsExceptMigrations()
   
   // The rows are gone past the query functions, so nobody announced it: the cached home
-  // community would outlive them. publish() reaches this process at once, Redis or not.
+  // community and creation groups would outlive them. publish() reaches this process at once,
+  // Redis or not.
   AppDatabase.getInstance().publish(HOME_COMMUNITY_CHANGED_CHANNEL)
+  AppDatabase.getInstance().publish(CREATION_GROUPS_CHANGED_CHANNEL)
+}
+
+// The ids of the creation groups with these tags, in this order: the API takes ids, a test
+// reads better with tags. A tag without a group throws, so a typo cannot pass as "no group".
+export async function creationGroupIdsOf(tags: string[]): Promise<number[]> {
+  const groups = await dbSelectCreationGroups()
+  return tags.map((tag) => {
+    const group = groups.find((candidate) => candidate.tag === tag)
+    if (!group) {
+      throw new Error(`no creation group with the tag ${tag}`)
+    }
+    return group.id
+  })
 }
 
 // Apollo on the database, and nothing of HTTP: operations run through the test client.
