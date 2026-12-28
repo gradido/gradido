@@ -1,7 +1,7 @@
 import {
   CommunitiesSelect,
-  DbTransactionLink,
   TransactionLink as DbTransactionLinkLegacy,
+  TransactionLinksSelect,
 } from 'database'
 import { GradidoUnit } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
@@ -14,7 +14,7 @@ import { UserPublicIdentifier } from './UserPublicIdentifier'
 @ObjectType()
 export class TransactionLink {
   constructor(
-    dbTransactionLink?: DbTransactionLinkLegacy | DbTransactionLink,
+    dbTransactionLink?: DbTransactionLinkLegacy | TransactionLinksSelect,
     user?: UserPublicIdentifier,
     dbCommunities?: CommunitiesSelect[],
     greeting?: ThankYouGreeting | null,

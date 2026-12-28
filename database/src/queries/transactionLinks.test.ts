@@ -252,7 +252,7 @@ describe('dbFindTransactionLinkByCodeWithUser', () => {
     expect(await dbFindTransactionLinkByCodeWithUser(link.code)).toMatchObject({
       id: link.id,
       code: link.code,
-      user: { id: bibi.id, gradidoId: bibi.gradidoID, alias: bibi.alias },
+      user: { gradidoId: bibi.gradidoID, alias: bibi.alias },
     })
   })
 
@@ -269,9 +269,7 @@ describe('dbFindTransactionLinkByCodeWithUser', () => {
   it('finds the link of a deleted member only where asked for', async () => {
     await DbUser.update(bibi.id, { deletedAt: new Date() })
     expect(await dbFindTransactionLinkByCodeWithUser(link.code, true)).toBeNull()
-    expect((await dbFindTransactionLinkByCodeWithUser(link.code, false, true))?.user.id).toBe(
-      bibi.id,
-    )
+    expect((await dbFindTransactionLinkByCodeWithUser(link.code, false, true))?.id).toBe(link.id)
   })
 })
 

@@ -3,7 +3,7 @@ import { MySql2Database } from 'drizzle-orm/mysql2'
 import { Order } from 'shared'
 import { IsNull, LessThanOrEqual, MoreThan } from 'typeorm'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
-import { DbTransactionLink, DbUser } from '../data'
+import { DbUser } from '../data'
 import { TransactionLink as DbTransactionLinkLegacy } from '../entity'
 import {
   ThankYouGreetingSelect,
@@ -39,11 +39,16 @@ export async function dbFindTransactionLinkByCodeWithUser(
   redeemCode: string,
   withDeleted = false,
   withDeletedUser = false,
-): Promise<DbTransactionLink | null> {
+) {
   const rows = await drizzleDb()
     .select({
       ...getColumns(transactionLinksTable),
-      user: usersTable,
+      user: {
+        gradidoId: usersTable.gradidoId,
+        alias: usersTable.alias,
+        communityUuid: usersTable.communityUuid,
+        deletedAt: usersTable.deletedAt,
+      },
     })
     .from(transactionLinksTable)
     .innerJoin(

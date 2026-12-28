@@ -1,7 +1,6 @@
 import * as v from 'valibot'
 import {
   CommunitiesSelect,
-  TransactionLinksSelect,
   UserContactSelect,
   UserSelect,
   userContactSelectSchema,
@@ -46,8 +45,4 @@ export type DbLoginUser = DbFullUser & {
 
 export type DbUserCommunity = UserSelect & {
   community: CommunitiesSelect
-}
-
-export type DbTransactionLink = TransactionLinksSelect & {
-  user: UserSelect
 }
