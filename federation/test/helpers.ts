@@ -1,4 +1,9 @@
-import { AppDatabase, dbDeleteAllRowsExceptMigrations, HOME_COMMUNITY_CHANGED_CHANNEL } from 'database'
+import {
+  AppDatabase,
+  dbDeleteAllRowsExceptMigrations,
+  FOREIGN_COMMUNITIES_CHANGED_CHANNEL,
+  HOME_COMMUNITY_CHANGED_CHANNEL,
+} from 'database'
 
 const TEST_DATABASE_PREFIX = 'gradido_test'
 
@@ -16,7 +21,8 @@ export const cleanDB = async () => {
   // table with or without a TypeORM entity, and one added tomorrow, alike.
   await dbDeleteAllRowsExceptMigrations()
 
-  // The rows are gone past the query functions, so nobody announced it: the cached home
-  // community would outlive them. publish() reaches this process at once, Redis or not.
+  // The rows are gone past the query functions, so nobody announced it: the cached
+  // communities would outlive them. publish() reaches this process at once, Redis or not.
   AppDatabase.getInstance().publish(HOME_COMMUNITY_CHANGED_CHANNEL)
+  AppDatabase.getInstance().publish(FOREIGN_COMMUNITIES_CHANGED_CHANNEL)
 }

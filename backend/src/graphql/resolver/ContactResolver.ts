@@ -13,6 +13,7 @@ import {
   dbInsertFavorite,
   dbSelectContactsByUserId,
   dbSelectFavoritesByUserId,
+  getForeignCommunities,
   getHomeCommunityDrizzle,
   UnreadReceivedTransfers,
 } from 'database'
@@ -28,11 +29,7 @@ import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { contactChatPreviews } from './util/chatPreviews'
 import { resolveCommunityUuid } from './util/communities'
-import {
-  bookingCounterparty,
-  fillForeignMemberAvatarDates,
-  memoisedCommunityNames,
-} from './util/counterparty'
+import { bookingCounterparty, fillForeignMemberAvatarDates } from './util/counterparty'
 import { extractGraphQLFieldPaths } from './util/extractGraphQLFields'
 import { unreadTransfersOfUser } from './util/unreadTransfers'
 
@@ -94,9 +91,9 @@ export class ContactResolver {
     // the pair, never with users.id -- and so are the lines under the names (E-083).
     const member = { communityUuid: user.communityUuid, gradidoId: user.gradidoID }
 
-    // Two rounds, not six: the page, the home community and the caller's hearts depend on
+    // Two rounds, not six: the page, the communities and the caller's hearts depend on
     // nothing; everything below depends only on the page.
-    const [page, home, favoriteRows] = await Promise.all([
+    const [page, home, foreignCommunities, favoriteRows] = await Promise.all([
       dbSelectContactsByUserId(user.id, {
         member,
         search: search ?? undefined,
@@ -106,6 +103,7 @@ export class ContactResolver {
         order,
       }),
       getHomeCommunityDrizzle(),
+      getForeignCommunities(),
       dbSelectFavoritesByUserId(user.id),
     ])
     const favorites = new Set(
@@ -124,7 +122,6 @@ export class ContactResolver {
       dbFindUsersByIds(localIds, { withDeleted: true }),
       dbFindMemberAvatarTimestamps(localIds),
     ])
-    const communityName = memoisedCommunityNames()
 
     const localUsers = new Map<number, User>()
     /** Contacts joined from a `users` row that belongs to another community. */
@@ -139,8 +136,8 @@ export class ContactResolver {
       // without asking. Deciding after the stand-in below would call every such member
       // ours, which is the wrong answer this whole field exists to avoid.
       if (row.foreign) {
-        // Their community's real name, not ours and not nothing. The lookup memoises per
-        // request, and these rows are rare -- a federated member with a stored row.
+        // Their community's real name, not ours and not nothing.
+        model.communityName = foreignCommunities.get(row.communityUuid.key)?.name ?? ''
         foreignLocals.push(model)
       } else {
         // The contact row shows the community, as the mockup does, in a line of its own --
@@ -149,11 +146,6 @@ export class ContactResolver {
       }
       localUsers.set(row.id, model)
     }
-    await Promise.all(
-      foreignLocals.map(async (model) => {
-        model.communityName = model.communityUuid ? await communityName(model.communityUuid) : null
-      }),
-    )
 
     const people: { row: ContactRow; model: User }[] = []
     for (const row of page.contacts) {

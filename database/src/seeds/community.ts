@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { Uuid } from 'shared'
-import { drizzleDb } from '../AppDatabase'
-import { dbFindCommunityByUuid } from '../queries/communities'
+import { AppDatabase, drizzleDb } from '../AppDatabase'
+import { dbFindCommunityByUuid, FOREIGN_COMMUNITIES_CHANGED_CHANNEL } from '../queries/communities'
 import { CommunitiesInsert, CommunitiesSelect, communitiesTable } from '../schemas'
 
 /**
@@ -38,6 +38,8 @@ export async function createCommunity(
     ...values,
   }
   await drizzleDb().insert(communitiesTable).values(community)
+  // written past the query functions, so nobody else announces it
+  AppDatabase.getInstance().publish(FOREIGN_COMMUNITIES_CHANGED_CHANNEL)
   const written = await dbFindCommunityByUuid(community.communityUuid)
   if (!written) {
     throw new Error(`community ${community.communityUuid} was just written and cannot be read`)

@@ -31,7 +31,8 @@ import {
   User,
 } from 'database'
 import { GraphQLError } from 'graphql'
-import { Uuid } from 'shared'
+import { transactionListResultSchema, Uuid } from 'shared'
+import * as v from 'valibot'
 import { CONFIG } from '@/config'
 // import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -56,6 +57,7 @@ import { bobBaumeister } from '@/seeds/users/bob-baumeister'
 import { garrickOllivander } from '@/seeds/users/garrick-ollivander'
 import { peterLustig } from '@/seeds/users/peter-lustig'
 import { stephenHawking } from '@/seeds/users/stephen-hawking'
+import { listTransactions } from '@/server/api/transactions'
 
 /** The public info the recipient's server answers a chat message with. */
 function answeredRecipient(message: ChatMessageWireInput) {
@@ -708,6 +710,7 @@ describe('send coins', () => {
           const NAMESAKES_PICTURE = new Date('2026-09-15T09:30:00.678Z')
           let far: Uuid
           let bookings: any[]
+          let bibiId: number
 
           const rowWith = (communityUuid: Uuid, gradidoID: Uuid) =>
             bookings.find(
@@ -718,6 +721,7 @@ describe('send coins', () => {
 
           beforeAll(async () => {
             const bibi = await userFactory(testEnv, bibiBloxberg)
+            bibiId = bibi.id
             far = foreignCom.communityUuid
             // Oldest first: a seeded booking computes its decay from the one before.
             const now = Date.now()
@@ -787,6 +791,20 @@ describe('send coins', () => {
               rowWith(far, ANNA).linkedUser.communityName,
               rowWith(far, OTTO).linkedUser.communityName,
             ]).toEqual([foreignCom.name, foreignCom.name])
+          })
+
+          it('names their community in GET /api/transactions too, on every row alike', async () => {
+            const { transactions } = v.parse(
+              transactionListResultSchema,
+              await listTransactions({ id: bibiId }, { currentPage: 1, pageSize: 25 }),
+            )
+            expect(
+              transactions.map((row) => [row.id, row.linkedUser.communityName ?? null]),
+            ).toEqual(
+              bookings
+                .filter((row) => row.id > 0)
+                .map((row) => [row.id, row.linkedUser.communityName]),
+            )
           })
 
           it('carries null for a member their community reported no date for', () => {
