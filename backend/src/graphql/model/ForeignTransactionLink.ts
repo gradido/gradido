@@ -4,7 +4,7 @@ import { Field, ObjectType } from 'type-graphql'
 
 import { Community } from './Community'
 import { ThankYouGreeting } from './ThankYouGreeting'
-import { User } from './User'
+import { UserPublicIdentifier } from './UserPublicIdentifier'
 
 /**
  * A link of another community, as that community answered it for whoever holds the code
@@ -15,9 +15,7 @@ import { User } from './User'
 export class ForeignTransactionLink {
   constructor(wire: TransactionLinkWire, code: string, senderCommunity: Community) {
     this.senderCommunity = senderCommunity
-    this.senderUser = new User(null)
-    this.senderUser.gradidoID = wire.sender.gradidoId
-    this.senderUser.alias = wire.sender.alias
+    this.senderUser = new UserPublicIdentifier(wire.sender)
     this.amount = wire.amount
     this.memo = wire.memo
     this.code = code
@@ -33,8 +31,8 @@ export class ForeignTransactionLink {
   @Field(() => Community)
   senderCommunity: Community
 
-  @Field(() => User)
-  senderUser: User
+  @Field(() => UserPublicIdentifier)
+  senderUser: UserPublicIdentifier
 
   @Field(() => GradidoUnit)
   amount: GradidoUnit

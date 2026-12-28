@@ -22,14 +22,14 @@ export function buildContributionLinkRow(
   }
   const now = new Date()
   const row: ContributionLinksInsert = {
-    amountGdd4: GradidoUnit.fromNumber(contributionLinkData.amount),
+    amount: GradidoUnit.fromNumber(contributionLinkData.amount),
     name: contributionLinkData.name,
     memo: contributionLinkData.memo,
     createdAt: now,
     code: transactionLinkCode(now),
     cycle: ContributionCycleType.ONCE,
     validFrom: contributionLinkData.validFrom,
-    maxAmountPerMonthGdd4: GradidoUnit.fromNumber(200),
+    maxAmountPerMonth: GradidoUnit.fromNumber(200),
     maxPerCycle: 1,
   }
   if (contributionLinkData.validTo) {

@@ -11,6 +11,7 @@ import {
 } from '@test/helpers'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
+  sendContributionChangedByModeratorEmail,
   sendContributionConfirmedEmail,
   sendContributionDeletedEmail,
   sendContributionDeniedEmail,
@@ -79,6 +80,7 @@ jest.mock('core', () => {
   return {
     __esModule: true,
     ...originalModule,
+    sendContributionChangedByModeratorEmail: jest.fn(),
     sendContributionDeniedEmail: jest.fn(),
     sendContributionConfirmedEmail: jest.fn(),
     sendContributionDeletedEmail: jest.fn(),
@@ -1917,6 +1919,60 @@ describe('ContributionResolver', () => {
               )
             })
           })
+
+          describe('contribution a member handed in', () => {
+            let contribution: Contribution
+            const changesMemo = () =>
+              mutate({
+                mutation: adminUpdateContribution,
+                variables: {
+                  id: contribution.id,
+                  amount: '10',
+                  memo: 'Von der Moderation geaendert',
+                  creationDate: contributionDateFormatter(contribution.contributionDate),
+                },
+              })
+
+            beforeEach(async () => {
+              jest.clearAllMocks()
+              contribution = await filedCreation({
+                email: 'bibi@bloxberg.de',
+                amount: 10,
+                memo: 'Vom Mitglied eingereicht',
+                contributionDate: contributionDateFormatter(new Date()),
+              })
+              // handed in by the member, not by a moderator
+              await Contribution.update({ id: contribution.id }, { moderatorId: null })
+            })
+
+            afterEach(async () => {
+              await Contribution.delete({ id: contribution.id })
+            })
+
+            it('tells the member by mail', async () => {
+              expect((await changesMemo()).errors).toBeUndefined()
+              expect(sendContributionChangedByModeratorEmail).toHaveBeenCalledWith(
+                expect.objectContaining({
+                  email: 'bibi@bloxberg.de',
+                  contributionMemo: 'Vom Mitglied eingereicht',
+                  contributionMemoUpdated: 'Von der Moderation geaendert',
+                }),
+              )
+            })
+
+            it('saves the change without a mail where the account of the member is deleted', async () => {
+              await User.update({ id: bibi.id }, { deletedAt: new Date() })
+              try {
+                expect((await changesMemo()).errors).toBeUndefined()
+              } finally {
+                await User.update({ id: bibi.id }, { deletedAt: null })
+              }
+              await expect(
+                Contribution.findOneByOrFail({ id: contribution.id }),
+              ).resolves.toMatchObject({ memo: 'Von der Moderation geaendert', userId: bibi.id })
+              expect(sendContributionChangedByModeratorEmail).not.toHaveBeenCalled()
+            })
+          })
         })
 
         describe('adminDeleteContribution', () => {
@@ -1973,6 +2029,37 @@ describe('ContributionResolver', () => {
                   errors: [new GraphQLError('Own contribution can not be deleted as admin')],
                 }),
               )
+            })
+          })
+
+          describe('account of the member is deleted', () => {
+            it('throws an error and leaves the contribution as it is', async () => {
+              const contribution = await filedCreation({
+                email: 'bibi@bloxberg.de',
+                amount: 10,
+                memo: 'Von einem geloeschten Mitglied',
+                contributionDate: contributionDateFormatter(new Date()),
+              })
+              await User.update({ id: bibi.id }, { deletedAt: new Date() })
+              try {
+                await expect(
+                  mutate({
+                    mutation: adminDeleteContribution,
+                    variables: { id: contribution.id },
+                  }),
+                ).resolves.toMatchObject({
+                  errors: [new GraphQLError('User of contribution not found')],
+                })
+                await expect(
+                  Contribution.findOneByOrFail({ id: contribution.id }),
+                ).resolves.toMatchObject({
+                  contributionStatus: contribution.contributionStatus,
+                  deletedBy: null,
+                })
+              } finally {
+                await User.update({ id: bibi.id }, { deletedAt: null })
+                await Contribution.delete({ id: contribution.id })
+              }
             })
           })
 

@@ -29,7 +29,7 @@ import {
   dbFindMemberAvatarTimestamps,
   dbFindUserByIdLegacy,
   dbFindUserContactWithUserByEmail,
-  dbGetUserById,
+  dbFindUserWithContactById,
   dbInsertEvent,
   EventType,
   findUserNamesByIds,
@@ -446,21 +446,25 @@ export class ContributionResolver {
       amountGdd4: contribution.amount,
     })
     if (createdByUserChangedByModerator && adminUpdateContributionArgs.memo) {
-      const user = await dbGetUserById(contribution.userId, true)
+      // Not joined with the contribution above: for a deleted member the relation is null, and
+      // saving the contribution would then write that null into user_id.
+      const user = await dbFindUserWithContactById(contribution.userId)
 
-      await sendContributionChangedByModeratorEmail({
-        firstName: user.firstName,
-        lastName: user.lastName,
-        email: user.emailContact.email,
-        language: user.language,
-        senderAlias: moderator.alias,
-        contributionMemo: updateUnconfirmedContributionContext.getOldMemo(),
-        contributionMemoUpdated: contribution.memo,
-        contributionFrontendLink: await contributionFrontendLink(
-          contribution.id,
-          contribution.createdAt,
-        ),
-      })
+      if (user?.emailContact) {
+        await sendContributionChangedByModeratorEmail({
+          firstName: user.firstName ?? '',
+          lastName: user.lastName ?? '',
+          email: user.emailContact.email,
+          language: user.language,
+          senderAlias: moderator.alias,
+          contributionMemo: updateUnconfirmedContributionContext.getOldMemo(),
+          contributionMemoUpdated: contribution.memo,
+          contributionFrontendLink: await contributionFrontendLink(
+            contribution.id,
+            contribution.createdAt,
+          ),
+        })
+      }
     }
 
     return result
@@ -589,7 +593,10 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     await assertContributionInModeratorScope(id, getUser(context).role)
-    const contribution = await DbContribution.findOne({ where: { id } })
+    const contribution = await DbContribution.findOne({
+      where: { id },
+      relations: { user: { emailContact: true } },
+    })
     if (!contribution) {
       throw new LogError('Contribution not found', id)
     }
@@ -603,7 +610,11 @@ export class ContributionResolver {
     ) {
       throw new LogError('Own contribution can not be deleted as admin')
     }
-    const user = await dbGetUserById(contribution.userId, true)
+    // null where the member's account is deleted: the relation leaves those out
+    const user = contribution.user
+    if (!user) {
+      throw new LogError('User of contribution not found', contribution.userId)
+    }
     contribution.contributionStatus = ContributionStatus.DELETED
     contribution.deletedBy = moderator.id
     await contribution.save()

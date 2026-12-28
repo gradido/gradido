@@ -1,11 +1,16 @@
-import { ContributionLink as dbContributionLink } from 'database'
+import { ContributionLinksSelect, ContributionLink as dbContributionLink } from 'database'
 import { GradidoUnit } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { CONFIG } from '@/config'
+import { LogError } from '@/server/LogError'
 
 @ObjectType()
 export class ContributionLink {
-  constructor(contributionLink: dbContributionLink) {
+  constructor(contributionLink: dbContributionLink | ContributionLinksSelect) {
+    // TODO: set column to NOT NULL
+    if (contributionLink.amount == null) {
+      throw new LogError('Amount is empty')
+    }
     this.id = contributionLink.id
     this.amount = contributionLink.amount
     this.name = contributionLink.name

@@ -3,14 +3,13 @@ import { TransactionLinkFilters } from '@arg/TransactionLinkFilters'
 import { Order } from '@enum/Order'
 import { ThankYouGreeting } from '@model/ThankYouGreeting'
 import { TransactionLink, TransactionLinkResult } from '@model/TransactionLink'
+import { UserPublicIdentifier } from '@model/UserPublicIdentifier'
 import {
   TransactionLink as DbTransactionLink,
   User as DbUser,
   dbSelectThankYouGreetingsByLinkCodes,
 } from 'database'
 import { IsNull, MoreThan } from 'typeorm'
-
-import { User } from '@/graphql/model/User'
 
 export async function transactionLinkListDecayed(
   { currentPage = 1, pageSize = 5, order = Order.DESC }: Paginated,
@@ -57,8 +56,7 @@ export async function transactionLinkListDecayed(
       }
       return new TransactionLink(
         tl,
-        new User(user),
-        undefined,
+        new UserPublicIdentifier({ gradidoId: user.gradidoID, alias: user.alias }),
         undefined,
         tl.deletedAt ? null : greetings.get(tl.code),
       )

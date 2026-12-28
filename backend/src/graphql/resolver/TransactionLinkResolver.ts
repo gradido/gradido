@@ -10,7 +10,7 @@ import { ContributionLink } from '@model/ContributionLink'
 import { ForeignTransactionLink } from '@model/ForeignTransactionLink'
 import { ThankYouGreeting } from '@model/ThankYouGreeting'
 import { TransactionLink, TransactionLinkResult } from '@model/TransactionLink'
-import { User } from '@model/User'
+import { UserPublicIdentifier } from '@model/UserPublicIdentifier'
 import { QueryLinkResult } from '@union/QueryLinkResult'
 import {
   ApiClientCache,
@@ -47,9 +47,10 @@ import {
   TransactionLink as DbTransactionLink,
   dbDeleteThankYouGreetingByLinkCode,
   dbFindAuthenticatedForeignCommunityByIdentifier,
+  dbFindContributionLinkByCode,
   dbFindMemberAvatarsSmall,
+  dbFindTransactionLinkByCodeWithUser,
   dbFindUserByIdLegacy,
-  dbGetUserById,
   dbInsertEvent,
   dbInsertThankYouGreeting,
   dbInsertThankYouGreetingPicture,
@@ -58,9 +59,8 @@ import {
   dbSelectThankYouGreetingsByLinkCodes,
   EventType,
   findModeratorCreatingContributionLink,
-  findTransactionLinkByCode,
+  getHomeCommunityDrizzle,
   getLastTransaction,
-  typeOrmLocalUserToDbUserCommunity,
   typeOrmUserToDbUserCommunity,
   typeOrmUserToUserSelect,
 } from 'database'
@@ -297,8 +297,7 @@ export class TransactionLinkResolver {
     }
     return new TransactionLink(
       transactionLink,
-      new User(userLegacy),
-      undefined,
+      new UserPublicIdentifier(user),
       undefined,
       greeting ? new ThankYouGreeting(greeting) : null,
     )
@@ -310,19 +309,19 @@ export class TransactionLinkResolver {
     @Arg('id', () => Int) id: number,
     @Ctx() context: Context,
   ): Promise<boolean> {
-    const userLegacy = getUserLegacy(context)
-    const user = await typeOrmLocalUserToDbUserCommunity(userLegacy)
+    const user = getUser(context)
+    const communityUser = { ...user, community: await getHomeCommunityDrizzle() }
 
     const transactionLink = await DbTransactionLink.findOne({ where: { id } })
     if (!transactionLink) {
       throw new LogError('Transaction link not found', id)
     }
 
-    if (transactionLink.userId !== userLegacy.id) {
+    if (transactionLink.userId !== user.id) {
       throw new LogError(
         'Transaction link cannot be deleted by another user',
         transactionLink.userId,
-        userLegacy.id,
+        user.id,
       )
     }
     if (transactionLink.redeemedBy) {
@@ -338,19 +337,19 @@ export class TransactionLinkResolver {
     // deleted link never answers with a greeting, nor with a picture.
     await removeThankYouGreeting(transactionLink.code)
 
-    transactionLink.user = userLegacy
+    transactionLink.user = getUserLegacy(context)
     const dltTransactionPromise = redeemDeferredTransferTransaction(
       transactionLink,
       transactionLink.amount.toString(),
       transactionLink.deletedAt!,
-      user,
+      communityUser,
       true,
     )
 
     await dbInsertEvent({
       type: EventType.TRANSACTION_LINK_DELETE,
-      affectedUserId: userLegacy.id,
-      actingUserId: userLegacy.id,
+      affectedUserId: user.id,
+      actingUserId: user.id,
       involvedTransactionLinkId: transactionLink.id,
     })
     // wait for dlt transaction to be created
@@ -383,10 +382,10 @@ export class TransactionLinkResolver {
   ): Promise<typeof QueryLinkResult> {
     const methodLogger = createLogger('queryTransactionLink')
     if (code.match(/^CL-/)) {
-      const contributionLink = await DbContributionLink.findOneOrFail({
-        where: { code: code.replace('CL-', '') },
-        withDeleted: true,
-      })
+      const contributionLink = await dbFindContributionLinkByCode(code.replace('CL-', ''), true)
+      if (!contributionLink) {
+        throw new LogError('Invalid Code')
+      }
       return new ContributionLink(contributionLink)
     }
     // the home community is no foreign one: its links are read below
@@ -416,12 +415,11 @@ export class TransactionLinkResolver {
         new Community(linkCom),
       )
     }
-    const dbTransactionLink = await findTransactionLinkByCode(code)
-    const user = await dbGetUserById(dbTransactionLink.userId)
-    let redeemedBy
-    if (dbTransactionLink.redeemedBy) {
-      redeemedBy = new User(await dbGetUserById(dbTransactionLink.redeemedBy))
+    const dbTransactionLink = await dbFindTransactionLinkByCodeWithUser(code, true)
+    if (!dbTransactionLink) {
+      throw new LogError('Invalid Code')
     }
+    const user = dbTransactionLink.user
     const communities = await getAuthenticatedCommunities()
     // Readable by whoever holds the code, as the memo is. ⛔ Never for a deleted link:
     // this query finds those too, and what was taken back shows nothing any more.
@@ -443,7 +441,7 @@ export class TransactionLinkResolver {
       context.requestBudget.senderAvatarsServed += 1
       if (context.requestBudget.senderAvatarsServed <= SENDER_AVATARS_MAX_PER_REQUEST) {
         // The row of this member: the id is unique only per community.
-        const rows = await dbFindMemberAvatarsSmall([user.gradidoID]).catch((e: unknown) => {
+        const rows = await dbFindMemberAvatarsSmall([user.gradidoId]).catch((e: unknown) => {
           methodLogger.error('sender avatar could not be read', driverCodeOf(e))
           return []
         })
@@ -453,8 +451,7 @@ export class TransactionLinkResolver {
     }
     return new TransactionLink(
       dbTransactionLink,
-      new User(user),
-      redeemedBy,
+      new UserPublicIdentifier(user),
       communities,
       greeting ? new ThankYouGreeting(greeting) : null,
       senderAvatar,
@@ -666,15 +663,16 @@ export class TransactionLinkResolver {
       // The code of the link once it is booked, as its row has it.
       let acceptedLinkCode: string | null = null
       try {
-        const transactionLink = await DbTransactionLink.findOne({ where: { code } })
+        const transactionLink = await DbTransactionLink.findOne({
+          where: { code },
+          relations: { user: { emailContact: true } },
+        })
         if (!transactionLink) {
           throw new LogError('Transaction link not found', code)
         }
 
-        const linkedUser = await dbFindUserByIdLegacy(transactionLink.userId, {
-          withEmailContact: true,
-        })
-
+        // null where the member's account is deleted: the relation leaves those out
+        const linkedUser = transactionLink.user
         if (!linkedUser) {
           throw new LogError('Linked user not found for given link', transactionLink.userId)
         }

@@ -6,12 +6,13 @@ import {
   Contribution as DbContribution,
   ContributionMessage as DbContributionMessage,
   User as DbUser,
+  dbFindUserWithContactById,
   dbInsertEvent,
   EventType,
   typeOrmUserToDbLoginUser,
 } from 'database'
 import { getLogger } from 'log4js'
-import { EntityManager, FindOptionsRelations } from 'typeorm'
+import { EntityManager } from 'typeorm'
 
 import { Role } from '@/auth/Role'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -76,10 +77,6 @@ export const addModeratorMessageAs = async (
     contributionMessageArgs,
     signerContext,
   )
-  const relations: FindOptionsRelations<DbContribution> =
-    messageType === ContributionMessageType.DIALOG
-      ? { user: { emailContact: true } }
-      : { user: true }
   let finalContribution: DbContribution | undefined
   let finalContributionMessage: DbContributionMessage | undefined
 
@@ -88,7 +85,7 @@ export const addModeratorMessageAs = async (
       .getDataSource()
       .transaction('REPEATABLE READ', async (transactionalEntityManager: EntityManager) => {
         const { contribution, contributionMessage, contributionChanged } =
-          await updateUnconfirmedContributionContext.run(transactionalEntityManager, relations)
+          await updateUnconfirmedContributionContext.run(transactionalEntityManager)
         if (contributionChanged) {
           await transactionalEntityManager.update(
             DbContribution,
@@ -115,21 +112,24 @@ export const addModeratorMessageAs = async (
   }
 
   if (messageType === ContributionMessageType.DIALOG) {
-    // send email (never for moderator messages)
-    await sendAddedContributionMessageEmail({
-      firstName: finalContribution.user.firstName,
-      lastName: finalContribution.user.lastName,
-      email: finalContribution.user.emailContact.email,
-      language: finalContribution.user.language,
-      senderAlias: signer.alias,
-      contributionMemo: finalContribution.memo,
-      answerable,
-      contributionFrontendLink: await contributionFrontendLink(
-        finalContribution.id,
-        finalContribution.createdAt,
-      ),
-      message: finalContributionMessage.message,
-    })
+    // send email (never for moderator messages, nor to a deleted member: null here)
+    const user = await dbFindUserWithContactById(finalContribution.userId)
+    if (user?.emailContact) {
+      await sendAddedContributionMessageEmail({
+        firstName: user.firstName ?? '',
+        lastName: user.lastName ?? '',
+        email: user.emailContact.email,
+        language: user.language,
+        senderAlias: signer.alias,
+        contributionMemo: finalContribution.memo,
+        answerable,
+        contributionFrontendLink: await contributionFrontendLink(
+          finalContribution.id,
+          finalContribution.createdAt,
+        ),
+        message: finalContributionMessage.message,
+      })
+    }
   }
 
   await dbInsertEvent({

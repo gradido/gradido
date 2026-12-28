@@ -204,11 +204,11 @@ export const contributionLinksTable = mysqlTable('contribution_links', {
   validFrom: datetime('valid_from', { mode: 'date' }).notNull(),
   validTo: datetime('valid_to', { mode: 'date' }),
   amountLegacy: customGradidoUnit('amount_legacy'),
-  amountGdd4: customGradidoUnit('amount_gdd4'),
+  amount: customGradidoUnit('amount_gdd4'),
   cycle: varchar('cycle', { length: 12 }).collate('utf8mb4_unicode_ci').notNull().default('ONCE'),
   maxPerCycle: int('max_per_cycle', { unsigned: true }).notNull().default(1),
   maxAmountPerMonthLegacy: customGradidoUnit('max_amount_per_month_legacy'),
-  maxAmountPerMonthGdd4: customGradidoUnit('max_amount_per_month_gdd4'),
+  maxAmountPerMonth: customGradidoUnit('max_amount_per_month_gdd4'),
   totalMaxCountOfContribution: int('total_max_count_of_contribution', {
     unsigned: true,
   }),

@@ -2,7 +2,7 @@ import { AdminUpdateContributionArgs } from '@arg/AdminUpdateContributionArgs'
 import { ContributionArgs } from '@arg/ContributionArgs'
 import { Contribution, ContributionMessage, CreationGroupSelect } from 'database'
 import { GradidoUnit } from 'shared'
-import { EntityManager, FindOneOptions, FindOptionsRelations } from 'typeorm'
+import { EntityManager, FindOneOptions } from 'typeorm'
 import { ContributionMessageArgs } from '@/graphql/arg/ContributionMessageArgs'
 import { CreationGroup } from '@/graphql/model/CreationGroup'
 import { attachContributionCreationGroups } from '@/graphql/resolver/util/attachContributionCreationGroups'
@@ -33,10 +33,7 @@ export class UpdateUnconfirmedContributionContext {
     }
   }
 
-  public async run(
-    transactionEntityManager?: EntityManager,
-    relations?: FindOptionsRelations<Contribution>,
-  ): Promise<{
+  public async run(transactionEntityManager?: EntityManager): Promise<{
     contribution: Contribution
     contributionMessage: ContributionMessage | undefined
     availableCreationSums: GradidoUnit[]
@@ -50,7 +47,7 @@ export class UpdateUnconfirmedContributionContext {
       throw new LogError("context didn't contain role")
     }
     const user = getUserLegacy(this.context)
-    const options: FindOneOptions<Contribution> = { where: { id: this.id }, relations }
+    const options: FindOneOptions<Contribution> = { where: { id: this.id } }
     let contributionToUpdate: Contribution | null
     if (transactionEntityManager) {
       contributionToUpdate = await transactionEntityManager.findOne(Contribution, options)

@@ -26,7 +26,7 @@ describe('TransactionLink', () => {
   const PICTURE = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0xff, 0xd9])
 
   it('carries the picture it is handed as base64, without a data-URI prefix', () => {
-    const link = new TransactionLink(row(), undefined, undefined, [], null, PICTURE)
+    const link = new TransactionLink(row(), undefined, [], null, PICTURE)
 
     expect(link.senderAvatar).toBe('/9j/4AAQSkb/2Q==')
   })
@@ -35,7 +35,7 @@ describe('TransactionLink', () => {
   // where the member shows no face.
   it('carries null where it is handed none', () => {
     expect(new TransactionLink(row()).senderAvatar).toBeNull()
-    expect(new TransactionLink(row(), undefined, undefined, [], null).senderAvatar).toBeNull()
-    expect(new TransactionLink(row(), undefined, undefined, [], null, null).senderAvatar).toBeNull()
+    expect(new TransactionLink(row(), undefined, [], null).senderAvatar).toBeNull()
+    expect(new TransactionLink(row(), undefined, [], null, null).senderAvatar).toBeNull()
   })
 })

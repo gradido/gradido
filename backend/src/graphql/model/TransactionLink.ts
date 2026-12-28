@@ -1,23 +1,30 @@
-import { CommunitiesSelect, TransactionLink as DbTransactionLink } from 'database'
+import {
+  CommunitiesSelect,
+  DbTransactionLink,
+  TransactionLink as DbTransactionLinkLegacy,
+} from 'database'
 import { GradidoUnit } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { CONFIG } from '@/config'
-
+import { LogError } from '@/server/LogError'
 import { Community } from './Community'
 import { ThankYouGreeting } from './ThankYouGreeting'
-import { User } from './User'
+import { UserPublicIdentifier } from './UserPublicIdentifier'
 
 @ObjectType()
 export class TransactionLink {
   constructor(
-    dbTransactionLink?: DbTransactionLink,
-    user?: User,
-    redeemedBy?: User,
+    dbTransactionLink?: DbTransactionLinkLegacy | DbTransactionLink,
+    user?: UserPublicIdentifier,
     dbCommunities?: CommunitiesSelect[],
     greeting?: ThankYouGreeting | null,
     senderAvatar?: Buffer | null,
   ) {
     if (dbTransactionLink !== undefined) {
+      // TODO: Make amount and holdAvailableAmount not null
+      if (dbTransactionLink.amount == null || dbTransactionLink.holdAvailableAmount == null) {
+        throw new LogError('Invalid column, expected non null')
+      }
       this.id = dbTransactionLink.id
       this.amount = dbTransactionLink.amount
       this.holdAvailableAmount = dbTransactionLink.holdAvailableAmount
@@ -32,9 +39,6 @@ export class TransactionLink {
     if (user !== undefined) {
       this.senderUser = user
     }
-    if (redeemedBy !== undefined) {
-      this.redeemedBy = redeemedBy
-    }
     if (dbCommunities !== undefined) {
       this.communities = dbCommunities.map((dbCom) => new Community(dbCom))
     }
@@ -45,8 +49,8 @@ export class TransactionLink {
   @Field(() => Int)
   id: number
 
-  @Field(() => User)
-  senderUser: User
+  @Field(() => UserPublicIdentifier)
+  senderUser: UserPublicIdentifier
 
   @Field(() => GradidoUnit)
   amount: GradidoUnit
@@ -71,9 +75,6 @@ export class TransactionLink {
 
   @Field(() => Date, { nullable: true })
   redeemedAt: Date | null
-
-  @Field(() => User, { nullable: true })
-  redeemedBy: User | null
 
   @Field(() => String)
   link: string

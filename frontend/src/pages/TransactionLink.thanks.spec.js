@@ -161,7 +161,7 @@ const memberLink = (overrides = {}) => ({
   validUntil: '2099-07-12T09:30:00.000Z',
   redeemedAt: null,
   deletedAt: null,
-  senderUser: { __typename: 'User', gradidoID: SENDER, alias: 'Oma-Emma' },
+  senderUser: { __typename: 'UserPublicIdentifier', gradidoID: SENDER, alias: 'Oma-Emma' },
   // As the server answers for a member without a face to show (TransactionLink.senderAvatar).
   senderAvatar: null,
   communities: [HOME],
@@ -208,7 +208,7 @@ const linkFromElsewhere = (overrides = {}) => ({
   redeemedAt: null,
   deletedAt: null,
   senderCommunity: ELSEWHERE,
-  senderUser: { __typename: 'User', gradidoID: SENDER, alias: 'Oma-Emma' },
+  senderUser: { __typename: 'UserPublicIdentifier', gradidoID: SENDER, alias: 'Oma-Emma' },
   greeting: null,
   senderAvatar: null,
   picture: null,

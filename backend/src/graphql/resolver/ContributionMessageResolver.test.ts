@@ -8,6 +8,7 @@ import {
   ContributionMessage as DbContributionMessage,
   Event as DbEvent,
   EventType,
+  User,
 } from 'database'
 import { GraphQLError } from 'graphql'
 import { CONFIG } from '@/config'
@@ -287,6 +288,78 @@ describe('ContributionMessageResolver', () => {
             }),
           )
         })
+      })
+
+      describe('account of the member is deleted', () => {
+        let contribution: DbContribution
+
+        beforeEach(async () => {
+          await mutate({
+            mutation: login,
+            variables: { email: 'bibi@bloxberg.de', password: 'Aa12345_' },
+          })
+          const created = await mutate({
+            mutation: createContribution,
+            variables: {
+              amount: '10',
+              memo: 'Beitrag eines geloeschten Mitglieds',
+              contributionDate: new Date().toString(),
+            },
+          })
+          contribution = await DbContribution.findOneByOrFail({
+            id: created.data.createContribution.id,
+          })
+          await mutate({
+            mutation: login,
+            variables: { email: 'peter@lustig.de', password: 'Aa12345_' },
+          })
+          await User.update({ id: contribution.userId }, { deletedAt: new Date() })
+          jest.clearAllMocks()
+        })
+
+        afterEach(async () => {
+          await User.update({ id: contribution.userId }, { deletedAt: null })
+          await DbContributionMessage.delete({ contributionId: contribution.id })
+          await DbContribution.delete({ id: contribution.id })
+        })
+
+        // The resubmission date makes the note change the contribution as well.
+        it.each([
+          ['DIALOG', ContributionStatus.IN_PROGRESS],
+          ['MODERATOR', ContributionStatus.PENDING],
+        ])(
+          'saves a %s message without a mail, and the contribution keeps its member',
+          async (messageType, contributionStatus) => {
+            const answer = await mutate({
+              mutation: adminCreateContributionMessage,
+              variables: {
+                contributionId: contribution.id,
+                message: 'Nachricht der Moderation',
+                messageType,
+                resubmissionAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toString(),
+              },
+            })
+
+            await expect(
+              DbContribution.findOneByOrFail({ id: contribution.id }),
+            ).resolves.toMatchObject({
+              userId: contribution.userId,
+              contributionStatus,
+              resubmissionAt: expect.any(Date),
+            })
+            expect(answer.errors).toBeUndefined()
+            await expect(
+              DbContributionMessage.findBy({ contributionId: contribution.id }),
+            ).resolves.toHaveLength(1)
+            await expect(
+              DbEvent.findOneByOrFail({
+                type: EventType.ADMIN_CONTRIBUTION_MESSAGE_CREATE,
+                involvedContributionId: contribution.id,
+              }),
+            ).resolves.toMatchObject({ affectedUserId: contribution.userId })
+            expect(sendAddedContributionMessageEmail).not.toHaveBeenCalled()
+          },
+        )
       })
     })
   })
