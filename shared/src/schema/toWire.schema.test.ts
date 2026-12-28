@@ -39,10 +39,14 @@ describe('transaction view', () => {
     expect(Object.values(parsed.decay).includes(null)).toBe(false)
     expect(parsed.linkedUser?.avatarUpdatedAt).toBeUndefined()
     expect(parsed.picture).toEqual({ motif: undefined, hasPicture: true })
-    const wire = v.parse(transactionViewWireSchema, parsed)
+    const wire = v.parse(transactionViewWireSchema, {
+      ...parsed,
+      linkedUser: { ...parsed.linkedUser, communityName: 'Gradido Akademie' },
+    })
     expect(JSON.parse(JSON.stringify(wire)).reaction).toBeUndefined()
     expect(wire.linkedUser.gradidoID).toBe(user.gradidoID.toString())
     expect(wire.linkedUser.avatarColorIndex).toBe(avatarColorIndex('Bibi', 'Blocksberg'))
+    expect(wire.linkedUser.communityName).toBe('Gradido Akademie')
     expect(wire.linkedUser).not.toHaveProperty('firstName')
   })
 

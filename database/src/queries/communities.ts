@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, isNotNull, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getColumns, gte, isNotNull, or } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   CachedValue,
@@ -20,6 +20,8 @@ import { CommunitiesInsert, CommunitiesSelect, communitiesTable } from '../schem
 
 /** Announces a change of the home community row, see `AppDatabase.publish()`. */
 export const HOME_COMMUNITY_CHANGED_CHANNEL = 'home_community_changed'
+/** Announces a change of a foreign community row, see `AppDatabase.publish()`. */
+export const FOREIGN_COMMUNITIES_CHANGED_CHANNEL = 'foreign_communities_changed'
 
 // Shared between processes: the dht-node writes url, name and description at startup, the
 // backend's admin the settings; backend and federation each hold their own cached copy.
@@ -43,6 +45,39 @@ const homeCommunityCache = new CachedValue(
  */
 export async function getHomeCommunityDrizzle(): Promise<CommunitiesSelect> {
   return await homeCommunityCache.get()
+}
+
+// The dht-node writes the foreign communities, the backend reads them.
+const foreignCommunitiesCache = new CachedValue(
+  async () => {
+    // verifiedAt stays out: it is written every two minutes per community, and each time the
+    // cache would have to load anew
+    const { verifiedAt: _verifiedAt, ...columns } = getColumns(communitiesTable)
+    const communities = await drizzleDb()
+      .select(columns)
+      .from(communitiesTable)
+      .where(eq(communitiesTable.foreign, true))
+    return new Map(communities.map((community) => [community.communityUuid.key, community]))
+  },
+  {
+    shared: {
+      channel: FOREIGN_COMMUNITIES_CHANGED_CHANNEL,
+      pubSub: () => AppDatabase.getInstance(),
+    },
+  },
+)
+
+/** Every foreign community without its verifiedAt, by `communityUuid.key`. */
+export type ForeignCommunities = Awaited<ReturnType<typeof foreignCommunitiesCache.get>>
+
+/**
+ * Every foreign community, cached. Invalidated by dbInsertForeignCommunity,
+ * dbUpdateForeignCommunity and dbDeleteForeignCommunity, in any process; a write that bypasses
+ * them is seen once the cache has timed out (DEFAULT_CACHE_TIMEOUT_MS). All callers share the
+ * map and its rows: do not change them.
+ */
+export async function getForeignCommunities(): Promise<ForeignCommunities> {
+  return await foreignCommunitiesCache.get()
 }
 
 /**
@@ -297,6 +332,7 @@ export async function dbInsertForeignCommunity(
   try {
     const rows = await tx.insert(communitiesTable).values(foreignCommunity)
     if (rows[0].affectedRows === 1) {
+      foreignCommunitiesCache.invalidateEverywhere()
       return { success: true }
     }
   } catch (error) {
@@ -327,6 +363,10 @@ export async function dbUpdateForeignCommunity(
     .update(communitiesTable)
     .set(foreignCommunity)
     .where(and(eq(communitiesTable.id, id), eq(communitiesTable.foreign, true)))
+  // verifiedAt is not in the cache
+  if (Object.keys(foreignCommunity).some((column) => column !== 'verifiedAt')) {
+    foreignCommunitiesCache.invalidateEverywhere()
+  }
   return rows[0].affectedRows === 1
 }
 
@@ -334,4 +374,5 @@ export async function dbDeleteForeignCommunity(id: number): Promise<void> {
   await drizzleDb()
     .delete(communitiesTable)
     .where(and(eq(communitiesTable.id, id), eq(communitiesTable.foreign, true)))
+  foreignCommunitiesCache.invalidateEverywhere()
 }

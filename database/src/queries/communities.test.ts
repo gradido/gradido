@@ -24,6 +24,8 @@ import {
   dbSelectReachableCommunities,
   dbUpdateForeignCommunity,
   dbUpdateHomeCommunity,
+  FOREIGN_COMMUNITIES_CHANGED_CHANNEL,
+  getForeignCommunities,
   getHomeCommunityDrizzle,
   HOME_COMMUNITY_CHANGED_CHANNEL,
 } from './communities'
@@ -45,6 +47,7 @@ describe('community.queries', () => {
   beforeEach(async () => {
     await dbDeleteAllRowsExceptMigrations()
     AppDatabase.getInstance().publish(HOME_COMMUNITY_CHANGED_CHANNEL)
+    AppDatabase.getInstance().publish(FOREIGN_COMMUNITIES_CHANGED_CHANNEL)
   })
   describe('dbSelectHomeCommunity', () => {
     it('returns null if no home community exists', async () => {
@@ -510,6 +513,44 @@ describe('community.queries', () => {
 
       const [stored] = await communitiesOf(home.publicKey)
       expect(stored.name).toBe(home.name)
+    })
+  })
+
+  describe('getForeignCommunities', () => {
+    // the cache keeps the rows only once Redis has confirmed the subscription
+    beforeEach(async () => {
+      await getForeignCommunities()
+      await AppDatabase.getInstance().subscribe(
+        FOREIGN_COMMUNITIES_CHANGED_CHANNEL,
+        () => undefined,
+      )
+    })
+
+    it('hands out the foreign communities by uuid, without the home community', async () => {
+      await createCommunity(false)
+      const { verifiedAt: _verifiedAt, ...foreign } = await createCommunity(true)
+      expect(await getForeignCommunities()).toEqual(new Map([[foreign.communityUuid.key, foreign]]))
+    })
+
+    it('sees an insert, an update and a delete', async () => {
+      const community = await createCommunity(true)
+      const { key } = community.communityUuid
+      expect((await getForeignCommunities()).get(key)?.name).toBe('ForeignCommunity-name')
+      await dbUpdateForeignCommunity(community.id, { name: 'new name', verifiedAt: new Date() })
+      expect((await getForeignCommunities()).get(key)?.name).toBe('new name')
+      await dbDeleteForeignCommunity(community.id)
+      expect((await getForeignCommunities()).size).toBe(0)
+
+      const { id: _id, ...values } = community
+      await dbInsertForeignCommunity(values)
+      expect((await getForeignCommunities()).size).toBe(1)
+    })
+
+    it('stays cached when only verifiedAt is written', async () => {
+      const community = await createCommunity(true)
+      const cached = await getForeignCommunities()
+      await dbUpdateForeignCommunity(community.id, { verifiedAt: new Date() })
+      expect(await getForeignCommunities()).toBe(cached)
     })
   })
 

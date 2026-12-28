@@ -1,8 +1,8 @@
 import {
   CommunitiesSelect,
   communitiesTable,
-  dbFindCommunityByUuid,
   drizzleDb,
+  getForeignCommunities,
   getHomeCommunityDrizzle,
 } from 'database'
 import { asc, isNotNull } from 'drizzle-orm'
@@ -49,8 +49,8 @@ export async function isHomeCommunity(communityIdentifier: CommunityIdentifier):
  *          an empty string is returned.
  */
 /**
- * The name of the community a member belongs to. A local member's comes from the cached home
- * community; only a member of another community is looked up by uuid.
+ * The name of the community a member belongs to, null when it is unknown or has none. From the
+ * cached communities.
  */
 export async function communityNameOf(member: {
   foreign: boolean
@@ -58,7 +58,7 @@ export async function communityNameOf(member: {
 }): Promise<string | null> {
   const community = !member.foreign
     ? await getHomeCommunityDrizzle()
-    : await dbFindCommunityByUuid(member.communityUuid)
+    : (await getForeignCommunities()).get(member.communityUuid.key)
   return community?.name ?? null
 }
 
@@ -67,7 +67,7 @@ export async function getCommunityName(communityUuid: Uuid): Promise<string> {
   if (homeCom.communityUuid.equals(communityUuid)) {
     return homeCom.name ?? ''
   }
-  return (await dbFindCommunityByUuid(communityUuid))?.name ?? ''
+  return (await getForeignCommunities()).get(communityUuid.key)?.name ?? ''
 }
 
 export async function getAuthenticatedCommunities(): Promise<CommunitiesSelect[]> {
