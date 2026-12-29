@@ -665,9 +665,7 @@
     "attachPicture": "Görsel ekle",
     "field": "Dosyanın bağlantısı",
     "fieldHint": "Görseli ve bağlantıyı yalnızca sen ve moderasyon görür, topluluk görmez.",
-    "notAttached": "Katkın gönderildi, ama eki eksik. Katkının metnini biraz değiştir: ardından katkının bir sohbeti olur ve görseli ya da bağlantıyı oraya ekleyebilirsin.",
-    "stepField": "Sonra formda “Dosyanın bağlantısı” alanına yapıştır.",
-    "stepText": "Sonra metnine yapıştır."
+    "stepField": "Sonra formda “Dosyanın bağlantısı” alanına yapıştır."
   },
   "firstCreation": {
     "again": "+ Daha fazlası vardı",

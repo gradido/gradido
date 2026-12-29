@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { fileLinkService } from './FileLink.logic'
+import { fileLinkService, WEB_LINK } from './FileLink.logic'
 
 /** A piece of a thread's message as it is drawn; a record's date and amount null where unreadable. */
 export type MessagePart =
@@ -11,10 +11,6 @@ export type MessagePart =
   /** a change's record since 6b: the groups before it, `#tag` each, `text` empty for none */
   | { type: 'groups'; text: string }
 
-const LINK =
-  /(https?:\/\/(www\.)?[-a-zA-Z0-9@:%._+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_+.~#?&//=]*))/i
-// what ends the sentence behind a link, not the link
-const SENTENCE_END = /[.:?]+$/
 // [\s\S]: the bold shortcut wraps what is selected, line breaks too; lazy, so two runs stay two
 const BOLD = /\*\*([\s\S]+?)\*\*/
 
@@ -45,11 +41,11 @@ const textParts = (text: string): MessagePart[] => {
 // The words with their links as parts. A file card is a block among the words: the space right
 // before and behind it is left out, or a line break there would stand as an empty line.
 const wordParts = (words: string): MessagePart[] => {
-  const match = words.match(LINK)
+  const match = words.match(WEB_LINK)
   if (!match || match.index === undefined) {
     return textParts(words)
   }
-  const text = match[0].replace(SENTENCE_END, '')
+  const [text] = match
   const before = words.slice(0, match.index)
   const after = words.slice(match.index + text.length)
   const service = fileLinkService(text)

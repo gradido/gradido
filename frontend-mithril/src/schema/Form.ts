@@ -5,6 +5,8 @@ import {
   aliasSchemaWithMessages,
   amountSchemaWithMessages,
   emailSchemaWithMessages,
+  FILE_LINK,
+  FILE_LINK_MAX_CHARS,
   FIRST_NAME_MIN_CHARS,
   firstNameSchemaWithMessages,
   LAST_NAME_MIN_CHARS,
@@ -88,9 +90,19 @@ export function contributionMemoSchema() {
   })
 }
 
-/** A link to a file, which may be left out: an address of the web, without the space around it. */
+/** A link to a file, which may be left out, without the space around it. */
 export function fileLinkSchema() {
-  return v.pipe(v.string(), v.trim(), v.regex(/^(https:\/\/\S+)?$/, t('form.validation.fileLink')))
+  return v.pipe(
+    v.string(),
+    v.trim(),
+    v.check(
+      (link) => link === '' || FILE_LINK.test(link),
+      () => t('form.validation.fileLink'),
+    ),
+    v.maxLength(FILE_LINK_MAX_CHARS, () =>
+      t('form.validation.memo.max', { max: FILE_LINK_MAX_CHARS }),
+    ),
+  )
 }
 
 /** A day as a date input holds it, at its local midnight: `new Date(day)` is UTC's. */

@@ -29,8 +29,8 @@ type Query {
   listTransactionLinks(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): TransactionLinkResult!
   listTransactionLinksAdmin(userId: Int!, filters: TransactionLinkFilters, currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): TransactionLinkResult!
   listContributionLinks(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): ContributionLinkList!
-  contributionMessageImage(imageUuid: String!): String
-  adminContributionMessageImage(imageUuid: String!): String
+  contributionImage(imageUuid: String!): String
+  adminContributionImage(imageUuid: String!): String
   listContributionMessages(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC, contributionId: Int!): ContributionMessageListResult!
   adminListContributionMessages(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC, contributionId: Int!): ContributionMessageListResult!
   contribution(id: Int!): Contribution!
@@ -688,6 +688,8 @@ type Contribution {
   updatedByUserName: String
   resubmissionAt: DateTime
   creationGroups: [CreationGroup!]!
+  image: ChatMessageImage
+  fileLink: String
 }
 
 type CreationGroup {
@@ -1215,10 +1217,10 @@ type Mutation {
   updateContributionLink(id: Int!, amount: GradidoUnit!, name: String!, memo: String!, cycle: String!, validFrom: String, validTo: String, maxAmountPerMonth: GradidoUnit, maxPerCycle: Int!): ContributionLink!
   createContributionMessage(image: ChatImageInput = null, contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
   adminCreateContributionMessage(image: ChatImageInput = null, contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
-  createContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!]): UnconfirmedContribution!
+  createContribution(image: ChatImageInput = null, amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!], fileLink: String): UnconfirmedContribution!
   assignContributionCreationGroups(creationGroupIds: [Int!]!, contributionId: Int!): Boolean!
   deleteContribution(id: Int!): Boolean!
-  updateContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!], contributionId: Int!): UnconfirmedContribution!
+  updateContribution(image: ChatImageInput, amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!], fileLink: String, contributionId: Int!): UnconfirmedContribution!
   adminCreateContribution(email: String!, amount: GradidoUnit!, memo: String!, creationDate: String!): [GradidoUnit!]!
   adminUpdateContribution(id: Int!, amount: GradidoUnit, memo: String, creationDate: String, resubmissionAt: String): AdminUpdateContribution!
   adminDeleteContribution(id: Int!): Boolean!

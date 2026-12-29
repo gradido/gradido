@@ -22,6 +22,8 @@ const contribution = (more: Partial<ListedContribution> = {}): ListedContributio
   user: null,
   amount: '100',
   memo: 'memo',
+  image: null,
+  fileLink: null,
   creationGroups: [],
   contributionDate: '2026-10-01T00:00:00.000Z',
   createdAt: '2026-10-05T09:00:00.000Z',

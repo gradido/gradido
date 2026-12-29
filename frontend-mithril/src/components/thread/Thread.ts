@@ -1,14 +1,15 @@
 // AI-GENERATED — not an architecture reference
-import { type PictureInput, pictureFailure } from '@frontend/utils/messagePicture'
+import type { PictureInput } from '@frontend/utils/messagePicture'
 import m from 'mithril'
+import { withFileLink } from 'shared/browser'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { icon } from '@/components/ui/icon'
-import { toastError, toastSuccess } from '@/components/ui/Toasts'
+import { toastSuccess } from '@/components/ui/Toasts'
 import { t } from '@/i18n'
 import type { ThreadMessage as Message } from '@/schema'
 import arrowUp from '~icons/bi/arrow-up-short'
 import { Attachments } from './Attachments'
-import { PictureDraft } from './PictureDraft'
+import { AttachmentsDraft } from './AttachmentsDraft'
 import type { PictureQuery } from './pictureQueries'
 import { ThreadMessage } from './ThreadMessage'
 
@@ -19,8 +20,8 @@ export type ThreadAttrs = {
   canReply: boolean
   /** Sends the member's words, and a picture; true once they are there, else it said why not. */
   send: (words: string, picture: PictureInput | null) => Promise<boolean>
-  /** where the server stops the words */
-  maxLength?: number
+  /** where the server stops the words, a link to a file among them */
+  maxLength: number
   onclose: () => void
 }
 
@@ -30,28 +31,29 @@ export type ThreadAttrs = {
  */
 export class Thread implements m.ClassComponent<ThreadAttrs> {
   #words = ''
-  readonly #picture = new PictureDraft()
+  readonly #attachments = new AttachmentsDraft()
 
-  async #send(send: ThreadAttrs['send']) {
-    this.#picture.held = true
-    try {
-      if (await send(this.#words, await this.#picture.input())) {
-        this.#words = ''
-        this.#picture.clear()
+  #clear() {
+    this.#words = ''
+    this.#attachments.clear()
+  }
+
+  #send(send: ThreadAttrs['send']) {
+    return this.#attachments.send(async (image) => {
+      if (await send(withFileLink(this.#words, this.#attachments.link), image ?? null)) {
+        this.#clear()
         toastSuccess(t('message.reply'))
       }
-    } catch (error) {
-      // the picture did not become small enough: nothing was sent
-      toastError(pictureFailure(t, error) ?? t('support.failed'))
-    } finally {
-      this.#picture.held = false
-    }
+    })
   }
 
   view({
     attrs: { messages, pictureQuery, canReply, send, maxLength, onclose },
   }: m.Vnode<ThreadAttrs>) {
-    const picture = this.#picture
+    const attachments = this.#attachments
+    const nothing = !this.#words && !attachments.chosen && !attachments.link
+    const wordsMax = attachments.wordsMax(maxLength)
+    const tooLong = this.#words.length > wordsMax
     return m(
       '.contribution-messages-list',
       m(
@@ -65,14 +67,16 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
         canReply &&
           m(
             '.contribution-messages-formular',
-            { onpaste: picture.onpaste },
+            { onpaste: attachments.onpaste },
             m('small.ps-2.pt-3', t('form.reply')),
             m(
               'div',
               m('textarea.form-control', {
                 value: this.#words,
                 placeholder: t('form.memo'),
-                maxlength: maxLength,
+                maxlength: wordsMax,
+                // what is typed while they are on their way would go with them, or be lost
+                disabled: attachments.held,
                 rows: 8,
                 // the template's height of a field would override `rows`
                 style: { height: 'auto' },
@@ -80,7 +84,14 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
                   this.#words = event.target.value
                 },
               }),
-              m(Attachments, { class: 'mt-2', draft: picture }),
+              // the link came after the words, and left them less room
+              tooLong &&
+                m(
+                  '.small.text-danger',
+                  { role: 'alert' },
+                  t('form.validation.memo.max', { max: wordsMax }),
+                ),
+              m(Attachments, { class: 'mt-2', draft: attachments }),
               m(
                 '.row.mt-4.mb-4',
                 m(
@@ -89,10 +100,7 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
                     'button.btn.btn-secondary',
                     {
                       type: 'button',
-                      onclick: () => {
-                        this.#words = ''
-                        picture.clear()
-                      },
+                      onclick: () => this.#clear(),
                     },
                     t('form.cancel'),
                   ),
@@ -103,7 +111,7 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
                     BusyButton,
                     {
                       class: 'btn-gradido',
-                      disabled: (this.#words === '' && !picture.chosen) || picture.opening,
+                      disabled: nothing || tooLong || !attachments.ready,
                       onclick: () => this.#send(send),
                     },
                     t('form.reply'),

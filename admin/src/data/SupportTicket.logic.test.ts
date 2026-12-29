@@ -3,14 +3,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { setLocale } from '@/i18n'
 import {
   answerVariables,
-  charactersOf,
   closingLine,
   isOpenTicket,
-  MESSAGE_MAX_CHARS,
   memberSearchOf,
   reassignedFromTo,
   refusalWords,
-  sendable,
   ticketDetailsState,
   ticketRowTone,
   waitingUntil,
@@ -19,26 +16,6 @@ import type { ListedSupportTicket } from './SupportTicket.schema'
 
 beforeEach(() => setLocale('de'))
 afterEach(() => setLocale('en'))
-
-describe('sendable', () => {
-  it('counts as the server counts: without the blanks around, an emoji as one', () => {
-    expect(charactersOf('  Hallo \n')).toBe(5)
-    expect(charactersOf('😊😊')).toBe(2)
-  })
-
-  it('sends words up to the bound, and neither none nor more', () => {
-    expect(sendable('Ja.')).toBe(true)
-    expect(sendable(` ${'😊'.repeat(MESSAGE_MAX_CHARS)} `)).toBe(true)
-    expect(sendable('a'.repeat(MESSAGE_MAX_CHARS + 1))).toBe(false)
-    expect(sendable(' \n ')).toBe(false)
-    expect(sendable('')).toBe(false)
-  })
-
-  it('sends a picture without words, and not with too many', () => {
-    expect(sendable(' ', true)).toBe(true)
-    expect(sendable('a'.repeat(MESSAGE_MAX_CHARS + 1), true)).toBe(false)
-  })
-})
 
 describe('answerVariables', () => {
   it('sends an answer, an answer that closes, and a note that closes nothing', () => {

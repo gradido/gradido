@@ -23,7 +23,7 @@ import { LogError } from '@/server/LogError'
 
 import { contributionFrontendLink } from './contributions'
 import type { MessagePicture } from './messagePicture'
-import { storeMessagePicture } from './storeMessagePicture'
+import { storeContributionPicture } from './storeContributionPicture'
 
 const db = AppDatabase.getInstance()
 
@@ -110,7 +110,11 @@ export const addModeratorMessageAs = async (
         if (contributionMessage) {
           await transactionalEntityManager.insert(DbContributionMessage, contributionMessage)
           if (picture) {
-            await storeMessagePicture(picture, contributionMessage.id, transactionalEntityManager)
+            await storeContributionPicture(
+              picture,
+              { contributionId, contributionMessageId: contributionMessage.id },
+              transactionalEntityManager,
+            )
           }
         }
         finalContribution = contribution

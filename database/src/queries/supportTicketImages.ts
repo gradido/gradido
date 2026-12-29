@@ -3,6 +3,7 @@ import { and, eq, ne, or } from 'drizzle-orm'
 import { Uuid } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import {
+  NO_MESSAGE,
   SupportTicketImageInsert,
   SupportTicketMessageType,
   SupportTicketStatus,
@@ -11,7 +12,7 @@ import {
   supportTicketsTable,
 } from '../schemas/drizzle.schema'
 import { supportTicketImageOfMessage } from './supportTicketMessages'
-import { IMAGE_OF_THE_REQUEST, SupportTicketScope, supportTicketsInScope } from './supportTickets'
+import { SupportTicketScope, supportTicketsInScope } from './supportTickets'
 
 /**
  * Files the picture of a request (no `supportTicketMessageId`) or of a message, in the
@@ -49,7 +50,7 @@ export async function dbSelectSupportTicketImageOfOwner(
       and(
         eq(supportTicketImagesTable.imageUuid, imageUuid),
         or(
-          eq(supportTicketImagesTable.supportTicketMessageId, IMAGE_OF_THE_REQUEST),
+          eq(supportTicketImagesTable.supportTicketMessageId, NO_MESSAGE),
           and(
             eq(supportTicketMessagesTable.type, SupportTicketMessageType.DIALOG),
             ne(supportTicketsTable.status, SupportTicketStatus.DELETED),
@@ -83,7 +84,7 @@ export async function dbSelectSupportTicketImageInScope(
         eq(supportTicketImagesTable.imageUuid, imageUuid),
         supportTicketsInScope(scope),
         or(
-          eq(supportTicketImagesTable.supportTicketMessageId, IMAGE_OF_THE_REQUEST),
+          eq(supportTicketImagesTable.supportTicketMessageId, NO_MESSAGE),
           ne(supportTicketsTable.userId, moderatorId),
         ),
       ),

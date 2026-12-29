@@ -2,6 +2,7 @@
 // "Schöpfen": the form of a contribution, the member's own contributions with their threads, and
 // the community's.
 import type { Page } from '@playwright/test'
+import { closeFileHint } from './fixtures/fileHint'
 import { expect, Failure, settled, test } from './fixtures/graphql'
 import {
   CHOSEN_PICTURE,
@@ -57,6 +58,9 @@ const contribution = (id: number, more = {}) => ({
   messages: [],
   updatedBy: null,
   moderatorId: null,
+  createdAt: '2026-11-21T09:30:00.000Z',
+  image: null,
+  fileLink: null,
   ...more,
 })
 const list = (contributions: ReturnType<typeof contribution>[], count = contributions.length) => ({
@@ -77,6 +81,8 @@ const PAGE = {
   ...list([]),
   listAllContributions: { contributionCount: 0, windowMonths: 3, contributionList: [] },
 }
+
+type Graphql = Parameters<Parameters<typeof test>[2]>[0]['graphql']
 
 const page_ = (page: Page) => page.locator('.contributions-page')
 // on a phone the header with the wallet's address lies over the page: the port differs
@@ -231,6 +237,7 @@ test.describe('the form', () => {
         memo: 'Beete im Gemeinschaftsgarten gejätet',
         contributionDate: '2026-11-20',
         creationGroupIds: [1],
+        fileLink: null,
       },
     ])
     await sameElementPicture(page_(page), info, 'contribution-submitted', [address(page)])
@@ -240,14 +247,13 @@ test.describe('the form', () => {
     await expect(field(page, 'memo')).toHaveValue('')
   })
 
-  test('takes a link to a file beside the words, and sends it into the thread', async ({
+  test('takes a link to a file beside the words, and files it with them', async ({
     page,
     graphql,
   }, info) => {
     await enterWallet(page, graphql, 'contributions/contribute', {
       ...PAGE,
       createContribution: { id: 12 },
-      createContributionMessage: message(1, FILE, BIBI_AUTHOR),
     })
     await field(page, 'contributionDate').fill('2026-11-20')
     await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
@@ -261,7 +267,7 @@ test.describe('the form', () => {
       'https://www.swisstransfer.com/',
     )
     await sameElementPicture(hint.locator('.modal-body'), info, 'file-hint')
-    await hint.getByTestId('chat-compose-file-close').click()
+    await closeFileHint(page, page_(page))
     await expect(hint).toBeHidden()
     await field(page, 'fileLink').fill('meine Datei')
     await field(page, 'fileLink').blur()
@@ -271,22 +277,24 @@ test.describe('the form', () => {
     await field(page, 'fileLink').fill(` ${FILE} `)
     await submit(page).click()
     await expect(page_(page).getByTestId('success-message')).toBeVisible()
+    // in one with the contribution, not in its words: those the whole community reads
     expect(graphql.sentFor('createContribution').map((sent) => sent.variables)).toEqual([
-      expect.objectContaining({ memo: 'Beete im Gemeinschaftsgarten gejätet' }),
+      expect.objectContaining({ memo: 'Beete im Gemeinschaftsgarten gejätet', fileLink: FILE }),
     ])
-    expect(graphql.sentFor('createContributionMessage').map((sent) => sent.variables)).toEqual([
-      { contributionId: 12, message: FILE, image: null },
-    ])
+    expect(graphql.sentFor('createContributionMessage')).toHaveLength(0)
+    // a new form begins without it
+    await page_(page).getByTestId('success-message-button').click()
+    await expect(field(page, 'memo')).toHaveValue('')
+    await expect(field(page, 'fileLink')).toHaveCount(0)
   })
 
-  test('takes a picture beside the words, chosen or pasted, and sends it into the thread', async ({
+  test('takes a picture beside the words, chosen or pasted, and files it with them', async ({
     page,
     graphql,
   }, info) => {
     await enterWallet(page, graphql, 'contributions/contribute', {
       ...PAGE,
       createContribution: { id: 12 },
-      createContributionMessage: message(1, '', { ...BIBI_AUTHOR, image: picture(1) }),
     })
     const attached = page_(page).getByTestId('chat-compose-attached')
     const hint = page_(page).getByTestId('contribution-attachment-hint')
@@ -307,37 +315,34 @@ test.describe('the form', () => {
     await submit(page).click()
     await expect(page_(page).getByTestId('success-message')).toBeVisible()
     expect(graphql.sentFor('createContribution').map((sent) => sent.variables)).toEqual([
-      expect.objectContaining({ memo: 'Beete im Gemeinschaftsgarten gejätet' }),
+      expect.objectContaining({ fileLink: null, image: SENT_PICTURE }),
     ])
-    expect(graphql.sentFor('createContributionMessage').map((sent) => sent.variables)).toEqual([
-      { contributionId: 12, message: '', image: SENT_PICTURE },
-    ])
+    expect(graphql.sentFor('createContributionMessage')).toHaveLength(0)
     // a new form begins without it
     await page_(page).getByTestId('success-message-button').click()
     await expect(field(page, 'memo')).toHaveValue('')
     await expect(attached).toHaveCount(0)
   })
 
-  // the contribution is filed: it must not be sent a second time
-  test('says so where the link did not go, and asks for no second contribution', async ({
+  test('says so where its picture is refused, and keeps the picture and the link', async ({
     page,
     graphql,
   }) => {
     await enterWallet(page, graphql, 'contributions/contribute', {
       ...PAGE,
-      createContribution: { id: 12 },
-      createContributionMessage: new Failure('kaputt'),
+      createContribution: new Failure('CHAT_IMAGE_NOT_ACCEPTED: SIZE'),
     })
     await field(page, 'contributionDate').fill('2026-11-20')
     await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
     await field(page, 'hours').fill('2')
+    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
     await page_(page).getByTestId('attach-file').click()
-    await page.getByTestId('chat-compose-file-close').click()
+    await closeFileHint(page, page_(page))
     await field(page, 'fileLink').fill(FILE)
     await submit(page).click()
-    await expect(page.getByText(text('fileTransfer.notAttached'))).toBeVisible()
-    await expect(page_(page).getByTestId('success-message')).toBeVisible()
-    expect(graphql.sentFor('createContribution')).toHaveLength(1)
+    await expect(page.getByText(text('chatThread.imageNotAccepted'))).toBeVisible()
+    await expect(page_(page).getByTestId('chat-compose-attached')).toBeVisible()
+    await expect(field(page, 'fileLink')).toHaveValue(FILE)
   })
 
   test('sends the amount of the hours that stand, also where a new date lets them pass', async ({
@@ -425,6 +430,9 @@ test('keeps a new contribution as typed while the member looks at another tab', 
   const attached = page_(page).getByTestId('chat-compose-attached')
   await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
   await expect(attached.locator('canvas')).toBeVisible()
+  await page_(page).getByTestId('attach-file').click()
+  await closeFileHint(page, page_(page))
+  await field(page, 'fileLink').fill(FILE)
   await page_(page).locator('a[href$="/contributions/all-contributions"]').click()
   await expect(page_(page).getByTestId('community-window')).toBeVisible()
   await page_(page).locator('a[href$="/contributions/contribute"]').click()
@@ -433,6 +441,7 @@ test('keeps a new contribution as typed while the member looks at another tab', 
   await expect(field(page, 'hours')).toHaveValue('2,5')
   await expect(field(page, 'amount')).toHaveValue('50.00')
   await expect(attached.locator('canvas')).toBeVisible()
+  await expect(field(page, 'fileLink')).toHaveValue(FILE)
   await expect(submit(page)).toBeEnabled()
 })
 
@@ -620,9 +629,87 @@ test.describe('the own contributions', () => {
         amount: '40',
         memo: 'Beete im Gemeinschaftsgarten gejätet und gegossen',
         contributionDate: '2026-11-20',
-        // its group untouched: not sent, it stays
+        // its group and its picture untouched: not sent, they stay
+        fileLink: null,
       },
     ])
+  })
+
+  // one with a picture and a link to a file, opened in the form
+  const ATTACHED = contribution(3, { image: picture(1), fileLink: FILE })
+  async function openAttached(page: Page, graphql: Graphql, more = {}) {
+    await enterWallet(page, graphql, OWN, {
+      ...PAGE,
+      ...list([ATTACHED]),
+      contributionImage: FACE,
+      updateContribution: { id: 3 },
+      ...more,
+    })
+    await row(page, 3).locator('.test-edit-contribution').click()
+    await expect(submit(page)).toHaveText(text('form.change'))
+    await expect(field(page, 'fileLink')).toHaveValue(FILE)
+  }
+  // sends the change, and hands out what was sent
+  async function change(page: Page, graphql: Graphql) {
+    await submit(page).click()
+    await expect(page.getByText(text('contribution.updated'))).toBeVisible()
+    const [sent, ...more] = graphql.sentFor('updateContribution')
+    expect(more).toHaveLength(0)
+    return sent.variables
+  }
+
+  test('show in the form what is attached to one, and leave it as it is', async ({
+    page,
+    graphql,
+  }) => {
+    await openAttached(page, graphql)
+    await expect(page_(page).getByTestId('chat-compose-attached').locator('canvas')).toBeVisible()
+    await expect(page_(page).getByTestId('contribution-attachment-hint')).toBeVisible()
+    await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet und gegossen')
+    const sent = await change(page, graphql)
+    expect(sent).toHaveProperty('fileLink', FILE)
+    expect(sent).not.toHaveProperty('image')
+  })
+
+  test('take the picture and the link of one away', async ({ page, graphql }) => {
+    await openAttached(page, graphql)
+    const attached = page_(page).getByTestId('chat-compose-attached')
+    await attached.getByTestId('chat-compose-attached-remove').click()
+    await expect(attached).toHaveCount(0)
+    await field(page, 'fileLink').fill('')
+    // emptied, the field still stands: another link can go in
+    await settled(page)
+    await expect(field(page, 'fileLink')).toBeVisible()
+    expect(await change(page, graphql)).toMatchObject({ fileLink: null, image: null })
+  })
+
+  test('put another picture and another link in the place of those of one', async ({
+    page,
+    graphql,
+  }) => {
+    await openAttached(page, graphql)
+    const attached = page_(page).getByTestId('chat-compose-attached')
+    await expect(attached.locator('canvas')).toBeVisible()
+    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await field(page, 'fileLink').fill(`${FILE}1`)
+    expect(await change(page, graphql)).toMatchObject({
+      fileLink: `${FILE}1`,
+      image: SENT_PICTURE,
+    })
+  })
+
+  test('say so where the picture of one cannot be loaded, and leave it as it is', async ({
+    page,
+    graphql,
+  }) => {
+    await openAttached(page, graphql, { contributionImage: new Failure('kaputt') })
+    await expect(page_(page).getByTestId('attach-picture-problem')).toHaveText(
+      text('chatThread.imageMissing'),
+    )
+    await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet und gegossen')
+    const sent = await change(page, graphql)
+    expect(sent).toHaveProperty('fileLink', FILE)
+    expect(sent).not.toHaveProperty('image')
   })
 
   // the old wallet has the groups in its cache then, before the form of the change is drawn
@@ -734,6 +821,7 @@ test.describe('the own contributions', () => {
           memo: 'Beete im Gemeinschaftsgarten gejätet',
           contributionDate: '2026-11-20',
           creationGroupIds,
+          fileLink: null,
         },
       ])
     })
@@ -873,7 +961,75 @@ test.describe('the own contributions', () => {
     await expect(records.nth(2)).toContainText(text('contribution.creationGroup.none'))
   })
 
-  test('show a link to files in the thread as a card, and offer to attach one', async ({
+  test('show what is attached to one under its words, and the picture large', async ({
+    page,
+    graphql,
+  }, info) => {
+    await enterWallet(
+      page,
+      graphql,
+      OWN,
+      { ...PAGE, ...list([ATTACHED]), contributionImage: FACE },
+      bibi({ alias: 'bibi' }),
+    )
+    await expect(row(page, 3)).toContainText(ATTACHED.memo)
+    await expect(row(page, 3).getByTestId('chat-file-card')).toHaveAttribute('href', FILE)
+    const shown = row(page, 3).getByTestId('chat-bubble-image-picture')
+    await shown.scrollIntoViewIfNeeded()
+    await expect(shown).toHaveAttribute('src', /^(blob|data):/)
+    // on a phone as well: no picture widens the page
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+    await sameElementPicture(row(page, 3), info, 'contribution-attached', [address(page)])
+    await row(page, 3).getByTestId('chat-bubble-image').click()
+    const view = page.getByTestId('chat-image-view')
+    await expect(view).toContainText(text('chatThread.you'))
+    // filed on the 21st, for the 20th
+    await expect(view).toContainText('21.11.2026, 10:30')
+    await expect(view.getByTestId('chat-image-view-picture')).toBeVisible()
+    expect(graphql.sentFor('contributionImage').map((sent) => sent.variables)).toEqual([
+      { imageUuid: picture(1).imageUuid },
+    ])
+  })
+
+  test('show the picture as it is after a change', async ({ page, graphql }) => {
+    await openAttached(page, graphql)
+    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    graphql.answer({
+      updateContribution: () => {
+        graphql.answer({
+          ...list([contribution(3, { image: picture(2), fileLink: FILE })]),
+          contributionImage: KEPT_FACE,
+        })
+        return { id: 3 }
+      },
+    })
+    await change(page, graphql)
+    await expect(row(page, 3).getByTestId('chat-bubble-image')).toBeVisible()
+    await expect(row(page, 3).getByTestId('chat-file-card')).toHaveAttribute('href', FILE)
+    await expect
+      .poll(() => graphql.sentFor('contributionImage').at(-1)?.variables)
+      .toEqual({ imageUuid: picture(2).imageUuid })
+  })
+
+  // changed on another device, say: the list stands, and is read again
+  test('show another picture where the list brings one in its place', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, OWN, {
+      ...PAGE,
+      ...list([ATTACHED]),
+      contributionImage: FACE,
+    })
+    const shown = row(page, 3).getByTestId('chat-bubble-image-picture')
+    await shown.scrollIntoViewIfNeeded()
+    await expect(shown).toHaveAttribute('src', /^(blob|data):/)
+    graphql.answer(list([contribution(3, { image: picture(2) })]))
+    await page_(page).locator('.contribution-filter-search').fill('Beete')
+    await expect(row(page, 3).getByTestId('chat-file-card')).toHaveCount(0)
+    await expect
+      .poll(() => graphql.sentFor('contributionImage').at(-1)?.variables)
+      .toEqual({ imageUuid: picture(2).imageUuid })
+  })
+
+  test('show a link to files in the thread as a card, and take one with a reply', async ({
     page,
     graphql,
   }, info) => {
@@ -881,9 +1037,10 @@ test.describe('the own contributions', () => {
       messagesCount: 2,
       messages: [message(1, `Hier ist die Liste: ${FILE}\nSchau sie Dir an.`), message(2, FILE)],
     })
-    await enterWallet(page, graphql, 'contributions/own-contributions', {
+    await enterWallet(page, graphql, OWN, {
       ...PAGE,
       ...list([asked]),
+      createContributionMessage: message(3, `Ausgefüllt.\n${FILE}`, BIBI_AUTHOR),
     })
     await row(page, 3).getByText(text('Chat'), { exact: true }).click()
     const cards = row(page, 3).getByTestId('chat-file-card')
@@ -893,10 +1050,81 @@ test.describe('the own contributions', () => {
       text('chatThread.fileCard', { service: 'SwissTransfer' }),
     )
     await sameElementPicture(row(page, 3), info, 'contribution-thread-file', [address(page)])
+    const link = row(page, 3).locator('[name="fileLink"]')
+    const answer = row(page, 3).getByRole('button', { name: text('form.reply') })
+    await expect(link).toHaveCount(0)
     await row(page, 3).getByTestId('attach-file').click()
     await expect(page.getByTestId('chat-compose-file-hint')).toContainText(
-      text('fileTransfer.stepText'),
+      text('fileTransfer.stepField'),
     )
+    await closeFileHint(page, row(page, 3))
+    await row(page, 3).locator('textarea').fill('Ausgefüllt.')
+    await link.fill('meine Datei')
+    await link.blur()
+    await expect(row(page, 3)).toContainText(text('form.validation.fileLink'))
+    await expect(answer).toBeDisabled()
+    await link.fill(` ${FILE} `)
+    await sameElementPicture(row(page, 3), info, 'contribution-reply-file', [address(page)])
+    await answer.click()
+    await expect(cards).toHaveCount(3)
+    await expect(link).toHaveCount(0)
+    expect(graphql.sentFor('createContributionMessage').map((sent) => sent.variables)).toEqual([
+      { contributionId: 3, message: `Ausgefüllt.\n${FILE}`, image: null },
+    ])
+  })
+
+  test('lead from the label of a link to its own field, where two threads were opened', async ({
+    page,
+    graphql,
+  }) => {
+    const thread = { messagesCount: 1, messages: [message(1, 'Welche Beete?')] }
+    await enterWallet(page, graphql, OWN, {
+      ...PAGE,
+      ...list([contribution(3, thread), contribution(2, thread)]),
+    })
+    for (const id of [3, 2]) {
+      await row(page, id).getByText(text('Chat'), { exact: true }).click()
+      await row(page, id).getByTestId('attach-file').click()
+      await closeFileHint(page, row(page, id))
+    }
+    await row(page, 2).getByText(text('fileTransfer.field'), { exact: true }).click()
+    await expect(row(page, 2).locator('[name="fileLink"]')).toBeFocused()
+  })
+
+  test('take a reply that is a link and no words, and none too long with its link', async ({
+    page,
+    graphql,
+  }) => {
+    const asked = contribution(3, {
+      contributionStatus: 'IN_PROGRESS',
+      messagesCount: 1,
+      messages: [message(1, 'Welche Beete waren es?')],
+    })
+    await enterWallet(page, graphql, OWN, {
+      ...PAGE,
+      ...list([asked]),
+      createContributionMessage: message(2, FILE, BIBI_AUTHOR),
+    })
+    await row(page, 3).getByText(text('answerNow')).click()
+    const answer = row(page, 3).getByRole('button', { name: text('form.reply') })
+    const words = row(page, 3).locator('textarea')
+    // the 2000 characters the server keeps: the words alone fit, not with the link under them
+    await words.fill('a'.repeat(2000))
+    await expect(answer).toBeEnabled()
+    await row(page, 3).getByTestId('attach-file').click()
+    await closeFileHint(page, row(page, 3))
+    await row(page, 3).locator('[name="fileLink"]').fill(FILE)
+    await expect(answer).toBeDisabled()
+    await words.fill('a'.repeat(2000 - FILE.length - 1))
+    await expect(answer).toBeEnabled()
+    await words.fill('')
+    // the button sends, not Enter after the link
+    await row(page, 3).locator('[name="fileLink"]').press('Enter')
+    await answer.click()
+    await expect(row(page, 3).getByTestId('chat-file-card')).toHaveAttribute('href', FILE)
+    expect(graphql.sentFor('createContributionMessage').map((sent) => sent.variables)).toEqual([
+      { contributionId: 3, message: FILE, image: null },
+    ])
   })
 
   test('show the pictures of the thread, and one large', async ({ page, graphql }, info) => {
@@ -911,7 +1139,7 @@ test.describe('the own contributions', () => {
       page,
       graphql,
       OWN,
-      { ...PAGE, ...list([asked]), contributionMessageImage: FACE },
+      { ...PAGE, ...list([asked]), contributionImage: FACE },
       bibi({ alias: 'bibi' }),
     )
     await row(page, 3).getByText(text('Chat'), { exact: true }).click()
@@ -940,7 +1168,7 @@ test.describe('the own contributions', () => {
     // each once; two in sight at a time are asked for at a time
     expect(
       graphql
-        .sentFor('contributionMessageImage')
+        .sentFor('contributionImage')
         .map((sent) => sent.variables.imageUuid)
         .sort(),
     ).toEqual([1, 2].map((last) => picture(last).imageUuid))
@@ -963,7 +1191,7 @@ test.describe('the own contributions', () => {
         ...PAGE,
         ...list([asked]),
         createContributionMessage: new Failure('CHAT_IMAGE_NOT_ACCEPTED: SIZE'),
-        contributionMessageImage: FACE,
+        contributionImage: FACE,
       },
       bibi({ alias: 'bibi' }),
     )
@@ -1114,6 +1342,21 @@ test.describe('the own contributions', () => {
 })
 
 test.describe('the community', () => {
+  test('shows nothing of what is attached', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, 'contributions/all-contributions', {
+      ...PAGE,
+      listAllContributions: {
+        contributionCount: 1,
+        windowMonths: 3,
+        contributionList: [contribution(5, { image: picture(1), fileLink: FILE })],
+      },
+    })
+    await expect(row(page, 5)).toContainText('Beete im Gemeinschaftsgarten gejätet')
+    await settled(page)
+    await expect(row(page, 5).getByTestId('chat-file-card')).toHaveCount(0)
+    await expect(row(page, 5).getByTestId('chat-bubble-image')).toHaveCount(0)
+  })
+
   test('shows what was done, by number and never by name, in the months it covers', async ({
     page,
     graphql,

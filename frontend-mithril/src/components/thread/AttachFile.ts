@@ -9,23 +9,19 @@ import cellphone from '~icons/mdi/cellphone'
 import openInNew from '~icons/mdi/open-in-new'
 import paperclip from '~icons/mdi/paperclip'
 import classes from './AttachFile.module.css'
+import type { AttachmentsDraft } from './AttachmentsDraft'
 
-export type AttachFileAttrs = {
-  class?: string
-  /** the last step of the hint: into the words of the field, where nothing else is said */
-  lastStep?: string
-  /** the hint was opened */
-  onhint?: () => void
-}
+export type AttachFileAttrs = { draft: AttachmentsDraft }
 
 /**
- * "Datei anhängen" under the field of a message, and the hint behind it: Gradido stores no files,
- * SwissTransfer carries them -- three steps, what the service is, and the way there.
+ * "Datei anhängen" under the words of a form, and the hint behind it: Gradido stores no files,
+ * SwissTransfer carries them -- three steps, what the service is, and the way there. With the hint
+ * the field comes that takes the link.
  */
 export class AttachFile implements m.ClassComponent<AttachFileAttrs> {
   #open = false
 
-  #hint(lastStep: string) {
+  #hint() {
     const close = () => {
       this.#open = false
     }
@@ -64,7 +60,7 @@ export class AttachFile implements m.ClassComponent<AttachFileAttrs> {
         { class: classes['chat-compose-file-steps'], 'data-test': 'chat-compose-file-steps' },
         m('li', t('chatThread.fileStep1')),
         m('li', t('chatThread.fileStep2')),
-        m('li', lastStep),
+        m('li', t('fileTransfer.stepField')),
       ),
       m(
         'p.small.text-muted.mb-0',
@@ -82,10 +78,9 @@ export class AttachFile implements m.ClassComponent<AttachFileAttrs> {
     )
   }
 
-  view({ attrs: { class: more, lastStep, onhint } }: m.Vnode<AttachFileAttrs>) {
+  view({ attrs: { draft } }: m.Vnode<AttachFileAttrs>) {
     return m(
       'div',
-      { class: more },
       m(
         'button.btn.btn-sm.btn-outline-secondary',
         {
@@ -93,13 +88,13 @@ export class AttachFile implements m.ClassComponent<AttachFileAttrs> {
           'data-test': 'attach-file',
           onclick: () => {
             this.#open = true
-            onhint?.()
+            draft.linkShown = true
           },
         },
         icon(paperclip),
         ` ${t('fileTransfer.attach')}`,
       ),
-      this.#open && this.#hint(lastStep ?? t('fileTransfer.stepText')),
+      this.#open && this.#hint(),
     )
   }
 }

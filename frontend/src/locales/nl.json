@@ -665,9 +665,7 @@
     "attachPicture": "Afbeelding bijvoegen",
     "field": "Link naar het bestand",
     "fieldHint": "Alleen jij en de moderatie zien de afbeelding en de link, niet de gemeenschap.",
-    "notAttached": "Je bijdrage is ingediend, maar de bijlage ontbreekt. Verander even de tekst van je bijdrage: daarna is er een chat bij je bijdrage waarin je de afbeelding of de link kunt toevoegen.",
-    "stepField": "Plak hem daarna in het formulier bij ‘Link naar het bestand’.",
-    "stepText": "Plak hem daarna in je tekst."
+    "stepField": "Plak hem daarna in het formulier bij ‘Link naar het bestand’."
   },
   "firstCreation": {
     "again": "+ Er was nog meer",

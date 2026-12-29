@@ -141,6 +141,13 @@ export type CommunitiesSelect = typeof communitiesTable.$inferSelect
 export const communitiesSelectSchema = createSelectSchema(communitiesTable)
 export type CommunitiesInsert = typeof communitiesTable.$inferInsert
 
+/**
+ * The message a picture goes with, in contribution_images and support_ticket_images, where it goes
+ * with none: the picture of the contribution or of the request itself. 0 and not NULL, so that the
+ * unique key allows one of it.
+ */
+export const NO_MESSAGE = 0
+
 export const contributionsTable = mysqlTable(
   'contributions',
   {
@@ -180,6 +187,11 @@ export const contributionsTable = mysqlTable(
     // and shows. An ordinary USER contribution otherwise; the mark is what the window and the
     // healing path select by, in place of a list of ids kept elsewhere.
     firstCreation: boolean('first_creation').default(false).notNull(),
+    // A link to files, for the member and the moderation: beside the words, which the community's
+    // list shows (migration 0191).
+    fileLink: varchar('file_link', { length: 512 })
+      .collate('utf8mb4_unicode_ci')
+      .default(sql`NULL`),
   },
   (table) => [
     index('idx_contributions_user_created').on(table.userId, table.createdAt),
@@ -268,14 +280,18 @@ export const contributionMessagesTable = mysqlTable(
 export type ContributionMessageSelect = typeof contributionMessagesTable.$inferSelect
 export type ContributionMessageInsert = typeof contributionMessagesTable.$inferInsert
 
-// A picture in the thread of a contribution (migration 0190), one a message. In the form of
-// support_ticket_images.
-export const contributionMessageImagesTable = mysqlTable(
-  'contribution_message_images',
+// A picture of a contribution, or of a message or a note of its thread (migration 0191). In the
+// form of support_ticket_images.
+export const contributionImagesTable = mysqlTable(
+  'contribution_images',
   {
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
     imageUuid: customUuid('image_uuid').notNull(),
-    contributionMessageId: int('contribution_message_id', { unsigned: true }).notNull(),
+    contributionId: int('contribution_id', { unsigned: true }).notNull(),
+    // NO_MESSAGE: of the contribution itself
+    contributionMessageId: int('contribution_message_id', { unsigned: true })
+      .default(NO_MESSAGE)
+      .notNull(),
     width: smallint({ unsigned: true }).notNull(),
     height: smallint({ unsigned: true }).notNull(),
     image: customMediumBlob('image').notNull(),
@@ -285,12 +301,15 @@ export const contributionMessageImagesTable = mysqlTable(
       .notNull(),
   },
   (table) => [
-    uniqueIndex('contribution_message_images_image_uuid_unique').on(table.imageUuid),
-    uniqueIndex('contribution_message_images_message_id_unique').on(table.contributionMessageId),
+    uniqueIndex('contribution_images_image_uuid_unique').on(table.imageUuid),
+    uniqueIndex('contribution_images_contribution_message_unique').on(
+      table.contributionId,
+      table.contributionMessageId,
+    ),
   ],
 )
 
-export type ContributionMessageImageInsert = typeof contributionMessageImagesTable.$inferInsert
+export type ContributionImageInsert = typeof contributionImagesTable.$inferInsert
 
 // One moderator conversation with Crea in the admin chat window (CreaChat). The
 // Anthropic Messages API is stateless, so the whole exchange lives here as a JSON array
@@ -1756,9 +1775,9 @@ export const supportTicketImagesTable = mysqlTable(
     id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
     imageUuid: customUuid('image_uuid').notNull(),
     supportTicketId: int('support_ticket_id', { unsigned: true }).notNull(),
-    // 0: the words of the request itself
+    // NO_MESSAGE: of the request itself
     supportTicketMessageId: int('support_ticket_message_id', { unsigned: true })
-      .default(0)
+      .default(NO_MESSAGE)
       .notNull(),
     width: smallint({ unsigned: true }).notNull(),
     height: smallint({ unsigned: true }).notNull(),

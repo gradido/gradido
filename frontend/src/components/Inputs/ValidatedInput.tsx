@@ -38,6 +38,7 @@ export const ValidatedInput = defineComponent({
       type: Boolean,
       default: false,
     },
+    fieldId: { type: String, default: undefined },
   },
   emits: ['update:modelValue'],
   setup(props, { attrs, emit }) {
@@ -128,6 +129,7 @@ export const ValidatedInput = defineComponent({
         modelValue={model.value}
         label={props.label}
         name={props.name}
+        fieldId={props.fieldId}
         onBlur={() => {
           afterFirstInput.value = true
         }}

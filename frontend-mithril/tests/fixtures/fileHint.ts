@@ -1,0 +1,15 @@
+// AI-GENERATED — not an architecture reference
+import { expect, type Locator, type Page } from '@playwright/test'
+
+/**
+ * Closes the hint to SwissTransfer opened in `form`: once it is all there and has the focus, and
+ * until the focus is back on its button. Closed while it still opens, the old wallet's window draws
+ * the focus to itself once more, and what is typed then lands beside the field.
+ */
+export const closeFileHint = async (page: Page, form: Locator) => {
+  // the old wallet keeps a closed hint in the page
+  const hint = page.getByTestId('chat-compose-file-hint').filter({ visible: true })
+  await expect(hint).toBeFocused()
+  await hint.getByTestId('chat-compose-file-close').click()
+  await expect(form.getByTestId('attach-file')).toBeFocused()
+}

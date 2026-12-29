@@ -468,11 +468,13 @@
     "appTip": "En el móvil, lo más rápido es la aplicación de SwissTransfer: compartir el archivo, elegir SwissTransfer, copiar el enlace.",
     "attach": "Adjuntar un archivo",
     "card": "Archivo en {service}",
+    "field": "Enlace al archivo",
     "intro": "Envías los archivos a través de SwissTransfer. Gradido no los guarda.",
+    "notALink": "Esto no es un enlace: tiene que empezar por https://.",
     "open": "Abrir SwissTransfer",
     "step1": "Sube el archivo a SwissTransfer.",
     "step2": "Al final, copia el enlace.",
-    "step3": "Después pégalo en tu texto.",
+    "step3": "Después pégalo en el formulario, en «Enlace al archivo».",
     "title": "Enviar un archivo"
   },
   "filter": {

@@ -13,7 +13,7 @@ import type { PictureQuery } from './pictureQueries'
 
 export type MessagePictureAttrs = {
   image: MessageImage
-  /** what hands it out: the query of its thread */
+  /** what hands it out: a contribution's or a request's */
   query: PictureQuery
   /** who sent it, as the large view names them -- "Du" for the member's own -- and by name */
   who: string
@@ -24,8 +24,8 @@ export type MessagePictureAttrs = {
 }
 
 /**
- * The picture that goes with a message of a thread, or with the words of a support request, asked
- * for once it is in sight and shown in the room its size gives it; a tap shows it large.
+ * The picture that goes with somebody's words, asked for once it is in sight and shown in the room
+ * its size gives it; a tap shows it large.
  */
 export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
   // a picture never changes: it is asked for once

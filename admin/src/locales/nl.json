@@ -468,11 +468,13 @@
     "appTip": "Op de telefoon gaat het het snelst met de SwissTransfer-app: bestand delen, SwissTransfer kiezen, link kopiëren.",
     "attach": "Bestand bijvoegen",
     "card": "Bestand op {service}",
+    "field": "Link naar het bestand",
     "intro": "Bestanden verstuur je via SwissTransfer. Gradido slaat ze niet op.",
+    "notALink": "Dit is geen link: hij moet met https:// beginnen.",
     "open": "SwissTransfer openen",
     "step1": "Upload het bestand naar SwissTransfer.",
     "step2": "Kopieer aan het einde de link.",
-    "step3": "Plak hem daarna in je tekst.",
+    "step3": "Plak hem daarna in het formulier bij ‘Link naar het bestand’.",
     "title": "Bestand versturen"
   },
   "filter": {

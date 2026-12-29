@@ -11,18 +11,6 @@ import type { ListedSupportTicket } from './SupportTicket.schema'
  */
 export { MESSAGE_MAX_CHARS, SUPPORT_TICKET_MESSAGES_MAX }
 
-/** The characters of a message as the server counts them: the blanks around gone, by code points. */
-export const charactersOf = (text: string) => Array.from(text.trim()).length
-
-/**
- * Whether a message may be sent: words left after the trimming, and no more than the server takes;
- * with a picture it may go without any.
- */
-export const sendable = (text: string, withPicture = false) => {
-  const characters = charactersOf(text)
-  return (characters > 0 || withPicture) && characters <= MESSAGE_MAX_CHARS
-}
-
 /**
  * What the form sends (adminCreateSupportTicketMessage): its tab says message or note, its button
  * whether the answer closes the request -- a note closes nothing --, its box the resubmission (K4):

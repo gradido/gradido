@@ -50,7 +50,7 @@ describe('what the moderation asks about the people it shows', () => {
    * that document. The row's own fields are covered by the fragment above.
    */
   it('asks for every message field the thread reads', () => {
-    const reader = read('../components/creationConfirm/ThreadMessageItem.ts')
+    const reader = read('../components/thread/ThreadMessageItem.ts')
     const document = read('./adminListContributionMessages.ts')
 
     const readOffTheMessage = [

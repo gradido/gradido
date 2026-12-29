@@ -14,6 +14,8 @@ export const LabeledInput = defineComponent({
       type: String,
       required: true,
     },
+    /** Where a page holds the field more than once; by its name otherwise. */
+    fieldId: { type: String, default: undefined },
     textarea: {
       type: String,
       required: false,
@@ -41,7 +43,7 @@ export const LabeledInput = defineComponent({
     const model = useModel(props, 'modelValue')
 
     const wrapperClassName = computed(() => (props.name ? `input-${props.name}` : 'input'))
-    const labelFor = computed(() => `${props.name}-input-field`)
+    const labelFor = computed(() => props.fieldId ?? `${props.name}-input-field`)
 
     // The fields are typed without a date; a date field's value passes through as it is.
     const shown = () => model.value as string | number | null | undefined

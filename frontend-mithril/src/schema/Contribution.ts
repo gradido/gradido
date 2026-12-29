@@ -20,7 +20,7 @@ export const dateSchema = v.pipe(
 
 export const messageImageSchema = messageImageSchemaOf(uuidv4StringSchema)
 
-/** The picture that goes with a message: what to ask for it by, and the room to keep for it. */
+/** The picture that goes with words: what to ask for it by, and the room to keep for it. */
 export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>
 
 /**
@@ -64,7 +64,10 @@ const contributionEntries = {
   updatedBy: v.nullable(v.number()),
 }
 
-/** One of the member's own contributions: a moderator who took it on (`moderatorId`) holds it. */
+/**
+ * One of the member's own contributions: a moderator who took it on (`moderatorId`) holds it. The
+ * picture and the link to a file beside its words are the member's and the moderation's alone.
+ */
 export const ownContributionSchema = v.object({
   ...contributionEntries,
   messagesCount: v.number(),
@@ -73,6 +76,9 @@ export const ownContributionSchema = v.object({
     v.transform((messages) => messages ?? []),
   ),
   moderatorId: v.nullable(v.number()),
+  createdAt: dateSchema,
+  image: messageImageSchema,
+  fileLink: v.nullable(v.string()),
 })
 
 export type OwnContribution = v.InferOutput<typeof ownContributionSchema>

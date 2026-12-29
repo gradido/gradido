@@ -20,6 +20,10 @@
   object-fit: cover;
 }
 
+.link {
+  max-width: 24rem;
+}
+
 .waiting {
   background: var(--bs-border-color);
 }

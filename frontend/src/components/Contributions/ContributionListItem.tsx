@@ -3,8 +3,10 @@ import { useMutation } from '@vue/apollo-composable'
 import { BAvatar, BCol, BCollapse, BRow, type ColorVariant } from 'bootstrap-vue-next'
 import { computed, defineComponent, type PropType, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { ChatImage } from '@/components/Chat/ChatBubbleImage'
 import { ContributionMessagesList } from '@/components/ContributionMessages/ContributionMessagesList'
 import type { ContributionMessage } from '@/components/ContributionMessages/ContributionMessagesListItem'
+import { FiledWords } from '@/components/ContributionMessages/FiledWords'
 import type { ContributionEditItem } from '@/components/Contributions/ContributionEdit'
 import { CollapseIcon } from '@/components/TransactionRows/CollapseIcon'
 import { VariantIcon } from '@/components/VariantIcon'
@@ -12,7 +14,7 @@ import { useContributionStatus } from '@/composables/useContributionStatus'
 import { useFilters } from '@/composables/useFilters'
 import { useAppToast } from '@/composables/useToast'
 import { GDD_PER_HOUR } from '@/constants'
-import { deleteContribution } from '@/graphql/contributions.graphql'
+import { contributionImage, deleteContribution } from '@/graphql/contributions.graphql'
 import { creationGroupLabels } from '@/utils/creationGroupLabel'
 import IBiChatDots from '~icons/bi/chat-dots'
 import IBiPencil from '~icons/bi/pencil'
@@ -26,6 +28,7 @@ export type CreationGroup = { tag: string; name: string | null }
 export type ContributionRow = ContributionEditItem & {
   creationGroups: CreationGroup[]
   contributionStatus: string
+  createdAt: string
   messagesCount: number
   messages: ContributionMessage[] | null
   updatedBy: number | null
@@ -49,6 +52,9 @@ export const ContributionListItem = defineComponent({
     moderatorId: { type: Number as PropType<number | null>, default: 0 },
     messagesVisible: { type: Boolean, default: false },
     creationGroups: { type: Array as PropType<CreationGroup[]>, default: () => [] },
+    createdAt: { type: String, required: true },
+    fileLink: { type: String as PropType<string | null>, default: null },
+    image: { type: Object as PropType<ChatImage | null>, default: null },
   },
   emits: ['toggle-messages-visible', 'update-contribution-form', 'contribution-changed'],
   setup(props, { emit, expose }) {
@@ -147,7 +153,13 @@ export const ContributionListItem = defineComponent({
                   </span>
                 )}
               </div>
-              <div class='mb-3 text-break word-break'>{props.memo}</div>
+              <FiledWords
+                words={props.memo}
+                fileLink={props.fileLink}
+                image={props.image}
+                query={contributionImage}
+                at={props.createdAt}
+              />
               {(props.updatedBy ?? 0) > 0 ? (
                 <div class='mt-2 mb-2 small'>{t('moderatorChangedMemo')}</div>
               ) : null}
@@ -199,6 +211,8 @@ export const ContributionListItem = defineComponent({
                         memo: props.memo,
                         amount: props.amount,
                         creationGroups: props.creationGroups,
+                        fileLink: props.fileLink,
+                        image: props.image,
                       })
                     }
                   >

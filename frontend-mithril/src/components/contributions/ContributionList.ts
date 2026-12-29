@@ -3,17 +3,19 @@ import CONFIG from '@frontend/config'
 import { creationGroupLabel, sortedByCreationGroupLabel } from '@frontend/utils/creationGroupLabel'
 import { type PictureInput, pictureFailure } from '@frontend/utils/messagePicture'
 import m from 'mithril'
-import { CONTRIBUTION_MESSAGE_MAX_CHARS } from 'shared/browser'
+import { CONTRIBUTION_MESSAGE_MAX_CHARS, withFileLink } from 'shared/browser'
 import { repeatWhileVisible } from '@/browser/timer'
 import { isPhone } from '@/browser/viewport'
 import { contributionPicture } from '@/components/thread/pictureQueries'
 import { Thread } from '@/components/thread/Thread'
+import { WordsWithPicture } from '@/components/thread/WordsWithPicture'
 import { Collapse } from '@/components/ui/Collapse'
 import { Pagination } from '@/components/ui/Pagination'
 import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { ThemedSelect } from '@/components/ui/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { Resource } from '@/data/Resource'
+import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { createContributionMessage, deleteContribution } from '@/graphql/contributions'
 import { locale, t } from '@/i18n'
@@ -208,6 +210,15 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
     }
     return m(ContributionRow, {
       contribution: { ...contribution, contributionStatus: status },
+      words: m(WordsWithPicture, {
+        words: withFileLink(contribution.memo, contribution.fileLink),
+        image: contribution.image,
+        pictureQuery: contributionPicture,
+        by: session.state.member?.alias,
+        at: contribution.createdAt,
+        class: 'mb-3 text-break word-break',
+        pictureClass: 'mb-3',
+      }),
       actions:
         settled && contribution.messagesCount === 0
           ? undefined

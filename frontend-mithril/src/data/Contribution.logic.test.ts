@@ -44,11 +44,11 @@ describe('contributionDraft', () => {
         memo: 'Beete gejätet',
         amount: 25,
       }),
-    ).toEqual({ date: '2026-11-01', memo: 'Beete gejätet', hours: '1.25', fileLink: '' })
+    ).toEqual({ date: '2026-11-01', memo: 'Beete gejätet', hours: '1.25' })
   })
 
   it('leaves them empty for a new one', () => {
-    expect(contributionDraft()).toEqual({ date: '', memo: '', hours: '', fileLink: '' })
+    expect(contributionDraft()).toEqual({ date: '', memo: '', hours: '' })
   })
 })
 

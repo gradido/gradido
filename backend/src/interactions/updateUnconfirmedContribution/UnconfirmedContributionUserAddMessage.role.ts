@@ -34,7 +34,7 @@ export class UnconfirmedContributionUserAddMessageRole extends AbstractUnconfirm
 
   protected checkAuthorization(user: User): AbstractUnconfirmedContributionRole {
     if (this.self.userId !== user.id) {
-      throw new LogError('Can not update contribution of another user', this.self, user.id)
+      throw new LogError('Can not update contribution of another user', this.self.id, user.id)
     }
     // only admins and moderators can update it when status is other than progress or pending
     // but we are in the user add message role.. we are currently not admin or moderator

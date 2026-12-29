@@ -11,8 +11,9 @@ import { clearLogs, getLogger, printLogs } from 'config-schema/test/testSetup'
 import { sendAddedContributionMessageEmail } from 'core'
 import {
   AppDatabase,
-  contributionMessageImagesTable,
+  contributionImagesTable,
   contributionMessagesTable,
+  contributionsTable,
   dbInsertUserRoles,
   drizzleDb,
   RoleNames,
@@ -20,15 +21,16 @@ import {
 import { gql } from 'graphql-tag'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
-import { createContribution, login } from '@/seeds/graphql/mutations'
+import { createContribution, login, updateContribution } from '@/seeds/graphql/mutations'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
 import { bobBaumeister } from '@/seeds/users/bob-baumeister'
 import { peterLustig } from '@/seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '@/seeds/users/raeuber-hotzenplotz'
 
-// A picture in the thread of a contribution, the whole way through the schema: bibi files it,
+// The picture and the link to files of a contribution, and a picture in its thread, the whole way
+// through the schema: bibi files it,
 // peter answers as the moderation, bob is another member, raeuber moderates another group. Who may
-// see which picture is held in the query's own test (contributionMessageImages.test.ts), the check
+// see which picture is held in the query's own test (contributionImages.test.ts), the check
 // of a picture in ChatResolver.test.ts.
 
 // No mail leaves; what the one to the member says of a picture is core's.
@@ -76,8 +78,20 @@ const adminCreateContributionMessage = gql`
 const listContributions = gql`
   query {
     listContributions(pagination: { currentPage: 1, pageSize: 25, order: DESC }) {
-      contributionList { id messages { message ${image} } }
+      contributionList { id memo fileLink ${image} messages { message ${image} } }
     }
+  }
+`
+const listAllContributions = gql`
+  query {
+    listAllContributions(pagination: { currentPage: 1, pageSize: 25, order: DESC }) {
+      contributionList { id fileLink ${image} }
+    }
+  }
+`
+const contribution = gql`
+  query ($id: Int!) {
+    contribution(id: $id) { fileLink ${image} }
   }
 `
 const adminListContributionMessages = gql`
@@ -90,18 +104,18 @@ const adminListContributionMessages = gql`
 const adminListContributions = gql`
   query {
     adminListContributions(paginated: { currentPage: 1, pageSize: 25, order: DESC }) {
-      contributionList { id messages { message ${image} } }
+      contributionList { id fileLink ${image} messages { message ${image} } }
     }
   }
 `
-const contributionMessageImage = gql`
+const contributionImage = gql`
   query ($imageUuid: String!) {
-    contributionMessageImage(imageUuid: $imageUuid)
+    contributionImage(imageUuid: $imageUuid)
   }
 `
-const adminContributionMessageImage = gql`
+const adminContributionImage = gql`
   query ($imageUuid: String!) {
-    adminContributionMessageImage(imageUuid: $imageUuid)
+    adminContributionImage(imageUuid: $imageUuid)
   }
 `
 
@@ -121,7 +135,14 @@ const read = async (document: any, variables: object = {}): Promise<any> => {
   expect(errors).toBeUndefined()
   return Object.values(data)[0]
 }
-const ownThread = async () => (await read(listContributions)).contributionList[0].messages
+const own = async () => (await read(listContributions)).contributionList[0]
+const ownThread = async () => (await own()).messages
+const filed = {
+  amount: '40',
+  memo: 'Beete im Gemeinschaftsgarten gejätet',
+  contributionDate: new Date().toString(),
+}
+const FILE_LINK = 'https://www.swisstransfer.com/d/0c7b6c1e-5b0a-4d53-9d0e-2f1f5e4b3a21'
 
 beforeAll(async () => {
   const testEnv = await testEnvironment(logErrorLogger)
@@ -139,24 +160,108 @@ beforeAll(async () => {
       visibleCreationGroups: JSON.stringify(['firefighter']),
     },
   ])
-  await loginAs('bibi@bloxberg.de')
-  const filed = await sent(createContribution, {
-    amount: '40',
-    memo: 'Beete im Gemeinschaftsgarten gejätet',
-    contributionDate: new Date().toString(),
-  })
-  contributionId = filed.id
 })
 
 beforeEach(async () => {
-  await drizzleDb().delete(contributionMessageImagesTable)
+  await drizzleDb().delete(contributionImagesTable)
   await drizzleDb().delete(contributionMessagesTable)
+  await drizzleDb().delete(contributionsTable)
   await loginAs('bibi@bloxberg.de')
+  contributionId = (await sent(createContribution, filed)).id
 })
 
 afterAll(async () => {
   await cleanDB()
   await AppDatabase.getInstance().destroy()
+})
+
+describe('the picture and the link to files of a contribution', () => {
+  const attach = async () => {
+    await sent(updateContribution, {
+      ...filed,
+      contributionId,
+      fileLink: FILE_LINK,
+      image: PICTURE,
+    })
+    return own()
+  }
+
+  it('is filed with it: for the member and the moderation, and no message of the thread', async () => {
+    const { id } = await sent(createContribution, { ...filed, fileLink: FILE_LINK, image: PICTURE })
+    const listed = (await read(listContributions)).contributionList.find(
+      (one: any) => one.id === id,
+    )
+    expect(listed).toEqual({
+      id,
+      memo: filed.memo,
+      fileLink: FILE_LINK,
+      image: NAMED,
+      messages: [],
+    })
+    expect(await read(contributionImage, listed.image)).toBe(TEST_PICTURE_BASE64)
+
+    await loginAs('peter@lustig.de')
+    const attached = { fileLink: FILE_LINK, image: listed.image }
+    expect(await read(contribution, { id })).toEqual(attached)
+    expect((await read(adminListContributions)).contributionList).toContainEqual({
+      id,
+      ...attached,
+      messages: [],
+    })
+    expect(await read(adminContributionImage, listed.image)).toBe(TEST_PICTURE_BASE64)
+  })
+
+  it('stays out of the list the community reads, and out of reach of another member', async () => {
+    const { image: named } = await attach()
+    await loginAs('bob@baumeister.de')
+    expect((await read(listAllContributions)).contributionList).toEqual([
+      { id: contributionId, fileLink: null, image: null },
+    ])
+    expect(await read(contributionImage, named)).toBeNull()
+    await loginAs('raeuber@hotzenplotz.de')
+    expect(await read(adminContributionImage, named)).toBeNull()
+  })
+
+  it('comes with a change, stays with one that does not name it, and goes with null', async () => {
+    const change = (more: object) => sent(updateContribution, { ...filed, contributionId, ...more })
+    const attached = await attach()
+    expect(attached).toMatchObject({ fileLink: FILE_LINK, image: NAMED })
+
+    await change({ memo: 'Beete gejätet und gegossen' })
+    expect(await own()).toMatchObject({
+      memo: 'Beete gejätet und gegossen',
+      fileLink: FILE_LINK,
+      image: attached.image,
+    })
+    await change({ memo: 'Beete gejätet und gegossen', image: PICTURE })
+    const replaced = await own()
+    expect(replaced.image).toEqual(NAMED)
+    expect(replaced.image).not.toEqual(attached.image)
+    expect(await read(contributionImage, attached.image)).toBeNull()
+
+    await change({ memo: 'Beete gejätet und gegossen', image: null, fileLink: null })
+    expect(await own()).toMatchObject({ fileLink: null, image: null })
+    expect(await drizzleDb().select().from(contributionImagesTable)).toEqual([])
+  })
+
+  it('files nothing where the picture is refused or the link is none', async () => {
+    const before = await own()
+    for (const [refused, message] of [
+      [{ image: NO_PICTURE }, 'CHAT_IMAGE_NOT_ACCEPTED: NOT_JPEG'],
+      [{ fileLink: 'javascript:alert(1)' }, 'Argument Validation Error'],
+      [{ fileLink: `https://example.org/${'a'.repeat(500)}` }, 'Argument Validation Error'],
+    ] as const) {
+      const variables = { ...filed, ...refused }
+      const created = await mutate({ mutation: createContribution, variables })
+      expect(created.errors?.[0].message).toBe(message)
+      const changed = await mutate({
+        mutation: updateContribution,
+        variables: { ...variables, contributionId },
+      })
+      expect(changed.errors?.[0].message).toBe(message)
+    }
+    expect((await read(listContributions)).contributionList).toEqual([before])
+  })
 })
 
 describe('a picture in the thread of a contribution', () => {
@@ -167,10 +272,10 @@ describe('a picture in the thread of a contribution', () => {
       image: PICTURE,
     })
     expect(message.image).toEqual(NAMED)
-    expect(await read(contributionMessageImage, message.image)).toBe(TEST_PICTURE_BASE64)
+    expect(await read(contributionImage, message.image)).toBe(TEST_PICTURE_BASE64)
 
     await loginAs('peter@lustig.de')
-    expect(await read(adminContributionMessageImage, message.image)).toBe(TEST_PICTURE_BASE64)
+    expect(await read(adminContributionImage, message.image)).toBe(TEST_PICTURE_BASE64)
     const answer = await sent(adminCreateContributionMessage, {
       contributionId,
       message: '',
@@ -185,7 +290,7 @@ describe('a picture in the thread of a contribution', () => {
     expect((await ownThread()).map((shown: any) => shown.image)).toEqual(
       expect.arrayContaining([message.image, answer.image]),
     )
-    expect(await read(contributionMessageImage, answer.image)).toBe(TEST_PICTURE_BASE64)
+    expect(await read(contributionImage, answer.image)).toBe(TEST_PICTURE_BASE64)
   })
 
   it('stays with the moderation in a note, and with the member before another one', async () => {
@@ -204,16 +309,18 @@ describe('a picture in the thread of a contribution', () => {
     const { messages } = await read(adminListContributionMessages, { contributionId })
     expect(messages).toContainEqual({ message: 'Nur für uns', image: note.image })
     const [listed] = (await read(adminListContributions)).contributionList
+    // the note's picture is the note's: the contribution itself has none
+    expect(listed.image).toBeNull()
     expect(listed.messages).toContainEqual({ message: 'Nur für uns', image: note.image })
-    expect(await read(adminContributionMessageImage, note.image)).toBe(TEST_PICTURE_BASE64)
+    expect(await read(adminContributionImage, note.image)).toBe(TEST_PICTURE_BASE64)
 
     await loginAs('bibi@bloxberg.de')
     expect(await ownThread()).toEqual([{ message: message.message, image: message.image }])
-    expect(await read(contributionMessageImage, note.image)).toBeNull()
+    expect(await read(contributionImage, note.image)).toBeNull()
     await loginAs('bob@baumeister.de')
-    expect(await read(contributionMessageImage, message.image)).toBeNull()
+    expect(await read(contributionImage, message.image)).toBeNull()
     const { errors } = await query({
-      query: adminContributionMessageImage,
+      query: adminContributionImage,
       variables: message.image,
     })
     expect(errors?.[0].message).toBe('401 Unauthorized')
@@ -226,7 +333,7 @@ describe('a picture in the thread of a contribution', () => {
       image: PICTURE,
     })
     await loginAs('raeuber@hotzenplotz.de')
-    expect(await read(adminContributionMessageImage, message.image)).toBeNull()
+    expect(await read(adminContributionImage, message.image)).toBeNull()
   })
 
   it('files no message where the picture is refused, nor for a contribution of another', async () => {
@@ -244,7 +351,7 @@ describe('a picture in the thread of a contribution', () => {
     })
     expect(foreign.errors).toHaveLength(1)
     expect(await drizzleDb().select().from(contributionMessagesTable)).toEqual([])
-    expect(await drizzleDb().select().from(contributionMessageImagesTable)).toEqual([])
+    expect(await drizzleDb().select().from(contributionImagesTable)).toEqual([])
 
     const lines: string[] = []
     const stdout = jest.spyOn(process.stdout, 'write').mockImplementation((line) => {

@@ -27,7 +27,9 @@ export type ContributionRowAttrs = {
   contribution: CommunityContribution
   /** in the community's list: no question to answer, a denial said */
   community?: boolean
-  // under one of the member's own:
+  // one of the member's own:
+  /** its words with what is attached to them; the community's list shows the memo alone */
+  words?: m.Children
   /** the places of "Löschen", "bearbeiten" and "Chat": each empty where it does not apply */
   actions?: (RowAction | false)[]
   /** the thread's state: open, shut, or none to open */
@@ -91,7 +93,7 @@ export function threadArrow(open: boolean, onclick: () => void) {
  */
 export class ContributionRow implements m.ClassComponent<ContributionRowAttrs> {
   view({ attrs }: m.Vnode<ContributionRowAttrs>) {
-    const { contribution, community, actions, threadOpen, onthread, thread } = attrs
+    const { contribution, community, words, actions, threadOpen, onthread, thread } = attrs
     const status = contribution.contributionStatus
     const questioned = !community && status === 'IN_PROGRESS'
     return m(
@@ -114,7 +116,7 @@ export class ContributionRow implements m.ClassComponent<ContributionRowAttrs> {
             ),
             m('.small', d(contribution.contributionDate, 'short')),
             groupLine(creationGroupLabels(contribution.creationGroups, locale)),
-            m('.mb-3.text-break.word-break', contribution.memo),
+            words ?? m('.mb-3.text-break.word-break', contribution.memo),
             (contribution.updatedBy ?? 0) > 0 && m('.mt-2.mb-2.small', t('moderatorChangedMemo')),
             questioned &&
               m(

@@ -1,6 +1,7 @@
 import { ContributionStatus } from '@enum/ContributionStatus'
 import { Contribution as DbContribution } from 'database'
 import { Field, Int, ObjectType } from 'type-graphql'
+import { ChatMessageImage } from './ChatMessageImage'
 import { CreationGroup } from './CreationGroup'
 import { UnconfirmedContribution } from './UnconfirmedContribution'
 
@@ -89,6 +90,15 @@ export class Contribution extends UnconfirmedContribution {
   // empty when the contribution belongs to no group.
   @Field(() => [CreationGroup])
   creationGroups: CreationGroup[] = []
+
+  // The picture and the link to files the member put beside the words, for the member and the
+  // moderation (attachContributionAttachments). ⛔ Null wherever that did not fill them in, as in
+  // the community's list.
+  @Field(() => ChatMessageImage, { nullable: true })
+  image: ChatMessageImage | null = null
+
+  @Field(() => String, { nullable: true })
+  fileLink: string | null = null
 }
 
 @ObjectType()

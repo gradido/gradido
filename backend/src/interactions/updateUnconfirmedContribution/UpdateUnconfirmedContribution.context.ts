@@ -22,11 +22,13 @@ export class UpdateUnconfirmedContributionContext {
    * @param id contribution id for update
    * @param input ContributionArgs or AdminUpdateContributionArgs depending on calling resolver function
    * @param context
+   * @param imageChanges the member brings another picture of the contribution, or takes it away
    */
   public constructor(
     private id: number,
     private input: ContributionArgs | AdminUpdateContributionArgs | ContributionMessageArgs,
     private context: Context,
+    private imageChanges = false,
   ) {
     if (!context.role || !context.user) {
       throw new LogError("context didn't contain role or user")
@@ -72,6 +74,7 @@ export class UpdateUnconfirmedContributionContext {
         contributionToUpdate,
         this.input,
         before.creationGroups,
+        this.imageChanges,
       )
       unconfirmedContributionRole = userRole
     } else if (this.input instanceof AdminUpdateContributionArgs) {

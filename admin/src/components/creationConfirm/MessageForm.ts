@@ -4,11 +4,12 @@ import BootstrapTooltip from 'bootstrap/js/dist/tooltip'
 import m, { type ClassComponent, type Vnode, type VnodeDOM } from 'mithril'
 import { CONTRIBUTION_MESSAGE_MAX_CHARS } from 'shared/browser'
 import creaLogo from '@/../public/img/crea-logo.jpg'
-import { boldShortcut } from '@/components/boldShortcut'
 import { Tabs } from '@/components/bootstrap/Tabs'
 import classes from '@/components/ContributionMessages/ContributionMessagesFormular.module.css'
 import timeClasses from '@/components/input/TimePicker.module.css'
 import { toastError, toastSuccess } from '@/components/Toasts'
+import { AttachmentsDraft } from '@/components/thread/AttachmentsDraft'
+import { MessageField } from '@/components/thread/MessageField'
 import type { ListedContribution } from '@/data/Contribution.schema'
 import { dayOf } from '@/data/Figures.logic'
 import { FormTab } from '@/data/FormTab.enum'
@@ -26,9 +27,6 @@ import { t } from '@/i18n'
 import { adminStore } from '@/store/admin.store'
 import { creaDraft, creaNote } from '@/store/creaDrafts.store'
 import { pictureRefused } from '@/utils/messagePicture'
-import { isPhone } from '@/viewport'
-import { Attachments } from './Attachments'
-import { PictureDraft } from './PictureDraft'
 
 /** A save of a resubmission: the page may offer it for the member's other contributions. */
 export type ResubmissionSaved = { id: number; resubmissionAt: string | null; unchanged: boolean }
@@ -76,10 +74,10 @@ export class MessageForm implements ClassComponent<Attrs> {
   private day = ''
   private time = '00:00'
   private sending = false
-  // each tab with a picture of its own: that of a note never goes to the member
-  private readonly pictures = {
-    [FormTab.MESSAGE]: new PictureDraft(),
-    [FormTab.NOTE]: new PictureDraft(),
+  // each tab with a picture and a link of its own: those of a note never go to the member
+  private readonly drafts = {
+    [FormTab.MESSAGE]: new AttachmentsDraft(),
+    [FormTab.NOTE]: new AttachmentsDraft(),
   }
   // the model of a Crea draft in the text, sent along so the thread records whose words they are
   private creaModel: string | null = null
@@ -101,13 +99,13 @@ export class MessageForm implements ClassComponent<Attrs> {
       : { day: '', time: '00:00' }
     this.day = day
     this.time = time
-    this.pictures[FormTab.MESSAGE].clear()
-    this.pictures[FormTab.NOTE].clear()
+    this.drafts[FormTab.MESSAGE].clear()
+    this.drafts[FormTab.NOTE].clear()
   }
 
-  // the picture of the tab; the contribution's text takes none
-  private get picture() {
-    return this.tab === FormTab.MEMO ? null : this.pictures[this.tab]
+  // what goes with the words of the tab; the contribution's text takes nothing
+  private get attachments() {
+    return this.tab === FormTab.MEMO ? null : this.drafts[this.tab]
   }
 
   // the resubmission as it came, to the minute
@@ -149,13 +147,13 @@ export class MessageForm implements ClassComponent<Attrs> {
 
   private async submit(attrs: Attrs) {
     const { contribution, hideResubmission, colleagueQuestion } = attrs
-    const picture = this.picture
-    const image = picture?.chosen ?? null
+    const { attachments } = this
+    const image = attachments?.chosen ?? null
     // A note on a colleague's question takes the resubmission back, where it is left as it came:
     // the contribution comes back to the moderator who asked.
     const wakes =
-      (this.text !== '' || image !== null) &&
       this.tab === FormTab.NOTE &&
+      !this.drafts[FormTab.NOTE].empty(this.text) &&
       colleagueQuestion !== null &&
       this.asItCame(contribution)
     const removing = !this.box && contribution.resubmissionAt !== null
@@ -169,7 +167,7 @@ export class MessageForm implements ClassComponent<Attrs> {
     const boxAsSent = boxShows()
     const { kind, mutation, variables } = submission({
       tab: this.tab,
-      text: this.text,
+      text: attachments?.message(this.text) ?? this.text,
       memo: this.memo,
       originalMemo: contribution.memo,
       contributionId: contribution.id,
@@ -178,13 +176,13 @@ export class MessageForm implements ClassComponent<Attrs> {
       image,
     })
     this.sending = true
-    if (picture) {
-      picture.held = true
+    if (attachments) {
+      attachments.held = true
     }
     const answer = await graphqlRequest(mutation, variables)
     this.sending = false
-    if (picture) {
-      picture.held = false
+    if (attachments) {
+      attachments.held = false
     }
     const saved = { id: contribution.id, resubmissionAt: resubmission?.toString() ?? null }
     if (!answer.success) {
@@ -230,59 +228,43 @@ export class MessageForm implements ClassComponent<Attrs> {
     attrs.onsaved()
     toastSuccess(t('message.request'))
     this.typeText('')
-    picture?.clear()
+    attachments?.clear()
     this.memo = contribution.memo
   }
 
   view({ attrs }: Vnode<Attrs>) {
     const { contribution, colleagueQuestion } = attrs
-    const rows = isPhone() ? 6 : 12
+    const { attachments } = this
     const { text: draft } = creaDraft()
     const note = creaNote()
     const removing = !this.box && contribution.resubmissionAt !== null
     const memoTooLong = this.memo.length > MEMO_MAX_LENGTH
-    // by code points, as the column counts
-    const textTooLong =
-      this.tab !== FormTab.MEMO && Array.from(this.text).length > CONTRIBUTION_MESSAGE_MAX_CHARS
-    const wordsMissing =
-      this.tab === FormTab.MEMO
-        ? this.memo.length < 5 || memoTooLong
-        : this.text === '' && !this.picture?.chosen
+    const wordsMissing = attachments
+      ? attachments.empty(this.text)
+      : this.memo.length < 5 || memoTooLong
     // something to save: a resubmission to set or to take away, or the words of the tab
     // A time that is no hh:mm saves nothing: what was meant is not to be guessed. Fixed: the old
     // admin sent "Invalid Date" where Enter in the field sent the form before it was left.
     const disabled =
       this.sending ||
-      // sent now, the message would go without it
-      this.picture?.opening ||
-      textTooLong ||
+      (attachments !== null &&
+        (!attachments.ready ||
+          attachments.tooLong(this.text, CONTRIBUTION_MESSAGE_MAX_CHARS) !== '')) ||
       (this.box && !isTime(this.time)) ||
       (!(this.box && this.day) && !removing && wordsMissing)
     const wakesHint =
       this.tab === FormTab.NOTE && colleagueQuestion !== null && this.asItCame(contribution)
     const hintId = `${this.id}-wakes`
-    const tooLongId = `${this.id}-too-long`
-    const tooLongHint = () =>
-      textTooLong
-        ? m(
-            'p.mt-1.mb-0.text-danger.small',
-            { id: tooLongId, 'data-test': 'message-too-long' },
-            t('support.tooLong', { max: CONTRIBUTION_MESSAGE_MAX_CHARS }),
-          )
-        : null
-    const textField = (placeholder: string, describedBy?: string) =>
-      m('textarea.form-control', {
-        placeholder,
-        rows,
-        value: this.text,
-        'aria-invalid': textTooLong ? 'true' : undefined,
-        'aria-describedby': textTooLong ? tooLongId : describedBy,
-        oninput: (event: Event) => this.typeText((event.target as HTMLTextAreaElement).value),
-        onkeydown: (event: KeyboardEvent) => boldShortcut(event, (value) => this.typeText(value)),
-        onfocus: (event: FocusEvent) => {
-          this.creaField = event.target as HTMLTextAreaElement
-        },
-      })
+    // the message and the note: the same words, each with its own draft
+    const textField = (draft: AttachmentsDraft) => ({
+      words: this.text,
+      onwords: (words: string) => this.typeText(words),
+      problem: draft.tooLong(this.text, CONTRIBUTION_MESSAGE_MAX_CHARS),
+      attachments: draft,
+      onfocus: (event: FocusEvent) => {
+        this.creaField = event.target as HTMLTextAreaElement
+      },
+    })
 
     return m(
       '.contribution-messages-formular',
@@ -299,7 +281,7 @@ export class MessageForm implements ClassComponent<Attrs> {
               event.preventDefault()
               this.reset(contribution)
             },
-            onpaste: this.picture?.onpaste,
+            onpaste: attachments?.onpaste,
           },
           [
             m(
@@ -410,17 +392,20 @@ export class MessageForm implements ClassComponent<Attrs> {
               tabs: [
                 {
                   title: withTooltip(t('moderator.message'), t('moderator.message-tooltip')),
-                  content: [
-                    textField(t('contributionLink.memo')),
-                    tooLongHint(),
-                    m(Attachments, { draft: this.pictures[FormTab.MESSAGE] }),
-                  ],
+                  content: m(MessageField, {
+                    ...textField(this.drafts[FormTab.MESSAGE]),
+                    placeholder: t('contributionLink.memo'),
+                  }),
                 },
                 {
                   title: withTooltip(t('moderator.notice'), t('moderator.notice-tooltip')),
-                  content: [
-                    textField(t('moderator.notice'), wakesHint ? hintId : undefined),
-                    tooLongHint(),
+                  content: m(
+                    MessageField,
+                    {
+                      ...textField(this.drafts[FormTab.NOTE]),
+                      placeholder: t('moderator.notice'),
+                      describedBy: wakesHint ? hintId : undefined,
+                    },
                     wakesHint
                       ? m(
                           'p.mt-1.mb-0.small',
@@ -432,31 +417,18 @@ export class MessageForm implements ClassComponent<Attrs> {
                             : t('contributionMessagesForm.noteWakesResubmissionPlain'),
                         )
                       : null,
-                    m(Attachments, { draft: this.pictures[FormTab.NOTE] }),
-                  ],
+                  ),
                 },
                 {
                   title: withTooltip(t('moderator.memo'), t('moderator.memo-tooltip')),
-                  content: [
-                    m('textarea.form-control', {
-                      placeholder: t('contributionLink.memo'),
-                      rows,
-                      value: this.memo,
-                      oninput: (event: Event) => {
-                        this.memo = (event.target as HTMLTextAreaElement).value
-                      },
-                      onkeydown: (event: KeyboardEvent) =>
-                        boldShortcut(event, (value) => {
-                          this.memo = value
-                        }),
-                    }),
-                    memoTooLong
-                      ? m(
-                          'p.mt-1.mb-0.text-danger.small',
-                          t('crea.memoTooLong', { max: MEMO_MAX_LENGTH }),
-                        )
-                      : null,
-                  ],
+                  content: m(MessageField, {
+                    words: this.memo,
+                    onwords: (memo: string) => {
+                      this.memo = memo
+                    },
+                    placeholder: t('contributionLink.memo'),
+                    problem: memoTooLong ? t('crea.memoTooLong', { max: MEMO_MAX_LENGTH }) : '',
+                  }),
                 },
               ],
             }),

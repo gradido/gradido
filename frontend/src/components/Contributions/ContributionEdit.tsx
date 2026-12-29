@@ -2,13 +2,16 @@
 import { useMutation, useQuery } from '@vue/apollo-composable'
 import { computed, defineComponent, type PropType, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { ChatImage } from '@/components/Chat/ChatBubbleImage'
 import {
   ContributionForm,
   type ContributionFormHandle,
   type ContributionFormModel,
 } from '@/components/Contributions/ContributionForm'
+import type { Attachments } from '@/composables/useAttachments'
 import { useAppToast } from '@/composables/useToast'
 import { openCreations, updateContribution } from '@/graphql/contributions.graphql'
+import { pictureFailure } from '@/utils/messagePicture'
 
 /** What the row hands over when its pencil is tapped, and what the form is then opened with. */
 export type ContributionEditItem = {
@@ -17,6 +20,8 @@ export type ContributionEditItem = {
   memo: string
   amount: string
   creationGroups?: { tag: string }[]
+  fileLink: string | null
+  image: ChatImage | null
 }
 
 /** The form opened on one of the member's own contributions, with what may still be created. */
@@ -52,13 +57,20 @@ export const ContributionEdit = defineComponent({
       return [0, 0]
     })
 
-    const handleUpdateContribution = async (contribution: ContributionFormModel) => {
+    const handleUpdateContribution = async (
+      contribution: ContributionFormModel,
+      attached: Attachments['input'],
+    ) => {
       try {
-        await updateContributionMutation({ contributionId: props.modelValue.id, ...contribution })
+        await updateContributionMutation({
+          contributionId: props.modelValue.id,
+          ...contribution,
+          ...(await attached()),
+        })
         toastSuccess(t('contribution.updated'))
         emit('contribution-updated')
       } catch (err) {
-        toastError((err as Error).message)
+        toastError(pictureFailure(t, err) ?? (err as Error).message)
         formHandle.value?.reset()
       }
     }

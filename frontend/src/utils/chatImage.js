@@ -53,10 +53,11 @@ export const CHAT_IMAGE_ROUNDS = 12
 /**
  * Why a picture could not be made ready -- one reason for each of the bar's own sentences:
  * the file is larger than a phone's camera original can be, the browser cannot open it (an
- * iPhone's HEIC named on its own), or it does not come under the target even at the smallest size.
+ * iPhone's HEIC named on its own), it does not come under the target even at the smallest size, or
+ * one that is on the server already could not be fetched (useAttachments).
  */
 export class ChatImageError extends Error {
-  /** @param {'SOURCE_TOO_LARGE' | 'HEIC' | 'FORMAT' | 'NOT_SMALL_ENOUGH'} problem */
+  /** @param {'SOURCE_TOO_LARGE' | 'HEIC' | 'FORMAT' | 'NOT_SMALL_ENOUGH' | 'MISSING'} problem */
   constructor(problem) {
     super(`CHAT_IMAGE_${problem}`)
     this.name = 'ChatImageError'
@@ -79,6 +80,7 @@ export const chatImageProblemWords = (problem, t) => {
   if (problem === 'SOURCE_TOO_LARGE') return t('chatThread.imageTooLarge')
   if (problem === 'HEIC') return t('chatThread.imageHeic')
   if (problem === 'NOT_SMALL_ENOUGH') return t('chatThread.imageTooBig')
+  if (problem === 'MISSING') return t('chatThread.imageMissing')
   return t('chatThread.imageFormat')
 }
 

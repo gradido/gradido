@@ -9,16 +9,11 @@ import {
 } from '@/components/Contributions/ContributionForm'
 import { OpenCreationsAmount } from '@/components/Contributions/OpenCreationsAmount'
 import { SuccessMessage } from '@/components/SuccessMessage'
+import type { Attachments } from '@/composables/useAttachments'
 import { useMinimalContributionDate } from '@/composables/useMinimalContributionDate'
 import { useAppToast } from '@/composables/useToast'
 import { createContribution, openCreationsAmounts } from '@/graphql/contributions.graphql'
-import { createContributionMessage } from '@/graphql/mutations.js'
-import {
-  type ChosenPicture,
-  type PictureInput,
-  pictureFailure,
-  pictureInput,
-} from '@/utils/messagePicture'
+import { pictureFailure } from '@/utils/messagePicture'
 
 const emptyForm = (): ContributionFormModel => ({
   contributionDate: undefined,
@@ -40,7 +35,6 @@ export const ContributionCreate = defineComponent({
       { fetchPolicy: 'no-cache' },
     )
     const { mutate: createContributionMutation } = useMutation(createContribution)
-    const { mutate: createMessageMutation } = useMutation(createContributionMessage)
 
     const form = ref(emptyForm())
     const showForm = ref(true)
@@ -49,17 +43,6 @@ export const ContributionCreate = defineComponent({
     const maxGddLastMonth = computed(() => parseFloat(maxForMonths.value?.openCreations[1].amount))
     const maxGddThisMonth = computed(() => parseFloat(maxForMonths.value?.openCreations[2].amount))
     const minimalDate = computed(() => useMinimalContributionDate(new Date()))
-
-    // The link to a file and the picture go as the first message of the thread. The contribution is
-    // filed by then: a failure here is said as what it is, and the form must not send it a second
-    // time.
-    const attach = async (contributionId: number, message: string, image: PictureInput | null) => {
-      try {
-        await createMessageMutation({ contributionId, message, image })
-      } catch {
-        toastError(t('fileTransfer.notAttached'))
-      }
-    }
 
     // The open hours anew. The contribution is filed here as well: where they cannot be read, the
     // thanks stand all the same.
@@ -72,18 +55,14 @@ export const ContributionCreate = defineComponent({
     }
 
     const handleCreateContribution = async (
-      { fileLink, ...contribution }: ContributionFormModel,
-      picture: ChosenPicture | null,
+      contribution: ContributionFormModel,
+      attached: Attachments['input'],
     ) => {
       try {
-        // made small first: a picture that does not become a message files no contribution
-        const image = await pictureInput(picture)
+        // made small first: with a picture that does not become small enough nothing is filed
+        const variables = { ...contribution, ...(await attached()) }
         form.value = emptyForm()
-        const answer = await createContributionMutation(contribution)
-        const link = fileLink?.trim() ?? ''
-        if (link || image) {
-          await attach(answer?.data.createContribution.id, link, image)
-        }
+        await createContributionMutation(variables)
         await reloadOpenCreations()
         showForm.value = false
       } catch (err) {

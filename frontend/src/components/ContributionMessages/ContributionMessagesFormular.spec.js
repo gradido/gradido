@@ -15,17 +15,11 @@ vi.mock('@/utils/chatImage', async (importOriginal) => ({
   encodeChatImage: vi.fn(async () => SMALL),
 }))
 vi.mock('@/composables/useChatImages', () => ({ rememberChatImage: vi.fn() }))
-// It has a spec of its own; here it matters what it hands to the form.
+// It has a spec of its own; here it matters what the form does with what is attached.
 vi.mock('@/components/Chat/MessageAttachments', () => ({
   MessageAttachments: {
     name: 'MessageAttachments',
-    props: ['picture', 'held'],
-    emits: ['update:picture', 'update:opening'],
-    methods: {
-      clear() {
-        this.$emit('update:picture', null)
-      },
-    },
+    props: ['attachments', 'held'],
     template: '<div />',
   },
 }))
@@ -50,8 +44,11 @@ vi.mock('@/composables/useToast', () => ({
   }),
 }))
 
+const LINK = 'https://www.swisstransfer.com/d/7f3a9c2e'
+
 describe('ContributionMessagesFormular', () => {
   let wrapper
+  const attached = () => wrapper.findComponent({ name: 'MessageAttachments' }).props('attachments')
 
   const createWrapper = (props = {}) => {
     return mount(ContributionMessagesFormular, {
@@ -96,6 +93,7 @@ describe('ContributionMessagesFormular', () => {
     beforeEach(async () => {
       await wrapper.find('textarea#textarea').setValue('test message')
       await wrapper.find('form').trigger('submit')
+      await flushPromises()
     })
 
     it('calls the mutation', () => {
@@ -106,18 +104,15 @@ describe('ContributionMessagesFormular', () => {
       })
     })
 
-    it('emits add-contribution-message event', async () => {
-      await nextTick()
+    it('emits add-contribution-message event', () => {
       expect(wrapper.emitted('add-contribution-message')).toEqual([[{}]])
     })
 
-    it('resets the form text', async () => {
-      await nextTick()
+    it('resets the form text', () => {
       expect(wrapper.vm.formText).toBe('')
     })
 
-    it('shows success toast', async () => {
-      await nextTick()
+    it('shows success toast', () => {
       expect(mockToastSuccess).toHaveBeenCalledWith('message.reply')
     })
   })
@@ -127,19 +122,17 @@ describe('ContributionMessagesFormular', () => {
       mockMutate.mockRejectedValue(new Error('OUCH!'))
       await wrapper.find('textarea#textarea').setValue('test message')
       await wrapper.find('form').trigger('submit')
+      await flushPromises()
     })
 
-    it('shows error toast', async () => {
-      await nextTick()
+    it('shows error toast', () => {
       expect(mockToastError).toHaveBeenCalledWith('OUCH!')
     })
   })
 
   describe('with a picture for a contribution', () => {
     const send = async () => {
-      await wrapper
-        .findComponent({ name: 'MessageAttachments' })
-        .vm.$emit('update:picture', PICTURE)
+      attached().picture.value = PICTURE
       await wrapper.find('form').trigger('submit')
       await flushPromises()
     }
@@ -169,7 +162,7 @@ describe('ContributionMessagesFormular', () => {
       wrapper = createWrapper({ send })
       await wrapper.find('textarea#textarea').setValue('Danke!')
       await wrapper.find('form').trigger('submit')
-      await nextTick()
+      await flushPromises()
       expect(send).toHaveBeenCalledWith('Danke!', null)
       expect(mockMutate).not.toHaveBeenCalled()
       expect(wrapper.emitted('add-contribution-message')).toEqual([[message]])
@@ -177,37 +170,78 @@ describe('ContributionMessagesFormular', () => {
     })
 
     it('takes a picture, which may go without words, and hands it on', async () => {
-      const send = vi.fn().mockResolvedValue(message)
+      const send = vi.fn().mockResolvedValue({ ...message, image: { imageUuid: 'picture-2' } })
       wrapper = createWrapper({ send })
-      const attachments = wrapper.findComponent({ name: 'MessageAttachments' })
       const submit = wrapper.find('button[type="submit"]')
       expect(submit.attributes('disabled')).toBeDefined()
 
       // while it is opened, a message would go without it
       await wrapper.find('textarea#textarea').setValue('Danke!')
-      await attachments.vm.$emit('update:opening', true)
+      attached().opening.value = true
+      await nextTick()
       expect(submit.attributes('disabled')).toBeDefined()
-      await attachments.vm.$emit('update:opening', false)
+      attached().opening.value = false
       await wrapper.find('textarea#textarea').setValue('')
-      await attachments.vm.$emit('update:picture', PICTURE)
+      attached().picture.value = PICTURE
+      await nextTick()
       expect(submit.attributes('disabled')).toBeUndefined()
 
       await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(send).toHaveBeenCalledWith('', SMALL)
+      expect(rememberChatImage).toHaveBeenCalledWith('picture-2', SMALL.data)
+      expect(attached().picture.value).toBeNull()
+    })
+
+    it('sends a link to files under the words, or alone, as long as both have room', async () => {
+      const send = vi.fn().mockResolvedValue(message)
+      wrapper = createWrapper({ send, maxLength: LINK.length + 7 })
+      const submit = wrapper.find('button[type="submit"]')
+      const sendWith = async (words) => {
+        attached().fileLink.value = LINK
+        await wrapper.find('textarea#textarea').setValue(words)
+        await wrapper.find('form').trigger('submit')
+        await flushPromises()
+      }
+      await sendWith('Danke!')
+      await sendWith('')
+      expect(send.mock.calls).toEqual([
+        [`Danke!\n${LINK}`, null],
+        [LINK, null],
+      ])
+      expect(attached().fileLink.value).toBe('')
+
+      await wrapper.find('textarea#textarea').setValue('Danke!!')
+      expect(submit.attributes('disabled')).toBeUndefined()
+      expect(wrapper.find('[role="alert"]').exists()).toBe(false)
+      attached().fileLink.value = LINK
       await nextTick()
-      expect(send).toHaveBeenCalledWith('', PICTURE)
-      await nextTick()
-      expect(attachments.props('picture')).toBeNull()
+      expect(submit.attributes('disabled')).toBeDefined()
+      expect(wrapper.find('[role="alert"]').text()).toBe('form.validation.memo.max')
     })
 
     it('lets the picture go with "Abbrechen", and keeps it where sending failed', async () => {
       wrapper = createWrapper({ send: vi.fn().mockRejectedValue(new Error('nein')) })
-      const attachments = wrapper.findComponent({ name: 'MessageAttachments' })
-      await attachments.vm.$emit('update:picture', PICTURE)
+      attached().picture.value = PICTURE
       await wrapper.find('form').trigger('submit')
-      await nextTick()
-      expect(attachments.props('picture')).toEqual(PICTURE)
+      await flushPromises()
+      expect(attached().picture.value).toEqual(PICTURE)
       await wrapper.find('form').trigger('reset')
-      expect(attachments.props('picture')).toBeNull()
+      expect(attached().picture.value).toBeNull()
+    })
+
+    it('takes no more words while they are on their way: they would go too, or be lost', async () => {
+      let sent
+      const send = vi.fn(() => new Promise((resolve) => (sent = resolve)))
+      wrapper = createWrapper({ send })
+      const field = wrapper.find('textarea#textarea')
+      await field.setValue('Danke!')
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(field.attributes('disabled')).toBeDefined()
+      sent(message)
+      await flushPromises()
+      expect(field.attributes('disabled')).toBeUndefined()
     })
 
     it('shows what it throws, and keeps the words', async () => {
@@ -217,7 +251,7 @@ describe('ContributionMessagesFormular', () => {
       wrapper = createWrapper({ send })
       await wrapper.find('textarea#textarea').setValue('Danke!')
       await wrapper.find('form').trigger('submit')
-      await nextTick()
+      await flushPromises()
       expect(mockToastError).toHaveBeenCalledWith('In dieser Anfrage stehen schon 100 Nachrichten.')
       expect(wrapper.emitted('add-contribution-message')).toBeUndefined()
       expect(wrapper.vm.formText).toBe('Danke!')

@@ -468,11 +468,13 @@
     "appTip": "Sur ton téléphone, le plus rapide est l'application SwissTransfer : partager le fichier, choisir SwissTransfer, copier le lien.",
     "attach": "Joindre un fichier",
     "card": "Fichier sur {service}",
+    "field": "Lien vers le fichier",
     "intro": "Tu envoies les fichiers via SwissTransfer. Gradido ne les stocke pas.",
+    "notALink": "Ce n'est pas un lien : il doit commencer par https://.",
     "open": "Ouvrir SwissTransfer",
     "step1": "Charge le fichier sur SwissTransfer.",
     "step2": "À la fin, copie le lien.",
-    "step3": "Colle-le ensuite dans ton texte.",
+    "step3": "Colle-le ensuite dans le formulaire, sous « Lien vers le fichier ».",
     "title": "Envoyer un fichier"
   },
   "filter": {

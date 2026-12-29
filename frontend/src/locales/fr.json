@@ -665,9 +665,7 @@
     "attachPicture": "Joindre une image",
     "field": "Lien vers le fichier",
     "fieldHint": "Seuls toi et la modération voyez l'image et le lien, pas la communauté.",
-    "notAttached": "Ta contribution est soumise, mais la pièce jointe manque. Modifie un peu le texte de ta contribution : elle aura ensuite un chat où tu pourras ajouter l'image ou le lien.",
-    "stepField": "Colle-le ensuite dans le formulaire, sous « Lien vers le fichier ».",
-    "stepText": "Colle-le ensuite dans ton texte."
+    "stepField": "Colle-le ensuite dans le formulaire, sous « Lien vers le fichier »."
   },
   "firstCreation": {
     "again": "+ Il y avait encore autre chose",

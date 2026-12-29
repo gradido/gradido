@@ -6,8 +6,7 @@ import { AttachFile } from './AttachFile'
 vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }))
 
 describe('AttachFile', () => {
-  const mountButton = (props = {}) =>
-    mount(AttachFile, { props, global: { stubs: { BModal: true } } })
+  const mountButton = () => mount(AttachFile, { global: { stubs: { BModal: true } } })
   const hint = (wrapper) => wrapper.findComponent({ name: 'ChatFileHint' })
 
   it('opens the hint to SwissTransfer, says so, and does not send the form it stands in', async () => {
@@ -23,8 +22,7 @@ describe('AttachFile', () => {
     expect(wrapper.emitted('hint')).toHaveLength(1)
   })
 
-  it('leads into the words of the field, or where it is told', () => {
-    expect(hint(mountButton()).props('lastStep')).toBe('fileTransfer.stepText')
-    expect(hint(mountButton({ lastStep: 'dorthin' })).props('lastStep')).toBe('dorthin')
+  it('leads into the field for the link', () => {
+    expect(hint(mountButton()).props('lastStep')).toBe('fileTransfer.stepField')
   })
 })

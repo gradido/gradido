@@ -19,7 +19,8 @@ import { ChosenPicturePreview } from '@/components/Chat/ChosenPicturePreview'
 import { EmojiPicker } from '@/components/Inputs/EmojiPicker'
 import { useFieldOutOfSight } from '@/composables/useFieldOutOfSight'
 import { usePastedImage } from '@/composables/usePastedImage'
-import { chatImageProblemWords, encodeChatImage, openChatImage } from '@/utils/chatImage'
+import { usePictureOpening } from '@/composables/usePictureOpening'
+import { chatImageProblemWords, encodeChatImage } from '@/utils/chatImage'
 import { CHAT_IMAGE_UNEDITED } from '@/utils/chatImageEdit'
 import { chatNotifyFor } from '@/utils/chatNotify'
 import { offersEmojiPicker } from '@/utils/emojiChoice'
@@ -272,10 +273,24 @@ export const ChatComposeBar = defineComponent({
      * it (`leftPicture`).
      */
     const picture = shallowRef<ChosenPicture | null>(leftPicture)
-    /** A picture is being opened, or made small for sending; the button waits for it. */
-    const preparing = ref(false)
-    /** Why the last picture chosen could not be made ready (ChatImageError), or null. */
-    const pictureProblem = ref<string | null>(null)
+    /**
+     * `preparing`: a picture is being opened, or made small for sending; the button waits for it.
+     * `pictureProblem`: why the last one could not be made ready (ChatImageError), or null.
+     */
+    const {
+      opening: preparing,
+      problem: pictureProblem,
+      open: openPicture,
+      choose: takePicture,
+    } = usePictureOpening((opened) => {
+      // Opened while a message is being changed (E-060): it waits with the words that wait.
+      if (held) {
+        held.picture = opened
+        noteDraft()
+      } else {
+        picture.value = opened
+      }
+    })
 
     /** With a picture, the words are its caption, and optional (E-044). */
     const placeholder = computed(() => {
@@ -673,56 +688,6 @@ export const ChatComposeBar = defineComponent({
       }
       return ''
     })
-
-    /**
-     * Only the last picture chosen counts: a second one chosen while the first is still being made
-     * small takes its place, and the first one's result, whenever it comes, is let go.
-     */
-    let pictureRound = 0
-
-    /**
-     * A picture chosen for the message -- in the device's picker, or pasted --, opened for it: decoded
-     * and kept whole (utils/chatImage), not edited yet.
-     */
-    const openPicture = async (file: File) => {
-      const round = ++pictureRound
-      pictureProblem.value = null
-      preparing.value = true
-      try {
-        const source = await openChatImage(file)
-        if (round !== pictureRound) {
-          return
-        }
-        // Opened while a message is being changed (E-060): it waits with the words that wait.
-        if (held) {
-          held.picture = { source, edit: CHAT_IMAGE_UNEDITED }
-          noteDraft()
-        } else {
-          picture.value = { source, edit: CHAT_IMAGE_UNEDITED }
-        }
-      } catch (error) {
-        if (round !== pictureRound) {
-          return
-        }
-        // A picture chosen before stays: nothing has taken its place.
-        pictureProblem.value = (error as { problem?: string } | null)?.problem ?? 'FORMAT'
-      } finally {
-        if (round === pictureRound) {
-          preparing.value = false
-        }
-      }
-    }
-
-    /** The picture the device's picker answered with (the camera's field and "Bild"'s). */
-    const takePicture = (event: Event) => {
-      const input = event.target as HTMLInputElement
-      const file = input.files?.[0]
-      // Emptied, so the same file chosen again is a change again.
-      input.value = ''
-      if (file) {
-        openPicture(file)
-      }
-    }
 
     /**
      * A picture pasted with Ctrl+V (Cmd+V) in the window the bar stands in -- in the field, in the

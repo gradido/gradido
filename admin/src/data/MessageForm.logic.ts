@@ -65,6 +65,7 @@ export const withCreaNote = (memo: string, alias: string | null, note: string) =
 
 type Form = {
   tab: FormTab
+  // with the link to a file, where one goes along
   text: string
   memo: string
   originalMemo: string

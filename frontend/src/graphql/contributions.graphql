@@ -24,9 +24,9 @@ fragment contributionMessageFields on ContributionMessage {
   }
 }
 
-# The picture of a message in the thread of one of the member's own contributions, as base64
-query contributionMessageImage ($imageUuid: String!) {
-  contributionMessageImage(imageUuid: $imageUuid)
+# The picture of one of the member's own contributions, or of a message in its thread, as base64
+query contributionImage ($imageUuid: String!) {
+  contributionImage(imageUuid: $imageUuid)
 }
 
 query listContributions ($pagination: Paginated!, $filter: ContributionFilterArgs) {
@@ -48,6 +48,13 @@ query listContributions ($pagination: Paginated!, $filter: ContributionFilterArg
       }
       updatedBy
       moderatorId
+      createdAt
+      fileLink
+      image {
+        imageUuid
+        width
+        height
+      }
     }
   }
 }
@@ -131,8 +138,22 @@ query suggestedCreationGroup {
   }
 }
 
-mutation createContribution ($amount: GradidoUnit!, $memo: String!, $contributionDate: String!, $creationGroupIds: [Int!]) {
-  createContribution(amount: $amount, memo: $memo, contributionDate: $contributionDate, creationGroupIds: $creationGroupIds)  {
+mutation createContribution (
+  $amount: GradidoUnit!,
+  $memo: String!,
+  $contributionDate: String!,
+  $creationGroupIds: [Int!],
+  $fileLink: String,
+  $image: ChatImageInput
+) {
+  createContribution(
+    amount: $amount,
+    memo: $memo,
+    contributionDate: $contributionDate,
+    creationGroupIds: $creationGroupIds,
+    fileLink: $fileLink,
+    image: $image
+  ) {
     id
   }
 }
@@ -142,14 +163,19 @@ mutation updateContribution (
   $amount: GradidoUnit!,
   $memo: String!,
   $contributionDate: String!,
-  $creationGroupIds: [Int!]
+  $creationGroupIds: [Int!],
+  $fileLink: String,
+  # not sent: the picture stays; null takes it away
+  $image: ChatImageInput
 ) {
   updateContribution(
     contributionId: $contributionId,
     amount: $amount,
     memo: $memo,
     contributionDate: $contributionDate,
-    creationGroupIds: $creationGroupIds
+    creationGroupIds: $creationGroupIds,
+    fileLink: $fileLink,
+    image: $image
   ) {
     id
   }

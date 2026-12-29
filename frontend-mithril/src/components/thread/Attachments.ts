@@ -3,19 +3,24 @@ import { chatImageCut, drawChatImageCut } from '@frontend/utils/chatImageEdit'
 import { isComputer } from '@frontend/utils/isComputer'
 import type { ChosenPicture } from '@frontend/utils/messagePicture'
 import m from 'mithril'
+import { Field } from '@/components/ui/form/Field'
 import { icon } from '@/components/ui/icon'
 import { t } from '@/i18n'
+import { fileLinkSchema } from '@/schema'
 import camera from '~icons/mdi/camera'
 import close from '~icons/mdi/close'
 import image from '~icons/mdi/image'
-import { AttachFile, type AttachFileAttrs } from './AttachFile'
+import { AttachFile } from './AttachFile'
 import classes from './Attachments.module.css'
-import type { PictureDraft } from './PictureDraft'
+import type { AttachmentsDraft } from './AttachmentsDraft'
 
 // the preview's side in CSS pixels, as in the stylesheet
 const SIDE = 56
 
-export type AttachmentsAttrs = AttachFileAttrs & { draft: PictureDraft }
+// several of a list's threads may stand on a page, each with its field for the link
+let lastLinkFieldId = 0
+
+export type AttachmentsAttrs = { class?: string; draft: AttachmentsDraft }
 
 /** The picture, filling the square from its middle. */
 function draw(canvas: HTMLCanvasElement, { source, edit }: ChosenPicture) {
@@ -39,14 +44,15 @@ function draw(canvas: HTMLCanvasElement, { source, edit }: ChosenPicture) {
 }
 
 /**
- * What a message can carry beside its words, under their field: a picture -- chosen, taken with a
- * phone's camera, or pasted where the caller hands the paste to the draft -- and the way of a
- * file, through SwissTransfer.
+ * What a form takes beside its words, under their field: a picture -- chosen, taken with a phone's
+ * camera, or pasted where the caller hands the paste to the draft -- and the way of a file, through
+ * SwissTransfer, with the field for its link.
  */
 export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
   #drawn?: ChosenPicture
+  readonly #linkFieldId = `file-link-${++lastLinkFieldId}`
 
-  #preview(draft: PictureDraft) {
+  #preview(draft: AttachmentsDraft) {
     const chosen = draft.chosen
     const show = ({ dom }: m.VnodeDOM) => {
       if (chosen && chosen !== this.#drawn) {
@@ -86,7 +92,7 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
             'aria-label': t('chatThread.imageRemove'),
             title: t('chatThread.imageRemove'),
             'data-test': 'chat-compose-attached-remove',
-            onclick: () => draft.clear(),
+            onclick: () => draft.removePicture(),
           },
           icon(close),
         ),
@@ -94,7 +100,7 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
   }
 
   // a file field inside its label: the label opens it, the keyboard reaches it
-  #pick(draft: PictureDraft, test: string, svg: string, words: string, capture?: string) {
+  #pick(draft: AttachmentsDraft, test: string, svg: string, words: string, capture?: string) {
     return m(
       'label.btn.btn-sm.btn-outline-secondary.mb-0',
       { class: `${classes.pick} ${draft.held ? 'disabled' : ''}` },
@@ -118,7 +124,7 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
     )
   }
 
-  view({ attrs: { draft, class: more, lastStep, onhint } }: m.Vnode<AttachmentsAttrs>) {
+  view({ attrs: { draft, class: more } }: m.Vnode<AttachmentsAttrs>) {
     return m(
       'div',
       { class: more },
@@ -135,8 +141,30 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
         // on a computer it would be a second "Bild anhängen"
         !isComputer() &&
           this.#pick(draft, 'attach-camera', camera, t('chatThread.attachCamera'), 'environment'),
-        m(AttachFile, { lastStep, onhint }),
+        m(AttachFile, { draft }),
       ),
+      draft.linkShown &&
+        m(
+          '.mt-3',
+          m(Field, {
+            id: this.#linkFieldId,
+            label: t('fileTransfer.field'),
+            name: 'fileLink',
+            placeholder: 'https://',
+            disabled: draft.held,
+            schema: fileLinkSchema(),
+            defaultValue: draft.fileLink,
+            // Enter after the link sends nothing: the button of the form does
+            onkeydown: (event: KeyboardEvent) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+              }
+            },
+            oninput: (_link, typed) => {
+              draft.fileLink = typed
+            },
+          }),
+        ),
     )
   }
 }

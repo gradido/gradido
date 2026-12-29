@@ -1,4 +1,6 @@
 import {
+  FILE_LINK,
+  FILE_LINK_MAX_CHARS,
   MESSAGE_MAX_CHARS,
   MESSAGE_MIN_CHARS,
   RESERVED_ALIAS,
@@ -18,6 +20,9 @@ export const USERNAME_REGEX = /^(?=.{3,20}$)[a-zA-Z0-9]+(?:[_-][a-zA-Z0-9]+?)*$/
 // Whether a recipient, without its community, has the shape of an e-mail address: the one rule
 // for the field and for what the send page offers such a recipient.
 export const isEmailIdentifier = (value) => EMAIL_REGEX.test(value)
+
+/** What a text field says where its words pass `max`. */
+export const memoTooLong = ({ max }) => ({ key: 'form.validation.memo.max', values: { max } })
 
 // Nobody may hold these names: the server's list.
 export { RESERVED_ALIAS }
@@ -75,7 +80,7 @@ export const amount = (max) =>
 export const memo = string()
   .required('form.validation.memo.required')
   .min(5, ({ min }) => ({ key: 'form.validation.memo.min', values: { min } }))
-  .max(512, ({ max }) => ({ key: 'form.validation.memo.max', values: { max } }))
+  .max(512, memoTooLong)
 
 // A person-to-person message carries no amount and is stored in no varchar column,
 // so it may be longer than a memo, and a short reply like "Yes" has to pass as well.
@@ -88,7 +93,7 @@ export { MESSAGE_MAX_CHARS }
 export const message = string()
   .required('form.validation.memo.required')
   .min(MESSAGE_MIN_CHARS, ({ min }) => ({ key: 'form.validation.memo.min', values: { min } }))
-  .max(MESSAGE_MAX_CHARS, ({ max }) => ({ key: 'form.validation.memo.max', values: { max } }))
+  .max(MESSAGE_MAX_CHARS, memoTooLong)
 
 // A support request (SUA-015, SUA-020): the words of a message, and at least a few of them. A
 // member files at most so many requests in 24 hours, and a thread holds at most so many messages
@@ -112,7 +117,13 @@ export const supportTicketText = string()
     message: ({ min }) => ({ key: 'form.validation.memo.min', values: { min } }),
     test: (value) => Array.from(value ?? '').length >= SUPPORT_TICKET_TEXT_MIN_CHARS,
   })
-  .max(MESSAGE_MAX_CHARS, ({ max }) => ({ key: 'form.validation.memo.max', values: { max } }))
+  .max(MESSAGE_MAX_CHARS, memoTooLong)
+
+/** "Link zur Datei", which may stay empty. */
+export const fileLinkRules = string()
+  .trim()
+  .matches(FILE_LINK, { message: 'form.validation.fileLink', excludeEmptyString: true })
+  .max(FILE_LINK_MAX_CHARS, memoTooLong)
 
 export const subject = string()
   .required('form.validation.subject.required')

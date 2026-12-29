@@ -3,7 +3,7 @@ import { type PictureInput, pictureFailure } from '@frontend/utils/messagePictur
 import m from 'mithril'
 import * as v from 'valibot'
 import { Attachments } from '@/components/thread/Attachments'
-import type { PictureDraft } from '@/components/thread/PictureDraft'
+import type { AttachmentsDraft } from '@/components/thread/AttachmentsDraft'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
 import { Form } from '@/components/ui/form/Form'
@@ -23,11 +23,7 @@ import {
 import { CreationGroupChoice } from '@/data/CreationGroupChoice'
 import { Resource } from '@/data/Resource'
 import { request } from '@/graphql/client'
-import {
-  createContribution,
-  createContributionMessage,
-  updateContribution,
-} from '@/graphql/contributions'
+import { createContribution, updateContribution } from '@/graphql/contributions'
 import { d, t } from '@/i18n'
 import { restClient, restRequest } from '@/rest/client'
 import {
@@ -36,9 +32,7 @@ import {
   contributionDateSchema,
   contributionFormSchema,
   contributionMemoSchema,
-  createContributionMessageSchema,
   createContributionSchema,
-  fileLinkSchema,
   type OpenCreation,
   openCreationsSchema,
   updateContributionSchema,
@@ -51,8 +45,8 @@ export type ContributionFormAttrs = {
   contribution?: CommunityContribution
   /** what is typed, kept by the page: written as it is typed */
   draft: ContributionDraft
-  /** the picture chosen for a new one, kept by the page as well; a change takes none */
-  picture?: PictureDraft
+  /** the picture and the link to a file beside the words, kept by the page as well */
+  attachments: AttachmentsDraft
   /** after a change, and where the change is given up */
   ondone?: () => void
 }
@@ -69,8 +63,6 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
   // so a second one a moderator gave it stays
   #groupBefore: number | null = null
   #submitted = false
-  // the field for a link to a file stands once the hint to SwissTransfer was opened
-  #fileLinkShown = false
   // a new form: its fields drawn anew
   #formKey = 0
 
@@ -83,10 +75,9 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
     this.#form.ensureLoaded()
   }
 
-  #reset({ draft, picture, contribution }: ContributionFormAttrs) {
+  #reset({ draft, attachments, contribution }: ContributionFormAttrs) {
     Object.assign(draft, contributionDraft(contribution))
-    this.#fileLinkShown = false
-    picture?.clear()
+    attachments.clear()
     this.#formKey++
   }
 
@@ -220,40 +211,16 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       : (hours * GDD_PER_HOUR).toFixed(2)
   }
 
-  // the link and the picture go as the first message of the thread, which is the member's and the
-  // moderation's alone; the contribution is filed by then, and the form must not send it a second
-  // time
-  async #attach(contributionId: number, message: string, image: PictureInput | null) {
-    const answer = await request(
-      createContributionMessage,
-      { contributionId, message, image },
-      createContributionMessageSchema,
-    )
-    if (!answer.success) {
-      toastError(t('fileTransfer.notAttached'))
-    }
-  }
-
   async #submit(
-    {
-      contributionDate,
-      memo,
-      hours,
-      fileLink,
-    }: { contributionDate: string; memo: string; hours: number; fileLink?: string },
+    { contributionDate, memo, hours }: { contributionDate: string; memo: string; hours: number },
+    image: PictureInput | null | undefined,
     attrs: ContributionFormAttrs,
   ) {
-    const { contribution, picture, ondone } = attrs
+    const { contribution, attachments, ondone } = attrs
+    const fileLink = attachments.link
     const amount = this.#amountOf(hours, contribution)
     const chosen = this.#group?.chosen ?? null
     const creationGroupIds = chosen ? [chosen] : []
-    let image: PictureInput | null = null
-    try {
-      image = (await picture?.input()) ?? null
-    } catch (error) {
-      // the picture did not become small enough: nothing was sent
-      return toastError(pictureFailure(t, error) ?? t('support.failed'))
-    }
     const answer = contribution
       ? await request(
           updateContribution,
@@ -264,23 +231,22 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
             contributionDate,
             // not sent: the groups stay
             creationGroupIds: chosen === this.#groupBefore ? undefined : creationGroupIds,
+            fileLink,
+            image,
           },
           updateContributionSchema,
         )
       : await request(
           createContribution,
-          { amount, memo, contributionDate, creationGroupIds },
+          { amount, memo, contributionDate, creationGroupIds, fileLink, image },
           createContributionSchema,
         )
     if (!answer.success) {
-      return toastError(answer.error.message)
+      return toastError(pictureFailure(t, answer.error) ?? answer.error.message)
     }
     if (contribution) {
       toastSuccess(t('contribution.updated'))
       return ondone?.()
-    }
-    if ((fileLink || image) && 'createContribution' in answer.value) {
-      await this.#attach(answer.value.createContribution.id, fileLink ?? '', image)
     }
     this.#reset(attrs)
     this.#submitted = true
@@ -308,41 +274,6 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
     )
   }
 
-  // a picture and a file for the moderation: not in the words, which the whole community reads
-  #attachments(draft: ContributionDraft, picture: PictureDraft) {
-    const linkShown = this.#fileLinkShown || draft.fileLink
-    return m(
-      '.mb-4',
-      m(Attachments, {
-        draft: picture,
-        lastStep: t('fileTransfer.stepField'),
-        onhint: () => {
-          this.#fileLinkShown = true
-        },
-      }),
-      linkShown &&
-        m(
-          '.mt-3',
-          m(Field, {
-            label: t('fileTransfer.field'),
-            name: 'fileLink',
-            placeholder: 'https://',
-            schema: fileLinkSchema(),
-            defaultValue: draft.fileLink,
-            oninput: (_link, typed) => {
-              draft.fileLink = typed
-            },
-          }),
-        ),
-      (linkShown || picture.chosen) &&
-        m(
-          '.form-text',
-          { 'data-test': 'contribution-attachment-hint' },
-          t('fileTransfer.fieldHint'),
-        ),
-    )
-  }
-
   // the amount the hours stand for, read only
   #amountField(amount: string) {
     return m(
@@ -359,7 +290,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
   }
 
   view({ attrs }: m.Vnode<ContributionFormAttrs>) {
-    const { contribution, draft, picture, ondone } = attrs
+    const { contribution, draft, attachments, ondone } = attrs
     if (!this.#open) {
       return m(Placeholder, {
         type: PlaceholderType.Block,
@@ -390,7 +321,6 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       contributionDate: contributionDateSchema(min, today),
       memo: contributionMemoSchema(),
       hours: amountSchema(hoursOf(max), 'hours'),
-      fileLink: v.optional(fileLinkSchema()),
     })
     // what the hours typed are worth, also past what is open: the hours' field says they cannot be
     // sent. Where no hours can be read, as before anything is typed, nothing.
@@ -401,28 +331,20 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       m('.mb-3'),
       m(
         '.contribution-form',
-        { onpaste: picture?.onpaste },
+        { onpaste: attachments.onpaste },
         m(
           Form<typeof schema>,
           {
             key: this.#formKey,
             class: `form-style p-3 bg-white app-box-shadow gradido-border-radius ${classes.form}`,
             schema,
-            onsubmit: async (values) => {
-              if (picture) {
-                picture.held = true
-              }
-              await this.#submit(values, attrs)
-              if (picture) {
-                picture.held = false
-              }
-            },
+            onsubmit: (values) => attachments.send((image) => this.#submit(values, image, attrs)),
             submitBusyButton: m(
               BusyButton,
               {
                 class: 'btn-gradido',
                 'data-test': 'button-submit',
-                disabled: picture?.opening,
+                disabled: !attachments.ready,
               },
               contribution ? t('form.change') : t('contribution.submit'),
             ),
@@ -469,7 +391,17 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
                   { 'data-test': 'contribution-memo-publication-hint' },
                   t('contribution.memoIsPublic'),
                 ),
-                picture && this.#attachments(draft, picture),
+                // for the moderation: not in the words, which the whole community reads
+                m(
+                  '.mb-4',
+                  m(Attachments, { draft: attachments }),
+                  (attachments.linkShown || attachments.chosen) &&
+                    m(
+                      '.form-text',
+                      { 'data-test': 'contribution-attachment-hint' },
+                      t('fileTransfer.fieldHint'),
+                    ),
+                ),
                 // small numbers both: side by side, on a phone as well
                 m(
                   '.row',

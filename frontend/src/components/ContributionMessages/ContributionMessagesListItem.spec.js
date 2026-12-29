@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mount } from '@vue/test-utils'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { contributionMessageImage } from '@/graphql/contributions.graphql'
+import { contributionImage } from '@/graphql/contributions.graphql'
 import { supportTicketImage } from '@/graphql/supportTickets.graphql'
 import { ContributionMessagesListItem } from './ContributionMessagesListItem'
 import { AppAvatar } from '@/components/AppAvatar'
@@ -288,7 +288,7 @@ describe('ContributionMessagesListItem', () => {
     })
 
     it('is asked for as one of a contribution, and with its own query in another thread', () => {
-      expect(picture(sent).props('query')).toEqual(contributionMessageImage)
+      expect(picture(sent).props('query')).toEqual(contributionImage)
       expect(picture(sent, { pictureQuery: supportTicketImage }).props('query')).toEqual(
         supportTicketImage,
       )

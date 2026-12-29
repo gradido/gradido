@@ -28,16 +28,6 @@ vi.mock('vue-i18n', () => ({
 vi.mock('@/composables/useToast', () => ({
   useAppToast: () => ({ toastSuccess: mockToastSuccess, toastError: mockToastError }),
 }))
-const mockPictureInput = vi.hoisted(() => vi.fn())
-const mockRememberChatImage = vi.hoisted(() => vi.fn())
-vi.mock('@/utils/messagePicture', async (original) => ({
-  ...(await original()),
-  pictureInput: mockPictureInput,
-}))
-vi.mock('@/composables/useChatImages', async (original) => ({
-  ...(await original()),
-  rememberChatImage: mockRememberChatImage,
-}))
 vi.mock('@/store/useWalletStore', () => ({ useWalletStore: () => mockStore }))
 vi.mock('@/composables/useMemberAvatars', () => ({
   fetchMemberAvatars: (...args) => mockFetchMemberAvatars(...args),
@@ -95,7 +85,6 @@ const answering = (messages) => ({ data: { listSupportTicketMessages: messages }
 describe('SupportTicketListItem', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockPictureInput.mockResolvedValue(null)
     mockQuery.mockResolvedValue(answering([MODERATION]))
     mockStore.supportTicketsActive = null
     mockStore.gmsAllowed = false
@@ -311,41 +300,18 @@ describe('SupportTicketListItem', () => {
       expect(thread(mountRow()).props('maxLength')).toBe(5000)
     })
 
-    it('sends the words of the member in this request', async () => {
+    it('sends the words of the member in this request, and the picture that goes with them', async () => {
       mockMutate.mockResolvedValue({ data: { createSupportTicketMessage: { id: 9 } } })
-      await expect(thread(mountRow()).props('send')('Danke!')).resolves.toEqual({ id: 9 })
-      expect(mockMutate).toHaveBeenCalledWith({
-        supportTicketId: 12,
-        message: 'Danke!',
-        image: null,
-      })
-      expect(mockRememberChatImage).not.toHaveBeenCalled()
-    })
-
-    it('sends a picture with them, made small, and keeps it to show', async () => {
-      const chosen = { source: {}, edit: {} }
       const image = { data: 'cGljdHVyZQ==', width: 640, height: 480 }
-      mockPictureInput.mockResolvedValue(image)
-      mockMutate.mockResolvedValue({
-        data: { createSupportTicketMessage: { id: 9, image: IMAGE } },
-      })
-      await thread(mountRow()).props('send')('', chosen)
-      expect(mockPictureInput).toHaveBeenCalledWith(chosen)
-      expect(mockMutate).toHaveBeenCalledWith({ supportTicketId: 12, message: '', image })
-      expect(mockRememberChatImage).toHaveBeenCalledWith(IMAGE.imageUuid, 'cGljdHVyZQ==')
+      await expect(thread(mountRow()).props('send')('Danke!', image)).resolves.toEqual({ id: 9 })
+      expect(mockMutate).toHaveBeenCalledWith({ supportTicketId: 12, message: 'Danke!', image })
     })
 
-    it('words a picture that is not taken, and sends nothing where it does not become small', async () => {
+    it('words a picture that is not taken', async () => {
       mockMutate.mockRejectedValue(new Error('CHAT_IMAGE_NOT_ACCEPTED: TOO_LARGE'))
       await expect(thread(mountRow()).props('send')('', {})).rejects.toThrow(
         'chatThread.imageNotAccepted',
       )
-      mockMutate.mockClear()
-      mockPictureInput.mockRejectedValue({ problem: 'NOT_SMALL_ENOUGH' })
-      await expect(thread(mountRow()).props('send')('', {})).rejects.toThrow(
-        'chatThread.imageTooBig',
-      )
-      expect(mockMutate).not.toHaveBeenCalled()
     })
 
     it('words a refusal of what the member wrote', async () => {

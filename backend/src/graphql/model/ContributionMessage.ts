@@ -26,7 +26,7 @@ export class ContributionMessage {
     // filled; null until then, and null for good where there is nothing to show.
     this.userAvatarUpdatedAt = null
     this.isModerator = dbContributionMessage.isModerator
-    // As the date above: filled in one batch by whoever builds a list (attachMessageImages).
+    // As the date above: filled in one batch by whoever builds a list (attachContributionAttachments).
     this.image = null
   }
 

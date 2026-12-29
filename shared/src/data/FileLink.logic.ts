@@ -26,6 +26,33 @@
  */
 export const SWISSTRANSFER_URL = 'https://www.swisstransfer.com/'
 
+// What follows `https://`: a name with a dot in it, and what an address is made of -- letters of
+// every alphabet, as in a name with an umlaut. What ends a sentence is part of it only with more
+// behind it: OneDrive writes `/s!Ab`, but the link of "Hier: https://x.de/a!" ends before the `!`.
+const LINKED = String.raw`[-\p{L}\p{N}@:%._+~#=]*\.[\p{L}\p{N}](?:[-\p{L}\p{N}()@:%._+~#?&/=$!,;]*[-\p{L}\p{N}()@%_+~#&/=$])?`
+
+/** A link among words (`messageParts`). */
+export const WEB_LINK = new RegExp(`https?://${LINKED}`, 'iu')
+
+/**
+ * A link to files as the field "Link zur Datei" takes it: one that is drawn whole, with a name and
+ * a port a browser can open.
+ */
+export const FILE_LINK = new RegExp(
+  String.raw`^https://(?=(?:[\p{L}\p{N}][-\p{L}\p{N}]*\.)+[\p{L}\p{N}][-\p{L}\p{N}]*(?::\d{1,5})?(?:[/?#]|$))${LINKED}$`,
+  'u',
+)
+export const FILE_LINK_MAX_CHARS = 512
+
+/**
+ * The words, without the blanks around them, with the link to files under them: how a message and a support request are sent, and how
+ * a contribution, which keeps the link beside its words, is shown. The link draws as a card there
+ * (`messageParts`).
+ */
+export function withFileLink(words: string, fileLink: string | null): string {
+  return fileLink ? [words.trim(), fileLink].filter(Boolean).join('\n') : words
+}
+
 /**
  * An address cut into what the checks read: the host in small letters, as a browser reads it; the
  * path as it is written; the query without its `?`, and the `#` part. `https` only, and a plain

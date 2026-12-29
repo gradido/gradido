@@ -1,14 +1,16 @@
 // AI-GENERATED — not an architecture reference
 import { eq } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { ContributionStatus } from '../enum/ContributionStatus'
 import { ContributionType } from '../enum/ContributionType'
-import { contributionsTable } from '../schemas'
+import { contributionImagesTable, contributionsTable, NO_MESSAGE } from '../schemas'
 import {
   dbCountContributionsInProgressByUserId,
   dbCountOpenContributionsByUserId,
   dbCountUserTypedContributionsByUserId,
+  dbSelectContributionAttachments,
   dbSelectContributionUserId,
   dbSelectFirstCreationEntriesByUserId,
   dbUnmarkFirstCreationContributions,
@@ -146,6 +148,51 @@ describe('contributions query test', () => {
     expect(await dbSelectFirstCreationEntriesByUserId(BOB)).toHaveLength(1)
     // The rows are still there, unmarked: nothing but the window forgot them.
     expect(await dbCountUserTypedContributionsByUserId(ALICE)).toBe(3)
+  })
+
+  it('names what is attached: a row for each picture, one without where there is none', async () => {
+    const [withPictures, deleted, without] = [ids[0], ids[2], ids[1]]
+    const fileLink = 'https://www.swisstransfer.com/d/0c7b6c1e-5b0a-4d53-9d0e-2f1f5e4b3a21'
+    await db
+      .update(contributionsTable)
+      .set({ fileLink })
+      .where(eq(contributionsTable.id, withPictures))
+    const own = { imageUuid: Uuid.v4(), width: 400, height: 300 }
+    const ofMessage = { imageUuid: Uuid.v4(), width: 300, height: 400 }
+    const file = (contributionId: number, info: typeof own, contributionMessageId?: number) =>
+      db.insert(contributionImagesTable).values({
+        ...info,
+        contributionId,
+        contributionMessageId,
+        image: Buffer.from('a picture'),
+        mimeType: 'image/jpeg',
+      })
+    await file(withPictures, own)
+    await file(withPictures, ofMessage, 77)
+    try {
+      const rows = await dbSelectContributionAttachments([withPictures, deleted, 424242], [77, 78])
+      expect(rows).toHaveLength(3)
+      expect(rows).toEqual(
+        expect.arrayContaining([
+          {
+            contributionId: withPictures,
+            fileLink,
+            contributionMessageId: NO_MESSAGE,
+            image: own,
+          },
+          { contributionId: withPictures, fileLink, contributionMessageId: 77, image: ofMessage },
+          { contributionId: deleted, fileLink: null, contributionMessageId: null, image: null },
+        ]),
+      )
+      // of a message not asked for, as a note the list leaves out, nothing is named
+      expect(await dbSelectContributionAttachments([withPictures, without], [78])).toEqual([
+        { contributionId: withPictures, fileLink, contributionMessageId: NO_MESSAGE, image: own },
+        { contributionId: without, fileLink: null, contributionMessageId: null, image: null },
+      ])
+      expect(await dbSelectContributionAttachments([], [])).toEqual([])
+    } finally {
+      await db.delete(contributionImagesTable)
+    }
   })
 
   it('names the owner of a contribution, and nobody for an id that does not exist', async () => {

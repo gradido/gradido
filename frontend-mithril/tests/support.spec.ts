@@ -2,6 +2,7 @@
 // "Support": writing a request, the member's own requests with their threads, and what the
 // community says of itself.
 import type { Locator, Page } from '@playwright/test'
+import { closeFileHint } from './fixtures/fileHint'
 import { expect, Failure, settled, test } from './fixtures/graphql'
 import {
   CHOSEN_PICTURE,
@@ -69,6 +70,7 @@ const page_ = (page: Page) => page.locator('.support-page')
 // on a phone the header with the wallet's address lies over the page: the port differs
 const address = (page: Page) => page.getByTestId('gradido-address-host')
 const words = (page: Page) => page_(page).locator('[name="text"]')
+const link = (page: Page) => page_(page).locator('[name="fileLink"]')
 const send = (page: Page) => page_(page).getByTestId('support-send')
 const row = (page: Page, id: number) => page.locator(`#supportTicket-${id}`)
 // "the support may look at my matching", offered to a member on the map
@@ -113,7 +115,6 @@ test.describe('writing', () => {
         text: 'Wie lade ich ein Bild hoch?',
         creationGroupId: 1,
         matchingVisible: false,
-        image: null,
       },
     ])
     await expect(row(page, 4)).toBeVisible()
@@ -143,7 +144,6 @@ test.describe('writing', () => {
         text: 'Warum findet mich niemand?',
         creationGroupId: null,
         matchingVisible: true,
-        image: null,
       },
     ])
   })
@@ -180,6 +180,52 @@ test.describe('writing', () => {
         image: SENT_PICTURE,
       },
     ])
+  })
+
+  test('takes a link to a file, which goes under the words', async ({ page, graphql }, info) => {
+    const sent = ticket(4, { text: `Mein Bildschirm:\n${FILE}` })
+    await enterWallet(page, graphql, 'support/write', {
+      ...PAGE,
+      createSupportTicket: () => {
+        graphql.answer(tickets([sent]))
+        return sent
+      },
+    })
+    await words(page).fill('Mein Bildschirm:')
+    await expect(link(page)).toHaveCount(0)
+    await page_(page).getByTestId('attach-file').click()
+    const hint = page.getByTestId('chat-compose-file-hint')
+    await expect(hint).toContainText(text('fileTransfer.stepField'))
+    await closeFileHint(page, page_(page))
+    await link(page).fill('meine Datei')
+    await link(page).blur()
+    await expect(page_(page)).toContainText(text('form.validation.fileLink'))
+    await expect(send(page)).toBeDisabled()
+    await sameElementPicture(page_(page), info, 'support-write-file', [address(page)])
+    await link(page).fill(` ${FILE} `)
+    // the button sends, not Enter after the link
+    await link(page).press('Enter')
+    await expect(link(page)).toHaveValue(` ${FILE} `)
+    await send(page).click()
+    await expect(row(page, 4).getByTestId('chat-file-card')).toHaveAttribute('href', FILE)
+    expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
+      { text: sent.text, creationGroupId: null, matchingVisible: false },
+    ])
+  })
+
+  test('takes no more words than the server keeps, a link among them', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(page, graphql, 'support/write', PAGE)
+    await words(page).fill('a'.repeat(5000))
+    await expect(send(page)).toBeEnabled()
+    await page_(page).getByTestId('attach-file').click()
+    await closeFileHint(page, page_(page))
+    await link(page).fill(FILE)
+    await expect(send(page)).toBeDisabled()
+    await words(page).fill('a'.repeat(5000 - FILE.length - 1))
+    await expect(send(page)).toBeEnabled()
   })
 
   test('says where a picture cannot be opened, or is not taken, and keeps the words', async ({
@@ -248,7 +294,6 @@ test.describe('writing', () => {
         text: 'Wie lade ich ein Bild hoch?',
         creationGroupId: null,
         matchingVisible: false,
-        image: null,
       },
     ])
   })
@@ -284,13 +329,21 @@ test.describe('writing', () => {
     await expect(words(page)).toHaveValue('Wie lade ich ein Bild hoch?')
   })
 
-  test('empties the words with "Abbrechen"', async ({ page, graphql }) => {
+  test('empties the form with "Abbrechen"', async ({ page, graphql }) => {
     await enterWallet(page, graphql, 'support/write', PAGE)
     await words(page).fill('Wie lade ich ein Bild hoch?')
+    const attached = page_(page).getByTestId('chat-compose-attached')
+    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await expect(attached.locator('canvas')).toBeVisible()
+    await page_(page).getByTestId('attach-file').click()
+    await closeFileHint(page, page_(page))
+    await link(page).fill(FILE)
     await page_(page)
       .getByRole('button', { name: text('form.cancel') })
       .click()
     await expect(words(page)).toHaveValue('')
+    await expect(attached).toHaveCount(0)
+    await expect(link(page)).toHaveCount(0)
   })
 })
 
@@ -465,6 +518,42 @@ test.describe('the own requests', () => {
     await expect(picker).toBeDisabled()
     held.resolve(message(2, 'Moment, ich schaue nach.', OWN))
     await expect(picker).toBeEnabled()
+  })
+
+  test('take a link to a file with a reply, under its words', async ({ page, graphql }) => {
+    const thread = [message(1, 'Welcher Bildschirm?')]
+    const reply = message(2, `Dieser:\n${FILE}`, OWN)
+    await enterWallet(
+      page,
+      graphql,
+      MINE,
+      {
+        ...PAGE,
+        ...tickets([ticket(3)]),
+        listSupportTicketMessages: () => thread,
+        createSupportTicketMessage: () => {
+          thread.push(reply)
+          return reply
+        },
+      },
+      bibi({ alias: 'bibi' }),
+    )
+    await row(page, 3).getByTestId('support-ticket-chat').click()
+    await row(page, 3).locator('textarea').fill('Dieser:')
+    await row(page, 3).getByTestId('attach-file').click()
+    await expect(page.getByTestId('chat-compose-file-hint')).toContainText(
+      text('fileTransfer.stepField'),
+    )
+    await closeFileHint(page, row(page, 3))
+    await link(page).fill(FILE)
+    await row(page, 3)
+      .getByRole('button', { name: text('form.reply') })
+      .click()
+    await expect(row(page, 3).getByTestId('chat-file-card')).toHaveAttribute('href', FILE)
+    await expect(link(page)).toHaveCount(0)
+    expect(graphql.sentFor('createSupportTicketMessage').map((sent) => sent.variables)).toEqual([
+      { supportTicketId: 3, message: `Dieser:\n${FILE}`, image: null },
+    ])
   })
 
   test('take a reply that is a picture and no words', async ({ page, graphql }) => {
