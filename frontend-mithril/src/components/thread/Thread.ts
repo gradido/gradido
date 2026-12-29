@@ -5,20 +5,20 @@ import { BusyButton } from '@/components/ui/BusyButton'
 import { icon } from '@/components/ui/icon'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { t } from '@/i18n'
+import type { ThreadMessage as Message } from '@/schema'
 import arrowUp from '~icons/bi/arrow-up-short'
-import { AttachFile } from './AttachFile'
 import { Attachments } from './Attachments'
 import { PictureDraft } from './PictureDraft'
-import { type ShownMessage, ThreadMessage } from './ThreadMessage'
+import type { PictureQuery } from './pictureQueries'
+import { ThreadMessage } from './ThreadMessage'
 
 export type ThreadAttrs = {
-  messages: ShownMessage[]
+  messages: Message[]
+  pictureQuery: PictureQuery
   /** whether the member may write into it now */
   canReply: boolean
   /** Sends the member's words, and a picture; true once they are there, else it said why not. */
   send: (words: string, picture: PictureInput | null) => Promise<boolean>
-  /** whether a picture may go with the words, or alone */
-  takesPicture?: boolean
   /** where the server stops the words */
   maxLength?: number
   onclose: () => void
@@ -49,21 +49,23 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
   }
 
   view({
-    attrs: { messages, canReply, send, takesPicture, maxLength, onclose },
+    attrs: { messages, pictureQuery, canReply, send, maxLength, onclose },
   }: m.Vnode<ThreadAttrs>) {
     const picture = this.#picture
     return m(
       '.contribution-messages-list',
       m(
         'div',
-        messages.map((message) => m('.mt-3', { key: message.id }, m(ThreadMessage, { message }))),
+        messages.map((message) =>
+          m('.mt-3', { key: message.id }, m(ThreadMessage, { message, pictureQuery })),
+        ),
       ),
       m(
         'div',
         canReply &&
           m(
             '.contribution-messages-formular',
-            { onpaste: takesPicture ? picture.onpaste : undefined },
+            { onpaste: picture.onpaste },
             m('small.ps-2.pt-3', t('form.reply')),
             m(
               'div',
@@ -78,9 +80,7 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
                   this.#words = event.target.value
                 },
               }),
-              takesPicture
-                ? m(Attachments, { class: 'mt-2', draft: picture })
-                : m(AttachFile, { class: 'mt-2' }),
+              m(Attachments, { class: 'mt-2', draft: picture }),
               m(
                 '.row.mt-4.mb-4',
                 m(

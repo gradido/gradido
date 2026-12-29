@@ -13,6 +13,11 @@ const contributionMessage = gql`
     userGradidoID
     userCommunityUuid
     userAvatarUpdatedAt
+    image {
+      imageUuid
+      width
+      height
+    }
   }
 `
 
@@ -61,10 +66,16 @@ export const deleteContribution = gql`
 `
 
 export const createContributionMessage = gql`
-  mutation ($contributionId: Int!, $message: String!) {
-    createContributionMessage(contributionId: $contributionId, message: $message) {
+  mutation ($contributionId: Int!, $message: String!, $image: ChatImageInput) {
+    createContributionMessage(contributionId: $contributionId, message: $message, image: $image) {
       ...contributionMessage
     }
   }
   ${contributionMessage}
+`
+
+export const contributionMessageImage = gql`
+  query ($imageUuid: String!) {
+    contributionMessageImage(imageUuid: $imageUuid)
+  }
 `

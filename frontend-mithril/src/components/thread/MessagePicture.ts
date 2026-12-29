@@ -3,16 +3,17 @@ import m from 'mithril'
 import { icon } from '@/components/ui/icon'
 import { Modal } from '@/components/ui/Modal'
 import { Resource } from '@/data/Resource'
-import { request } from '@/graphql/client'
-import { supportTicketImage } from '@/graphql/supportTickets'
 import { d, t } from '@/i18n'
-import { type MessageImage, supportTicketImageSchema } from '@/schema'
+import type { MessageImage } from '@/schema'
 import close from '~icons/mdi/close'
 import classes from './MessagePicture.module.css'
 import { messageWords } from './messageWords'
+import type { PictureQuery } from './pictureQueries'
 
 export type MessagePictureAttrs = {
   image: MessageImage
+  /** what hands it out: the query of its thread */
+  query: PictureQuery
   /** who sent it, as the large view names them -- "Du" for the member's own -- and by name */
   who: string
   name: string
@@ -22,17 +23,18 @@ export type MessagePictureAttrs = {
 }
 
 /**
- * The picture that goes with the words of a support request or of a message in its thread, asked
+ * The picture that goes with a message of a thread, or with the words of a support request, asked
  * for once it is in sight and shown in the room its size gives it; a tap shows it large.
  */
 export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
   // a picture never changes: it is asked for once
-  readonly #picture = new Resource(
-    (variables) => request(supportTicketImage, variables, supportTicketImageSchema),
-    { maxAge: Number.POSITIVE_INFINITY },
-  )
+  readonly #picture: Resource<string | null>
   #large = false
   #watcher?: IntersectionObserver
+
+  constructor({ attrs: { query } }: m.Vnode<MessagePictureAttrs>) {
+    this.#picture = new Resource(query, { maxAge: Number.POSITIVE_INFINITY })
+  }
 
   oncreate({ dom, attrs: { image } }: m.VnodeDOM<MessagePictureAttrs>) {
     this.#watcher = new IntersectionObserver((entries) => {
@@ -100,7 +102,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
 
   view({ attrs }: m.Vnode<MessagePictureAttrs>) {
     const { width, height } = attrs.image
-    const source = this.#picture.value?.supportTicketImage ?? undefined
+    const source = this.#picture.value ?? undefined
     const style = { '--ratio': String(width / height), '--twice': `${width * 2}px` }
     const missing = this.#picture.value !== undefined && !source
     return m(

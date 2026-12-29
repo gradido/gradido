@@ -245,7 +245,7 @@ describe('a picture in the thread of a contribution', () => {
     printLogs()
     stdout.mockRestore()
     // the refusal is logged, so there is a log to look at
-    expect(lines.join('')).toContain('Can not update contribution of another user')
+    expect(lines.join('')).toContain('missing right ADMIN_CREATE_CONTRIBUTION_MESSAGE')
     expect(lines.join('')).not.toContain(TEST_PICTURE_BASE64.slice(0, 40))
   })
 })
