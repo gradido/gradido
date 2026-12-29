@@ -44,6 +44,11 @@ export const creationGroupResultSchema = v.object({
 })
 export type CreationGroupResult = v.InferOutput<typeof creationGroupResultSchema>
 
+/** The picture that goes with a message: what to fetch it by and its size; null without one. */
+const messageImageResultSchema = v.nullable(
+  v.object({ imageUuid: jsonTextSchema, width: v.number(), height: v.number() }),
+)
+
 /**
  * A message of a thread, a contribution's or a support request's: the author by alias, the colour
  * of their circle and their uuid pair, each null where the message has no author.
@@ -58,12 +63,8 @@ export const threadMessageResultSchema = v.object({
   userGradidoID: v.nullable(jsonTextSchema),
   userCommunityUuid: v.nullable(jsonTextSchema),
   userAvatarUpdatedAt: v.nullable(jsonTextSchema),
+  image: messageImageResultSchema,
 })
-
-/** The picture that goes with a message: what to fetch it by and its size; null without one. */
-const messageImageResultSchema = v.nullable(
-  v.object({ imageUuid: jsonTextSchema, width: v.number(), height: v.number() }),
-)
 
 const communityContributionEntries = {
   id: v.number(),
@@ -276,9 +277,7 @@ export const supportTicketParameterSchema = v.object({ id: positiveIntegerTextSc
 export type SupportTicketParameter = v.InferOutput<typeof supportTicketParameterSchema>
 
 /** The thread of one of the member's own requests, the oldest message first. */
-export const supportTicketMessagesResultSchema = v.array(
-  v.object({ ...threadMessageResultSchema.entries, image: messageImageResultSchema }),
-)
+export const supportTicketMessagesResultSchema = v.array(threadMessageResultSchema)
 export type SupportTicketMessagesResult = v.InferOutput<typeof supportTicketMessagesResultSchema>
 
 /** The longest page of the booking list. */

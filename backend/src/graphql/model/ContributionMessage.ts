@@ -1,6 +1,7 @@
 import { ContributionMessage as DbContributionMessage } from 'database'
 import { avatarColorIndex, Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
+import { ChatMessageImage } from './ChatMessageImage'
 
 @ObjectType()
 export class ContributionMessage {
@@ -25,6 +26,8 @@ export class ContributionMessage {
     // filled; null until then, and null for good where there is nothing to show.
     this.userAvatarUpdatedAt = null
     this.isModerator = dbContributionMessage.isModerator
+    // As the date above: filled in one batch by whoever builds a list (attachMessageImages).
+    this.image = null
   }
 
   @Field(() => Int)
@@ -86,6 +89,10 @@ export class ContributionMessage {
 
   @Field(() => Boolean)
   isModerator: boolean
+
+  // what to fetch the picture by and its size, never the picture; null without one
+  @Field(() => ChatMessageImage, { nullable: true })
+  image: ChatMessageImage | null
 }
 @ObjectType()
 export class ContributionMessageListResult {

@@ -22,6 +22,8 @@ import { Context, newRequestBudget } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 import { contributionFrontendLink } from './contributions'
+import type { MessagePicture } from './messagePicture'
+import { storeMessagePicture } from './storeMessagePicture'
 
 const db = AppDatabase.getInstance()
 
@@ -49,13 +51,20 @@ export const addModeratorMessageAs = async (
   signer: DbUser,
   signerRole: Role,
   clientTimezoneOffset: number,
-  /**
-   * Whether the member will still be able to answer this on the thread. Only the caller
-   * knows: this comment leaves the contribution open, but a caller that confirms straight
-   * afterwards closes it before the mail is read. Default true — every moderator message
-   * has always been answerable, and `adminCreateContributionMessage` still is.
-   */
-  answerable = true,
+  {
+    answerable = true,
+    picture = null,
+  }: {
+    /**
+     * Whether the member will still be able to answer this on the thread. Only the caller
+     * knows: this comment leaves the contribution open, but a caller that confirms straight
+     * afterwards closes it before the mail is read. Default true — every moderator message
+     * has always been answerable, and `adminCreateContributionMessage` still is.
+     */
+    answerable?: boolean
+    /** the picture that goes with the message; the mail says that there is one */
+    picture?: MessagePicture | null
+  } = {},
 ): Promise<DbContributionMessage> => {
   const logger = createLogger()
   const { contributionId, messageType } = contributionMessageArgs
@@ -100,6 +109,9 @@ export const addModeratorMessageAs = async (
         }
         if (contributionMessage) {
           await transactionalEntityManager.insert(DbContributionMessage, contributionMessage)
+          if (picture) {
+            await storeMessagePicture(picture, contributionMessage.id, transactionalEntityManager)
+          }
         }
         finalContribution = contribution
         finalContributionMessage = contributionMessage
@@ -128,6 +140,7 @@ export const addModeratorMessageAs = async (
           finalContribution.createdAt,
         ),
         message: finalContributionMessage.message,
+        hasImage: picture !== null,
       })
     }
   }

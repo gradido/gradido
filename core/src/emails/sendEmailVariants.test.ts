@@ -1426,6 +1426,31 @@ describe('sendEmailVariants', () => {
       expect(html).toContain('“**Garden** work”')
     })
 
+    it('says that a picture goes with the message, before the words or without any', async () => {
+      const sent = async (message: string, hasImage?: boolean): Promise<string> => {
+        const mail: any = await sendAddedContributionMessageEmail({
+          firstName: 'Bibi',
+          lastName: 'Bloxberg',
+          email: 'bibi@bloxberg.de',
+          language: 'de',
+          senderAlias: 'peter',
+          contributionMemo: 'Garten',
+          contributionFrontendLink,
+          message,
+          hasImage,
+        })
+        return mail.originalMessage.html
+      }
+      const note = '📷 Die Nachricht enthält ein Bild – Du siehst es im Gespräch.'
+      expect(await sent('Welche Beete?')).not.toContain(note)
+      const captioned = await sent('Welche Beete?', true)
+      expect(captioned.indexOf(note)).toBeGreaterThan(0)
+      expect(captioned.indexOf(note)).toBeLessThan(captioned.indexOf('Welche Beete?'))
+      const alone = await sent('', true)
+      expect(alone).toContain(note)
+      expect(alone).not.toContain('„“')
+    })
+
     it('makes an address in it a link, as anywhere else', () => {
       expect(html).toMatch(
         /„See <a href="https:\/\/gradido\.net\/faq\?a=1&amp;b=2"[^>]*>https:\/\/gradido\.net\/faq\?a=1&amp;b=2<\/a> &quot;now&quot;“/,

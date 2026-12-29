@@ -127,7 +127,7 @@ export async function signerComments(
     messageType,
     aiModel,
   })
-  return addModeratorMessageAs(args, signer.user, signer.role, clientTimezoneOffset, answerable)
+  return addModeratorMessageAs(args, signer.user, signer.role, clientTimezoneOffset, { answerable })
 }
 
 /** Books one contribution in the signer's name — the existing confirmation path, whole. */

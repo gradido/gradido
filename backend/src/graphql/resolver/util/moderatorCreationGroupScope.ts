@@ -31,20 +31,20 @@ export const isScopedModeratorRole = (role?: string | null): boolean =>
 // attempted NOW — anything they did earlier stays untouched in the record, it just cannot
 // be continued once the group is taken away. Matching runs through the very same predicate
 // as the contribution list, so view and action can never disagree.
-export const assertContributionInModeratorScope = async (
+export const isContributionInModeratorScope = async (
   contributionId: number,
   role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups'> | null,
-): Promise<void> => {
+): Promise<boolean> => {
   if (!role || !isScopedModeratorRole(role.role)) {
-    return
+    return true
   }
   const scope = parseModeratorScope(role.visibleCreationGroups)
   if (!scope) {
-    return
+    return true
   }
   const predicate = buildModeratorScopePredicate(scope)
   if (!predicate) {
-    return
+    return true
   }
   const inScope = await DbContribution.createQueryBuilder('Contribution')
     // A deleted contribution still belongs to its group. Without this the guard would
@@ -54,7 +54,14 @@ export const assertContributionInModeratorScope = async (
     .where('Contribution.id = :contributionId', { contributionId })
     .andWhere(predicate.sql, predicate.params)
     .getCount()
-  if (inScope === 0) {
+  return inScope > 0
+}
+
+export const assertContributionInModeratorScope = async (
+  contributionId: number,
+  role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups'> | null,
+): Promise<void> => {
+  if (!(await isContributionInModeratorScope(contributionId, role))) {
     throw new LogError('Contribution is outside the moderator group scope', contributionId)
   }
 }

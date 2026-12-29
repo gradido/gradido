@@ -268,6 +268,30 @@ export const contributionMessagesTable = mysqlTable(
 export type ContributionMessageSelect = typeof contributionMessagesTable.$inferSelect
 export type ContributionMessageInsert = typeof contributionMessagesTable.$inferInsert
 
+// A picture in the thread of a contribution (migration 0190), one a message. In the form of
+// support_ticket_images.
+export const contributionMessageImagesTable = mysqlTable(
+  'contribution_message_images',
+  {
+    id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
+    imageUuid: customUuid('image_uuid').notNull(),
+    contributionMessageId: int('contribution_message_id', { unsigned: true }).notNull(),
+    width: smallint({ unsigned: true }).notNull(),
+    height: smallint({ unsigned: true }).notNull(),
+    image: customMediumBlob('image').notNull(),
+    mimeType: varchar('mime_type', { length: 32 }).notNull(),
+    createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
+      .default(sql`current_timestamp(3)`)
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex('contribution_message_images_image_uuid_unique').on(table.imageUuid),
+    uniqueIndex('contribution_message_images_message_id_unique').on(table.contributionMessageId),
+  ],
+)
+
+export type ContributionMessageImageInsert = typeof contributionMessageImagesTable.$inferInsert
+
 // One moderator conversation with Crea in the admin chat window (CreaChat). The
 // Anthropic Messages API is stateless, so the whole exchange lives here as a JSON array
 // in `messages` — that is the shape every access needs: read the complete thread, append

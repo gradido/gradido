@@ -265,6 +265,7 @@ describe('ContributionMessageResolver', () => {
             // ⚠️ An exact `toBeCalledWith`, so a new field in the call belongs here. That
             // is a feature: whoever adds one has to say what it means for this path.
             answerable: true,
+            hasImage: false,
           })
         })
 
