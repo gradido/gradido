@@ -2,6 +2,7 @@
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
 import { groups } from './fixtures/contributions'
+import { attachLink, FILE, linkField, OTHER_FILE } from './fixtures/fileLinks'
 import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
 import { CHOSEN, pasteChosen, picture, SENT_PICTURE, SERVED_PICTURE } from './fixtures/pictures'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
@@ -9,7 +10,6 @@ import { listedTicket, supportMember, ticketList, ticketMessage } from './fixtur
 
 // The support page (Support-Anfragen K2).
 const KEPT = 'gradido-admin-last-search'
-const FILE = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
 const REMARK = {
   remark: 'Gärtnert seit Jahren',
   updatedAt: '2026-11-01T10:00:00.000Z',
@@ -160,7 +160,7 @@ test('stands in the menu behind the creation, and lists the open requests', asyn
   await expect(row(page, 0).locator('td').nth(2)).toContainText('First1 Last1')
   await expect(row(page, 0).locator('td').nth(2)).toContainText('member1')
   await expect(row(page, 0).locator('td').nth(3)).toContainText('Garten')
-  await expect(row(page, 0).getByTestId('support-ticket-text')).toHaveText('Words of request 1')
+  await expect(row(page, 0).getByTestId('listed-words')).toHaveText('Words of request 1')
   await expect(row(page, 0).locator('td').nth(4)).toHaveText('13.11.2026')
   await expect(row(page, 1).locator('td').nth(3)).toContainText(de.contribution.noGroup)
 })
@@ -342,7 +342,7 @@ test('shows a link to files as a card, in the request, its thread and a note', a
   await signIn(page, '/support')
   const cards = page.getByTestId('file-card')
   await expect(cards).toHaveCount(1)
-  await expect(page.getByTestId('support-ticket-text')).toContainText('Mein Bild:')
+  await expect(page.getByTestId('listed-words')).toContainText('Mein Bild:')
   await details(page, 0).click()
   await expect(cards).toHaveCount(3)
   for (const card of await cards.all()) {
@@ -380,13 +380,13 @@ test('signs a request with a picture, and shows its pictures once it is opened, 
       imageUuid === picture(3).imageUuid ? null : SERVED_PICTURE,
   })
   await signIn(page, '/support')
-  await expect(page.getByTestId('support-ticket-has-picture')).toHaveText(de.picture.word)
+  await expect(page.getByTestId('listed-picture-sign')).toHaveText(de.picture.word)
   // a folded request asks for no picture
   await settled(page)
   expect(asked(graphql, 'adminSupportTicketImage')).toEqual([])
 
   await details(page, 0).click()
-  await expect(page.getByTestId('support-ticket-has-picture')).toHaveCount(0)
+  await expect(page.getByTestId('listed-picture-sign')).toHaveCount(0)
   const pictures = page.getByTestId('message-picture')
   await expect(pictures).toHaveCount(3)
   // asked for as it comes into sight
@@ -431,6 +431,8 @@ test('offers a file through SwissTransfer under an answer and under a note', asy
     )
     await page.keyboard.press('Escape')
     await expect(hint).toHaveCount(0)
+    // and the field its last step names
+    await expect(linkField(card(page).locator('.tab-pane.active'))).toBeVisible()
   }
 })
 
@@ -476,11 +478,8 @@ test('shows a long request in six lines until its row is opened', async ({ page,
     ]),
   })
   await signIn(page, '/support')
-  const words = row(page, 0).getByTestId('support-ticket-text')
-  await expect(row(page, 1).getByTestId('support-ticket-text')).toHaveCSS(
-    '-webkit-line-clamp',
-    'none',
-  )
+  const words = row(page, 0).getByTestId('listed-words')
+  await expect(row(page, 1).getByTestId('listed-words')).toHaveCSS('-webkit-line-clamp', 'none')
 
   await expect(words).toHaveCSS('-webkit-line-clamp', '6')
   await details(page, 0).click()
@@ -774,7 +773,66 @@ test('sends a picture with an answer, or alone, and one of its own with a note',
   ])
 })
 
-test('takes no other picture while an answer is on its way: it would be lost with it', async ({
+test('sends the link to a file under the words of an answer, and one of its own with a note', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({ adminCreateSupportTicketMessage: { id: 99 } })
+  await opened(page)
+  const pane = card(page).locator('.tab-pane.active')
+  await field(page).fill('Hier die Anleitung:')
+  await attachLink(pane, FILE)
+  // Enter after the link sends nothing, and leaves the page and what is typed as they are
+  await linkField(pane).press('Enter')
+  await settled(page)
+  expect(asked(graphql, 'adminCreateSupportTicketMessage')).toEqual([])
+
+  // the answer's stays with the answer
+  await choose(page, de.moderator.notice)
+  await expect(button(page, de.save)).toBeDisabled()
+  await attachLink(pane, ` ${OTHER_FILE} `)
+  await button(page, de.save).click()
+  await expect(linkField(pane)).toHaveCount(0)
+
+  await choose(page, de.moderator.message)
+  await expect(linkField(pane)).toHaveValue(FILE)
+  await button(page, de.support.answer).click()
+  await expect(linkField(pane)).toHaveCount(0)
+  expect(asked(graphql, 'adminCreateSupportTicketMessage')).toEqual([
+    { supportTicketId: 1, message: OTHER_FILE, type: 'MODERATOR', close: false },
+    {
+      supportTicketId: 1,
+      message: `Hier die Anleitung:\n${FILE}`,
+      type: 'DIALOG',
+      close: false,
+    },
+  ])
+})
+
+test('sends nothing with a link that is none, nor with words too long together with their link', async ({
+  page,
+}) => {
+  await opened(page)
+  const pane = card(page).locator('.tab-pane.active')
+  const answer = button(page, de.support.answer)
+  const most = 5000 - FILE.length - 1
+  await field(page).fill('a'.repeat(most + 1))
+  await expect(answer).toBeEnabled()
+  await attachLink(pane, 'swisstransfer.com/d/7f3a')
+  await expect(pane.getByTestId('file-link-problem')).toHaveText(de.fileTransfer.notALink)
+  await expect(answer).toBeDisabled()
+
+  await linkField(pane).fill(FILE)
+  await expect(pane.getByTestId('file-link-problem')).toHaveCount(0)
+  await expect(pane.getByTestId('message-too-long')).toHaveText(
+    de.support.tooLong.replace('{max}', '5000'),
+  )
+  await expect(answer).toBeDisabled()
+  await field(page).fill('a'.repeat(most))
+  await expect(answer).toBeEnabled()
+})
+
+test('takes no other picture and no other link while an answer is on its way: they would be lost with it', async ({
   page,
   graphql,
 }) => {
@@ -789,10 +847,14 @@ test('takes no other picture while an answer is on its way: it would be lost wit
     },
   })
   await opened(page)
-  const picker = card(page).locator('.tab-pane.active').getByTestId('attach-picture')
+  const pane = card(page).locator('.tab-pane.active')
+  const picker = pane.getByTestId('attach-picture')
   await field(page).fill('Moment, ich schaue nach.')
+  await attachLink(pane, FILE)
   await button(page, de.support.answer).click()
   await expect(picker).toBeDisabled()
+  await expect(linkField(pane)).toBeDisabled()
+  await expect(pane.getByTestId('attach-file')).toBeDisabled()
   release()
   await expect(picker).toBeEnabled()
 })

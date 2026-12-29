@@ -7,12 +7,17 @@ import { t } from '@/i18n'
 import { isPhone } from '@/viewport'
 import openInNewIcon from '~icons/mdi/open-in-new'
 import paperclipIcon from '~icons/mdi/paperclip'
+import type { AttachmentsDraft } from './AttachmentsDraft'
+
+interface Attrs {
+  draft: AttachmentsDraft
+}
 
 /**
- * "Datei anhängen" under the field of a message or a note, and the hint behind it, as in the
- * wallet: Gradido stores no files, SwissTransfer carries them, and its link goes into the words.
+ * "Datei anhängen", and the hint behind it, as in the wallet: Gradido stores no files, SwissTransfer
+ * carries them, and its link goes into the field the button shows (Attachments).
  */
-export class AttachFile implements ClassComponent<{ class?: string }> {
+export class AttachFile implements ClassComponent<Attrs> {
   private open = false
 
   private hint() {
@@ -59,15 +64,17 @@ export class AttachFile implements ClassComponent<{ class?: string }> {
     )
   }
 
-  view({ attrs }: Vnode<{ class?: string }>) {
-    return m('div', { class: attrs.class }, [
+  view({ attrs: { draft } }: Vnode<Attrs>) {
+    return m('div', [
       m(
         'button.btn.btn-sm.btn-outline-secondary',
         {
           type: 'button',
+          disabled: draft.held,
           'data-test': 'attach-file',
           onclick: () => {
             this.open = true
+            draft.linkShown = true
           },
         },
         [icon(paperclipIcon, { 'aria-hidden': 'true' }), ` ${t('fileTransfer.attach')}`],

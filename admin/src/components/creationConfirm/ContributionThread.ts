@@ -3,6 +3,8 @@
 import m, { type ClassComponent, type Vnode } from 'mithril'
 import * as v from 'valibot'
 import { toastError } from '@/components/Toasts'
+import { contributionPicture } from '@/components/thread/pictureQueries'
+import { ThreadMessageItem } from '@/components/thread/ThreadMessageItem'
 import { isOpen } from '@/data/Contribution.logic'
 import {
   type ListedContribution,
@@ -18,8 +20,6 @@ import { askMemberAvatars } from '@/store/memberAvatars.store'
 import { attachRemark, detachRemark, type RemarkCard, takeRemark } from '@/store/userRemarks.store'
 import { MemberLine } from './MemberLine'
 import { MessageForm, type ResubmissionSaved } from './MessageForm'
-import { contributionPicture } from './pictureQueries'
-import { ThreadMessageItem } from './ThreadMessageItem'
 
 /** A contribution whose member is there to be shown. */
 export type MemberContribution = ListedContribution & {

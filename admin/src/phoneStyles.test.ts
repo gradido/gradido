@@ -102,7 +102,7 @@ const LOADED_BY = {
   [STYLES.app]: join(here, 'main.ts'),
   [STYLES.page]: join(here, 'pages', 'CreationConfirm.ts'),
   [STYLES.table]: join(here, 'components', 'creationConfirm', 'OpenCreationsTable.ts'),
-  [STYLES.messages]: join(here, 'components', 'creationConfirm', 'ThreadMessageItem.ts'),
+  [STYLES.messages]: join(here, 'components', 'thread', 'ThreadMessageItem.ts'),
   [STYLES.memberTable]: join(here, 'components', 'SearchUserTable.ts'),
   [STYLES.creationForm]: join(here, 'components', 'userSearch', 'CreationFormular.ts'),
   [STYLES.mailForm]: join(here, 'components', 'userSearch', 'ConfirmRegisterMailFormular.ts'),

@@ -468,11 +468,13 @@
     "appTip": "No telemóvel, o mais rápido é a aplicação SwissTransfer: partilhar o ficheiro, escolher o SwissTransfer, copiar a ligação.",
     "attach": "Anexar um ficheiro",
     "card": "Ficheiro no {service}",
+    "field": "Ligação para o ficheiro",
     "intro": "Envias os ficheiros através do SwissTransfer. O Gradido não os guarda.",
+    "notALink": "Isto não é uma ligação: tem de começar por https://.",
     "open": "Abrir o SwissTransfer",
     "step1": "Carrega o ficheiro no SwissTransfer.",
     "step2": "No fim, copia a ligação.",
-    "step3": "Depois cola-a no teu texto.",
+    "step3": "Depois cola-a no formulário, em «Ligação para o ficheiro».",
     "title": "Enviar um ficheiro"
   },
   "filter": {

@@ -2,11 +2,14 @@
 import creaLogo from '@/../public/img/crea-logo.jpg'
 import '@/components/Tables/OpenCreationsTable.css'
 import m, { type Children, type ClassComponent, type Vnode } from 'mithril'
+import { withFileLink } from 'shared/browser'
 import { Modal } from '@/components/bootstrap/Modal'
 import { type Field, Table } from '@/components/bootstrap/Table'
 import { icon } from '@/components/icon'
 import { MemberAvatar } from '@/components/MemberAvatar'
 import { ThemedSelect } from '@/components/ThemedSelect'
+import { listedWords } from '@/components/thread/listedWords'
+import { contributionPicture } from '@/components/thread/pictureQueries'
 import {
   type DetailsState,
   detailsState,
@@ -156,6 +159,10 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
     // on "all" only on the open ones: those a moderator can still act on
     const creaFor = (contribution: ListedContribution) =>
       !myself(contribution) && (kind !== 'all' || isOpen(contribution))
+    // whether its row has the button that opens it: the moderator's own open one has none, at the
+    // desk on the open tab only
+    const canOpen = (contribution: ListedContribution) =>
+      !(myself(contribution) && (phone ? isOpen(contribution) : kind === 'open'))
     const groupOptions = [
       { value: '', text: t('contribution.noGroup') },
       ...groups.map(creationGroupOption),
@@ -267,9 +274,19 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
               ? m('span', creationGroupLabels(contribution.creationGroups))
               : m('span.fw-normal.fst-italic.text-muted', t('contribution.noGroup')),
           )
-    const comment = (contribution: ListedContribution) => {
+    // its text, the link to its files and its picture, and below them who changed or closed it
+    const words = (contribution: ListedContribution) => {
       const said = memoComment(contribution)
-      return said ? m('small.no-select', [m('hr'), ` ${said}`]) : null
+      return [
+        listedWords({
+          words: withFileLink(contribution.memo, contribution.fileLink),
+          image: contribution.image,
+          query: contributionPicture,
+          name: contribution.user?.alias ?? '',
+          folded: this.open !== contribution.id && canOpen(contribution),
+        }),
+        said ? m('small.no-select', [m('hr'), ` ${said}`]) : null,
+      ]
     }
 
     const desk: Record<string, Field<ListedContribution>> = {
@@ -312,7 +329,7 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
         key: 'memo',
         label: t('text'),
         class: 'text-break',
-        cell: (c) => [m('.mb-1', groupControl(c)), ` ${c.memo} `, comment(c)],
+        cell: (c) => [m('.mb-1', groupControl(c)), words(c)],
       },
       // when it was created, and small below it when it was entered; the space keeps the two
       // apart for a screen reader
@@ -334,13 +351,7 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
       details: {
         key: 'details',
         label: t('details'),
-        // on the open tab not for the moderator's own; on the closed ones the same in every row
-        cell: (c) =>
-          kind === 'open'
-            ? myself(c)
-              ? null
-              : m('div', detailsButton(c, 'btn-md btn-secondary'))
-            : detailsButton(c, 'btn-md btn-secondary'),
+        cell: (c) => (canOpen(c) ? m('div', detailsButton(c, 'btn-md btn-secondary')) : null),
       },
       confirm: {
         key: 'confirm',
@@ -383,7 +394,7 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
         key: 'phoneMemo',
         label: '',
         class: 'text-break',
-        cell: (c) => [c.memo, ' ', comment(c)],
+        cell: words,
       },
       {
         key: 'phoneActions',
@@ -399,9 +410,7 @@ export class OpenCreationsTable implements ClassComponent<Attrs> {
               : null,
             m('.d-flex.align-items-center.gap-2.ms-auto', [
               showCrea && creaFor(c) ? creaButton(c, 'btn-md phone-icon-btn') : null,
-              isOpen(c) && myself(c)
-                ? null
-                : detailsButton(c, 'btn-md btn-secondary phone-icon-btn'),
+              canOpen(c) ? detailsButton(c, 'btn-md btn-secondary phone-icon-btn') : null,
               decide
                 ? button(
                     'btn-md btn-success phone-icon-btn',

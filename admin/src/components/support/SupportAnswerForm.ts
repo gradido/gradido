@@ -1,29 +1,25 @@
 // AI-GENERATED — not an architecture reference
 
 import m, { type ClassComponent, type Vnode } from 'mithril'
-import { boldShortcut } from '@/components/boldShortcut'
 import { Tabs } from '@/components/bootstrap/Tabs'
 import { Tooltip } from '@/components/bootstrap/Tooltip'
 import timeClasses from '@/components/input/TimePicker.module.css'
 import { toastError, toastSuccess } from '@/components/Toasts'
+import { AttachmentsDraft } from '@/components/thread/AttachmentsDraft'
+import { MessageField } from '@/components/thread/MessageField'
 import { dayOf } from '@/data/Figures.logic'
 import { FormTab } from '@/data/FormTab.enum'
 import { dayAndTime, isTime, momentOf, wholeTime } from '@/data/MessageForm.logic'
 import {
   answerVariables,
-  charactersOf,
   MESSAGE_MAX_CHARS,
   refusalWords,
-  sendable,
   waitingUntil,
 } from '@/data/SupportTicket.logic'
 import type { ListedSupportTicket } from '@/data/SupportTicket.schema'
 import { graphqlRequest } from '@/graphql/client'
 import { adminCreateSupportTicketMessage } from '@/graphql/supportTickets.graphql'
 import { t } from '@/i18n'
-import { isPhone } from '@/viewport'
-import { Attachments } from '../creationConfirm/Attachments'
-import { PictureDraft } from '../creationConfirm/PictureDraft'
 
 interface Attrs {
   ticket: ListedSupportTicket
@@ -39,10 +35,9 @@ type AnswerTab = FormTab.MESSAGE | FormTab.NOTE
  * The form under an opened support request (K3): a message to the member -- "Antworten" makes the
  * request a question back to them, "Antworten und schließen" closes it, and the member gets a
  * mail either way -- or a note for the moderation, which changes nothing of the request and
- * reaches the member nowhere. Each tab keeps a draft of its own, words and picture: what was begun
- * as a note never goes to the member, and by mail, because the tab was switched before "Antworten". Ctrl/Cmd+B sets
- * bold, as in the contribution's thread. What the request is after a write, the server says: the
- * page asks for its list anew.
+ * reaches the member nowhere. Each tab keeps a draft of its own, words, picture and link: what was
+ * begun as a note never goes to the member, and by mail, because the tab was switched before
+ * "Antworten". What the request is after a write, the server says: the page asks for its list anew.
  *
  * Above the tabs the box of the resubmission (K4), as on a contribution: it opens as the request
  * came, with its moment while that is still to come, and goes with an answer or a note once it was
@@ -56,9 +51,9 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
   private readonly id = `support-answer-${++lastId}`
   private tab: AnswerTab = FormTab.MESSAGE
   private readonly texts: Record<AnswerTab, string> = { [FormTab.MESSAGE]: '', [FormTab.NOTE]: '' }
-  private readonly pictures: Record<AnswerTab, PictureDraft> = {
-    [FormTab.MESSAGE]: new PictureDraft(),
-    [FormTab.NOTE]: new PictureDraft(),
+  private readonly drafts: Record<AnswerTab, AttachmentsDraft> = {
+    [FormTab.MESSAGE]: new AttachmentsDraft(),
+    [FormTab.NOTE]: new AttachmentsDraft(),
   }
   private sending = false
   private box = false
@@ -92,18 +87,20 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
     return this.box && (this.tab === FormTab.MESSAGE || ticket.status !== 'CLOSED')
   }
 
-  // words the server takes, or a picture that goes alone; not while one is still being made small
+  // something to send in the tab, all of it whole, and no more words than the server takes
   private ready() {
-    const { chosen, opening } = this.pictures[this.tab]
-    return !this.sending && !opening && sendable(this.texts[this.tab], chosen !== null)
+    const text = this.texts[this.tab]
+    const draft = this.drafts[this.tab]
+    return (
+      !this.sending && draft.ready && !draft.empty(text) && !draft.tooLong(text, MESSAGE_MAX_CHARS)
+    )
   }
 
   private async send(attrs: Attrs, close: boolean) {
     const { ticket, onwritten } = attrs
     const tab = this.tab
     const text = this.texts[tab]
-    const picture = this.pictures[tab]
-    const image = picture.chosen
+    const attachments = this.drafts[tab]
     const waits = this.waits(attrs)
     // one write at a time, only what the server takes, and no moment that is none
     if (!this.ready() || (waits && (close || !this.day || !isTime(this.time)))) {
@@ -121,25 +118,25 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
     }
     const note = tab === FormTab.NOTE
     this.sending = true
-    picture.held = true
+    attachments.held = true
     const answer = await graphqlRequest(
       adminCreateSupportTicketMessage,
-      answerVariables(ticket.id, text, {
+      answerVariables(ticket.id, attachments.message(text), {
         note,
         close,
         resubmissionAt: goes ? (resubmission?.toISOString() ?? null) : undefined,
-        image: image ?? undefined,
+        image: attachments.chosen ?? undefined,
       }),
     )
     this.sending = false
-    picture.held = false
+    attachments.held = false
     if (answer.success) {
       toastSuccess(t('message.request'))
       // the draft that went, the other tab's stays -- and words typed while it went stay too
       if (this.texts[tab] === text) {
         this.texts[tab] = ''
       }
-      picture.clear()
+      attachments.clear()
       // What the box shows is what the request has now: untouched again -- unless it changed
       // while the write went.
       if (goes && this.box === sent.box && this.day === sent.day && this.time === sent.time) {
@@ -161,33 +158,17 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
     const waits = this.waits(attrs)
     // a time that is no hh:mm, or a box without a day, sends nothing: what was meant is not guessed
     const disabled = !this.ready() || (waits && (!this.day || !isTime(this.time)))
-    const tooLong = (tab: AnswerTab) => charactersOf(this.texts[tab]) > MESSAGE_MAX_CHARS
-    const hintId = (tab: AnswerTab) => `${this.id}-too-long-${tab}`
-    // Functions, not vnodes: each tab draws its own field, with its own draft, and Mithril draws a
-    // vnode in one place only.
+    // each tab its own field, with its own draft
     const field = (tab: AnswerTab, placeholder: string) =>
-      m('textarea.form-control', {
-        placeholder,
-        rows: isPhone() ? 6 : 12,
-        value: this.texts[tab],
-        'aria-invalid': tooLong(tab) ? 'true' : undefined,
-        'aria-describedby': tooLong(tab) ? hintId(tab) : undefined,
-        oninput: (event: Event) => {
-          this.texts[tab] = (event.target as HTMLTextAreaElement).value
+      m(MessageField, {
+        words: this.texts[tab],
+        onwords: (words: string) => {
+          this.texts[tab] = words
         },
-        onkeydown: (event: KeyboardEvent) =>
-          boldShortcut(event, (value) => {
-            this.texts[tab] = value
-          }),
+        placeholder,
+        problem: this.drafts[tab].tooLong(this.texts[tab], MESSAGE_MAX_CHARS),
+        attachments: this.drafts[tab],
       })
-    const hint = (tab: AnswerTab) =>
-      tooLong(tab)
-        ? m(
-            'p.mt-1.mb-0.text-danger.small',
-            { id: hintId(tab) },
-            t('support.tooLong', { max: MESSAGE_MAX_CHARS }),
-          )
-        : null
     const cancel = m('.col', m('button.btn.btn-md.btn-danger', { type: 'reset' }, t('form.cancel')))
     // the box and its moment, as on a contribution's form: a day not before today, a time hh:mm
     const resubmission =
@@ -269,9 +250,9 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
             onreset: (event: Event) => {
               event.preventDefault()
               this.texts[this.tab] = ''
-              this.pictures[this.tab].clear()
+              this.drafts[this.tab].clear()
             },
-            onpaste: this.pictures[this.tab].onpaste,
+            onpaste: this.drafts[this.tab].onpaste,
           },
           [
             resubmission,
@@ -289,11 +270,7 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
                     { title: t('moderator.message-tooltip') },
                     t('moderator.message'),
                   ),
-                  content: [
-                    field(FormTab.MESSAGE, t('moderator.message')),
-                    hint(FormTab.MESSAGE),
-                    m(Attachments, { draft: this.pictures[FormTab.MESSAGE] }),
-                  ],
+                  content: field(FormTab.MESSAGE, t('moderator.message')),
                 },
                 {
                   title: m(
@@ -301,11 +278,7 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
                     { title: t('moderator.notice-tooltip') },
                     t('moderator.notice'),
                   ),
-                  content: [
-                    field(FormTab.NOTE, t('moderator.notice')),
-                    hint(FormTab.NOTE),
-                    m(Attachments, { draft: this.pictures[FormTab.NOTE] }),
-                  ],
+                  content: field(FormTab.NOTE, t('moderator.notice')),
                 },
               ],
             }),

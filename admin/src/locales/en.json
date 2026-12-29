@@ -468,11 +468,13 @@
     "appTip": "On a phone the SwissTransfer app is quickest: share the file, choose SwissTransfer, copy the link.",
     "attach": "Attach a file",
     "card": "File on {service}",
+    "field": "Link to the file",
     "intro": "Files go through SwissTransfer. Gradido does not store them.",
+    "notALink": "This is not a link: it has to begin with https://.",
     "open": "Open SwissTransfer",
     "step1": "Upload the file to SwissTransfer.",
     "step2": "At the end, copy the link.",
-    "step3": "Then paste it into your text.",
+    "step3": "Then paste it into the form under “Link to the file”.",
     "title": "Send a file"
   },
   "filter": {

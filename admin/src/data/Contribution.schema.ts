@@ -22,6 +22,14 @@ export const contributorSchema = v.object({
   deletedAt: v.nullable(v.string()),
 })
 
+export const messageImageSchema = messageImageSchemaOf(v.string())
+
+/**
+ * The picture that goes with a contribution, a support request or a message: what to ask for it by,
+ * and its size.
+ */
+export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>
+
 /** A contribution as the moderation lists it (adminListContributions). */
 export const listedContributionSchema = v.object({
   id: v.number(),
@@ -30,6 +38,9 @@ export const listedContributionSchema = v.object({
   // GradidoUnit: a decimal as a string
   amount: v.string(),
   memo: v.string(),
+  // what the member handed in beside the text
+  image: messageImageSchema,
+  fileLink: v.nullable(v.string()),
   creationGroups: v.array(numberedCreationGroupSchema),
   contributionDate: v.string(),
   createdAt: v.string(),
@@ -62,11 +73,6 @@ export const contributionListSchema = v.object({
 export const contributionCountSchema = v.object({
   adminListContributions: v.object({ contributionCount: v.number() }),
 })
-
-export const messageImageSchema = messageImageSchemaOf(v.string())
-
-/** The picture that goes with a message or a request: what to ask for it by, and its size. */
-export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>
 
 /** A message of a contribution's thread: to or from the member, a note, or a change's record. */
 export const threadMessageSchema = v.object({

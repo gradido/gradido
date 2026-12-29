@@ -48,9 +48,9 @@ export const adminListContributionMessages = gql`
   }
 `
 
-/** A picture of the thread, of a message or a note, in base64; null where there is none to see. */
-export const adminContributionMessageImage = gql`
+/** A picture of a contribution, its own or one of its thread, in base64; null where there is none to see. */
+export const adminContributionImage = gql`
   query ($imageUuid: String!) {
-    adminContributionMessageImage(imageUuid: $imageUuid)
+    adminContributionImage(imageUuid: $imageUuid)
   }
 `

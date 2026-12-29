@@ -10,13 +10,13 @@ import {
   threadAnswers,
   threadMessage,
 } from './fixtures/contributions'
+import { attachLink, FILE, linkField, OTHER_FILE } from './fixtures/fileLinks'
 import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
 import { CHOSEN, pasteChosen, picture, SENT_PICTURE, SERVED_PICTURE } from './fixtures/pictures'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 
 // a resubmission of contribution 1: 15:30 where the browser sits (Europe/Berlin)
 const RESUBMISSION = '2026-12-01T14:30:00.000Z'
-const FILE = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
 const COLLEAGUE = '11111111-0000-4000-8000-000000000001'
 const REMARK = {
   remark: 'Line one\nline two',
@@ -189,7 +189,7 @@ test('shows the pictures of a thread, those of a note among them, and one large'
       threadMessage(1, { message: '', image: picture(1) }),
       moderatorMessage(2, { type: 'MODERATOR', message: 'Nur für uns', image: picture(2) }),
     ]),
-    adminContributionMessageImage: SERVED_PICTURE,
+    adminContributionImage: SERVED_PICTURE,
   })
   await openRow(page)
   const pictures = page.getByTestId('message-picture')
@@ -204,7 +204,7 @@ test('shows the pictures of a thread, those of a note among them, and one large'
   // each once; two in sight at a time are asked for at a time
   expect(
     graphql
-      .sentFor('adminContributionMessageImage')
+      .sentFor('adminContributionImage')
       .map((sent) => sent.variables.imageUuid)
       .sort(),
   ).toEqual([picture(1).imageUuid, picture(2).imageUuid])
@@ -265,6 +265,70 @@ test('sends a picture with a message, or alone, and one of its own with a note',
     'title',
     `${de.details} – ${de.contribution.detailsState.question}`,
   )
+})
+
+test('sends the link to a file under the words of a message, and one of its own with a note', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({ adminCreateContributionMessage: createdMessage })
+  await openRow(page, 1)
+  const pane = form(page).locator('.tab-pane.active')
+  await attachLink(pane, FILE)
+  await expect(save(page)).toBeEnabled()
+  // a picture taken off again leaves the link
+  await pane.getByTestId('attach-picture').setInputFiles(CHOSEN)
+  await pane.getByTestId('remove-picture').click()
+  await expect(pane.getByTestId('attached-picture')).toHaveCount(0)
+  await expect(linkField(pane)).toHaveValue(FILE)
+  // Enter after the link sends nothing
+  await linkField(pane).press('Enter')
+  await settled(page)
+  expect(graphql.sentFor('adminCreateContributionMessage')).toEqual([])
+
+  // the message's stays with the message
+  await formTab(page, de.moderator.notice).click()
+  await expect(formTab(page, de.moderator.notice)).toHaveAttribute('aria-selected', 'true')
+  await expect(save(page)).toBeDisabled()
+  await field(page).fill('Nur für uns')
+  await attachLink(pane, ` ${OTHER_FILE} `)
+  await save(page).click()
+  await expect(linkField(pane)).toHaveCount(0)
+
+  await formTab(page, de.moderator.message).click()
+  await expect(linkField(pane)).toHaveValue(FILE)
+  await save(page).click()
+  await expect(linkField(pane)).toHaveCount(0)
+  expect(asked(graphql, 'adminCreateContributionMessage')).toEqual([
+    {
+      contributionId: 2,
+      message: `Nur für uns\n${OTHER_FILE}`,
+      messageType: 'MODERATOR',
+      resubmissionAt: null,
+    },
+    { contributionId: 2, message: FILE, messageType: 'DIALOG', resubmissionAt: null },
+  ])
+})
+
+test('sends nothing with a link that is none, and says so, in its tab alone', async ({ page }) => {
+  await openRow(page, 1)
+  const pane = form(page).locator('.tab-pane.active')
+  await field(page).fill('Die Quittung')
+  await attachLink(pane, 'swisstransfer.com/d/7f3a')
+  await expect(pane.getByTestId('file-link-problem')).toHaveText(de.fileTransfer.notALink)
+  await expect(linkField(pane)).toHaveAttribute('aria-invalid', 'true')
+  await expect(save(page)).toBeDisabled()
+  await formTab(page, de.moderator.notice).click()
+  await expect(save(page)).toBeEnabled()
+
+  await formTab(page, de.moderator.message).click()
+  await expect(save(page)).toBeDisabled()
+  await linkField(pane).fill(FILE)
+  await expect(pane.getByTestId('file-link-problem')).toHaveCount(0)
+  await expect(save(page)).toBeEnabled()
+  // "Abbrechen" takes the link and its field away
+  await form(page).getByRole('button', { name: de.form.cancel }).click()
+  await expect(linkField(pane)).toHaveCount(0)
 })
 
 test('says where a picture was refused and keeps it, until the form starts over', async ({
@@ -618,6 +682,22 @@ test('sends no message longer than the server keeps, and says so', async ({ page
   await expect(hint).toHaveCount(1)
   await formTab(page, de.moderator.memo).click()
   await expect(hint).toHaveCount(0)
+})
+
+test('sends no words that pass the limit together with their link', async ({ page }) => {
+  await openRow(page, 1)
+  const pane = form(page).locator('.tab-pane.active')
+  const hint = pane.getByTestId('message-too-long')
+  // the link stands on a line of its own
+  const most = 2000 - FILE.length - 1
+  await field(page).fill('a'.repeat(most + 1))
+  await expect(save(page)).toBeEnabled()
+  await attachLink(pane, FILE)
+  await expect(hint).toHaveText(de.support.tooLong.replace('{max}', '2000'))
+  await expect(save(page)).toBeDisabled()
+  await field(page).fill('a'.repeat(most))
+  await expect(hint).toHaveCount(0)
+  await expect(save(page)).toBeEnabled()
 })
 
 test('sets a selection bold with Ctrl+B', async ({ page }) => {

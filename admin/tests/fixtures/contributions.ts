@@ -32,6 +32,8 @@ export const listedContribution = (
   // GradidoUnit: the server sends amounts as strings
   amount: '100',
   memo: `Memo of contribution ${id}`,
+  image: null,
+  fileLink: null,
   creationGroups: [],
   closedAt: null,
   closedBy: null,

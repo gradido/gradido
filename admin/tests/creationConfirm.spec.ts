@@ -10,7 +10,9 @@ import {
   threadAnswers,
   threadMessage,
 } from './fixtures/contributions'
+import { FILE } from './fixtures/fileLinks'
 import { expect, Failure, settled, test } from './fixtures/graphql'
+import { picture, SERVED_PICTURE } from './fixtures/pictures'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 
 type Variables = Record<string, unknown>
@@ -176,6 +178,77 @@ test('marks each row by its state and tells what waits in it', async ({ page }) 
     'Text von Up Dater bearbeitet. | Erstellt von Mod Erator.',
   )
   await expect(row(page, 1).locator('.group-select .dropdown-toggle')).toHaveText('Garten')
+})
+
+test('shows the link of a contribution as a card under its text, and signs its picture until the row is opened', async ({
+  page,
+  graphql,
+}) => {
+  const attached = { image: picture(1), fileLink: FILE }
+  graphql.answer({
+    adminListContributions: contributionList([
+      listedContribution(1, 1, {
+        ...attached,
+        memo: '**Beete** gejätet\nund gegossen',
+        moderatorId: 9,
+        moderatorUserName: 'Mod Erator',
+      }),
+      listedContribution(4, 4, { ...attached, user: own.user, image: picture(2) }),
+    ]),
+    adminContributionImage: SERVED_PICTURE,
+    contactRefs: [],
+    ...threadAnswers([threadMessage(1)]),
+  })
+  await signIn(page, '/creation-confirm')
+  const asked = () =>
+    graphql.sentFor('adminContributionImage').map(({ variables }) => variables.imageUuid)
+  const words = row(page, 0).getByTestId('listed-words')
+  await expect(words).toHaveText(/^Beete gejätet\s+und gegossen/)
+  await expect(words.locator('strong')).toHaveText('Beete')
+  // whole in the row, however long: it is decided from there
+  await expect(words).toHaveCSS('-webkit-line-clamp', 'none')
+  await expect(words.getByTestId('file-card')).toHaveAttribute('href', FILE)
+  await expect(row(page, 0).getByTestId('listed-picture-sign')).toHaveText(de.picture.word)
+  await expect(row(page, 0).getByTestId('message-picture')).toHaveCount(0)
+  // the moderator's own does not open: its picture stands in the row; a folded one asks for none
+  const ownPicture = row(page, 1).getByTestId('message-picture')
+  await ownPicture.scrollIntoViewIfNeeded()
+  await expect(ownPicture.locator('img')).toHaveAttribute('src', /^data:image\/jpeg/)
+  await expect(row(page, 1).getByTestId('listed-picture-sign')).toHaveCount(0)
+  expect(asked()).toEqual([picture(2).imageUuid])
+
+  await row(page, 0)
+    .getByRole('button', { name: /^Details/ })
+    .click()
+  await expect(row(page, 0).getByTestId('listed-picture-sign')).toHaveCount(0)
+  await row(page, 0).getByTestId('message-picture').click()
+  await expect(
+    dialog(page)
+      .filter({ hasText: de.picture.of.replace('{name}', 'member1') })
+      .getByTestId('message-picture-large'),
+  ).toBeVisible()
+  expect(asked()).toEqual([picture(2).imageUuid, picture(1).imageUuid])
+})
+
+test('shows the picture the member put in place of the one before, as the list comes anew', async ({
+  page,
+  graphql,
+}) => {
+  const withPicture = (id: number) =>
+    contributionList([listedContribution(4, 4, { user: own.user, image: picture(id) })])
+  graphql.answer({
+    adminListContributions: withPicture(1),
+    adminContributionImage: SERVED_PICTURE,
+    contactRefs: [],
+  })
+  await signIn(page, '/creation-confirm')
+  const asked = () =>
+    graphql.sentFor('adminContributionImage').map(({ variables }) => variables.imageUuid)
+  await expect.poll(asked).toEqual([picture(1).imageUuid])
+
+  graphql.answer({ adminListContributions: withPicture(2) })
+  await page.locator('.test-input-criteria').fill('Memo')
+  await expect.poll(asked).toEqual([picture(1).imageUuid, picture(2).imageUuid])
 })
 
 test("offers no decision on the moderator's own contribution", async ({ page }) => {

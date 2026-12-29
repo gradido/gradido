@@ -19,6 +19,13 @@ query adminListContributions(
       }
       amount
       memo
+      # what to ask for its picture by and its size, never the picture
+      image {
+        imageUuid
+        width
+        height
+      }
+      fileLink
       creationGroups {
         id
         tag

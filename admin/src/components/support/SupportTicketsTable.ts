@@ -7,6 +7,8 @@ import { type Field, Table } from '@/components/bootstrap/Table'
 import { icon } from '@/components/icon'
 import { MemberAvatar } from '@/components/MemberAvatar'
 import { type Option, ThemedSelect } from '@/components/ThemedSelect'
+import { listedWords } from '@/components/thread/listedWords'
+import { supportPicture } from '@/components/thread/pictureQueries'
 import type { DetailsState } from '@/data/Contribution.logic'
 import type { NumberedCreationGroup } from '@/data/CreationGroup.schema'
 import { isTheModerator } from '@/data/Member.logic'
@@ -37,10 +39,6 @@ import questionSquareIcon from '~icons/bi/question-square'
 import searchIcon from '~icons/bi/search'
 import trashIcon from '~icons/bi/trash'
 import priorityIcon from '~icons/ic/round-priority-high'
-import imageIcon from '~icons/mdi/image'
-import { MessagePicture } from '../creationConfirm/MessagePicture'
-import { messageWords } from '../creationConfirm/messageWords'
-import { supportPicture } from '../creationConfirm/pictureQueries'
 import { SupportTicketThread, type TicketWithMember } from './SupportTicketThread'
 
 /** Which columns: the open tab's, a closed one's, or those of "all", which add the state. */
@@ -329,30 +327,14 @@ export class SupportTicketsTable implements ClassComponent<Attrs> {
       const closing = waiting
         ? t('support.resubmissionLine', { day: d(waiting), time: dayAndTime(waiting).time })
         : closingLine(ticket)
-      const whole = this.open === ticket.id || !canOpen(ticket)
       return [
-        m(
-          'div',
-          {
-            class: whole ? 'support-ticket-text' : 'support-ticket-text clamped',
-            'data-test': 'support-ticket-text',
-          },
-          messageWords(ticket.text, 'DIALOG'),
-        ),
-        ticket.image && whole
-          ? m(MessagePicture, {
-              image: ticket.image,
-              query: supportPicture,
-              name: ticket.user?.alias ?? '',
-            })
-          : null,
-        // folded, a sign that there is one
-        ticket.image && !whole
-          ? m('small.text-muted', { 'data-test': 'support-ticket-has-picture' }, [
-              icon(imageIcon, { 'aria-hidden': 'true' }),
-              ` ${t('picture.word')}`,
-            ])
-          : null,
+        listedWords({
+          words: ticket.text,
+          image: ticket.image,
+          query: supportPicture,
+          name: ticket.user?.alias ?? '',
+          folded: this.open !== ticket.id && canOpen(ticket),
+        }),
         closing ? m('small.no-select', [m('hr'), ` ${closing}`]) : null,
       ]
     }

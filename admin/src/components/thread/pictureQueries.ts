@@ -2,11 +2,14 @@
 import type { DocumentNode } from 'graphql'
 import type { Result } from 'shared/browser'
 import * as v from 'valibot'
-import { adminContributionMessageImage } from '@/graphql/adminListContributionMessages'
+import { adminContributionImage } from '@/graphql/adminListContributionMessages'
 import { type GraphqlRequestError, graphqlRequest } from '@/graphql/client'
 import { adminSupportTicketImage } from '@/graphql/supportTickets.graphql'
 
-/** Asks for a picture of a thread: an image source, null where there is none to see. */
+/**
+ * Asks for a picture of a contribution or a support request, its own or one of its thread: an image
+ * source, null where there is none to see.
+ */
 export type PictureQuery = (
   imageUuid: string,
 ) => Promise<Result<string | null, GraphqlRequestError>>
@@ -23,8 +26,5 @@ function pictureQuery(document: DocumentNode, field: string): PictureQuery {
   }
 }
 
-export const contributionPicture = pictureQuery(
-  adminContributionMessageImage,
-  'adminContributionMessageImage',
-)
+export const contributionPicture = pictureQuery(adminContributionImage, 'adminContributionImage')
 export const supportPicture = pictureQuery(adminSupportTicketImage, 'adminSupportTicketImage')
