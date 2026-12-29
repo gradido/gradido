@@ -4,6 +4,7 @@ import {
   AppDatabase,
   ContributionsSelect,
   contributionMessagesTable,
+  contributionsRepro,
   contributionsTable,
   DbUser,
   dbWaitUntilRowLockAwaited,
@@ -115,6 +116,14 @@ afterAll(async () => {
   await AppDatabase.getInstance().destroy()
 })
 
+/** What a confirmation writes. The column keeps no milliseconds. */
+const confirmation = (): Partial<ContributionsSelect> => ({
+  confirmedAt: new Date(new Date().setMilliseconds(0)),
+  confirmedBy: peter.id,
+  status: 'CONFIRMED',
+  transactionId: 4711,
+})
+
 const UNCONFIRMED = "this contribution isn't unconfirmed!"
 const NOT_DELETED = 'A confirmed contribution can not be deleted'
 
@@ -157,16 +166,41 @@ describe('a contribution that is confirmed while another request for it comes in
   it.each(requests)('stays confirmed, and refuses %s', async (...request) => {
     const [, email, mutation, variables, refusal] = request
     await signInForTurn(email)
-    const { answer, found } = await sentMeanwhile(mutation, variables(), {
-      confirmedAt: new Date(),
-      confirmedBy: peter.id,
-      status: 'CONFIRMED',
-      transactionId: 4711,
-    })
+    const { answer, found } = await sentMeanwhile(mutation, variables(), confirmation())
     expect(found).toMatchObject({ confirmedBy: peter.id, transactionId: 4711 })
     expect(await stored()).toEqual(found)
     expect(answer.errors?.[0].message).toContain(refusal)
     expect(await drizzleDb().select().from(contributionMessagesTable)).toEqual([])
+  })
+})
+
+describe('a contribution another request writes to after a change has read it', () => {
+  it.each<[string, () => Partial<ContributionsSelect>]>([
+    ['its confirmation', confirmation],
+    ['a link to files the change does not name', () => ({ fileLink: 'https://example.org/files' })],
+  ])('keeps %s', async (_name, write) => {
+    await signInForTurn(BIBI)
+    const contributions = contributionsRepro()
+    const openCreationSums = contributions.openCreationSums.bind(contributions)
+    const written = write()
+    let writing: Promise<unknown> | undefined
+    // asked by the change between its reading and its writing
+    const asked = jest
+      .spyOn(contributions, 'openCreationSums')
+      .mockImplementationOnce(async (...args) => {
+        writing = drizzleDb().update(contributionsTable).set(written).where(theOne()).execute()
+        // through at once where nobody holds the row, else once the change is written
+        await Promise.race([writing, dbWaitUntilRowLockAwaited('contributions')])
+        return openCreationSums(...args)
+      })
+    const variables = { ...filed, contributionId: id, memo: changedMemo }
+    const { errors } = await mutate({ mutation: updateContribution, variables })
+    asked.mockRestore()
+    await writing
+
+    expect(errors).toBeUndefined()
+    expect(writing).toBeDefined()
+    expect(await stored()).toMatchObject({ memo: changedMemo, ...written })
   })
 })
 
