@@ -176,6 +176,7 @@ export const ContributionForm = defineComponent({
     })
 
     const picture = shallowRef<ChosenPicture | null>(null)
+    const attachments = ref<{ clear: () => void } | null>(null)
     // a picture is being opened: a contribution sent now would go without it
     const pictureOpening = ref(false)
 
@@ -337,6 +338,7 @@ export const ContributionForm = defineComponent({
                 {form.id ? null : (
                   <div class='mb-4'>
                     <MessageAttachments
+                      ref={attachments}
                       v-model:picture={picture.value}
                       held={submitted.value}
                       lastStep={t('fileTransfer.stepField')}
@@ -397,7 +399,10 @@ export const ContributionForm = defineComponent({
                       type='reset'
                       variant='secondary'
                       data-test='button-cancel'
-                      onClick={() => emit('abort')}
+                      onClick={() => {
+                        attachments.value?.clear()
+                        emit('abort')
+                      }}
                     >
                       {t('form.cancel')}
                     </BButton>

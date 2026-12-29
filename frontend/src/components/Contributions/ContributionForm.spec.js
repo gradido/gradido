@@ -135,8 +135,10 @@ describe('ContributionForm', () => {
     const PICTURE = { source: { image: {}, width: 800, height: 600 }, edit: {} }
     const attachments = () => wrapper.findComponent({ name: 'MessageAttachments' })
     const hint = () => wrapper.find('[data-test="contribution-attachment-hint"]')
+    const clear = vi.fn()
 
     beforeEach(() => {
+      clear.mockClear()
       wrapper = mount(ContributionForm, {
         props: {
           ...defaultProps,
@@ -144,7 +146,16 @@ describe('ContributionForm', () => {
         },
         global: {
           mocks: { $i18n: { locale: 'de' } },
-          stubs: { MessageAttachments: true, BModal: true },
+          stubs: {
+            BModal: true,
+            MessageAttachments: {
+              name: 'MessageAttachments',
+              props: ['picture', 'held', 'lastStep'],
+              emits: ['update:picture', 'update:opening', 'hint'],
+              methods: { clear },
+              template: '<div />',
+            },
+          },
         },
       })
     })
@@ -158,6 +169,12 @@ describe('ContributionForm', () => {
       const [contribution, picture] = wrapper.emitted('upsert-contribution')[0]
       expect(contribution).not.toHaveProperty('picture')
       expect(picture).toEqual(PICTURE)
+    })
+
+    it('goes with "Abbrechen"', async () => {
+      await wrapper.find('[data-test="button-cancel"]').trigger('click')
+      expect(clear).toHaveBeenCalledTimes(1)
+      expect(wrapper.emitted('abort')).toHaveLength(1)
     })
 
     it('locks the button while it is opened, and stays as it is while the form is sent', async () => {

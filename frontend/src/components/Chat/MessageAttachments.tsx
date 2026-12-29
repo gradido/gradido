@@ -1,5 +1,13 @@
 // AI-GENERATED — not an architecture reference
-import { computed, defineComponent, type PropType, ref, useId, type VNode } from 'vue'
+import {
+  computed,
+  defineComponent,
+  onBeforeUnmount,
+  type PropType,
+  ref,
+  useId,
+  type VNode,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AttachFile } from '@/components/Chat/AttachFile'
 import { ChatImageEditor } from '@/components/Chat/ChatImageEditor'
@@ -81,6 +89,15 @@ export const MessageAttachments = defineComponent({
         open(file)
       }
     }
+
+    // Taken off the page with a picture still opening, it opens none any more: a form that waits
+    // for it would wait for good.
+    onBeforeUnmount(() => {
+      chosen += 1
+      if (opening.value) {
+        setOpening(false)
+      }
+    })
 
     // In the form the keyboard stands in: a page can show several.
     usePastedImage(open, (event: ClipboardEvent) => {
