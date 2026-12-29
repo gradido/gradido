@@ -9,7 +9,8 @@
 //                            key holds there as well: one picture for each.
 //
 // The pictures filed since 0190 move over. `IF NOT EXISTS` and `INSERT IGNORE`: DDL does not roll
-// back, and start.sh has already stopped the services.
+// back, and start.sh has already stopped the services. Going down loses the links and the pictures
+// of the contributions themselves: 0190 has no place for them.
 export async function upgrade(queryFn: (query: string, values?: any[]) => Promise<Array<any>>) {
   await queryFn(
     'ALTER TABLE `contributions` ADD COLUMN IF NOT EXISTS `file_link` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NULL DEFAULT NULL;',
@@ -36,6 +37,7 @@ export async function upgrade(queryFn: (query: string, values?: any[]) => Promis
     SELECT i.image_uuid, m.contribution_id, m.id, i.width, i.height, i.image, i.mime_type, i.created_at
     FROM contribution_message_images i
     INNER JOIN contribution_messages m ON m.id = i.contribution_message_id;`)
+  // last: what stops before it runs again from the start
   await queryFn('DROP TABLE contribution_message_images;')
 }
 
@@ -60,6 +62,7 @@ export async function downgrade(queryFn: (query: string, values?: any[]) => Prom
     SELECT image_uuid, contribution_message_id, width, height, image, mime_type, created_at
     FROM contribution_images
     WHERE contribution_message_id > 0;`)
-  await queryFn('DROP TABLE contribution_images;')
   await queryFn('ALTER TABLE `contributions` DROP COLUMN IF EXISTS `file_link`;')
+  // last: what stops before it runs again from the start
+  await queryFn('DROP TABLE contribution_images;')
 }
