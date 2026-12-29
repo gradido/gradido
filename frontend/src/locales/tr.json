@@ -664,7 +664,7 @@
     "attach": "Dosya ekle",
     "field": "Dosyanın bağlantısı",
     "fieldHint": "Bağlantıyı yalnızca sen ve moderasyon görür, topluluk görmez.",
-    "notAttached": "Katkın gönderildi, ama dosyanın bağlantısı eklenemedi. Katkının metnini biraz değiştir: o zaman sohbeti açılır ve bağlantıyı oraya yapıştırabilirsin.",
+    "notAttached": "Katkın gönderildi, ama dosyanın bağlantısı eklenemedi. Katkının metnini biraz değiştir: ardından katkının bir sohbeti olur ve bağlantıyı oraya yapıştırabilirsin.",
     "stepField": "Sonra formda “Dosyanın bağlantısı” alanına yapıştır.",
     "stepText": "Sonra metnine yapıştır."
   },

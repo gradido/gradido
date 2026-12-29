@@ -111,6 +111,7 @@ describe('ContributionForm', () => {
     it.each([
       ['no link', undefined, false],
       ['an emptied field', '', false],
+      ['nothing but space', '  ', false],
       ['a link, with space around it', ` ${LINK} `, false],
       ['words', 'meine Datei', true],
       ['an address without https', 'http://example.org/x', true],

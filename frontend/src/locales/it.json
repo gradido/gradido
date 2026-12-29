@@ -664,7 +664,7 @@
     "attach": "Allega un file",
     "field": "Link al file",
     "fieldHint": "Il link lo vedete solo tu e la moderazione, non la comunità.",
-    "notAttached": "Il tuo contributo è stato inviato, ma il link al file non è stato allegato. Modifica leggermente il testo del tuo contributo: si apre la sua chat e puoi incollare lì il link.",
+    "notAttached": "Il tuo contributo è stato inviato, ma il link al file non è stato allegato. Modifica leggermente il testo del tuo contributo: avrà poi una chat in cui potrai incollare il link.",
     "stepField": "Poi incollalo nel modulo, sotto «Link al file».",
     "stepText": "Poi incollalo nel tuo testo."
   },

@@ -664,7 +664,7 @@
     "attach": "Datei anhängen",
     "field": "Link zur Datei",
     "fieldHint": "Den Link sehen nur Du und die Moderation, nicht die Gemeinschaft.",
-    "notAttached": "Dein Beitrag ist eingereicht, aber der Link zur Datei wurde nicht angehängt. Ändere kurz den Text Deines Beitrags, dann öffnet sich sein Chat, und Du kannst den Link dort einfügen.",
+    "notAttached": "Dein Beitrag ist eingereicht, aber der Link zur Datei wurde nicht angehängt. Ändere kurz den Text Deines Beitrags: Danach hat er einen Chat, in den Du den Link einfügen kannst.",
     "stepField": "Füge ihn danach im Formular bei „Link zur Datei“ ein.",
     "stepText": "Füge ihn danach in Deinen Text ein."
   },

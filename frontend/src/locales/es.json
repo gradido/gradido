@@ -664,7 +664,7 @@
     "attach": "Adjuntar un archivo",
     "field": "Enlace al archivo",
     "fieldHint": "Solo tú y la moderación veis el enlace, no la comunidad.",
-    "notAttached": "Tu contribución se ha enviado, pero el enlace al archivo no se ha adjuntado. Cambia un poco el texto de tu contribución: entonces se abre su chat y puedes pegar el enlace allí.",
+    "notAttached": "Tu contribución se ha enviado, pero el enlace al archivo no se ha adjuntado. Cambia un poco el texto de tu contribución: después tendrá un chat en el que puedes pegar el enlace.",
     "stepField": "Después pégalo en el formulario, en «Enlace al archivo».",
     "stepText": "Después pégalo en tu texto."
   },

@@ -664,7 +664,7 @@
     "attach": "Bestand bijvoegen",
     "field": "Link naar het bestand",
     "fieldHint": "Alleen jij en de moderatie zien de link, niet de gemeenschap.",
-    "notAttached": "Je bijdrage is ingediend, maar de link naar het bestand is niet bijgevoegd. Verander even de tekst van je bijdrage: dan gaat de chat ervan open en kun je de link daar plakken.",
+    "notAttached": "Je bijdrage is ingediend, maar de link naar het bestand is niet bijgevoegd. Verander even de tekst van je bijdrage: daarna is er een chat bij je bijdrage waarin je de link kunt plakken.",
     "stepField": "Plak hem daarna in het formulier bij ‘Link naar het bestand’.",
     "stepText": "Plak hem daarna in je tekst."
   },

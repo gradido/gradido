@@ -165,10 +165,7 @@ export const ContributionForm = defineComponent({
             },
           ),
         amount: number().min(0.01).max(maxAmounts),
-        fileLink: string().matches(/^\s*https:\/\/\S+\s*$/, {
-          message: 'form.validation.fileLink',
-          excludeEmptyString: true,
-        }),
+        fileLink: string().matches(/^\s*(https:\/\/\S+)?\s*$/, 'form.validation.fileLink'),
       })
     })
 
