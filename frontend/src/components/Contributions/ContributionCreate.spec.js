@@ -3,24 +3,29 @@ import { useQuery } from '@vue/apollo-composable'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
+import { createContributionMessage } from '@/graphql/mutations.js'
 import { ContributionCreate } from './ContributionCreate'
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (key) => key, d: (date) => String(date) }),
 }))
 
-const { mockMutate, mockReset, mockRefetch } = vi.hoisted(() => ({
+const { mockMutate, mockMessage, mockToastError, mockReset, mockRefetch } = vi.hoisted(() => ({
   mockMutate: vi.fn(),
+  mockMessage: vi.fn(),
+  mockToastError: vi.fn(),
   mockReset: vi.fn(),
   mockRefetch: vi.fn(),
 }))
 vi.mock('@vue/apollo-composable', () => ({
   useQuery: vi.fn(),
-  useMutation: () => ({ mutate: mockMutate }),
+  useMutation: (document) => ({
+    mutate: document === createContributionMessage ? mockMessage : mockMutate,
+  }),
 }))
 
 vi.mock('@/composables/useToast', () => ({
-  useAppToast: () => ({ toastError: vi.fn(), toastSuccess: vi.fn() }),
+  useAppToast: () => ({ toastError: mockToastError, toastSuccess: vi.fn() }),
 }))
 
 // The form has its own spec; here only what it is told matters.
@@ -53,10 +58,10 @@ describe('ContributionCreate', () => {
     wrapper = mount(ContributionCreate, { global: { mocks: { $t: (key) => key } } })
   })
 
-  const submit = () =>
+  const submit = (contribution = CONTRIBUTION) =>
     wrapper
       .findComponent({ name: 'ContributionForm' })
-      .vm.$emit('upsert-contribution', CONTRIBUTION)
+      .vm.$emit('upsert-contribution', contribution)
 
   it('hands the form the open amounts of both months', () => {
     const form = wrapper.findComponent({ name: 'ContributionForm' })
@@ -73,6 +78,47 @@ describe('ContributionCreate', () => {
     expect(mockRefetch).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
     expect(mockReset).not.toHaveBeenCalled()
+    expect(mockMessage).not.toHaveBeenCalled()
+  })
+
+  // The words of a contribution stand in the community's list, the thread is the member's and the
+  // moderation's: the link to a file goes there, as its first message.
+  describe('with a link to a file', () => {
+    const LINK = 'https://www.swisstransfer.com/d/7f3a9c2e'
+
+    beforeEach(() => {
+      mockMutate.mockResolvedValueOnce({ data: { createContribution: { id: 12 } } })
+    })
+
+    it('files the contribution without it, and sends it as the first message', async () => {
+      mockMessage.mockResolvedValueOnce({})
+      submit({ ...CONTRIBUTION, fileLink: ` ${LINK} ` })
+      await flushPromises()
+
+      expect(mockMutate).toHaveBeenCalledWith(CONTRIBUTION)
+      expect(mockMessage).toHaveBeenCalledWith({ contributionId: 12, message: LINK })
+      expect(mockToastError).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
+    })
+
+    it('sends no message for a field left empty', async () => {
+      submit({ ...CONTRIBUTION, fileLink: '  ' })
+      await flushPromises()
+
+      expect(mockMessage).not.toHaveBeenCalled()
+      expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
+    })
+
+    // The contribution is filed: the form must not come back and send it a second time.
+    it('says so where the message fails, and does not offer the contribution again', async () => {
+      mockMessage.mockRejectedValueOnce(new Error('offline'))
+      submit({ ...CONTRIBUTION, fileLink: LINK })
+      await flushPromises()
+
+      expect(mockToastError).toHaveBeenCalledWith('fileTransfer.notAttached')
+      expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
+      expect(mockReset).not.toHaveBeenCalled()
+    })
   })
 
   // The form locks its button on submit; a refused contribution has to unlock it for a second try.

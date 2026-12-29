@@ -7,7 +7,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { toRaw } from 'vue'
 import { BModal } from 'bootstrap-vue-next'
 import { ChatComposeBar } from './ChatComposeBar'
-import { SWISSTRANSFER_URL } from '@/utils/chatFileLink'
+import { SWISSTRANSFER_URL } from 'shared/browser'
 import { isComputer } from '@/utils/isComputer'
 import { CHAT_IMAGE_UNEDITED } from '@/utils/chatImageEdit'
 import { MESSAGE_MAX_CHARS } from '@/validationSchemas'
@@ -3094,7 +3094,7 @@ describe('ChatComposeBar', () => {
    */
   it('writes on its dialog only names the installed BModal declares', () => {
     const source = readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), 'ChatComposeBar.tsx'),
+      join(dirname(fileURLToPath(import.meta.url)), 'ChatFileHint.tsx'),
       'utf8',
     ).replace(/<!--[\s\S]*?-->/g, '')
     const tags = [...source.matchAll(/<BModal\b([\s\S]*?)>/g)]

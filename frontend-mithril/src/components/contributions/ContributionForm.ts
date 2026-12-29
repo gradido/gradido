@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import * as v from 'valibot'
+import { AttachFile } from '@/components/thread/AttachFile'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
 import { Form } from '@/components/ui/form/Form'
@@ -20,7 +21,11 @@ import {
 import { CreationGroupChoice } from '@/data/CreationGroupChoice'
 import { Resource } from '@/data/Resource'
 import { request } from '@/graphql/client'
-import { createContribution, updateContribution } from '@/graphql/contributions'
+import {
+  createContribution,
+  createContributionMessage,
+  updateContribution,
+} from '@/graphql/contributions'
 import { d, t } from '@/i18n'
 import { restClient, restRequest } from '@/rest/client'
 import {
@@ -29,7 +34,9 @@ import {
   contributionDateSchema,
   contributionFormSchema,
   contributionMemoSchema,
+  createContributionMessageSchema,
   createContributionSchema,
+  fileLinkSchema,
   type OpenCreation,
   openCreationsSchema,
   updateContributionSchema,
@@ -58,6 +65,8 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
   // so a second one a moderator gave it stays
   #groupBefore: number | null = null
   #submitted = false
+  // the field for a link to a file stands once the hint to SwissTransfer was opened
+  #fileLinkShown = false
   // a new form: its fields drawn anew
   #formKey = 0
 
@@ -72,6 +81,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
 
   #reset(draft: ContributionDraft, contribution?: CommunityContribution) {
     Object.assign(draft, contributionDraft(contribution))
+    this.#fileLinkShown = false
     this.#formKey++
   }
 
@@ -205,8 +215,26 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       : (hours * GDD_PER_HOUR).toFixed(2)
   }
 
+  // the link goes as the first message of the thread, which is the member's and the moderation's
+  // alone; the contribution is filed by then, and the form must not send it a second time
+  async #attachFile(contributionId: number, link: string) {
+    const answer = await request(
+      createContributionMessage,
+      { contributionId, message: link },
+      createContributionMessageSchema,
+    )
+    if (!answer.success) {
+      toastError(t('fileTransfer.notAttached'))
+    }
+  }
+
   async #submit(
-    { contributionDate, memo, hours }: { contributionDate: string; memo: string; hours: number },
+    {
+      contributionDate,
+      memo,
+      hours,
+      fileLink,
+    }: { contributionDate: string; memo: string; hours: number; fileLink?: string },
     contribution: CommunityContribution | undefined,
     draft: ContributionDraft,
     ondone: (() => void) | undefined,
@@ -239,6 +267,9 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       toastSuccess(t('contribution.updated'))
       return ondone?.()
     }
+    if (fileLink && 'createContribution' in answer.value) {
+      await this.#attachFile(answer.value.createContribution.id, fileLink)
+    }
     this.#reset(draft)
     this.#submitted = true
     await this.#loadOpen()
@@ -262,6 +293,38 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
         }),
         m('small.text-body-secondary.form-text', t('contribution.creationGroup.help')),
       )
+    )
+  }
+
+  // a file for the moderation: not in the words, which the whole community reads
+  #fileField(draft: ContributionDraft) {
+    return m(
+      '.mb-4',
+      m(AttachFile, {
+        lastStep: t('fileTransfer.stepField'),
+        onhint: () => {
+          this.#fileLinkShown = true
+        },
+      }),
+      (this.#fileLinkShown || draft.fileLink) &&
+        m(
+          '.mt-3',
+          m(Field, {
+            label: t('fileTransfer.field'),
+            name: 'fileLink',
+            placeholder: 'https://',
+            schema: fileLinkSchema(),
+            defaultValue: draft.fileLink,
+            oninput: (_link, typed) => {
+              draft.fileLink = typed
+            },
+          }),
+          m(
+            '.form-text',
+            { 'data-test': 'contribution-file-link-hint' },
+            t('fileTransfer.fieldHint'),
+          ),
+        ),
     )
   }
 
@@ -312,6 +375,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       contributionDate: contributionDateSchema(min, today),
       memo: contributionMemoSchema(),
       hours: amountSchema(hoursOf(max), 'hours'),
+      fileLink: v.optional(fileLinkSchema()),
     })
     // what the hours typed are worth, also past what is open: the hours' field says they cannot be
     // sent. Where no hours can be read, the worth of one, as before anything is typed.
@@ -377,6 +441,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
                   { 'data-test': 'contribution-memo-publication-hint' },
                   t('contribution.memoIsPublic'),
                 ),
+                !contribution && this.#fileField(draft),
                 m(Field, {
                   label: t('form.hours'),
                   name: 'hours',

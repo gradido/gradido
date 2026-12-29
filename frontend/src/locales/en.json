@@ -660,6 +660,14 @@
     }
   },
   "existingGradidoAccount": "Already have a {communityName} account?",
+  "fileTransfer": {
+    "attach": "Attach a file",
+    "field": "Link to the file",
+    "fieldHint": "Only you and the moderators see the link, not the community.",
+    "notAttached": "Your contribution was submitted, but the link to the file was not attached. Make a small change to the text of your contribution: its chat then opens, and you can paste the link there.",
+    "stepField": "Then paste it into the form under “Link to the file”.",
+    "stepText": "Then paste it into your text."
+  },
   "firstCreation": {
     "again": "+ There was more",
     "alsoFound": "You will also find this message with your contributions and in your mailbox.",
@@ -852,6 +860,7 @@
         "required": "The job description is required."
       },
       "email": "The {fieldName} field must be a valid email",
+      "fileLink": "This is not a link: it has to begin with https://.",
       "gddSendAmount": "The {_field_} field must be a number between {min} and {max} with at most two digits after the decimal point.",
       "hours": {
         "decimal-places": "The hours should contain a maximum of two decimal places.",

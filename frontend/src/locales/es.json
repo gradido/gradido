@@ -660,6 +660,14 @@
     }
   },
   "existingGradidoAccount": "¿Ya tienes una cuenta de {communityName}?",
+  "fileTransfer": {
+    "attach": "Adjuntar un archivo",
+    "field": "Enlace al archivo",
+    "fieldHint": "Solo tú y la moderación veis el enlace, no la comunidad.",
+    "notAttached": "Tu contribución se ha enviado, pero el enlace al archivo no se ha adjuntado. Cambia un poco el texto de tu contribución: entonces se abre su chat y puedes pegar el enlace allí.",
+    "stepField": "Después pégalo en el formulario, en «Enlace al archivo».",
+    "stepText": "Después pégalo en tu texto."
+  },
   "firstCreation": {
     "again": "+ Había algo más",
     "alsoFound": "Este mensaje también lo encontrarás en tus contribuciones y en tu buzón.",
@@ -852,6 +860,7 @@
         "required": "La descripción de la actividad es un campo obligatorio."
       },
       "email": "El campo {fieldName} no es un correo válido",
+      "fileLink": "Esto no es un enlace: tiene que empezar por https://.",
       "gddSendAmount": "El campo {_field_} debe ser un número entre {min} y {max} con un máximo de dos decimales",
       "hours": {
         "decimal-places": "Las horas no deben tener más de dos decimales.",

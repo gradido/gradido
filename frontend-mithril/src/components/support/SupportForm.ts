@@ -2,6 +2,7 @@
 import m from 'mithril'
 import { MESSAGE_MAX_CHARS } from 'shared/browser'
 import * as v from 'valibot'
+import { AttachFile } from '@/components/thread/AttachFile'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
 import { Form } from '@/components/ui/form/Form'
@@ -122,6 +123,7 @@ export class SupportForm implements m.ClassComponent {
             }),
           ]),
         ],
+        m(AttachFile, { class: 'mt-2 mb-3' }),
         m(SupportMatchingTick, {
           id: 'support-matching',
           checked: this.#matchingVisible,

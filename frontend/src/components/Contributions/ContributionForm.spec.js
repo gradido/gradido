@@ -75,6 +75,61 @@ describe('ContributionForm', () => {
     expect(wrapper.find('.contribution-form').exists()).toBe(true)
   })
 
+  // The words of a contribution stand in the community's list: a link to a file has a field of its
+  // own, and goes to the thread (ContributionCreate).
+  describe('the link to a file', () => {
+    const LINK = 'https://www.swisstransfer.com/d/7f3a9c2e'
+    const field = () => wrapper.find('input[name="fileLink"]')
+    const openHint = () => wrapper.findComponent({ name: 'AttachFile' }).vm.$emit('hint')
+
+    it('has its field once the hint to SwissTransfer was opened, and says who reads it', async () => {
+      wrapper = mount(ContributionForm, {
+        props: defaultProps,
+        global: { mocks: { $i18n: { locale: 'de' } }, stubs: { BModal: true } },
+      })
+      expect(field().exists()).toBe(false)
+
+      openHint()
+      await wrapper.vm.$nextTick()
+
+      expect(field().exists()).toBe(true)
+      expect(wrapper.find('[data-test="contribution-file-link-hint"]').text()).toBe(
+        'fileTransfer.fieldHint',
+      )
+    })
+
+    it('is handed up beside the words, not in them', () => {
+      wrapper.vm.updateField(LINK, 'fileLink')
+      wrapper.vm.submit()
+
+      expect(wrapper.emitted('upsert-contribution')[0][0]).toMatchObject({
+        memo: 'Test memo',
+        fileLink: LINK,
+      })
+    })
+
+    it.each([
+      ['no link', undefined, false],
+      ['an emptied field', '', false],
+      ['a link, with space around it', ` ${LINK} `, false],
+      ['words', 'meine Datei', true],
+      ['an address without https', 'http://example.org/x', true],
+      ['two links', `${LINK} ${LINK}`, true],
+    ])('locks the button only for what is no link: %s', (_, link, locked) => {
+      wrapper = createWrapperWithDate(thisMonth)
+      wrapper.vm.updateField(link, 'fileLink')
+      expect(wrapper.vm.disabled).toBe(locked)
+    })
+
+    it('is not asked for where a contribution is changed', () => {
+      wrapper = mount(ContributionForm, {
+        props: { ...defaultProps, modelValue: { ...defaultProps.modelValue, id: 7 } },
+        global,
+      })
+      expect(wrapper.findComponent({ name: 'AttachFile' }).exists()).toBe(false)
+    })
+  })
+
   describe('compute isThisMonth', () => {
     it.each([
       [thisMonth, true, 'should return true for current month'],

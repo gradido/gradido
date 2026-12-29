@@ -13,6 +13,7 @@ import { useMinimalContributionDate } from '@/composables/useMinimalContribution
 import { useAppToast } from '@/composables/useToast'
 import { GDD_PER_HOUR } from '@/constants'
 import { createContribution, openCreationsAmounts } from '@/graphql/contributions.graphql'
+import { createContributionMessage } from '@/graphql/mutations.js'
 
 const emptyForm = (): ContributionFormModel => ({
   contributionDate: undefined,
@@ -34,6 +35,7 @@ export const ContributionCreate = defineComponent({
       { fetchPolicy: 'no-cache' },
     )
     const { mutate: createContributionMutation } = useMutation(createContribution)
+    const { mutate: createMessageMutation } = useMutation(createContributionMessage)
 
     const form = ref(emptyForm())
     const showForm = ref(true)
@@ -43,10 +45,27 @@ export const ContributionCreate = defineComponent({
     const maxGddThisMonth = computed(() => parseFloat(maxForMonths.value?.openCreations[2].amount))
     const minimalDate = computed(() => useMinimalContributionDate(new Date()))
 
-    const handleCreateContribution = async (contribution: ContributionFormModel) => {
+    // The link to a file goes as the first message of the thread. The contribution is filed by
+    // then: a failure here is said as what it is, and the form must not send it a second time.
+    const attachFile = async (contributionId: number, link: string) => {
+      try {
+        await createMessageMutation({ contributionId, message: link })
+      } catch {
+        toastError(t('fileTransfer.notAttached'))
+      }
+    }
+
+    const handleCreateContribution = async ({
+      fileLink,
+      ...contribution
+    }: ContributionFormModel) => {
       try {
         form.value = emptyForm()
-        await createContributionMutation({ ...contribution })
+        const answer = await createContributionMutation(contribution)
+        const link = fileLink?.trim()
+        if (link) {
+          await attachFile(answer?.data.createContribution.id, link)
+        }
         await refetch()
         showForm.value = false
       } catch (err) {

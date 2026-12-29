@@ -660,6 +660,14 @@
     }
   },
   "existingGradidoAccount": "Zaten bir {communityName} hesabın var mı?",
+  "fileTransfer": {
+    "attach": "Dosya ekle",
+    "field": "Dosyanın bağlantısı",
+    "fieldHint": "Bağlantıyı yalnızca sen ve moderasyon görür, topluluk görmez.",
+    "notAttached": "Katkın gönderildi, ama dosyanın bağlantısı eklenemedi. Katkının metnini biraz değiştir: o zaman sohbeti açılır ve bağlantıyı oraya yapıştırabilirsin.",
+    "stepField": "Sonra formda “Dosyanın bağlantısı” alanına yapıştır.",
+    "stepText": "Sonra metnine yapıştır."
+  },
   "firstCreation": {
     "again": "+ Daha fazlası vardı",
     "alsoFound": "Bu mesajı katkılarında ve posta kutunda da bulabilirsin.",
@@ -852,6 +860,7 @@
         "required": "Faaliyet açıklaması zorunlu bir alandır."
       },
       "email": "{fieldName} alanının geçerli bir e-posta olması gerekir",
+      "fileLink": "Bu bir bağlantı değil: https:// ile başlamalı.",
       "gddSendAmount": "{_field_} alanı, {min} ile {max} arasında, en fazla iki ondalık basamaklı bir sayı olmalıdır.",
       "hours": {
         "decimal-places": "Saatler en fazla iki ondalık basamak içermeli.",

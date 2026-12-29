@@ -13,6 +13,7 @@ import { computed, defineComponent, type PropType, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ContributionMessagesList } from '@/components/ContributionMessages/ContributionMessagesList'
 import type { ContributionMessage } from '@/components/ContributionMessages/ContributionMessagesListItem'
+import { ParseMessage } from '@/components/ContributionMessages/ParseMessage'
 import contributionRowClasses from '@/components/Contributions/ContributionListItem.module.scss'
 import { SupportMatchingTick } from '@/components/Support/SupportMatchingTick'
 import { CollapseIcon } from '@/components/TransactionRows/CollapseIcon'
@@ -278,7 +279,7 @@ export const SupportTicketListItem = defineComponent({
                 </span>
               )}
             </div>
-            <div class={['mb-3 text-break word-break', classes.text]}>{props.text}</div>
+            <ParseMessage class='mb-3 text-break word-break' message={props.text} type='DIALOG' />
             {localStatus.value === 'IN_PROGRESS' ? (
               <div
                 {...keyboardAction(toggleMessages)}

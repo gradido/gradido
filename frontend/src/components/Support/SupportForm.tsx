@@ -11,6 +11,7 @@ import {
 } from 'bootstrap-vue-next'
 import { computed, defineComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { AttachFile } from '@/components/Chat/AttachFile'
 import { I18nText } from '@/components/I18nText'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
 import { SupportMatchingTick } from '@/components/Support/SupportMatchingTick'
@@ -153,6 +154,7 @@ export const SupportForm = defineComponent({
                 text.value = value
               }}
             />
+            <AttachFile class='mt-2 mb-3' />
             <SupportMatchingTick
               id='support-matching'
               modelValue={matchingVisible.value}

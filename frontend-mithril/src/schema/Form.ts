@@ -88,6 +88,11 @@ export function contributionMemoSchema() {
   })
 }
 
+/** A link to a file, which may be left out: an address of the web, without the space around it. */
+export function fileLinkSchema() {
+  return v.pipe(v.string(), v.trim(), v.regex(/^(https:\/\/\S+)?$/, t('form.validation.fileLink')))
+}
+
 /** A day as a date input holds it, at its local midnight: `new Date(day)` is UTC's. */
 function localDay(day: string) {
   return new Date(`${day}T00:00`)

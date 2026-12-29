@@ -1,10 +1,11 @@
 // AI-GENERATED — not an architecture reference
 
 /**
- * Files in the chat go through SwissTransfer, a free service of Infomaniak in Switzerland
+ * Files in a message go through SwissTransfer, a free service of Infomaniak in Switzerland
  * (E-042): Gradido stores none. Whoever wants to send a file uploads it there and sends the link
  * as an ordinary message -- a suggestion, not a Gradido service, as the video call is. The thread
- * shows such a link as a file card that names where it leads (ChatFileCard, E-044).
+ * shows such a link as a file card that names where it leads (E-044). The same in the threads of
+ * contributions and support requests, in wallet and admin.
  *
  * The card also stands for a link to files on Dropbox, Google Drive, OneDrive or WeTransfer
  * (Bernd, 27.09.2026: "the big four"), where members keep or send files anyway. The paperclip's
@@ -33,8 +34,10 @@ export const SWISSTRANSFER_URL = 'https://www.swisstransfer.com/'
  */
 const ADDRESS = /^https:\/\/([a-z0-9.-]+)(\/[^?#]*)?(?:\?([^#]*))?(#.*)?$/
 
-const cut = (url) => {
-  if (typeof url !== 'string' || /\s/.test(url)) return null
+const cut = (url: string) => {
+  if (/\s/.test(url)) {
+    return null
+  }
   const address = ADDRESS.exec(url.replace(/^[^:/?#]+:\/\/[^/?#]*/, (head) => head.toLowerCase()))
   return address
     ? { host: address[1], path: address[2] ?? '', query: address[3], hash: address[4] }
@@ -53,7 +56,11 @@ const cut = (url) => {
  * link as its target, showing host and path. SwissTransfer's own recognition takes no query (a
  * password in the address, say), and neither does the card: such a link stays an ordinary link.
  */
-const FILE_SERVICES = [
+const FILE_SERVICES: {
+  name: string
+  forms: { host: RegExp; path: RegExp; query?: RegExp }[]
+  rest: boolean
+}[] = [
   {
     // The two production addresses in `ApiEnvironment.kt` (Infomaniak/multiplatform-SwissTransfer):
     // the website shares from `swisstransfer.com` (any of its subdomains is SwissTransfer's), the
@@ -133,13 +140,12 @@ const FILE_SERVICES = [
   },
 ]
 
-/**
- * @param {string} url an address as the thread found it (chatTextParts)
- * @returns {string | null} the service a file card names, or null: an ordinary link
- */
-export const fileLinkService = (url) => {
+/** The service a file card names for an address as the thread found it, or null: an ordinary link. */
+export function fileLinkService(url: string): string | null {
   const address = cut(url)
-  if (!address) return null
+  if (!address) {
+    return null
+  }
   const service = FILE_SERVICES.find(({ forms }) =>
     forms.some(
       ({ host, path, query }) =>
@@ -148,8 +154,12 @@ export const fileLinkService = (url) => {
         (!query || query.test(address.query ?? '')),
     ),
   )
-  if (!service) return null
-  if (!service.rest && (address.query !== undefined || address.hash !== undefined)) return null
+  if (!service) {
+    return null
+  }
+  if (!service.rest && (address.query !== undefined || address.hash !== undefined)) {
+    return null
+  }
   return service.name
 }
 
@@ -157,11 +167,8 @@ export const fileLinkService = (url) => {
  * What the card shows as its destination: host and path, the host in small letters and without
  * `www.` -- `swisstransfer.com/dl/…`, `dropbox.com/scl/fi/…/Bericht.pdf`. Not the query or the `#`
  * part: they carry the link's key, which the card keeps as its target and need not show.
- *
- * @param {string} url a link `fileLinkService` names a service for
- * @returns {string}
  */
-export const fileLinkLabel = (url) => {
+export function fileLinkLabel(url: string): string {
   const address = cut(url)
   return address ? `${address.host.replace(/^www\./, '')}${address.path}` : ''
 }

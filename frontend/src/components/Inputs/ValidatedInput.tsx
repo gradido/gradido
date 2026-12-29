@@ -61,12 +61,16 @@ export const ValidatedInput = defineComponent({
     // - On initial form open, the field is neutral (no validation state shown).
     // - If the user enters a value that passes validation, we show a green (valid) state immediately.
     // - We only show red (invalid) feedback *after* the user has blurred the field for the first time.
+    // - An empty field that may be empty stays neutral: nothing was entered to be right about.
     //
     // Before first blur:
     //   - show green if valid, otherwise neutral (null)
     // After first blur:
     //   - show true or false according to the validation result
     const smartValidState = computed(() => {
+      if (valid.value && (model.value ?? '') === '') {
+        return null
+      }
       if (afterFirstInput.value || props.disableSmartValidState) {
         return valid.value
       }

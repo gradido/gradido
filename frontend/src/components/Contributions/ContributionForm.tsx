@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { date as dateSchema, number, object, string } from 'yup'
+import { AttachFile } from '@/components/Chat/AttachFile'
 import { OpenCreationsAmount } from '@/components/Contributions/OpenCreationsAmount'
 import { LabeledInput } from '@/components/Inputs/LabeledInput'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
@@ -35,6 +36,11 @@ export type ContributionFormModel = {
   hours?: number | string
   amount: number | string
   creationGroupIds?: number[]
+  /**
+   * A new contribution's link to a file: not in the words, which the whole community reads, but
+   * for the first message of its thread, which is the member's and the moderation's alone.
+   */
+  fileLink?: string
   /** the groups of a contribution to edit, as its row names them */
   creationGroups?: { tag: string }[]
   [field: string]: unknown
@@ -159,6 +165,10 @@ export const ContributionForm = defineComponent({
             },
           ),
         amount: number().min(0.01).max(maxAmounts),
+        fileLink: string().matches(/^\s*https:\/\/\S+\s*$/, {
+          message: 'form.validation.fileLink',
+          excludeEmptyString: true,
+        }),
       })
     })
 
@@ -166,6 +176,9 @@ export const ContributionForm = defineComponent({
       () =>
         !validationSchema.value.isValidSync(form) || submitted.value || creationGroupPending.value,
     )
+
+    // the field for the link stands once the hint to SwissTransfer was opened
+    const fileLinkShown = ref(false)
 
     // decide message if no open creation exists
     const noOpenCreation = computed(() => {
@@ -311,6 +324,33 @@ export const ContributionForm = defineComponent({
                 <div class='form-text mb-3' data-test='contribution-memo-publication-hint'>
                   {t('contribution.memoIsPublic')}
                 </div>
+                {form.id ? null : (
+                  <div class='mb-4'>
+                    <AttachFile
+                      lastStep={t('fileTransfer.stepField')}
+                      onHint={() => {
+                        fileLinkShown.value = true
+                      }}
+                    />
+                    {fileLinkShown.value ? (
+                      <div class='mt-3'>
+                        <ValidatedInput
+                          modelValue={form.fileLink}
+                          name='fileLink'
+                          label={t('fileTransfer.field')}
+                          placeholder='https://'
+                          type='text'
+                          rules={validationSchema.value.fields.fileLink}
+                          disableSmartValidState={disableSmartValidState.value}
+                          onUpdate:modelValue={updateField}
+                        />
+                        <div class='form-text' data-test='contribution-file-link-hint'>
+                          {t('fileTransfer.fieldHint')}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                )}
                 <ValidatedInput
                   name='hours'
                   modelValue={form.hours}

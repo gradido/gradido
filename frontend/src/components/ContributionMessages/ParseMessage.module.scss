@@ -5,3 +5,11 @@
      lines still wrap and runs of spaces still collapse -- chat-friendly. */
   white-space: pre-line;
 }
+
+/* The card's address stands on one line: without `contain` its whole length would count as the
+   least width of the column, which then falls under the sign beside it on a phone. Here and not at
+   the card: a chat bubble takes its width from the card. */
+.message-file {
+  display: block;
+  contain: inline-size;
+}

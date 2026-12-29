@@ -1,5 +1,4 @@
 // AI-GENERATED — not an architecture reference
-import { BButton, BModal } from 'bootstrap-vue-next'
 import {
   computed,
   defineComponent,
@@ -14,11 +13,11 @@ import {
   withKeys,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { ChatFileHint } from '@/components/Chat/ChatFileHint'
 import { ChatImageEditor } from '@/components/Chat/ChatImageEditor'
 import { EmojiPicker } from '@/components/Inputs/EmojiPicker'
 import { useFieldOutOfSight } from '@/composables/useFieldOutOfSight'
 import { usePastedImage } from '@/composables/usePastedImage'
-import { SWISSTRANSFER_URL } from '@/utils/chatFileLink'
 import { chatImageProblemWords, encodeChatImage, openChatImage } from '@/utils/chatImage'
 import { CHAT_IMAGE_UNEDITED, chatImageCut, drawChatImageCut } from '@/utils/chatImageEdit'
 import { chatNotifyFor } from '@/utils/chatNotify'
@@ -27,14 +26,12 @@ import { isComputer } from '@/utils/isComputer'
 import { pasteIsFor } from '@/utils/pastedImage'
 import { MESSAGE_MAX_CHARS, message as messageSchema } from '@/validationSchemas'
 import IMdiCamera from '~icons/mdi/camera'
-import IMdiCellphone from '~icons/mdi/cellphone'
 import IMdiCheck from '~icons/mdi/check'
 import IMdiClose from '~icons/mdi/close'
 import IMdiEmailOutline from '~icons/mdi/email-outline'
 import IMdiFileDocument from '~icons/mdi/file-document'
 import IMdiImage from '~icons/mdi/image'
 import IMdiImageOutline from '~icons/mdi/image-outline'
-import IMdiOpenInNew from '~icons/mdi/open-in-new'
 import IMdiPaperclip from '~icons/mdi/paperclip'
 import IMdiPencil from '~icons/mdi/pencil'
 import IMdiPencilOutline from '~icons/mdi/pencil-outline'
@@ -919,27 +916,11 @@ export const ChatComposeBar = defineComponent({
       // The focus goes to the paperclip first: the hint's dialog hands it back, when it closes, to
       // whatever had it when it opened -- and the entry that had it is hidden by then.
       closeMenu({ focusClip: true })
-      openFileHint()
+      fileHintOpen.value = true
     }
 
     /** The hint behind the paperclip: how a file goes through SwissTransfer (E-042). */
     const fileHintOpen = ref(false)
-
-    /**
-     * The tip to SwissTransfer's app, for a phone or a tablet: asked when the hint opens, nothing
-     * kept. Where the device cannot be asked (`isComputer` says no), the tip shows -- on a computer
-     * it is one sentence too many, never a wrong way.
-     */
-    const showAppTip = ref(false)
-
-    const openFileHint = () => {
-      showAppTip.value = !isComputer()
-      fileHintOpen.value = true
-    }
-
-    const closeFileHint = () => {
-      fileHintOpen.value = false
-    }
 
     /** Cmd+Enter or Ctrl+Enter sends; Enter alone is a new line (see the markup). */
     const sendOnModifiedEnter = (event: KeyboardEvent) => {
@@ -1576,73 +1557,8 @@ export const ChatComposeBar = defineComponent({
         />
 
         {/* The hint behind the paperclip (E-042, E-044): Gradido stores no files, SwissTransfer
-            carries them -- three steps, what the service is, and the way there. Built as the question
-            before a video call is (ContactWindow): no header, the title in the body and therefore a
-            name of its own (`aria-label`); its own footer; `lazy`. */}
-        <BModal
-          v-model={fileHintOpen.value}
-          lazy
-          centered
-          no-header
-          aria-label={t('chatThread.fileTitle')}
-          data-test='chat-compose-file-hint'
-        >
-          {{
-            default: () => (
-              <>
-                <p class='h5 mb-2' data-test='chat-compose-file-title'>
-                  {t('chatThread.fileTitle')}
-                </p>
-                <p class='mb-0'>{t('chatThread.fileIntro')}</p>
-                <ol class={cls('chat-compose-file-steps')} data-test='chat-compose-file-steps'>
-                  <li>{t('chatThread.fileStep1')}</li>
-                  <li>{t('chatThread.fileStep2')}</li>
-                  <li>{t('chatThread.fileStep3')}</li>
-                </ol>
-                <p class='small text-muted mb-0' data-test='chat-compose-file-about'>
-                  {t('chatThread.fileAbout')}
-                </p>
-                {/* On a phone or a tablet the app is the short way: "share" from any app, and in its
-                    link mode it asks for no e-mail address (Notiz §4.2). */}
-                {showAppTip.value ? (
-                  <p
-                    class={[cls('chat-compose-file-tip'), 'small']}
-                    data-test='chat-compose-file-tip'
-                  >
-                    <IMdiCellphone class={cls('chat-compose-file-tip-icon')} aria-hidden='true' />
-                    <span>{t('chatThread.fileAppTip')}</span>
-                  </p>
-                ) : null}
-              </>
-            ),
-            footer: () => (
-              <>
-                <BButton
-                  variant='secondary'
-                  data-test='chat-compose-file-close'
-                  onClick={closeFileHint}
-                >
-                  {t('form.close')}
-                </BButton>
-                {/* A link, not a button: SwissTransfer opens in a tab of its own the way a link opens,
-                    and a click with a key held or "copy link" work as on any link. The click closes the
-                    hint as well and lets the link go on: whoever comes back finds the field for the
-                    link. In the gold of the house's buttons -- `btn-md` as BButton gives its own. */}
-                <a
-                  class={['btn btn-md btn-gradido', cls('chat-compose-file-open')]}
-                  href={SWISSTRANSFER_URL}
-                  target='_blank'
-                  rel='noopener noreferrer'
-                  data-test='chat-compose-file-open'
-                  onClick={closeFileHint}
-                >
-                  {t('chatThread.fileOpen')}{' '}
-                  <IMdiOpenInNew class={cls('chat-compose-file-open-icon')} aria-hidden='true' />
-                </a>
-              </>
-            ),
-          }}
-        </BModal>
+            carries them. */}
+        <ChatFileHint v-model={fileHintOpen.value} lastStep={t('chatThread.fileStep3')} />
       </div>
     )
   },

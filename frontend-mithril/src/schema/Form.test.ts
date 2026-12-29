@@ -5,6 +5,7 @@ import { setLocale, t } from '@/i18n'
 import {
   amountSchema,
   emailFieldSchema,
+  fileLinkSchema,
   firstNameFieldSchema,
   lastNameFieldSchema,
   memoSchema,
@@ -241,5 +242,20 @@ describe('newPasswordSchema', () => {
       'One special character required (e.g. _ or ä)',
       'No white spaces and tabs',
     ])
+  })
+})
+describe('fileLinkSchema', () => {
+  it('takes an address of the web without the space around it, or nothing', () => {
+    expect(read(fileLinkSchema(), ' https://www.swisstransfer.com/d/7f3a ')).toBe(
+      'https://www.swisstransfer.com/d/7f3a',
+    )
+    expect(read(fileLinkSchema(), '')).toBe('')
+    expect(read(fileLinkSchema(), '  ')).toBe('')
+  })
+
+  it('takes no words, no other scheme and no two addresses', () => {
+    for (const typed of ['my file', 'http://x.de', 'https://', 'https://x.de https://y.de']) {
+      expect(read(fileLinkSchema(), typed)).toEqual([t('form.validation.fileLink')])
+    }
   })
 })
