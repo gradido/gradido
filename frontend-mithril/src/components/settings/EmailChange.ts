@@ -56,7 +56,7 @@ export class EmailChange implements m.ClassComponent {
       const refusal = Object.entries(REFUSALS).find(([said]) => message.includes(said))
       return toastError(refusal ? refusal[1]() : message)
     }
-    await accountSettings.ensureLoaded(0)
+    await accountSettings.askAnew()
     this.#editing = false
     toastSuccess(text(answer.value))
   }

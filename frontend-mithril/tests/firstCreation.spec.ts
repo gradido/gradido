@@ -6,7 +6,7 @@ import { expect, Failure, holdClock, settled, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
-import { enterWallet } from './fixtures/wallet'
+import { enterWallet, WALLET } from './fixtures/wallet'
 
 const status = (more = {}) => ({
   state: 'NONE',
@@ -324,14 +324,23 @@ test('asks where it stands when the answer does not come, and says that nothing 
 })
 
 test('takes a creation the server filed though the answer was lost', async ({ page, graphql }) => {
+  // however soon after the last answer: what was read before the creation is not what is so now
+  await page.clock.setFixedTime(new Date())
   await enterWallet(page, graphql, 'overview', {
     ...DUE,
     submitFirstCreation: new Failure('Gateway Timeout'),
   })
   await window(page).getByTestId('first-creation-check-retiree').click()
-  graphql.answer({ firstCreationStatus: done([text('firstCreation.checks.retiree')]) })
+  const balance = { ...WALLET.transactionList.balance, balance: '200' }
+  graphql.answer({
+    firstCreationStatus: done([text('firstCreation.checks.retiree')]),
+    // the old wallet reads the balance off the booking list, the new one asks for it alone
+    transactionList: { ...WALLET.transactionList, balance },
+    balance,
+  })
   await save(page).click()
   await expect(window(page).getByTestId('first-creation-result')).toBeVisible()
+  await expect(page.locator('.gdd-amount')).toContainText('200,00')
 })
 
 test('waits for a creation that runs on, asking every five seconds', async ({ page, graphql }) => {

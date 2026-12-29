@@ -176,7 +176,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
     }
     toastSuccess(t('contribution.deleted'))
     this.#localOf(contribution).status = 'DELETED'
-    this.#load()
+    this.#list.askAnew()
   }
 
   async #reply(contribution: OwnContribution, words: string, image: PictureInput | null) {

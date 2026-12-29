@@ -212,6 +212,8 @@ test.describe('the user name', () => {
   })
 
   test('says when the last change was spent meanwhile', async ({ page, graphql }) => {
+    // however soon after the last answer: what was read before the change is not what is so now
+    await page.clock.setFixedTime(NOW)
     await enter(page, graphql, {
       updateUserInfos: new Failure('ALIAS_QUOTA_EXHAUSTED'),
     })
@@ -235,6 +237,7 @@ test.describe('the e-mail address', () => {
   })
 
   test('changes with the password', async ({ page, graphql }) => {
+    await page.clock.setFixedTime(NOW)
     await enter(page, graphql)
     await page.getByTestId('email-change-open').click()
     await expect(page.getByTestId('email-submit')).toBeDisabled()
@@ -281,8 +284,6 @@ test.describe('the e-mail address', () => {
     ).toBeVisible()
     await settled(page)
     graphql.answer({ pendingEmailChange: null })
-    // no member is this quick: what came a tenth of a second ago still counts as current
-    await page.clock.runFor(1000)
     await page.getByTestId('email-cancel').click()
     await expect(page.getByText(text('settings.email.cancelled'))).toBeVisible()
     await expect(page.getByTestId('email-change-open')).toBeVisible()

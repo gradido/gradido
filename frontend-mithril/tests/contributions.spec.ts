@@ -770,9 +770,13 @@ test.describe('the own contributions', () => {
     await row(page, 3).locator('.test-delete-contribution').click()
     await settled(page)
     expect(graphql.sentFor('deleteContribution')).toHaveLength(0)
+    // however soon after the last answer: the list read before the delete is not the current one
+    await page.clock.setFixedTime(new Date('2026-11-27T10:00:00Z'))
+    const asked = graphql.sentFor('listContributions').length
     page.once('dialog', (dialog) => dialog.accept())
     await row(page, 3).locator('.test-delete-contribution').click()
     await expect(row(page, 3)).toContainText(text('contribution.deleted'))
+    await expect.poll(() => graphql.sentFor('listContributions').length).toBeGreaterThan(asked)
     expect(graphql.sentFor('deleteContribution').map((sent) => sent.variables)).toEqual([{ id: 3 }])
   })
 
@@ -971,7 +975,9 @@ test.describe('the own contributions', () => {
     await expect(row(page, 3).locator('textarea')).toHaveAttribute('maxlength', '2000')
     await row(page, 3).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
     await answer.click()
-    await expect(page.getByText(text('chatThread.imageNotAccepted'))).toBeVisible()
+    // apart, so that a failure says which: nothing sent, or another word than this one
+    await expect.poll(() => graphql.sentFor('createContributionMessage').length).toBe(1)
+    await expect(page.locator('.toast')).toContainText(text('chatThread.imageNotAccepted'))
     await expect(attached).toBeVisible()
 
     graphql.answer({

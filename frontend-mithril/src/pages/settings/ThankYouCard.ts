@@ -85,7 +85,7 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
     if (!answer.success) {
       return toastError(answer.error.message)
     }
-    await thankYouCard.ensureLoaded(0)
+    await thankYouCard.askAnew()
     toastSuccess(text)
   }
 
