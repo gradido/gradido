@@ -997,7 +997,7 @@ test.describe('the own contributions', () => {
     graphql.answer({
       updateContribution: () => {
         graphql.answer({
-          ...list([{ ...ATTACHED, image: picture(2) }]),
+          ...list([contribution(3, { image: picture(2), fileLink: FILE })]),
           contributionImage: KEPT_FACE,
         })
         return { id: 3 }
