@@ -204,7 +204,7 @@ describe('the change of a contribution', () => {
   })
 
   it.each([
-    ['is still on its way', () => new Promise(() => {})],
+    ['is still on its way', () => Promise.withResolvers().promise],
     ['did not come', async () => ({ success: true, value: null })],
   ])('takes its own away with the one in its place, also where it %s', async (_what, own) => {
     contributionPicture.mockImplementationOnce(own)
