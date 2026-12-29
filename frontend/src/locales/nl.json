@@ -662,6 +662,7 @@
   "existingGradidoAccount": "Heb je al een {communityName}-account?",
   "fileTransfer": {
     "attach": "Bestand bijvoegen",
+    "attachPicture": "Afbeelding bijvoegen",
     "field": "Link naar het bestand",
     "fieldHint": "Alleen jij en de moderatie zien de link, niet de gemeenschap.",
     "notAttached": "Je bijdrage is ingediend, maar de link naar het bestand is niet bijgevoegd. Verander even de tekst van je bijdrage: daarna is er een chat bij je bijdrage waarin je de link kunt plakken.",

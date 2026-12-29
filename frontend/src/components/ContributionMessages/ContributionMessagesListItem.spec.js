@@ -54,6 +54,14 @@ vi.mock('vue-avatar', () => ({
   },
 }))
 
+vi.mock('@/components/ContributionMessages/MessagePicture', () => ({
+  MessagePicture: {
+    name: 'MessagePicture',
+    template: '<button />',
+    props: ['image', 'who', 'name', 'at', 'caption'],
+  },
+}))
+
 vi.mock('@/components/ContributionMessages/ParseMessage', () => ({
   ParseMessage: {
     name: 'ParseMessage',
@@ -250,6 +258,42 @@ describe('ContributionMessagesListItem', () => {
    * the member with their own makes this a conversation between two people rather than
    * between a member and an office.
    */
+  describe('a picture with a message', () => {
+    const image = { imageUuid: 'picture-1', width: 640, height: 480 }
+    const sent = {
+      id: 1,
+      message: '',
+      type: 'DIALOG',
+      createdAt: '2026-12-29T08:00:00.000Z',
+      userAlias: 'moni',
+      userGradidoID: 'moni-id',
+      userCommunityUuid: 'home',
+      image,
+    }
+    const picture = (message) =>
+      createWrapper({ message }).findComponent({ name: 'MessagePicture' })
+
+    it('stands under the words of the moderator, or alone where there are none', () => {
+      expect(picture({ ...sent, message: 'So sieht es aus' }).props()).toMatchObject({
+        image,
+        who: 'moni',
+        name: 'moni',
+        caption: 'So sieht es aus',
+      })
+      wrapper = createWrapper({ message: sent })
+      expect(wrapper.find('.parse-message-mock').exists()).toBe(false)
+      expect(wrapper.findComponent({ name: 'MessagePicture' }).exists()).toBe(true)
+    })
+
+    it('is "Du" where it is the member own, and none where there is none', () => {
+      expect(picture({ ...sent, userAlias: 'peterl' }).props()).toMatchObject({
+        who: 'chatThread.you',
+        name: 'peterl',
+      })
+      expect(picture({ ...sent, message: 'Nur Worte', image: null }).exists()).toBe(false)
+    })
+  })
+
   describe('the faces in the thread', () => {
     const when = '2026-09-12T04:00:00.000Z'
     const moderatorMessage = {

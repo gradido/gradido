@@ -662,6 +662,7 @@
   "existingGradidoAccount": "¿Ya tienes una cuenta de {communityName}?",
   "fileTransfer": {
     "attach": "Adjuntar un archivo",
+    "attachPicture": "Adjuntar una imagen",
     "field": "Enlace al archivo",
     "fieldHint": "Solo tú y la moderación veis el enlace, no la comunidad.",
     "notAttached": "Tu contribución se ha enviado, pero el enlace al archivo no se ha adjuntado. Cambia un poco el texto de tu contribución: después tendrá un chat en el que puedes pegar el enlace.",

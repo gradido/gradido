@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
 import { chatMessageImage } from '@/graphql/chat.graphql'
+import { supportTicketImage } from '@/graphql/supportTickets.graphql'
 
 /**
  * The store lives at module level, as it does in the wallet -- so every test takes a fresh module,
@@ -57,6 +58,18 @@ describe('useChatImages', () => {
       variables: { imageUuid: 'image-1' },
       fetchPolicy: 'no-cache',
     })
+  })
+
+  it('asks with the query of another kind of message, and shows what that one hands out', async () => {
+    const client = { query: vi.fn(async () => ({ data: { supportTicketImage: JPEG } })) }
+
+    images.requestChatImage(client, 'image-1', supportTicketImage)
+    await flushPromises()
+
+    expect(client.query).toHaveBeenCalledWith(
+      expect.objectContaining({ query: supportTicketImage }),
+    )
+    expect(images.chatImage('image-1')).toEqual({ state: 'ready', src: 'blob:picture-1' })
   })
 
   it('keeps the picture as an address in memory, from its bytes', async () => {

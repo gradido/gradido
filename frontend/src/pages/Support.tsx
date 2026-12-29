@@ -3,6 +3,7 @@ import { BImg, BTab, BTabs } from 'bootstrap-vue-next'
 import { computed, defineComponent, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { ChatImageView } from '@/components/Chat/ChatImageView'
 import { NavContributions, type NavTab } from '@/components/Contributions/NavContributions'
 import { SupportForm } from '@/components/Support/SupportForm'
 import { SupportTicketList } from '@/components/Support/SupportTicketList'
@@ -92,6 +93,8 @@ export const Support = defineComponent({
             </BTab>
           </BTabs>
         </div>
+        {/* the pictures of the requests and their threads, large */}
+        <ChatImageView place='page' />
       </div>
     )
   },

@@ -29,7 +29,7 @@ export const CHAT_IMAGES_AT_ONCE = 3
 
 /** uuid -> { state: 'loading' | 'ready' | 'missing' | 'failed', src }. Shallow: an entry is replaced whole. */
 const pictures = shallowReactive(new Map())
-/** Asked for and not yet on its way: `{ key, imageUuid, client }`, first come, first served. */
+/** Asked for and not yet on its way: `{ key, imageUuid, client, query }`, first come, first served. */
 let waiting = []
 /** On their way now, for this session: an answer of the one before does not hold up the next. */
 let running = 0
@@ -57,15 +57,15 @@ const addressOf = (base64) => {
  */
 export const chatImage = (imageUuid) => pictures.get(keyOf(imageUuid)) ?? null
 
-const fetchOne = async ({ key, imageUuid, client }, askedIn) => {
+const fetchOne = async ({ key, imageUuid, client, query }, askedIn) => {
   let entry
   try {
     const { data } = await client.query({
-      query: chatMessageImage,
+      query,
       variables: { imageUuid },
       fetchPolicy: 'no-cache',
     })
-    const base64 = data?.chatMessageImage ?? null
+    const [base64] = Object.values(data ?? {})
     // Null is the server's answer for "not for you, not there, not any more", without a reason.
     entry = base64 ? { state: 'ready', src: addressOf(base64) } : { state: 'missing', src: null }
   } catch {
@@ -97,15 +97,17 @@ const pump = () => {
  * before, at most CHAT_IMAGES_AT_ONCE at a time. One that failed (the line, not the picture) is
  * asked for again; one the server said nothing about stays "missing".
  *
- * `client`: the Apollo client, from the asking component's setup (`useApolloClient`).
+ * `client`: the Apollo client, from the asking component's setup (`useApolloClient`). `query`: the
+ * one that hands out a picture of this kind of message, by its `imageUuid`; a chat message's where
+ * none is named.
  */
-export const requestChatImage = (client, imageUuid) => {
+export const requestChatImage = (client, imageUuid, query = chatMessageImage) => {
   const key = keyOf(imageUuid)
   if (!key) return
   const known = pictures.get(key)
   if (known && known.state !== 'failed') return
   pictures.set(key, { state: 'loading', src: null })
-  waiting.push({ key, imageUuid, client })
+  waiting.push({ key, imageUuid, client, query })
   pump()
 }
 
@@ -126,7 +128,8 @@ export const rememberChatImage = (imageUuid, base64) => {
  * The picture open large (ChatImageView), or null: `{ imageUuid, width, height, who, name, at,
  * caption, opener }` -- who sent it as the view names them (`who`, "Du" for one's own) and as its
  * title names them (`name`), when it arrived, its caption, and the button in the bubble that
- * opened it, which gets the focus back.
+ * opened it, which gets the focus back. `query`, as requestChatImage takes it. `place`: which of
+ * the page's large views shows it -- 'chat' where none is named, 'page' for a thread on the page.
  *
  * At module level, as useAvatarZoom keeps its face: the logout closes it wherever it is.
  */

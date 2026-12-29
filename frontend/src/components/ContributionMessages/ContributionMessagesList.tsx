@@ -2,7 +2,10 @@
 import { BButton } from 'bootstrap-vue-next'
 import { defineComponent, type PropType } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ContributionMessagesFormular } from '@/components/ContributionMessages/ContributionMessagesFormular'
+import {
+  ContributionMessagesFormular,
+  type SendMessage,
+} from '@/components/ContributionMessages/ContributionMessagesFormular'
 import {
   type ContributionMessage,
   ContributionMessagesListItem,
@@ -28,7 +31,7 @@ export const ContributionMessagesList = defineComponent({
     // For the reply field, handed on by name: as attributes they would also land on this
     // component's own element, the function as its source text.
     send: {
-      type: Function as PropType<(message: string) => Promise<ContributionMessage>>,
+      type: Function as PropType<SendMessage>,
       default: undefined,
     },
     maxLength: { type: Number, default: undefined },

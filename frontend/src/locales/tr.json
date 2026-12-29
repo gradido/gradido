@@ -662,6 +662,7 @@
   "existingGradidoAccount": "Zaten bir {communityName} hesabın var mı?",
   "fileTransfer": {
     "attach": "Dosya ekle",
+    "attachPicture": "Görsel ekle",
     "field": "Dosyanın bağlantısı",
     "fieldHint": "Bağlantıyı yalnızca sen ve moderasyon görür, topluluk görmez.",
     "notAttached": "Katkın gönderildi, ama dosyanın bağlantısı eklenemedi. Katkının metnini biraz değiştir: ardından katkının bir sohbeti olur ve bağlantıyı oraya yapıştırabilirsin.",

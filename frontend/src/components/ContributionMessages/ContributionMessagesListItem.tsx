@@ -4,6 +4,8 @@ import { computed, defineComponent, type PropType, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { AppAvatar } from '@/components/AppAvatar'
+import type { ChatImage } from '@/components/Chat/ChatBubbleImage'
+import { MessagePicture } from '@/components/ContributionMessages/MessagePicture'
 import { ParseMessage } from '@/components/ContributionMessages/ParseMessage'
 import { avatarZoomBindings } from '@/composables/useAvatarZoom'
 import { memberAvatarProps } from '@/composables/useMemberAvatars'
@@ -25,6 +27,7 @@ export type ContributionMessage = {
   userGradidoID: string
   userCommunityUuid: string | null
   userAvatarUpdatedAt: string | null
+  image?: ChatImage | null
 }
 
 /**
@@ -156,6 +159,30 @@ export const ContributionMessagesListItem = defineComponent({
 
     const when = () => d(new Date(props.message.createdAt), 'short')
 
+    // none with a picture sent without words
+    const words = () =>
+      props.message.message ? <ParseMessage {...props.message} data-test='message' /> : null
+
+    /** The picture that goes with the message, under its words. */
+    const picture = () => {
+      const { image, createdAt, message } = props.message
+      if (!image) {
+        return null
+      }
+      const own = isNotModerator.value
+      const { username } = own ? storeName.value : moderationName.value
+      return (
+        <MessagePicture
+          class={['mt-2', own ? 'd-flex justify-content-end' : '']}
+          image={image}
+          who={own ? t('chatThread.you') : username}
+          name={username}
+          at={createdAt}
+          caption={message}
+        />
+      )
+    }
+
     // The line a handing on of a support request left (K4, SUA-018): the group before and the one
     // after, a line each, an empty one for none. Words in another shape give the head alone.
     const reassignedFromTo = computed(() => {
@@ -238,7 +265,8 @@ export const ContributionMessagesListItem = defineComponent({
                 <div class='small' data-test='date'>
                   {when()}
                 </div>
-                <ParseMessage {...props.message} data-test='message' />
+                {words()}
+                {picture()}
               </BCol>
               <BCol cols='2'>
                 <AppAvatar
@@ -285,7 +313,8 @@ export const ContributionMessagesListItem = defineComponent({
                 <div class='small' data-test='date'>
                   {when()}
                 </div>
-                <ParseMessage {...props.message} data-test='message' />
+                {words()}
+                {picture()}
               </BCol>
             </BRow>
           </div>

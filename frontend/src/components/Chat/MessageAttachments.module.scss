@@ -1,0 +1,12 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The keyboard stands on the field, which is hidden: its label shows the focus. */
+.field:focus-visible + label {
+  outline: 2px solid var(--success, #047006);
+  outline-offset: 2px;
+}
+
+.field:disabled + label {
+  opacity: 0.65;
+  pointer-events: none;
+}
