@@ -4,7 +4,7 @@ import { contributionsInProgressResultSchema } from 'shared/browser'
 import { ContributionForm } from '@/components/contributions/ContributionForm'
 import { ContributionList } from '@/components/contributions/ContributionList'
 import { SegmentedNav } from '@/components/layout/dashboard/SegmentedNav'
-import { PictureDraft } from '@/components/thread/PictureDraft'
+import { AttachmentsDraft } from '@/components/thread/AttachmentsDraft'
 import { icon, writeIcon } from '@/components/ui/icon'
 import { toastInfo } from '@/components/ui/Toasts'
 import { type ContributionDraft, contributionDraft } from '@/data/Contribution.logic'
@@ -23,11 +23,15 @@ export type ContributionsAttrs = { tab: string; page?: string }
  * Where the moderation asked back, it opens at the member's own and says so.
  */
 export class Contributions implements m.ClassComponent<ContributionsAttrs> {
-  // the contribution being changed, the page of the own list it came from, and what is typed
-  #editing?: { contribution: OwnContribution; page: number; draft: ContributionDraft }
-  // what is typed for a new contribution, and the picture chosen for it
-  #newDraft = contributionDraft()
-  readonly #newPicture = new PictureDraft()
+  // what is typed for a new contribution, and what is attached to it
+  readonly #new = { draft: contributionDraft(), attachments: new AttachmentsDraft() }
+  // the same of the contribution being changed, and the page of the own list it came from
+  #editing?: {
+    contribution: OwnContribution
+    page: number
+    draft: ContributionDraft
+    attachments: AttachmentsDraft
+  }
 
   // the page was left: an answer that comes after says nothing more
   #left = false
@@ -88,8 +92,8 @@ export class Contributions implements m.ClassComponent<ContributionsAttrs> {
             ? m(ContributionForm, {
                 key: editing?.contribution.id ?? 'new',
                 contribution: editing?.contribution,
-                draft: editing?.draft ?? this.#newDraft,
-                picture: editing ? undefined : this.#newPicture,
+                draft: (editing ?? this.#new).draft,
+                attachments: (editing ?? this.#new).attachments,
                 ondone:
                   editing &&
                   (() => {
@@ -108,6 +112,7 @@ export class Contributions implements m.ClassComponent<ContributionsAttrs> {
                     contribution,
                     page: from,
                     draft: contributionDraft(contribution),
+                    attachments: new AttachmentsDraft(contribution),
                   }
                   m.route.set('/contributions/contribute')
                 },

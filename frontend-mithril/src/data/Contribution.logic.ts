@@ -46,7 +46,7 @@ export function contributionDay(date: Date) {
 }
 
 /** The fields of a contribution as typed: kept by the page, so a look at another tab loses none. */
-export type ContributionDraft = { date: string; memo: string; hours: string; fileLink: string }
+export type ContributionDraft = { date: string; memo: string; hours: string }
 
 /** The fields as `contribution` fills them, empty for a new one. */
 export function contributionDraft(contribution?: {
@@ -59,9 +59,8 @@ export function contributionDraft(contribution?: {
         date: contributionDay(contribution.contributionDate),
         memo: contribution.memo,
         hours: hoursOf(contribution.amount).toFixed(2),
-        fileLink: '',
       }
-    : { date: '', memo: '', hours: '', fileLink: '' }
+    : { date: '', memo: '', hours: '' }
 }
 
 /** `date` as a date input holds it, by the clock of the device. */

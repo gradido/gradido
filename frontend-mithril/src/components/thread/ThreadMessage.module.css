@@ -37,8 +37,3 @@
   outline: 2px solid var(--success, #047006);
   outline-offset: 2px;
 }
-
-/* the line breaks typed into a message; long lines still wrap, runs of spaces collapse */
-.message-body {
-  white-space: pre-line;
-}

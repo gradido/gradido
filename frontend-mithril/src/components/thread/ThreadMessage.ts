@@ -8,10 +8,9 @@ import { session } from '@/data/Session'
 import { d, t } from '@/i18n'
 import type { ThreadMessage as Message } from '@/schema'
 import { faceOf } from '@/store/pictures'
-import { MessagePicture } from './MessagePicture'
-import { messageWords } from './messageWords'
 import type { PictureQuery } from './pictureQueries'
 import classes from './ThreadMessage.module.css'
+import { WordsWithPicture } from './WordsWithPicture'
 
 // the size of every circle in a list of people
 const AVATAR_SIZE = 48
@@ -24,29 +23,18 @@ export type ThreadMessageAttrs = { message: Message; pictureQuery: PictureQuery 
  * left, in the frame of a change.
  */
 export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
-  #body(message: Message, more = '') {
-    return m(
-      '.mt-1.message-body',
-      { class: `${classes['message-body']} ${more}`, 'data-test': 'message' },
-      messageWords(message.message, message.type),
-    )
-  }
-
-  /** The words, none where a picture came alone, and the picture under them. */
-  #content({ message, pictureQuery }: ThreadMessageAttrs, own: boolean) {
-    return [
-      message.message && this.#body(message),
-      message.image &&
-        m(MessagePicture, {
-          class: own ? 'mt-2 d-flex justify-content-end' : 'mt-2',
-          image: message.image,
-          query: pictureQuery,
-          who: own ? t('chatThread.you') : (message.userAlias ?? ''),
-          name: message.userAlias ?? '',
-          at: message.createdAt,
-          caption: message.message,
-        }),
-    ]
+  #content({ message, pictureQuery }: ThreadMessageAttrs, own: boolean, more = '') {
+    return m(WordsWithPicture, {
+      words: message.message,
+      type: message.type,
+      image: message.image,
+      pictureQuery,
+      by: message.userAlias,
+      at: message.createdAt,
+      class: more,
+      pictureClass: own ? 'mt-2 d-flex justify-content-end' : 'mt-2',
+      'data-test': 'message',
+    })
   }
 
   view({ attrs }: m.Vnode<ThreadMessageAttrs>) {
@@ -134,7 +122,7 @@ export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
                   `${t('community.moderator')} ${t('contribution.isEdited')}`,
                 ),
             m('.small', t('contribution.oldContribution')),
-            this.#body(message, 'p-2'),
+            this.#content(attrs, own, 'p-2'),
           ),
           m('.col-2', own ? ownAvatar : authorAvatar('vue3-avatar')),
         ),

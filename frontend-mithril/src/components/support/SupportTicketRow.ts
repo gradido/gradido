@@ -10,10 +10,9 @@ import {
   threadArrow,
 } from '@/components/contributions/ContributionRow'
 import rowClasses from '@/components/contributions/ContributionRow.module.css'
-import { MessagePicture } from '@/components/thread/MessagePicture'
-import { messageWords } from '@/components/thread/messageWords'
 import { supportPicture } from '@/components/thread/pictureQueries'
 import { Thread } from '@/components/thread/Thread'
+import { WordsWithPicture } from '@/components/thread/WordsWithPicture'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Collapse } from '@/components/ui/Collapse'
 import { icon } from '@/components/ui/icon'
@@ -213,21 +212,15 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
           ),
           m('.small', d(ticket.createdAt, 'short')),
           groupLine(group),
-          m(
-            '.mt-1.mb-3.text-break.word-break',
-            { class: classes.text },
-            messageWords(ticket.text, 'DIALOG'),
-          ),
-          ticket.image &&
-            m(MessagePicture, {
-              class: 'mb-3',
-              image: ticket.image,
-              query: supportPicture,
-              who: t('chatThread.you'),
-              name: session.state.member?.alias ?? '',
-              at: ticket.createdAt,
-              caption: ticket.text,
-            }),
+          m(WordsWithPicture, {
+            words: ticket.text,
+            image: ticket.image,
+            pictureQuery: supportPicture,
+            by: session.state.member?.alias,
+            at: ticket.createdAt,
+            class: 'mb-3 text-break word-break',
+            pictureClass: 'mb-3',
+          }),
           status === 'IN_PROGRESS' &&
             m(
               '.text-danger.pointer.hover-font-bold.mb-3',

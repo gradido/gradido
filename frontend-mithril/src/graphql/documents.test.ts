@@ -56,7 +56,7 @@ import {
 } from './account'
 import { adoptAlias, checkUsername, updateAlias } from './alias'
 import {
-  contributionMessageImage,
+  contributionImage,
   createContribution,
   createContributionMessage,
   deleteContribution,
@@ -104,7 +104,7 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   updateContribution: [updateContribution, updateContributionSchema],
   deleteContribution: [deleteContribution, booleanAnswer('deleteContribution')],
   createContributionMessage: [createContributionMessage, createContributionMessageSchema],
-  contributionMessageImage: [contributionMessageImage, pictureAnswer('contributionMessageImage')],
+  contributionImage: [contributionImage, pictureAnswer('contributionImage')],
   createSupportTicket: [createSupportTicket, createSupportTicketSchema],
   createSupportTicketMessage: [createSupportTicketMessage, createSupportTicketMessageSchema],
   supportTicketImage: [supportTicketImage, pictureAnswer('supportTicketImage')],

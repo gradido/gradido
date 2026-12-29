@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { describe, expect, it } from 'bun:test'
+import { FILE_LINK_MAX_CHARS } from 'shared/browser'
 import * as v from 'valibot'
 import { setLocale, t } from '@/i18n'
 import {
@@ -251,6 +252,14 @@ describe('fileLinkSchema', () => {
     )
     expect(read(fileLinkSchema(), '')).toBe('')
     expect(read(fileLinkSchema(), '  ')).toBe('')
+  })
+
+  it('takes none longer than the server keeps', () => {
+    const longest = 'https://x.de/'.padEnd(FILE_LINK_MAX_CHARS, 'a')
+    expect(read(fileLinkSchema(), longest)).toBe(longest)
+    expect(read(fileLinkSchema(), `${longest}a`)).toEqual([
+      t('form.validation.memo.max', { max: FILE_LINK_MAX_CHARS }),
+    ])
   })
 
   it('takes no words, no other scheme and no two addresses', () => {
