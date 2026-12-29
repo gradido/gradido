@@ -975,7 +975,9 @@ test.describe('the own contributions', () => {
     await expect(row(page, 3).locator('textarea')).toHaveAttribute('maxlength', '2000')
     await row(page, 3).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
     await answer.click()
-    await expect(page.getByText(text('chatThread.imageNotAccepted'))).toBeVisible()
+    // apart, so that a failure says which: nothing sent, or another word than this one
+    await expect.poll(() => graphql.sentFor('createContributionMessage').length).toBe(1)
+    await expect(page.locator('.toast')).toContainText(text('chatThread.imageNotAccepted'))
     await expect(attached).toBeVisible()
 
     graphql.answer({
