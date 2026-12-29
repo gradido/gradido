@@ -48,6 +48,19 @@ describe('ParseMessage', () => {
     expect(bolded).toEqual(['Anna', 'Das Team'])
   })
 
+  it("shows a link to files as the chat's card, and any other link as a link", () => {
+    const file = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
+    const wrapper = render(`Die Quittung: ${file}\nund https://gradido.net`)
+
+    const cards = wrapper.findAll('[data-test="chat-file-card"]')
+    expect(cards).toHaveLength(1)
+    expect(cards[0].attributes('href')).toBe(file)
+    expect(cards[0].text()).toContain('chatThread.fileCard')
+    expect(wrapper.findAll('b-link-stub').map((link) => link.attributes('href'))).toEqual([
+      'https://gradido.net',
+    ])
+  })
+
   it('escapes markup in the message instead of rendering it', () => {
     const html = render('<img src=x onerror=alert(1)> and **bold**').html()
     expect(html).not.toContain('<img')

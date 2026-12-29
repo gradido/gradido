@@ -57,6 +57,18 @@ describe('ValidatedInput', () => {
     expect(field.find('textarea').classes()).toContain('is-valid')
   })
 
+  // Green says that what was entered is right: an optional field left empty holds nothing.
+  it('leaves an empty field that may be empty neutral, also after it was left', async () => {
+    const field = createWrapper({ rules: yup.string() })
+    const input = field.find('input')
+    expect(input.classes()).not.toContain('is-valid')
+    await input.trigger('blur')
+    expect(input.classes()).not.toContain('is-valid')
+    expect(input.classes()).not.toContain('is-invalid')
+    await field.setProps({ modelValue: 'x' })
+    expect(input.classes()).toContain('is-valid')
+  })
+
   it('renders the label and input', () => {
     expect(wrapper.text()).toContain('Test Label')
     const input = wrapper.find('input')

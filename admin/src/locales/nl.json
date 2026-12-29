@@ -463,6 +463,18 @@
     "weekCurrent": "loopt",
     "weeks": "Per week"
   },
+  "fileTransfer": {
+    "about": "SwissTransfer is een gratis dienst van Infomaniak in Zwitserland, geen dienst van Gradido: tot 50 GB, naar keuze 1 tot 30 dagen beschikbaar. De eerste keer bevestig je daar je e-mailadres met een code. Een link van een andere dienst kun je op dezelfde manier versturen.",
+    "appTip": "Op de telefoon gaat het het snelst met de SwissTransfer-app: bestand delen, SwissTransfer kiezen, link kopiëren.",
+    "attach": "Bestand bijvoegen",
+    "card": "Bestand op {service}",
+    "intro": "Bestanden verstuur je via SwissTransfer. Gradido slaat ze niet op.",
+    "open": "SwissTransfer openen",
+    "step1": "Upload het bestand naar SwissTransfer.",
+    "step2": "Kopieer aan het einde de link.",
+    "step3": "Plak hem daarna in je tekst.",
+    "title": "Bestand versturen"
+  },
   "filter": {
     "byEmail": "Filteren op e-mail"
   },

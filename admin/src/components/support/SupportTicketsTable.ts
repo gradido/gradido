@@ -37,6 +37,7 @@ import questionSquareIcon from '~icons/bi/question-square'
 import searchIcon from '~icons/bi/search'
 import trashIcon from '~icons/bi/trash'
 import priorityIcon from '~icons/ic/round-priority-high'
+import { messageWords } from '../creationConfirm/messageWords'
 import { SupportTicketThread, type TicketWithMember } from './SupportTicketThread'
 
 /** Which columns: the open tab's, a closed one's, or those of "all", which add the state. */
@@ -333,7 +334,7 @@ export class SupportTicketsTable implements ClassComponent<Attrs> {
             class: whole ? 'support-ticket-text' : 'support-ticket-text clamped',
             'data-test': 'support-ticket-text',
           },
-          ticket.text,
+          messageWords(ticket.text, 'DIALOG'),
         ),
         closing ? m('small.no-select', [m('hr'), ` ${closing}`]) : null,
       ]

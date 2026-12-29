@@ -26,6 +26,33 @@ describe('messageParts', () => {
     ])
   })
 
+  it('leaves what ends the sentence out of a link', () => {
+    expect(messageParts('Look at https://gradido.net/de/. Or https://x.de?', 'DIALOG')).toEqual([
+      { type: 'text', text: 'Look at ' },
+      { type: 'link', text: 'https://gradido.net/de/' },
+      { type: 'text', text: '. Or ' },
+      { type: 'link', text: 'https://x.de' },
+      { type: 'text', text: '?' },
+    ])
+  })
+
+  it('makes a file of a link to files, without the space around it', () => {
+    const file = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
+    expect(
+      messageParts(`The **receipt**:\n\n${file}\n\nThank you! https://x.de`, 'DIALOG'),
+    ).toEqual([
+      { type: 'text', text: 'The ' },
+      { type: 'bold', text: 'receipt' },
+      { type: 'text', text: ':' },
+      { type: 'file', text: file, service: 'SwissTransfer' },
+      { type: 'text', text: 'Thank you! ' },
+      { type: 'link', text: 'https://x.de' },
+    ])
+    expect(messageParts(file, 'MODERATOR')).toEqual([
+      { type: 'file', text: file, service: 'SwissTransfer' },
+    ])
+  })
+
   it('puts the date of a change in front, its amount behind, as the server writes them', () => {
     expect(
       messageParts(

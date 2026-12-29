@@ -660,6 +660,14 @@
     }
   },
   "existingGradidoAccount": "Já tens uma conta {communityName}?",
+  "fileTransfer": {
+    "attach": "Anexar um ficheiro",
+    "field": "Ligação para o ficheiro",
+    "fieldHint": "Só tu e a moderação veem a ligação, não a comunidade.",
+    "notAttached": "A tua contribuição foi submetida, mas a ligação para o ficheiro não foi anexada. Altera um pouco o texto da tua contribuição: depois ela terá um chat onde podes colar a ligação.",
+    "stepField": "Depois cola-a no formulário, em «Ligação para o ficheiro».",
+    "stepText": "Depois cola-a no teu texto."
+  },
   "firstCreation": {
     "again": "+ Houve mais",
     "alsoFound": "Também encontras esta mensagem nas tuas contribuições e na tua caixa de correio.",
@@ -852,6 +860,7 @@
         "required": "A descrição da atividade é obrigatória."
       },
       "email": "O campo {fieldName} deve ser um email válido",
+      "fileLink": "Isto não é uma ligação: tem de começar por https://.",
       "gddSendAmount": "O campo {_field_} deve ser um número entre {min} e {max} com no máximo duas casas decimais.",
       "hours": {
         "decimal-places": "As horas devem conter no máximo duas casas decimais.",

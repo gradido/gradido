@@ -22,6 +22,7 @@ import { graphqlRequest } from '@/graphql/client'
 import { adminCreateSupportTicketMessage } from '@/graphql/supportTickets.graphql'
 import { t } from '@/i18n'
 import { isPhone } from '@/viewport'
+import { AttachFile } from '../creationConfirm/AttachFile'
 
 interface Attrs {
   ticket: ListedSupportTicket
@@ -272,7 +273,11 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
                     { title: t('moderator.message-tooltip') },
                     t('moderator.message'),
                   ),
-                  content: [field(FormTab.MESSAGE, t('moderator.message')), hint(FormTab.MESSAGE)],
+                  content: [
+                    field(FormTab.MESSAGE, t('moderator.message')),
+                    hint(FormTab.MESSAGE),
+                    m(AttachFile),
+                  ],
                 },
                 {
                   title: m(
@@ -280,7 +285,11 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
                     { title: t('moderator.notice-tooltip') },
                     t('moderator.notice'),
                   ),
-                  content: [field(FormTab.NOTE, t('moderator.notice')), hint(FormTab.NOTE)],
+                  content: [
+                    field(FormTab.NOTE, t('moderator.notice')),
+                    hint(FormTab.NOTE),
+                    m(AttachFile),
+                  ],
                 },
               ],
             }),

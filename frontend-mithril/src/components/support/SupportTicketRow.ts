@@ -9,6 +9,7 @@ import {
   threadArrow,
 } from '@/components/contributions/ContributionRow'
 import rowClasses from '@/components/contributions/ContributionRow.module.css'
+import { messageWords } from '@/components/thread/messageWords'
 import { Thread } from '@/components/thread/Thread'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Collapse } from '@/components/ui/Collapse'
@@ -207,7 +208,11 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
           ),
           m('.small', d(ticket.createdAt, 'short')),
           groupLine(group),
-          m('.mb-3.text-break.word-break', { class: classes.text }, ticket.text),
+          m(
+            '.mt-1.mb-3.text-break.word-break',
+            { class: classes.text },
+            messageWords(ticket.text, 'DIALOG'),
+          ),
           status === 'IN_PROGRESS' &&
             m(
               '.text-danger.pointer.hover-font-bold.mb-3',

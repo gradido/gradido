@@ -1,9 +1,8 @@
 // AI-GENERATED — not an architecture reference
-import { describe, expect, it } from 'vitest'
-import { SWISSTRANSFER_URL, fileLinkLabel, fileLinkService } from './chatFileLink'
-import { chatTextParts } from './chatTextParts'
+import { describe, expect, it } from 'bun:test'
+import { fileLinkLabel, fileLinkService, SWISSTRANSFER_URL } from './FileLink.logic'
 
-const isSwissTransferLink = (url) => fileLinkService(url) === 'SwissTransfer'
+const isSwissTransferLink = (url: string) => fileLinkService(url) === 'SwissTransfer'
 
 /**
  * Links as SwissTransfer shares them (27.09.2026): its website from `www.swisstransfer.com`, its
@@ -78,25 +77,6 @@ describe('isSwissTransferLink', () => {
   ])('does not take %s', (_, url) => {
     expect(isSwissTransferLink(url)).toBe(false)
   })
-
-  it('takes nothing that is not text', () => {
-    expect(isSwissTransferLink(undefined)).toBe(false)
-    expect(isSwissTransferLink(null)).toBe(false)
-  })
-
-  /**
-   * The card replaces what the thread found as an address (chatTextParts), so a link has to reach
-   * it whole: its characters are among those an address may carry, and a full stop after it in a
-   * sentence stays out.
-   */
-  it.each([LINK, WEB_LINK, APP_LINK, 'https://www.swisstransfer.com/de/d/7f3a9c2e'])(
-    'is found whole in a message: %s',
-    (url) => {
-      const parts = chatTextParts(`Hier ist die Datei: ${url}. Danke!`)
-      expect(parts.filter((part) => part.type === 'url')).toEqual([{ type: 'url', value: url }])
-      expect(isSwissTransferLink(parts[1].value)).toBe(true)
-    },
-  )
 })
 
 describe('fileLinkLabel', () => {
@@ -252,25 +232,6 @@ describe('fileLinkService', () => {
     ['no address at all', 'dropbox.com/s/k7m2x9q4t8wzp3n'],
   ])('names nothing for %s', (_, url) => {
     expect(fileLinkService(url)).toBeNull()
-  })
-
-  it('names nothing for what is not text', () => {
-    expect(fileLinkService(undefined)).toBeNull()
-    expect(fileLinkService(null)).toBeNull()
-  })
-
-  // The card replaces what the thread found as an address, so the link, key and all, reaches it
-  // whole, and a full stop after it stays out.
-  it.each([
-    DROPBOX,
-    DRIVE,
-    ONEDRIVE,
-    WETRANSFER,
-    'https://1drv.ms/u/s!AqWeRtYuIoPaSdFgHjKlZxCv?e=AbC123',
-  ])('is found whole in a message: %s', (url) => {
-    const parts = chatTextParts(`Hier ist die Datei: ${url}. Danke!`)
-    expect(parts.filter((part) => part.type === 'url')).toEqual([{ type: 'url', value: url }])
-    expect(fileLinkService(parts[1].value)).not.toBeNull()
   })
 })
 

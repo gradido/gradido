@@ -660,6 +660,14 @@
     }
   },
   "existingGradidoAccount": "Heb je al een {communityName}-account?",
+  "fileTransfer": {
+    "attach": "Bestand bijvoegen",
+    "field": "Link naar het bestand",
+    "fieldHint": "Alleen jij en de moderatie zien de link, niet de gemeenschap.",
+    "notAttached": "Je bijdrage is ingediend, maar de link naar het bestand is niet bijgevoegd. Verander even de tekst van je bijdrage: daarna is er een chat bij je bijdrage waarin je de link kunt plakken.",
+    "stepField": "Plak hem daarna in het formulier bij ‘Link naar het bestand’.",
+    "stepText": "Plak hem daarna in je tekst."
+  },
   "firstCreation": {
     "again": "+ Er was nog meer",
     "alsoFound": "Dit bericht vind je ook bij je bijdragen en in je postvak.",
@@ -852,6 +860,7 @@
         "required": "De omschrijving van de activiteit is een verplicht veld."
       },
       "email": "{fieldName} moet een geldig e-mailadres zijn",
+      "fileLink": "Dit is geen link: hij moet met https:// beginnen.",
       "gddSendAmount": "Het veld {_field_} moet een getal tussen {min} en {max} met maximaal twee cijfers achter de komma zijn",
       "hours": {
         "decimal-places": "De uren mogen maximaal twee decimalen bevatten.",

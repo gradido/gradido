@@ -1,15 +1,14 @@
 // AI-GENERATED — not an architecture reference
 import { avatarLettering } from '@frontend/utils/avatarLettering'
 import m from 'mithril'
-import { messageParts } from 'shared/browser'
 import { zoomOf } from '@/components/member/AvatarZoom'
 import { MemberAvatar } from '@/components/member/MemberAvatar'
-import { formatGddForView } from '@/components/ui/viewHelper'
 import { reassignedGroups } from '@/data/Contribution.logic'
 import { session } from '@/data/Session'
 import { d, t } from '@/i18n'
 import type { ThreadMessage as Message } from '@/schema'
 import { faceOf } from '@/store/pictures'
+import { messageWords } from './messageWords'
 import classes from './ThreadMessage.module.css'
 
 // the size of every circle in a list of people
@@ -23,31 +22,11 @@ export type ThreadMessageAttrs = { message: Message }
  * left, in the frame of a change.
  */
 export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
-  // the words of the message: links to click, bold runs, an older version's date, amount and groups
   #body(message: Message, more = '') {
     return m(
       '.mt-1.message-body',
       { class: `${classes['message-body']} ${more}`, 'data-test': 'message' },
-      messageParts(message.message, message.type).map((part) => {
-        switch (part.type) {
-          case 'link':
-            return m('a', { href: part.text, target: '_blank', rel: 'noopener' }, part.text)
-          case 'bold':
-            return m('strong', part.text)
-          case 'date':
-            return m('span', part.date ? d(part.date, 'short') : part.text, m('br'))
-          case 'amount':
-            return m(
-              'span',
-              m('br'),
-              ` ${part.amount === null ? `${part.text} GDD` : formatGddForView(part.amount)}`,
-            )
-          case 'groups':
-            return m('span', m('br'), ` ${part.text || t('contribution.creationGroup.none')}`)
-          default:
-            return m('span', part.text)
-        }
-      }),
+      messageWords(message.message, message.type),
     )
   }
 

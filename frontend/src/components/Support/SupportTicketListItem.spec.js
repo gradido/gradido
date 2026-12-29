@@ -170,6 +170,12 @@ describe('SupportTicketListItem', () => {
     })
   })
 
+  it("shows a link to files in the request as the chat's card", () => {
+    const file = 'https://www.swisstransfer.com/d/7f3a9c2e'
+    const card = mountRow({ text: `Mein Bildschirm: ${file}` }).find('[data-test="chat-file-card"]')
+    expect(card.attributes('href')).toBe(file)
+  })
+
   it('heads the request with its number, its group and its words', () => {
     const text = mountRow().text()
     expect(text).toContain('support.number {"number":12}')

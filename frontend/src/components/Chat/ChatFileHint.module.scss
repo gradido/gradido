@@ -1,0 +1,38 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The hint's three steps: a numbered list, a little air between its lines. */
+.chat-compose-file-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+  padding-left: 1.35rem;
+}
+
+/* The tip to the app on a phone: a quiet box, the phone in gold before its words. */
+.chat-compose-file-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.6rem;
+  background: var(--surface-muted, #f2f4f6);
+}
+
+.chat-compose-file-tip-icon {
+  flex: 0 0 auto;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.1rem;
+  color: var(--gold, #c58d38);
+}
+
+/* The sign after "Open SwissTransfer": it opens elsewhere. `.btn-gradido` holds the link at
+   `inline-block` with `!important`, so the sign stands in the line of the words. */
+.chat-compose-file-open-icon {
+  width: 1em;
+  height: 1em;
+  margin-left: 0.35rem;
+  vertical-align: -0.125em;
+}

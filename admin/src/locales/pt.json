@@ -463,6 +463,18 @@
     "weekCurrent": "em curso",
     "weeks": "Por semana"
   },
+  "fileTransfer": {
+    "about": "O SwissTransfer é um serviço gratuito da Infomaniak, na Suíça, não um serviço do Gradido: até 50 GB, disponíveis de 1 a 30 dias, à tua escolha. Da primeira vez, confirmas lá o teu endereço de e-mail com um código. Também podes enviar da mesma forma uma ligação de outro serviço.",
+    "appTip": "No telemóvel, o mais rápido é a aplicação SwissTransfer: partilhar o ficheiro, escolher o SwissTransfer, copiar a ligação.",
+    "attach": "Anexar um ficheiro",
+    "card": "Ficheiro no {service}",
+    "intro": "Envias os ficheiros através do SwissTransfer. O Gradido não os guarda.",
+    "open": "Abrir o SwissTransfer",
+    "step1": "Carrega o ficheiro no SwissTransfer.",
+    "step2": "No fim, copia a ligação.",
+    "step3": "Depois cola-a no teu texto.",
+    "title": "Enviar um ficheiro"
+  },
   "filter": {
     "byEmail": "Filtrar por e-mail"
   },

@@ -3,6 +3,7 @@ import { useMutation } from '@vue/apollo-composable'
 import { BButton, BCol, BForm, BFormTextarea, BRow, type ButtonVariant } from 'bootstrap-vue-next'
 import { computed, defineComponent, type PropType, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { AttachFile } from '@/components/Chat/AttachFile'
 import type { ContributionMessage } from '@/components/ContributionMessages/ContributionMessagesListItem'
 import { useAppToast } from '@/composables/useToast'
 import { createContributionMessage } from '@/graphql/mutations.js'
@@ -83,6 +84,7 @@ export const ContributionMessagesFormular = defineComponent({
                 formText.value = String(value)
               }}
             />
+            <AttachFile class='mt-2' />
             <BRow class='mt-4 mb-4'>
               <BCol>
                 <BButton type='reset' variant='secondary'>

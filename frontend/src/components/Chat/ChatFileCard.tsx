@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
+import { fileLinkLabel } from 'shared/browser'
 import { computed, defineComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { fileLinkLabel } from '@/utils/chatFileLink'
 import IMdiFileDocumentOutline from '~icons/mdi/file-document-outline'
 import IMdiOpenInNew from '~icons/mdi/open-in-new'
 import classes from './ChatFileCard.module.scss'

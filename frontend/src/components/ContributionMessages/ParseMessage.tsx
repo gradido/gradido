@@ -3,12 +3,13 @@ import { BLink } from 'bootstrap-vue-next'
 import { type MessagePart, messageParts } from 'shared/browser'
 import { computed, defineComponent } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { ChatFileCard } from '@/components/Chat/ChatFileCard'
 import { useFilters } from '@/composables/useFilters'
 import classes from './ParseMessage.module.scss'
 
 /**
- * The text of a thread message as messageParts reads it: links made clickable, bold runs bold,
- * nothing of it markup (messages come from users too); for a history entry the date, the amount
+ * The text of a thread message as messageParts reads it: links made clickable, a link to files
+ * as the chat's card, bold runs bold, nothing of it markup (messages come from users too); for a history entry the date, the amount
  * and the groups it carries around the old text.
  */
 export const ParseMessage = defineComponent({
@@ -31,6 +32,10 @@ export const ParseMessage = defineComponent({
               <BLink href={part.text} target='_blank'>
                 {part.text}
               </BLink>
+            ) : part.type === 'file' ? (
+              <span class={['message-file', classes['message-file']]}>
+                <ChatFileCard href={part.text} service={part.service} />
+              </span>
             ) : part.type === 'bold' ? (
               <strong>{part.text}</strong>
             ) : part.type === 'date' ? (

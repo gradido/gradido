@@ -1,9 +1,9 @@
 // AI-GENERATED — not an architecture reference
+import { fileLinkService } from 'shared/browser'
 import { computed, defineComponent, h, inject } from 'vue'
 import { ChatFileCard } from '@/components/Chat/ChatFileCard'
 import { ChatVideoLinkCopy } from '@/components/Chat/ChatVideoLinkCopy'
 import { chatSearchMarked, useChatSearchNeedle } from '@/components/Chat/chatSearchMarks'
-import { fileLinkService } from '@/utils/chatFileLink'
 import { chatMarkdown, isPlainChatText } from '@/utils/chatMarkdown'
 import '@/components/Chat/chatMarkdown.scss'
 import {

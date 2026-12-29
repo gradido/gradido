@@ -40,6 +40,7 @@ const ticket = (id: number, more = {}) => ({
 const tickets = (rows: ReturnType<typeof ticket>[], count = rows.length) => ({
   listSupportTickets: { count, tickets: rows },
 })
+const FILE = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
 const GARDEN = { id: 1, tag: 'garten', name: 'Gemeinschaftsgarten' }
 const PAGE = {
   creationGroups: [GARDEN],
@@ -231,6 +232,21 @@ test.describe('the own requests', () => {
     await expect(row(page, 2).getByTestId('support-ticket-done')).toHaveCount(0)
     await expect(row(page, 1).getByTestId('support-ticket-chat')).toHaveCount(0)
     await sameElementPicture(page_(page), info, 'support-my-requests', [address(page)])
+  })
+
+  test('show a link to files as a card, in the request as in its thread', async ({
+    page,
+    graphql,
+  }, info) => {
+    await enterWallet(page, graphql, 'support/my-requests', {
+      ...PAGE,
+      ...tickets([ticket(4, { text: `Mein Bildschirm:\n${FILE}` })]),
+      listSupportTicketMessages: [message(1, `Bitte ausfüllen: ${FILE}`)],
+    })
+    await expect(row(page, 4).getByTestId('chat-file-card')).toHaveAttribute('href', FILE)
+    await row(page, 4).getByTestId('support-ticket-chat').click()
+    await expect(row(page, 4).getByTestId('chat-file-card')).toHaveCount(2)
+    await sameElementPicture(row(page, 4), info, 'support-ticket-file', [address(page)])
   })
 
   test('say so where there are none', async ({ page, graphql }) => {

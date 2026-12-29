@@ -6,6 +6,7 @@ import { toastSuccess } from '@/components/ui/Toasts'
 import { t } from '@/i18n'
 import type { ThreadMessage as Message } from '@/schema'
 import arrowUp from '~icons/bi/arrow-up-short'
+import { AttachFile } from './AttachFile'
 import { ThreadMessage } from './ThreadMessage'
 
 export type ThreadAttrs = {
@@ -52,6 +53,7 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
                   this.#words = event.target.value
                 },
               }),
+              m(AttachFile, { class: 'mt-2' }),
               m(
                 '.row.mt-4.mb-4',
                 m(

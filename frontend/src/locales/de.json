@@ -660,6 +660,14 @@
     }
   },
   "existingGradidoAccount": "Du hast schon ein {communityName} Konto?",
+  "fileTransfer": {
+    "attach": "Datei anhängen",
+    "field": "Link zur Datei",
+    "fieldHint": "Den Link sehen nur Du und die Moderation, nicht die Gemeinschaft.",
+    "notAttached": "Dein Beitrag ist eingereicht, aber der Link zur Datei wurde nicht angehängt. Ändere kurz den Text Deines Beitrags: Danach hat er einen Chat, in den Du den Link einfügen kannst.",
+    "stepField": "Füge ihn danach im Formular bei „Link zur Datei“ ein.",
+    "stepText": "Füge ihn danach in Deinen Text ein."
+  },
   "firstCreation": {
     "again": "+ Da war noch mehr",
     "alsoFound": "Diese Nachricht findest Du auch bei Deinen Beiträgen und in Deinem Postfach.",
@@ -852,6 +860,7 @@
         "required": "Die Tätigkeitsbeschreibung ist ein Pflichtfeld."
       },
       "email": "{fieldName} muss eine gültige E-Mail-Adresse sein",
+      "fileLink": "Das ist kein Link: Er muss mit https:// beginnen.",
       "gddSendAmount": "Das Feld {_field_} muss eine Zahl zwischen {min} und {max} mit höchstens zwei Nachkommastellen sein.",
       "hours": {
         "decimal-places": "Die Stunden sollten maximal zwei Nachkommastellen enthalten.",
