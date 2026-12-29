@@ -48,7 +48,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
     this.#watcher?.disconnect()
   }
 
-  #view({ who, name, at, caption }: MessagePictureAttrs, source: string | undefined) {
+  #view({ who, name, at, caption }: MessagePictureAttrs, source?: string, missing = false) {
     const onclose = () => {
       this.#large = false
     }
@@ -92,6 +92,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
           },
         },
         source && m('img', { src: source, alt: '', 'data-test': 'chat-image-view-picture' }),
+        missing && m('p', t('chatThread.imageMissing')),
       ),
       caption && m('div', { class: classes.caption }, messageWords(caption, 'DIALOG')),
     )
@@ -101,7 +102,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
     const { width, height } = attrs.image
     const source = this.#picture.value?.supportTicketImage ?? undefined
     const style = { '--ratio': String(width / height), '--twice': `${width * 2}px` }
-    const missing = this.#picture.value && !source
+    const missing = this.#picture.value !== undefined && !source
     return m(
       'div',
       { class: `${classes.place} ${attrs.class ?? ''}` },
@@ -142,7 +143,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
               'data-test': 'chat-bubble-image-picture',
             }),
           ),
-      this.#large && this.#view(attrs, source),
+      this.#large && this.#view(attrs, source, missing),
     )
   }
 }

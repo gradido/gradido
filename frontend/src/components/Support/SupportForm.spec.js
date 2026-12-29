@@ -76,6 +76,11 @@ vi.mock('@/components/Chat/MessageAttachments', () => ({
     name: 'MessageAttachments',
     props: ['picture', 'held'],
     emits: ['update:picture', 'update:opening'],
+    methods: {
+      clear() {
+        this.$emit('update:picture', null)
+      },
+    },
     template: '<div />',
   },
 }))

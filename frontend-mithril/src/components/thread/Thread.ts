@@ -33,6 +33,7 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
   readonly #picture = new PictureDraft()
 
   async #send(send: ThreadAttrs['send']) {
+    this.#picture.held = true
     try {
       if (await send(this.#words, await this.#picture.input())) {
         this.#words = ''
@@ -42,6 +43,8 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
     } catch (error) {
       // the picture did not become small enough: nothing was sent
       toastError(pictureFailure(t, error) ?? t('support.failed'))
+    } finally {
+      this.#picture.held = false
     }
   }
 

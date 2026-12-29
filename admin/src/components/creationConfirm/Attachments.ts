@@ -18,7 +18,7 @@ interface Attrs {
  * file, through SwissTransfer.
  */
 export class Attachments implements ClassComponent<Attrs> {
-  private preview({ chosen, opening }: PictureDraft, clear: () => void) {
+  private preview({ chosen, opening, held }: PictureDraft, clear: () => void) {
     return m('div', { class: classes.attached, 'data-test': 'attached-picture' }, [
       chosen && !opening
         ? m('img', {
@@ -28,7 +28,7 @@ export class Attachments implements ClassComponent<Attrs> {
           })
         : m('span', { class: `${classes.picture} ${classes.waiting}` }),
       m('span.flex-grow-1', opening ? t('picture.preparing') : t('picture.word')),
-      opening
+      opening || held
         ? null
         : m(
             'button.btn.btn-sm.btn-link.text-body',
@@ -56,24 +56,29 @@ export class Attachments implements ClassComponent<Attrs> {
         : null,
       m('.d-flex.flex-wrap.gap-2.align-items-center', [
         // a file field inside its label: the label opens it, the keyboard reaches it
-        m('label.btn.btn-sm.btn-outline-secondary.mb-0', { class: classes.pick }, [
-          m('input.visually-hidden', {
-            type: 'file',
-            accept: 'image/*',
-            'data-test': 'attach-picture',
-            onchange: (event: Event) => {
-              const field = event.target as HTMLInputElement
-              const file = field.files?.[0]
-              // the same file chosen again is a change again
-              field.value = ''
-              if (file) {
-                draft.open(file)
-              }
-            },
-          }),
-          icon(imageIcon, { 'aria-hidden': 'true' }),
-          ` ${t('picture.attach')}`,
-        ]),
+        m(
+          'label.btn.btn-sm.btn-outline-secondary.mb-0',
+          { class: `${classes.pick} ${draft.held ? 'disabled' : ''}` },
+          [
+            m('input.visually-hidden', {
+              type: 'file',
+              accept: 'image/*',
+              disabled: draft.held,
+              'data-test': 'attach-picture',
+              onchange: (event: Event) => {
+                const field = event.target as HTMLInputElement
+                const file = field.files?.[0]
+                // the same file chosen again is a change again
+                field.value = ''
+                if (file) {
+                  draft.open(file)
+                }
+              },
+            }),
+            icon(imageIcon, { 'aria-hidden': 'true' }),
+            ` ${t('picture.attach')}`,
+          ],
+        ),
         m(AttachFile),
       ]),
     ])

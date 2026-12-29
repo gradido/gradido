@@ -96,6 +96,25 @@ describe('MessageAttachments', () => {
     expect(attachments(wrapper).emitted('update:picture')).toEqual([[PICTURE]])
   })
 
+  it('is emptied by its form: nothing chosen, none on its way, nothing said of the last one', async () => {
+    mockOpenChatImage.mockRejectedValueOnce({ problem: 'HEIC' })
+    wrapper = mountIn()
+    await choose(wrapper, photo())
+    let opened
+    mockOpenChatImage.mockReturnValueOnce(
+      new Promise((resolve) => {
+        opened = resolve
+      }),
+    )
+    await choose(wrapper, photo())
+    attachments(wrapper).vm.$.exposed.clear()
+    opened(SOURCE)
+    await flushPromises()
+    expect(attachments(wrapper).emitted('update:picture')).toEqual([[null]])
+    expect(attachments(wrapper).emitted('update:opening').at(-1)).toEqual([false])
+    expect(wrapper.find('[data-test="attach-picture-problem"]').exists()).toBe(false)
+  })
+
   it('says why a picture cannot be opened, until the next one', async () => {
     mockOpenChatImage.mockRejectedValueOnce({ problem: 'HEIC' })
     wrapper = mountIn()

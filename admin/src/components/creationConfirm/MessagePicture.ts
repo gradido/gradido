@@ -105,13 +105,15 @@ export class MessagePicture implements ClassComponent<Attrs> {
                 this.large = false
               },
             },
-            m('img.img-fluid', {
-              src: this.source,
-              width,
-              height,
-              alt: '',
-              'data-test': 'message-picture-large',
-            }),
+            this.state === 'missing'
+              ? t('picture.missing')
+              : m('img.img-fluid', {
+                  src: this.source,
+                  width,
+                  height,
+                  alt: '',
+                  'data-test': 'message-picture-large',
+                }),
           )
         : null,
     ])

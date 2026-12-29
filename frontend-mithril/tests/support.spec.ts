@@ -404,6 +404,52 @@ test.describe('the own requests', () => {
     )
   })
 
+  test('say so in the large view, where a picture that could not be read is not there', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), "the chat's view keeps its quiet surface")
+    await enterWallet(page, graphql, MINE, {
+      ...PAGE,
+      ...tickets([ticket(4, { image: picture(1) })]),
+      supportTicketImage: new Failure('kaputt'),
+    })
+    await expect.poll(() => graphql.sentFor('supportTicketImage').length).toBe(1)
+    graphql.answer({ supportTicketImage: null })
+    // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
+    await page.clock.fastForward(1000)
+    await row(page, 4).getByTestId('chat-bubble-image').click()
+    await expect(page.getByTestId('chat-image-view')).toContainText(text('chatThread.imageMissing'))
+  })
+
+  test('take no other picture while a reply is on its way: it would be lost with it', async ({
+    page,
+    graphql,
+  }) => {
+    const held = Promise.withResolvers<unknown>()
+    await enterWallet(
+      page,
+      graphql,
+      MINE,
+      {
+        ...PAGE,
+        ...tickets([ticket(3)]),
+        listSupportTicketMessages: [],
+        createSupportTicketMessage: () => held.promise,
+      },
+      bibi({ alias: 'bibi' }),
+    )
+    await row(page, 3).getByTestId('support-ticket-chat').click()
+    const picker = row(page, 3).getByTestId('attach-picture')
+    await row(page, 3).locator('textarea').fill('Moment, ich schaue nach.')
+    await row(page, 3)
+      .getByRole('button', { name: text('form.reply') })
+      .click()
+    await expect(picker).toBeDisabled()
+    held.resolve(message(2, 'Moment, ich schaue nach.', OWN))
+    await expect(picker).toBeEnabled()
+  })
+
   test('take a reply that is a picture and no words', async ({ page, graphql }) => {
     const thread = [message(1, 'Welches Bild?')]
     const reply = message(2, '', { ...OWN, image: picture(2) })

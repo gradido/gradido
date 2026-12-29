@@ -29,7 +29,7 @@ export const MessageAttachments = defineComponent({
     held: { type: Boolean, default: false },
   },
   emits: ['update:picture', 'update:opening'],
-  setup(props, { emit }) {
+  setup(props, { emit, expose }) {
     const { t } = useI18n()
     const id = useId()
     const root = ref<HTMLElement | null>(null)
@@ -89,9 +89,17 @@ export const MessageAttachments = defineComponent({
       )
     })
 
-    const remove = () => {
+    /** No picture, none on its way, nothing said of the last one: the form begins anew. */
+    const clear = () => {
+      chosen += 1
       problem.value = null
+      setOpening(false)
       emit('update:picture', null)
+    }
+    expose({ clear })
+
+    const remove = () => {
+      clear()
       picker.value?.focus({ preventScroll: true })
     }
 

@@ -77,6 +77,7 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
           : [t('chatThread.imageReady'), ' ', m('small', t('chatThread.imageReadyHint'))],
       ),
       !draft.opening &&
+        !draft.held &&
         m(
           'button',
           {
@@ -96,10 +97,11 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
   #pick(draft: PictureDraft, test: string, svg: string, words: string, capture?: string) {
     return m(
       'label.btn.btn-sm.btn-outline-secondary.mb-0',
-      { class: classes.pick },
+      { class: `${classes.pick} ${draft.held ? 'disabled' : ''}` },
       m('input.visually-hidden', {
         type: 'file',
         accept: 'image/*',
+        disabled: draft.held,
         capture,
         'data-test': test,
         onchange: (event: Event & { target: HTMLInputElement }) => {

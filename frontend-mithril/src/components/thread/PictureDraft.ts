@@ -11,6 +11,8 @@ export class PictureDraft {
   chosen: ChosenPicture | null = null
   /** a picture is being opened: a message sent now would go without it */
   opening = false
+  /** the message is on its way: what is chosen now would be lost with what was sent */
+  held = false
   /** why the last one could not be opened, in words */
   problem = ''
   // the newest one counts, however long the one before takes
@@ -39,7 +41,7 @@ export class PictureDraft {
 
   /** Takes a paste that is a picture and no words, as the chat does. */
   readonly onpaste = (event: ClipboardEvent) => {
-    const file = pastedImage(event)
+    const file = this.held ? null : pastedImage(event)
     if (file) {
       event.preventDefault()
       this.open(file)

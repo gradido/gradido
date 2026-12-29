@@ -40,6 +40,7 @@ export const ContributionMessagesFormular = defineComponent({
 
     const formText = ref('')
     const picture = shallowRef<ChosenPicture | null>(null)
+    const attachments = ref<{ clear: () => void } | null>(null)
     // a picture is being opened: a message sent now would go without it
     const opening = ref(false)
 
@@ -63,7 +64,7 @@ export const ContributionMessagesFormular = defineComponent({
             )?.data.createContributionMessage
 
         formText.value = ''
-        picture.value = null
+        attachments.value?.clear()
         emit('add-contribution-message', message)
         toastSuccess(t('message.reply'))
       } catch (error) {
@@ -75,7 +76,7 @@ export const ContributionMessagesFormular = defineComponent({
 
     const onReset = () => {
       formText.value = ''
-      picture.value = null
+      attachments.value?.clear()
     }
 
     expose({ formText })
@@ -101,6 +102,7 @@ export const ContributionMessagesFormular = defineComponent({
             />
             {props.send ? (
               <MessageAttachments
+                ref={attachments}
                 class='mt-2'
                 v-model:picture={picture.value}
                 held={isSubmitting.value}

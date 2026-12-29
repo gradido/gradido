@@ -22,6 +22,8 @@ export class PictureDraft {
   chosen: PictureInput | null = null
   /** a picture is being made small: a message sent now would go without it */
   opening = false
+  /** the message is on its way: what is chosen now would be lost with what was sent */
+  held = false
   /** why the last one cannot go, in words */
   problem = ''
   // the newest one counts, however long the one before takes
@@ -47,7 +49,7 @@ export class PictureDraft {
   }
 
   readonly onpaste = (event: ClipboardEvent) => {
-    const file = pastedPicture(event)
+    const file = this.held ? undefined : pastedPicture(event)
     if (file) {
       event.preventDefault()
       this.open(file)

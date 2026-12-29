@@ -50,6 +50,7 @@ export const SupportForm = defineComponent({
 
     const text = ref('')
     const picture = shallowRef<ChosenPicture | null>(null)
+    const attachments = ref<{ clear: () => void } | null>(null)
     // a picture is being opened: a request sent now would go without it
     const opening = ref(false)
     const matchingVisible = ref(false)
@@ -93,7 +94,7 @@ export const SupportForm = defineComponent({
         }
         toastSuccess(t('support.sent'))
         text.value = ''
-        picture.value = null
+        attachments.value?.clear()
         matchingVisible.value = false
         emit('sent')
       } catch (error) {
@@ -107,7 +108,7 @@ export const SupportForm = defineComponent({
 
     const reset = () => {
       text.value = ''
-      picture.value = null
+      attachments.value?.clear()
       matchingVisible.value = false
       field.value += 1
     }
@@ -171,6 +172,7 @@ export const SupportForm = defineComponent({
               }}
             />
             <MessageAttachments
+              ref={attachments}
               class='mt-2 mb-3'
               v-model:picture={picture.value}
               held={sending.value}

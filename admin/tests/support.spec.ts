@@ -798,6 +798,45 @@ test('sends a picture with an answer, or alone, and one of its own with a note',
   ])
 })
 
+test('takes no other picture while an answer is on its way: it would be lost with it', async ({
+  page,
+  graphql,
+}) => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  graphql.answer({
+    adminCreateSupportTicketMessage: async () => {
+      await held
+      return { id: 99 }
+    },
+  })
+  await opened(page)
+  const picker = card(page).locator('.tab-pane.active').getByTestId('attach-picture')
+  await field(page).fill('Moment, ich schaue nach.')
+  await button(page, de.support.answer).click()
+  await expect(picker).toBeDisabled()
+  release()
+  await expect(picker).toBeEnabled()
+})
+
+test('says in the large view where a picture that could not be read is not there', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({
+    adminListSupportTickets: ticketList([listedTicket(1, 1, { image: picture(1) })]),
+    adminSupportTicketImage: new Failure('Failed to fetch'),
+  })
+  await signIn(page, '/support')
+  await details(page, 0).click()
+  await expect.poll(() => asked(graphql, 'adminSupportTicketImage').length).toBe(1)
+  graphql.answer({ adminSupportTicketImage: null })
+  await page.getByTestId('message-picture').click()
+  await expect(page.getByRole('dialog')).toContainText(de.picture.missing)
+})
+
 test('takes a picture off again, and says why one cannot be opened or was refused', async ({
   page,
   graphql,

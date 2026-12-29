@@ -121,6 +121,7 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
     }
     const note = tab === FormTab.NOTE
     this.sending = true
+    picture.held = true
     const answer = await graphqlRequest(
       adminCreateSupportTicketMessage,
       answerVariables(ticket.id, text, {
@@ -131,15 +132,14 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
       }),
     )
     this.sending = false
+    picture.held = false
     if (answer.success) {
       toastSuccess(t('message.request'))
       // the draft that went, the other tab's stays -- and words typed while it went stay too
       if (this.texts[tab] === text) {
         this.texts[tab] = ''
       }
-      if (picture.chosen === image) {
-        picture.clear()
-      }
+      picture.clear()
       // What the box shows is what the request has now: untouched again -- unless it changed
       // while the write went.
       if (goes && this.box === sent.box && this.day === sent.day && this.time === sent.time) {

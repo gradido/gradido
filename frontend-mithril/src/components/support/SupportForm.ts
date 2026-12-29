@@ -65,12 +65,14 @@ export class SupportForm implements m.ClassComponent {
           schema,
           onsubmit: async ({ text }) => {
             this.#sending = true
+            this.#picture.held = true
             let image: PictureInput | null
             try {
               image = await this.#picture.input()
             } catch (error) {
               // the picture did not become small enough: nothing was sent
               this.#sending = false
+              this.#picture.held = false
               return toastError(pictureFailure(t, error) ?? t('support.failed'))
             }
             const answer = await request(
@@ -84,6 +86,7 @@ export class SupportForm implements m.ClassComponent {
               createSupportTicketSchema,
             )
             this.#sending = false
+            this.#picture.held = false
             if (!answer.success) {
               return toastError(supportTicketRefusal(answer.error.message))
             }
