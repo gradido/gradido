@@ -43,7 +43,7 @@ export class AliasChange implements m.ClassComponent {
     const alias = this.#typed
     const answer = await request(updateAlias, { alias }, booleanAnswer('updateUserInfos'))
     this.#confirming = false
-    await accountSettings.ensureLoaded(0)
+    await accountSettings.askAnew()
     if (answer.success) {
       session.updateMember({ alias })
       toastSuccess(t('settings.username.change-success'))

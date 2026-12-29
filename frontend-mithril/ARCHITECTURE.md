@@ -223,8 +223,8 @@ makes a transfer fail. The token is session state, not a resource, and has its o
 No timer runs for it: the age is compared when `ensureLoaded` is called, so a page that stays open
 keeps what it shows until something calls `ensureLoaded`.
 
-A page that changed the fact calls `ensureLoaded(0)`: `value` cannot be assigned, every value
-comes from the server. About 30 lines, in `store/Resource.ts`. Anything asked by one place only is view state and uses
+A page that changed the fact calls `askAnew()`: an answer of the last 100 ms, or one still on its
+way, may be from before the change. `value` cannot be assigned, every value comes from the server. About 30 lines, in `store/Resource.ts`. Anything asked by one place only is view state and uses
 `request` directly.
 
 **A device value** is a `DeviceStore`: one entry of `localStorage`, read through its schema at
@@ -584,7 +584,7 @@ it adds, tests apart. Where it is not clearly less, it says why.
 | a util (88 pure) | `data/*.logic.ts` or `browser/`, by the same rule, moved with its test; imported through `@frontend` until its step |
 | `useQuery` with `no-cache` / `network-only` | `request` in `oninit` or a handler |
 | `useQuery` with the default or `cache-and-network` | a `Resource` where two places read it, else `request` |
-| `cache.updateQuery`, `readQuery` | `ensureLoaded(0)` of the resource, or assign to the component's field |
+| `cache.updateQuery`, `readQuery` | `askAnew()` of the resource, or assign to the component's field |
 | `useMutation` | `request` |
 | `emit`, `v-model`, `expose` | a function or the value in `attrs` |
 | `watch` that mirrors a prop or a store | nothing: `view` reads the source |

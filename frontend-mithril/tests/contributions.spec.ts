@@ -770,9 +770,13 @@ test.describe('the own contributions', () => {
     await row(page, 3).locator('.test-delete-contribution').click()
     await settled(page)
     expect(graphql.sentFor('deleteContribution')).toHaveLength(0)
+    // however soon after the last answer: the list read before the delete is not the current one
+    await page.clock.setFixedTime(new Date('2026-11-27T10:00:00Z'))
+    const asked = graphql.sentFor('listContributions').length
     page.once('dialog', (dialog) => dialog.accept())
     await row(page, 3).locator('.test-delete-contribution').click()
     await expect(row(page, 3)).toContainText(text('contribution.deleted'))
+    await expect.poll(() => graphql.sentFor('listContributions').length).toBeGreaterThan(asked)
     expect(graphql.sentFor('deleteContribution').map((sent) => sent.variables)).toEqual([{ id: 3 }])
   })
 

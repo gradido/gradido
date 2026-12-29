@@ -228,6 +228,8 @@ test.describe('the thank-you card', () => {
   })
 
   test('is made under its name, and printed once on a page', async ({ page, graphql }) => {
+    // however soon after the last answer: what was read before the change is not what is so now
+    await page.clock.setFixedTime(new Date())
     await enterWallet(page, graphql, ADDRESS, { ...on(), createThankYouCard: ACTIVE })
     await expect(page.getByTestId('thank-you-card-create')).toBeDisabled()
     await page.locator('#tyc-new-label').fill('Geldbeutel')
@@ -246,7 +248,7 @@ test.describe('the thank-you card', () => {
     page,
     graphql,
   }) => {
-    await page.clock.install()
+    await page.clock.setFixedTime(new Date())
     await enterWallet(page, graphql, ADDRESS, {
       ...on(ACTIVE, BLOCKED),
       blockThankYouCard: ACTIVE,
@@ -267,8 +269,6 @@ test.describe('the thank-you card', () => {
       .click()
     await expect(page.getByTestId('thank-you-card-unblock-7')).toBeEnabled()
     graphql.answer(on(ACTIVE, BLOCKED))
-    // no member is this quick: what came a tenth of a second ago still counts as current
-    await page.clock.runFor(1000)
     await page.getByTestId('thank-you-card-unblock-7').click()
     await expect(page.getByTestId('thank-you-card-active')).toBeVisible()
     expect(graphql.sentFor('blockThankYouCard').map(({ variables }) => variables)).toEqual([

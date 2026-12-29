@@ -267,7 +267,7 @@ export class FirstCreation implements m.ClassComponent {
         this.#remember(this.#answer)
       } else {
         // the answer may be lost and the creation filed all the same
-        await firstCreation.ensureLoaded(0)
+        await firstCreation.askAnew()
         this.#takeResource()
         const state = firstCreation.error ? undefined : this.#status?.state
         this.#failed = !isSettled(state) && state !== FirstCreationStatus.SUBMITTED
@@ -280,7 +280,7 @@ export class FirstCreation implements m.ClassComponent {
     }
     if (this.#status?.state === FirstCreationStatus.DONE) {
       // the hundred in the box: the balance as it is now, shown once it came
-      await balance.ensureLoaded(0)
+      await balance.askAnew()
       this.#balanceShown = true
     }
   }
