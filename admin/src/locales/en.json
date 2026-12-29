@@ -625,6 +625,7 @@
   },
   "picture": {
     "attach": "Attach a picture",
+    "failed": "The picture could not be loaded.",
     "format": "Your browser cannot open this picture.",
     "heic": "Your browser cannot open this picture. A photo from an iPhone (HEIC) works on the iPhone itself.",
     "missing": "Picture not available",

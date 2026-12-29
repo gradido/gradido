@@ -29,9 +29,15 @@ export async function pictureInput(chosen: ChosenPicture | null): Promise<Pictur
  * or the server did not take it. Null for every other failure.
  */
 export function pictureFailure(t: (key: string) => string, error: unknown): string | null {
-  const { message, problem } = (error ?? {}) as { message?: string; problem?: string }
-  if (problem) {
-    return chatImageProblemWords(problem, t)
+  if (typeof error !== 'object' || error === null) {
+    return null
   }
-  return message?.includes('CHAT_IMAGE_NOT_ACCEPTED') ? t('chatThread.imageNotAccepted') : null
+  if ('problem' in error && typeof error.problem === 'string') {
+    return chatImageProblemWords(error.problem, t)
+  }
+  return 'message' in error &&
+    typeof error.message === 'string' &&
+    error.message.includes('CHAT_IMAGE_NOT_ACCEPTED')
+    ? t('chatThread.imageNotAccepted')
+    : null
 }

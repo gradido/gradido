@@ -44,10 +44,14 @@ export const creationGroupResultSchema = v.object({
 })
 export type CreationGroupResult = v.InferOutput<typeof creationGroupResultSchema>
 
-/** The picture that goes with a message: what to fetch it by and its size; null without one. */
-const messageImageResultSchema = v.nullable(
-  v.object({ imageUuid: jsonTextSchema, width: v.number(), height: v.number() }),
-)
+/**
+ * The picture that goes with a message: what to fetch it by and its size; null without one. The
+ * uuid is what its reader takes one for: a value on the way into JSON, or its text.
+ */
+export function messageImageSchemaOf<TUuid extends v.GenericSchema>(imageUuid: TUuid) {
+  return v.nullable(v.object({ imageUuid, width: v.number(), height: v.number() }))
+}
+const messageImageResultSchema = messageImageSchemaOf(jsonTextSchema)
 
 /**
  * A message of a thread, a contribution's or a support request's: the author by alias, the colour

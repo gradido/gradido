@@ -11,14 +11,17 @@ jest.mock('./chatRequest', () => ({ acceptedPicture: mockAcceptedPicture }))
 type PictureModule = typeof import('./messagePicture')
 let pictureAnswer: PictureModule['pictureAnswer']
 let receivedPicture: PictureModule['receivedPicture']
+let newRequestBudget: typeof import('@/server/context')['newRequestBudget']
 
 const UUID = '50000000-0000-4000-8000-000000000001'
 const PICTURE = Buffer.from('a picture')
 
-const newContext = () =>
-  ({ requestBudget: { chatImagesServed: 0, chatImagesAccepted: 0 } }) as unknown as Context
+function newContext(): Context {
+  return { token: null, setHeaders: [], requestBudget: newRequestBudget() }
+}
 
 beforeAll(async () => {
+  ;({ newRequestBudget } = await import('@/server/context'))
   ;({ pictureAnswer, receivedPicture } = await import('./messagePicture'))
 })
 

@@ -108,6 +108,15 @@
   padding: 0 0.5rem;
 }
 
+/* the words of a failure, readable on this ground in both modes */
+.stage [role='status'] {
+  color: #b9b8b2 !important;
+}
+
+.stage [role='status'] button {
+  color: #3db85f;
+}
+
 /* whole, in its proportions */
 .stage img {
   max-width: 100%;

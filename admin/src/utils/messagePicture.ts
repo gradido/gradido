@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { CHAT_IMAGE_MAX_SIDE } from 'shared/browser'
+import { CHAT_IMAGE_MAX_SIDE, DomainError } from 'shared/browser'
 
 /** A picture as it goes with a message: the server's ChatImageInput. */
 export interface PictureInput {
@@ -11,10 +11,9 @@ export interface PictureInput {
 /** Why a picture cannot go: too large a file, one the browser cannot open, or not small enough. */
 export type PictureProblem = 'tooLarge' | 'heic' | 'format' | 'tooBig'
 
-export class PictureError extends Error {
+export class PictureError extends DomainError {
   constructor(public readonly problem: PictureProblem) {
     super(`picture: ${problem}`)
-    this.name = 'PictureError'
   }
 }
 

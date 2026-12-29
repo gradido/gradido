@@ -2,6 +2,7 @@
 import {
   communityContributionsResultSchema,
   contributionFormResultSchema,
+  messageImageSchemaOf,
   ownContributionsResultSchema,
   uuidv4StringSchema,
 } from 'shared/browser'
@@ -17,9 +18,7 @@ export const dateSchema = v.pipe(
   v.transform((text) => new Date(text)),
 )
 
-export const messageImageSchema = v.nullable(
-  v.object({ imageUuid: uuidv4StringSchema, width: v.number(), height: v.number() }),
-)
+export const messageImageSchema = messageImageSchemaOf(uuidv4StringSchema)
 
 /** The picture that goes with a message: what to ask for it by, and the room to keep for it. */
 export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>

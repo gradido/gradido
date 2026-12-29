@@ -625,6 +625,7 @@
   },
   "picture": {
     "attach": "Bild anhängen",
+    "failed": "Das Bild konnte nicht geladen werden.",
     "format": "Dieses Bild kann Dein Browser nicht öffnen.",
     "heic": "Dieses Bild kann Dein Browser nicht öffnen. Ein Foto vom iPhone (HEIC) geht am iPhone selbst.",
     "missing": "Bild nicht verfügbar",

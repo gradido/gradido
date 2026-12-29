@@ -148,9 +148,13 @@ test.describe('writing', () => {
     page,
     graphql,
   }) => {
+    const sent = ticket(4, { image: picture(1) })
     await enterWallet(page, graphql, 'support/write', {
       ...PAGE,
-      createSupportTicket: ticket(4, { image: picture(1) }),
+      createSupportTicket: () => {
+        graphql.answer(tickets([sent]))
+        return sent
+      },
       supportTicketImage: FACE,
     })
     const attached = page_(page).getByTestId('chat-compose-attached')
@@ -175,7 +179,6 @@ test.describe('writing', () => {
       [...CHOSEN_PICTURE.buffer],
     )
     await expect(attached.locator('canvas')).toBeVisible()
-    graphql.answer(tickets([ticket(4, { image: picture(1) })]))
     await send(page).click()
     await expect(row(page, 4).getByTestId('chat-bubble-image')).toBeVisible()
     expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
@@ -415,11 +418,34 @@ test.describe('the own requests', () => {
       supportTicketImage: new Failure('kaputt'),
     })
     await expect.poll(() => graphql.sentFor('supportTicketImage').length).toBe(1)
+    await settled(page)
     graphql.answer({ supportTicketImage: null })
     // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
     await page.clock.fastForward(1000)
     await row(page, 4).getByTestId('chat-bubble-image').click()
     await expect(page.getByTestId('chat-image-view')).toContainText(text('chatThread.imageMissing'))
+  })
+
+  test('say so in the large view, where a picture could not be read, and ask again', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), "the chat's view keeps its quiet surface")
+    await enterWallet(page, graphql, MINE, {
+      ...PAGE,
+      ...tickets([ticket(4, { image: picture(1) })]),
+      supportTicketImage: new Failure('kaputt'),
+    })
+    await expect.poll(() => graphql.sentFor('supportTicketImage').length).toBe(1)
+    await settled(page)
+    await page.clock.fastForward(1000)
+    await row(page, 4).getByTestId('chat-bubble-image').click()
+    const view = page.getByTestId('chat-image-view')
+    await expect(view).toContainText(text('wait.failed'))
+    graphql.answer({ supportTicketImage: FACE })
+    await page.clock.fastForward(1000)
+    await view.getByRole('button', { name: text('wait.retry') }).click()
+    await expect(view.getByTestId('chat-image-view-picture')).toBeVisible()
   })
 
   test('take no other picture while a reply is on its way: it would be lost with it', async ({

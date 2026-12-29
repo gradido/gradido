@@ -625,6 +625,7 @@
   },
   "picture": {
     "attach": "Afbeelding bijvoegen",
+    "failed": "De afbeelding kon niet worden geladen.",
     "format": "Je browser kan deze afbeelding niet openen.",
     "heic": "Je browser kan deze afbeelding niet openen. Een iPhone-foto (HEIC) kun je vanaf de iPhone zelf versturen.",
     "missing": "Afbeelding niet beschikbaar",
