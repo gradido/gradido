@@ -64,10 +64,11 @@ export class ContributionMessageResolver {
             await updateUnconfirmedContributionContext.run(transactionalEntityManager)
 
           if (contributionChanged) {
+            const { contributionStatus, resubmissionAt } = contribution
             await transactionalEntityManager.update(
               DbContribution,
               { id: contributionId },
-              contribution,
+              { contributionStatus, resubmissionAt },
             )
           }
           if (contributionMessage) {

@@ -40,7 +40,7 @@ import { GraphQLResolveInfo } from 'graphql'
 import { getLogger } from 'log4js'
 import { GradidoUnit } from 'shared'
 import { Arg, Args, Authorized, Ctx, Info, Int, Mutation, Query, Resolver } from 'type-graphql'
-import { EntityManager, IsNull } from 'typeorm'
+import { IsNull } from 'typeorm'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { colleagueNoteOnQuestion } from '@/data/ContributionConversation.logic'
@@ -321,27 +321,30 @@ export class ContributionResolver {
       context,
       imageChanges,
     )
-    const { contribution, contributionMessage, creationGroups } =
-      await updateUnconfirmedContributionContext.run()
-    await db.getDataSource().transaction(async (transactionalEntityManager: EntityManager) => {
-      await transactionalEntityManager.save(contribution)
-      if (contributionMessage) {
-        await transactionalEntityManager.save(contributionMessage)
-      }
-      if (creationGroups) {
-        await replaceContributionCreationGroups(
-          contribution.id,
-          creationGroups,
-          transactionalEntityManager,
-        )
-      }
-      if (imageChanges) {
-        await dbDeleteContributionImage(contributionId, transactionalEntityManager)
-      }
-      if (picture) {
-        await storeContributionPicture(picture, { contributionId }, transactionalEntityManager)
-      }
-    })
+    const contribution = await db
+      .getDataSource()
+      .transaction(async (transactionalEntityManager) => {
+        const { contribution, contributionMessage, creationGroups } =
+          await updateUnconfirmedContributionContext.run(transactionalEntityManager)
+        await transactionalEntityManager.save(contribution)
+        if (contributionMessage) {
+          await transactionalEntityManager.save(contributionMessage)
+        }
+        if (creationGroups) {
+          await replaceContributionCreationGroups(
+            contribution.id,
+            creationGroups,
+            transactionalEntityManager,
+          )
+        }
+        if (imageChanges) {
+          await dbDeleteContributionImage(contributionId, transactionalEntityManager)
+        }
+        if (picture) {
+          await storeContributionPicture(picture, { contributionId }, transactionalEntityManager)
+        }
+        return contribution
+      })
     const user = getUser(context)
     await dbInsertEvent({
       type: EventType.CONTRIBUTION_UPDATE,
@@ -440,28 +443,31 @@ export class ContributionResolver {
       adminUpdateContributionArgs,
       context,
     )
-    const { contribution, contributionMessage, createdByUserChangedByModerator } =
-      await updateUnconfirmedContributionContext.run()
-    await db.getDataSource().transaction(async (transactionalEntityManager: EntityManager) => {
-      await transactionalEntityManager.save(contribution)
-      // TODO: move into specialized view or formatting for logging class
-      logger.debug('saved changed contribution', {
-        amount: contribution.amount.toString(),
-        memo: contribution.memo,
-        contributionDate: contribution.contributionDate.toString(),
-        resubmissionAt: contribution.resubmissionAt?.toString(),
-        status: contribution.contributionStatus.toString(),
-      })
-      if (contributionMessage) {
-        await transactionalEntityManager.save(contributionMessage)
+    const { contribution, createdByUserChangedByModerator } = await db
+      .getDataSource()
+      .transaction(async (transactionalEntityManager) => {
+        const changed = await updateUnconfirmedContributionContext.run(transactionalEntityManager)
+        const { contribution, contributionMessage } = changed
+        await transactionalEntityManager.save(contribution)
         // TODO: move into specialized view or formatting for logging class
-        logger.debug('save new contributionMessage', {
-          type: contributionMessage.type,
-          message: contributionMessage.message,
-          isModerator: contributionMessage.isModerator,
+        logger.debug('saved changed contribution', {
+          amount: contribution.amount.toString(),
+          memo: contribution.memo,
+          contributionDate: contribution.contributionDate.toString(),
+          resubmissionAt: contribution.resubmissionAt?.toString(),
+          status: contribution.contributionStatus.toString(),
         })
-      }
-    })
+        if (contributionMessage) {
+          await transactionalEntityManager.save(contributionMessage)
+          // TODO: move into specialized view or formatting for logging class
+          logger.debug('save new contributionMessage', {
+            type: contributionMessage.type,
+            message: contributionMessage.message,
+            isModerator: contributionMessage.isModerator,
+          })
+        }
+        return changed
+      })
     const moderator = getUser(context)
 
     const result = new AdminUpdateContribution()

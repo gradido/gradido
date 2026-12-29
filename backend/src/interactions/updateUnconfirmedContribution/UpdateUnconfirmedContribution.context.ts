@@ -1,8 +1,13 @@
 import { AdminUpdateContributionArgs } from '@arg/AdminUpdateContributionArgs'
 import { ContributionArgs } from '@arg/ContributionArgs'
-import { Contribution, ContributionMessage, CreationGroupSelect } from 'database'
+import {
+  Contribution,
+  ContributionMessage,
+  CreationGroupSelect,
+  dbLockContribution,
+} from 'database'
 import { GradidoUnit } from 'shared'
-import { EntityManager, FindOneOptions } from 'typeorm'
+import { EntityManager } from 'typeorm'
 import { ContributionMessageArgs } from '@/graphql/arg/ContributionMessageArgs'
 import { CreationGroup } from '@/graphql/model/CreationGroup'
 import { attachContributionCreationGroups } from '@/graphql/resolver/util/attachContributionCreationGroups'
@@ -35,7 +40,11 @@ export class UpdateUnconfirmedContributionContext {
     }
   }
 
-  public async run(transactionEntityManager?: EntityManager): Promise<{
+  /**
+   * Locks the contribution, so it is the first call in the transaction of `transactionEntityManager`,
+   * and the caller writes the change in the same one.
+   */
+  public async run(transactionEntityManager: EntityManager): Promise<{
     contribution: Contribution
     contributionMessage: ContributionMessage | undefined
     availableCreationSums: GradidoUnit[]
@@ -49,13 +58,7 @@ export class UpdateUnconfirmedContributionContext {
       throw new LogError("context didn't contain role")
     }
     const user = getUserLegacy(this.context)
-    const options: FindOneOptions<Contribution> = { where: { id: this.id } }
-    let contributionToUpdate: Contribution | null
-    if (transactionEntityManager) {
-      contributionToUpdate = await transactionEntityManager.findOne(Contribution, options)
-    } else {
-      contributionToUpdate = await Contribution.findOne(options)
-    }
+    const contributionToUpdate = await dbLockContribution(this.id, transactionEntityManager)
     if (!contributionToUpdate) {
       throw new LogError('Contribution not found', this.id)
     }
@@ -69,7 +72,7 @@ export class UpdateUnconfirmedContributionContext {
         id: contributionToUpdate.id,
         creationGroups: [],
       }
-      await attachContributionCreationGroups([before])
+      await attachContributionCreationGroups([before], transactionEntityManager)
       userRole = new UnconfirmedContributionUserRole(
         contributionToUpdate,
         this.input,
