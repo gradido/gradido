@@ -351,6 +351,20 @@ test('shows a link to files as a card, in the request, its thread and a note', a
   }
 })
 
+test('keeps the card of a request of nothing but a link readable in a narrow table', async ({
+  page,
+  graphql,
+}) => {
+  await page.setViewportSize({ width: 1000, height: 800 })
+  const user = supportMember(1, { firstName: 'Maximiliane', lastName: 'Hohenzollern-Sigmaringen' })
+  graphql.answer({
+    adminListSupportTickets: ticketList([listedTicket(1, 1, { text: FILE, user })]),
+  })
+  await signIn(page, '/support')
+  const box = await page.getByTestId('file-card').boundingBox()
+  expect(box?.width).toBeGreaterThanOrEqual(190)
+})
+
 test('offers a file through SwissTransfer under an answer and under a note', async ({ page }) => {
   await open(page)
   await details(page, 0).click()
@@ -360,8 +374,8 @@ test('offers a file through SwissTransfer under an answer and under a note', asy
     // drawn: until then the pane before it is the active one
     await expect(picked).toHaveAttribute('aria-selected', 'true')
     await card(page).locator('.tab-pane.active').getByTestId('attach-file').click()
-    const hint = page.getByRole('dialog')
-    await expect(hint).toContainText(de.fileTransfer.title)
+    const hint = page.getByRole('dialog', { name: de.fileTransfer.title })
+    await expect(hint).toBeVisible()
     await expect(hint.locator('li')).toHaveText([
       de.fileTransfer.step1,
       de.fileTransfer.step2,

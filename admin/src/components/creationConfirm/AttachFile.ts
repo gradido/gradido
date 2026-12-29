@@ -23,6 +23,7 @@ export class AttachFile implements ClassComponent {
       Modal,
       {
         title: t('fileTransfer.title'),
+        label: t('fileTransfer.title'),
         centered: true,
         onclose: close,
         footer: [

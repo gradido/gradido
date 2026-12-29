@@ -17,8 +17,10 @@
   white-space: normal;
 
   /* the address stands on one line: without this its whole length would count as the least
-     width of what holds the card */
+     width of what holds the card, and with it the card itself counts for nothing, so a column of
+     a table would shrink below what can be read */
   contain: inline-size;
+  min-width: 12rem;
 }
 
 .fileCard:hover {
