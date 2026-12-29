@@ -1,11 +1,36 @@
 // AI-GENERATED — not an architecture reference
-import { communityFactsResultSchema, supportTicketsResultSchema } from 'shared/browser'
+import {
+  communityFactsResultSchema,
+  messageImageSchemaOf,
+  supportTicketsResultSchema,
+  uuidv4StringSchema,
+} from 'shared/browser'
 import * as v from 'valibot'
 import { dateSchema, threadMessageSchema } from './Contribution'
 
 export const supportTicketStatusSchema = v.picklist(['OPEN', 'IN_PROGRESS', 'CLOSED', 'DELETED'])
 
 export type SupportTicketStatus = v.InferOutput<typeof supportTicketStatusSchema>
+
+const messageImageSchema = messageImageSchemaOf(uuidv4StringSchema)
+
+/** The picture that goes with a message: what to ask for it by, and the room to keep for it. */
+export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>
+
+const supportTicketMessageSchema = v.object({
+  ...threadMessageSchema.entries,
+  image: messageImageSchema,
+})
+
+/** A picture of a request or of its thread, as an image source; none where it is not there. */
+export const supportTicketImageSchema = v.object({
+  supportTicketImage: v.nullable(
+    v.pipe(
+      v.string(),
+      v.transform((picture) => `data:image/jpeg;base64,${picture}`),
+    ),
+  ),
+})
 
 export const supportTicketSchema = v.object({
   id: v.number(),
@@ -15,6 +40,7 @@ export const supportTicketSchema = v.object({
   creationGroupName: v.nullable(v.string()),
   createdAt: dateSchema,
   matchingVisible: v.boolean(),
+  image: messageImageSchema,
 })
 
 export type SupportTicket = v.InferOutput<typeof supportTicketSchema>
@@ -28,14 +54,14 @@ export const supportTicketsSchema = v.object({
 export type SupportTicketPage = v.InferOutput<typeof supportTicketsSchema>
 
 /** The answer of GET /api/support-tickets/:id/messages. */
-export const supportTicketMessagesSchema = v.array(threadMessageSchema)
+export const supportTicketMessagesSchema = v.array(supportTicketMessageSchema)
 
 export const createSupportTicketSchema = v.object({
   createSupportTicket: v.object({ id: v.number() }),
 })
 
 export const createSupportTicketMessageSchema = v.object({
-  createSupportTicketMessage: threadMessageSchema,
+  createSupportTicketMessage: supportTicketMessageSchema,
 })
 
 /** The answer of GET /api/community-facts. */

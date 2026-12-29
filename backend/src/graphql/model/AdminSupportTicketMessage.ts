@@ -2,6 +2,7 @@
 import { SupportTicketMessageType } from '@enum/SupportTicketMessageType'
 import { Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
+import { ChatMessageImage } from './ChatMessageImage'
 
 /**
  * A message of a support request's thread as the moderation reads it (K2): the eleven fields the
@@ -22,6 +23,10 @@ export class AdminSupportTicketMessage {
 
   @Field(() => SupportTicketMessageType)
   type: SupportTicketMessageType
+
+  // what to fetch the picture by and its size, never the picture; null without one
+  @Field(() => ChatMessageImage, { nullable: true })
+  image: ChatMessageImage | null
 
   // Null only for a message whose author row is gone.
   @Field(() => String, { nullable: true })

@@ -22,6 +22,9 @@ vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key) => key }) }))
 vi.mock('@/components/Contributions/NavContributions', () => ({
   NavContributions: { name: 'NavContributions', props: ['tabs', 'routeBase'], template: '<nav />' },
 }))
+vi.mock('@/components/Chat/ChatImageView', () => ({
+  ChatImageView: { name: 'ChatImageView', props: ['place'], template: '<div />' },
+}))
 vi.mock('@/components/Support/SupportForm', () => ({
   SupportForm: { name: 'SupportForm', emits: ['sent'], template: '<form />' },
 }))
@@ -59,6 +62,11 @@ describe('Support', () => {
   ])('opens the tab of the route %s', (tab, index) => {
     expect(mountAt(tab).vm.tabIndex).toBe(index)
     expect(mockReplace).not.toHaveBeenCalled()
+  })
+
+  it('holds the large view of the pictures in its threads, apart from the one of the chat', () => {
+    const views = mountAt('my-requests').findAllComponents({ name: 'ChatImageView' })
+    expect(views.map((view) => view.props('place'))).toEqual(['page'])
   })
 
   it('leads an unknown tab to writing', () => {

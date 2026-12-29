@@ -62,10 +62,12 @@ type Query {
   communityStatistics: CommunityStatistics!
   adminListSupportTickets(onlyResubmission: Boolean! = false, hideResubmission: Boolean! = false, creationGroupId: Int = null, creationGroup: String! = "", query: String! = "", pageSize: Int!, currentPage: Int!, statuses: [SupportTicketStatus!]!): AdminSupportTicketList!
   adminListSupportTicketMessages(supportTicketId: Int!): [AdminSupportTicketMessage!]!
+  adminSupportTicketImage(imageUuid: String!): String
   adminCountOpenSupportTickets: AdminOpenSupportTickets!
   supportTicketsMenu: SupportTicketsMenu
   listSupportTickets(pageSize: Int!, currentPage: Int!): SupportTicketList!
   listSupportTicketMessages(supportTicketId: Int!): [SupportTicketMessage!]!
+  supportTicketImage(imageUuid: String!): String
   thanksArrivals: [ThanksArrival!]!
   thankYouCardPaymentTarget(code: String!): ThankYouCardPaymentTarget!
   thankYouCardSettings: ThankYouCardSettings
@@ -910,6 +912,7 @@ type AdminSupportTicket {
   user: User
   userEmail: String
   text: String!
+  image: ChatMessageImage
   status: SupportTicketStatus!
   creationGroupTag: String
   creationGroupName: String
@@ -947,6 +950,7 @@ type AdminSupportTicketMessage {
   message: String!
   createdAt: DateTime!
   type: SupportTicketMessageType!
+  image: ChatMessageImage
   userAlias: String
   userId: Int!
   userAvatarColorIndex: Int
@@ -979,6 +983,7 @@ type SupportTicketList {
 type SupportTicket {
   id: Int!
   text: String!
+  image: ChatMessageImage
   status: SupportTicketStatus!
   creationGroupTag: String
   creationGroupName: String
@@ -991,6 +996,7 @@ type SupportTicketMessage {
   message: String!
   createdAt: DateTime!
   type: SupportTicketMessageType!
+  image: ChatMessageImage
   userAlias: String
   userAvatarColorIndex: Int
   userGradidoID: String
@@ -1256,15 +1262,15 @@ type Mutation {
   setCreationAllowed(allowed: Boolean!, userId: Int!): Boolean!
   upsertProjectBranding(input: ProjectBrandingInput!): ProjectBranding
   deleteProjectBranding(id: ID!): Boolean!
-  adminCreateSupportTicketMessage(resubmissionAt: String, close: Boolean!, type: SupportTicketMessageType!, message: String!, supportTicketId: Int!): AdminSupportTicketMessage!
+  adminCreateSupportTicketMessage(image: ChatImageInput = null, resubmissionAt: String, close: Boolean!, type: SupportTicketMessageType!, message: String!, supportTicketId: Int!): AdminSupportTicketMessage!
   adminCloseSupportTicket(supportTicketId: Int!): Boolean!
   adminDeleteSupportTicket(supportTicketId: Int!): Boolean!
   adminSetSupportTicketsActive(active: Boolean!): Boolean!
   adminSetSupportDuty(supportDuty: Boolean!, userId: Int!): Boolean!
   adminReassignSupportTicket(creationGroupId: Int = null, supportTicketId: Int!): Boolean!
-  createSupportTicket(matchingVisible: Boolean! = false, creationGroupId: Int = null, text: String!): SupportTicket!
+  createSupportTicket(image: ChatImageInput = null, matchingVisible: Boolean! = false, creationGroupId: Int = null, text: String!): SupportTicket!
   setSupportTicketMatchingVisible(matchingVisible: Boolean!, supportTicketId: Int!): Boolean!
-  createSupportTicketMessage(message: String!, supportTicketId: Int!): SupportTicketMessage!
+  createSupportTicketMessage(image: ChatImageInput = null, message: String!, supportTicketId: Int!): SupportTicketMessage!
   closeSupportTicket(supportTicketId: Int!): Boolean!
   createThankYouCardPayment(code: String!, amount: GradidoUnit!, memo: String!): ThankYouCardPayment!
   confirmThankYouCardPayment(pin: String!, paymentId: Int!): ThankYouCardPaymentResult!

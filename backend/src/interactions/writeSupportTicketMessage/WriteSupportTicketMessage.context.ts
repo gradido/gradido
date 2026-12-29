@@ -1,12 +1,13 @@
 // AI-GENERATED — not an architecture reference
 import type { DrizzleTransaction, SupportTicketMessageType } from 'database'
-import { dbInsertSupportTicketMessage, drizzleDb } from 'database'
+import { dbInsertSupportTicketImage, dbInsertSupportTicketMessage, drizzleDb } from 'database'
 import { Result, SUPPORT_TICKET_MESSAGES_MAX } from 'shared'
 import {
   SUPPORT_TICKET_MESSAGES_REACHED,
   SUPPORT_TICKET_NOT_FOUND,
   SupportTicketRefused,
 } from '@/data/SupportTicket.logic'
+import type { MessagePicture } from '@/graphql/resolver/util/messagePicture'
 
 /**
  * Who writes in the thread of a support request, and what the message does to the request
@@ -39,8 +40,8 @@ export interface SupportTicketWriter {
 }
 
 /**
- * Writes a message in the thread of a support request, as the writer's role says, and answers
- * its id. One transaction behind the row of the request's member: two writes into one request
+ * Writes a message in the thread of a support request, as the writer's role says, with its
+ * picture where it brings one, and answers its id. One transaction behind the row of the request's member: two writes into one request
  * count one after the other, and the request and its message change together or not at all. A
  * thread that is full (SUPPORT_TICKET_MESSAGES_MAX of the writer's kind) or not open to the
  * writer is refused, with nothing written. The full thread is counted first, where the request is
@@ -53,6 +54,7 @@ export async function writeSupportTicketMessage(
   supportTicketId: number,
   message: string,
   createdAt: Date,
+  picture: MessagePicture | null = null,
 ): Promise<Result<number, SupportTicketRefused>> {
   return drizzleDb().transaction(async (tx: DrizzleTransaction) => {
     await writer.lock(supportTicketId, tx)
@@ -73,6 +75,12 @@ export async function writeSupportTicketMessage(
       },
       tx,
     )
+    if (picture) {
+      await dbInsertSupportTicketImage(
+        { ...picture, supportTicketId, supportTicketMessageId: id, mimeType: 'image/jpeg' },
+        tx,
+      )
+    }
     return { success: true, value: id }
   })
 }

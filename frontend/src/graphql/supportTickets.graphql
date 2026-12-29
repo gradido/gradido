@@ -10,9 +10,14 @@ fragment supportTicketFields on SupportTicket {
   creationGroupName
   createdAt
   matchingVisible
+  image {
+    imageUuid
+    width
+    height
+  }
 }
 
-# The nine fields the thread draws (ContributionMessagesListItem), as on a contribution's thread:
+# The fields the thread draws (ContributionMessagesListItem), as on a contribution's thread:
 # no row number of anybody.
 fragment supportTicketMessageFields on SupportTicketMessage {
   id
@@ -24,6 +29,11 @@ fragment supportTicketMessageFields on SupportTicketMessage {
   userGradidoID
   userCommunityUuid
   userAvatarUpdatedAt
+  image {
+    imageUuid
+    width
+    height
+  }
 }
 
 query listSupportTickets($currentPage: Int!, $pageSize: Int!) {
@@ -41,18 +51,33 @@ query listSupportTicketMessages($supportTicketId: Int!) {
   }
 }
 
-mutation createSupportTicket($text: String!, $creationGroupId: Int, $matchingVisible: Boolean!) {
+# A picture of one of the member's own requests, by the name its words or a message carry.
+query supportTicketImage($imageUuid: String!) {
+  supportTicketImage(imageUuid: $imageUuid)
+}
+
+mutation createSupportTicket(
+  $text: String!
+  $creationGroupId: Int
+  $matchingVisible: Boolean!
+  $image: ChatImageInput
+) {
   createSupportTicket(
     text: $text
     creationGroupId: $creationGroupId
     matchingVisible: $matchingVisible
+    image: $image
   ) {
     ...supportTicketFields
   }
 }
 
-mutation createSupportTicketMessage($supportTicketId: Int!, $message: String!) {
-  createSupportTicketMessage(supportTicketId: $supportTicketId, message: $message) {
+mutation createSupportTicketMessage(
+  $supportTicketId: Int!
+  $message: String!
+  $image: ChatImageInput
+) {
+  createSupportTicketMessage(supportTicketId: $supportTicketId, message: $message, image: $image) {
     ...supportTicketMessageFields
   }
 }

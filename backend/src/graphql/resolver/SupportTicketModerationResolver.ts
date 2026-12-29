@@ -1,9 +1,11 @@
 // AI-GENERATED — not an architecture reference
 import { SupportTicketMessageType } from '@enum/SupportTicketMessageType'
 import { SupportTicketStatus } from '@enum/SupportTicketStatus'
+import { ChatImageInput } from '@input/ChatImageInput'
 import { AdminOpenSupportTickets } from '@model/AdminOpenSupportTickets'
 import { AdminSupportTicket, AdminSupportTicketList } from '@model/AdminSupportTicket'
 import { AdminSupportTicketMessage } from '@model/AdminSupportTicketMessage'
+import { ChatMessageImage } from '@model/ChatMessageImage'
 import { User } from '@model/User'
 import {
   dbCountOpenSupportTicketsInScope,
@@ -13,6 +15,7 @@ import {
   dbIsSupportTicketsActive,
   dbSelectNewestSupportTicketDialogs,
   dbSelectSupportTicketGroupInScope,
+  dbSelectSupportTicketImageInScope,
   dbSelectSupportTicketOwnerInScope,
   dbSelectSupportTicketsInScope,
   dbSelectSupportTicketThread,
@@ -46,6 +49,7 @@ import {
 } from '@/data/SupportTicket.logic'
 import {
   adminSupportTicketsPageSchema,
+  supportTicketCaptionSchema,
   supportTicketMessageSchema,
   supportTicketResubmissionSchema,
 } from '@/data/SupportTicket.schema'
@@ -59,6 +63,7 @@ import { LogError } from '@/server/LogError'
 import { countSupportTicketRead, countSupportTicketWrite } from './util/countSupportTicket'
 import { GROUPED_FILTER, HANDLED_FILTER, UNTAGGED_FILTER } from './util/findContributions'
 import { fromDatabase } from './util/fromDatabase'
+import { pictureAnswer, receivedPicture } from './util/messagePicture'
 import {
   describeModeratorCreationGroups,
   handledSupportGroupsOfRole,
@@ -104,6 +109,7 @@ const messageOf = (
   message: row.message,
   createdAt: row.createdAt,
   type: row.type,
+  image: row.image,
   userAlias: row.authorAlias,
   userId: row.authorId,
   userAvatarColorIndex:
@@ -221,6 +227,7 @@ export class SupportTicketModerationResolver {
             user,
             userEmail: member?.emailContact?.email ?? null,
             text: ticket.text,
+            image: ticket.image,
             status: ticket.status,
             creationGroupTag: ticket.creationGroupTag,
             creationGroupName: ticket.creationGroupName,
@@ -270,6 +277,28 @@ export class SupportTicketModerationResolver {
   }
 
   /**
+   * A picture of a request the moderator reaches, as base64: of its words, of a message or of a
+   * note (dbSelectSupportTicketImageInScope). Null for everything else alike.
+   */
+  @Authorized([RIGHTS.MANAGE_SUPPORT_TICKETS])
+  @Query(() => String, { nullable: true })
+  async adminSupportTicketImage(
+    @Arg('imageUuid', () => String) imageUuid: string,
+    @Ctx() context: Context,
+  ): Promise<string | null> {
+    const moderator = getUser(context)
+    return pictureAnswer(imageUuid, context, (uuid) =>
+      fromDatabase(SUPPORT_TICKET_NOT_READ, () =>
+        dbSelectSupportTicketImageInScope(
+          uuid,
+          describeModeratorCreationGroups(moderator.role),
+          moderator.id,
+        ),
+      ),
+    )
+  }
+
+  /**
    * How many requests the open tab holds, as its two halves (K3): waiting for the moderation,
    * waiting for the member -- and apart from them what waits for a resubmission still to come,
    * which the tab opens without (K4). Within the scope, the moderator's own requests counted as
@@ -301,8 +330,10 @@ export class SupportTicketModerationResolver {
    * one, never into the moderator's own. A note that would close is no write (invalid). Each sets
    * the resubmission as the form's box stands (K4): `resubmissionAt`, null to take it away, or --
    * not given, the box untouched -- what the request has stays; a note with a moment goes into an
-   * open request only, and an answer that closes with one is invalid. An answer is mailed to the
-   * member once it is stored, to a confirmed address. Answers the message as the thread shows it.
+   * open request only, and an answer that closes with one is invalid. With a picture the words may
+   * be left out. An answer is mailed to the member once it is stored, to a confirmed address; its
+   * picture is not in the mail, which says that there is one. Answers the message as the thread
+   * shows it.
    */
   @Authorized([RIGHTS.MANAGE_SUPPORT_TICKETS])
   @Mutation(() => AdminSupportTicketMessage)
@@ -313,11 +344,16 @@ export class SupportTicketModerationResolver {
     @Arg('close', () => Boolean) close: boolean,
     @Arg('resubmissionAt', () => String, { nullable: true })
     resubmissionAt: string | null | undefined,
+    @Arg('image', () => ChatImageInput, { nullable: true, defaultValue: null })
+    image: ChatImageInput | null,
     @Ctx() context: Context,
   ): Promise<AdminSupportTicketMessage> {
     countSupportTicketWrite(context)
     const moderator = getUserLegacy(context)
-    const words = v.safeParse(supportTicketMessageSchema, message)
+    const words = v.safeParse(
+      image ? supportTicketCaptionSchema : supportTicketMessageSchema,
+      message,
+    )
     const resubmission = v.safeParse(supportTicketResubmissionSchema, resubmissionAt)
     const kind =
       resubmission.success && moderatorMessageKind(type, close, resubmission.output instanceof Date)
@@ -333,6 +369,7 @@ export class SupportTicketModerationResolver {
     if (ownerId === null || ownerId === moderator.id) {
       throw new LogError(SUPPORT_TICKET_NOT_FOUND, supportTicketId)
     }
+    const picture = await receivedPicture(image, context)
     const createdAt = new Date()
     const written = await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
       writeSupportTicketMessage(
@@ -347,6 +384,7 @@ export class SupportTicketModerationResolver {
         supportTicketId,
         words.output,
         createdAt,
+        picture,
       ),
     )
     if (!written.success) {
@@ -360,6 +398,7 @@ export class SupportTicketModerationResolver {
       kind,
       moderatorAlias: moderator.alias || null,
       message: words.output,
+      hasImage: picture !== null,
     })
     return messageOf(
       {
@@ -368,6 +407,7 @@ export class SupportTicketModerationResolver {
         createdAt,
         type:
           kind === 'NOTE' ? SupportTicketMessageType.MODERATOR : SupportTicketMessageType.DIALOG,
+        image: picture && new ChatMessageImage(picture),
         isModerator: true,
         authorId: moderator.id,
         authorAlias: moderator.alias,

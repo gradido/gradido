@@ -33,6 +33,11 @@ describe('sendable', () => {
     expect(sendable(' \n ')).toBe(false)
     expect(sendable('')).toBe(false)
   })
+
+  it('sends a picture without words, and not with too many', () => {
+    expect(sendable(' ', true)).toBe(true)
+    expect(sendable('a'.repeat(MESSAGE_MAX_CHARS + 1), true)).toBe(false)
+  })
 })
 
 describe('answerVariables', () => {
@@ -44,6 +49,7 @@ describe('answerVariables', () => {
       type: 'DIALOG',
       close: false,
       resubmissionAt: null,
+      image: undefined,
     })
     expect(answerVariables(7, 'Ja.', { note: false, close: true, ...none })).toMatchObject({
       type: 'DIALOG',
@@ -63,6 +69,13 @@ describe('answerVariables', () => {
         resubmissionAt: '2026-11-20T08:00:00.000Z',
       }),
     ).toMatchObject({ type: 'MODERATOR', resubmissionAt: '2026-11-20T08:00:00.000Z' })
+  })
+
+  it('sends the picture with either', () => {
+    const image = { data: 'cGljdHVyZQ==', width: 640, height: 480 }
+    const more = { close: false, resubmissionAt: null, image }
+    expect(answerVariables(7, '', { note: false, ...more }).image).toEqual(image)
+    expect(answerVariables(7, 'Intern', { note: true, ...more }).image).toEqual(image)
   })
 
   it('sends nothing of a box that was not touched: as JSON the field is gone', () => {
@@ -90,6 +103,9 @@ describe('refusalWords', () => {
     )
     expect(refusalWords(['SUPPORT_TICKET_MESSAGES_REACHED'], 'support.notesReached')).toBe(
       'In dieser Anfrage stehen schon 100 Notizen.',
+    )
+    expect(refusalWords(['CHAT_IMAGE_NOT_ACCEPTED: TOO_LARGE'], 'support.messagesReached')).toBe(
+      'Das Bild wurde nicht angenommen.',
     )
     for (const code of ['SUPPORT_TICKET_INVALID', 'SUPPORT_TICKET_NOT_STORED', 'Failed to fetch']) {
       expect(refusalWords([code], 'support.messagesReached')).toBe(
@@ -131,6 +147,7 @@ const ticket = (more: Partial<ListedSupportTicket> = {}): ListedSupportTicket =>
   user: null,
   userEmail: null,
   text: 'Wie schöpfe ich?',
+  image: null,
   status: 'OPEN',
   creationGroupTag: null,
   creationGroupName: null,

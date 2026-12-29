@@ -178,6 +178,7 @@ describe('sendEmailVariants', () => {
         moderatorAlias: 'bibi',
         supportTicketNumber: 7,
         message: 'My answer.',
+        hasImage: false,
         closed: false,
       })
     })

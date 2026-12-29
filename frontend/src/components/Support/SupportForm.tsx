@@ -9,19 +9,21 @@ import {
   BRow,
   type ButtonVariant,
 } from 'bootstrap-vue-next'
-import { computed, defineComponent, ref } from 'vue'
+import { computed, defineComponent, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AttachFile } from '@/components/Chat/AttachFile'
+import { MessageAttachments } from '@/components/Chat/MessageAttachments'
 import { I18nText } from '@/components/I18nText'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
 import { SupportMatchingTick } from '@/components/Support/SupportMatchingTick'
 import { ThemedSelect } from '@/components/ThemedSelect'
+import { rememberChatImage } from '@/composables/useChatImages'
 import { pollChatNow } from '@/composables/useChatUpdates'
 import { useCreationGroupChoice } from '@/composables/useCreationGroupChoice'
 import { useAppToast } from '@/composables/useToast'
 import CONFIG from '@/config'
 import { createSupportTicket } from '@/graphql/supportTickets.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
+import { type ChosenPicture, pictureInput } from '@/utils/messagePicture'
 import { supportTicketRefusal } from '@/utils/supportTicketRefusal'
 import { MESSAGE_MAX_CHARS, supportTicketText } from '@/validationSchemas'
 
@@ -47,6 +49,10 @@ export const SupportForm = defineComponent({
     const { mutate: createSupportTicketMutation } = useMutation(createSupportTicket)
 
     const text = ref('')
+    const picture = shallowRef<ChosenPicture | null>(null)
+    const attachments = ref<{ clear: () => void } | null>(null)
+    // a picture is being opened: a request sent now would go without it
+    const opening = ref(false)
     const matchingVisible = ref(false)
     const sending = ref(false)
     // A new field after "Abbrechen": the field shows whether its words are valid only once the
@@ -57,7 +63,11 @@ export const SupportForm = defineComponent({
     const off = computed(() => store.supportTicketsActive === false)
     const disabled = computed(
       () =>
-        off.value || sending.value || pending.value || !supportTicketText.isValidSync(text.value),
+        off.value ||
+        sending.value ||
+        opening.value ||
+        pending.value ||
+        !supportTicketText.isValidSync(text.value),
     )
     const readBy = computed(() =>
       selectedLabel.value
@@ -72,13 +82,19 @@ export const SupportForm = defineComponent({
       }
       sending.value = true
       try {
-        await createSupportTicketMutation({
+        const image = await pictureInput(picture.value)
+        const answer = await createSupportTicketMutation({
           text: text.value,
           creationGroupId: selected.value,
           matchingVisible: matchingVisible.value,
+          image,
         })
+        if (image) {
+          rememberChatImage(answer?.data.createSupportTicket.image.imageUuid, image.data)
+        }
         toastSuccess(t('support.sent'))
         text.value = ''
+        attachments.value?.clear()
         matchingVisible.value = false
         emit('sent')
       } catch (error) {
@@ -92,6 +108,7 @@ export const SupportForm = defineComponent({
 
     const reset = () => {
       text.value = ''
+      attachments.value?.clear()
       matchingVisible.value = false
       field.value += 1
     }
@@ -154,7 +171,15 @@ export const SupportForm = defineComponent({
                 text.value = value
               }}
             />
-            <AttachFile class='mt-2 mb-3' />
+            <MessageAttachments
+              ref={attachments}
+              class='mt-2 mb-3'
+              v-model:picture={picture.value}
+              held={sending.value}
+              onUpdate:opening={(value: boolean) => {
+                opening.value = value
+              }}
+            />
             <SupportMatchingTick
               id='support-matching'
               modelValue={matchingVisible.value}

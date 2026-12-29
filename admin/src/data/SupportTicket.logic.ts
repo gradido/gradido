@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { MESSAGE_MAX_CHARS, SUPPORT_TICKET_MESSAGES_MAX } from 'shared/browser'
 import { t } from '@/i18n'
+import type { PictureInput } from '@/utils/messagePicture'
 import type { DetailsState } from './Contribution.logic'
 import type { ListedSupportTicket } from './SupportTicket.schema'
 
@@ -13,10 +14,13 @@ export { MESSAGE_MAX_CHARS, SUPPORT_TICKET_MESSAGES_MAX }
 /** The characters of a message as the server counts them: the blanks around gone, by code points. */
 export const charactersOf = (text: string) => Array.from(text.trim()).length
 
-/** Whether a message may be sent: words left after the trimming, and no more than the server takes. */
-export const sendable = (text: string) => {
+/**
+ * Whether a message may be sent: words left after the trimming, and no more than the server takes;
+ * with a picture it may go without any.
+ */
+export const sendable = (text: string, withPicture = false) => {
   const characters = charactersOf(text)
-  return characters > 0 && characters <= MESSAGE_MAX_CHARS
+  return (characters > 0 || withPicture) && characters <= MESSAGE_MAX_CHARS
 }
 
 /**
@@ -32,13 +36,21 @@ export const answerVariables = (
     note,
     close,
     resubmissionAt,
-  }: { note: boolean; close: boolean; resubmissionAt: string | null | undefined },
+    image,
+  }: {
+    note: boolean
+    close: boolean
+    resubmissionAt: string | null | undefined
+    /** left out where none goes along */
+    image?: PictureInput
+  },
 ) => ({
   supportTicketId,
   message: text,
   type: note ? 'MODERATOR' : 'DIALOG',
   close: !note && close,
   resubmissionAt,
+  image,
 })
 
 /**
@@ -70,6 +82,9 @@ export const refusalWords = (
   }
   if (messages.includes('SUPPORT_TICKET_UNKNOWN_GROUP')) {
     return t('support.unknownGroup')
+  }
+  if (messages.some((message) => message.startsWith('CHAT_IMAGE_NOT_ACCEPTED'))) {
+    return t('picture.notAccepted')
   }
   return t('support.failed')
 }

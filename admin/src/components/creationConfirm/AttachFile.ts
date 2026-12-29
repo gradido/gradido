@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import m, { type ClassComponent } from 'mithril'
+import m, { type ClassComponent, type Vnode } from 'mithril'
 import { SWISSTRANSFER_URL } from 'shared/browser'
 import { Modal } from '@/components/bootstrap/Modal'
 import { icon } from '@/components/icon'
@@ -12,7 +12,7 @@ import paperclipIcon from '~icons/mdi/paperclip'
  * "Datei anhängen" under the field of a message or a note, and the hint behind it, as in the
  * wallet: Gradido stores no files, SwissTransfer carries them, and its link goes into the words.
  */
-export class AttachFile implements ClassComponent {
+export class AttachFile implements ClassComponent<{ class?: string }> {
   private open = false
 
   private hint() {
@@ -59,8 +59,8 @@ export class AttachFile implements ClassComponent {
     )
   }
 
-  view() {
-    return m('.mt-2', [
+  view({ attrs }: Vnode<{ class?: string }>) {
+    return m('div', { class: attrs.class }, [
       m(
         'button.btn.btn-sm.btn-outline-secondary',
         {

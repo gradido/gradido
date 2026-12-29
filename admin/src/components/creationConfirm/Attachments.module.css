@@ -1,0 +1,30 @@
+/* AI-GENERATED — not an architecture reference */
+
+.attached {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: 24rem;
+  margin-bottom: 0.5rem;
+  padding: 0.4rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.65rem;
+  background: var(--bs-body-bg);
+}
+
+.picture {
+  flex: 0 0 auto;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0.4rem;
+  object-fit: cover;
+}
+
+.waiting {
+  background: var(--bs-border-color);
+}
+
+.pick:focus-within {
+  outline: 2px solid var(--bs-link-color);
+  outline-offset: 2px;
+}

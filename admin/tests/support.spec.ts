@@ -9,6 +9,23 @@ import { listedTicket, supportMember, ticketList, ticketMessage } from './fixtur
 // The support page (Support-Anfragen K2).
 const KEPT = 'gradido-admin-last-search'
 const FILE = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
+// a picture as it is chosen on the device, and one as the server hands it out
+const CHOSEN = {
+  name: 'shot.png',
+  mimeType: 'image/png',
+  buffer: Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwEAIAAAB+uTcLAAABBklEQVR42u3RzXHDIBQA4SRixo1A+dCD65FKAD0fkGLFds572e/E6OchtN8R9/vtNkrUZeslWlp73ms61yVq2nrZa1pHiZa2nqOmtZe9pa2XuY52PtNz1GUbx7uXOfk553w+alrHnHPcfZtWoi3HjuPvjnPaZfJzx3Gdky9zyuuXj/w755+znJPHy1mWD2eZ65Hfr3/4Dy2t85//fAllAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYA9eBu9Qvja8RgAAAABJRU5ErkJggg==',
+    'base64',
+  ),
+}
+const SENT_PICTURE = { data: expect.stringMatching(/^\/9j\//), width: 64, height: 48 }
+const SERVED_PICTURE =
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAwb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCUAyjf/9k='
+const picture = (last: number) => ({
+  imageUuid: `50000000-0000-4000-8000-00000000000${last}`,
+  width: 640,
+  height: 480,
+})
 const REMARK = {
   remark: 'Gärtnert seit Jahren',
   updatedAt: '2026-11-01T10:00:00.000Z',
@@ -365,6 +382,49 @@ test('keeps the card of a request of nothing but a link readable in a narrow tab
   expect(box?.width).toBeGreaterThanOrEqual(190)
 })
 
+test('signs a request with a picture, and shows its pictures once it is opened, one large', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({
+    adminListSupportTickets: ticketList([listedTicket(1, 1, { image: picture(1) })]),
+    adminListSupportTicketMessages: [
+      ticketMessage(1, { message: '', image: picture(2) }),
+      ticketMessage(2, { type: 'MODERATOR', userId: 99, isModerator: true, image: picture(3) }),
+    ],
+    adminSupportTicketImage: ({ imageUuid }: { imageUuid: string }) =>
+      imageUuid === picture(3).imageUuid ? null : SERVED_PICTURE,
+  })
+  await signIn(page, '/support')
+  await expect(page.getByTestId('support-ticket-has-picture')).toHaveText(de.picture.word)
+  // a folded request asks for no picture
+  await settled(page)
+  expect(asked(graphql, 'adminSupportTicketImage')).toEqual([])
+
+  await details(page, 0).click()
+  await expect(page.getByTestId('support-ticket-has-picture')).toHaveCount(0)
+  const pictures = page.getByTestId('message-picture')
+  await expect(pictures).toHaveCount(3)
+  // asked for as it comes into sight
+  await pictures.last().scrollIntoViewIfNeeded()
+  await expect(page.getByTestId('message-picture-missing')).toHaveText(de.picture.missing)
+  await expect(pictures).toHaveCount(2)
+  for (const shown of await pictures.all()) {
+    await shown.scrollIntoViewIfNeeded()
+    await expect(shown.locator('img')).toHaveAttribute('src', /^data:image\/jpeg/)
+  }
+  // a picture without words, and no empty line for them
+  await expect(card(page).getByTestId('user-message')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+
+  await pictures.first().click()
+  const large = page.getByRole('dialog', { name: de.picture.of.replace('{name}', 'member1') })
+  await expect(large.getByTestId('message-picture-large')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(large).toHaveCount(0)
+  expect(asked(graphql, 'adminSupportTicketImage')).toHaveLength(3)
+})
+
 test('offers a file through SwissTransfer under an answer and under a note', async ({ page }) => {
   await open(page)
   await details(page, 0).click()
@@ -691,6 +751,135 @@ test('writes a note under its own tab with "Speichern", and offers no answer the
       close: false,
     },
   ])
+})
+
+test('sends a picture with an answer, or alone, and one of its own with a note', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({ adminCreateSupportTicketMessage: { id: 99 } })
+  await opened(page)
+  const pane = card(page).locator('.tab-pane.active')
+  const attached = pane.getByTestId('attached-picture')
+  await pane.getByTestId('attach-picture').setInputFiles(CHOSEN)
+  await expect(attached.locator('img')).toHaveAttribute('src', /^data:image\/jpeg/)
+
+  // the answer's stays with the answer, and a note has one of its own, pasted here
+  await choose(page, de.moderator.notice)
+  await expect(attached).toHaveCount(0)
+  await expect(button(page, de.save)).toBeDisabled()
+  await field(page).evaluate(
+    (element, bytes) => {
+      const clipboard = new DataTransfer()
+      clipboard.items.add(new File([new Uint8Array(bytes)], 'shot.png', { type: 'image/png' }))
+      element.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }),
+      )
+    },
+    [...CHOSEN.buffer],
+  )
+  await expect(attached.locator('img')).toBeVisible()
+  await field(page).fill('So sieht es bei ihr aus')
+  await button(page, de.save).click()
+  await expect(attached).toHaveCount(0)
+
+  await choose(page, de.moderator.message)
+  await expect(attached).toBeVisible()
+  await button(page, de.support.answer).click()
+  await expect(attached).toHaveCount(0)
+  expect(asked(graphql, 'adminCreateSupportTicketMessage')).toEqual([
+    {
+      supportTicketId: 1,
+      message: 'So sieht es bei ihr aus',
+      type: 'MODERATOR',
+      close: false,
+      image: SENT_PICTURE,
+    },
+    { supportTicketId: 1, message: '', type: 'DIALOG', close: false, image: SENT_PICTURE },
+  ])
+})
+
+test('takes no other picture while an answer is on its way: it would be lost with it', async ({
+  page,
+  graphql,
+}) => {
+  let release!: () => void
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  graphql.answer({
+    adminCreateSupportTicketMessage: async () => {
+      await held
+      return { id: 99 }
+    },
+  })
+  await opened(page)
+  const picker = card(page).locator('.tab-pane.active').getByTestId('attach-picture')
+  await field(page).fill('Moment, ich schaue nach.')
+  await button(page, de.support.answer).click()
+  await expect(picker).toBeDisabled()
+  release()
+  await expect(picker).toBeEnabled()
+})
+
+test('says in the large view where a picture could not be read, and asks again', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({
+    adminListSupportTickets: ticketList([listedTicket(1, 1, { image: picture(1) })]),
+    adminSupportTicketImage: new Failure('Failed to fetch'),
+  })
+  await signIn(page, '/support')
+  await details(page, 0).click()
+  await expect.poll(() => asked(graphql, 'adminSupportTicketImage').length).toBe(1)
+  await settled(page)
+  await page.getByTestId('message-picture').click()
+  const view = page.getByRole('dialog')
+  await expect(view).toContainText(de.picture.failed)
+  expect(asked(graphql, 'adminSupportTicketImage')).toHaveLength(2)
+  graphql.answer({ adminSupportTicketImage: SERVED_PICTURE })
+  await view.getByTestId('message-picture-retry').click()
+  await expect(view.getByTestId('message-picture-large')).toBeVisible()
+})
+
+test('says in the large view where a picture asked for again is not there', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({
+    adminListSupportTickets: ticketList([listedTicket(1, 1, { image: picture(1) })]),
+    adminSupportTicketImage: new Failure('Failed to fetch'),
+  })
+  await signIn(page, '/support')
+  await details(page, 0).click()
+  await expect.poll(() => asked(graphql, 'adminSupportTicketImage').length).toBe(1)
+  await settled(page)
+  graphql.answer({ adminSupportTicketImage: null })
+  await page.getByTestId('message-picture').click()
+  await expect(page.getByRole('dialog')).toContainText(de.picture.missing)
+})
+
+test('takes a picture off again, and says why one cannot be opened or was refused', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({
+    adminCreateSupportTicketMessage: new Failure('CHAT_IMAGE_NOT_ACCEPTED: SIZE'),
+  })
+  await opened(page)
+  const pane = card(page).locator('.tab-pane.active')
+  const picker = pane.getByTestId('attach-picture')
+  await picker.setInputFiles({ ...CHOSEN, buffer: Buffer.from('no picture') })
+  await expect(pane.getByTestId('picture-problem')).toHaveText(de.picture.format)
+  await picker.setInputFiles(CHOSEN)
+  await expect(pane.getByTestId('picture-problem')).toHaveCount(0)
+  await button(page, de.support.answer).click()
+  await expect(toast(page, de.picture.notAccepted)).toBeVisible()
+  // kept, to be sent again or taken off
+  await pane.getByTestId('remove-picture').click()
+  await expect(pane.getByTestId('attached-picture')).toHaveCount(0)
+  await expect(button(page, de.support.answer)).toBeDisabled()
 })
 
 test('sends nothing empty or too long, and says how long a message may be', async ({ page }) => {

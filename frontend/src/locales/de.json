@@ -662,6 +662,7 @@
   "existingGradidoAccount": "Du hast schon ein {communityName} Konto?",
   "fileTransfer": {
     "attach": "Datei anhängen",
+    "attachPicture": "Bild anhängen",
     "field": "Link zur Datei",
     "fieldHint": "Den Link sehen nur Du und die Moderation, nicht die Gemeinschaft.",
     "notAttached": "Dein Beitrag ist eingereicht, aber der Link zur Datei wurde nicht angehängt. Ändere kurz den Text Deines Beitrags: Danach hat er einen Chat, in den Du den Link einfügen kannst.",

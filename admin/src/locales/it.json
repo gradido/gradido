@@ -623,6 +623,21 @@
       "yes": "Sì, ripristina l'utente"
     }
   },
+  "picture": {
+    "attach": "Allega un'immagine",
+    "failed": "Non è stato possibile caricare l'immagine.",
+    "format": "Il tuo browser non riesce ad aprire questa immagine.",
+    "heic": "Il tuo browser non riesce ad aprire questa immagine. Una foto dell'iPhone (HEIC) si può inviare dall'iPhone stesso.",
+    "missing": "Immagine non disponibile",
+    "notAccepted": "L'immagine non è stata accettata.",
+    "of": "Immagine inviata da {name}",
+    "open": "Vedi l'immagine in grande",
+    "preparing": "Preparazione dell'immagine …",
+    "remove": "Rimuovi l'immagine",
+    "tooBig": "Questa immagine non si può ridurre abbastanza.",
+    "tooLarge": "L'immagine supera i 20 MB.",
+    "word": "Immagine"
+  },
   "projectBranding": {
     "addTooltip": "Aggiungi una nuova voce di branding del progetto",
     "chosenSpace": "Spazio Humhub scelto: {space}",

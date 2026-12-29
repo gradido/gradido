@@ -15,6 +15,7 @@ export const listedTicket = (id: number, userId = id, more: Record<string, unkno
   user: supportMember(userId),
   userEmail: `member${userId}@example.org`,
   text: `Words of request ${id}`,
+  image: null,
   status: 'OPEN',
   creationGroupTag: null,
   creationGroupName: null,
@@ -47,5 +48,6 @@ export const ticketMessage = (id: number, more: Record<string, unknown> = {}) =>
   userCommunityUuid: moderator.communityUuid,
   userAvatarUpdatedAt: null,
   isModerator: false,
+  image: null,
   ...more,
 })

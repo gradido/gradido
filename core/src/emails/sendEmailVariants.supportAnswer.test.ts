@@ -53,6 +53,7 @@ describe('the mail about an answer to a support request', () => {
     moderatorAlias: 'peter',
     supportTicketNumber: 42,
     message: ANSWER,
+    hasImage: false,
     closed: false,
   }
   const MY_REQUESTS = `${CONFIG.COMMUNITY_URL}/support/my-requests`
@@ -120,6 +121,17 @@ describe('the mail about an answer to a support request', () => {
     )
     expect(mail.html).toContain(`href="${MY_REQUESTS}"`)
     expect(mail.html).toContain('Antworten kannst Du direkt bei Deiner Anfrage.')
+  })
+
+  it('says that a picture goes with the answer, before the words or without any', async () => {
+    const note = '<p>📷 Die Nachricht enthält ein Bild – Du siehst es im Gespräch.</p>'
+    expect((await sent()).html).not.toContain(note)
+    const captioned = (await sent({ hasImage: true })).html
+    expect(captioned.indexOf(note)).toBeGreaterThan(0)
+    expect(captioned.indexOf(note)).toBeLessThan(captioned.indexOf('<strong>giessen</strong>'))
+    const alone = (await sent({ hasImage: true, message: '' })).html
+    expect(alone).toContain(note)
+    expect(alone).not.toContain('human-text')
   })
 
   it('goes to the registered address only, whatever the name holds', async () => {

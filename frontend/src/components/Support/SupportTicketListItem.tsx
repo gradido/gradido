@@ -11,13 +11,16 @@ import {
 } from 'bootstrap-vue-next'
 import { computed, defineComponent, type PropType, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { ChatImage } from '@/components/Chat/ChatBubbleImage'
 import { ContributionMessagesList } from '@/components/ContributionMessages/ContributionMessagesList'
 import type { ContributionMessage } from '@/components/ContributionMessages/ContributionMessagesListItem'
+import { MessagePicture } from '@/components/ContributionMessages/MessagePicture'
 import { ParseMessage } from '@/components/ContributionMessages/ParseMessage'
 import contributionRowClasses from '@/components/Contributions/ContributionListItem.module.scss'
 import { SupportMatchingTick } from '@/components/Support/SupportMatchingTick'
 import { CollapseIcon } from '@/components/TransactionRows/CollapseIcon'
 import { VariantIcon } from '@/components/VariantIcon'
+import { rememberChatImage } from '@/composables/useChatImages'
 import { fetchMemberAvatars } from '@/composables/useMemberAvatars'
 import { useAppToast } from '@/composables/useToast'
 import {
@@ -28,6 +31,7 @@ import {
 } from '@/graphql/supportTickets.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 import { creationGroupLabel } from '@/utils/creationGroupLabel'
+import { type ChosenPicture, pictureInput } from '@/utils/messagePicture'
 import { supportTicketRefusal } from '@/utils/supportTicketRefusal'
 import { SUPPORT_TICKET_SIGNS } from '@/utils/supportTicketStatus'
 import { MESSAGE_MAX_CHARS } from '@/validationSchemas'
@@ -43,6 +47,7 @@ export type SupportTicketRow = {
   creationGroupTag: string | null
   creationGroupName: string | null
   matchingVisible: boolean
+  image: ChatImage | null
 }
 
 // The member writes into an open request, one with a question back and a closed one -- writing
@@ -65,6 +70,7 @@ export const SupportTicketListItem = defineComponent({
     creationGroupTag: { type: String as PropType<string | null>, default: null },
     creationGroupName: { type: String as PropType<string | null>, default: null },
     matchingVisible: { type: Boolean, default: false },
+    image: { type: Object as PropType<ChatImage | null>, default: null },
     messagesVisible: { type: Boolean, default: false },
   },
   /** `ticket-changed` may carry what to do once the list was read anew. */
@@ -160,11 +166,19 @@ export const SupportTicketListItem = defineComponent({
       },
     )
 
-    /** What the thread's reply field sends: the member's words in this request. */
-    const send = async (message: string): Promise<ContributionMessage> => {
+    /** What the thread's reply field sends: the member's words in this request, and a picture. */
+    const send = async (
+      message: string,
+      chosen: ChosenPicture | null,
+    ): Promise<ContributionMessage> => {
       try {
-        const answer = await createMessageMutation({ supportTicketId: props.id, message })
-        return answer?.data.createSupportTicketMessage
+        const image = await pictureInput(chosen)
+        const answer = await createMessageMutation({ supportTicketId: props.id, message, image })
+        const sent = answer?.data.createSupportTicketMessage
+        if (image) {
+          rememberChatImage(sent.image.imageUuid, image.data)
+        }
+        return sent
       } catch (error) {
         throw new Error(refusal(error))
       }
@@ -280,6 +294,16 @@ export const SupportTicketListItem = defineComponent({
               )}
             </div>
             <ParseMessage class='mb-3 text-break word-break' message={props.text} type='DIALOG' />
+            {props.image ? (
+              <MessagePicture
+                class='mb-3'
+                image={props.image}
+                who={t('chatThread.you')}
+                name={store.username ?? ''}
+                at={props.createdAt}
+                caption={props.text}
+              />
+            ) : null}
             {localStatus.value === 'IN_PROGRESS' ? (
               <div
                 {...keyboardAction(toggleMessages)}

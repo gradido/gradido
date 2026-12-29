@@ -26,6 +26,7 @@ import {
   requestEmailChangeSchema,
   resendEmailChangeSchema,
   submitFirstCreationSchema,
+  supportTicketImageSchema,
   thankYouCardSchema,
   unblockThankYouCardSchema,
   updateContributionSchema,
@@ -83,6 +84,7 @@ import {
   closeSupportTicket,
   createSupportTicket,
   createSupportTicketMessage,
+  supportTicketImage,
 } from './supportTickets'
 import {
   blockThankYouCard,
@@ -104,6 +106,7 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   createContributionMessage: [createContributionMessage, createContributionMessageSchema],
   createSupportTicket: [createSupportTicket, createSupportTicketSchema],
   createSupportTicketMessage: [createSupportTicketMessage, createSupportTicketMessageSchema],
+  supportTicketImage: [supportTicketImage, supportTicketImageSchema],
   closeSupportTicket: [closeSupportTicket, booleanAnswer('closeSupportTicket')],
   thankYouCard: [thankYouCard, thankYouCardSchema],
   deleteThankYouCardSettings: [

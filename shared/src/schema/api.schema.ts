@@ -60,6 +60,15 @@ export const threadMessageResultSchema = v.object({
   userAvatarUpdatedAt: v.nullable(jsonTextSchema),
 })
 
+/**
+ * The picture that goes with a message: what to fetch it by and its size; null without one. The
+ * uuid is what its reader takes one for: a value on the way into JSON, or its text.
+ */
+export function messageImageSchemaOf<TUuid extends v.GenericSchema>(imageUuid: TUuid) {
+  return v.nullable(v.object({ imageUuid, width: v.number(), height: v.number() }))
+}
+const messageImageResultSchema = messageImageSchemaOf(jsonTextSchema)
+
 const communityContributionEntries = {
   id: v.number(),
   amount: jsonTextSchema,
@@ -261,6 +270,7 @@ export const supportTicketsResultSchema = v.object({
       creationGroupName: v.nullable(v.string()),
       createdAt: jsonTextSchema,
       matchingVisible: v.boolean(),
+      image: messageImageResultSchema,
     }),
   ),
 })
@@ -270,7 +280,9 @@ export const supportTicketParameterSchema = v.object({ id: positiveIntegerTextSc
 export type SupportTicketParameter = v.InferOutput<typeof supportTicketParameterSchema>
 
 /** The thread of one of the member's own requests, the oldest message first. */
-export const supportTicketMessagesResultSchema = v.array(threadMessageResultSchema)
+export const supportTicketMessagesResultSchema = v.array(
+  v.object({ ...threadMessageResultSchema.entries, image: messageImageResultSchema }),
+)
 export type SupportTicketMessagesResult = v.InferOutput<typeof supportTicketMessagesResultSchema>
 
 /** The longest page of the booking list. */

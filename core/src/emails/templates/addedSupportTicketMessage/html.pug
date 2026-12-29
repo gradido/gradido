@@ -18,9 +18,13 @@ block content
   .content
     h2= t('emails.addedSupportTicketMessage.readMessage')
     div(class="p_content")
-      p
-        //- What the moderator typed, through +humanText only: bold as in the thread.
-        +humanText(t('emails.addedSupportTicketMessage.message', { message }), { bold: true })
+      //- a picture is not in the mail; the words may be left out with one
+      if hasImage
+        p= t('emails.customEmail.imageNote')
+      if message
+        p
+          //- What the moderator typed, through +humanText only: bold as in the thread.
+          +humanText(t('emails.addedSupportTicketMessage.message', { message }), { bold: true })
       p= t('emails.addedSupportTicketMessage.toAnswer')
       //- "Antworten und schließen": the member may still write, and the request opens again.
       if closed

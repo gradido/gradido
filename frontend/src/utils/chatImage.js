@@ -5,8 +5,8 @@ import {
   AVATAR_SOURCE_MAX_BYTES,
   encodeUnderTarget,
   isHeicFileName,
-} from '@/utils/avatarImage'
-import { CHAT_IMAGE_UNEDITED, chatImageCut, drawChatImageCut } from '@/utils/chatImageEdit'
+} from './avatarImage'
+import { CHAT_IMAGE_UNEDITED, chatImageCut, drawChatImageCut } from './chatImageEdit'
 
 // A picture in a chat message (P7) is made small here, in the browser, before it goes anywhere
 // (E-041, E-046): the server gets a finished JPEG as base64 in one mutation, the way the avatar

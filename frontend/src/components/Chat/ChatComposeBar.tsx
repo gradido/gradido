@@ -15,14 +15,16 @@ import {
 import { useI18n } from 'vue-i18n'
 import { ChatFileHint } from '@/components/Chat/ChatFileHint'
 import { ChatImageEditor } from '@/components/Chat/ChatImageEditor'
+import { ChosenPicturePreview } from '@/components/Chat/ChosenPicturePreview'
 import { EmojiPicker } from '@/components/Inputs/EmojiPicker'
 import { useFieldOutOfSight } from '@/composables/useFieldOutOfSight'
 import { usePastedImage } from '@/composables/usePastedImage'
 import { chatImageProblemWords, encodeChatImage, openChatImage } from '@/utils/chatImage'
-import { CHAT_IMAGE_UNEDITED, chatImageCut, drawChatImageCut } from '@/utils/chatImageEdit'
+import { CHAT_IMAGE_UNEDITED } from '@/utils/chatImageEdit'
 import { chatNotifyFor } from '@/utils/chatNotify'
 import { offersEmojiPicker } from '@/utils/emojiChoice'
 import { isComputer } from '@/utils/isComputer'
+import type { ChosenPicture } from '@/utils/messagePicture'
 import { pasteIsFor } from '@/utils/pastedImage'
 import { MESSAGE_MAX_CHARS, message as messageSchema } from '@/validationSchemas'
 import IMdiCamera from '~icons/mdi/camera'
@@ -33,7 +35,6 @@ import IMdiFileDocument from '~icons/mdi/file-document'
 import IMdiImage from '~icons/mdi/image'
 import IMdiImageOutline from '~icons/mdi/image-outline'
 import IMdiPaperclip from '~icons/mdi/paperclip'
-import IMdiPencil from '~icons/mdi/pencil'
 import IMdiPencilOutline from '~icons/mdi/pencil-outline'
 import IMdiReplyOutline from '~icons/mdi/reply-outline'
 import IMdiSend from '~icons/mdi/send'
@@ -41,12 +42,6 @@ import classes from './ChatComposeBar.module.scss'
 
 /** What the member did to a picture in the editor (utils/chatImageEdit). */
 type ChatImageEdit = typeof CHAT_IMAGE_UNEDITED
-
-/** A picture chosen for the next message: as chosen, and what was done to it. */
-interface ChatPicture {
-  source: Awaited<ReturnType<typeof openChatImage>>
-  edit: ChatImageEdit
-}
 
 /** The message of one's own that is being changed (`editing`). */
 interface ChatEditing {
@@ -67,7 +62,7 @@ interface ChatReplying {
 /** What waits for the next bar of a conversation (utils/chatDraft). */
 interface ChatDraftContent {
   text: string
-  picture: ChatPicture | null
+  picture: ChosenPicture | null
   alsoByEmail: boolean | null
 }
 
@@ -84,14 +79,14 @@ interface ChatDraft {
 interface BarContent {
   text: string
   alsoByEmail: boolean
-  picture: ChatPicture | null
+  picture: ChosenPicture | null
 }
 
 /** What went out with a press; `text: null` for a short answer, which is no field's text. */
 interface Submitted {
   text: string | null
   alsoByEmail: boolean
-  picture: ChatPicture | null
+  picture: ChosenPicture | null
   keyboard?: boolean
 }
 
@@ -109,9 +104,6 @@ const SHOW_REMAINING_BELOW = 200
  * the message is to go all the same (coderabbit, PR #4010).
  */
 const PAINT_WAIT_MS = 200
-
-/** The preview's square, in CSS pixels (the stylesheet's 3.5rem). */
-const THUMB = 56
 
 /**
  * The line under the thread that writes to the person in it (P3, mockup E V03).
@@ -232,7 +224,7 @@ export const ChatComposeBar = defineComponent({
      * The picture that waits with it -- none for a bar that takes no picture (`textOnly`): what it
      * cannot show, it does not send.
      */
-    const leftPicture = props.textOnly ? null : ((left?.picture ?? null) as ChatPicture | null)
+    const leftPicture = props.textOnly ? null : ((left?.picture ?? null) as ChosenPicture | null)
     /**
      * The words the window handed in, as the bar found them when it was made (`initialText`): the
      * window's to give again, and no draft of the member's until they are changed.
@@ -279,7 +271,7 @@ export const ChatComposeBar = defineComponent({
      * It does wait for the next bar while the wallet runs (`draft`), where the window was closed over
      * it (`leftPicture`).
      */
-    const picture = shallowRef<ChatPicture | null>(leftPicture)
+    const picture = shallowRef<ChosenPicture | null>(leftPicture)
     /** A picture is being opened, or made small for sending; the button waits for it. */
     const preparing = ref(false)
     /** Why the last picture chosen could not be made ready (ChatImageError), or null. */
@@ -771,47 +763,6 @@ export const ChatComposeBar = defineComponent({
       }
     }
 
-    const thumb = ref<HTMLCanvasElement | null>(null)
-
-    /**
-     * Draws the preview: the cutout, filling the square from its middle, at the screen's own
-     * resolution (at most twice, as the avatar's preview). The same drawing as the editor's and the
-     * picture that is sent (drawChatImageCut), so the three show the same part.
-     */
-    const drawThumb = () => {
-      const canvas = thumb.value
-      const chosen = picture.value
-      if (!canvas || !chosen) {
-        return
-      }
-      const size = Math.round(THUMB * Math.min(2, window.devicePixelRatio || 1))
-      canvas.width = size
-      canvas.height = size
-      const context = canvas.getContext('2d')
-      if (!context) {
-        return
-      }
-      const { source, edit } = chosen
-      const cut = chatImageCut(source.width, source.height, edit)
-      const scale = Math.max(size / cut.width, size / cut.height)
-      const width = cut.width * scale
-      const height = cut.height * scale
-      context.imageSmoothingEnabled = true
-      context.imageSmoothingQuality = 'high'
-      drawChatImageCut(context, source.image, source.width, source.height, edit, {
-        x: (size - width) / 2,
-        y: (size - height) / 2,
-        width,
-        height,
-      })
-    }
-    watch([picture, preparing], async () => {
-      await nextTick()
-      drawThumb()
-    })
-    /** A picture the draft brought along stands in the bar from its first moment: so does its preview. */
-    onMounted(drawThumb)
-
     /**
      * The paperclip's menu (E-044, F1): "Foto aufnehmen" on a phone or a tablet (E-047), "Bild" and
      * "Datei". It closes when an entry is chosen, on Esc and on a press anywhere else; the focus goes
@@ -1198,61 +1149,13 @@ export const ChatComposeBar = defineComponent({
           </div>
         ) : null}
 
-        {/* The picture that goes with the next message (the mockup, "Bild gewählt, vor dem Senden"):
-            while it is opened, and again while it is made small for sending, a quiet square and "Bild
-            wird vorbereitet …"; otherwise the picture as it will go -- drawn from the picture as
-            chosen, cut as the member cut it (E-047) -- with "Bild" and "Wird mit Deiner Nachricht
-            gesendet.", and a round button to take it off. */}
         {!props.editing && (preparing.value || picture.value) ? (
-          <div class={cls('chat-compose-attached')} data-test='chat-compose-attached'>
-            {preparing.value ? (
-              <span class={cls('chat-compose-attached-wait')} aria-hidden='true' />
-            ) : (
-              // A press on the picture opens the editor as the pencil does; the pencil is the one the
-              // keyboard and a screen reader reach, so the picture is not a second stop.
-              <canvas
-                ref={thumb}
-                class={cls('chat-compose-attached-picture')}
-                aria-hidden='true'
-                data-test='chat-compose-attached-picture'
-                onClick={openEditor}
-              />
-            )}
-            <div class={cls('chat-compose-attached-words')} data-test='chat-compose-attached-words'>
-              {preparing.value ? (
-                t('chatThread.imagePreparing')
-              ) : (
-                <>
-                  {t('chatThread.imageReady')} <small>{t('chatThread.imageReadyHint')}</small>
-                </>
-              )}
-            </div>
-            {/* "Bild bearbeiten" (E-047): turn, mirror, cut -- a choice, never a step on the way. */}
-            {!preparing.value ? (
-              <button
-                type='button'
-                class={cls('chat-compose-attached-remove', 'chat-compose-attached-edit')}
-                aria-label={t('chatThread.imageEdit')}
-                title={t('chatThread.imageEdit')}
-                data-test='chat-compose-attached-edit'
-                onClick={openEditor}
-              >
-                <IMdiPencil class={cls('chat-compose-attached-remove-icon')} aria-hidden='true' />
-              </button>
-            ) : null}
-            {!preparing.value ? (
-              <button
-                type='button'
-                class={cls('chat-compose-attached-remove')}
-                aria-label={t('chatThread.imageRemove')}
-                title={t('chatThread.imageRemove')}
-                data-test='chat-compose-attached-remove'
-                onClick={removePicture}
-              >
-                <IMdiClose class={cls('chat-compose-attached-remove-icon')} aria-hidden='true' />
-              </button>
-            ) : null}
-          </div>
+          <ChosenPicturePreview
+            picture={picture.value}
+            preparing={preparing.value}
+            onEdit={openEditor}
+            onRemove={removePicture}
+          />
         ) : null}
 
         {/* Three short answers, one tap each (Bernd, 09.10.2026, E-069): for the member's first word

@@ -34,6 +34,16 @@ vi.mock('@/store/useWalletStore', async () => {
   const store = reactive({ supportTicketsActive: null })
   return { useWalletStore: () => store, __store: store }
 })
+const mockPictureInput = vi.hoisted(() => vi.fn())
+const mockRememberChatImage = vi.hoisted(() => vi.fn())
+vi.mock('@/utils/messagePicture', async (original) => ({
+  ...(await original()),
+  pictureInput: mockPictureInput,
+}))
+vi.mock('@/composables/useChatImages', async (original) => ({
+  ...(await original()),
+  rememberChatImage: mockRememberChatImage,
+}))
 vi.mock('@/composables/useChatUpdates', () => ({
   pollChatNow: (...args) => mockPollChatNow(...args),
 }))
@@ -60,6 +70,20 @@ vi.mock('@/components/Inputs/ValidatedInput', () => ({
       '<textarea :maxlength="maxlength" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
   },
 }))
+// It has a spec of its own; here it matters what it hands to the form.
+vi.mock('@/components/Chat/MessageAttachments', () => ({
+  MessageAttachments: {
+    name: 'MessageAttachments',
+    props: ['picture', 'held'],
+    emits: ['update:picture', 'update:opening'],
+    methods: {
+      clear() {
+        this.$emit('update:picture', null)
+      },
+    },
+    template: '<div />',
+  },
+}))
 vi.mock('@/components/ThemedSelect', () => ({
   ThemedSelect: { name: 'ThemedSelect', props: ['modelValue', 'options'], template: '<select />' },
 }))
@@ -72,6 +96,7 @@ const sendButton = (wrapper) => wrapper.find('[data-test="support-send"]')
 describe('SupportForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockPictureInput.mockResolvedValue(null)
     __choice.selected.value = null
     __choice.selectedLabel.value = ''
     __store.supportTicketsActive = null
@@ -98,6 +123,41 @@ describe('SupportForm', () => {
     expect(sendButton(wrapper).attributes('disabled')).toBeUndefined()
   })
 
+  it('files the request with its picture, made small, and lets it go with the words', async () => {
+    const chosen = { source: { image: {}, width: 800, height: 600 }, edit: {} }
+    const image = { data: 'cGljdHVyZQ==', width: 640, height: 480 }
+    mockPictureInput.mockResolvedValue(image)
+    mockMutate.mockResolvedValue({
+      data: { createSupportTicket: { id: 12, image: { imageUuid: 'picture-1' } } },
+    })
+    const wrapper = mountForm()
+    const attachments = wrapper.findComponent({ name: 'MessageAttachments' })
+    await wrapper.find('textarea').setValue('Was sehe ich hier?')
+    await attachments.vm.$emit('update:opening', true)
+    expect(sendButton(wrapper).attributes('disabled')).toBeDefined()
+    await attachments.vm.$emit('update:opening', false)
+    await attachments.vm.$emit('update:picture', chosen)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(mockPictureInput).toHaveBeenCalledWith(chosen)
+    expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ image }))
+    expect(mockRememberChatImage).toHaveBeenCalledWith('picture-1', 'cGljdHVyZQ==')
+    expect(attachments.props('picture')).toBeNull()
+  })
+
+  it('keeps the picture where the request is refused, and says why', async () => {
+    const chosen = { source: { image: {}, width: 800, height: 600 }, edit: {} }
+    mockMutate.mockRejectedValue(new Error('CHAT_IMAGE_NOT_ACCEPTED: SIZE'))
+    const wrapper = mountForm()
+    const attachments = wrapper.findComponent({ name: 'MessageAttachments' })
+    await wrapper.find('textarea').setValue('Was sehe ich hier?')
+    await attachments.vm.$emit('update:picture', chosen)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(mockToastError).toHaveBeenCalledWith('chatThread.imageNotAccepted')
+    expect(attachments.props('picture')).toEqual(chosen)
+  })
+
   it('files the request in the group chosen, says so, and moves on', async () => {
     mockMutate.mockResolvedValue({ data: { createSupportTicket: { id: 12 } } })
     __choice.selected.value = 3
@@ -109,6 +169,7 @@ describe('SupportForm', () => {
       text: 'Wie schöpfe ich?',
       creationGroupId: 3,
       matchingVisible: false,
+      image: null,
     })
     expect(mockToastSuccess).toHaveBeenCalledWith('support.sent')
     expect(wrapper.emitted('sent')).toHaveLength(1)
@@ -180,6 +241,7 @@ describe('SupportForm', () => {
       text: 'Wie schöpfe ich?',
       creationGroupId: null,
       matchingVisible: false,
+      image: null,
     })
   })
 

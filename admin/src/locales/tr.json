@@ -623,6 +623,21 @@
       "yes": "Evet, kullanıcıyı geri yükle"
     }
   },
+  "picture": {
+    "attach": "Görsel ekle",
+    "failed": "Görsel yüklenemedi.",
+    "format": "Tarayıcın bu görseli açamıyor.",
+    "heic": "Tarayıcın bu görseli açamıyor. iPhone fotoğrafları (HEIC) doğrudan iPhone'dan gönderilebilir.",
+    "missing": "Görsel kullanılamıyor",
+    "notAccepted": "Görsel kabul edilmedi.",
+    "of": "{name} tarafından gönderilen görsel",
+    "open": "Görseli büyük göster",
+    "preparing": "Görsel hazırlanıyor …",
+    "remove": "Görseli kaldır",
+    "tooBig": "Bu görsel yeterince küçültülemiyor.",
+    "tooLarge": "Görsel 20 MB'tan büyük.",
+    "word": "Görsel"
+  },
   "projectBranding": {
     "addTooltip": "Yeni proje markalama girişi ekle",
     "chosenSpace": "Seçilen Humhub alanı: {space}",

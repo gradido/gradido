@@ -1,24 +1,32 @@
 // AI-GENERATED — not an architecture reference
 import { useMutation } from '@vue/apollo-composable'
 import { BButton, BCol, BForm, BFormTextarea, BRow, type ButtonVariant } from 'bootstrap-vue-next'
-import { computed, defineComponent, type PropType, ref } from 'vue'
+import { computed, defineComponent, type PropType, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AttachFile } from '@/components/Chat/AttachFile'
+import { MessageAttachments } from '@/components/Chat/MessageAttachments'
 import type { ContributionMessage } from '@/components/ContributionMessages/ContributionMessagesListItem'
 import { useAppToast } from '@/composables/useToast'
 import { createContributionMessage } from '@/graphql/mutations.js'
+import type { ChosenPicture } from '@/utils/messagePicture'
+
+/** What sends a message of another thread than a contribution's, with its picture. */
+export type SendMessage = (
+  message: string,
+  picture: ChosenPicture | null,
+) => Promise<ContributionMessage>
 
 /**
  * The reply field under a thread: a contribution's, or -- with `send` -- another one's (a support
- * request). `send` hands the words on and answers the message the thread shows; what it throws is
- * shown as it is. `maxLength` stops the field where the server stops.
+ * request). `send` hands the words and the picture on, which such a thread takes, and answers the
+ * message the thread shows; what it throws is shown as it is. `maxLength` stops the field where the server stops.
  */
 export const ContributionMessagesFormular = defineComponent({
   name: 'ContributionMessagesFormular',
   props: {
     contributionId: { type: Number, required: true },
     send: {
-      type: Function as PropType<(message: string) => Promise<ContributionMessage>>,
+      type: Function as PropType<SendMessage>,
       default: undefined,
     },
     maxLength: { type: Number, default: undefined },
@@ -31,17 +39,23 @@ export const ContributionMessagesFormular = defineComponent({
     const { mutate: createContributionMessageMutation } = useMutation(createContributionMessage)
 
     const formText = ref('')
+    const picture = shallowRef<ChosenPicture | null>(null)
+    const attachments = ref<{ clear: () => void } | null>(null)
+    // a picture is being opened: a message sent now would go without it
+    const opening = ref(false)
 
     const isSubmitting = ref(false)
 
-    const disabled = computed(() => formText.value === '' || isSubmitting.value)
+    const disabled = computed(
+      () => (formText.value === '' && !picture.value) || isSubmitting.value || opening.value,
+    )
 
     const onSubmit = async (event: Event) => {
       event.preventDefault()
       isSubmitting.value = true
       try {
         const message = props.send
-          ? await props.send(formText.value)
+          ? await props.send(formText.value, picture.value)
           : (
               await createContributionMessageMutation({
                 contributionId: props.contributionId,
@@ -50,6 +64,7 @@ export const ContributionMessagesFormular = defineComponent({
             )?.data.createContributionMessage
 
         formText.value = ''
+        attachments.value?.clear()
         emit('add-contribution-message', message)
         toastSuccess(t('message.reply'))
       } catch (error) {
@@ -61,6 +76,7 @@ export const ContributionMessagesFormular = defineComponent({
 
     const onReset = () => {
       formText.value = ''
+      attachments.value?.clear()
     }
 
     expose({ formText })
@@ -84,7 +100,19 @@ export const ContributionMessagesFormular = defineComponent({
                 formText.value = String(value)
               }}
             />
-            <AttachFile class='mt-2' />
+            {props.send ? (
+              <MessageAttachments
+                ref={attachments}
+                class='mt-2'
+                v-model:picture={picture.value}
+                held={isSubmitting.value}
+                onUpdate:opening={(value: boolean) => {
+                  opening.value = value
+                }}
+              />
+            ) : (
+              <AttachFile class='mt-2' />
+            )}
             <BRow class='mt-4 mb-4'>
               <BCol>
                 <BButton type='reset' variant='secondary'>

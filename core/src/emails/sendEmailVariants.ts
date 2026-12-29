@@ -67,7 +67,8 @@ export const sendAddedContributionMessageEmail = (
  * answered which request, the answer, and the way to "Meine Anfragen". `moderatorAlias` is the
  * moderator's username, as the wallet's thread names them -- null where they have none, and the
  * mail says "the support". `closed`: the answer closed the request ("Antworten und schließen"),
- * and the mail says that writing again opens it.
+ * and the mail says that writing again opens it. `hasImage`: a picture goes with the answer, whose
+ * words may be empty then -- the mail says that there is one.
  *
  * Whether the mail goes at all is the caller's: an answer, to a confirmed address (SUA-016),
  * never a note.
@@ -77,6 +78,7 @@ export const sendAddedSupportTicketMessageEmail = (
     moderatorAlias: string | null
     supportTicketNumber: number
     message: string
+    hasImage: boolean
     closed: boolean
   },
 ): Promise<Record<string, unknown> | boolean | null | Error> => {

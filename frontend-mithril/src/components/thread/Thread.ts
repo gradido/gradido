@@ -1,20 +1,24 @@
 // AI-GENERATED — not an architecture reference
+import { type PictureInput, pictureFailure } from '@frontend/utils/messagePicture'
 import m from 'mithril'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { icon } from '@/components/ui/icon'
-import { toastSuccess } from '@/components/ui/Toasts'
+import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { t } from '@/i18n'
-import type { ThreadMessage as Message } from '@/schema'
 import arrowUp from '~icons/bi/arrow-up-short'
 import { AttachFile } from './AttachFile'
-import { ThreadMessage } from './ThreadMessage'
+import { Attachments } from './Attachments'
+import { PictureDraft } from './PictureDraft'
+import { type ShownMessage, ThreadMessage } from './ThreadMessage'
 
 export type ThreadAttrs = {
-  messages: Message[]
+  messages: ShownMessage[]
   /** whether the member may write into it now */
   canReply: boolean
-  /** Sends the member's words; true once they are in the thread, else it said why not. */
-  send: (words: string) => Promise<boolean>
+  /** Sends the member's words, and a picture; true once they are there, else it said why not. */
+  send: (words: string, picture: PictureInput | null) => Promise<boolean>
+  /** whether a picture may go with the words, or alone */
+  takesPicture?: boolean
   /** where the server stops the words */
   maxLength?: number
   onclose: () => void
@@ -26,8 +30,28 @@ export type ThreadAttrs = {
  */
 export class Thread implements m.ClassComponent<ThreadAttrs> {
   #words = ''
+  readonly #picture = new PictureDraft()
 
-  view({ attrs: { messages, canReply, send, maxLength, onclose } }: m.Vnode<ThreadAttrs>) {
+  async #send(send: ThreadAttrs['send']) {
+    this.#picture.held = true
+    try {
+      if (await send(this.#words, await this.#picture.input())) {
+        this.#words = ''
+        this.#picture.clear()
+        toastSuccess(t('message.reply'))
+      }
+    } catch (error) {
+      // the picture did not become small enough: nothing was sent
+      toastError(pictureFailure(t, error) ?? t('support.failed'))
+    } finally {
+      this.#picture.held = false
+    }
+  }
+
+  view({
+    attrs: { messages, canReply, send, takesPicture, maxLength, onclose },
+  }: m.Vnode<ThreadAttrs>) {
+    const picture = this.#picture
     return m(
       '.contribution-messages-list',
       m(
@@ -39,6 +63,7 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
         canReply &&
           m(
             '.contribution-messages-formular',
+            { onpaste: takesPicture ? picture.onpaste : undefined },
             m('small.ps-2.pt-3', t('form.reply')),
             m(
               'div',
@@ -53,7 +78,9 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
                   this.#words = event.target.value
                 },
               }),
-              m(AttachFile, { class: 'mt-2' }),
+              takesPicture
+                ? m(Attachments, { class: 'mt-2', draft: picture })
+                : m(AttachFile, { class: 'mt-2' }),
               m(
                 '.row.mt-4.mb-4',
                 m(
@@ -64,6 +91,7 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
                       type: 'button',
                       onclick: () => {
                         this.#words = ''
+                        picture.clear()
                       },
                     },
                     t('form.cancel'),
@@ -75,13 +103,8 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
                     BusyButton,
                     {
                       class: 'btn-gradido',
-                      disabled: this.#words === '',
-                      onclick: async () => {
-                        if (await send(this.#words)) {
-                          this.#words = ''
-                          toastSuccess(t('message.reply'))
-                        }
-                      },
+                      disabled: (this.#words === '' && !picture.chosen) || picture.opening,
+                      onclick: () => this.#send(send),
                     },
                     t('form.reply'),
                   ),

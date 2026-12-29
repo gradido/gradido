@@ -22,7 +22,8 @@ import { graphqlRequest } from '@/graphql/client'
 import { adminCreateSupportTicketMessage } from '@/graphql/supportTickets.graphql'
 import { t } from '@/i18n'
 import { isPhone } from '@/viewport'
-import { AttachFile } from '../creationConfirm/AttachFile'
+import { Attachments } from '../creationConfirm/Attachments'
+import { PictureDraft } from '../creationConfirm/PictureDraft'
 
 interface Attrs {
   ticket: ListedSupportTicket
@@ -38,8 +39,8 @@ type AnswerTab = FormTab.MESSAGE | FormTab.NOTE
  * The form under an opened support request (K3): a message to the member -- "Antworten" makes the
  * request a question back to them, "Antworten und schließen" closes it, and the member gets a
  * mail either way -- or a note for the moderation, which changes nothing of the request and
- * reaches the member nowhere. Each tab keeps a draft of its own: words begun as a note never go
- * to the member, and by mail, because the tab was switched before "Antworten". Ctrl/Cmd+B sets
+ * reaches the member nowhere. Each tab keeps a draft of its own, words and picture: what was begun
+ * as a note never goes to the member, and by mail, because the tab was switched before "Antworten". Ctrl/Cmd+B sets
  * bold, as in the contribution's thread. What the request is after a write, the server says: the
  * page asks for its list anew.
  *
@@ -55,6 +56,10 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
   private readonly id = `support-answer-${++lastId}`
   private tab: AnswerTab = FormTab.MESSAGE
   private readonly texts: Record<AnswerTab, string> = { [FormTab.MESSAGE]: '', [FormTab.NOTE]: '' }
+  private readonly pictures: Record<AnswerTab, PictureDraft> = {
+    [FormTab.MESSAGE]: new PictureDraft(),
+    [FormTab.NOTE]: new PictureDraft(),
+  }
   private sending = false
   private box = false
   private day = ''
@@ -87,13 +92,21 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
     return this.box && (this.tab === FormTab.MESSAGE || ticket.status !== 'CLOSED')
   }
 
+  // words the server takes, or a picture that goes alone; not while one is still being made small
+  private ready() {
+    const { chosen, opening } = this.pictures[this.tab]
+    return !this.sending && !opening && sendable(this.texts[this.tab], chosen !== null)
+  }
+
   private async send(attrs: Attrs, close: boolean) {
     const { ticket, onwritten } = attrs
     const tab = this.tab
     const text = this.texts[tab]
+    const picture = this.pictures[tab]
+    const image = picture.chosen
     const waits = this.waits(attrs)
-    // one write at a time, only words the server takes, and no moment that is none
-    if (this.sending || !sendable(text) || (waits && (close || !this.day || !isTime(this.time)))) {
+    // one write at a time, only what the server takes, and no moment that is none
+    if (!this.ready() || (waits && (close || !this.day || !isTime(this.time)))) {
       return
     }
     // The box goes only where it was touched -- untouched, the request keeps what it has -- and
@@ -108,21 +121,25 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
     }
     const note = tab === FormTab.NOTE
     this.sending = true
+    picture.held = true
     const answer = await graphqlRequest(
       adminCreateSupportTicketMessage,
       answerVariables(ticket.id, text, {
         note,
         close,
         resubmissionAt: goes ? (resubmission?.toISOString() ?? null) : undefined,
+        image: image ?? undefined,
       }),
     )
     this.sending = false
+    picture.held = false
     if (answer.success) {
       toastSuccess(t('message.request'))
       // the draft that went, the other tab's stays -- and words typed while it went stay too
       if (this.texts[tab] === text) {
         this.texts[tab] = ''
       }
+      picture.clear()
       // What the box shows is what the request has now: untouched again -- unless it changed
       // while the write went.
       if (goes && this.box === sent.box && this.day === sent.day && this.time === sent.time) {
@@ -143,10 +160,7 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
   view({ attrs }: Vnode<Attrs>) {
     const waits = this.waits(attrs)
     // a time that is no hh:mm, or a box without a day, sends nothing: what was meant is not guessed
-    const disabled =
-      this.sending ||
-      !sendable(this.texts[this.tab]) ||
-      (waits && (!this.day || !isTime(this.time)))
+    const disabled = !this.ready() || (waits && (!this.day || !isTime(this.time)))
     const tooLong = (tab: AnswerTab) => charactersOf(this.texts[tab]) > MESSAGE_MAX_CHARS
     const hintId = (tab: AnswerTab) => `${this.id}-too-long-${tab}`
     // Functions, not vnodes: each tab draws its own field, with its own draft, and Mithril draws a
@@ -255,7 +269,9 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
             onreset: (event: Event) => {
               event.preventDefault()
               this.texts[this.tab] = ''
+              this.pictures[this.tab].clear()
             },
+            onpaste: this.pictures[this.tab].onpaste,
           },
           [
             resubmission,
@@ -276,7 +292,7 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
                   content: [
                     field(FormTab.MESSAGE, t('moderator.message')),
                     hint(FormTab.MESSAGE),
-                    m(AttachFile),
+                    m(Attachments, { draft: this.pictures[FormTab.MESSAGE] }),
                   ],
                 },
                 {
@@ -288,7 +304,7 @@ export class SupportAnswerForm implements ClassComponent<Attrs> {
                   content: [
                     field(FormTab.NOTE, t('moderator.notice')),
                     hint(FormTab.NOTE),
-                    m(AttachFile),
+                    m(Attachments, { draft: this.pictures[FormTab.NOTE] }),
                   ],
                 },
               ],

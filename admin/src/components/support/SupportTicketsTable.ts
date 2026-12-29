@@ -37,6 +37,8 @@ import questionSquareIcon from '~icons/bi/question-square'
 import searchIcon from '~icons/bi/search'
 import trashIcon from '~icons/bi/trash'
 import priorityIcon from '~icons/ic/round-priority-high'
+import imageIcon from '~icons/mdi/image'
+import { MessagePicture } from '../creationConfirm/MessagePicture'
 import { messageWords } from '../creationConfirm/messageWords'
 import { SupportTicketThread, type TicketWithMember } from './SupportTicketThread'
 
@@ -336,6 +338,19 @@ export class SupportTicketsTable implements ClassComponent<Attrs> {
           },
           messageWords(ticket.text, 'DIALOG'),
         ),
+        ticket.image && whole
+          ? m(MessagePicture, {
+              image: ticket.image,
+              name: ticket.user?.alias ?? '',
+            })
+          : null,
+        // folded, a sign that there is one
+        ticket.image && !whole
+          ? m('small.text-muted', { 'data-test': 'support-ticket-has-picture' }, [
+              icon(imageIcon, { 'aria-hidden': 'true' }),
+              ` ${t('picture.word')}`,
+            ])
+          : null,
         closing ? m('small.no-select', [m('hr'), ` ${closing}`]) : null,
       ]
     }

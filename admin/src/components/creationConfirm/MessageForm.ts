@@ -364,7 +364,10 @@ export class MessageForm implements ClassComponent<Attrs> {
               tabs: [
                 {
                   title: withTooltip(t('moderator.message'), t('moderator.message-tooltip')),
-                  content: [textField(t('contributionLink.memo')), m(AttachFile)],
+                  content: [
+                    textField(t('contributionLink.memo')),
+                    m(AttachFile, { class: 'mt-2' }),
+                  ],
                 },
                 {
                   title: withTooltip(t('moderator.notice'), t('moderator.notice-tooltip')),
@@ -381,7 +384,7 @@ export class MessageForm implements ClassComponent<Attrs> {
                             : t('contributionMessagesForm.noteWakesResubmissionPlain'),
                         )
                       : null,
-                    m(AttachFile),
+                    m(AttachFile, { class: 'mt-2' }),
                   ],
                 },
                 {

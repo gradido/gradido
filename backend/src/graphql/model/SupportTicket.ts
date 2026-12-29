@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { SupportTicketStatus } from '@enum/SupportTicketStatus'
 import { Field, Int, ObjectType } from 'type-graphql'
+import { ChatMessageImage } from './ChatMessageImage'
 
 /**
  * A member's own support request as the member reads it (SUA-001): its number, its words, its
@@ -14,6 +15,10 @@ export class SupportTicket {
 
   @Field(() => String)
   text: string
+
+  // what to fetch the picture by and its size, never the picture; null without one
+  @Field(() => ChatMessageImage, { nullable: true })
+  image: ChatMessageImage | null
 
   @Field(() => SupportTicketStatus)
   status: SupportTicketStatus

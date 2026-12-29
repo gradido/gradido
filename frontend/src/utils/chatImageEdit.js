@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { nextRotation } from '@/utils/avatarGeometry'
+import { nextRotation } from './avatarGeometry'
 
 // A chat picture turned, mirrored and cut before it goes (E-047), the way the avatar's cropper does
 // it for its square: the frame stands, the picture is moved under it and made larger with "Größe".

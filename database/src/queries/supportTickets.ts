@@ -18,12 +18,13 @@ import {
   sql,
 } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { creationGroupTagKey } from 'shared'
+import { creationGroupTagKey, Uuid } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import {
   creationGroupsTable,
   SupportTicketInsert,
   SupportTicketStatus,
+  supportTicketImagesTable,
   supportTicketsTable,
   usersTable,
 } from '../schemas/drizzle.schema'
@@ -43,6 +44,31 @@ const UNFINISHED: SupportTicketStatus[] = [
 const leaveAfter = (status: SupportTicketStatus | undefined) =>
   status === undefined || UNFINISHED.includes(status) ? {} : { matchingVisible: false }
 
+/** `support_ticket_message_id` of the picture of a request's own words: no message of its thread. */
+export const IMAGE_OF_THE_REQUEST = 0
+
+/**
+ * What a list or a thread names a picture by, never the picture itself: what to fetch it by, and
+ * the room to keep for it. Null where there is none.
+ */
+export interface SupportTicketImageInfo {
+  imageUuid: Uuid
+  width: number
+  height: number
+}
+
+/** The columns of a SupportTicketImageInfo, for a select with the table left joined. */
+export const supportTicketImageInfo = {
+  imageUuid: supportTicketImagesTable.imageUuid,
+  width: supportTicketImagesTable.width,
+  height: supportTicketImagesTable.height,
+}
+
+const imageOfTheRequest = and(
+  eq(supportTicketImagesTable.supportTicketId, supportTicketsTable.id),
+  eq(supportTicketImagesTable.supportTicketMessageId, IMAGE_OF_THE_REQUEST),
+)
+
 /**
  * A member's own request as the member reads it (migration 0173): its number, its words, its
  * state, its group, when it was filed and whether the support may look at their matching --
@@ -56,6 +82,7 @@ export interface SupportTicketOfMember {
   creationGroupTag: string | null
   creationGroupName: string | null
   matchingVisible: boolean
+  image: SupportTicketImageInfo | null
 }
 
 /** Files a request and answers its number. The time is the caller's, so that it can answer it. */
@@ -128,12 +155,14 @@ export async function dbSelectSupportTicketsOfUser(
         creationGroupTag: creationGroupsTable.tag,
         creationGroupName: creationGroupsTable.name,
         matchingVisible: supportTicketsTable.matchingVisible,
+        image: supportTicketImageInfo,
       })
       .from(supportTicketsTable)
       .leftJoin(
         creationGroupsTable,
         eq(creationGroupsTable.id, supportTicketsTable.creationGroupId),
       )
+      .leftJoin(supportTicketImagesTable, imageOfTheRequest)
       .where(eq(supportTicketsTable.userId, userId))
       .orderBy(desc(supportTicketsTable.id))
       .limit(limit)
@@ -284,6 +313,7 @@ export interface SupportTicketOfModeration {
   deletedBy: number | null
   resubmissionAt: Date | null
   matchingVisible: boolean
+  image: SupportTicketImageInfo | null
 }
 
 /**
@@ -322,12 +352,14 @@ export async function dbSelectSupportTicketsInScope(
         deletedAt: supportTicketsTable.deletedAt,
         deletedBy: supportTicketsTable.deletedBy,
         resubmissionAt: supportTicketsTable.resubmissionAt,
+        image: supportTicketImageInfo,
       })
       .from(supportTicketsTable)
       .leftJoin(
         creationGroupsTable,
         eq(creationGroupsTable.id, supportTicketsTable.creationGroupId),
       )
+      .leftJoin(supportTicketImagesTable, imageOfTheRequest)
       .where(where)
       .orderBy(desc(supportTicketsTable.id))
       .limit(limit)

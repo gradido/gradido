@@ -623,6 +623,21 @@
       "yes": "Ja, gebruiker herstellen"
     }
   },
+  "picture": {
+    "attach": "Afbeelding bijvoegen",
+    "failed": "De afbeelding kon niet worden geladen.",
+    "format": "Je browser kan deze afbeelding niet openen.",
+    "heic": "Je browser kan deze afbeelding niet openen. Een iPhone-foto (HEIC) kun je vanaf de iPhone zelf versturen.",
+    "missing": "Afbeelding niet beschikbaar",
+    "notAccepted": "De afbeelding is niet geaccepteerd.",
+    "of": "Afbeelding verstuurd door {name}",
+    "open": "Afbeelding groot bekijken",
+    "preparing": "Afbeelding wordt voorbereid …",
+    "remove": "Afbeelding verwijderen",
+    "tooBig": "Deze afbeelding kan niet klein genoeg worden gemaakt.",
+    "tooLarge": "De afbeelding is groter dan 20 MB.",
+    "word": "Afbeelding"
+  },
   "projectBranding": {
     "addTooltip": "Nieuwe projectbranding-vermelding toevoegen",
     "chosenSpace": "Gekozen Humhub-space: {space}",

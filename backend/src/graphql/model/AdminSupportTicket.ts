@@ -2,6 +2,7 @@
 import { SupportTicketMessageType } from '@enum/SupportTicketMessageType'
 import { SupportTicketStatus } from '@enum/SupportTicketStatus'
 import { Field, Int, ObjectType } from 'type-graphql'
+import { ChatMessageImage } from './ChatMessageImage'
 import { User } from './User'
 
 /**
@@ -29,6 +30,10 @@ export class AdminSupportTicket {
 
   @Field(() => String)
   text: string
+
+  // what to fetch the picture by and its size, never the picture; null without one
+  @Field(() => ChatMessageImage, { nullable: true })
+  image: ChatMessageImage | null
 
   @Field(() => SupportTicketStatus)
   status: SupportTicketStatus

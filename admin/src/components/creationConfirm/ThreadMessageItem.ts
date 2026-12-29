@@ -6,6 +6,7 @@ import { icon } from '@/components/icon'
 import { MemberAvatar } from '@/components/MemberAvatar'
 import type { ThreadMessage } from '@/data/Contribution.schema'
 import { reassignedFromTo } from '@/data/SupportTicket.logic'
+import type { MessageImage } from '@/data/SupportTicket.schema'
 import { d, t } from '@/i18n'
 import { memberAvatarSource } from '@/store/memberAvatars.store'
 import { openMemberAvatarZoom } from '@/store/memberAvatarZoom.store'
@@ -13,10 +14,12 @@ import { avatarLettering } from '@/utils/avatarLettering'
 import forwardIcon from '~icons/bi/forward-fill'
 import pencilIcon from '~icons/bi/pencil-fill'
 import stickyIcon from '~icons/bi/sticky-fill'
+import { MessagePicture } from './MessagePicture'
 import { messageWords } from './messageWords'
 
 interface Attrs {
-  message: ThreadMessage
+  /** that of a support request may bring a picture */
+  message: ThreadMessage & { image?: MessageImage | null }
   /** the member who handed the contribution in: whoever else wrote is the moderation */
   contributionUserId: number | null
 }
@@ -119,7 +122,7 @@ export class ThreadMessageItem implements ClassComponent<Attrs> {
         change
           ? m('small.d-block.mt-1', { 'data-test': 'history-label' }, t('moderator.history'))
           : null,
-        handedOn && !fromTo
+        (handedOn && !fromTo) || !message.message
           ? null
           : m(
               '.mt-2',
@@ -129,6 +132,7 @@ export class ThreadMessageItem implements ClassComponent<Attrs> {
               },
               handedOn ? fromTo : messageWords(message.message, message.type),
             ),
+        message.image ? m(MessagePicture, { image: message.image, name: authorName }) : null,
       ]),
     )
   }

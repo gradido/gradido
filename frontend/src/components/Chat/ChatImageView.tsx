@@ -1,11 +1,13 @@
 // AI-GENERATED — not an architecture reference
 import { useApolloClient } from '@vue/apollo-composable'
 import { BModal } from 'bootstrap-vue-next'
+import type { DocumentNode } from 'graphql'
 import {
   computed,
   defineComponent,
   nextTick,
   onBeforeUnmount,
+  type PropType,
   ref,
   shallowRef,
   watch,
@@ -32,15 +34,24 @@ type ChatImageViewed = {
   at: string
   caption?: string
   opener?: HTMLElement | null
+  query?: DocumentNode
+  place?: ImageViewPlace
 }
 
+/** Whose large view it is: the chat's window, or the page's. Both can stand at once. */
+type ImageViewPlace = 'chat' | 'page'
+
 /**
- * The one large view of a thread, driven from useChatImages (`openChatImageView`), so the logout
- * can close it wherever it is (store.js, beside closeAvatarZoom).
+ * The one large view of the chat's thread, or of the threads on the page (`place`), driven from
+ * useChatImages (`openChatImageView`), so the logout can close it wherever it is (store.js, beside
+ * closeAvatarZoom).
  */
 export const ChatImageView = defineComponent({
   name: 'ChatImageView',
-  setup() {
+  props: {
+    place: { type: String as PropType<ImageViewPlace>, default: 'chat' },
+  },
+  setup(props) {
     const { t, d } = useI18n()
     const { client } = useApolloClient()
 
@@ -49,17 +60,21 @@ export const ChatImageView = defineComponent({
      * a dialog still on its way out. Taken from the shared state when it opens.
      */
     const shown = shallowRef<ChatImageViewed | null>(null)
-    const open = computed(() => Boolean(chatImageViewState.value))
+    const viewed = computed<ChatImageViewed | null>(() => {
+      const view = chatImageViewState.value as ChatImageViewed | null
+      return view && (view.place ?? 'chat') === props.place ? view : null
+    })
+    const open = computed(() => Boolean(viewed.value))
     watch(
-      chatImageViewState,
-      (view: ChatImageViewed | null) => {
+      viewed,
+      (view) => {
         if (!view) {
           return
         }
         shown.value = view
         // Here or on its way already, as a rule -- its bubble was in sight to be tapped. Where its
         // question failed, it is asked once more.
-        requestChatImage(client, view.imageUuid)
+        requestChatImage(client, view.imageUuid, view.query)
       },
       { immediate: true },
     )
@@ -127,7 +142,11 @@ export const ChatImageView = defineComponent({
 
     // ⛔ The state lives at module level and outlives this view: closing it with the view keeps a
     // picture from opening by itself the next time a thread is made.
-    onBeforeUnmount(closeChatImageView)
+    onBeforeUnmount(() => {
+      if (viewed.value) {
+        closeChatImageView()
+      }
+    })
 
     return () => (
       // The picture of a chat message, large (E-044 F4; the mockup, "Großansicht beim Antippen"):

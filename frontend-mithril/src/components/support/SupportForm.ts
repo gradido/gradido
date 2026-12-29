@@ -1,8 +1,10 @@
 // AI-GENERATED — not an architecture reference
+import { type PictureInput, pictureFailure } from '@frontend/utils/messagePicture'
 import m from 'mithril'
 import { MESSAGE_MAX_CHARS } from 'shared/browser'
 import * as v from 'valibot'
-import { AttachFile } from '@/components/thread/AttachFile'
+import { Attachments } from '@/components/thread/Attachments'
+import { PictureDraft } from '@/components/thread/PictureDraft'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
 import { Form } from '@/components/ui/form/Form'
@@ -41,6 +43,7 @@ export class SupportForm implements m.ClassComponent {
   })
   #sending = false
   #matchingVisible = false
+  readonly #picture = new PictureDraft()
   // "Abbrechen": the field drawn anew, empty
   #fieldKey = 0
 
@@ -54,6 +57,7 @@ export class SupportForm implements m.ClassComponent {
     const loading = this.#groupChoice.isLoading()
     return m(
       '.support-form',
+      { onpaste: this.#picture.onpaste },
       m(
         Form<typeof schema>,
         {
@@ -61,12 +65,28 @@ export class SupportForm implements m.ClassComponent {
           schema,
           onsubmit: async ({ text }) => {
             this.#sending = true
+            this.#picture.held = true
+            let image: PictureInput | null
+            try {
+              image = await this.#picture.input()
+            } catch (error) {
+              // the picture did not become small enough: nothing was sent
+              this.#sending = false
+              this.#picture.held = false
+              return toastError(pictureFailure(t, error) ?? t('support.failed'))
+            }
             const answer = await request(
               createSupportTicket,
-              { text, creationGroupId: group.chosen, matchingVisible: this.#matchingVisible },
+              {
+                text,
+                creationGroupId: group.chosen,
+                matchingVisible: this.#matchingVisible,
+                image,
+              },
               createSupportTicketSchema,
             )
             this.#sending = false
+            this.#picture.held = false
             if (!answer.success) {
               return toastError(supportTicketRefusal(answer.error.message))
             }
@@ -76,12 +96,17 @@ export class SupportForm implements m.ClassComponent {
           submitBusyButton: m(
             BusyButton,
             // not before the group is known; without one where its question failed
-            { class: 'btn-gradido', 'data-test': 'support-send', disabled: loading },
+            {
+              class: 'btn-gradido',
+              'data-test': 'support-send',
+              disabled: loading || this.#picture.opening,
+            },
             t('support.send'),
           ),
           oncancel: () => {
             this.#fieldKey++
             this.#matchingVisible = false
+            this.#picture.clear()
           },
         },
         m(
@@ -123,7 +148,7 @@ export class SupportForm implements m.ClassComponent {
             }),
           ]),
         ],
-        m(AttachFile, { class: 'mt-2 mb-3' }),
+        m(Attachments, { class: 'mt-2 mb-3', draft: this.#picture }),
         m(SupportMatchingTick, {
           id: 'support-matching',
           checked: this.#matchingVisible,

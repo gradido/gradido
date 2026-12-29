@@ -57,8 +57,9 @@ const VIEW = {
 describe('ChatImageView', () => {
   let wrapper
 
-  const mountView = () => {
+  const mountView = (props = {}) => {
     wrapper = mount(ChatImageView, {
+      props,
       attachTo: document.body,
       global: { stubs: { BModal: BModalStub, MdiClose: true } },
     })
@@ -80,6 +81,20 @@ describe('ChatImageView', () => {
     document.body.innerHTML = ''
     delete URL.createObjectURL
     delete URL.revokeObjectURL
+  })
+
+  it('shows the pictures of its place only: the chat window can stand over the page', async () => {
+    openChatImageView({ ...VIEW, place: 'page' })
+    mountView()
+    expect(modal().props('modelValue')).toBe(false)
+    // and does not close the other one as it goes
+    wrapper.unmount()
+    expect(chatImageViewState.value).not.toBeNull()
+    mountView({ place: 'page' })
+    expect(modal().props('modelValue')).toBe(true)
+    openChatImageView(VIEW)
+    await flushPromises()
+    expect(modal().props('modelValue')).toBe(false)
   })
 
   it('is closed while no picture is open', () => {

@@ -16,6 +16,8 @@ export interface SupportTicketAnswer {
   /** the moderator's username, as the wallet's thread names them; null where they have none */
   moderatorAlias: string | null
   message: string
+  /** a picture goes with the message: the mail says so, and does not carry it */
+  hasImage: boolean
 }
 
 /**
@@ -42,6 +44,7 @@ export async function mailMemberOfSupportAnswer({
   kind,
   moderatorAlias,
   message,
+  hasImage,
 }: SupportTicketAnswer): Promise<SupportTicketAnswerMailOutcome> {
   const logger = createLogger()
   const where = `support_ticket_id=${supportTicketId}`
@@ -62,6 +65,7 @@ export async function mailMemberOfSupportAnswer({
       moderatorAlias,
       supportTicketNumber: supportTicketId,
       message,
+      hasImage,
       closed: kind === 'ANSWER_AND_CLOSE',
     })
     // Sent only where the transport took it (chatMailWentOut): mail switched off, or refused, is no mail.

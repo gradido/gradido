@@ -27,6 +27,7 @@ const answer: SupportTicketAnswer = {
   kind: 'ANSWER',
   moderatorAlias: 'peter',
   message: WORDS,
+  hasImage: false,
 }
 const bibi = {
   id: 7,
@@ -66,8 +67,16 @@ describe('mailMemberOfSupportAnswer', () => {
       moderatorAlias: 'peter',
       supportTicketNumber: 42,
       message: WORDS,
+      hasImage: false,
       closed: false,
     })
+  })
+
+  it('says in the mail that a picture goes with the answer, whose words may be empty', async () => {
+    await mailMemberOfSupportAnswer({ ...answer, message: '', hasImage: true })
+    expect(mockCore.sendAddedSupportTicketMessageEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ message: '', hasImage: true }),
+    )
   })
 
   it('says in the mail that an answer closed the request', async () => {

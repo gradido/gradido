@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { useApolloClient } from '@vue/apollo-composable'
+import type { DocumentNode } from 'graphql'
 import {
   type CSSProperties,
   computed,
@@ -17,7 +18,7 @@ import classes from './ChatBubbleImage.module.scss'
 const c = (name: string) => [name, classes[name]]
 
 /** One of `message.images`. */
-interface ChatImage {
+export interface ChatImage {
   imageUuid: string
   width: number
   height: number
@@ -33,6 +34,8 @@ export const ChatBubbleImage = defineComponent({
   props: {
     /** One of `message.images`: `{ imageUuid, width, height }`. */
     image: { type: Object as PropType<ChatImage>, required: true },
+    /** What hands it out, where it is no chat message's (useChatImages, `requestChatImage`). */
+    query: { type: Object as PropType<DocumentNode>, default: undefined },
   },
   emits: ['open'],
   setup(props, { emit }) {
@@ -64,7 +67,7 @@ export const ChatBubbleImage = defineComponent({
         }) as CSSProperties,
     )
 
-    const request = () => requestChatImage(client, props.image.imageUuid)
+    const request = () => requestChatImage(client, props.image.imageUuid, props.query)
 
     /**
      * Asked for once its bubble is in sight: a long thread opened at its end does not fetch the

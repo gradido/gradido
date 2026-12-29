@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import CONFIG from '@frontend/config'
+import { pictureFailure } from '@frontend/utils/messagePicture'
 import { SUPPORT_TICKET_MESSAGES_MAX, SUPPORT_TICKETS_PER_DAY_MAX } from 'shared/browser'
 import { t } from '@/i18n'
 
@@ -18,5 +19,5 @@ export function supportTicketRefusal(message: string) {
   if (message.includes('SUPPORT_TICKET_NOT_FOUND')) {
     return t('support.changed')
   }
-  return t('support.failed')
+  return pictureFailure(t, { message }) ?? t('support.failed')
 }
