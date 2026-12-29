@@ -77,6 +77,7 @@ export const threadMessage = (id: number, more: Record<string, unknown> = {}) =>
   userCommunityUuid: moderator.communityUuid,
   userAvatarUpdatedAt: null,
   isModerator: false,
+  image: null,
   ...more,
 })
 

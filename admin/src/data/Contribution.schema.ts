@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { messageImageSchemaOf } from 'shared/browser'
 import * as v from 'valibot'
 import { numberedCreationGroupSchema } from './CreationGroup.schema'
 
@@ -62,6 +63,11 @@ export const contributionCountSchema = v.object({
   adminListContributions: v.object({ contributionCount: v.number() }),
 })
 
+export const messageImageSchema = messageImageSchemaOf(v.string())
+
+/** The picture that goes with a message or a request: what to ask for it by, and its size. */
+export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>
+
 /** A message of a contribution's thread: to or from the member, a note, or a change's record. */
 export const threadMessageSchema = v.object({
   id: v.number(),
@@ -76,6 +82,7 @@ export const threadMessageSchema = v.object({
   userCommunityUuid: v.nullable(v.string()),
   userAvatarUpdatedAt: v.nullable(v.string()),
   isModerator: v.boolean(),
+  image: messageImageSchema,
 })
 
 export type ThreadMessage = v.InferOutput<typeof threadMessageSchema>

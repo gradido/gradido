@@ -6,7 +6,6 @@ import { icon } from '@/components/icon'
 import { MemberAvatar } from '@/components/MemberAvatar'
 import type { ThreadMessage } from '@/data/Contribution.schema'
 import { reassignedFromTo } from '@/data/SupportTicket.logic'
-import type { MessageImage } from '@/data/SupportTicket.schema'
 import { d, t } from '@/i18n'
 import { memberAvatarSource } from '@/store/memberAvatars.store'
 import { openMemberAvatarZoom } from '@/store/memberAvatarZoom.store'
@@ -16,10 +15,12 @@ import pencilIcon from '~icons/bi/pencil-fill'
 import stickyIcon from '~icons/bi/sticky-fill'
 import { MessagePicture } from './MessagePicture'
 import { messageWords } from './messageWords'
+import type { PictureQuery } from './pictureQueries'
 
 interface Attrs {
-  /** that of a support request may bring a picture */
-  message: ThreadMessage & { image?: MessageImage | null }
+  message: ThreadMessage
+  /** what hands out the pictures of its thread */
+  pictureQuery: PictureQuery
   /** the member who handed the contribution in: whoever else wrote is the moderation */
   contributionUserId: number | null
 }
@@ -32,7 +33,7 @@ interface Attrs {
  * the line a handing on left, from which group to which.
  */
 export class ThreadMessageItem implements ClassComponent<Attrs> {
-  view({ attrs: { message, contributionUserId } }: Vnode<Attrs>) {
+  view({ attrs: { message, pictureQuery, contributionUserId } }: Vnode<Attrs>) {
     const byModeration = contributionUserId !== message.userId
     const note = message.type === 'MODERATOR'
     const change = message.type === 'HISTORY'
@@ -132,7 +133,9 @@ export class ThreadMessageItem implements ClassComponent<Attrs> {
               },
               handedOn ? fromTo : messageWords(message.message, message.type),
             ),
-        message.image ? m(MessagePicture, { image: message.image, name: authorName }) : null,
+        message.image
+          ? m(MessagePicture, { image: message.image, query: pictureQuery, name: authorName })
+          : null,
       ]),
     )
   }

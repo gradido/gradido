@@ -91,3 +91,7 @@ export function pastedPicture({ clipboardData }: ClipboardEvent): File | undefin
   }
   return [...clipboardData.files].find(({ type }) => type.startsWith('image/'))
 }
+
+/** Whether the server refused a message over its picture. */
+export const pictureRefused = (messages: string[]) =>
+  messages.some((message) => message.startsWith('CHAT_IMAGE_NOT_ACCEPTED'))

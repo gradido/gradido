@@ -17,6 +17,7 @@ describe('colleagueQuestion', () => {
     userCommunityUuid: 'c',
     userAvatarUpdatedAt: null,
     isModerator: true,
+    image: null,
     ...more,
   })
 
@@ -64,6 +65,7 @@ describe('threadAuthors', () => {
     userCommunityUuid: 'c',
     userAvatarUpdatedAt: '2026-11-01T00:00:00.000Z',
     isModerator: false,
+    image: null,
     ...more,
   })
 

@@ -3,6 +3,7 @@
 import type { DocumentNode } from 'graphql'
 import { adminCreateContributionMessage } from '@/graphql/adminCreateContributionMessage'
 import { adminUpdateContribution } from '@/graphql/adminUpdateContribution'
+import type { PictureInput } from '@/utils/messagePicture'
 import { FormTab } from './FormTab.enum'
 
 /** The contribution text's limit on the server (migration 0093): the save is blocked past it. */
@@ -72,11 +73,13 @@ type Form = {
   resubmissionAt: string | null
   // the model whose draft is in the text
   aiModel: string | null
+  // the picture of the tab, which goes with the words or alone
+  image: PictureInput | null
 }
 
 /**
  * What a save sends. Only the resubmission where nothing else changed; the message or note where
- * its tab has words; the contribution text otherwise -- also from the message's tab with an empty
+ * its tab has words or a picture; the contribution text otherwise -- also from the message's tab with an empty
  * field, where the text was changed.
  */
 export const submission = (
@@ -86,15 +89,15 @@ export const submission = (
   mutation: DocumentNode
   variables: Record<string, unknown>
 } => {
-  const { tab, text, memo, contributionId: id, resubmissionAt } = form
-  if (text === '' && memo === form.originalMemo) {
+  const { tab, text, memo, contributionId: id, resubmissionAt, image } = form
+  if (text === '' && !image && memo === form.originalMemo) {
     return {
       kind: 'resubmission',
       mutation: adminUpdateContribution,
       variables: { id, resubmissionAt },
     }
   }
-  if (tab !== FormTab.MEMO && text !== '') {
+  if (tab !== FormTab.MEMO && (text !== '' || image)) {
     return {
       kind: 'message',
       mutation: adminCreateContributionMessage,
@@ -104,6 +107,7 @@ export const submission = (
         messageType: tab === FormTab.MESSAGE ? 'DIALOG' : 'MODERATOR',
         resubmissionAt,
         ...(form.aiModel ? { aiModel: form.aiModel } : {}),
+        ...(image ? { image } : {}),
       },
     }
   }

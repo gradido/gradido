@@ -1,21 +1,21 @@
 // AI-GENERATED — not an architecture reference
 import m, { type ClassComponent, type Vnode, type VnodeDOM } from 'mithril'
-import * as v from 'valibot'
 import { Modal } from '@/components/bootstrap/Modal'
-import { type MessageImage, supportTicketImageSchema } from '@/data/SupportTicket.schema'
-import { graphqlRequest } from '@/graphql/client'
-import { adminSupportTicketImage } from '@/graphql/supportTickets.graphql'
+import type { MessageImage } from '@/data/Contribution.schema'
 import { t } from '@/i18n'
 import classes from './MessagePicture.module.css'
+import type { PictureQuery } from './pictureQueries'
 
 interface Attrs {
   image: MessageImage
+  /** what hands it out: the query of its thread */
+  query: PictureQuery
   /** who sent it, by name */
   name: string
 }
 
 /**
- * The picture that goes with the words of a support request, of a message or of a note, asked for
+ * The picture that goes with a message, with a note or with the words of a support request, asked for
  * once it is in sight and shown in the room its size gives it; a click shows it large.
  */
 export class MessagePicture implements ClassComponent<Attrs> {
@@ -26,25 +26,24 @@ export class MessagePicture implements ClassComponent<Attrs> {
   private watcher?: IntersectionObserver
 
   // a failure is no "not there": the picture is asked for again as it is opened, or there
-  private async ask({ imageUuid }: MessageImage) {
+  private async ask({ image, query }: Attrs) {
     if (this.asking || this.source || this.state === 'missing') {
       return
     }
     this.asking = true
     this.state = 'waiting'
-    const answer = await graphqlRequest(adminSupportTicketImage, { imageUuid })
+    const answer = await query(image.imageUuid)
     this.asking = false
     if (answer.success) {
-      const { adminSupportTicketImage: picture } = v.parse(supportTicketImageSchema, answer.value)
-      this.source = picture ? `data:image/jpeg;base64,${picture}` : undefined
-      this.state = picture ? 'here' : 'missing'
+      this.source = answer.value ?? undefined
+      this.state = this.source ? 'here' : 'missing'
     } else {
       this.state = 'failed'
     }
   }
 
   // what the large view shows: the picture, or why it is not there
-  private enlarged(image: MessageImage) {
+  private enlarged(attrs: Attrs) {
     switch (this.state) {
       case 'waiting':
         return m('span.spinner-border', { role: 'status' })
@@ -58,7 +57,7 @@ export class MessagePicture implements ClassComponent<Attrs> {
             {
               type: 'button',
               'data-test': 'message-picture-retry',
-              onclick: () => this.ask(image),
+              onclick: () => this.ask(attrs),
             },
             t('remark.retry'),
           ),
@@ -66,19 +65,19 @@ export class MessagePicture implements ClassComponent<Attrs> {
       case 'here':
         return m('img.img-fluid', {
           src: this.source,
-          width: image.width,
-          height: image.height,
+          width: attrs.image.width,
+          height: attrs.image.height,
           alt: '',
           'data-test': 'message-picture-large',
         })
     }
   }
 
-  oncreate({ dom, attrs: { image } }: VnodeDOM<Attrs>) {
+  oncreate({ dom, attrs }: VnodeDOM<Attrs>) {
     this.watcher = new IntersectionObserver((entries) => {
       if (entries.some(({ isIntersecting }) => isIntersecting)) {
         this.watcher?.disconnect()
-        this.ask(image)
+        this.ask(attrs)
       }
     })
     this.watcher.observe(dom)
@@ -88,7 +87,8 @@ export class MessagePicture implements ClassComponent<Attrs> {
     this.watcher?.disconnect()
   }
 
-  view({ attrs: { image, name } }: Vnode<Attrs>) {
+  view({ attrs }: Vnode<Attrs>) {
+    const { image, name } = attrs
     const { width, height } = image
     const style = { '--ratio': String(width / height), '--twice': `${width * 2}px` }
     const title = t('picture.of', { name })
@@ -114,7 +114,7 @@ export class MessagePicture implements ClassComponent<Attrs> {
               'data-test': 'message-picture',
               onclick: () => {
                 this.large = true
-                this.ask(image)
+                this.ask(attrs)
               },
             },
             // its room from its size, so that nothing below it jumps as it comes
@@ -139,7 +139,7 @@ export class MessagePicture implements ClassComponent<Attrs> {
                 this.large = false
               },
             },
-            this.enlarged(image),
+            this.enlarged(attrs),
           )
         : null,
     ])

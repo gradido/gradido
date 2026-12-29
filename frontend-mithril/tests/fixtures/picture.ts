@@ -110,3 +110,19 @@ export const CHOSEN_PICTURE = {
     'base64',
   ),
 }
+
+/** The chosen picture as it is sent with a message: a JPEG of its size. */
+export const SENT_PICTURE = { data: expect.stringMatching(/^\/9j\//), width: 64, height: 48 }
+
+/** Pastes the chosen picture into `field`, as a screenshot is. */
+export const pastePicture = (field: Locator) =>
+  field.evaluate(
+    (element, bytes) => {
+      const clipboard = new DataTransfer()
+      clipboard.items.add(new File([new Uint8Array(bytes)], 'shot.png', { type: 'image/png' }))
+      element.dispatchEvent(
+        new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }),
+      )
+    },
+    [...CHOSEN_PICTURE.buffer],
+  )

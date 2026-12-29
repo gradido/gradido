@@ -60,6 +60,7 @@ describe('submission', () => {
     contributionId: 7,
     resubmissionAt: 'then',
     aiModel: null,
+    image: null,
   }
 
   it('sends only the resubmission where nothing else changed', () => {
@@ -83,6 +84,19 @@ describe('submission', () => {
       messageType: 'MODERATOR',
       resubmissionAt: 'then',
     })
+  })
+
+  it('sends a picture with the message or the note, also without words', () => {
+    const image = { data: 'c21hbGw=', width: 4, height: 3 }
+    for (const [tab, messageType] of [
+      [FormTab.MESSAGE, 'DIALOG'],
+      [FormTab.NOTE, 'MODERATOR'],
+    ] as const) {
+      expect(submission({ ...form, tab, image })).toMatchObject({
+        kind: 'message',
+        variables: { contributionId: 7, message: '', messageType, image },
+      })
+    }
   })
 
   it('sends the changed text, also from the message tab with an empty field', () => {

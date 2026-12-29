@@ -1,7 +1,11 @@
 // AI-GENERATED — not an architecture reference
-import { messageImageSchemaOf } from 'shared/browser'
 import * as v from 'valibot'
-import { contributorSchema, threadMessageSchema, userRemarkSchema } from './Contribution.schema'
+import {
+  contributorSchema,
+  messageImageSchema,
+  threadMessageSchema,
+  userRemarkSchema,
+} from './Contribution.schema'
 
 /**
  * The member of a support request, as its row, its face and its opened card read them: the
@@ -9,16 +13,6 @@ import { contributorSchema, threadMessageSchema, userRemarkSchema } from './Cont
  * request carries beside the member (userEmail).
  */
 const supportMemberSchema = v.omit(contributorSchema, ['salutation', 'emailContact'])
-
-const messageImageSchema = messageImageSchemaOf(v.string())
-
-/** The picture that goes with a request or a message: what to ask for it by, and its size. */
-export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>
-
-/** A picture of a request or of its thread, in base64; null where there is none to see. */
-export const supportTicketImageSchema = v.object({
-  adminSupportTicketImage: v.nullable(v.string()),
-})
 
 /** A support request as the moderation lists it (adminListSupportTickets). */
 export const listedSupportTicketSchema = v.object({
@@ -62,9 +56,7 @@ export const supportTicketCountSchema = v.object({
 /** The answer to an opened request: its thread, and the remark on its member. */
 export const supportThreadSchema = v.object({
   userRemark: v.nullable(userRemarkSchema),
-  adminListSupportTicketMessages: v.array(
-    v.object({ ...threadMessageSchema.entries, image: messageImageSchema }),
-  ),
+  adminListSupportTicketMessages: v.array(threadMessageSchema),
 })
 
 /**

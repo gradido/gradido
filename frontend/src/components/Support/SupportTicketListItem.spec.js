@@ -46,7 +46,15 @@ vi.mock('@/composables/useMemberAvatars', () => ({
 vi.mock('@/components/ContributionMessages/ContributionMessagesList', () => ({
   ContributionMessagesList: {
     name: 'ContributionMessagesList',
-    props: ['messages', 'status', 'contributionId', 'replyStates', 'send', 'maxLength', 'pictureQuery'],
+    props: [
+      'messages',
+      'status',
+      'contributionId',
+      'replyStates',
+      'send',
+      'maxLength',
+      'pictureQuery',
+    ],
     emits: ['close-messages-list', 'add-contribution-message'],
     template: '<div class="thread" />',
   },
