@@ -60,10 +60,14 @@ export const threadMessageResultSchema = v.object({
   userAvatarUpdatedAt: v.nullable(jsonTextSchema),
 })
 
-/** The picture that goes with a message: what to fetch it by and its size; null without one. */
-const messageImageResultSchema = v.nullable(
-  v.object({ imageUuid: jsonTextSchema, width: v.number(), height: v.number() }),
-)
+/**
+ * The picture that goes with a message: what to fetch it by and its size; null without one. The
+ * uuid is what its reader takes one for: a value on the way into JSON, or its text.
+ */
+export function messageImageSchemaOf<TUuid extends v.GenericSchema>(imageUuid: TUuid) {
+  return v.nullable(v.object({ imageUuid, width: v.number(), height: v.number() }))
+}
+const messageImageResultSchema = messageImageSchemaOf(jsonTextSchema)
 
 const communityContributionEntries = {
   id: v.number(),

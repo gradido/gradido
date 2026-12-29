@@ -625,6 +625,7 @@
   },
   "picture": {
     "attach": "Anexar uma imagem",
+    "failed": "Não foi possível carregar a imagem.",
     "format": "O teu navegador não consegue abrir esta imagem.",
     "heic": "O teu navegador não consegue abrir esta imagem. Uma foto do iPhone (HEIC) pode ser enviada a partir do próprio iPhone.",
     "missing": "Imagem indisponível",

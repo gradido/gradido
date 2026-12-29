@@ -2,6 +2,7 @@
 import m from 'mithril'
 import { icon } from '@/components/ui/icon'
 import { Modal } from '@/components/ui/Modal'
+import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { Resource } from '@/data/Resource'
 import { request } from '@/graphql/client'
 import { supportTicketImage } from '@/graphql/supportTickets'
@@ -48,7 +49,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
     this.#watcher?.disconnect()
   }
 
-  #view({ who, name, at, caption }: MessagePictureAttrs, source?: string, missing = false) {
+  #view({ image, who, name, at, caption }: MessagePictureAttrs, source?: string) {
     const onclose = () => {
       this.#large = false
     }
@@ -85,14 +86,26 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
         'div',
         {
           class: classes.stage,
+          // dark in both modes
+          'data-bs-theme': 'dark',
           onclick: (event: MouseEvent) => {
             if (event.target === event.currentTarget) {
               onclose()
             }
           },
         },
-        source && m('img', { src: source, alt: '', 'data-test': 'chat-image-view-picture' }),
-        missing && m('p', t('chatThread.imageMissing')),
+        m(
+          Placeholder,
+          {
+            type: PlaceholderType.Block,
+            width: `min(80vw, ${image.width}px)`,
+            height: `min(60vh, ${image.height}px)`,
+            waitFor: this.#picture,
+          },
+          source
+            ? m('img', { src: source, alt: '', 'data-test': 'chat-image-view-picture' })
+            : m('p', t('chatThread.imageMissing')),
+        ),
       ),
       caption && m('div', { class: classes.caption }, messageWords(caption, 'DIALOG')),
     )
@@ -143,7 +156,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
               'data-test': 'chat-bubble-image-picture',
             }),
           ),
-      this.#large && this.#view(attrs, source, missing),
+      this.#large && this.#view(attrs, source),
     )
   }
 }

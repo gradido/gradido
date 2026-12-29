@@ -625,6 +625,7 @@
   },
   "picture": {
     "attach": "Görsel ekle",
+    "failed": "Görsel yüklenemedi.",
     "format": "Tarayıcın bu görseli açamıyor.",
     "heic": "Tarayıcın bu görseli açamıyor. iPhone fotoğrafları (HEIC) doğrudan iPhone'dan gönderilebilir.",
     "missing": "Görsel kullanılamıyor",

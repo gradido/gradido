@@ -398,6 +398,7 @@ test('signs a request with a picture, and shows its pictures once it is opened, 
   await signIn(page, '/support')
   await expect(page.getByTestId('support-ticket-has-picture')).toHaveText(de.picture.word)
   // a folded request asks for no picture
+  await settled(page)
   expect(asked(graphql, 'adminSupportTicketImage')).toEqual([])
 
   await details(page, 0).click()
@@ -821,7 +822,7 @@ test('takes no other picture while an answer is on its way: it would be lost wit
   await expect(picker).toBeEnabled()
 })
 
-test('says in the large view where a picture that could not be read is not there', async ({
+test('says in the large view where a picture could not be read, and asks again', async ({
   page,
   graphql,
 }) => {
@@ -832,6 +833,28 @@ test('says in the large view where a picture that could not be read is not there
   await signIn(page, '/support')
   await details(page, 0).click()
   await expect.poll(() => asked(graphql, 'adminSupportTicketImage').length).toBe(1)
+  await settled(page)
+  await page.getByTestId('message-picture').click()
+  const view = page.getByRole('dialog')
+  await expect(view).toContainText(de.picture.failed)
+  expect(asked(graphql, 'adminSupportTicketImage')).toHaveLength(2)
+  graphql.answer({ adminSupportTicketImage: SERVED_PICTURE })
+  await view.getByTestId('message-picture-retry').click()
+  await expect(view.getByTestId('message-picture-large')).toBeVisible()
+})
+
+test('says in the large view where a picture asked for again is not there', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({
+    adminListSupportTickets: ticketList([listedTicket(1, 1, { image: picture(1) })]),
+    adminSupportTicketImage: new Failure('Failed to fetch'),
+  })
+  await signIn(page, '/support')
+  await details(page, 0).click()
+  await expect.poll(() => asked(graphql, 'adminSupportTicketImage').length).toBe(1)
+  await settled(page)
   graphql.answer({ adminSupportTicketImage: null })
   await page.getByTestId('message-picture').click()
   await expect(page.getByRole('dialog')).toContainText(de.picture.missing)

@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import {
   communityFactsResultSchema,
+  messageImageSchemaOf,
   supportTicketsResultSchema,
   uuidv4StringSchema,
 } from 'shared/browser'
@@ -11,9 +12,7 @@ export const supportTicketStatusSchema = v.picklist(['OPEN', 'IN_PROGRESS', 'CLO
 
 export type SupportTicketStatus = v.InferOutput<typeof supportTicketStatusSchema>
 
-const messageImageSchema = v.nullable(
-  v.object({ imageUuid: uuidv4StringSchema, width: v.number(), height: v.number() }),
-)
+const messageImageSchema = messageImageSchemaOf(uuidv4StringSchema)
 
 /** The picture that goes with a message: what to ask for it by, and the room to keep for it. */
 export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>

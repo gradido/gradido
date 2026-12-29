@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { messageImageSchemaOf } from 'shared/browser'
 import * as v from 'valibot'
 import { contributorSchema, threadMessageSchema, userRemarkSchema } from './Contribution.schema'
 
@@ -9,9 +10,7 @@ import { contributorSchema, threadMessageSchema, userRemarkSchema } from './Cont
  */
 const supportMemberSchema = v.omit(contributorSchema, ['salutation', 'emailContact'])
 
-const messageImageSchema = v.nullable(
-  v.object({ imageUuid: v.string(), width: v.number(), height: v.number() }),
-)
+const messageImageSchema = messageImageSchemaOf(v.string())
 
 /** The picture that goes with a request or a message: what to ask for it by, and its size. */
 export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>
