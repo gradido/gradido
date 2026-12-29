@@ -13,10 +13,13 @@ export async function attachContributionAttachments(
     id: number
     image?: ChatMessageImage | null
     fileLink?: string | null
-    messages?: ContributionMessage[] | null
+    messages?: Pick<ContributionMessage, 'id' | 'image'>[] | null
   }[],
 ): Promise<void> {
-  const rows = await dbSelectContributionAttachments(contributions.map(({ id }) => id))
+  const rows = await dbSelectContributionAttachments(
+    contributions.map(({ id }) => id),
+    contributions.flatMap(({ messages }) => messages?.map(({ id }) => id) ?? []),
+  )
   for (const contribution of contributions) {
     const attached = rows.filter(({ contributionId }) => contributionId === contribution.id)
     const imageOf = (messageId: number) => {

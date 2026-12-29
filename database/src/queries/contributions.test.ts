@@ -170,7 +170,7 @@ describe('contributions query test', () => {
     await file(withPictures, own)
     await file(withPictures, ofMessage, 77)
     try {
-      const rows = await dbSelectContributionAttachments([withPictures, deleted, 424242])
+      const rows = await dbSelectContributionAttachments([withPictures, deleted, 424242], [77, 78])
       expect(rows).toHaveLength(3)
       expect(rows).toEqual(
         expect.arrayContaining([
@@ -184,8 +184,12 @@ describe('contributions query test', () => {
           { contributionId: deleted, fileLink: null, contributionMessageId: null, image: null },
         ]),
       )
-      expect(await dbSelectContributionAttachments([without])).toHaveLength(1)
-      expect(await dbSelectContributionAttachments([])).toEqual([])
+      // of a message not asked for, as a note the list leaves out, nothing is named
+      expect(await dbSelectContributionAttachments([withPictures, without], [78])).toEqual([
+        { contributionId: withPictures, fileLink, contributionMessageId: NO_MESSAGE, image: own },
+        { contributionId: without, fileLink: null, contributionMessageId: null, image: null },
+      ])
+      expect(await dbSelectContributionAttachments([], [])).toEqual([])
     } finally {
       await db.delete(contributionImagesTable)
     }

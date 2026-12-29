@@ -8,17 +8,19 @@ import {
   ContributionsInsert,
   contributionImagesTable,
   contributionsTable,
+  NO_MESSAGE,
 } from '../schemas/drizzle.schema'
 
 /**
- * The link to files of these contributions, and what their pictures and those of their threads are
- * named by -- what to fetch each by and its size, never the picture: a row for each picture, one
- * without for a contribution that has none. In one query for a whole page of a list.
- *
- * ⛔ With the pictures of the moderation's notes: the caller names a picture only beside a message
- * it shows.
+ * The link to files of these contributions, and what their pictures and those of these messages of
+ * their threads are named by -- what to fetch each by and its size, never the picture: a row for
+ * each picture, one without for a contribution that has none. In one query for a whole page of a
+ * list.
  */
-export async function dbSelectContributionAttachments(contributionIds: number[]) {
+export async function dbSelectContributionAttachments(
+  contributionIds: number[],
+  contributionMessageIds: number[],
+) {
   if (contributionIds.length === 0) {
     return []
   }
@@ -36,7 +38,13 @@ export async function dbSelectContributionAttachments(contributionIds: number[])
     .from(contributionsTable)
     .leftJoin(
       contributionImagesTable,
-      eq(contributionImagesTable.contributionId, contributionsTable.id),
+      and(
+        eq(contributionImagesTable.contributionId, contributionsTable.id),
+        inArray(contributionImagesTable.contributionMessageId, [
+          NO_MESSAGE,
+          ...contributionMessageIds,
+        ]),
+      ),
     )
     .where(inArray(contributionsTable.id, contributionIds))
 }

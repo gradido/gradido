@@ -284,6 +284,10 @@ describe('the link in its own field', () => {
     'www.swisstransfer.com/d/1',
     'https://a b.de',
     'https://localhost',
+    'https://example.org:port/a',
+    'https://example.org:/a',
+    'https://www.dropbox.com@example.org/a',
+    'https://-example.org/a',
     'https://example.org/a.',
     'https://example.org/"a"',
     'https://example.org/a https://example.org/b',
@@ -295,6 +299,7 @@ describe('the link in its own field', () => {
   it('stands under the words, or alone, and leaves words without one as they are', () => {
     expect(withFileLink('Die Fotos', DROPBOX)).toBe(`Die Fotos\n${DROPBOX}`)
     expect(withFileLink('', DROPBOX)).toBe(DROPBOX)
+    expect(withFileLink(' Die Fotos \n\n', DROPBOX)).toBe(`Die Fotos\n${DROPBOX}`)
     expect(withFileLink('Die Fotos', null)).toBe('Die Fotos')
   })
 })

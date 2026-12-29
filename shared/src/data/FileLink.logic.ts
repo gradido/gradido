@@ -34,17 +34,23 @@ const LINKED = String.raw`[-\p{L}\p{N}@:%._+~#=]*\.[\p{L}\p{N}](?:[-\p{L}\p{N}()
 /** A link among words (`messageParts`). */
 export const WEB_LINK = new RegExp(`https?://${LINKED}`, 'iu')
 
-/** A link to files as the field "Link zur Datei" takes it: one that is drawn whole. */
-export const FILE_LINK = new RegExp(`^https://${LINKED}$`, 'u')
+/**
+ * A link to files as the field "Link zur Datei" takes it: one that is drawn whole, with a name and
+ * a port a browser can open.
+ */
+export const FILE_LINK = new RegExp(
+  String.raw`^https://(?=(?:[\p{L}\p{N}][-\p{L}\p{N}]*\.)+[\p{L}\p{N}][-\p{L}\p{N}]*(?::\d{1,5})?(?:[/?#]|$))${LINKED}$`,
+  'u',
+)
 export const FILE_LINK_MAX_CHARS = 512
 
 /**
- * The words with the link to files under them: how a message and a support request are sent, and how
+ * The words, without the blanks around them, with the link to files under them: how a message and a support request are sent, and how
  * a contribution, which keeps the link beside its words, is shown. The link draws as a card there
  * (`messageParts`).
  */
 export function withFileLink(words: string, fileLink: string | null): string {
-  return [words, fileLink].filter(Boolean).join('\n')
+  return fileLink ? [words.trim(), fileLink].filter(Boolean).join('\n') : words
 }
 
 /**

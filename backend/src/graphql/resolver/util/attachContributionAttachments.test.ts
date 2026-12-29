@@ -39,11 +39,19 @@ describe('attachContributionAttachments', () => {
       { contributionId: 2, fileLink: null, contributionMessageId: 0, image: ofOther },
       { contributionId: 3, fileLink: null, contributionMessageId: null, image: null },
     ])
-    const messages: any[] = [{ id: 11 }, { id: 12 }]
-    const page: any[] = [{ id: 1, messages }, { id: 2, messages: null }, { id: 3 }]
+    const messages = [
+      { id: 11, image: null },
+      { id: 12, image: null },
+    ]
+    const page = [{ id: 1, messages }, { id: 2, messages: null }, { id: 3 }]
     await attachContributionAttachments(page)
 
-    expect(mockDbSelectContributionAttachments.mock.calls).toEqual([[[1, 2, 3]]])
+    expect(mockDbSelectContributionAttachments.mock.calls).toEqual([
+      [
+        [1, 2, 3],
+        [11, 12],
+      ],
+    ])
     expect(page).toEqual([
       {
         id: 1,
@@ -56,17 +64,6 @@ describe('attachContributionAttachments', () => {
       },
       { id: 2, fileLink: null, image: ofOther, messages: null },
       { id: 3, fileLink: null, image: null },
-    ])
-  })
-
-  it('names nothing of a note the list left out', async () => {
-    mockDbSelectContributionAttachments.mockResolvedValue([
-      { contributionId: 1, fileLink: null, contributionMessageId: 13, image: picture(4) },
-    ])
-    const page: any[] = [{ id: 1, messages: [{ id: 11 }] }]
-    await attachContributionAttachments(page)
-    expect(page).toEqual([
-      { id: 1, fileLink: null, image: null, messages: [{ id: 11, image: null }] },
     ])
   })
 })
