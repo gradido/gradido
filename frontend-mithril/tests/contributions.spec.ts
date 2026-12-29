@@ -995,12 +995,17 @@ test.describe('the own contributions', () => {
     await openAttached(page, graphql)
     await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
     graphql.answer({
-      ...list([contribution(3, { image: picture(2) })]),
-      contributionImage: KEPT_FACE,
+      updateContribution: () => {
+        graphql.answer({
+          ...list([{ ...ATTACHED, image: picture(2) }]),
+          contributionImage: KEPT_FACE,
+        })
+        return { id: 3 }
+      },
     })
     await change(page, graphql)
     await expect(row(page, 3).getByTestId('chat-bubble-image')).toBeVisible()
-    await expect(row(page, 3).getByTestId('chat-file-card')).toHaveCount(0)
+    await expect(row(page, 3).getByTestId('chat-file-card')).toHaveAttribute('href', FILE)
     await expect
       .poll(() => graphql.sentFor('contributionImage').at(-1)?.variables)
       .toEqual({ imageUuid: picture(2).imageUuid })

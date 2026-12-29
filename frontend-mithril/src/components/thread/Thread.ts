@@ -75,6 +75,8 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
                 value: this.#words,
                 placeholder: t('form.memo'),
                 maxlength: wordsMax,
+                // what is typed while they are on their way would go with them, or be lost
+                disabled: attachments.held,
                 rows: 8,
                 // the template's height of a field would override `rows`
                 style: { height: 'auto' },

@@ -111,6 +111,8 @@ export const ContributionMessagesFormular = defineComponent({
               modelValue={formText.value}
               placeholder={t('form.memo')}
               maxlength={maxLength.value}
+              // what is typed while they are on their way would go with them, or be lost
+              disabled={isSubmitting.value}
               rows={8}
               style={{ height: 'auto' }}
               onUpdate:modelValue={(value) => {

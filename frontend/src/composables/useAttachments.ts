@@ -18,12 +18,16 @@ export function useAttachments() {
   const picture = shallowRef<ChosenPicture | null>(null)
   const { opening, problem, open, choose, forget } = usePictureOpening((chosen) => {
     picture.value = chosen
+    removed = false
   })
   const fileLink = ref('')
   // the field stands once the hint to SwissTransfer was opened, and where there is a link
   const fileLinkShown = ref(false)
   /** the picture that was there before, as it was opened: untouched, it is not sent again */
   let kept: ChosenPicture | null = null
+  let hasStored = false
+  /** what stood there was taken off, also where the one there before never came */
+  let removed = false
 
   const link = computed(() => fileLink.value.trim() || null)
   /** What the link takes of the room of words it goes under (withFileLink). */
@@ -35,10 +39,13 @@ export function useAttachments() {
   const removePicture = () => {
     forget()
     picture.value = null
+    removed = hasStored
   }
   const clear = () => {
     removePicture()
     kept = null
+    hasStored = false
+    removed = false
     fileLink.value = ''
     fileLinkShown.value = false
   }
@@ -61,6 +68,7 @@ export function useAttachments() {
       return new File([Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))], 'picture.jpg')
     }
     if (image) {
+      hasStored = true
       kept = await open(stored(image.imageUuid))
     }
   }
@@ -68,7 +76,7 @@ export function useAttachments() {
   /** What is sent, the picture made small; throws where it does not become small enough. */
   const input = async (): Promise<Attached> => ({
     fileLink: link.value,
-    image: picture.value === kept ? undefined : await pictureInput(picture.value),
+    image: picture.value === kept && !removed ? undefined : await pictureInput(picture.value),
   })
 
   return {

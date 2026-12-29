@@ -204,6 +204,17 @@ describe('the change of a contribution', () => {
   })
 
   it.each([
+    ['is still on its way', () => new Promise(() => {})],
+    ['did not come', async () => ({ success: true, value: null })],
+  ])('takes its own away with the one in its place, also where it %s', async (_what, own) => {
+    contributionPicture.mockImplementationOnce(own)
+    const draft = new AttachmentsDraft(contribution)
+    await draft.open(picture('a.png'))
+    draft.removePicture()
+    expect(await imageOf(draft)).toBeNull()
+  })
+
+  it.each([
     ['cannot be read', { success: false, error: new Error('down') }],
     ['is not there', { success: true, value: null }],
   ])('leaves its picture where it %s, and says so', async (_what, answer) => {

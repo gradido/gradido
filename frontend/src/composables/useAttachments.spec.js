@@ -156,5 +156,22 @@ describe('useAttachments', () => {
       await begun
       expect(await attachments.input()).toEqual({ fileLink: null, image: SMALL })
     })
+
+    it.each([
+      ['is still on its way', () => new Promise(() => {})],
+      ['did not come', () => Promise.reject(new Error('offline'))],
+    ])('takes the old one away with the one in its place, also where it %s', async (_, old) => {
+      load.mockImplementationOnce(old)
+      attachments.beginWith({ fileLink: null, image }, load)
+      await attachments.open(photo())
+      attachments.removePicture()
+      expect(await attachments.input()).toEqual({ fileLink: null, image: null })
+    })
+  })
+
+  it('has nothing to take away where nothing was: one chosen and taken off again', async () => {
+    await attachments.open(photo())
+    attachments.removePicture()
+    expect(await attachments.input()).toEqual({ fileLink: null, image: undefined })
   })
 })

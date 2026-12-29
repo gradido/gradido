@@ -230,6 +230,20 @@ describe('ContributionMessagesFormular', () => {
       expect(attached().picture.value).toBeNull()
     })
 
+    it('takes no more words while they are on their way: they would go too, or be lost', async () => {
+      let sent
+      const send = vi.fn(() => new Promise((resolve) => (sent = resolve)))
+      wrapper = createWrapper({ send })
+      const field = wrapper.find('textarea#textarea')
+      await field.setValue('Danke!')
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+      expect(field.attributes('disabled')).toBeDefined()
+      sent(message)
+      await flushPromises()
+      expect(field.attributes('disabled')).toBeUndefined()
+    })
+
     it('shows what it throws, and keeps the words', async () => {
       const send = vi
         .fn()

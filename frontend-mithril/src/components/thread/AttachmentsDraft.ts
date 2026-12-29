@@ -43,12 +43,16 @@ export class AttachmentsDraft {
   linkShown: boolean
   // the picture the contribution has, as it was opened: untouched it is not sent again
   #stored: ChosenPicture | null = null
+  #hasStored: boolean
+  // what stood there was taken off, also where the one the contribution has never came
+  #removed = false
   // the newest one counts, however long the one before takes
   #round = 0
 
   constructor(contribution?: Pick<OwnContribution, 'image' | 'fileLink'>) {
     this.fileLink = contribution?.fileLink ?? ''
     this.linkShown = this.fileLink !== ''
+    this.#hasStored = !!contribution?.image
     if (contribution?.image) {
       this.open(storedPicture(contribution.image.imageUuid)).then((picture) => {
         this.#stored = picture
@@ -84,6 +88,7 @@ export class AttachmentsDraft {
       const source = await openChatImage(await file)
       if (round === this.#round) {
         this.chosen = { source, edit: CHAT_IMAGE_UNEDITED }
+        this.#removed = false
         return this.chosen
       }
     } catch (error) {
@@ -111,6 +116,7 @@ export class AttachmentsDraft {
   removePicture() {
     this.#round++
     this.chosen = null
+    this.#removed = this.#hasStored
     this.opening = false
     this.problem = ''
   }
@@ -118,6 +124,8 @@ export class AttachmentsDraft {
   clear() {
     this.removePicture()
     this.#stored = null
+    this.#hasStored = false
+    this.#removed = false
     this.fileLink = ''
     this.linkShown = false
   }
@@ -130,7 +138,8 @@ export class AttachmentsDraft {
   async send(send: (image: PictureInput | null | undefined) => Promise<unknown>) {
     this.held = true
     try {
-      await send(this.chosen === this.#stored ? undefined : await pictureInput(this.chosen))
+      const untouched = this.chosen === this.#stored && !this.#removed
+      await send(untouched ? undefined : await pictureInput(this.chosen))
     } catch (error) {
       toastError(pictureFailure(t, error) ?? t('support.failed'))
     } finally {
