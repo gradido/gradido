@@ -3,31 +3,21 @@ import { useQuery } from '@vue/apollo-composable'
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
-import { createContributionMessage } from '@/graphql/mutations.js'
-import { encodeChatImage } from '@/utils/chatImage'
 import { ContributionCreate } from './ContributionCreate'
 
 vi.mock('vue-i18n', () => ({
   useI18n: () => ({ t: (key) => key, d: (date) => String(date) }),
 }))
 
-const { mockMutate, mockMessage, mockToastError, mockReset, mockRefetch } = vi.hoisted(() => ({
+const { mockMutate, mockToastError, mockReset, mockRefetch } = vi.hoisted(() => ({
   mockMutate: vi.fn(),
-  mockMessage: vi.fn(),
   mockToastError: vi.fn(),
   mockReset: vi.fn(),
   mockRefetch: vi.fn(),
 }))
-const SMALL = { data: 'c21hbGw=', width: 800, height: 600 }
-vi.mock('@/utils/chatImage', async (importOriginal) => ({
-  ...(await importOriginal()),
-  encodeChatImage: vi.fn(async () => SMALL),
-}))
 vi.mock('@vue/apollo-composable', () => ({
   useQuery: vi.fn(),
-  useMutation: (document) => ({
-    mutate: document === createContributionMessage ? mockMessage : mockMutate,
-  }),
+  useMutation: () => ({ mutate: mockMutate }),
 }))
 
 vi.mock('@/composables/useToast', () => ({
@@ -64,10 +54,11 @@ describe('ContributionCreate', () => {
     wrapper = mount(ContributionCreate, { global: { mocks: { $t: (key) => key } } })
   })
 
-  const submit = (contribution = CONTRIBUTION, picture = null) =>
+  const NOTHING = { fileLink: null, image: undefined }
+  const submit = (attached = async () => NOTHING) =>
     wrapper
       .findComponent({ name: 'ContributionForm' })
-      .vm.$emit('upsert-contribution', contribution, picture)
+      .vm.$emit('upsert-contribution', CONTRIBUTION, attached)
 
   it('hands the form the open amounts of both months', () => {
     const form = wrapper.findComponent({ name: 'ContributionForm' })
@@ -85,11 +76,10 @@ describe('ContributionCreate', () => {
     submit()
     await flushPromises()
 
-    expect(mockMutate).toHaveBeenCalledWith(CONTRIBUTION)
+    expect(mockMutate).toHaveBeenCalledWith({ ...CONTRIBUTION, ...NOTHING })
     expect(mockRefetch).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
     expect(mockReset).not.toHaveBeenCalled()
-    expect(mockMessage).not.toHaveBeenCalled()
   })
 
   // Filed is filed: the form must not come back and send it a second time.
@@ -104,71 +94,28 @@ describe('ContributionCreate', () => {
     expect(mockReset).not.toHaveBeenCalled()
   })
 
-  // The words of a contribution stand in the community's list, the thread is the member's and the
-  // moderation's: the link to a file goes there, as its first message.
-  describe('with a link to a file', () => {
-    const LINK = 'https://www.swisstransfer.com/d/7f3a9c2e'
+  it('files the link to files and the picture with the contribution, beside its words', async () => {
+    const attached = {
+      fileLink: 'https://www.swisstransfer.com/d/7f3a9c2e',
+      image: { data: 'c21hbGw=', width: 800, height: 600 },
+    }
+    mockMutate.mockResolvedValueOnce({})
+    submit(async () => attached)
+    await flushPromises()
 
-    beforeEach(() => {
-      mockMutate.mockResolvedValueOnce({ data: { createContribution: { id: 12 } } })
-    })
-
-    it('files the contribution without it, and sends it as the first message', async () => {
-      mockMessage.mockResolvedValueOnce({})
-      submit({ ...CONTRIBUTION, fileLink: ` ${LINK} ` })
-      await flushPromises()
-
-      expect(mockMutate).toHaveBeenCalledWith(CONTRIBUTION)
-      expect(mockMessage).toHaveBeenCalledWith({ contributionId: 12, message: LINK, image: null })
-      expect(mockToastError).not.toHaveBeenCalled()
-      expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
-    })
-
-    it('sends no message for a field left empty', async () => {
-      submit({ ...CONTRIBUTION, fileLink: '  ' })
-      await flushPromises()
-
-      expect(mockMessage).not.toHaveBeenCalled()
-      expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
-    })
-
-    // The contribution is filed: the form must not come back and send it a second time.
-    it('says so where the message fails, and does not offer the contribution again', async () => {
-      mockMessage.mockRejectedValueOnce(new Error('offline'))
-      submit({ ...CONTRIBUTION, fileLink: LINK })
-      await flushPromises()
-
-      expect(mockToastError).toHaveBeenCalledWith('fileTransfer.notAttached')
-      expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
-      expect(mockReset).not.toHaveBeenCalled()
-    })
+    expect(mockMutate.mock.calls).toEqual([[{ ...CONTRIBUTION, ...attached }]])
+    expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
   })
 
-  describe('with a picture', () => {
-    const PICTURE = { source: { image: {}, width: 800, height: 600 }, edit: {} }
-
-    it('sends it as the first message, without words where there is no link', async () => {
-      mockMutate.mockResolvedValueOnce({ data: { createContribution: { id: 12 } } })
-      mockMessage.mockResolvedValueOnce({})
-      submit(CONTRIBUTION, PICTURE)
-      await flushPromises()
-
-      expect(mockMutate).toHaveBeenCalledWith(CONTRIBUTION)
-      expect(mockMessage).toHaveBeenCalledWith({ contributionId: 12, message: '', image: SMALL })
-      expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
+  it('files nothing where the picture cannot be made small, and says why', async () => {
+    submit(async () => {
+      throw Object.assign(new Error('too large'), { problem: 'NOT_SMALL_ENOUGH' })
     })
+    await flushPromises()
 
-    it('files no contribution where it cannot be made small, and says why', async () => {
-      encodeChatImage.mockRejectedValueOnce(
-        Object.assign(new Error('too large'), { problem: 'NOT_SMALL_ENOUGH' }),
-      )
-      submit(CONTRIBUTION, PICTURE)
-      await flushPromises()
-
-      expect(mockMutate).not.toHaveBeenCalled()
-      expect(mockToastError).toHaveBeenCalledWith('chatThread.imageTooBig')
-      expect(mockReset).toHaveBeenCalledTimes(1)
-    })
+    expect(mockMutate).not.toHaveBeenCalled()
+    expect(mockToastError).toHaveBeenCalledWith('chatThread.imageTooBig')
+    expect(mockReset).toHaveBeenCalledTimes(1)
   })
 
   // The form locks its button on submit; a refused contribution has to unlock it for a second try.

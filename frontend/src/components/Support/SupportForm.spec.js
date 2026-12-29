@@ -70,17 +70,11 @@ vi.mock('@/components/Inputs/ValidatedInput', () => ({
       '<textarea :maxlength="maxlength" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
   },
 }))
-// It has a spec of its own; here it matters what it hands to the form.
+// It has a spec of its own; here it matters what the form does with what is attached.
 vi.mock('@/components/Chat/MessageAttachments', () => ({
   MessageAttachments: {
     name: 'MessageAttachments',
-    props: ['picture', 'held'],
-    emits: ['update:picture', 'update:opening'],
-    methods: {
-      clear() {
-        this.$emit('update:picture', null)
-      },
-    },
+    props: ['attachments', 'held'],
     template: '<div />',
   },
 }))
@@ -91,6 +85,8 @@ vi.mock('@/components/ThemedSelect', () => ({
 const mountForm = () =>
   mount(SupportForm, { global: { components: { BButton, BCol, BForm, BFormGroup, BRow } } })
 
+const attachedTo = (wrapper) =>
+  wrapper.findComponent({ name: 'MessageAttachments' }).props('attachments')
 const sendButton = (wrapper) => wrapper.find('[data-test="support-send"]')
 
 describe('SupportForm', () => {
@@ -131,31 +127,58 @@ describe('SupportForm', () => {
       data: { createSupportTicket: { id: 12, image: { imageUuid: 'picture-1' } } },
     })
     const wrapper = mountForm()
-    const attachments = wrapper.findComponent({ name: 'MessageAttachments' })
+    const attached = attachedTo(wrapper)
     await wrapper.find('textarea').setValue('Was sehe ich hier?')
-    await attachments.vm.$emit('update:opening', true)
+    attached.opening.value = true
+    await flushPromises()
     expect(sendButton(wrapper).attributes('disabled')).toBeDefined()
-    await attachments.vm.$emit('update:opening', false)
-    await attachments.vm.$emit('update:picture', chosen)
+    attached.opening.value = false
+    attached.picture.value = chosen
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(mockPictureInput).toHaveBeenCalledWith(chosen)
     expect(mockMutate).toHaveBeenCalledWith(expect.objectContaining({ image }))
     expect(mockRememberChatImage).toHaveBeenCalledWith('picture-1', 'cGljdHVyZQ==')
-    expect(attachments.props('picture')).toBeNull()
+    expect(attached.picture.value).toBeNull()
   })
 
   it('keeps the picture where the request is refused, and says why', async () => {
     const chosen = { source: { image: {}, width: 800, height: 600 }, edit: {} }
     mockMutate.mockRejectedValue(new Error('CHAT_IMAGE_NOT_ACCEPTED: SIZE'))
     const wrapper = mountForm()
-    const attachments = wrapper.findComponent({ name: 'MessageAttachments' })
+    const attached = attachedTo(wrapper)
     await wrapper.find('textarea').setValue('Was sehe ich hier?')
-    await attachments.vm.$emit('update:picture', chosen)
+    attached.picture.value = chosen
     await wrapper.find('form').trigger('submit')
     await flushPromises()
     expect(mockToastError).toHaveBeenCalledWith('chatThread.imageNotAccepted')
-    expect(attachments.props('picture')).toEqual(chosen)
+    expect(attached.picture.value).toEqual(chosen)
+  })
+
+  it('files a link to files under the words, as long as both have room', async () => {
+    const link = 'https://www.swisstransfer.com/d/7f3a9c2e'
+    mockMutate.mockResolvedValue({ data: { createSupportTicket: { id: 12 } } })
+    const wrapper = mountForm()
+    const attached = attachedTo(wrapper)
+    attached.fileLink.value = link
+    await wrapper.find('textarea').setValue('x'.repeat(5000 - link.length))
+    expect(sendButton(wrapper).attributes('disabled')).toBeDefined()
+    expect(wrapper.find('textarea').attributes('maxlength')).toBe(String(4999 - link.length))
+    const { rules } = wrapper.findComponent({ name: 'ValidatedInput' }).props()
+    expect(() => rules.validateSync('x'.repeat(5000 - link.length))).toThrow(
+      expect.objectContaining({
+        message: { key: 'form.validation.memo.max', values: { max: 4999 - link.length } },
+      }),
+    )
+
+    await wrapper.find('textarea').setValue('Hier sind die Fotos')
+    expect(sendButton(wrapper).attributes('disabled')).toBeUndefined()
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+    expect(mockMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ text: `Hier sind die Fotos\n${link}` }),
+    )
+    expect(attached.fileLink.value).toBe('')
   })
 
   it('files the request in the group chosen, says so, and moves on', async () => {
@@ -169,7 +192,7 @@ describe('SupportForm', () => {
       text: 'Wie schöpfe ich?',
       creationGroupId: 3,
       matchingVisible: false,
-      image: null,
+      image: undefined,
     })
     expect(mockToastSuccess).toHaveBeenCalledWith('support.sent')
     expect(wrapper.emitted('sent')).toHaveLength(1)
@@ -241,7 +264,7 @@ describe('SupportForm', () => {
       text: 'Wie schöpfe ich?',
       creationGroupId: null,
       matchingVisible: false,
-      image: null,
+      image: undefined,
     })
   })
 

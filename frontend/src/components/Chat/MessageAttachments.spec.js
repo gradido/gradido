@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CHAT_IMAGE_UNEDITED } from '@/utils/chatImageEdit'
 import { isComputer } from '@/utils/isComputer'
+import { useAttachments } from '@/composables/useAttachments'
 import { MessageAttachments } from './MessageAttachments'
 
 const mockOpenChatImage = vi.hoisted(() => vi.fn())
@@ -25,19 +26,26 @@ vi.mock('./ChatImageEditor', () => ({
 
 const SOURCE = { image: {}, width: 1600, height: 1200 }
 const PICTURE = { source: SOURCE, edit: CHAT_IMAGE_UNEDITED }
+const LINK = 'https://www.swisstransfer.com/d/7f3a9c2e'
 const photo = () => new File(['photo'], 'photo.jpg', { type: 'image/jpeg' })
 
-const mountIn = (props = {}) =>
-  mount(
+let attachments
+const mountIn = (props = {}) => {
+  attachments = useAttachments()
+  return mount(
     {
       components: { MessageAttachments },
       props: ['more'],
       template:
         '<form><textarea /><MessageAttachments v-bind="more" /></form><input class="other">',
     },
-    { props: { more: props }, attachTo: document.body, global: { stubs: { BModal: true } } },
+    {
+      props: { more: { attachments, ...props } },
+      attachTo: document.body,
+      global: { stubs: { BModal: true }, mocks: { $i18n: { locale: 'de' } } },
+    },
   )
-const attachments = (wrapper) => wrapper.findComponent(MessageAttachments)
+}
 
 const choose = async (wrapper, file, field = 'attach-picture') => {
   const input = wrapper.find(`[data-test="${field}"]`)
@@ -63,11 +71,10 @@ describe('MessageAttachments', () => {
     mockOpenChatImage.mockResolvedValue(SOURCE)
   })
 
-  it('hands on a picture chosen, whole and unedited, and says while it is opened', async () => {
+  it('takes a picture chosen', async () => {
     wrapper = mountIn()
     await choose(wrapper, photo())
-    expect(attachments(wrapper).emitted('update:picture')).toEqual([[PICTURE]])
-    expect(attachments(wrapper).emitted('update:opening')).toEqual([[true], [false]])
+    expect(attachments.picture.value).toEqual(PICTURE)
   })
 
   it('offers the camera where there is one, not on a computer', async () => {
@@ -78,54 +85,7 @@ describe('MessageAttachments', () => {
     wrapper = mountIn()
     expect(wrapper.find('[data-test="attach-camera"]').attributes('capture')).toBe('environment')
     await choose(wrapper, photo(), 'attach-camera')
-    expect(attachments(wrapper).emitted('update:picture')).toEqual([[PICTURE]])
-  })
-
-  it('keeps the newest of two pictures, however long the first one takes', async () => {
-    let first
-    mockOpenChatImage.mockReturnValueOnce(
-      new Promise((resolve) => {
-        first = resolve
-      }),
-    )
-    wrapper = mountIn()
-    await choose(wrapper, photo())
-    await choose(wrapper, photo())
-    first({ image: {}, width: 1, height: 1 })
-    await flushPromises()
-    expect(attachments(wrapper).emitted('update:picture')).toEqual([[PICTURE]])
-  })
-
-  it('is emptied by its form: nothing chosen, none on its way, nothing said of the last one', async () => {
-    mockOpenChatImage.mockRejectedValueOnce({ problem: 'HEIC' })
-    wrapper = mountIn()
-    await choose(wrapper, photo())
-    let opened
-    mockOpenChatImage.mockReturnValueOnce(
-      new Promise((resolve) => {
-        opened = resolve
-      }),
-    )
-    await choose(wrapper, photo())
-    attachments(wrapper).vm.$.exposed.clear()
-    opened(SOURCE)
-    await flushPromises()
-    expect(attachments(wrapper).emitted('update:picture')).toEqual([[null]])
-    expect(attachments(wrapper).emitted('update:opening').at(-1)).toEqual([false])
-    expect(wrapper.find('[data-test="attach-picture-problem"]').exists()).toBe(false)
-  })
-
-  it('leaves no form waiting for a picture that was opening as it was taken off the page', async () => {
-    wrapper = mountIn()
-    let open
-    mockOpenChatImage.mockReturnValueOnce(new Promise((resolve) => (open = resolve)))
-    await choose(wrapper, photo())
-    const taken = attachments(wrapper)
-    wrapper.unmount()
-    expect(taken.emitted('update:opening')).toEqual([[true], [false]])
-    open(SOURCE)
-    await flushPromises()
-    expect(taken.emitted('update:picture')).toBeUndefined()
+    expect(attachments.picture.value).toEqual(PICTURE)
   })
 
   it('says why a picture cannot be opened, until the next one', async () => {
@@ -134,7 +94,6 @@ describe('MessageAttachments', () => {
     await choose(wrapper, photo())
     const problem = () => wrapper.find('[data-test="attach-picture-problem"]')
     expect(problem().text()).toBe('chatThread.imageHeic')
-    expect(attachments(wrapper).emitted('update:picture')).toBeUndefined()
     await choose(wrapper, photo())
     expect(problem().exists()).toBe(false)
   })
@@ -146,30 +105,50 @@ describe('MessageAttachments', () => {
     expect((await paste(field, photo(), 'words win')).defaultPrevented).toBe(false)
     expect(mockOpenChatImage).not.toHaveBeenCalled()
     expect((await paste(field, photo())).defaultPrevented).toBe(true)
-    expect(attachments(wrapper).emitted('update:picture')).toEqual([[PICTURE]])
+    expect(attachments.picture.value).toEqual(PICTURE)
   })
 
   it('changes nothing while the message is on its way', async () => {
-    wrapper = mountIn({ held: true, picture: PICTURE })
+    wrapper = mountIn({ held: true })
+    attachments.picture.value = PICTURE
+    attachments.fileLinkShown.value = true
+    await flushPromises()
     expect(wrapper.find('[data-test="attach-picture"]').attributes('disabled')).toBeDefined()
+    expect(wrapper.find('input[name="fileLink"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="chat-compose-attached-remove"]').exists()).toBe(false)
     await paste(wrapper.find('textarea').element, photo())
     expect(mockOpenChatImage).not.toHaveBeenCalled()
   })
 
-  it('shows the picture chosen, lets it be edited, and takes it off', async () => {
-    wrapper = mountIn({ picture: PICTURE })
+  it('shows the picture chosen, lets it be edited, and takes it off, not the link', async () => {
+    wrapper = mountIn()
+    attachments.picture.value = PICTURE
+    attachments.fileLink.value = LINK
+    await flushPromises()
     const editor = wrapper.findComponent({ name: 'ChatImageEditor' })
     expect(editor.props('source')).toEqual(SOURCE)
     await wrapper.find('[data-test="chat-compose-attached-edit"]').trigger('click')
     expect(editor.props('modelValue')).toBe(true)
     const turned = { ...CHAT_IMAGE_UNEDITED, rotation: 90 }
     await editor.vm.$emit('done', turned)
+    expect(attachments.picture.value).toEqual({ source: SOURCE, edit: turned })
     await wrapper.find('[data-test="chat-compose-attached-remove"]').trigger('click')
-    expect(attachments(wrapper).emitted('update:picture')).toEqual([
-      [{ source: SOURCE, edit: turned }],
-      [null],
-    ])
+    expect(attachments.picture.value).toBeNull()
+    expect(attachments.fileLink.value).toBe(LINK)
     expect(document.activeElement).toBe(wrapper.find('[data-test="attach-picture"]').element)
+  })
+
+  it('has the field for the link once the hint to SwissTransfer was opened', async () => {
+    wrapper = mountIn()
+    const field = () => wrapper.find('input[name="fileLink"]')
+    expect(field().exists()).toBe(false)
+    await wrapper.find('[data-test="attach-file"]').trigger('click')
+    await field().setValue(LINK)
+    expect(attachments.fileLink.value).toBe(LINK)
+    expect(wrapper.find('.invalid-feedback').exists()).toBe(false)
+
+    await field().setValue('meine Datei')
+    await field().trigger('blur')
+    expect(wrapper.find('.invalid-feedback').text()).toBe('form.validation.fileLink')
   })
 })

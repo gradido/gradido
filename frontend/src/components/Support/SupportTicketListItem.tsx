@@ -12,15 +12,14 @@ import {
 import { computed, defineComponent, type PropType, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { ChatImage } from '@/components/Chat/ChatBubbleImage'
+import type { SendMessage } from '@/components/ContributionMessages/ContributionMessagesFormular'
 import { ContributionMessagesList } from '@/components/ContributionMessages/ContributionMessagesList'
 import type { ContributionMessage } from '@/components/ContributionMessages/ContributionMessagesListItem'
-import { MessagePicture } from '@/components/ContributionMessages/MessagePicture'
-import { ParseMessage } from '@/components/ContributionMessages/ParseMessage'
+import { FiledWords } from '@/components/ContributionMessages/FiledWords'
 import contributionRowClasses from '@/components/Contributions/ContributionListItem.module.scss'
 import { SupportMatchingTick } from '@/components/Support/SupportMatchingTick'
 import { CollapseIcon } from '@/components/TransactionRows/CollapseIcon'
 import { VariantIcon } from '@/components/VariantIcon'
-import { rememberChatImage } from '@/composables/useChatImages'
 import { fetchMemberAvatars } from '@/composables/useMemberAvatars'
 import { useAppToast } from '@/composables/useToast'
 import {
@@ -32,7 +31,6 @@ import {
 } from '@/graphql/supportTickets.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 import { creationGroupLabel } from '@/utils/creationGroupLabel'
-import { type ChosenPicture, pictureInput } from '@/utils/messagePicture'
 import { supportTicketRefusal } from '@/utils/supportTicketRefusal'
 import { SUPPORT_TICKET_SIGNS } from '@/utils/supportTicketStatus'
 import { MESSAGE_MAX_CHARS } from '@/validationSchemas'
@@ -168,18 +166,10 @@ export const SupportTicketListItem = defineComponent({
     )
 
     /** What the thread's reply field sends: the member's words in this request, and a picture. */
-    const send = async (
-      message: string,
-      chosen: ChosenPicture | null,
-    ): Promise<ContributionMessage> => {
+    const send: SendMessage = async (message, image) => {
       try {
-        const image = await pictureInput(chosen)
         const answer = await createMessageMutation({ supportTicketId: props.id, message, image })
-        const sent = answer?.data.createSupportTicketMessage
-        if (image) {
-          rememberChatImage(sent.image.imageUuid, image.data)
-        }
-        return sent
+        return answer?.data.createSupportTicketMessage
       } catch (error) {
         throw new Error(refusal(error))
       }
@@ -294,18 +284,12 @@ export const SupportTicketListItem = defineComponent({
                 </span>
               )}
             </div>
-            <ParseMessage class='mb-3 text-break word-break' message={props.text} type='DIALOG' />
-            {props.image ? (
-              <MessagePicture
-                class='mb-3'
-                image={props.image}
-                query={supportTicketImage}
-                who={t('chatThread.you')}
-                name={store.username ?? ''}
-                at={props.createdAt}
-                caption={props.text}
-              />
-            ) : null}
+            <FiledWords
+              words={props.text}
+              image={props.image}
+              query={supportTicketImage}
+              at={props.createdAt}
+            />
             {localStatus.value === 'IN_PROGRESS' ? (
               <div
                 {...keyboardAction(toggleMessages)}

@@ -13,7 +13,7 @@ import { memberAvatarProps } from '@/composables/useMemberAvatars'
 // The size every list of people in the wallet uses, the booking rows and both positions
 // of the right-hand column included. A dialogue is a list of people too (ES-028).
 import { LIST_AVATAR_SIZE } from '@/constants'
-import { contributionMessageImage } from '@/graphql/contributions.graphql'
+import { contributionImage } from '@/graphql/contributions.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 import { avatarLettering } from '@/utils/avatarLettering'
 import classes from './ContributionMessagesListItem.module.scss'
@@ -43,7 +43,7 @@ export const ContributionMessagesListItem = defineComponent({
     /** What hands out the pictures of this thread. */
     pictureQuery: {
       type: Object as PropType<DocumentNode>,
-      default: () => contributionMessageImage as DocumentNode,
+      default: () => contributionImage as DocumentNode,
     },
   },
   setup(props) {

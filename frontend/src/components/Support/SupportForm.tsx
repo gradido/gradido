@@ -9,13 +9,15 @@ import {
   BRow,
   type ButtonVariant,
 } from 'bootstrap-vue-next'
-import { computed, defineComponent, ref, shallowRef } from 'vue'
+import { withFileLink } from 'shared/browser'
+import { computed, defineComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MessageAttachments } from '@/components/Chat/MessageAttachments'
 import { I18nText } from '@/components/I18nText'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
 import { SupportMatchingTick } from '@/components/Support/SupportMatchingTick'
 import { ThemedSelect } from '@/components/ThemedSelect'
+import { useAttachments } from '@/composables/useAttachments'
 import { rememberChatImage } from '@/composables/useChatImages'
 import { pollChatNow } from '@/composables/useChatUpdates'
 import { useCreationGroupChoice } from '@/composables/useCreationGroupChoice'
@@ -23,9 +25,8 @@ import { useAppToast } from '@/composables/useToast'
 import CONFIG from '@/config'
 import { createSupportTicket } from '@/graphql/supportTickets.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
-import { type ChosenPicture, pictureInput } from '@/utils/messagePicture'
 import { supportTicketRefusal } from '@/utils/supportTicketRefusal'
-import { MESSAGE_MAX_CHARS, supportTicketText } from '@/validationSchemas'
+import { MESSAGE_MAX_CHARS, memoTooLong, supportTicketText } from '@/validationSchemas'
 
 /**
  * "Schreiben": a request to the support (SUA-005, SUA-011). The member's creation group is
@@ -49,10 +50,9 @@ export const SupportForm = defineComponent({
     const { mutate: createSupportTicketMutation } = useMutation(createSupportTicket)
 
     const text = ref('')
-    const picture = shallowRef<ChosenPicture | null>(null)
-    const attachments = ref<{ clear: () => void } | null>(null)
-    // a picture is being opened: a request sent now would go without it
-    const opening = ref(false)
+    const attachments = useAttachments()
+    const maxLength = computed(() => MESSAGE_MAX_CHARS - attachments.linkLength.value)
+    const textRules = computed(() => supportTicketText.max(maxLength.value, memoTooLong))
     const matchingVisible = ref(false)
     const sending = ref(false)
     // A new field after "Abbrechen": the field shows whether its words are valid only once the
@@ -65,9 +65,9 @@ export const SupportForm = defineComponent({
       () =>
         off.value ||
         sending.value ||
-        opening.value ||
+        !attachments.ready.value ||
         pending.value ||
-        !supportTicketText.isValidSync(text.value),
+        !textRules.value.isValidSync(text.value),
     )
     const readBy = computed(() =>
       selectedLabel.value
@@ -82,9 +82,9 @@ export const SupportForm = defineComponent({
       }
       sending.value = true
       try {
-        const image = await pictureInput(picture.value)
+        const { image, fileLink } = await attachments.input()
         const answer = await createSupportTicketMutation({
-          text: text.value,
+          text: withFileLink(text.value, fileLink),
           creationGroupId: selected.value,
           matchingVisible: matchingVisible.value,
           image,
@@ -94,7 +94,7 @@ export const SupportForm = defineComponent({
         }
         toastSuccess(t('support.sent'))
         text.value = ''
-        attachments.value?.clear()
+        attachments.clear()
         matchingVisible.value = false
         emit('sent')
       } catch (error) {
@@ -108,7 +108,7 @@ export const SupportForm = defineComponent({
 
     const reset = () => {
       text.value = ''
-      attachments.value?.clear()
+      attachments.clear()
       matchingVisible.value = false
       field.value += 1
     }
@@ -162,24 +162,16 @@ export const SupportForm = defineComponent({
               name='text'
               label={t('support.question')}
               placeholder={t('support.placeholder')}
-              rules={supportTicketText}
+              rules={textRules.value}
               textarea='true'
-              maxlength={MESSAGE_MAX_CHARS}
+              maxlength={maxLength.value}
               // what is typed while the request is on its way would be lost with the reset after it
               disabled={sending.value}
               onUpdate:modelValue={(value: string) => {
                 text.value = value
               }}
             />
-            <MessageAttachments
-              ref={attachments}
-              class='mt-2 mb-3'
-              v-model:picture={picture.value}
-              held={sending.value}
-              onUpdate:opening={(value: boolean) => {
-                opening.value = value
-              }}
-            />
+            <MessageAttachments class='mt-2 mb-3' attachments={attachments} held={sending.value} />
             <SupportMatchingTick
               id='support-matching'
               modelValue={matchingVisible.value}

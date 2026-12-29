@@ -1,103 +1,46 @@
 // AI-GENERATED — not an architecture reference
-import {
-  computed,
-  defineComponent,
-  onBeforeUnmount,
-  type PropType,
-  ref,
-  useId,
-  type VNode,
-} from 'vue'
+import { computed, defineComponent, type PropType, ref, useId, type VNode } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AttachFile } from '@/components/Chat/AttachFile'
 import { ChatImageEditor } from '@/components/Chat/ChatImageEditor'
 import { ChosenPicturePreview } from '@/components/Chat/ChosenPicturePreview'
+import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
+import type { Attachments } from '@/composables/useAttachments'
 import { usePastedImage } from '@/composables/usePastedImage'
-import { chatImageProblemWords, openChatImage } from '@/utils/chatImage'
-import { CHAT_IMAGE_UNEDITED } from '@/utils/chatImageEdit'
+import { chatImageProblemWords } from '@/utils/chatImage'
 import { isComputer } from '@/utils/isComputer'
 import type { ChosenPicture } from '@/utils/messagePicture'
 import { pasteIsFor } from '@/utils/pastedImage'
+import { fileLinkRules } from '@/validationSchemas'
 import IMdiCamera from '~icons/mdi/camera'
 import IMdiImage from '~icons/mdi/image'
 import classes from './MessageAttachments.module.scss'
 
 /**
- * What a message to the moderation or the support can carry beside its words, under their field,
- * with the chat's means: a picture (v-model:picture) -- chosen, taken with a phone's camera or pasted, turned and
- * cut in the chat's editor, one a message -- and the way of a file, through SwissTransfer.
+ * Under the words of a contribution, of a support request or of a message in their threads: what
+ * goes with them (useAttachments, which the form holds), with the chat's means. A picture --
+ * chosen, taken with a phone's camera or pasted, turned and cut in the chat's editor, one a message
+ * -- and the way of a file, through SwissTransfer, with the field for its link.
  *
- * `held`: the message is on its way, nothing changes until it is there. `update:opening`: a
- * picture is being opened -- a message sent now would go without it.
+ * `held`: the words are on their way, nothing changes until they are there.
  */
 export const MessageAttachments = defineComponent({
   name: 'MessageAttachments',
   props: {
-    picture: { type: Object as PropType<ChosenPicture | null>, default: null },
+    attachments: { type: Object as PropType<Attachments>, required: true },
     held: { type: Boolean, default: false },
-    /** The last step of the hint to SwissTransfer, where the link has a field of its own. */
-    lastStep: { type: String, default: undefined },
   },
-  /** `hint`: the hint to SwissTransfer was opened */
-  emits: ['update:picture', 'update:opening', 'hint'],
-  setup(props, { emit, expose }) {
+  setup(props) {
     const { t } = useI18n()
     const id = useId()
     const root = ref<HTMLElement | null>(null)
     const picker = ref<HTMLInputElement | null>(null)
-    const opening = ref(false)
     const editing = ref(false)
-    const problem = ref<string | null>(null)
+    const { picture, opening, problem, open, choose, removePicture, fileLink, fileLinkShown } =
+      props.attachments
     const problemWords = computed(() => chatImageProblemWords(problem.value, t))
     // on a computer `capture` does nothing, and the button would be a second "Bild anhängen"
     const offersCamera = !isComputer()
-
-    const setOpening = (value: boolean) => {
-      opening.value = value
-      emit('update:opening', value)
-    }
-
-    // Only the newest one counts: a large photo still being opened must not take the place of the
-    // one chosen after it.
-    let chosen = 0
-    const open = async (file: File) => {
-      const round = ++chosen
-      problem.value = null
-      setOpening(true)
-      try {
-        const source = await openChatImage(file)
-        if (round === chosen) {
-          emit('update:picture', { source, edit: CHAT_IMAGE_UNEDITED })
-        }
-      } catch (error) {
-        if (round === chosen) {
-          problem.value = (error as { problem?: string }).problem ?? 'FORMAT'
-        }
-      } finally {
-        if (round === chosen) {
-          setOpening(false)
-        }
-      }
-    }
-
-    const take = (event: Event) => {
-      const input = event.target as HTMLInputElement
-      const [file] = Array.from(input.files ?? [])
-      // the same file chosen again is a change again
-      input.value = ''
-      if (file) {
-        open(file)
-      }
-    }
-
-    // Taken off the page with a picture still opening, it opens none any more: a form that waits
-    // for it would wait for good.
-    onBeforeUnmount(() => {
-      chosen += 1
-      if (opening.value) {
-        setOpening(false)
-      }
-    })
 
     // In the form the keyboard stands in: a page can show several.
     usePastedImage(open, (event: ClipboardEvent) => {
@@ -109,17 +52,8 @@ export const MessageAttachments = defineComponent({
       )
     })
 
-    /** No picture, none on its way, nothing said of the last one: the form begins anew. */
-    const clear = () => {
-      chosen += 1
-      problem.value = null
-      setOpening(false)
-      emit('update:picture', null)
-    }
-    expose({ clear })
-
     const remove = () => {
-      clear()
+      removePicture()
       picker.value?.focus({ preventScroll: true })
     }
 
@@ -138,7 +72,7 @@ export const MessageAttachments = defineComponent({
           disabled={props.held}
           class={['visually-hidden', classes.field]}
           data-test={`attach-${name}`}
-          onChange={take}
+          onChange={choose}
           {...more}
         />
         <label for={`${id}-${name}`} class='btn btn-sm btn-outline-secondary mb-0'>
@@ -149,9 +83,9 @@ export const MessageAttachments = defineComponent({
 
     return () => (
       <div ref={root}>
-        {opening.value || props.picture ? (
+        {opening.value || picture.value ? (
           <ChosenPicturePreview
-            picture={props.picture}
+            picture={picture.value}
             preparing={opening.value || props.held}
             onEdit={() => {
               editing.value = true
@@ -181,16 +115,40 @@ export const MessageAttachments = defineComponent({
                 },
               )
             : null}
-          <AttachFile lastStep={props.lastStep} onHint={() => emit('hint')} />
+          <AttachFile
+            onHint={() => {
+              fileLinkShown.value = true
+            }}
+          />
         </div>
-        {props.picture ? (
+        {fileLinkShown.value ? (
+          <div class='mt-3'>
+            <ValidatedInput
+              modelValue={fileLink.value}
+              name='fileLink'
+              // a list holds a form in each of its threads
+              fieldId={`${id}-link`}
+              label={t('fileTransfer.field')}
+              placeholder='https://'
+              type='text'
+              rules={fileLinkRules}
+              disabled={props.held}
+              onUpdate:modelValue={(value: string) => {
+                fileLink.value = value
+              }}
+            />
+          </div>
+        ) : null}
+        {picture.value ? (
           <ChatImageEditor
             v-model={editing.value}
-            source={props.picture.source}
-            edit={props.picture.edit}
-            onDone={(edit: ChosenPicture['edit']) =>
-              emit('update:picture', { ...props.picture, edit })
-            }
+            source={picture.value.source}
+            edit={picture.value.edit}
+            onDone={(edit: ChosenPicture['edit']) => {
+              if (picture.value) {
+                picture.value = { ...picture.value, edit }
+              }
+            }}
           />
         ) : null}
       </div>

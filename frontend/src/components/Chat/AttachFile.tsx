@@ -5,17 +5,14 @@ import { ChatFileHint } from '@/components/Chat/ChatFileHint'
 import IMdiPaperclip from '~icons/mdi/paperclip'
 
 /**
- * "Datei anhängen" under the field of a contribution's or a support request's message: the chat's
- * paperclip with its word, and behind it the chat's hint to SwissTransfer. `hint`: it was opened.
+ * "Datei anhängen" under the words of a contribution, a support request or a message in their
+ * threads: the chat's paperclip with its word, and behind it the chat's hint to SwissTransfer, whose
+ * last step names the field for the link. `hint`: it was opened.
  */
 export const AttachFile = defineComponent({
   name: 'AttachFile',
-  props: {
-    /** The last step of the hint: into the words of the field, where nothing else is said. */
-    lastStep: { type: String, default: undefined },
-  },
   emits: ['hint'],
-  setup(props, { emit }) {
+  setup(_, { emit }) {
     const { t } = useI18n()
     const open = ref(false)
 
@@ -32,10 +29,7 @@ export const AttachFile = defineComponent({
         >
           <IMdiPaperclip aria-hidden='true' /> {t('fileTransfer.attach')}
         </button>
-        <ChatFileHint
-          v-model={open.value}
-          lastStep={props.lastStep ?? t('fileTransfer.stepText')}
-        />
+        <ChatFileHint v-model={open.value} lastStep={t('fileTransfer.stepField')} />
       </div>
     )
   },

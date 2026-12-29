@@ -665,9 +665,7 @@
     "attachPicture": "Anexar uma imagem",
     "field": "Ligação para o ficheiro",
     "fieldHint": "Só tu e a moderação veem a imagem e a ligação, não a comunidade.",
-    "notAttached": "A tua contribuição foi submetida, mas falta o anexo. Altera um pouco o texto da tua contribuição: depois ela terá um chat onde podes acrescentar a imagem ou a ligação.",
-    "stepField": "Depois cola-a no formulário, em «Ligação para o ficheiro».",
-    "stepText": "Depois cola-a no teu texto."
+    "stepField": "Depois cola-a no formulário, em «Ligação para o ficheiro»."
   },
   "firstCreation": {
     "again": "+ Houve mais",

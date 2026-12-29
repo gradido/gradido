@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { useQuery } from '@vue/apollo-composable'
-import { suggestedCreationGroup } from '@/graphql/contributions.graphql'
+import { contributionImage, suggestedCreationGroup } from '@/graphql/contributions.graphql'
 import { ContributionForm } from './ContributionForm'
 
 vi.mock('vue-i18n', () => ({
@@ -26,9 +26,19 @@ vi.mock('vee-validate', () => ({
   })),
 }))
 
+const { mockQuery, mockBeginWith } = vi.hoisted(() => ({
+  mockQuery: vi.fn(),
+  mockBeginWith: vi.fn(),
+}))
 vi.mock('@vue/apollo-composable', () => ({
+  useApolloClient: () => ({ resolveClient: () => ({ query: mockQuery }) }),
   useQuery: vi.fn(() => ({ result: { value: undefined }, loading: { value: false } })),
 }))
+// what is attached has a spec of its own (useAttachments); here it matters what it begins with
+vi.mock('@/composables/useAttachments', async (original) => {
+  const { useAttachments } = await original()
+  return { useAttachments: () => ({ ...useAttachments(), beginWith: mockBeginWith }) }
+})
 
 const global = {
   stubs: ['BForm', 'BFormInput', 'BFormGroup', 'BFormSelect', 'BRow', 'BCol', 'BButton'],
@@ -75,118 +85,87 @@ describe('ContributionForm', () => {
     expect(wrapper.find('.contribution-form').exists()).toBe(true)
   })
 
-  // The words of a contribution stand in the community's list: a link to a file has a field of its
-  // own, and goes to the thread (ContributionCreate).
-  describe('the link to a file', () => {
+  // The words of a contribution stand in the community's list: a picture and a link to files go
+  // beside them.
+  describe('what is attached', () => {
     const LINK = 'https://www.swisstransfer.com/d/7f3a9c2e'
-    const field = () => wrapper.find('input[name="fileLink"]')
-    const openHint = () => wrapper.findComponent({ name: 'AttachFile' }).vm.$emit('hint')
-
-    it('has its field once the hint to SwissTransfer was opened, and says who reads it', async () => {
-      wrapper = mount(ContributionForm, {
-        props: defaultProps,
+    const PICTURE = { source: { image: {}, width: 800, height: 600 }, edit: {} }
+    const component = () => wrapper.findComponent({ name: 'MessageAttachments' })
+    const attached = () => component().props('attachments')
+    const hint = () => wrapper.find('[data-test="contribution-attachment-hint"]')
+    const mountForm = (modelValue = {}) =>
+      mount(ContributionForm, {
+        props: {
+          ...defaultProps,
+          modelValue: {
+            ...defaultProps.modelValue,
+            contributionDate: thisMonth.toISOString(),
+            ...modelValue,
+          },
+        },
         global: { mocks: { $i18n: { locale: 'de' } }, stubs: { BModal: true } },
       })
-      expect(field().exists()).toBe(false)
 
-      openHint()
-      await wrapper.vm.$nextTick()
-
-      expect(field().exists()).toBe(true)
-      expect(wrapper.find('[data-test="contribution-attachment-hint"]').text()).toBe(
-        'fileTransfer.fieldHint',
-      )
-    })
-
-    it('is handed up beside the words, not in them', () => {
-      wrapper.vm.updateField(LINK, 'fileLink')
-      wrapper.vm.submit()
-
-      expect(wrapper.emitted('upsert-contribution')[0][0]).toMatchObject({
-        memo: 'Test memo',
-        fileLink: LINK,
-      })
+    beforeEach(() => {
+      mockBeginWith.mockClear()
+      wrapper = mountForm()
     })
 
     it.each([
-      ['no link', undefined, false],
-      ['an emptied field', '', false],
-      ['nothing but space', '  ', false],
-      ['a link, with space around it', ` ${LINK} `, false],
-      ['words', 'meine Datei', true],
-      ['an address without https', 'http://example.org/x', true],
-      ['two links', `${LINK} ${LINK}`, true],
-    ])('locks the button only for what is no link: %s', (_, link, locked) => {
-      wrapper = createWrapperWithDate(thisMonth)
-      wrapper.vm.updateField(link, 'fileLink')
-      expect(wrapper.vm.disabled).toBe(locked)
-    })
-
-    it('is not asked for where a contribution is changed', () => {
-      wrapper = mount(ContributionForm, {
-        props: { ...defaultProps, modelValue: { ...defaultProps.modelValue, id: 7 } },
-        global,
-      })
-      expect(wrapper.findComponent({ name: 'MessageAttachments' }).exists()).toBe(false)
-    })
-  })
-
-  describe('a picture', () => {
-    const PICTURE = { source: { image: {}, width: 800, height: 600 }, edit: {} }
-    const attachments = () => wrapper.findComponent({ name: 'MessageAttachments' })
-    const hint = () => wrapper.find('[data-test="contribution-attachment-hint"]')
-    const clear = vi.fn()
-
-    beforeEach(() => {
-      clear.mockClear()
-      wrapper = mount(ContributionForm, {
-        props: {
-          ...defaultProps,
-          modelValue: { ...defaultProps.modelValue, contributionDate: thisMonth.toISOString() },
-        },
-        global: {
-          mocks: { $i18n: { locale: 'de' } },
-          stubs: {
-            BModal: true,
-            MessageAttachments: {
-              name: 'MessageAttachments',
-              props: ['picture', 'held', 'lastStep'],
-              emits: ['update:picture', 'update:opening', 'hint'],
-              methods: { clear },
-              template: '<div />',
-            },
-          },
-        },
-      })
-    })
-
-    it('is handed up beside the contribution, and the form says who sees it', async () => {
+      ['a picture', () => (attached().picture.value = PICTURE)],
+      ['the field for a link', () => (attached().fileLinkShown.value = true)],
+    ])('is said to be for the member and the moderation alone, with %s', async (_, attach) => {
       expect(hint().exists()).toBe(false)
-      await attachments().vm.$emit('update:picture', PICTURE)
+      attach()
+      await wrapper.vm.$nextTick()
       expect(hint().text()).toBe('fileTransfer.fieldHint')
+    })
 
+    it('is handed up beside the contribution, not in its words', async () => {
+      attached().fileLink.value = LINK
       wrapper.vm.submit()
-      const [contribution, picture] = wrapper.emitted('upsert-contribution')[0]
-      expect(contribution).not.toHaveProperty('picture')
-      expect(picture).toEqual(PICTURE)
+      const [contribution, input] = wrapper.emitted('upsert-contribution')[0]
+      expect(contribution).toMatchObject({ memo: 'Test memo' })
+      expect(contribution).not.toHaveProperty('fileLink')
+      expect(await input()).toEqual({ fileLink: LINK, image: undefined })
     })
 
     it('goes with "Abbrechen"', async () => {
+      attached().fileLink.value = LINK
       await wrapper.find('[data-test="button-cancel"]').trigger('click')
-      expect(clear).toHaveBeenCalledTimes(1)
+      expect(attached().fileLink.value).toBe('')
       expect(wrapper.emitted('abort')).toHaveLength(1)
     })
 
-    it('locks the button while it is opened, and stays as it is while the form is sent', async () => {
+    it('locks the button while it may not go, and stays as it is while the form is sent', async () => {
       expect(wrapper.vm.disabled).toBe(false)
-      await attachments().vm.$emit('update:opening', true)
+      attached().opening.value = true
       expect(wrapper.vm.disabled).toBe(true)
-      await attachments().vm.$emit('update:opening', false)
+      attached().opening.value = false
+      attached().fileLink.value = 'meine Datei'
+      expect(wrapper.vm.disabled).toBe(true)
+      attached().fileLink.value = LINK
       expect(wrapper.vm.disabled).toBe(false)
 
       wrapper.vm.submit()
       await wrapper.vm.$nextTick()
-      expect(attachments().props('held')).toBe(true)
+      expect(component().props('held')).toBe(true)
+    })
+
+    it('begins with what a contribution to change has, and with nothing for a new one', async () => {
+      expect(mockBeginWith).not.toHaveBeenCalled()
+      const image = { imageUuid: 'picture-1', width: 800, height: 600 }
+      wrapper = mountForm({ id: 7, fileLink: LINK, image })
+      const [has, load] = mockBeginWith.mock.calls[0]
+      expect(has).toMatchObject({ fileLink: LINK, image })
+      mockQuery.mockResolvedValue({ data: { contributionImage: 'c3RvcmVk' } })
+      expect(await load('picture-1')).toBe('c3RvcmVk')
+      expect(mockQuery).toHaveBeenCalledWith(
+        expect.objectContaining({
+          query: contributionImage,
+          variables: { imageUuid: 'picture-1' },
+        }),
+      )
     })
   })
 

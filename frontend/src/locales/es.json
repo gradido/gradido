@@ -665,9 +665,7 @@
     "attachPicture": "Adjuntar una imagen",
     "field": "Enlace al archivo",
     "fieldHint": "Solo tú y la moderación veis la imagen y el enlace, no la comunidad.",
-    "notAttached": "Tu contribución se ha enviado, pero falta el archivo adjunto. Cambia un poco el texto de tu contribución: después tendrá un chat en el que puedes añadir la imagen o el enlace.",
-    "stepField": "Después pégalo en el formulario, en «Enlace al archivo».",
-    "stepText": "Después pégalo en tu texto."
+    "stepField": "Después pégalo en el formulario, en «Enlace al archivo»."
   },
   "firstCreation": {
     "again": "+ Había algo más",

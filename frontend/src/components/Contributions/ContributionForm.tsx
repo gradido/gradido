@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { useApolloClient } from '@vue/apollo-composable'
 import { BButton, BCol, BForm, BFormGroup, BRow, type ButtonVariant } from 'bootstrap-vue-next'
 import {
   computed,
@@ -8,20 +9,21 @@ import {
   type PropType,
   reactive,
   ref,
-  shallowRef,
   toRaw,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { date as dateSchema, number, object, string } from 'yup'
+import type { ChatImage } from '@/components/Chat/ChatBubbleImage'
 import { MessageAttachments } from '@/components/Chat/MessageAttachments'
 import { OpenCreationsAmount } from '@/components/Contributions/OpenCreationsAmount'
 import { LabeledInput } from '@/components/Inputs/LabeledInput'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
 import { ThemedSelect } from '@/components/ThemedSelect'
+import { useAttachments } from '@/composables/useAttachments'
 import { useCreationGroupChoice } from '@/composables/useCreationGroupChoice'
 import { useMinimalContributionDate } from '@/composables/useMinimalContributionDate'
 import { GDD_PER_HOUR } from '@/constants'
-import type { ChosenPicture } from '@/utils/messagePicture'
+import { contributionImage } from '@/graphql/contributions.graphql'
 import './ContributionForm.css'
 
 /**
@@ -38,11 +40,9 @@ export type ContributionFormModel = {
   hours?: number | string
   amount: number | string
   creationGroupIds?: number[]
-  /**
-   * A new contribution's link to a file: not in the words, which the whole community reads, but
-   * for the first message of its thread, which is the member's and the moderation's alone.
-   */
-  fileLink?: string
+  /** what is attached to a contribution to edit */
+  fileLink?: string | null
+  image?: ChatImage | null
   /** the groups of a contribution to edit, as its row names them */
   creationGroups?: { tag: string }[]
   [field: string]: unknown
@@ -60,8 +60,8 @@ export const ContributionForm = defineComponent({
     maxGddThisMonth: { type: Number, required: true },
   },
   /**
-   * `upsert-contribution`: the contribution, and the picture chosen for a new one -- like the link
-   * to a file, for the first message of its thread.
+   * `upsert-contribution`: the contribution, and what gives the link to files and the picture to
+   * send with it (`Attachments['input']`).
    */
   emits: ['upsert-contribution', 'abort'],
   setup(props, { emit, expose }) {
@@ -171,25 +171,29 @@ export const ContributionForm = defineComponent({
             },
           ),
         amount: number().min(0.01).max(maxAmounts),
-        fileLink: string().matches(/^\s*(https:\/\/\S+)?\s*$/, 'form.validation.fileLink'),
       })
     })
 
-    const picture = shallowRef<ChosenPicture | null>(null)
-    const attachments = ref<{ clear: () => void } | null>(null)
-    // a picture is being opened: a contribution sent now would go without it
-    const pictureOpening = ref(false)
+    const attachments = useAttachments()
+    if (form.id) {
+      const { resolveClient } = useApolloClient()
+      attachments.beginWith(props.modelValue, async (imageUuid) => {
+        const { data } = await resolveClient().query({
+          query: contributionImage,
+          variables: { imageUuid },
+          fetchPolicy: 'no-cache',
+        })
+        return data.contributionImage
+      })
+    }
 
     const disabled = computed(
       () =>
         !validationSchema.value.isValidSync(form) ||
         submitted.value ||
         creationGroupPending.value ||
-        pictureOpening.value,
+        !attachments.ready.value,
     )
-
-    // the field for the link stands once the hint to SwissTransfer was opened
-    const fileLinkShown = ref(false)
 
     // decide message if no open creation exists
     const noOpenCreation = computed(() => {
@@ -246,7 +250,7 @@ export const ContributionForm = defineComponent({
           : selectedCreationGroup.value === null
             ? []
             : [selectedCreationGroup.value]
-      emit('upsert-contribution', toRaw(form), picture.value)
+      emit('upsert-contribution', toRaw(form), attachments.input)
     }
     // The parent sends what `submit` handed up; when that fails, the button is freed again for a
     // second try. Without it a failed submission left the form locked.
@@ -335,41 +339,14 @@ export const ContributionForm = defineComponent({
                 <div class='form-text mb-3' data-test='contribution-memo-publication-hint'>
                   {t('contribution.memoIsPublic')}
                 </div>
-                {form.id ? null : (
-                  <div class='mb-4'>
-                    <MessageAttachments
-                      ref={attachments}
-                      v-model:picture={picture.value}
-                      held={submitted.value}
-                      lastStep={t('fileTransfer.stepField')}
-                      onHint={() => {
-                        fileLinkShown.value = true
-                      }}
-                      onUpdate:opening={(value: boolean) => {
-                        pictureOpening.value = value
-                      }}
-                    />
-                    {fileLinkShown.value ? (
-                      <div class='mt-3'>
-                        <ValidatedInput
-                          modelValue={form.fileLink}
-                          name='fileLink'
-                          label={t('fileTransfer.field')}
-                          placeholder='https://'
-                          type='text'
-                          rules={validationSchema.value.fields.fileLink}
-                          disableSmartValidState={disableSmartValidState.value}
-                          onUpdate:modelValue={updateField}
-                        />
-                      </div>
-                    ) : null}
-                    {fileLinkShown.value || picture.value ? (
-                      <div class='form-text' data-test='contribution-attachment-hint'>
-                        {t('fileTransfer.fieldHint')}
-                      </div>
-                    ) : null}
-                  </div>
-                )}
+                <div class='mb-4'>
+                  <MessageAttachments attachments={attachments} held={submitted.value} />
+                  {attachments.fileLinkShown.value || attachments.picture.value ? (
+                    <div class='form-text' data-test='contribution-attachment-hint'>
+                      {t('fileTransfer.fieldHint')}
+                    </div>
+                  ) : null}
+                </div>
                 {/* small numbers both: side by side, on a phone as well */}
                 <BRow>
                   <BCol cols='6'>
@@ -405,7 +382,7 @@ export const ContributionForm = defineComponent({
                       variant='secondary'
                       data-test='button-cancel'
                       onClick={() => {
-                        attachments.value?.clear()
+                        attachments.clear()
                         emit('abort')
                       }}
                     >

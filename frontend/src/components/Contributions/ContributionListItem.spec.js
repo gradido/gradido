@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
+import { contributionImage } from '@/graphql/contributions.graphql'
 import { ContributionListItem } from './ContributionListItem'
 import { BRow, BCol, BCollapse, BButton, BForm, BTextArea, BFormTextarea } from 'bootstrap-vue-next'
 import { VariantIcon } from '@/components/VariantIcon'
@@ -38,7 +39,10 @@ const i18n = createI18n({
   },
 })
 
+vi.mock('@/store/useWalletStore', () => ({ useWalletStore: () => ({ username: 'bibi' }) }))
+
 vi.mock('@vue/apollo-composable', () => ({
+  useApolloClient: vi.fn(() => ({ client: { query: vi.fn() } })),
   useQuery: vi.fn(),
   useLazyQuery: vi.fn(() => ({
     onResult: vi.fn(),
@@ -120,6 +124,41 @@ describe('ContributionListItem', () => {
   // character for character: if one of them were renamed and the other were not, every
   // contribution here would silently fall back to "(no group)" and every other test in this
   // file would still pass. These two are what makes that visible.
+  describe('what the member filed', () => {
+    const filed = (props) => mountWrapper(props).findComponent({ name: 'FiledWords' })
+    const image = { imageUuid: 'picture-1', width: 800, height: 600 }
+    const LINK = 'https://www.swisstransfer.com/d/7f3a9c2e'
+
+    it('shows the words, the link to files as a card, and the picture', () => {
+      const words = filed({ fileLink: LINK, image })
+      expect(words.text()).toContain(propsData.memo)
+      expect(words.text()).not.toContain('https://')
+      expect(words.findComponent({ name: 'ChatFileCard' }).props('href')).toBe(LINK)
+      expect(words.findComponent({ name: 'MessagePicture' }).props()).toMatchObject({
+        image,
+        query: contributionImage,
+        name: 'bibi',
+        at: propsData.createdAt,
+        caption: propsData.memo,
+      })
+    })
+
+    it('shows the words alone where nothing is attached', () => {
+      const words = filed({})
+      expect(words.findComponent({ name: 'ChatFileCard' }).exists()).toBe(false)
+      expect(words.findComponent({ name: 'MessagePicture' }).exists()).toBe(false)
+    })
+
+    it('hands what is attached to the form that changes the contribution', async () => {
+      const wrapper = mountWrapper({ fileLink: LINK, image })
+      await wrapper.find('div.test-edit-contribution').trigger('click')
+      expect(wrapper.emitted('update-contribution-form')[0][0]).toMatchObject({
+        fileLink: LINK,
+        image,
+      })
+    })
+  })
+
   describe('the contribution group', () => {
     it('shows the group name, without the tag', () => {
       const wrapper = mountWrapper({ creationGroups: [{ tag: 'choir', name: 'Choir' }] })
@@ -252,6 +291,8 @@ describe('ContributionListItem', () => {
                 memo: 'Ich habe 10 Stunden die Elbwiesen von Müll befreit.',
                 amount: '200',
                 creationGroups: [],
+                fileLink: null,
+                image: null,
               },
             ],
           ])

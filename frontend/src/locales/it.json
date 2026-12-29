@@ -665,9 +665,7 @@
     "attachPicture": "Allega un'immagine",
     "field": "Link al file",
     "fieldHint": "L'immagine e il link li vedete solo tu e la moderazione, non la comunità.",
-    "notAttached": "Il tuo contributo è stato inviato, ma manca l'allegato. Modifica leggermente il testo del tuo contributo: avrà poi una chat in cui potrai aggiungere l'immagine o il link.",
-    "stepField": "Poi incollalo nel modulo, sotto «Link al file».",
-    "stepText": "Poi incollalo nel tuo testo."
+    "stepField": "Poi incollalo nel modulo, sotto «Link al file»."
   },
   "firstCreation": {
     "again": "+ C'era dell'altro",
