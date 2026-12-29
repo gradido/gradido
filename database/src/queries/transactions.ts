@@ -25,6 +25,7 @@ import {
   Uuid,
   VoidResult,
 } from 'shared'
+import { EntityManager } from 'typeorm'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { Transaction as DbTransaction } from '../entity'
 import { DBInsertFailed, DBNotFoundError } from '../errorTypes'
@@ -57,12 +58,11 @@ const transactionInsertFailed = (row: TransactionInsert) =>
 
 export const getLastTransaction = async (
   userId: number,
-  relations?: string[],
+  manager: EntityManager = DbTransaction.getRepository().manager,
 ): Promise<DbTransaction | null> => {
-  return DbTransaction.findOne({
+  return manager.findOne(DbTransaction, {
     where: { userId },
     order: { balanceDate: Order.DESC, id: Order.DESC },
-    relations,
   })
 }
 

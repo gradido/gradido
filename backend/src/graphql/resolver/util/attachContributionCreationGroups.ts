@@ -2,7 +2,7 @@ import {
   ContributionCreationGroup as DbContributionCreationGroup,
   findCreationGroupsByIds,
 } from 'database'
-import { In } from 'typeorm'
+import { EntityManager, In } from 'typeorm'
 import { CreationGroup } from '@/graphql/model/CreationGroup'
 import { creationGroupsByContribution } from './creationGroupsByContribution'
 
@@ -19,13 +19,16 @@ export interface HasCreationGroups {
 // is ordinary text.
 // Batched: one query for the links of the whole page, the groups come from the cache; only a
 // group the cache does not know yet is asked for.
+// Inside a transaction with its `manager`: the links would otherwise take a second connection of
+// the same pool while the first is held, and enough requests at once would wait for each other.
 export async function attachContributionCreationGroups(
   contributions: HasCreationGroups[],
+  manager: EntityManager = DbContributionCreationGroup.getRepository().manager,
 ): Promise<void> {
   if (contributions.length === 0) {
     return
   }
-  const links = await DbContributionCreationGroup.find({
+  const links = await manager.find(DbContributionCreationGroup, {
     where: { contributionId: In(contributions.map((contribution) => contribution.id)) },
   })
   if (links.length === 0) {

@@ -96,10 +96,11 @@ export const addModeratorMessageAs = async (
         const { contribution, contributionMessage, contributionChanged } =
           await updateUnconfirmedContributionContext.run(transactionalEntityManager)
         if (contributionChanged) {
+          const { contributionStatus, resubmissionAt } = contribution
           await transactionalEntityManager.update(
             DbContribution,
             { id: contributionId },
-            contribution,
+            { contributionStatus, resubmissionAt },
           )
           logger.debug(
             'contribution changed, resubmission at: %s, status: %s',
