@@ -7,6 +7,7 @@ import { SearchContributionsFilterArgs } from '@arg/SearchContributionsFilterArg
 import { ContributionMessageType } from '@enum/ContributionMessageType'
 import { ContributionStatus } from '@enum/ContributionStatus'
 import { ContributionType } from '@enum/ContributionType'
+import { ChatImageInput } from '@input/ChatImageInput'
 import { AdminUpdateContribution } from '@model/AdminUpdateContribution'
 import {
   CommunityContributionListResult,
@@ -26,6 +27,7 @@ import {
   contributionsRepro,
   Contribution as DbContribution,
   dbCountContributionsInProgressByUserId,
+  dbDeleteContributionImage,
   dbFindMemberAvatarTimestamps,
   dbFindUserByIdLegacy,
   dbFindUserContactWithUserByEmail,
@@ -46,9 +48,9 @@ import { CREATION_NOT_ALLOWED } from '@/data/ProjectAccount.logic'
 import { UpdateUnconfirmedContributionContext } from '@/interactions/updateUnconfirmedContribution/UpdateUnconfirmedContribution.context'
 import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
+import { attachContributionAttachments } from './util/attachContributionAttachments'
 import { attachContributionCreationGroups } from './util/attachContributionCreationGroups'
 import { attachMessageAvatarDates } from './util/attachMessageAvatarDates'
-import { attachMessageImages } from './util/attachMessageImages'
 import { confirmContributionAs } from './util/confirmContributionAs'
 import {
   replaceContributionCreationGroups,
@@ -64,11 +66,13 @@ import { createUserContribution } from './util/createUserContribution'
 import { getOpenCreations, validateContribution } from './util/creations'
 import { extractGraphQLFieldPaths, extractGraphQLFields } from './util/extractGraphQLFields'
 import { findContributions, HANDLED_FILTER } from './util/findContributions'
+import { receivedPicture } from './util/messagePicture'
 import {
   assertContributionInModeratorScope,
   handledCreationGroupsOfRole,
   moderatorScopeOfRole,
 } from './util/moderatorCreationGroupScope'
+import { storeContributionPicture } from './util/storeContributionPicture'
 
 const db = AppDatabase.getInstance()
 const createLogger = () =>
@@ -119,7 +123,10 @@ export async function ownContributionsPage(
   // the other one is called by nothing. A picture date put only there would have been
   // written, tested and shipped without a single screen ever reading it.
   const messages = result.contributionList.flatMap((item) => item.messages ?? [])
-  await Promise.all([attachMessageAvatarDates(messages), attachMessageImages(messages)])
+  await Promise.all([
+    attachMessageAvatarDates(messages),
+    attachContributionAttachments(result.contributionList),
+  ])
   return result
 }
 
@@ -164,9 +171,12 @@ export class ContributionResolver {
       throw new LogError('Contribution not found', id)
     }
     const contribution = new Contribution(dbContribution)
-    // The admin replaces a whole row with this answer, so it has to carry the group too -
-    // otherwise the reloaded row claims the contribution belongs to no group.
-    await attachContributionCreationGroups([contribution])
+    // The admin replaces a whole row with this answer, so it has to carry the group and what is
+    // attached too - otherwise the reloaded row claims the contribution has none.
+    await Promise.all([
+      attachContributionCreationGroups([contribution]),
+      attachContributionAttachments([contribution]),
+    ])
     return contribution
   }
 
@@ -174,11 +184,18 @@ export class ContributionResolver {
   @Mutation(() => UnconfirmedContribution)
   async createContribution(
     @Args() contributionArgs: ContributionArgs,
+    // beside the arguments and not among them: nothing that logs those gets a picture
+    @Arg('image', () => ChatImageInput, { nullable: true, defaultValue: null })
+    image: ChatImageInput | null,
     @Ctx() context: Context,
   ): Promise<UnconfirmedContribution> {
-    const clientTimezoneOffset = getClientTimezoneOffset(context)
-    const user = getUserLegacy(context)
-    const contribution = await createUserContribution(user, contributionArgs, clientTimezoneOffset)
+    const contribution = await createUserContribution(
+      getUserLegacy(context),
+      contributionArgs,
+      getClientTimezoneOffset(context),
+      false,
+      await receivedPicture(image, context),
+    )
     return new UnconfirmedContribution(contribution)
   }
 
@@ -223,10 +240,10 @@ export class ContributionResolver {
       throw new LogError('Contribution not found', id)
     }
     if (contribution.userId !== user.id) {
-      throw new LogError('Can not delete contribution of another user', contribution, user.id)
+      throw new LogError('Can not delete contribution of another user', id, user.id)
     }
     if (contribution.confirmedAt) {
-      throw new LogError('A confirmed contribution can not be deleted', contribution)
+      throw new LogError('A confirmed contribution can not be deleted', id)
     }
 
     contribution.contributionStatus = ContributionStatus.DELETED
@@ -291,12 +308,18 @@ export class ContributionResolver {
     @Arg('contributionId', () => Int)
     contributionId: number,
     @Args() contributionArgs: ContributionArgs,
+    // not sent: the picture stays; null takes it away
+    @Arg('image', () => ChatImageInput, { nullable: true })
+    image: ChatImageInput | null | undefined,
     @Ctx() context: Context,
   ): Promise<UnconfirmedContribution> {
+    const imageChanges = image !== undefined
+    const picture = await receivedPicture(image ?? null, context)
     const updateUnconfirmedContributionContext = new UpdateUnconfirmedContributionContext(
       contributionId,
       contributionArgs,
       context,
+      imageChanges,
     )
     const { contribution, contributionMessage, creationGroups } =
       await updateUnconfirmedContributionContext.run()
@@ -311,6 +334,12 @@ export class ContributionResolver {
           creationGroups,
           transactionalEntityManager,
         )
+      }
+      if (imageChanges) {
+        await dbDeleteContributionImage(contributionId, transactionalEntityManager)
+      }
+      if (picture) {
+        await storeContributionPicture(picture, { contributionId }, transactionalEntityManager)
       }
     })
     const user = getUser(context)
@@ -581,9 +610,15 @@ export class ContributionResolver {
     }
 
     // The threads of the page, where they were asked for: their authors carry the same date,
-    // filled the same way (attachMessageAvatarDates), and their messages name their pictures.
+    // filled the same way (attachMessageAvatarDates). What is attached to the contributions and to
+    // their messages, where the list asks for any of it.
     const messages = result.contributionList.flatMap((contribution) => contribution.messages ?? [])
-    await Promise.all([attachMessageAvatarDates(messages), attachMessageImages(messages)])
+    await Promise.all([
+      attachMessageAvatarDates(messages),
+      ['image', 'fileLink', 'messages'].some((field) => fieldPaths.has(`contributionList.${field}`))
+        ? attachContributionAttachments(result.contributionList)
+        : undefined,
+    ])
     return result
   }
 

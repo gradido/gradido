@@ -9,8 +9,8 @@ import {
   Contribution as DbContribution,
   ContributionMessage as DbContributionMessage,
   dbInsertEvent,
-  dbSelectContributionMessageImage,
-  dbSelectContributionMessageImageOfOwner,
+  dbSelectContributionImage,
+  dbSelectContributionImageOfOwner,
   dbSelectContributionUserId,
   EventType,
 } from 'database'
@@ -22,8 +22,8 @@ import { Context, getClientTimezoneOffset, getRole, getUser, getUserLegacy } fro
 import { LogError } from '@/server/LogError'
 
 import { addModeratorMessageAs } from './util/addModeratorMessageAs'
+import { attachContributionAttachments } from './util/attachContributionAttachments'
 import { attachMessageAvatarDates } from './util/attachMessageAvatarDates'
-import { attachMessageImages } from './util/attachMessageImages'
 import { findContributionMessages } from './util/findContributionMessages'
 import { fromDatabase } from './util/fromDatabase'
 import { pictureAnswer, receivedPicture } from './util/messagePicture'
@@ -31,7 +31,7 @@ import {
   assertContributionInModeratorScope,
   isContributionInModeratorScope,
 } from './util/moderatorCreationGroupScope'
-import { storeMessagePicture } from './util/storeMessagePicture'
+import { storeContributionPicture } from './util/storeContributionPicture'
 
 const db = AppDatabase.getInstance()
 
@@ -73,7 +73,11 @@ export class ContributionMessageResolver {
           if (contributionMessage) {
             await transactionalEntityManager.insert(DbContributionMessage, contributionMessage)
             if (picture) {
-              await storeMessagePicture(picture, contributionMessage.id, transactionalEntityManager)
+              await storeContributionPicture(
+                picture,
+                { contributionId, contributionMessageId: contributionMessage.id },
+                transactionalEntityManager,
+              )
             }
           }
 
@@ -101,38 +105,38 @@ export class ContributionMessageResolver {
   }
 
   /**
-   * A picture of the thread of one of the member's own contributions, as base64
-   * (dbSelectContributionMessageImageOfOwner). Null for everything else alike -- also for the
-   * picture of an internal note.
+   * A picture of one of the member's own contributions, as base64: of the contribution itself, or of
+   * a message of its thread (dbSelectContributionImageOfOwner). Null for everything else alike --
+   * also for the picture of an internal note.
    */
   @Authorized([RIGHTS.LIST_ALL_CONTRIBUTION_MESSAGES])
   @Query(() => String, { nullable: true })
-  async contributionMessageImage(
+  async contributionImage(
     @Arg('imageUuid', () => String) imageUuid: string,
     @Ctx() context: Context,
   ): Promise<string | null> {
     const user = getUser(context)
     return pictureAnswer(imageUuid, context, (uuid) =>
       fromDatabase('CONTRIBUTION_PICTURE_NOT_READ', () =>
-        dbSelectContributionMessageImageOfOwner(uuid, user.id),
+        dbSelectContributionImageOfOwner(uuid, user.id),
       ),
     )
   }
 
   /**
-   * A picture of the thread of a contribution in the moderator's scope, as base64: of a message or
-   * of a note. Null for everything else alike.
+   * A picture of a contribution in the moderator's scope, as base64: of the contribution itself, or
+   * of a message or a note of its thread. Null for everything else alike.
    */
   @Authorized([RIGHTS.ADMIN_LIST_ALL_CONTRIBUTION_MESSAGES])
   @Query(() => String, { nullable: true })
-  async adminContributionMessageImage(
+  async adminContributionImage(
     @Arg('imageUuid', () => String) imageUuid: string,
     @Ctx() context: Context,
   ): Promise<string | null> {
     const { role } = getUser(context)
     return pictureAnswer(imageUuid, context, (uuid) =>
       fromDatabase('CONTRIBUTION_PICTURE_NOT_READ', async () => {
-        const found = await dbSelectContributionMessageImage(uuid)
+        const found = await dbSelectContributionImage(uuid)
         return found && (await isContributionInModeratorScope(found.contributionId, role))
           ? found.image
           : null
@@ -176,7 +180,10 @@ export class ContributionMessageResolver {
     const messages = contributionMessages.map((message) => new ContributionMessage(message))
     // The same field, filled the same way, wherever a list of messages is built -- so that
     // `userAvatarUpdatedAt` means one thing and never "the path you came by forgot it".
-    await Promise.all([attachMessageAvatarDates(messages), attachMessageImages(messages)])
+    await Promise.all([
+      attachMessageAvatarDates(messages),
+      attachContributionAttachments([{ id: contributionId, messages }]),
+    ])
 
     return { count, messages }
   }
@@ -197,7 +204,10 @@ export class ContributionMessageResolver {
     })
 
     const messages = contributionMessages.map((message) => new ContributionMessage(message))
-    await Promise.all([attachMessageAvatarDates(messages), attachMessageImages(messages)])
+    await Promise.all([
+      attachMessageAvatarDates(messages),
+      attachContributionAttachments([{ id: contributionId, messages }]),
+    ])
 
     return {
       count,

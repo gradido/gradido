@@ -90,6 +90,10 @@ export const ownContributionResultSchema = v.object({
   // none where the server loaded no thread
   messages: v.nullable(v.array(threadMessageResultSchema)),
   moderatorId: v.nullable(v.number()),
+  createdAt: jsonTextSchema,
+  // beside the words, for the member and the moderation: the community's list has neither
+  image: messageImageResultSchema,
+  fileLink: v.nullable(v.string()),
 })
 
 /**

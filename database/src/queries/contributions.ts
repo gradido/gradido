@@ -4,7 +4,42 @@ import { MySql2Database } from 'drizzle-orm/mysql2'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { ContributionStatus } from '../enum/ContributionStatus'
 import { ContributionType } from '../enum/ContributionType'
-import { ContributionsInsert, contributionsTable } from '../schemas/drizzle.schema'
+import {
+  ContributionsInsert,
+  contributionImagesTable,
+  contributionsTable,
+} from '../schemas/drizzle.schema'
+
+/**
+ * The link to files of these contributions, and what their pictures and those of their threads are
+ * named by -- what to fetch each by and its size, never the picture: a row for each picture, one
+ * without for a contribution that has none. In one query for a whole page of a list.
+ *
+ * ⛔ With the pictures of the moderation's notes: the caller names a picture only beside a message
+ * it shows.
+ */
+export async function dbSelectContributionAttachments(contributionIds: number[]) {
+  if (contributionIds.length === 0) {
+    return []
+  }
+  return drizzleDb()
+    .select({
+      contributionId: contributionsTable.id,
+      fileLink: contributionsTable.fileLink,
+      contributionMessageId: contributionImagesTable.contributionMessageId,
+      image: {
+        imageUuid: contributionImagesTable.imageUuid,
+        width: contributionImagesTable.width,
+        height: contributionImagesTable.height,
+      },
+    })
+    .from(contributionsTable)
+    .leftJoin(
+      contributionImagesTable,
+      eq(contributionImagesTable.contributionId, contributionsTable.id),
+    )
+    .where(inArray(contributionsTable.id, contributionIds))
+}
 
 /**
  * How many contributions this member has filed THEMSELVES (type USER).

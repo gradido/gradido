@@ -108,6 +108,11 @@ export class Contribution extends BaseEntity {
   @Column({ name: 'first_creation', type: 'bool', default: false })
   firstCreation: boolean
 
+  // A link to files, for the member and the moderation: beside the memo, which the community's
+  // list shows (migration 0191).
+  @Column({ name: 'file_link', type: 'varchar', length: 512, nullable: true, default: null })
+  fileLink: string | null
+
   @DeleteDateColumn({ type: 'datetime', name: 'deleted_at' })
   deletedAt: Date | null
 

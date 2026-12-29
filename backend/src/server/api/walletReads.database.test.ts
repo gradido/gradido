@@ -5,7 +5,7 @@ import { ApolloServerTestClient, cleanDB, testEnvironmentWithApp } from '@test/h
 import { listenOnFreePort } from '@test/listenOnFreePort'
 import {
   AppDatabase,
-  contributionMessageImagesTable,
+  contributionImagesTable,
   contributionMessagesTable,
   DbUser,
   dbInsertCreationGroup,
@@ -50,6 +50,7 @@ let gardenId: number
 const group = 'id tag name'
 const message = `id message createdAt type userAlias userAvatarColorIndex userGradidoID userCommunityUuid userAvatarUpdatedAt`
 const image = 'image { imageUuid width height }'
+const FILE_LINK_SENT = 'https://www.swisstransfer.com/d/0c7b6c1e-5b0a-4d53-9d0e-2f1f5e4b3a21'
 const contribution = `id amount memo creationGroups { tag name } contributionDate contributionStatus updatedBy`
 
 const rest = async (path: string, member = bibi) => {
@@ -88,28 +89,34 @@ beforeAll(async () => {
       memo: 'Beete im Gemeinschaftsgarten gejätet',
       contributionDate: new Date().toString(),
       creationGroupIds: [gardenId],
+      fileLink: FILE_LINK_SENT,
     },
   })
   expect(filed.errors).toBeUndefined()
+  const contributionId = filed.data.createContribution.id
   const [{ insertId: contributionMessageId }] = await drizzleDb()
     .insert(contributionMessagesTable)
     .values({
-      contributionId: filed.data.createContribution.id,
+      contributionId,
       userId: peter.id,
       message: 'Welche Beete?',
       type: 'DIALOG',
       isModerator: true,
     })
   await drizzleDb()
-    .insert(contributionMessageImagesTable)
-    .values({
-      imageUuid: Uuid.v4(),
-      contributionMessageId,
-      width: 800,
-      height: 600,
-      image: Buffer.from('a picture'),
-      mimeType: 'image/jpeg',
-    })
+    .insert(contributionImagesTable)
+    .values(
+      [
+        { contributionMessageId, width: 800, height: 600 },
+        { width: 320, height: 240 },
+      ].map((of) => ({
+        ...of,
+        contributionId,
+        imageUuid: Uuid.v4(),
+        image: Buffer.from('a picture'),
+        mimeType: 'image/jpeg',
+      })),
+    )
   const [ticket] = await drizzleDb()
     .insert(supportTicketsTable)
     .values({ userId: bibi.id, text: 'Wie lege ich eine Gruppe an?' })
@@ -152,6 +159,7 @@ describe('the routes the wallet only reads answer as the GraphQL queries', () =>
         contributionCount
         contributionList {
           ${contribution} messagesCount messages { ${message} ${image} } moderatorId
+          createdAt ${image} fileLink
         }
       }
     }`)
@@ -159,6 +167,10 @@ describe('the routes the wallet only reads answer as the GraphQL queries', () =>
     expect(listContributions.contributionList[0].messages).toEqual([
       expect.objectContaining({ image: expect.objectContaining({ width: 800, height: 600 }) }),
     ])
+    expect(listContributions.contributionList[0]).toMatchObject({
+      image: { width: 320, height: 240 },
+      fileLink: FILE_LINK_SENT,
+    })
     expect(await rest('/contributions/own?currentPage=1&pageSize=25&withGroups=true')).toEqual({
       count: listContributions.contributionCount,
       contributions: listContributions.contributionList,

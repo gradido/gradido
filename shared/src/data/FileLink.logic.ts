@@ -26,6 +26,19 @@
  */
 export const SWISSTRANSFER_URL = 'https://www.swisstransfer.com/'
 
+/** A link to files as the field "Link zur Datei" takes it. */
+export const FILE_LINK = /^https:\/\/\S+$/
+export const FILE_LINK_MAX_CHARS = 512
+
+/**
+ * The words with the link to files under them: how a message and a support request are sent, and how
+ * a contribution, which keeps the link beside its words, is shown. The link draws as a card there
+ * (`messageParts`).
+ */
+export function withFileLink(words: string, fileLink: string | null): string {
+  return [words, fileLink].filter(Boolean).join('\n')
+}
+
 /**
  * An address cut into what the checks read: the host in small letters, as a browser reads it; the
  * path as it is written; the query without its `?`, and the `#` part. `https` only, and a plain

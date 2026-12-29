@@ -22,6 +22,7 @@ import { creationGroupTagKey, Uuid } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import {
   creationGroupsTable,
+  NO_MESSAGE,
   SupportTicketInsert,
   SupportTicketStatus,
   supportTicketImagesTable,
@@ -44,9 +45,6 @@ const UNFINISHED: SupportTicketStatus[] = [
 const leaveAfter = (status: SupportTicketStatus | undefined) =>
   status === undefined || UNFINISHED.includes(status) ? {} : { matchingVisible: false }
 
-/** `support_ticket_message_id` of the picture of a request's own words: no message of its thread. */
-export const IMAGE_OF_THE_REQUEST = 0
-
 /**
  * What a list or a thread names a picture by, never the picture itself: what to fetch it by, and
  * the room to keep for it. Null where there is none.
@@ -66,7 +64,7 @@ export const supportTicketImageInfo = {
 
 const imageOfTheRequest = and(
   eq(supportTicketImagesTable.supportTicketId, supportTicketsTable.id),
-  eq(supportTicketImagesTable.supportTicketMessageId, IMAGE_OF_THE_REQUEST),
+  eq(supportTicketImagesTable.supportTicketMessageId, NO_MESSAGE),
 )
 
 /**

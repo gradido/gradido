@@ -378,12 +378,16 @@ export const createContribution = gql`
     $memo: String!
     $contributionDate: String!
     $creationGroupIds: [Int!]
+    $fileLink: String
+    $image: ChatImageInput
   ) {
     createContribution(
       amount: $amount
       memo: $memo
       contributionDate: $contributionDate
       creationGroupIds: $creationGroupIds
+      fileLink: $fileLink
+      image: $image
     ) {
       id
       amount
@@ -400,6 +404,8 @@ export const updateContribution = gql`
     $memo: String!
     $contributionDate: String!
     $creationGroupIds: [Int!]
+    $fileLink: String
+    $image: ChatImageInput
   ) {
     updateContribution(
       contributionId: $contributionId
@@ -407,6 +413,8 @@ export const updateContribution = gql`
       memo: $memo
       contributionDate: $contributionDate
       creationGroupIds: $creationGroupIds
+      fileLink: $fileLink
+      image: $image
     ) {
       id
       amount

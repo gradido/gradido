@@ -507,7 +507,7 @@ describe('ContributionResolver', () => {
         it('logs the error "Can not update contribution of another user"', () => {
           expect(logger.error).toHaveBeenCalledWith(
             'Can not update contribution of another user',
-            expect.any(Object),
+            expect.any(Number),
             expect.any(Number),
           )
         })
@@ -981,7 +981,7 @@ describe('ContributionResolver', () => {
         it('logs the error "Can not delete contribution of another user"', () => {
           expect(logger.error).toHaveBeenCalledWith(
             'Can not delete contribution of another user',
-            expect.any(Contribution),
+            expect.any(Number),
             expect.any(Number),
           )
         })
@@ -1056,7 +1056,7 @@ describe('ContributionResolver', () => {
         it('logs the error "A confirmed contribution can not be deleted"', () => {
           expect(logger.error).toHaveBeenCalledWith(
             'A confirmed contribution can not be deleted',
-            expect.objectContaining({ contributionStatus: 'CONFIRMED' }),
+            expect.any(Number),
           )
         })
       })
@@ -1737,7 +1737,7 @@ describe('ContributionResolver', () => {
                   })
                   expect(logger.error).toHaveBeenCalledWith(
                     'Cannot update contribution of moderator',
-                    expect.any(Object),
+                    expect.any(Number),
                     bibi.id,
                   )
                 })

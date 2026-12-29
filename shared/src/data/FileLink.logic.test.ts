@@ -1,6 +1,12 @@
 // AI-GENERATED — not an architecture reference
 import { describe, expect, it } from 'bun:test'
-import { fileLinkLabel, fileLinkService, SWISSTRANSFER_URL } from './FileLink.logic'
+import {
+  FILE_LINK,
+  fileLinkLabel,
+  fileLinkService,
+  SWISSTRANSFER_URL,
+  withFileLink,
+} from './FileLink.logic'
 
 const isSwissTransferLink = (url: string) => fileLinkService(url) === 'SwissTransfer'
 
@@ -249,5 +255,26 @@ describe('fileLinkLabel of the four', () => {
     [WETRANSFER, 'we.tl/t-Qw3Er5Ty7U'],
   ])('shows %s as %s', (url, label) => {
     expect(fileLinkLabel(url)).toBe(label)
+  })
+})
+
+describe('the link in its own field', () => {
+  it.each(['https://www.swisstransfer.com/d/0c7b6c1e', 'https://cloud.example.org/s/aBc'])(
+    'takes %s, whatever the service',
+    (link) => {
+      expect(FILE_LINK.test(link)).toBe(true)
+    },
+  )
+  it.each(['', 'http://example.org/a', 'www.swisstransfer.com/d/1', 'https://a b', 'javascript:x'])(
+    'does not take "%s"',
+    (link) => {
+      expect(FILE_LINK.test(link)).toBe(false)
+    },
+  )
+
+  it('stands under the words, or alone, and leaves words without one as they are', () => {
+    expect(withFileLink('Die Fotos', DROPBOX)).toBe(`Die Fotos\n${DROPBOX}`)
+    expect(withFileLink('', DROPBOX)).toBe(DROPBOX)
+    expect(withFileLink('Die Fotos', null)).toBe('Die Fotos')
   })
 })

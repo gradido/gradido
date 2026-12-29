@@ -19,6 +19,7 @@ export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContribu
     contribution: Contribution,
     private updateData: ContributionArgs,
     private groupsBefore: { id: number; tag: string }[],
+    private imageChanges: boolean,
   ) {
     super(contribution, updateData.amount, new Date(updateData.contributionDate))
     this.logger.debug('use UnconfirmedContributionUserRole')
@@ -27,6 +28,7 @@ export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContribu
   protected update(): void {
     this.self.amount = this.updateData.amount
     this.self.memo = this.updateData.memo
+    this.self.fileLink = this.fileLinkAfter()
     this.self.contributionDate = new Date(this.updateData.contributionDate)
     this.self.contributionStatus = ContributionStatus.PENDING
     this.self.updatedAt = new Date()
@@ -37,7 +39,7 @@ export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContribu
 
   protected checkAuthorization(user: User): AbstractUnconfirmedContributionRole {
     if (this.self.userId !== user.id) {
-      throw new LogError('Can not update contribution of another user', this.self, user.id)
+      throw new LogError('Can not update contribution of another user', this.self.id, user.id)
     }
     // only admins and moderators can update it when status is other than progress or pending
     const contributionStatus = this.self.contributionStatus as ContributionStatus
@@ -53,7 +55,7 @@ export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContribu
     // if a contribution was created from a moderator, user cannot edit it
     // TODO: rethink
     if (this.self.moderatorId) {
-      throw new LogError('Cannot update contribution of moderator', this.self, user.id)
+      throw new LogError('Cannot update contribution of moderator', this.self.id, user.id)
     }
     return this
   }
@@ -67,10 +69,18 @@ export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContribu
       this.self.memo === this.updateData.memo &&
       this.self.amount.comparedTo(this.updateData.amount) === 0n &&
       this.self.contributionDate.getTime() === new Date(this.updatedCreationDate).getTime() &&
+      this.self.fileLink === this.fileLinkAfter() &&
+      !this.imageChanges &&
       !this.groupsChanged()
     ) {
       throw new LogError("the contribution wasn't changed at all")
     }
+  }
+
+  // not sent, it stays
+  private fileLinkAfter(): string | null {
+    const { fileLink } = this.updateData
+    return fileLink === undefined ? this.self.fileLink : fileLink
   }
 
   private groupsChanged(): boolean {
