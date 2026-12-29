@@ -26,8 +26,16 @@
  */
 export const SWISSTRANSFER_URL = 'https://www.swisstransfer.com/'
 
-/** A link to files as the field "Link zur Datei" takes it. */
-export const FILE_LINK = /^https:\/\/\S+$/
+// What follows `https://`: a name with a dot in it, and what an address is made of -- letters of
+// every alphabet, as in a name with an umlaut. What ends a sentence is part of it only with more
+// behind it: OneDrive writes `/s!Ab`, but the link of "Hier: https://x.de/a!" ends before the `!`.
+const LINKED = String.raw`[-\p{L}\p{N}@:%._+~#=]*\.[\p{L}\p{N}](?:[-\p{L}\p{N}()@:%._+~#?&/=$!,;]*[-\p{L}\p{N}()@%_+~#&/=$])?`
+
+/** A link among words (`messageParts`). */
+export const WEB_LINK = new RegExp(`https?://${LINKED}`, 'iu')
+
+/** A link to files as the field "Link zur Datei" takes it: one that is drawn whole. */
+export const FILE_LINK = new RegExp(`^https://${LINKED}$`, 'u')
 export const FILE_LINK_MAX_CHARS = 512
 
 /**

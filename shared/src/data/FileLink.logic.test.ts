@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { describe, expect, it } from 'bun:test'
+import { messageParts } from './ContributionMessage.logic'
 import {
   FILE_LINK,
   fileLinkLabel,
@@ -259,18 +260,37 @@ describe('fileLinkLabel of the four', () => {
 })
 
 describe('the link in its own field', () => {
-  it.each(['https://www.swisstransfer.com/d/0c7b6c1e', 'https://cloud.example.org/s/aBc'])(
-    'takes %s, whatever the service',
-    (link) => {
-      expect(FILE_LINK.test(link)).toBe(true)
-    },
-  )
-  it.each(['', 'http://example.org/a', 'www.swisstransfer.com/d/1', 'https://a b', 'javascript:x'])(
-    'does not take "%s"',
-    (link) => {
-      expect(FILE_LINK.test(link)).toBe(false)
-    },
-  )
+  it.each([
+    'https://www.swisstransfer.com/d/0c7b6c1e-5b0a-4d53-9d0e-2f1f5e4b3a21',
+    'https://1drv.ms/u/s!AbCdEf123?e=xyz',
+    'https://cloud.example.org/s/abc,def;g=$1',
+    'https://nextcloud.verein-müller.de/s/aBc',
+    'https://cloud.gradido.academy/s/aBc',
+    'https://облако.рф/s/aBc',
+    'https://example.org:8443/a_(1)',
+    DRIVE,
+    DROPBOX,
+  ])('takes %s, and it is drawn whole, below words and alone', (link) => {
+    expect(FILE_LINK.test(link)).toBe(true)
+    const [part] = messageParts(link, 'DIALOG')
+    expect(part).toMatchObject({ text: link })
+    expect(['link', 'file']).toContain(part.type)
+    expect(messageParts(withFileLink('Die Fotos.', link), 'DIALOG').at(-1)).toEqual(part)
+  })
+
+  it.each([
+    '',
+    'http://example.org/a',
+    'www.swisstransfer.com/d/1',
+    'https://a b.de',
+    'https://localhost',
+    'https://example.org/a.',
+    'https://example.org/"a"',
+    'https://example.org/a https://example.org/b',
+    'javascript:alert(1)',
+  ])('does not take "%s"', (link) => {
+    expect(FILE_LINK.test(link)).toBe(false)
+  })
 
   it('stands under the words, or alone, and leaves words without one as they are', () => {
     expect(withFileLink('Die Fotos', DROPBOX)).toBe(`Die Fotos\n${DROPBOX}`)
