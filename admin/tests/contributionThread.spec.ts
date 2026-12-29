@@ -201,10 +201,13 @@ test('shows the pictures of a thread, those of a note among them, and one large'
   }
   // a picture without words, and no empty line for them
   await expect(page.getByTestId('user-message')).toHaveCount(0)
-  expect(asked(graphql, 'adminContributionMessageImage')).toEqual([
-    { imageUuid: picture(1).imageUuid },
-    { imageUuid: picture(2).imageUuid },
-  ])
+  // each once; two in sight at a time are asked for at a time
+  expect(
+    graphql
+      .sentFor('adminContributionMessageImage')
+      .map((sent) => sent.variables.imageUuid)
+      .sort(),
+  ).toEqual([picture(1).imageUuid, picture(2).imageUuid])
   await pictures.first().click()
   await expect(
     page

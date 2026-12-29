@@ -37,7 +37,9 @@ export async function dbSelectContributionMessageImageInfos(
 /**
  * A picture for the member whose contribution it is, as they read the thread: of every message but
  * the moderation's notes. ⛔ Null for everything else alike -- no such picture, another member's
- * contribution, a note --, and the rule stands here, where no caller can forget it.
+ * contribution, a note --, and the rule stands here, where no caller can forget it. A deleted
+ * contribution keeps its pictures: the member's list shows it with its thread
+ * (loadUserContributions).
  */
 export async function dbSelectContributionMessageImageOfOwner(
   imageUuid: Uuid,

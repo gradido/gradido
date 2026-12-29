@@ -11,13 +11,11 @@ export function booleanAnswer<const TField extends string>(field: TField) {
 }
 
 /** The answer of a query for one picture: an image source, null where the picture is not there. */
-export function pictureAnswer<const TField extends string>(field: TField) {
+export function pictureAnswer(field: string) {
   return v.pipe(
-    v.object({ [field]: v.nullable(v.string()) } as {
-      [K in TField]: v.NullableSchema<v.StringSchema<undefined>, undefined>
-    }),
+    v.object({ [field]: v.nullable(v.string()) }),
     v.transform((answer) => {
-      const picture = (answer as Record<string, string | null>)[field]
+      const picture = answer[field]
       return picture === null ? null : `data:image/jpeg;base64,${picture}`
     }),
   )

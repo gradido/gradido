@@ -142,6 +142,18 @@ describe('contributionMessageImages query test', () => {
     expect(await dbSelectContributionMessageImageOfOwner(OF_ANSWER, BIBI)).toEqual(jpeg(2))
   })
 
+  it('hands the member those of a deleted contribution, whose thread their list still shows', async () => {
+    const setDeleted = (deletedAt: Date | null) =>
+      drizzleDb()
+        .update(contributionsTable)
+        .set({ deletedAt })
+        .where(eq(contributionsTable.id, contributionId))
+    await setDeleted(new Date())
+    expect(await dbSelectContributionMessageImageOfOwner(OF_ANSWER, BIBI)).toEqual(jpeg(2))
+    expect(await dbSelectContributionMessageImageOfOwner(OF_ANSWER, BOB)).toBeNull()
+    await setDeleted(null)
+  })
+
   it('hands the member none of a note or a deleted message, and nothing to another member', async () => {
     const seen = [
       dbSelectContributionMessageImageOfOwner(OF_NOTE, BIBI),
