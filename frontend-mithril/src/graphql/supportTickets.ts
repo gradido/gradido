@@ -13,15 +13,26 @@ const supportTicketMessage = gql`
     userGradidoID
     userCommunityUuid
     userAvatarUpdatedAt
+    image {
+      imageUuid
+      width
+      height
+    }
   }
 `
 
 export const createSupportTicket = gql`
-  mutation ($text: String!, $creationGroupId: Int, $matchingVisible: Boolean!) {
+  mutation (
+    $text: String!
+    $creationGroupId: Int
+    $matchingVisible: Boolean!
+    $image: ChatImageInput
+  ) {
     createSupportTicket(
       text: $text
       creationGroupId: $creationGroupId
       matchingVisible: $matchingVisible
+      image: $image
     ) {
       id
     }
@@ -29,12 +40,22 @@ export const createSupportTicket = gql`
 `
 
 export const createSupportTicketMessage = gql`
-  mutation ($supportTicketId: Int!, $message: String!) {
-    createSupportTicketMessage(supportTicketId: $supportTicketId, message: $message) {
+  mutation ($supportTicketId: Int!, $message: String!, $image: ChatImageInput) {
+    createSupportTicketMessage(
+      supportTicketId: $supportTicketId
+      message: $message
+      image: $image
+    ) {
       ...supportTicketMessage
     }
   }
   ${supportTicketMessage}
+`
+
+export const supportTicketImage = gql`
+  query ($imageUuid: String!) {
+    supportTicketImage(imageUuid: $imageUuid)
+  }
 `
 
 export const setSupportTicketMatchingVisible = gql`

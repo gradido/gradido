@@ -1,0 +1,68 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The picture chosen, over the buttons: a small square of it, what it is, and the round button
+   that takes it off, as in the chat. */
+.attached {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0 0 0.5rem;
+  padding: 0.4rem;
+  border: 1px solid var(--border, #dee2e6);
+  border-radius: 0.75rem;
+  background: var(--surface-muted, #f2f4f6);
+}
+
+.picture,
+.waiting {
+  flex: 0 0 auto;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0.5rem;
+}
+
+.waiting {
+  background: var(--border, #dee2e6);
+}
+
+.words {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.words small {
+  display: block;
+  color: var(--bs-secondary-color, #6c757d);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+/* the dark muted grey is too faint for small words on this ground */
+:global(.dark-mode) .words small {
+  color: var(--bs-body-color);
+  opacity: 0.75;
+}
+
+/* as large as a finger */
+.remove {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+
+.remove:focus-visible,
+.pick:focus-within {
+  outline: 2px solid var(--success, #047006);
+  outline-offset: 2px;
+}

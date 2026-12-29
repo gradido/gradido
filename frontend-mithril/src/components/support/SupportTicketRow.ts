@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { creationGroupLabel } from '@frontend/utils/creationGroupLabel'
+import type { PictureInput } from '@frontend/utils/messagePicture'
 import m from 'mithril'
 import { MESSAGE_MAX_CHARS } from 'shared/browser'
 import {
@@ -9,13 +10,16 @@ import {
   threadArrow,
 } from '@/components/contributions/ContributionRow'
 import rowClasses from '@/components/contributions/ContributionRow.module.css'
+import { MessagePicture } from '@/components/thread/MessagePicture'
 import { messageWords } from '@/components/thread/messageWords'
 import { Thread } from '@/components/thread/Thread'
+import type { ShownMessage } from '@/components/thread/ThreadMessage'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Collapse } from '@/components/ui/Collapse'
 import { icon } from '@/components/ui/icon'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { SUPPORT_TICKET_SIGNS } from '@/data/Contribution.logic'
+import { session } from '@/data/Session'
 import { supportTicketRefusal } from '@/data/SupportTicket.logic'
 import { request } from '@/graphql/client'
 import {
@@ -30,7 +34,6 @@ import {
   type SupportTicket,
   type SupportTicketStatus,
   supportTicketMessagesSchema,
-  type ThreadMessage,
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
 import chatDots from '~icons/bi/chat-dots'
@@ -62,7 +65,7 @@ export type SupportTicketRowAttrs = {
  * changes.
  */
 export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs> {
-  #messages: ThreadMessage[] = []
+  #messages: ShownMessage[] = []
   // the state here, before the list says so
   #status?: SupportTicketStatus
   #listed?: SupportTicketStatus
@@ -167,11 +170,12 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
   async #reply(
     ticket: SupportTicket,
     words: string,
+    image: PictureInput | null,
     onchanged: SupportTicketRowAttrs['onchanged'],
   ) {
     const answer = await request(
       createSupportTicketMessage,
-      { supportTicketId: ticket.id, message: words },
+      { supportTicketId: ticket.id, message: words, image },
       createSupportTicketMessageSchema,
     )
     if (!answer.success) {
@@ -213,6 +217,15 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
             { class: classes.text },
             messageWords(ticket.text, 'DIALOG'),
           ),
+          ticket.image &&
+            m(MessagePicture, {
+              class: 'mb-3',
+              image: ticket.image,
+              who: t('chatThread.you'),
+              name: session.state.member?.alias ?? '',
+              at: ticket.createdAt,
+              caption: ticket.text,
+            }),
           status === 'IN_PROGRESS' &&
             m(
               '.text-danger.pointer.hover-font-bold.mb-3',
@@ -270,7 +283,8 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
           messages: this.#messages,
           canReply: REPLY_STATES.includes(status),
           maxLength: MESSAGE_MAX_CHARS,
-          send: (words) => this.#reply(ticket, words, onchanged),
+          takesPicture: true,
+          send: (words, image) => this.#reply(ticket, words, image, onchanged),
           onclose: ontoggle,
         }),
       ),

@@ -3,7 +3,7 @@
 // community says of itself.
 import type { Locator, Page } from '@playwright/test'
 import { expect, Failure, settled, test } from './fixtures/graphql'
-import { FACE, sameElementPicture } from './fixtures/picture'
+import { CHOSEN_PICTURE, FACE, sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
 import { enterWallet } from './fixtures/wallet'
@@ -15,6 +15,8 @@ const MONA = {
   userCommunityUuid: 'f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
   userAvatarUpdatedAt: null,
 }
+// the member's own side of a thread
+const OWN = { userAlias: 'bibi', userAvatarColorIndex: null }
 // named: the old wallet's cache keeps a message by its type and id, and hands one without a type
 // out empty
 const message = (id: number, words: string, more = {}) => ({
@@ -23,6 +25,7 @@ const message = (id: number, words: string, more = {}) => ({
   message: words,
   createdAt: '2026-11-21T09:30:00.000Z',
   type: 'DIALOG',
+  image: null,
   ...MONA,
   ...more,
 })
@@ -35,11 +38,20 @@ const ticket = (id: number, more = {}) => ({
   creationGroupTag: 'garten',
   creationGroupName: 'Gemeinschaftsgarten',
   matchingVisible: false,
+  image: null,
   ...more,
 })
 const tickets = (rows: ReturnType<typeof ticket>[], count = rows.length) => ({
   listSupportTickets: { count, tickets: rows },
 })
+const picture = (last: number) => ({
+  __typename: 'ChatMessageImage',
+  imageUuid: `50000000-0000-4000-8000-00000000000${last}`,
+  width: 640,
+  height: 480,
+})
+// the chosen picture as it is sent: a JPEG of its size
+const SENT_PICTURE = { data: expect.stringMatching(/^\/9j\//), width: 64, height: 48 }
 const FILE = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
 const GARDEN = { id: 1, tag: 'garten', name: 'Gemeinschaftsgarten' }
 const PAGE = {
@@ -93,7 +105,12 @@ test.describe('writing', () => {
     await expect(page.getByText(text('support.sent'))).toBeVisible()
     await expect(page).toHaveURL(/\/support\/my-requests$/)
     expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
-      { text: 'Wie lade ich ein Bild hoch?', creationGroupId: 1, matchingVisible: false },
+      {
+        text: 'Wie lade ich ein Bild hoch?',
+        creationGroupId: 1,
+        matchingVisible: false,
+        image: null,
+      },
     ])
     await expect(row(page, 4)).toBeVisible()
   })
@@ -118,8 +135,79 @@ test.describe('writing', () => {
     await send(page).click()
     await expect(matchingTick(row(page, 4))).toBeChecked()
     expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
-      { text: 'Warum findet mich niemand?', creationGroupId: null, matchingVisible: true },
+      {
+        text: 'Warum findet mich niemand?',
+        creationGroupId: null,
+        matchingVisible: true,
+        image: null,
+      },
     ])
+  })
+
+  test('takes a picture with the request, chosen or pasted, until it is taken off', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(page, graphql, 'support/write', {
+      ...PAGE,
+      createSupportTicket: ticket(4, { image: picture(1) }),
+      supportTicketImage: FACE,
+    })
+    const attached = page_(page).getByTestId('chat-compose-attached')
+    await words(page).fill('Was sehe ich hier?')
+    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await expect(attached.locator('canvas')).toBeVisible()
+    await attached.getByTestId('chat-compose-attached-remove').click()
+    await expect(attached).toHaveCount(0)
+
+    await words(page).evaluate(
+      (field, bytes) => {
+        const clipboard = new DataTransfer()
+        clipboard.items.add(new File([new Uint8Array(bytes)], 'shot.png', { type: 'image/png' }))
+        field.dispatchEvent(
+          new ClipboardEvent('paste', {
+            clipboardData: clipboard,
+            bubbles: true,
+            cancelable: true,
+          }),
+        )
+      },
+      [...CHOSEN_PICTURE.buffer],
+    )
+    await expect(attached.locator('canvas')).toBeVisible()
+    graphql.answer(tickets([ticket(4, { image: picture(1) })]))
+    await send(page).click()
+    await expect(row(page, 4).getByTestId('chat-bubble-image')).toBeVisible()
+    expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
+      {
+        text: 'Was sehe ich hier?',
+        creationGroupId: null,
+        matchingVisible: false,
+        image: SENT_PICTURE,
+      },
+    ])
+  })
+
+  test('says where a picture cannot be opened, or is not taken, and keeps the words', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(page, graphql, 'support/write', {
+      ...PAGE,
+      createSupportTicket: new Failure('CHAT_IMAGE_NOT_ACCEPTED: SIZE'),
+    })
+    await words(page).fill('Was sehe ich hier?')
+    const picker = page_(page).getByTestId('attach-picture')
+    await picker.setInputFiles({ ...CHOSEN_PICTURE, buffer: Buffer.from('no picture') })
+    await expect(page_(page).getByTestId('attach-picture-problem')).toHaveText(
+      text('chatThread.imageFormat'),
+    )
+    await picker.setInputFiles(CHOSEN_PICTURE)
+    await expect(page_(page).getByTestId('attach-picture-problem')).toHaveCount(0)
+    await send(page).click()
+    await expect(page.getByText(text('chatThread.imageNotAccepted'))).toBeVisible()
+    await expect(words(page)).toHaveValue('Was sehe ich hier?')
+    await expect(page_(page).getByTestId('chat-compose-attached')).toBeVisible()
   })
 
   test('offers no such tick to a member who is not on the map', async ({ page, graphql }) => {
@@ -162,7 +250,12 @@ test.describe('writing', () => {
     await send(page).click()
     await expect(page).toHaveURL(/\/support\/my-requests$/)
     expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([
-      { text: 'Wie lade ich ein Bild hoch?', creationGroupId: null, matchingVisible: false },
+      {
+        text: 'Wie lade ich ein Bild hoch?',
+        creationGroupId: null,
+        matchingVisible: false,
+        image: null,
+      },
     ])
   })
 
@@ -249,6 +342,99 @@ test.describe('the own requests', () => {
     await sameElementPicture(row(page, 4), info, 'support-ticket-file', [address(page)])
   })
 
+  test('show the pictures of the request and its thread, and one large', async ({
+    page,
+    graphql,
+  }, info) => {
+    await enterWallet(
+      page,
+      graphql,
+      MINE,
+      {
+        ...PAGE,
+        ...tickets([ticket(4, { image: picture(1) })]),
+        listSupportTicketMessages: [
+          message(1, 'So sieht es bei **mir** aus.', { image: picture(2) }),
+          message(2, '', { ...OWN, image: picture(3) }),
+        ],
+        supportTicketImage: FACE,
+      },
+      bibi({ alias: 'bibi' }),
+    )
+    await row(page, 4).getByTestId('support-ticket-chat').click()
+    const shown = row(page, 4).getByTestId('chat-bubble-image-picture')
+    await expect(shown).toHaveCount(3)
+    for (const one of await shown.all()) {
+      await one.scrollIntoViewIfNeeded()
+      await expect(one).toHaveAttribute('src', /^(blob|data):/)
+    }
+    // no words, no empty line for them
+    await expect(row(page, 4).getByTestId('message')).toHaveCount(1)
+    // on a phone as well: no picture widens the page
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+    await sameElementPicture(row(page, 4), info, 'support-ticket-pictures', [address(page)])
+
+    await row(page, 4).getByTestId('chat-bubble-image').nth(1).click()
+    const view = page.getByRole('dialog', {
+      name: text('chatThread.imageViewTitle', { name: 'mona' }),
+    })
+    await expect(view.getByTestId('chat-image-view-picture')).toBeVisible()
+    await expect(view.locator('strong')).toHaveText('mir')
+    // open: from here on Escape is its own
+    await expect(view.getByTestId('chat-image-view-close')).toBeFocused()
+    await page.keyboard.press('Escape')
+    await expect(view).toBeHidden()
+    // each once; two in sight at a time are asked for at a time
+    expect(
+      graphql
+        .sentFor('supportTicketImage')
+        .map((sent) => sent.variables.imageUuid)
+        .sort(),
+    ).toEqual([1, 2, 3].map((last) => picture(last).imageUuid))
+  })
+
+  test('say so where a picture is not there', async ({ page, graphql }) => {
+    await enterWallet(page, graphql, MINE, {
+      ...PAGE,
+      ...tickets([ticket(4, { image: picture(1) })]),
+      supportTicketImage: null,
+    })
+    await expect(row(page, 4).getByTestId('chat-bubble-image-missing')).toHaveText(
+      text('chatThread.imageMissing'),
+    )
+  })
+
+  test('take a reply that is a picture and no words', async ({ page, graphql }) => {
+    const thread = [message(1, 'Welches Bild?')]
+    const reply = message(2, '', { ...OWN, image: picture(2) })
+    await enterWallet(
+      page,
+      graphql,
+      MINE,
+      {
+        ...PAGE,
+        ...tickets([ticket(3)]),
+        listSupportTicketMessages: () => thread,
+        createSupportTicketMessage: () => {
+          thread.push(reply)
+          return reply
+        },
+        supportTicketImage: FACE,
+      },
+      bibi({ alias: 'bibi' }),
+    )
+    await row(page, 3).getByTestId('support-ticket-chat').click()
+    const answer = row(page, 3).getByRole('button', { name: text('form.reply') })
+    await expect(answer).toBeDisabled()
+    await row(page, 3).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await answer.click()
+    await expect(row(page, 3).getByTestId('chat-bubble-image')).toBeVisible()
+    await expect(row(page, 3).getByTestId('chat-compose-attached')).toHaveCount(0)
+    expect(graphql.sentFor('createSupportTicketMessage').map((sent) => sent.variables)).toEqual([
+      { supportTicketId: 3, message: '', image: SENT_PICTURE },
+    ])
+  })
+
   test('say so where there are none', async ({ page, graphql }) => {
     await enterWallet(page, graphql, MINE, PAGE)
     await expect(page_(page).getByTestId('support-no-requests')).toHaveText(
@@ -318,7 +504,7 @@ test.describe('the own requests', () => {
     await shown.getByRole('button', { name: text('form.reply') }).click()
     await expect(shown).toContainText('Mein Profilbild.')
     expect(graphql.sentFor('createSupportTicketMessage').map((sent) => sent.variables)).toEqual([
-      { supportTicketId: 3, message: 'Mein Profilbild.' },
+      { supportTicketId: 3, message: 'Mein Profilbild.', image: null },
     ])
   })
 
