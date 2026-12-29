@@ -8,6 +8,7 @@ import { listedTicket, supportMember, ticketList, ticketMessage } from './fixtur
 
 // The support page (Support-Anfragen K2).
 const KEPT = 'gradido-admin-last-search'
+const FILE = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
 const REMARK = {
   remark: 'Gärtnert seit Jahren',
   updatedAt: '2026-11-01T10:00:00.000Z',
@@ -324,6 +325,55 @@ test('opens a request with its member, the remark and the whole thread, to read'
 
   await details(page, 0).click()
   await expect(card(page)).toHaveCount(0)
+})
+
+test('shows a link to files as a card, in the request, its thread and a note', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({
+    adminListSupportTickets: ticketList([listedTicket(1, 1, { text: `Mein Bild:\n${FILE}` })]),
+    adminListSupportTicketMessages: [
+      ticketMessage(1, { message: `Und hier: ${FILE}` }),
+      ticketMessage(2, { message: FILE, type: 'MODERATOR', userId: 99, isModerator: true }),
+    ],
+  })
+  await signIn(page, '/support')
+  const cards = page.getByTestId('file-card')
+  await expect(cards).toHaveCount(1)
+  await expect(page.getByTestId('support-ticket-text')).toContainText('Mein Bild:')
+  await details(page, 0).click()
+  await expect(cards).toHaveCount(3)
+  for (const card of await cards.all()) {
+    await expect(card).toHaveAttribute('href', FILE)
+    await expect(card).toHaveAttribute('rel', 'noopener noreferrer')
+    await expect(card).toContainText('Datei bei SwissTransfer')
+  }
+})
+
+test('offers a file through SwissTransfer under an answer and under a note', async ({ page }) => {
+  await open(page)
+  await details(page, 0).click()
+  for (const tab of [de.moderator.message, de.moderator.notice]) {
+    const picked = card(page).getByRole('tab', { name: tab })
+    await picked.click()
+    // drawn: until then the pane before it is the active one
+    await expect(picked).toHaveAttribute('aria-selected', 'true')
+    await card(page).locator('.tab-pane.active').getByTestId('attach-file').click()
+    const hint = page.getByRole('dialog')
+    await expect(hint).toContainText(de.fileTransfer.title)
+    await expect(hint.locator('li')).toHaveText([
+      de.fileTransfer.step1,
+      de.fileTransfer.step2,
+      de.fileTransfer.step3,
+    ])
+    await expect(hint.getByTestId('file-hint-open')).toHaveAttribute(
+      'href',
+      'https://www.swisstransfer.com/',
+    )
+    await page.keyboard.press('Escape')
+    await expect(hint).toHaveCount(0)
+  }
 })
 
 test('lists and opens a member without an address in force', async ({ page, graphql }) => {

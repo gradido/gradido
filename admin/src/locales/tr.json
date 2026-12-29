@@ -463,6 +463,18 @@
     "weekCurrent": "sürüyor",
     "weeks": "Haftalara göre"
   },
+  "fileTransfer": {
+    "about": "SwissTransfer, İsviçre'deki Infomaniak şirketinin ücretsiz bir hizmetidir, Gradido'nun bir hizmeti değildir: 50 GB'a kadar dosyalar, seçimine göre 1 ile 30 gün arasında indirilebilir. İlk seferinde e-posta adresini orada bir kodla onaylarsın. Başka bir hizmetin bağlantısını da aynı şekilde gönderebilirsin.",
+    "appTip": "Telefonda en hızlısı SwissTransfer uygulamasıdır: dosyayı paylaş, SwissTransfer'i seç, bağlantıyı kopyala.",
+    "attach": "Dosya ekle",
+    "card": "{service} dosyası",
+    "intro": "Dosyaları SwissTransfer üzerinden gönderirsin. Gradido onları saklamaz.",
+    "open": "SwissTransfer'i aç",
+    "step1": "Dosyayı SwissTransfer'e yükle.",
+    "step2": "Yükleme bitince bağlantıyı kopyala.",
+    "step3": "Sonra metnine yapıştır.",
+    "title": "Dosya gönder"
+  },
   "filter": {
     "byEmail": "E-postaya göre filtrele"
   },

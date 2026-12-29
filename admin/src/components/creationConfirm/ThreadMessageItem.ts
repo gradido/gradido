@@ -1,44 +1,24 @@
 // AI-GENERATED — not an architecture reference
 import '@/components/ContributionMessages/slots/ContributionMessagesListItem.css'
 import m, { type ClassComponent, type Vnode } from 'mithril'
-import { type MessagePart, messageParts } from 'shared/browser'
 import parseClasses from '@/components/ContributionMessages/ParseMessage.module.css'
 import { icon } from '@/components/icon'
 import { MemberAvatar } from '@/components/MemberAvatar'
 import type { ThreadMessage } from '@/data/Contribution.schema'
 import { reassignedFromTo } from '@/data/SupportTicket.logic'
-import { d, n, t } from '@/i18n'
+import { d, t } from '@/i18n'
 import { memberAvatarSource } from '@/store/memberAvatars.store'
 import { openMemberAvatarZoom } from '@/store/memberAvatarZoom.store'
 import { avatarLettering } from '@/utils/avatarLettering'
 import forwardIcon from '~icons/bi/forward-fill'
 import pencilIcon from '~icons/bi/pencil-fill'
 import stickyIcon from '~icons/bi/sticky-fill'
+import { messageWords } from './messageWords'
 
 interface Attrs {
   message: ThreadMessage
   /** the member who handed the contribution in: whoever else wrote is the moderation */
   contributionUserId: number | null
-}
-
-const part = (piece: MessagePart) => {
-  switch (piece.type) {
-    case 'link':
-      return m('a', { href: piece.text, target: '_blank', rel: 'noopener' }, piece.text)
-    case 'bold':
-      return m('strong', piece.text)
-    case 'date':
-      return m('span', [`${piece.date ? d(piece.date) : piece.text} `, m('br')])
-    case 'amount':
-      return m('span', [
-        m('br'),
-        ` ${piece.amount === null ? piece.text : n(piece.amount, 'decimal')} GDD`,
-      ])
-    case 'groups':
-      return m('span', [m('br'), ` ${piece.text || t('contribution.noGroup')}`])
-    default:
-      return m('span', piece.text)
-  }
 }
 
 /**
@@ -147,11 +127,7 @@ export class ThreadMessageItem implements ClassComponent<Attrs> {
                 class: parseClasses.messageBody,
                 'data-test': byModeration ? 'moderator-message' : 'user-message',
               },
-              handedOn
-                ? fromTo
-                : messageParts(message.message, message.type).map((piece) =>
-                    m('span', part(piece)),
-                  ),
+              handedOn ? fromTo : messageWords(message.message, message.type),
             ),
       ]),
     )

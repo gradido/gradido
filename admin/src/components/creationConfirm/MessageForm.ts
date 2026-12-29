@@ -25,6 +25,7 @@ import { t } from '@/i18n'
 import { adminStore } from '@/store/admin.store'
 import { creaDraft, creaNote } from '@/store/creaDrafts.store'
 import { isPhone } from '@/viewport'
+import { AttachFile } from './AttachFile'
 
 /** A save of a resubmission: the page may offer it for the member's other contributions. */
 export type ResubmissionSaved = { id: number; resubmissionAt: string | null; unchanged: boolean }
@@ -363,7 +364,7 @@ export class MessageForm implements ClassComponent<Attrs> {
               tabs: [
                 {
                   title: withTooltip(t('moderator.message'), t('moderator.message-tooltip')),
-                  content: textField(t('contributionLink.memo')),
+                  content: [textField(t('contributionLink.memo')), m(AttachFile)],
                 },
                 {
                   title: withTooltip(t('moderator.notice'), t('moderator.notice-tooltip')),
@@ -380,6 +381,7 @@ export class MessageForm implements ClassComponent<Attrs> {
                             : t('contributionMessagesForm.noteWakesResubmissionPlain'),
                         )
                       : null,
+                    m(AttachFile),
                   ],
                 },
                 {

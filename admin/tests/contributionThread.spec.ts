@@ -15,6 +15,7 @@ import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 
 // a resubmission of contribution 1: 15:30 where the browser sits (Europe/Berlin)
 const RESUBMISSION = '2026-12-01T14:30:00.000Z'
+const FILE = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
 const COLLEAGUE = '11111111-0000-4000-8000-000000000001'
 const REMARK = {
   remark: 'Line one\nline two',
@@ -156,6 +157,24 @@ test('opens a contribution with its member, the remark and the thread', async ({
   await details(page, 0).click()
   await expect(card(page)).toHaveCount(0)
   await expect(details(page, 0)).toHaveAttribute('aria-expanded', 'false')
+})
+
+test('shows a link to files as a card, and offers one for a message and a note, not for the text', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer(threadAnswers([threadMessage(1, { message: `Die Quittung: ${FILE}` })], REMARK))
+  await openRow(page)
+  await expect(page.getByTestId('file-card')).toHaveAttribute('href', FILE)
+  const attach = form(page).locator('.tab-pane.active').getByTestId('attach-file')
+  for (const [tab, offered] of [
+    [de.moderator.message, 1],
+    [de.moderator.notice, 1],
+    [de.moderator.memo, 0],
+  ] as const) {
+    await formTab(page, tab).click()
+    await expect(attach).toHaveCount(offered)
+  }
 })
 
 test('keeps one contribution open at a time', async ({ page, graphql }) => {
