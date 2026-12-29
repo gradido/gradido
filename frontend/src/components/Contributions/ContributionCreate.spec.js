@@ -75,6 +75,11 @@ describe('ContributionCreate', () => {
     expect(form.props('maxGddThisMonth')).toBe(900)
   })
 
+  it('begins a new contribution with no hours, worth nothing', () => {
+    const form = wrapper.findComponent({ name: 'ContributionForm' })
+    expect(form.props('modelValue')).toMatchObject({ hours: '', amount: '0' })
+  })
+
   it('swaps the form for the success screen once the contribution is accepted', async () => {
     mockMutate.mockResolvedValueOnce({})
     submit()

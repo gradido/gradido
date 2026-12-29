@@ -229,9 +229,9 @@ export const ContributionForm = defineComponent({
       if (typeof name === 'string' && name.length) {
         form[name] = newValue
         if (name === 'hours') {
-          const hoursTransformed = validationSchema.value.fields.hours.cast(newValue)
-          const amount = hoursTransformed ? hoursToAmount(hoursTransformed) : GDD_PER_HOUR
-          form.amount = amount.toString()
+          // where no hours can be read there is nothing to be worth anything
+          const hours = Number(validationSchema.value.fields.hours.cast(newValue))
+          form.amount = hours > 0 ? hoursToAmount(hours) : '0'
         }
       }
     }
@@ -370,28 +370,33 @@ export const ContributionForm = defineComponent({
                     ) : null}
                   </div>
                 )}
-                <ValidatedInput
-                  name='hours'
-                  modelValue={form.hours}
-                  label={t('form.hours')}
-                  placeholder='0.01'
-                  step='0.01'
-                  type='text'
-                  rules={validationSchema.value.fields.hours}
-                  disableSmartValidState={disableSmartValidState.value}
-                  onUpdate:modelValue={updateField}
-                />
-                <LabeledInput
-                  id='contribution-amount'
-                  modelValue={form.amount}
-                  class='mt-3'
-                  name='amount'
-                  label={t('form.amount')}
-                  placeholder={GDD_PER_HOUR}
-                  readonly
-                  type='text'
-                  trim=''
-                />
+                {/* small numbers both: side by side, on a phone as well */}
+                <BRow>
+                  <BCol cols='6'>
+                    <ValidatedInput
+                      name='hours'
+                      modelValue={form.hours}
+                      label={t('form.hours')}
+                      placeholder='0.01'
+                      step='0.01'
+                      type='text'
+                      rules={validationSchema.value.fields.hours}
+                      disableSmartValidState={disableSmartValidState.value}
+                      onUpdate:modelValue={updateField}
+                    />
+                  </BCol>
+                  <BCol cols='6'>
+                    <LabeledInput
+                      id='contribution-amount'
+                      modelValue={form.amount}
+                      name='amount'
+                      label={t('form.amount')}
+                      readonly
+                      type='text'
+                      trim=''
+                    />
+                  </BCol>
+                </BRow>
                 <BRow class='mt-5'>
                   <BCol>
                     <BButton

@@ -349,10 +349,9 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       '.b-form-group',
       { role: 'group' },
       m('label.form-label.d-block', { for: 'amount-input-field' }, t('form.amount')),
-      m('input#amount-input-field.form-control.mt-3', {
+      m('input#amount-input-field.form-control', {
         name: 'amount',
         type: 'text',
-        placeholder: String(GDD_PER_HOUR),
         readonly: true,
         value: amount,
       }),
@@ -394,9 +393,9 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       fileLink: v.optional(fileLinkSchema()),
     })
     // what the hours typed are worth, also past what is open: the hours' field says they cannot be
-    // sent. Where no hours can be read, the worth of one, as before anything is typed.
+    // sent. Where no hours can be read, as before anything is typed, nothing.
     const hours = v.safeParse(amountSchema(Number.POSITIVE_INFINITY, 'hours'), draft.hours)
-    const amount = hours.success ? this.#amountOf(hours.output, contribution) : String(GDD_PER_HOUR)
+    const amount = hours.success ? this.#amountOf(hours.output, contribution) : '0'
     return [
       table,
       m('.mb-3'),
@@ -471,18 +470,25 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
                   t('contribution.memoIsPublic'),
                 ),
                 picture && this.#attachments(draft, picture),
-                m(Field, {
-                  label: t('form.hours'),
-                  name: 'hours',
-                  placeholder: '0.01',
-                  inputmode: 'decimal',
-                  schema: schema.entries.hours,
-                  defaultValue: draft.hours,
-                  oninput: (_hours, typed) => {
-                    draft.hours = typed
-                  },
-                }),
-                this.#amountField(amount),
+                // small numbers both: side by side, on a phone as well
+                m(
+                  '.row',
+                  m(
+                    '.col-6',
+                    m(Field, {
+                      label: t('form.hours'),
+                      name: 'hours',
+                      placeholder: '0.01',
+                      inputmode: 'decimal',
+                      schema: schema.entries.hours,
+                      defaultValue: draft.hours,
+                      oninput: (_hours, typed) => {
+                        draft.hours = typed
+                      },
+                    }),
+                  ),
+                  m('.col-6', this.#amountField(amount)),
+                ),
               ),
         ),
       ),
