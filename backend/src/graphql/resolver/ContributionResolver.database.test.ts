@@ -17,10 +17,13 @@ import { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import {
   adminCreateContributionMessage,
+  adminDeleteContribution,
   adminUpdateContribution,
   confirmContribution,
   createContribution,
   createContributionMessage,
+  deleteContribution,
+  denyContribution,
   login,
   updateContribution,
 } from '@/seeds/graphql/mutations'
@@ -40,6 +43,8 @@ jest.mock('core', () => ({
   sendAddedContributionMessageEmail: jest.fn(),
   sendContributionChangedByModeratorEmail: jest.fn(),
   sendContributionConfirmedEmail: jest.fn(),
+  sendContributionDeletedEmail: jest.fn(),
+  sendContributionDeniedEmail: jest.fn(),
 }))
 
 const BIBI = 'bibi@bloxberg.de'
@@ -111,6 +116,7 @@ afterAll(async () => {
 })
 
 const UNCONFIRMED = "this contribution isn't unconfirmed!"
+const NOT_DELETED = 'A confirmed contribution can not be deleted'
 
 /** name, who sends it, what, and how it is refused at a confirmed contribution */
 const requests: [string, string, DocumentNode, () => object, string][] = [
@@ -142,6 +148,9 @@ const requests: [string, string, DocumentNode, () => object, string][] = [
     () => ({ contributionId: id, message: 'Welche Beete?', messageType: 'DIALOG' }),
     UNCONFIRMED,
   ],
+  ['its deletion by the member', BIBI, deleteContribution, () => ({ id }), NOT_DELETED],
+  ['its deletion by the moderation', PETER, adminDeleteContribution, () => ({ id }), NOT_DELETED],
+  ['its denial', PETER, denyContribution, () => ({ id }), 'Contribution not found'],
 ]
 
 describe('a contribution that is confirmed while another request for it comes in', () => {

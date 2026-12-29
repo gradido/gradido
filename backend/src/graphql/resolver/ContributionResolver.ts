@@ -29,10 +29,11 @@ import {
   dbCountContributionsInProgressByUserId,
   dbDeleteContributionImage,
   dbFindMemberAvatarTimestamps,
-  dbFindUserByIdLegacy,
   dbFindUserContactWithUserByEmail,
   dbFindUserWithContactById,
   dbInsertEvent,
+  dbLockContribution,
+  dbLockContributionWithUser,
   EventType,
   findUserNamesByIds,
 } from 'database'
@@ -40,7 +41,6 @@ import { GraphQLResolveInfo } from 'graphql'
 import { getLogger } from 'log4js'
 import { GradidoUnit } from 'shared'
 import { Arg, Args, Authorized, Ctx, Info, Int, Mutation, Query, Resolver } from 'type-graphql'
-import { IsNull } from 'typeorm'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { colleagueNoteOnQuestion } from '@/data/ContributionConversation.logic'
@@ -235,21 +235,24 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const user = getUser(context)
-    const contribution = await DbContribution.findOne({ where: { id } })
-    if (!contribution) {
-      throw new LogError('Contribution not found', id)
-    }
-    if (contribution.userId !== user.id) {
-      throw new LogError('Can not delete contribution of another user', id, user.id)
-    }
-    if (contribution.confirmedAt) {
-      throw new LogError('A confirmed contribution can not be deleted', id)
-    }
+    const contribution = await db.getDataSource().transaction(async (manager) => {
+      const contribution = await dbLockContribution(id, manager)
+      if (!contribution) {
+        throw new LogError('Contribution not found', id)
+      }
+      if (contribution.userId !== user.id) {
+        throw new LogError('Can not delete contribution of another user', id, user.id)
+      }
+      if (contribution.confirmedAt) {
+        throw new LogError('A confirmed contribution can not be deleted', id)
+      }
 
-    contribution.contributionStatus = ContributionStatus.DELETED
-    contribution.deletedBy = user.id
-    contribution.deletedAt = new Date()
-    await contribution.save()
+      contribution.contributionStatus = ContributionStatus.DELETED
+      contribution.deletedBy = user.id
+      contribution.deletedAt = new Date()
+      await manager.save(contribution)
+      return manager.softRemove(contribution)
+    })
     await dbInsertEvent({
       type: EventType.CONTRIBUTION_DELETE,
       affectedUserId: user.id,
@@ -258,8 +261,7 @@ export class ContributionResolver {
       amountGdd4: contribution.amount,
     })
 
-    const res = await contribution.softRemove()
-    return !!res
+    return true
   }
   @Authorized([RIGHTS.LIST_CONTRIBUTIONS])
   @Query(() => ContributionListResult)
@@ -635,32 +637,30 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     await assertContributionInModeratorScope(id, getUser(context).role)
-    const contribution = await DbContribution.findOne({
-      where: { id },
-      relations: { user: { emailContact: true } },
-    })
-    if (!contribution) {
-      throw new LogError('Contribution not found', id)
-    }
-    if (contribution.confirmedAt) {
-      throw new LogError('A confirmed contribution can not be deleted')
-    }
     const moderator = getUser(context)
-    if (
-      (contribution.contributionType as ContributionType) === ContributionType.USER &&
-      contribution.userId === moderator.id
-    ) {
-      throw new LogError('Own contribution can not be deleted as admin')
-    }
-    // null where the member's account is deleted: the relation leaves those out
-    const user = contribution.user
-    if (!user) {
-      throw new LogError('User of contribution not found', contribution.userId)
-    }
-    contribution.contributionStatus = ContributionStatus.DELETED
-    contribution.deletedBy = moderator.id
-    await contribution.save()
-    const res = await contribution.softRemove()
+    const contribution = await db.getDataSource().transaction(async (manager) => {
+      const contribution = await dbLockContributionWithUser(id, manager)
+      if (!contribution) {
+        throw new LogError('Contribution not found', id)
+      }
+      if (contribution.confirmedAt) {
+        throw new LogError('A confirmed contribution can not be deleted')
+      }
+      if (
+        (contribution.contributionType as ContributionType) === ContributionType.USER &&
+        contribution.userId === moderator.id
+      ) {
+        throw new LogError('Own contribution can not be deleted as admin')
+      }
+      if (!contribution.user) {
+        throw new LogError('User of contribution not found', contribution.userId)
+      }
+      contribution.contributionStatus = ContributionStatus.DELETED
+      contribution.deletedBy = moderator.id
+      await manager.save(contribution)
+      return manager.softRemove(contribution)
+    })
+    const { user } = contribution
     await dbInsertEvent({
       type: EventType.ADMIN_CONTRIBUTION_DELETE,
       affectedUserId: contribution.userId,
@@ -681,7 +681,7 @@ export class ContributionResolver {
       ),
     })
 
-    return !!res
+    return true
   }
 
   @Authorized([RIGHTS.CONFIRM_CONTRIBUTION])
@@ -719,38 +719,26 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     await assertContributionInModeratorScope(id, getUser(context).role)
-    const contributionToUpdate = await DbContribution.findOne({
-      where: {
-        id,
-        confirmedAt: IsNull(),
-        deniedBy: IsNull(),
-      },
-    })
-    if (!contributionToUpdate) {
-      throw new LogError('Contribution not found', id)
-    }
-    if (
-      (contributionToUpdate.contributionStatus as ContributionStatus) !==
-        ContributionStatus.IN_PROGRESS &&
-      (contributionToUpdate.contributionStatus as ContributionStatus) !== ContributionStatus.PENDING
-    ) {
-      throw new LogError(
-        'Status of the contribution is not allowed',
-        contributionToUpdate.contributionStatus,
-      )
-    }
     const moderator = getUser(context)
-    const user = await dbFindUserByIdLegacy(contributionToUpdate.userId, {
-      withEmailContact: true,
-    })
-    if (!user) {
-      throw new LogError('Could not find User of the Contribution', contributionToUpdate.userId)
-    }
+    const contributionToUpdate = await db.getDataSource().transaction(async (manager) => {
+      const contribution = await dbLockContributionWithUser(id, manager)
+      if (!contribution || contribution.confirmedAt || contribution.deniedBy !== null) {
+        throw new LogError('Contribution not found', id)
+      }
+      const status = contribution.contributionStatus as ContributionStatus
+      if (status !== ContributionStatus.IN_PROGRESS && status !== ContributionStatus.PENDING) {
+        throw new LogError('Status of the contribution is not allowed', status)
+      }
+      if (!contribution.user) {
+        throw new LogError('Could not find User of the Contribution', contribution.userId)
+      }
 
-    contributionToUpdate.contributionStatus = ContributionStatus.DENIED
-    contributionToUpdate.deniedBy = moderator.id
-    contributionToUpdate.deniedAt = new Date()
-    const res = await contributionToUpdate.save()
+      contribution.contributionStatus = ContributionStatus.DENIED
+      contribution.deniedBy = moderator.id
+      contribution.deniedAt = new Date()
+      return manager.save(contribution)
+    })
+    const { user } = contributionToUpdate
     await dbInsertEvent({
       type: EventType.ADMIN_CONTRIBUTION_DENY,
       affectedUserId: user.id,
@@ -772,6 +760,6 @@ export class ContributionResolver {
       ),
     })
 
-    return !!res
+    return true
   }
 }
