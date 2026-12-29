@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { BCol, BRow } from 'bootstrap-vue-next'
+import type { DocumentNode } from 'graphql'
 import { computed, defineComponent, type PropType, useId } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -12,6 +13,7 @@ import { memberAvatarProps } from '@/composables/useMemberAvatars'
 // The size every list of people in the wallet uses, the booking rows and both positions
 // of the right-hand column included. A dialogue is a list of people too (ES-028).
 import { LIST_AVATAR_SIZE } from '@/constants'
+import { contributionMessageImage } from '@/graphql/contributions.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 import { avatarLettering } from '@/utils/avatarLettering'
 import classes from './ContributionMessagesListItem.module.scss'
@@ -38,6 +40,11 @@ export const ContributionMessagesListItem = defineComponent({
   name: 'ContributionMessagesListItem',
   props: {
     message: { type: Object as PropType<ContributionMessage>, required: true },
+    /** What hands out the pictures of this thread. */
+    pictureQuery: {
+      type: Object as PropType<DocumentNode>,
+      default: () => contributionMessageImage as DocumentNode,
+    },
   },
   setup(props) {
     const { t, d } = useI18n()
@@ -175,6 +182,7 @@ export const ContributionMessagesListItem = defineComponent({
         <MessagePicture
           class={['mt-2', own ? 'd-flex justify-content-end' : '']}
           image={image}
+          query={props.pictureQuery}
           who={own ? t('chatThread.you') : username}
           name={username}
           at={createdAt}

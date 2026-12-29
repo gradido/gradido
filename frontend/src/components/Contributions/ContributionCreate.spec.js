@@ -4,6 +4,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ref } from 'vue'
 import { createContributionMessage } from '@/graphql/mutations.js'
+import { encodeChatImage } from '@/utils/chatImage'
 import { ContributionCreate } from './ContributionCreate'
 
 vi.mock('vue-i18n', () => ({
@@ -16,6 +17,11 @@ const { mockMutate, mockMessage, mockToastError, mockReset, mockRefetch } = vi.h
   mockToastError: vi.fn(),
   mockReset: vi.fn(),
   mockRefetch: vi.fn(),
+}))
+const SMALL = { data: 'c21hbGw=', width: 800, height: 600 }
+vi.mock('@/utils/chatImage', async (importOriginal) => ({
+  ...(await importOriginal()),
+  encodeChatImage: vi.fn(async () => SMALL),
 }))
 vi.mock('@vue/apollo-composable', () => ({
   useQuery: vi.fn(),
@@ -58,10 +64,10 @@ describe('ContributionCreate', () => {
     wrapper = mount(ContributionCreate, { global: { mocks: { $t: (key) => key } } })
   })
 
-  const submit = (contribution = CONTRIBUTION) =>
+  const submit = (contribution = CONTRIBUTION, picture = null) =>
     wrapper
       .findComponent({ name: 'ContributionForm' })
-      .vm.$emit('upsert-contribution', contribution)
+      .vm.$emit('upsert-contribution', contribution, picture)
 
   it('hands the form the open amounts of both months', () => {
     const form = wrapper.findComponent({ name: 'ContributionForm' })
@@ -96,7 +102,7 @@ describe('ContributionCreate', () => {
       await flushPromises()
 
       expect(mockMutate).toHaveBeenCalledWith(CONTRIBUTION)
-      expect(mockMessage).toHaveBeenCalledWith({ contributionId: 12, message: LINK })
+      expect(mockMessage).toHaveBeenCalledWith({ contributionId: 12, message: LINK, image: null })
       expect(mockToastError).not.toHaveBeenCalled()
       expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
     })
@@ -118,6 +124,33 @@ describe('ContributionCreate', () => {
       expect(mockToastError).toHaveBeenCalledWith('fileTransfer.notAttached')
       expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
       expect(mockReset).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('with a picture', () => {
+    const PICTURE = { source: { image: {}, width: 800, height: 600 }, edit: {} }
+
+    it('sends it as the first message, without words where there is no link', async () => {
+      mockMutate.mockResolvedValueOnce({ data: { createContribution: { id: 12 } } })
+      mockMessage.mockResolvedValueOnce({})
+      submit(CONTRIBUTION, PICTURE)
+      await flushPromises()
+
+      expect(mockMutate).toHaveBeenCalledWith(CONTRIBUTION)
+      expect(mockMessage).toHaveBeenCalledWith({ contributionId: 12, message: '', image: SMALL })
+      expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
+    })
+
+    it('files no contribution where it cannot be made small, and says why', async () => {
+      encodeChatImage.mockRejectedValueOnce(
+        Object.assign(new Error('too large'), { problem: 'NOT_SMALL_ENOUGH' }),
+      )
+      submit(CONTRIBUTION, PICTURE)
+      await flushPromises()
+
+      expect(mockMutate).not.toHaveBeenCalled()
+      expect(mockToastError).toHaveBeenCalledWith('chatThread.imageTooBig')
+      expect(mockReset).toHaveBeenCalledTimes(1)
     })
   })
 

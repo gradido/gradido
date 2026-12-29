@@ -4,6 +4,7 @@ import { BTab, BTabs } from 'bootstrap-vue-next'
 import { defineComponent, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { ChatImageView } from '@/components/Chat/ChatImageView'
 import { ContributionCreate } from '@/components/Contributions/ContributionCreate'
 import {
   ContributionEdit,
@@ -129,6 +130,8 @@ export const Contributions = defineComponent({
             </BTab>
           </BTabs>
         </div>
+        {/* the pictures of the threads, large */}
+        <ChatImageView place='page' />
       </div>
     )
   },

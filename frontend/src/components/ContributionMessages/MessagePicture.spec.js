@@ -20,10 +20,11 @@ vi.mock('@/components/Chat/ChatBubbleImage', () => ({
 describe('MessagePicture', () => {
   afterEach(closeChatImageView)
 
-  it('is asked for as a picture of a support request, and opens large on the page', async () => {
+  it('is asked for with the query of its thread, and opens large on the page', async () => {
     const wrapper = mount(MessagePicture, {
       props: {
         image: IMAGE,
+        query: supportTicketImage,
         who: 'Du',
         name: 'bibi',
         at: '2026-12-29T08:00:00.000Z',

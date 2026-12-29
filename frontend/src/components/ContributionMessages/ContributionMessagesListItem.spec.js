@@ -3,6 +3,8 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mount } from '@vue/test-utils'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { contributionMessageImage } from '@/graphql/contributions.graphql'
+import { supportTicketImage } from '@/graphql/supportTickets.graphql'
 import { ContributionMessagesListItem } from './ContributionMessagesListItem'
 import { AppAvatar } from '@/components/AppAvatar'
 import { Message as message } from '../Message/Message'
@@ -58,7 +60,7 @@ vi.mock('@/components/ContributionMessages/MessagePicture', () => ({
   MessagePicture: {
     name: 'MessagePicture',
     template: '<button />',
-    props: ['image', 'who', 'name', 'at', 'caption'],
+    props: ['image', 'query', 'who', 'name', 'at', 'caption'],
   },
 }))
 
@@ -270,8 +272,8 @@ describe('ContributionMessagesListItem', () => {
       userCommunityUuid: 'home',
       image,
     }
-    const picture = (message) =>
-      createWrapper({ message }).findComponent({ name: 'MessagePicture' })
+    const picture = (message, props = {}) =>
+      createWrapper({ message, ...props }).findComponent({ name: 'MessagePicture' })
 
     it('stands under the words of the moderator, or alone where there are none', () => {
       expect(picture({ ...sent, message: 'So sieht es aus' }).props()).toMatchObject({
@@ -283,6 +285,13 @@ describe('ContributionMessagesListItem', () => {
       wrapper = createWrapper({ message: sent })
       expect(wrapper.find('.parse-message-mock').exists()).toBe(false)
       expect(wrapper.findComponent({ name: 'MessagePicture' }).exists()).toBe(true)
+    })
+
+    it('is asked for as one of a contribution, and with its own query in another thread', () => {
+      expect(picture(sent).props('query')).toEqual(contributionMessageImage)
+      expect(picture(sent, { pictureQuery: supportTicketImage }).props('query')).toEqual(
+        supportTicketImage,
+      )
     })
 
     it('is "Du" where it is the member own, and none where there is none', () => {

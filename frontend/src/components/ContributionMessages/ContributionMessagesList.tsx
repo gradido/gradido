@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { BButton } from 'bootstrap-vue-next'
+import type { DocumentNode } from 'graphql'
 import { defineComponent, type PropType } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
@@ -35,6 +36,8 @@ export const ContributionMessagesList = defineComponent({
       default: undefined,
     },
     maxLength: { type: Number, default: undefined },
+    /** What hands out the pictures of another thread than a contribution's. */
+    pictureQuery: { type: Object as PropType<DocumentNode>, default: undefined },
   },
   emits: ['close-messages-list'],
   setup(props, { emit, attrs }) {
@@ -48,7 +51,7 @@ export const ContributionMessagesList = defineComponent({
         <div>
           {props.messages.map((message) => (
             <div key={message.id} class='mt-3'>
-              <ContributionMessagesListItem message={message} />
+              <ContributionMessagesListItem message={message} pictureQuery={props.pictureQuery} />
             </div>
           ))}
         </div>

@@ -28,6 +28,7 @@ import {
   createSupportTicketMessage,
   listSupportTicketMessages,
   setSupportTicketMatchingVisible,
+  supportTicketImage,
 } from '@/graphql/supportTickets.graphql'
 import { useWalletStore } from '@/store/useWalletStore'
 import { creationGroupLabel } from '@/utils/creationGroupLabel'
@@ -298,6 +299,7 @@ export const SupportTicketListItem = defineComponent({
               <MessagePicture
                 class='mb-3'
                 image={props.image}
+                query={supportTicketImage}
                 who={t('chatThread.you')}
                 name={store.username ?? ''}
                 at={props.createdAt}
@@ -369,6 +371,7 @@ export const SupportTicketListItem = defineComponent({
             replyStates={REPLY_STATES}
             send={send}
             maxLength={MESSAGE_MAX_CHARS}
+            pictureQuery={supportTicketImage}
             onClose-messages-list={toggleMessages}
             onAdd-contribution-message={addMessage}
           />

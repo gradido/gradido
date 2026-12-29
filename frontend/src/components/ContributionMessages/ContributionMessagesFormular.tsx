@@ -3,12 +3,12 @@ import { useMutation } from '@vue/apollo-composable'
 import { BButton, BCol, BForm, BFormTextarea, BRow, type ButtonVariant } from 'bootstrap-vue-next'
 import { computed, defineComponent, type PropType, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AttachFile } from '@/components/Chat/AttachFile'
 import { MessageAttachments } from '@/components/Chat/MessageAttachments'
 import type { ContributionMessage } from '@/components/ContributionMessages/ContributionMessagesListItem'
+import { rememberChatImage } from '@/composables/useChatImages'
 import { useAppToast } from '@/composables/useToast'
 import { createContributionMessage } from '@/graphql/mutations.js'
-import type { ChosenPicture } from '@/utils/messagePicture'
+import { type ChosenPicture, pictureFailure, pictureInput } from '@/utils/messagePicture'
 
 /** What sends a message of another thread than a contribution's, with its picture. */
 export type SendMessage = (
@@ -18,8 +18,8 @@ export type SendMessage = (
 
 /**
  * The reply field under a thread: a contribution's, or -- with `send` -- another one's (a support
- * request). `send` hands the words and the picture on, which such a thread takes, and answers the
- * message the thread shows; what it throws is shown as it is. `maxLength` stops the field where the server stops.
+ * request). `send` hands the words and the picture on and answers the message the thread shows;
+ * what it throws is shown as it is. `maxLength` stops the field where the server stops.
  */
 export const ContributionMessagesFormular = defineComponent({
   name: 'ContributionMessagesFormular',
@@ -50,25 +50,32 @@ export const ContributionMessagesFormular = defineComponent({
       () => (formText.value === '' && !picture.value) || isSubmitting.value || opening.value,
     )
 
+    const sendToContribution: SendMessage = async (message, chosen) => {
+      const image = await pictureInput(chosen)
+      const answer = await createContributionMessageMutation({
+        contributionId: props.contributionId,
+        message,
+        image,
+      })
+      const sent = answer?.data.createContributionMessage
+      if (image) {
+        rememberChatImage(sent.image.imageUuid, image.data)
+      }
+      return sent
+    }
+
     const onSubmit = async (event: Event) => {
       event.preventDefault()
       isSubmitting.value = true
       try {
-        const message = props.send
-          ? await props.send(formText.value, picture.value)
-          : (
-              await createContributionMessageMutation({
-                contributionId: props.contributionId,
-                message: formText.value,
-              })
-            )?.data.createContributionMessage
+        const message = await (props.send ?? sendToContribution)(formText.value, picture.value)
 
         formText.value = ''
         attachments.value?.clear()
         emit('add-contribution-message', message)
         toastSuccess(t('message.reply'))
       } catch (error) {
-        toastError((error as Error).message)
+        toastError(pictureFailure(t, error) ?? (error as Error).message)
       } finally {
         isSubmitting.value = false
       }
@@ -100,19 +107,15 @@ export const ContributionMessagesFormular = defineComponent({
                 formText.value = String(value)
               }}
             />
-            {props.send ? (
-              <MessageAttachments
-                ref={attachments}
-                class='mt-2'
-                v-model:picture={picture.value}
-                held={isSubmitting.value}
-                onUpdate:opening={(value: boolean) => {
-                  opening.value = value
-                }}
-              />
-            ) : (
-              <AttachFile class='mt-2' />
-            )}
+            <MessageAttachments
+              ref={attachments}
+              class='mt-2'
+              v-model:picture={picture.value}
+              held={isSubmitting.value}
+              onUpdate:opening={(value: boolean) => {
+                opening.value = value
+              }}
+            />
             <BRow class='mt-4 mb-4'>
               <BCol>
                 <BButton type='reset' variant='secondary'>

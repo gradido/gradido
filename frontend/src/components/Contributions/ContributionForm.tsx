@@ -8,11 +8,12 @@ import {
   type PropType,
   reactive,
   ref,
+  shallowRef,
   toRaw,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { date as dateSchema, number, object, string } from 'yup'
-import { AttachFile } from '@/components/Chat/AttachFile'
+import { MessageAttachments } from '@/components/Chat/MessageAttachments'
 import { OpenCreationsAmount } from '@/components/Contributions/OpenCreationsAmount'
 import { LabeledInput } from '@/components/Inputs/LabeledInput'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
@@ -20,6 +21,7 @@ import { ThemedSelect } from '@/components/ThemedSelect'
 import { useCreationGroupChoice } from '@/composables/useCreationGroupChoice'
 import { useMinimalContributionDate } from '@/composables/useMinimalContributionDate'
 import { GDD_PER_HOUR } from '@/constants'
+import type { ChosenPicture } from '@/utils/messagePicture'
 import './ContributionForm.css'
 
 /**
@@ -57,6 +59,10 @@ export const ContributionForm = defineComponent({
     maxGddLastMonth: { type: Number, required: true },
     maxGddThisMonth: { type: Number, required: true },
   },
+  /**
+   * `upsert-contribution`: the contribution, and the picture chosen for a new one -- like the link
+   * to a file, for the first message of its thread.
+   */
   emits: ['upsert-contribution', 'abort'],
   setup(props, { emit, expose }) {
     const { t, d } = useI18n()
@@ -169,9 +175,16 @@ export const ContributionForm = defineComponent({
       })
     })
 
+    const picture = shallowRef<ChosenPicture | null>(null)
+    // a picture is being opened: a contribution sent now would go without it
+    const pictureOpening = ref(false)
+
     const disabled = computed(
       () =>
-        !validationSchema.value.isValidSync(form) || submitted.value || creationGroupPending.value,
+        !validationSchema.value.isValidSync(form) ||
+        submitted.value ||
+        creationGroupPending.value ||
+        pictureOpening.value,
     )
 
     // the field for the link stands once the hint to SwissTransfer was opened
@@ -232,7 +245,7 @@ export const ContributionForm = defineComponent({
           : selectedCreationGroup.value === null
             ? []
             : [selectedCreationGroup.value]
-      emit('upsert-contribution', toRaw(form))
+      emit('upsert-contribution', toRaw(form), picture.value)
     }
     // The parent sends what `submit` handed up; when that fails, the button is freed again for a
     // second try. Without it a failed submission left the form locked.
@@ -323,10 +336,15 @@ export const ContributionForm = defineComponent({
                 </div>
                 {form.id ? null : (
                   <div class='mb-4'>
-                    <AttachFile
+                    <MessageAttachments
+                      v-model:picture={picture.value}
+                      held={submitted.value}
                       lastStep={t('fileTransfer.stepField')}
                       onHint={() => {
                         fileLinkShown.value = true
+                      }}
+                      onUpdate:opening={(value: boolean) => {
+                        pictureOpening.value = value
                       }}
                     />
                     {fileLinkShown.value ? (
@@ -341,9 +359,11 @@ export const ContributionForm = defineComponent({
                           disableSmartValidState={disableSmartValidState.value}
                           onUpdate:modelValue={updateField}
                         />
-                        <div class='form-text' data-test='contribution-file-link-hint'>
-                          {t('fileTransfer.fieldHint')}
-                        </div>
+                      </div>
+                    ) : null}
+                    {fileLinkShown.value || picture.value ? (
+                      <div class='form-text' data-test='contribution-attachment-hint'>
+                        {t('fileTransfer.fieldHint')}
                       </div>
                     ) : null}
                   </div>
