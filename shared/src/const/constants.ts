@@ -34,6 +34,8 @@ export const AMOUNT_MIN = 0.01
 // at some 5,500 characters the first of them no longer holds.
 export const MESSAGE_MAX_CHARS = 5000
 export const MESSAGE_MIN_CHARS = 1
+// a message or a note in the thread of a contribution: what its varchar column takes
+export const CONTRIBUTION_MESSAGE_MAX_CHARS = 2000
 // a support request (SUA-015, SUA-020): its words are those of a message -- MESSAGE_MAX_CHARS
 // bounds them, for the reason given there -- and at least a few of them. A member files at most
 // so many requests in 24 hours, and the thread of a request holds at most so many messages of the

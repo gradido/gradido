@@ -12,6 +12,7 @@ import { d, t } from '@/i18n'
 import { askMemberAvatars } from '@/store/memberAvatars.store'
 import { attachRemark, detachRemark, type RemarkCard, takeRemark } from '@/store/userRemarks.store'
 import { MemberLine } from '../creationConfirm/MemberLine'
+import { supportPicture } from '../creationConfirm/pictureQueries'
 import { ThreadMessageItem } from '../creationConfirm/ThreadMessageItem'
 import { SupportAnswerForm } from './SupportAnswerForm'
 import { SupportMatchingLine } from './SupportMatchingLine'
@@ -103,7 +104,11 @@ export class SupportTicketThread implements ClassComponent<Attrs> {
           m(
             'div',
             { key: message.id },
-            m(ThreadMessageItem, { message, contributionUserId: ticket.userId }),
+            m(ThreadMessageItem, {
+              message,
+              pictureQuery: supportPicture,
+              contributionUserId: ticket.userId,
+            }),
           ),
         ),
       ),

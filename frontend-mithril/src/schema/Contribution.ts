@@ -2,7 +2,9 @@
 import {
   communityContributionsResultSchema,
   contributionFormResultSchema,
+  messageImageSchemaOf,
   ownContributionsResultSchema,
+  uuidv4StringSchema,
 } from 'shared/browser'
 import * as v from 'valibot'
 import { creationGroupChoiceSchema } from './CreationGroup'
@@ -15,6 +17,11 @@ export const dateSchema = v.pipe(
   v.isoTimestamp(),
   v.transform((text) => new Date(text)),
 )
+
+export const messageImageSchema = messageImageSchemaOf(uuidv4StringSchema)
+
+/** The picture that goes with a message: what to ask for it by, and the room to keep for it. */
+export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>
 
 /**
  * A message of a thread, a contribution's or a support request's: `HISTORY` is an older
@@ -32,6 +39,7 @@ export const threadMessageSchema = v.object({
   userCommunityUuid: v.nullable(v.string()),
   /** when the author's picture last changed; none: there is none to show */
   userAvatarUpdatedAt: v.nullable(dateSchema),
+  image: messageImageSchema,
 })
 
 export type ThreadMessage = v.InferOutput<typeof threadMessageSchema>

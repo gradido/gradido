@@ -3,7 +3,13 @@
 // community says of itself.
 import type { Locator, Page } from '@playwright/test'
 import { expect, Failure, settled, test } from './fixtures/graphql'
-import { CHOSEN_PICTURE, FACE, sameElementPicture } from './fixtures/picture'
+import {
+  CHOSEN_PICTURE,
+  FACE,
+  pastePicture,
+  SENT_PICTURE,
+  sameElementPicture,
+} from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
 import { enterWallet } from './fixtures/wallet'
@@ -50,8 +56,6 @@ const picture = (last: number) => ({
   width: 640,
   height: 480,
 })
-// the chosen picture as it is sent: a JPEG of its size
-const SENT_PICTURE = { data: expect.stringMatching(/^\/9j\//), width: 64, height: 48 }
 const FILE = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
 const GARDEN = { id: 1, tag: 'garten', name: 'Gemeinschaftsgarten' }
 const PAGE = {
@@ -164,20 +168,7 @@ test.describe('writing', () => {
     await attached.getByTestId('chat-compose-attached-remove').click()
     await expect(attached).toHaveCount(0)
 
-    await words(page).evaluate(
-      (field, bytes) => {
-        const clipboard = new DataTransfer()
-        clipboard.items.add(new File([new Uint8Array(bytes)], 'shot.png', { type: 'image/png' }))
-        field.dispatchEvent(
-          new ClipboardEvent('paste', {
-            clipboardData: clipboard,
-            bubbles: true,
-            cancelable: true,
-          }),
-        )
-      },
-      [...CHOSEN_PICTURE.buffer],
-    )
+    await pastePicture(words(page))
     await expect(attached.locator('canvas')).toBeVisible()
     await send(page).click()
     await expect(row(page, 4).getByTestId('chat-bubble-image')).toBeVisible()

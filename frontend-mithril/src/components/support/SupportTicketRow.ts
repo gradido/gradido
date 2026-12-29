@@ -12,8 +12,8 @@ import {
 import rowClasses from '@/components/contributions/ContributionRow.module.css'
 import { MessagePicture } from '@/components/thread/MessagePicture'
 import { messageWords } from '@/components/thread/messageWords'
+import { supportPicture } from '@/components/thread/pictureQueries'
 import { Thread } from '@/components/thread/Thread'
-import type { ShownMessage } from '@/components/thread/ThreadMessage'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Collapse } from '@/components/ui/Collapse'
 import { icon } from '@/components/ui/icon'
@@ -34,6 +34,7 @@ import {
   type SupportTicket,
   type SupportTicketStatus,
   supportTicketMessagesSchema,
+  type ThreadMessage,
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
 import chatDots from '~icons/bi/chat-dots'
@@ -65,7 +66,7 @@ export type SupportTicketRowAttrs = {
  * changes.
  */
 export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs> {
-  #messages: ShownMessage[] = []
+  #messages: ThreadMessage[] = []
   // the state here, before the list says so
   #status?: SupportTicketStatus
   #listed?: SupportTicketStatus
@@ -221,6 +222,7 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
             m(MessagePicture, {
               class: 'mb-3',
               image: ticket.image,
+              query: supportPicture,
               who: t('chatThread.you'),
               name: session.state.member?.alias ?? '',
               at: ticket.createdAt,
@@ -281,9 +283,9 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
         { open: open && hasThread },
         m(Thread, {
           messages: this.#messages,
+          pictureQuery: supportPicture,
           canReply: REPLY_STATES.includes(status),
           maxLength: MESSAGE_MAX_CHARS,
-          takesPicture: true,
           send: (words, image) => this.#reply(ticket, words, image, onchanged),
           onclose: ontoggle,
         }),

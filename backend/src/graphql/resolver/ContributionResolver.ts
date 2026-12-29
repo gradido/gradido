@@ -48,6 +48,7 @@ import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/serv
 import { LogError } from '@/server/LogError'
 import { attachContributionCreationGroups } from './util/attachContributionCreationGroups'
 import { attachMessageAvatarDates } from './util/attachMessageAvatarDates'
+import { attachMessageImages } from './util/attachMessageImages'
 import { confirmContributionAs } from './util/confirmContributionAs'
 import {
   replaceContributionCreationGroups,
@@ -117,7 +118,8 @@ export async function ownContributionsPage(
   // contribution page really reads -- the thread arrives embedded in the contribution, and
   // the other one is called by nothing. A picture date put only there would have been
   // written, tested and shipped without a single screen ever reading it.
-  await attachMessageAvatarDates(result.contributionList.flatMap((item) => item.messages ?? []))
+  const messages = result.contributionList.flatMap((item) => item.messages ?? [])
+  await Promise.all([attachMessageAvatarDates(messages), attachMessageImages(messages)])
   return result
 }
 
@@ -579,10 +581,9 @@ export class ContributionResolver {
     }
 
     // The threads of the page, where they were asked for: their authors carry the same date,
-    // filled the same way (attachMessageAvatarDates).
-    await attachMessageAvatarDates(
-      result.contributionList.flatMap((contribution) => contribution.messages ?? []),
-    )
+    // filled the same way (attachMessageAvatarDates), and their messages name their pictures.
+    const messages = result.contributionList.flatMap((contribution) => contribution.messages ?? [])
+    await Promise.all([attachMessageAvatarDates(messages), attachMessageImages(messages)])
     return result
   }
 

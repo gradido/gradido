@@ -1,12 +1,16 @@
 import { ContributionMessageArgs } from '@arg/ContributionMessageArgs'
 import { Paginated } from '@arg/Paginated'
 import { Order } from '@enum/Order'
+import { ChatImageInput } from '@input/ChatImageInput'
+import { ChatMessageImage } from '@model/ChatMessageImage'
 import { ContributionMessage, ContributionMessageListResult } from '@model/ContributionMessage'
 import {
   AppDatabase,
   Contribution as DbContribution,
   ContributionMessage as DbContributionMessage,
   dbInsertEvent,
+  dbSelectContributionMessageImage,
+  dbSelectContributionMessageImageOfOwner,
   dbSelectContributionUserId,
   EventType,
 } from 'database'
@@ -19,8 +23,15 @@ import { LogError } from '@/server/LogError'
 
 import { addModeratorMessageAs } from './util/addModeratorMessageAs'
 import { attachMessageAvatarDates } from './util/attachMessageAvatarDates'
+import { attachMessageImages } from './util/attachMessageImages'
 import { findContributionMessages } from './util/findContributionMessages'
-import { assertContributionInModeratorScope } from './util/moderatorCreationGroupScope'
+import { fromDatabase } from './util/fromDatabase'
+import { pictureAnswer, receivedPicture } from './util/messagePicture'
+import {
+  assertContributionInModeratorScope,
+  isContributionInModeratorScope,
+} from './util/moderatorCreationGroupScope'
+import { storeMessagePicture } from './util/storeMessagePicture'
 
 const db = AppDatabase.getInstance()
 
@@ -30,9 +41,13 @@ export class ContributionMessageResolver {
   @Mutation(() => ContributionMessage)
   async createContributionMessage(
     @Args() contributionMessageArgs: ContributionMessageArgs,
+    // beside the arguments and not among them: nothing that logs those gets a picture
+    @Arg('image', () => ChatImageInput, { nullable: true, defaultValue: null })
+    image: ChatImageInput | null,
     @Ctx() context: Context,
   ): Promise<ContributionMessage> {
     const { contributionId } = contributionMessageArgs
+    const picture = await receivedPicture(image, context)
     const updateUnconfirmedContributionContext = new UpdateUnconfirmedContributionContext(
       contributionId,
       contributionMessageArgs,
@@ -57,6 +72,9 @@ export class ContributionMessageResolver {
           }
           if (contributionMessage) {
             await transactionalEntityManager.insert(DbContributionMessage, contributionMessage)
+            if (picture) {
+              await storeMessagePicture(picture, contributionMessage.id, transactionalEntityManager)
+            }
           }
 
           finalContribution = contribution
@@ -77,7 +95,49 @@ export class ContributionMessageResolver {
       involvedContributionId: contributionId,
       involvedContributionMessageId: finalContributionMessage.id,
     })
-    return new ContributionMessage(finalContributionMessage)
+    const message = new ContributionMessage(finalContributionMessage)
+    message.image = picture && new ChatMessageImage(picture)
+    return message
+  }
+
+  /**
+   * A picture of the thread of one of the member's own contributions, as base64
+   * (dbSelectContributionMessageImageOfOwner). Null for everything else alike -- also for the
+   * picture of an internal note.
+   */
+  @Authorized([RIGHTS.LIST_ALL_CONTRIBUTION_MESSAGES])
+  @Query(() => String, { nullable: true })
+  async contributionMessageImage(
+    @Arg('imageUuid', () => String) imageUuid: string,
+    @Ctx() context: Context,
+  ): Promise<string | null> {
+    const user = getUser(context)
+    return pictureAnswer(imageUuid, context, (uuid) =>
+      fromDatabase('CONTRIBUTION_PICTURE_NOT_READ', () =>
+        dbSelectContributionMessageImageOfOwner(uuid, user.id),
+      ),
+    )
+  }
+
+  /**
+   * A picture of the thread of a contribution in the moderator's scope, as base64: of a message or
+   * of a note. Null for everything else alike.
+   */
+  @Authorized([RIGHTS.ADMIN_LIST_ALL_CONTRIBUTION_MESSAGES])
+  @Query(() => String, { nullable: true })
+  async adminContributionMessageImage(
+    @Arg('imageUuid', () => String) imageUuid: string,
+    @Ctx() context: Context,
+  ): Promise<string | null> {
+    const { role } = getUser(context)
+    return pictureAnswer(imageUuid, context, (uuid) =>
+      fromDatabase('CONTRIBUTION_PICTURE_NOT_READ', async () => {
+        const found = await dbSelectContributionMessageImage(uuid)
+        return found && (await isContributionInModeratorScope(found.contributionId, role))
+          ? found.image
+          : null
+      }),
+    )
   }
 
   /**
@@ -116,7 +176,7 @@ export class ContributionMessageResolver {
     const messages = contributionMessages.map((message) => new ContributionMessage(message))
     // The same field, filled the same way, wherever a list of messages is built -- so that
     // `userAvatarUpdatedAt` means one thing and never "the path you came by forgot it".
-    await attachMessageAvatarDates(messages)
+    await Promise.all([attachMessageAvatarDates(messages), attachMessageImages(messages)])
 
     return { count, messages }
   }
@@ -137,7 +197,7 @@ export class ContributionMessageResolver {
     })
 
     const messages = contributionMessages.map((message) => new ContributionMessage(message))
-    await attachMessageAvatarDates(messages)
+    await Promise.all([attachMessageAvatarDates(messages), attachMessageImages(messages)])
 
     return {
       count,
@@ -149,12 +209,15 @@ export class ContributionMessageResolver {
   @Mutation(() => ContributionMessage)
   async adminCreateContributionMessage(
     @Args() contributionMessageArgs: ContributionMessageArgs,
+    @Arg('image', () => ChatImageInput, { nullable: true, defaultValue: null })
+    image: ChatImageInput | null,
     @Ctx() context: Context,
   ): Promise<ContributionMessage> {
     await assertContributionInModeratorScope(
       contributionMessageArgs.contributionId,
       getUser(context).role,
     )
+    const picture = await receivedPicture(image, context)
     const moderator = getUserLegacy(context)
     const moderatorRole = getRole(context)
     const contributionMessage = await addModeratorMessageAs(
@@ -162,7 +225,10 @@ export class ContributionMessageResolver {
       moderator,
       moderatorRole,
       getClientTimezoneOffset(context),
+      { picture },
     )
-    return new ContributionMessage(contributionMessage)
+    const message = new ContributionMessage(contributionMessage)
+    message.image = picture && new ChatMessageImage(picture)
+    return message
   }
 }

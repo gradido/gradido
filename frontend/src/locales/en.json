@@ -664,8 +664,8 @@
     "attach": "Attach a file",
     "attachPicture": "Attach a picture",
     "field": "Link to the file",
-    "fieldHint": "Only you and the moderators see the link, not the community.",
-    "notAttached": "Your contribution was submitted, but the link to the file was not attached. Make a small change to the text of your contribution: it then has a chat, where you can paste the link.",
+    "fieldHint": "Only you and the moderators see the picture and the link, not the community.",
+    "notAttached": "Your contribution was submitted, but the attachment is missing. Make a small change to the text of your contribution: it then has a chat, where you can add the picture or the link.",
     "stepField": "Then paste it into the form under “Link to the file”.",
     "stepText": "Then paste it into your text."
   },

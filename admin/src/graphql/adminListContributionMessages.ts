@@ -37,7 +37,20 @@ export const adminListContributionMessages = gql`
         userCommunityUuid
         userAvatarUpdatedAt
         isModerator
+        # what to ask for its picture by and its size, never the picture
+        image {
+          imageUuid
+          width
+          height
+        }
       }
     }
+  }
+`
+
+/** A picture of the thread, of a message or a note, in base64; null where there is none to see. */
+export const adminContributionMessageImage = gql`
+  query ($imageUuid: String!) {
+    adminContributionMessageImage(imageUuid: $imageUuid)
   }
 `

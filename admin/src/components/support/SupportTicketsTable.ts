@@ -40,6 +40,7 @@ import priorityIcon from '~icons/ic/round-priority-high'
 import imageIcon from '~icons/mdi/image'
 import { MessagePicture } from '../creationConfirm/MessagePicture'
 import { messageWords } from '../creationConfirm/messageWords'
+import { supportPicture } from '../creationConfirm/pictureQueries'
 import { SupportTicketThread, type TicketWithMember } from './SupportTicketThread'
 
 /** Which columns: the open tab's, a closed one's, or those of "all", which add the state. */
@@ -341,6 +342,7 @@ export class SupportTicketsTable implements ClassComponent<Attrs> {
         ticket.image && whole
           ? m(MessagePicture, {
               image: ticket.image,
+              query: supportPicture,
               name: ticket.user?.alias ?? '',
             })
           : null,

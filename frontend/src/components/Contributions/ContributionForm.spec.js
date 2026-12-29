@@ -93,7 +93,7 @@ describe('ContributionForm', () => {
       await wrapper.vm.$nextTick()
 
       expect(field().exists()).toBe(true)
-      expect(wrapper.find('[data-test="contribution-file-link-hint"]').text()).toBe(
+      expect(wrapper.find('[data-test="contribution-attachment-hint"]').text()).toBe(
         'fileTransfer.fieldHint',
       )
     })
@@ -127,7 +127,66 @@ describe('ContributionForm', () => {
         props: { ...defaultProps, modelValue: { ...defaultProps.modelValue, id: 7 } },
         global,
       })
-      expect(wrapper.findComponent({ name: 'AttachFile' }).exists()).toBe(false)
+      expect(wrapper.findComponent({ name: 'MessageAttachments' }).exists()).toBe(false)
+    })
+  })
+
+  describe('a picture', () => {
+    const PICTURE = { source: { image: {}, width: 800, height: 600 }, edit: {} }
+    const attachments = () => wrapper.findComponent({ name: 'MessageAttachments' })
+    const hint = () => wrapper.find('[data-test="contribution-attachment-hint"]')
+    const clear = vi.fn()
+
+    beforeEach(() => {
+      clear.mockClear()
+      wrapper = mount(ContributionForm, {
+        props: {
+          ...defaultProps,
+          modelValue: { ...defaultProps.modelValue, contributionDate: thisMonth.toISOString() },
+        },
+        global: {
+          mocks: { $i18n: { locale: 'de' } },
+          stubs: {
+            BModal: true,
+            MessageAttachments: {
+              name: 'MessageAttachments',
+              props: ['picture', 'held', 'lastStep'],
+              emits: ['update:picture', 'update:opening', 'hint'],
+              methods: { clear },
+              template: '<div />',
+            },
+          },
+        },
+      })
+    })
+
+    it('is handed up beside the contribution, and the form says who sees it', async () => {
+      expect(hint().exists()).toBe(false)
+      await attachments().vm.$emit('update:picture', PICTURE)
+      expect(hint().text()).toBe('fileTransfer.fieldHint')
+
+      wrapper.vm.submit()
+      const [contribution, picture] = wrapper.emitted('upsert-contribution')[0]
+      expect(contribution).not.toHaveProperty('picture')
+      expect(picture).toEqual(PICTURE)
+    })
+
+    it('goes with "Abbrechen"', async () => {
+      await wrapper.find('[data-test="button-cancel"]').trigger('click')
+      expect(clear).toHaveBeenCalledTimes(1)
+      expect(wrapper.emitted('abort')).toHaveLength(1)
+    })
+
+    it('locks the button while it is opened, and stays as it is while the form is sent', async () => {
+      expect(wrapper.vm.disabled).toBe(false)
+      await attachments().vm.$emit('update:opening', true)
+      expect(wrapper.vm.disabled).toBe(true)
+      await attachments().vm.$emit('update:opening', false)
+      expect(wrapper.vm.disabled).toBe(false)
+
+      wrapper.vm.submit()
+      await wrapper.vm.$nextTick()
+      expect(attachments().props('held')).toBe(true)
     })
   })
 

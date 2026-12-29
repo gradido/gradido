@@ -26,13 +26,12 @@ import {
   requestEmailChangeSchema,
   resendEmailChangeSchema,
   submitFirstCreationSchema,
-  supportTicketImageSchema,
   thankYouCardSchema,
   unblockThankYouCardSchema,
   updateContributionSchema,
   verifyLoginSchema,
 } from '@/schema'
-import { booleanAnswer } from '@/schema/Answer'
+import { booleanAnswer, pictureAnswer } from '@/schema/Answer'
 import {
   keptPictureFullSchema,
   keptPicturesSchema,
@@ -57,6 +56,7 @@ import {
 } from './account'
 import { adoptAlias, checkUsername, updateAlias } from './alias'
 import {
+  contributionMessageImage,
   createContribution,
   createContributionMessage,
   deleteContribution,
@@ -104,9 +104,10 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   updateContribution: [updateContribution, updateContributionSchema],
   deleteContribution: [deleteContribution, booleanAnswer('deleteContribution')],
   createContributionMessage: [createContributionMessage, createContributionMessageSchema],
+  contributionMessageImage: [contributionMessageImage, pictureAnswer('contributionMessageImage')],
   createSupportTicket: [createSupportTicket, createSupportTicketSchema],
   createSupportTicketMessage: [createSupportTicketMessage, createSupportTicketMessageSchema],
-  supportTicketImage: [supportTicketImage, supportTicketImageSchema],
+  supportTicketImage: [supportTicketImage, pictureAnswer('supportTicketImage')],
   closeSupportTicket: [closeSupportTicket, booleanAnswer('closeSupportTicket')],
   thankYouCard: [thankYouCard, thankYouCardSchema],
   deleteThankYouCardSettings: [

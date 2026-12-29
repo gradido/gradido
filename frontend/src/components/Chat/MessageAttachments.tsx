@@ -1,5 +1,13 @@
 // AI-GENERATED — not an architecture reference
-import { computed, defineComponent, type PropType, ref, useId, type VNode } from 'vue'
+import {
+  computed,
+  defineComponent,
+  onBeforeUnmount,
+  type PropType,
+  ref,
+  useId,
+  type VNode,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AttachFile } from '@/components/Chat/AttachFile'
 import { ChatImageEditor } from '@/components/Chat/ChatImageEditor'
@@ -15,8 +23,8 @@ import IMdiImage from '~icons/mdi/image'
 import classes from './MessageAttachments.module.scss'
 
 /**
- * What a message to the support can carry beside its words, under their field, with the chat's
- * means: a picture (v-model:picture) -- chosen, taken with a phone's camera or pasted, turned and
+ * What a message to the moderation or the support can carry beside its words, under their field,
+ * with the chat's means: a picture (v-model:picture) -- chosen, taken with a phone's camera or pasted, turned and
  * cut in the chat's editor, one a message -- and the way of a file, through SwissTransfer.
  *
  * `held`: the message is on its way, nothing changes until it is there. `update:opening`: a
@@ -27,8 +35,11 @@ export const MessageAttachments = defineComponent({
   props: {
     picture: { type: Object as PropType<ChosenPicture | null>, default: null },
     held: { type: Boolean, default: false },
+    /** The last step of the hint to SwissTransfer, where the link has a field of its own. */
+    lastStep: { type: String, default: undefined },
   },
-  emits: ['update:picture', 'update:opening'],
+  /** `hint`: the hint to SwissTransfer was opened */
+  emits: ['update:picture', 'update:opening', 'hint'],
   setup(props, { emit, expose }) {
     const { t } = useI18n()
     const id = useId()
@@ -78,6 +89,15 @@ export const MessageAttachments = defineComponent({
         open(file)
       }
     }
+
+    // Taken off the page with a picture still opening, it opens none any more: a form that waits
+    // for it would wait for good.
+    onBeforeUnmount(() => {
+      chosen += 1
+      if (opening.value) {
+        setOpening(false)
+      }
+    })
 
     // In the form the keyboard stands in: a page can show several.
     usePastedImage(open, (event: ClipboardEvent) => {
@@ -161,7 +181,7 @@ export const MessageAttachments = defineComponent({
                 },
               )
             : null}
-          <AttachFile />
+          <AttachFile lastStep={props.lastStep} onHint={() => emit('hint')} />
         </div>
         {props.picture ? (
           <ChatImageEditor

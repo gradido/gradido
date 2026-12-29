@@ -664,8 +664,8 @@
     "attach": "Joindre un fichier",
     "attachPicture": "Joindre une image",
     "field": "Lien vers le fichier",
-    "fieldHint": "Seuls toi et la modération voyez le lien, pas la communauté.",
-    "notAttached": "Ta contribution est soumise, mais le lien vers le fichier n'a pas été joint. Modifie un peu le texte de ta contribution : elle aura ensuite un chat où tu pourras coller le lien.",
+    "fieldHint": "Seuls toi et la modération voyez l'image et le lien, pas la communauté.",
+    "notAttached": "Ta contribution est soumise, mais la pièce jointe manque. Modifie un peu le texte de ta contribution : elle aura ensuite un chat où tu pourras ajouter l'image ou le lien.",
     "stepField": "Colle-le ensuite dans le formulaire, sous « Lien vers le fichier ».",
     "stepText": "Colle-le ensuite dans ton texte."
   },

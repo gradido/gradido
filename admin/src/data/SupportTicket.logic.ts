@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { MESSAGE_MAX_CHARS, SUPPORT_TICKET_MESSAGES_MAX } from 'shared/browser'
 import { t } from '@/i18n'
-import type { PictureInput } from '@/utils/messagePicture'
+import { type PictureInput, pictureRefused } from '@/utils/messagePicture'
 import type { DetailsState } from './Contribution.logic'
 import type { ListedSupportTicket } from './SupportTicket.schema'
 
@@ -83,7 +83,7 @@ export const refusalWords = (
   if (messages.includes('SUPPORT_TICKET_UNKNOWN_GROUP')) {
     return t('support.unknownGroup')
   }
-  if (messages.some((message) => message.startsWith('CHAT_IMAGE_NOT_ACCEPTED'))) {
+  if (pictureRefused(messages)) {
     return t('picture.notAccepted')
   }
   return t('support.failed')

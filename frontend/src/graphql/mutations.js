@@ -290,8 +290,8 @@ export const redeemTransactionLink = gql`
 `
 
 export const createContributionMessage = gql`
-  mutation ($contributionId: Int!, $message: String!) {
-    createContributionMessage(contributionId: $contributionId, message: $message) {
+  mutation ($contributionId: Int!, $message: String!, $image: ChatImageInput) {
+    createContributionMessage(contributionId: $contributionId, message: $message, image: $image) {
       id
       message
       createdAt
@@ -299,6 +299,11 @@ export const createContributionMessage = gql`
       type
       userAlias
       userAvatarColorIndex
+      image {
+        imageUuid
+        width
+        height
+      }
     }
   }
 `

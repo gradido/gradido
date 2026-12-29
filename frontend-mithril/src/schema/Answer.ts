@@ -9,3 +9,14 @@ import * as v from 'valibot'
 export function booleanAnswer<const TField extends string>(field: TField) {
   return v.object({ [field]: v.boolean() } as { [K in TField]: v.BooleanSchema<undefined> })
 }
+
+/** The answer of a query for one picture: an image source, null where the picture is not there. */
+export function pictureAnswer(field: string) {
+  return v.pipe(
+    v.object({ [field]: v.nullable(v.string()) }),
+    v.transform((answer) => {
+      const picture = answer[field]
+      return picture === null ? null : `data:image/jpeg;base64,${picture}`
+    }),
+  )
+}

@@ -8,14 +8,14 @@ import { t } from '@/i18n'
 import camera from '~icons/mdi/camera'
 import close from '~icons/mdi/close'
 import image from '~icons/mdi/image'
-import { AttachFile } from './AttachFile'
+import { AttachFile, type AttachFileAttrs } from './AttachFile'
 import classes from './Attachments.module.css'
 import type { PictureDraft } from './PictureDraft'
 
 // the preview's side in CSS pixels, as in the stylesheet
 const SIDE = 56
 
-export type AttachmentsAttrs = { draft: PictureDraft; class?: string }
+export type AttachmentsAttrs = AttachFileAttrs & { draft: PictureDraft }
 
 /** The picture, filling the square from its middle. */
 function draw(canvas: HTMLCanvasElement, { source, edit }: ChosenPicture) {
@@ -118,7 +118,7 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
     )
   }
 
-  view({ attrs: { draft, class: more } }: m.Vnode<AttachmentsAttrs>) {
+  view({ attrs: { draft, class: more, lastStep, onhint } }: m.Vnode<AttachmentsAttrs>) {
     return m(
       'div',
       { class: more },
@@ -135,7 +135,7 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
         // on a computer it would be a second "Bild anhängen"
         !isComputer() &&
           this.#pick(draft, 'attach-camera', camera, t('chatThread.attachCamera'), 'environment'),
-        m(AttachFile),
+        m(AttachFile, { lastStep, onhint }),
       ),
     )
   }

@@ -1,10 +1,12 @@
 // AI-GENERATED — not an architecture reference
 import CONFIG from '@frontend/config'
 import { creationGroupLabel, sortedByCreationGroupLabel } from '@frontend/utils/creationGroupLabel'
+import { type PictureInput, pictureFailure } from '@frontend/utils/messagePicture'
 import m from 'mithril'
-import { MESSAGE_MAX_CHARS } from 'shared/browser'
+import { CONTRIBUTION_MESSAGE_MAX_CHARS } from 'shared/browser'
 import { repeatWhileVisible } from '@/browser/timer'
 import { isPhone } from '@/browser/viewport'
+import { contributionPicture } from '@/components/thread/pictureQueries'
 import { Thread } from '@/components/thread/Thread'
 import { Collapse } from '@/components/ui/Collapse'
 import { Pagination } from '@/components/ui/Pagination'
@@ -177,14 +179,14 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
     this.#load()
   }
 
-  async #reply(contribution: OwnContribution, words: string) {
+  async #reply(contribution: OwnContribution, words: string, image: PictureInput | null) {
     const answer = await request(
       createContributionMessage,
-      { contributionId: contribution.id, message: words },
+      { contributionId: contribution.id, message: words, image },
       createContributionMessageSchema,
     )
     if (!answer.success) {
-      toastError(answer.error.message)
+      toastError(pictureFailure(t, answer.error) ?? answer.error.message)
       return false
     }
     const local = this.#localOf(contribution)
@@ -232,9 +234,10 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
         contribution.messagesCount > 0 &&
           m(Thread, {
             messages: [...contribution.messages, ...local.added],
+            pictureQuery: contributionPicture,
             canReply: status === 'PENDING' || status === 'IN_PROGRESS',
-            maxLength: MESSAGE_MAX_CHARS,
-            send: (words) => this.#reply(contribution, words),
+            maxLength: CONTRIBUTION_MESSAGE_MAX_CHARS,
+            send: (words, image) => this.#reply(contribution, words, image),
             onclose: toggle,
           }),
       ),

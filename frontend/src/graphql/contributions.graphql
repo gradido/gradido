@@ -16,6 +16,17 @@ fragment contributionMessageFields on ContributionMessage {
   userGradidoID
   userCommunityUuid
   userAvatarUpdatedAt
+  # what to fetch the picture by and its size, never the picture; null without one
+  image {
+    imageUuid
+    width
+    height
+  }
+}
+
+# The picture of a message in the thread of one of the member's own contributions, as base64
+query contributionMessageImage ($imageUuid: String!) {
+  contributionMessageImage(imageUuid: $imageUuid)
 }
 
 query listContributions ($pagination: Paginated!, $filter: ContributionFilterArgs) {

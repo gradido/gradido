@@ -5,6 +5,8 @@ import { ApolloServerTestClient, cleanDB, testEnvironmentWithApp } from '@test/h
 import { listenOnFreePort } from '@test/listenOnFreePort'
 import {
   AppDatabase,
+  contributionMessageImagesTable,
+  contributionMessagesTable,
   DbUser,
   dbInsertCreationGroup,
   dbUserUpdateField,
@@ -89,6 +91,25 @@ beforeAll(async () => {
     },
   })
   expect(filed.errors).toBeUndefined()
+  const [{ insertId: contributionMessageId }] = await drizzleDb()
+    .insert(contributionMessagesTable)
+    .values({
+      contributionId: filed.data.createContribution.id,
+      userId: peter.id,
+      message: 'Welche Beete?',
+      type: 'DIALOG',
+      isModerator: true,
+    })
+  await drizzleDb()
+    .insert(contributionMessageImagesTable)
+    .values({
+      imageUuid: Uuid.v4(),
+      contributionMessageId,
+      width: 800,
+      height: 600,
+      image: Buffer.from('a picture'),
+      mimeType: 'image/jpeg',
+    })
   const [ticket] = await drizzleDb()
     .insert(supportTicketsTable)
     .values({ userId: bibi.id, text: 'Wie lege ich eine Gruppe an?' })
@@ -129,10 +150,15 @@ describe('the routes the wallet only reads answer as the GraphQL queries', () =>
       myContributionCreationGroups { ${group} }
       listContributions(pagination: { currentPage: 1, pageSize: 25, order: DESC }) {
         contributionCount
-        contributionList { ${contribution} messagesCount messages { ${message} } moderatorId }
+        contributionList {
+          ${contribution} messagesCount messages { ${message} ${image} } moderatorId
+        }
       }
     }`)
     expect(listContributions.contributionCount).toBe(1)
+    expect(listContributions.contributionList[0].messages).toEqual([
+      expect.objectContaining({ image: expect.objectContaining({ width: 800, height: 600 }) }),
+    ])
     expect(await rest('/contributions/own?currentPage=1&pageSize=25&withGroups=true')).toEqual({
       count: listContributions.contributionCount,
       contributions: listContributions.contributionList,

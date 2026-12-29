@@ -70,6 +70,10 @@ vi.mock('@/components/Contributions/ContributionListAll', () => ({
   },
 }))
 
+vi.mock('@/components/Chat/ChatImageView', () => ({
+  ChatImageView: { name: 'ChatImageView', props: ['place'], template: '<div />' },
+}))
+
 vi.mock('@/components/Contributions/NavContributions', () => ({
   NavContributions: {
     name: 'NavContributions',
@@ -118,6 +122,11 @@ describe('Contributions', () => {
     it('initializes with correct data', () => {
       expect(wrapper.vm.tabIndex).toBe(0)
     })
+  })
+
+  it('holds the large view of the pictures in its threads, apart from the one of the chat', () => {
+    const views = wrapper.findAllComponents({ name: 'ChatImageView' })
+    expect(views.map((view) => view.props('place'))).toEqual(['page'])
   })
 
   // a changed contribution waits for the moderation again: the mark at "Schöpfen" at once

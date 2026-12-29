@@ -18,6 +18,7 @@ import { askMemberAvatars } from '@/store/memberAvatars.store'
 import { attachRemark, detachRemark, type RemarkCard, takeRemark } from '@/store/userRemarks.store'
 import { MemberLine } from './MemberLine'
 import { MessageForm, type ResubmissionSaved } from './MessageForm'
+import { contributionPicture } from './pictureQueries'
 import { ThreadMessageItem } from './ThreadMessageItem'
 
 /** A contribution whose member is there to be shown. */
@@ -97,7 +98,11 @@ export class ContributionThread implements ClassComponent<Attrs> {
           m(
             'div',
             { key: message.id },
-            m(ThreadMessageItem, { message, contributionUserId: contribution.userId }),
+            m(ThreadMessageItem, {
+              message,
+              pictureQuery: contributionPicture,
+              contributionUserId: contribution.userId,
+            }),
           ),
         ),
       ),

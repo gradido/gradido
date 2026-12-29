@@ -3,29 +3,13 @@ import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
 import { groups } from './fixtures/contributions'
 import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
+import { CHOSEN, pasteChosen, picture, SENT_PICTURE, SERVED_PICTURE } from './fixtures/pictures'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 import { listedTicket, supportMember, ticketList, ticketMessage } from './fixtures/supportTickets'
 
 // The support page (Support-Anfragen K2).
 const KEPT = 'gradido-admin-last-search'
 const FILE = 'https://www.swisstransfer.com/d/7f3a9c2e-5b1d-4e8a-9c3f-2d6b8a1e4f70'
-// a picture as it is chosen on the device, and one as the server hands it out
-const CHOSEN = {
-  name: 'shot.png',
-  mimeType: 'image/png',
-  buffer: Buffer.from(
-    'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwEAIAAAB+uTcLAAABBklEQVR42u3RzXHDIBQA4SRixo1A+dCD65FKAD0fkGLFds572e/E6OchtN8R9/vtNkrUZeslWlp73ms61yVq2nrZa1pHiZa2nqOmtZe9pa2XuY52PtNz1GUbx7uXOfk553w+alrHnHPcfZtWoi3HjuPvjnPaZfJzx3Gdky9zyuuXj/w755+znJPHy1mWD2eZ65Hfr3/4Dy2t85//fAllAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYAaAGQBmAJgBYA9eBu9Qvja8RgAAAABJRU5ErkJggg==',
-    'base64',
-  ),
-}
-const SENT_PICTURE = { data: expect.stringMatching(/^\/9j\//), width: 64, height: 48 }
-const SERVED_PICTURE =
-  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2P/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAwb/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCUAyjf/9k='
-const picture = (last: number) => ({
-  imageUuid: `50000000-0000-4000-8000-00000000000${last}`,
-  width: 640,
-  height: 480,
-})
 const REMARK = {
   remark: 'Gärtnert seit Jahren',
   updatedAt: '2026-11-01T10:00:00.000Z',
@@ -768,16 +752,7 @@ test('sends a picture with an answer, or alone, and one of its own with a note',
   await choose(page, de.moderator.notice)
   await expect(attached).toHaveCount(0)
   await expect(button(page, de.save)).toBeDisabled()
-  await field(page).evaluate(
-    (element, bytes) => {
-      const clipboard = new DataTransfer()
-      clipboard.items.add(new File([new Uint8Array(bytes)], 'shot.png', { type: 'image/png' }))
-      element.dispatchEvent(
-        new ClipboardEvent('paste', { clipboardData: clipboard, bubbles: true, cancelable: true }),
-      )
-    },
-    [...CHOSEN.buffer],
-  )
+  await pasteChosen(field(page))
   await expect(attached.locator('img')).toBeVisible()
   await field(page).fill('So sieht es bei ihr aus')
   await button(page, de.save).click()

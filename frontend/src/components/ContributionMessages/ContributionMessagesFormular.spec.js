@@ -1,11 +1,20 @@
-import { mount } from '@vue/test-utils'
+import { flushPromises, mount } from '@vue/test-utils'
 import { describe, it, expect, beforeEach, vi, afterEach } from 'vitest'
 import { ContributionMessagesFormular } from './ContributionMessagesFormular'
 import { nextTick } from 'vue'
+import { rememberChatImage } from '@/composables/useChatImages'
 import { BButton, BCol, BForm, BFormTextarea, BRow } from 'bootstrap-vue-next'
+
+const PICTURE = { source: { image: {}, width: 800, height: 600 }, edit: {} }
+const SMALL = { data: 'c21hbGw=', width: 800, height: 600 }
 
 // Mocks
 const mockMutate = vi.fn()
+vi.mock('@/utils/chatImage', async (importOriginal) => ({
+  ...(await importOriginal()),
+  encodeChatImage: vi.fn(async () => SMALL),
+}))
+vi.mock('@/composables/useChatImages', () => ({ rememberChatImage: vi.fn() }))
 // It has a spec of its own; here it matters what it hands to the form.
 vi.mock('@/components/Chat/MessageAttachments', () => ({
   MessageAttachments: {
@@ -93,6 +102,7 @@ describe('ContributionMessagesFormular', () => {
       expect(mockMutate).toHaveBeenCalledWith({
         contributionId: 42,
         message: 'test message',
+        image: null,
       })
     })
 
@@ -125,15 +135,34 @@ describe('ContributionMessagesFormular', () => {
     })
   })
 
-  // Another thread (a support request) hands in how its words are sent, and how many it takes.
-  it('takes no picture for a contribution', () => {
-    expect(wrapper.findComponent({ name: 'MessageAttachments' }).exists()).toBe(false)
-    expect(wrapper.findComponent({ name: 'AttachFile' }).exists()).toBe(true)
+  describe('with a picture for a contribution', () => {
+    const send = async () => {
+      await wrapper
+        .findComponent({ name: 'MessageAttachments' })
+        .vm.$emit('update:picture', PICTURE)
+      await wrapper.find('form').trigger('submit')
+      await flushPromises()
+    }
+
+    it('sends it made small, and remembers it for the thread', async () => {
+      const sent = { id: 7, message: '', image: { imageUuid: 'picture-1' } }
+      mockMutate.mockResolvedValue({ data: { createContributionMessage: sent } })
+      await send()
+      expect(mockMutate).toHaveBeenCalledWith({ contributionId: 42, message: '', image: SMALL })
+      expect(rememberChatImage).toHaveBeenCalledWith('picture-1', SMALL.data)
+      expect(wrapper.emitted('add-contribution-message')).toEqual([[sent]])
+    })
+
+    it('says what became of a picture the server did not take', async () => {
+      mockMutate.mockRejectedValue(new Error('CHAT_IMAGE_NOT_ACCEPTED: NOT_JPEG'))
+      await send()
+      expect(mockToastError).toHaveBeenCalledWith('chatThread.imageNotAccepted')
+    })
   })
 
+  // Another thread (a support request) hands in how its words are sent, and how many it takes.
   describe('with a send function of another thread', () => {
     const message = { id: 7, message: 'Danke!' }
-    const PICTURE = { source: { image: {}, width: 800, height: 600 }, edit: {} }
 
     it('hands the words to it, not to the contribution, and adds what it answers', async () => {
       const send = vi.fn().mockResolvedValue(message)
@@ -195,9 +224,9 @@ describe('ContributionMessagesFormular', () => {
     })
   })
 
-  it('stops the field at the length it is given, and nowhere without one', () => {
+  it('stops the field at the length it is given, without one where a contribution stops', () => {
     expect(createWrapper({ maxLength: 5000 }).find('textarea').attributes('maxlength')).toBe('5000')
-    expect(createWrapper().find('textarea').attributes('maxlength')).toBeUndefined()
+    expect(createWrapper().find('textarea').attributes('maxlength')).toBe('2000')
   })
 
   it('disables submit button when form is empty', async () => {

@@ -8,6 +8,7 @@ export const adminCreateContributionMessage = gql`
     $messageType: ContributionMessageType
     $resubmissionAt: String
     $aiModel: String
+    $image: ChatImageInput
   ) {
     adminCreateContributionMessage(
       contributionId: $contributionId
@@ -15,6 +16,7 @@ export const adminCreateContributionMessage = gql`
       messageType: $messageType
       resubmissionAt: $resubmissionAt
       aiModel: $aiModel
+      image: $image
     ) {
       id
       message

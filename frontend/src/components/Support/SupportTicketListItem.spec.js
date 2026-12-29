@@ -4,6 +4,7 @@ import { BAvatar, BCol, BCollapse, BRow } from 'bootstrap-vue-next'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { VariantIcon } from '@/components/VariantIcon'
 import CONFIG from '@/config'
+import { supportTicketImage } from '@/graphql/supportTickets.graphql'
 import { SupportTicketListItem } from './SupportTicketListItem'
 
 const mockQuery = vi.fn()
@@ -45,7 +46,15 @@ vi.mock('@/composables/useMemberAvatars', () => ({
 vi.mock('@/components/ContributionMessages/ContributionMessagesList', () => ({
   ContributionMessagesList: {
     name: 'ContributionMessagesList',
-    props: ['messages', 'status', 'contributionId', 'replyStates', 'send', 'maxLength'],
+    props: [
+      'messages',
+      'status',
+      'contributionId',
+      'replyStates',
+      'send',
+      'maxLength',
+      'pictureQuery',
+    ],
     emits: ['close-messages-list', 'add-contribution-message'],
     template: '<div class="thread" />',
   },
@@ -98,6 +107,7 @@ describe('SupportTicketListItem', () => {
     expect(picture(mountRow()).exists()).toBe(false)
     expect(picture(mountRow({ image: IMAGE })).props()).toMatchObject({
       image: IMAGE,
+      query: supportTicketImage,
       who: 'chatThread.you',
       at: TICKET.createdAt,
       caption: TICKET.text,

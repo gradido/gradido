@@ -6,19 +6,17 @@ import { MemberAvatar } from '@/components/member/MemberAvatar'
 import { reassignedGroups } from '@/data/Contribution.logic'
 import { session } from '@/data/Session'
 import { d, t } from '@/i18n'
-import type { ThreadMessage as Message, MessageImage } from '@/schema'
+import type { ThreadMessage as Message } from '@/schema'
 import { faceOf } from '@/store/pictures'
 import { MessagePicture } from './MessagePicture'
 import { messageWords } from './messageWords'
+import type { PictureQuery } from './pictureQueries'
 import classes from './ThreadMessage.module.css'
 
 // the size of every circle in a list of people
 const AVATAR_SIZE = 48
 
-/** A message as the thread shows it: that of a support request may bring a picture. */
-export type ShownMessage = Message & { image?: MessageImage | null }
-
-export type ThreadMessageAttrs = { message: ShownMessage }
+export type ThreadMessageAttrs = { message: Message; pictureQuery: PictureQuery }
 
 /**
  * One message of a thread: the member's own on the right, the moderation's on the left with
@@ -35,13 +33,14 @@ export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
   }
 
   /** The words, none where a picture came alone, and the picture under them. */
-  #content(message: ShownMessage, own: boolean) {
+  #content({ message, pictureQuery }: ThreadMessageAttrs, own: boolean) {
     return [
       message.message && this.#body(message),
       message.image &&
         m(MessagePicture, {
           class: own ? 'mt-2 d-flex justify-content-end' : 'mt-2',
           image: message.image,
+          query: pictureQuery,
           who: own ? t('chatThread.you') : (message.userAlias ?? ''),
           name: message.userAlias ?? '',
           at: message.createdAt,
@@ -50,7 +49,8 @@ export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
     ]
   }
 
-  view({ attrs: { message } }: m.Vnode<ThreadMessageAttrs>) {
+  view({ attrs }: m.Vnode<ThreadMessageAttrs>) {
+    const { message } = attrs
     const member = session.state.member
     const own = message.userAlias === member?.alias
     const lettering = avatarLettering(member)
@@ -151,7 +151,7 @@ export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
               '.col-10',
               m('.fw-bold', { 'data-test': 'username' }, message.userAlias),
               m('.small', { 'data-test': 'date' }, when),
-              this.#content(message, true),
+              this.#content(attrs, true),
             ),
             m('.col-2', ownAvatar),
           ),
@@ -196,7 +196,7 @@ export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
               ),
           ),
           m('.small', { 'data-test': 'date' }, when),
-          this.#content(message, false),
+          this.#content(attrs, false),
         ),
       ),
     )

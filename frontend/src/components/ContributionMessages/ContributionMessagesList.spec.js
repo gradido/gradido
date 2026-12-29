@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils'
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { ContributionMessagesList } from './ContributionMessagesList'
 import { BButton } from 'bootstrap-vue-next'
+import { supportTicketImage } from '@/graphql/supportTickets.graphql'
 
 // The thread translates through useI18n, where the template read $t.
 vi.mock('vue-i18n', () => ({
@@ -15,7 +16,7 @@ vi.mock('@/components/ContributionMessages/ContributionMessagesListItem', () => 
   ContributionMessagesListItem: {
     name: 'ContributionMessagesListItem',
     template: '<div class="contribution-messages-list-item-mock"></div>',
-    props: ['message'],
+    props: ['message', 'pictureQuery'],
   },
 }))
 
@@ -73,6 +74,13 @@ describe('ContributionMessagesList', () => {
         messages: [{ id: 1 }, { id: 2 }],
       })
       expect(wrapper.findAll('.contribution-messages-list-item-mock').length).toBe(2)
+    })
+
+    it('hands on what the pictures of another thread are asked for with', async () => {
+      await wrapper.setProps({ messages: [{ id: 1 }], pictureQuery: supportTicketImage })
+      expect(
+        wrapper.findComponent({ name: 'ContributionMessagesListItem' }).props('pictureQuery'),
+      ).toEqual(supportTicketImage)
     })
 
     it('does not render ContributionMessagesFormular when status is not PENDING or IN_PROGRESS', async () => {

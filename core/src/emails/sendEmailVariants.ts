@@ -45,6 +45,8 @@ export const sendAddedContributionMessageEmail = (
        * message has always been.
        */
       answerable?: boolean
+      /** a picture goes with the message, whose words may be empty then: the mail says so */
+      hasImage?: boolean
     },
 ): Promise<Record<string, unknown> | boolean | null | Error> => {
   return sendEmailTranslated({
@@ -56,6 +58,7 @@ export const sendAddedContributionMessageEmail = (
       // Before the spread, so a caller that says nothing gets the old mail unchanged and a
       // caller that says `false` is not overwritten by the default.
       answerable: true,
+      hasImage: false,
       ...data,
       ...getEmailCommonLocales(),
     },

@@ -45,6 +45,15 @@ export const creationGroupResultSchema = v.object({
 export type CreationGroupResult = v.InferOutput<typeof creationGroupResultSchema>
 
 /**
+ * The picture that goes with a message: what to fetch it by and its size; null without one. The
+ * uuid is what its reader takes one for: a value on the way into JSON, or its text.
+ */
+export function messageImageSchemaOf<TUuid extends v.GenericSchema>(imageUuid: TUuid) {
+  return v.nullable(v.object({ imageUuid, width: v.number(), height: v.number() }))
+}
+const messageImageResultSchema = messageImageSchemaOf(jsonTextSchema)
+
+/**
  * A message of a thread, a contribution's or a support request's: the author by alias, the colour
  * of their circle and their uuid pair, each null where the message has no author.
  */
@@ -58,16 +67,8 @@ export const threadMessageResultSchema = v.object({
   userGradidoID: v.nullable(jsonTextSchema),
   userCommunityUuid: v.nullable(jsonTextSchema),
   userAvatarUpdatedAt: v.nullable(jsonTextSchema),
+  image: messageImageResultSchema,
 })
-
-/**
- * The picture that goes with a message: what to fetch it by and its size; null without one. The
- * uuid is what its reader takes one for: a value on the way into JSON, or its text.
- */
-export function messageImageSchemaOf<TUuid extends v.GenericSchema>(imageUuid: TUuid) {
-  return v.nullable(v.object({ imageUuid, width: v.number(), height: v.number() }))
-}
-const messageImageResultSchema = messageImageSchemaOf(jsonTextSchema)
 
 const communityContributionEntries = {
   id: v.number(),
@@ -280,9 +281,7 @@ export const supportTicketParameterSchema = v.object({ id: positiveIntegerTextSc
 export type SupportTicketParameter = v.InferOutput<typeof supportTicketParameterSchema>
 
 /** The thread of one of the member's own requests, the oldest message first. */
-export const supportTicketMessagesResultSchema = v.array(
-  v.object({ ...threadMessageResultSchema.entries, image: messageImageResultSchema }),
-)
+export const supportTicketMessagesResultSchema = v.array(threadMessageResultSchema)
 export type SupportTicketMessagesResult = v.InferOutput<typeof supportTicketMessagesResultSchema>
 
 /** The longest page of the booking list. */

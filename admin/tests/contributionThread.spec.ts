@@ -11,6 +11,7 @@ import {
   threadMessage,
 } from './fixtures/contributions'
 import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
+import { CHOSEN, pasteChosen, picture, SENT_PICTURE, SERVED_PICTURE } from './fixtures/pictures'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
 
 // a resubmission of contribution 1: 15:30 where the browser sits (Europe/Berlin)
@@ -166,7 +167,8 @@ test('shows a link to files as a card, and offers one for a message and a note, 
   graphql.answer(threadAnswers([threadMessage(1, { message: `Die Quittung: ${FILE}` })], REMARK))
   await openRow(page)
   await expect(page.getByTestId('file-card')).toHaveAttribute('href', FILE)
-  const attach = form(page).locator('.tab-pane.active').getByTestId('attach-file')
+  const pane = form(page).locator('.tab-pane.active')
+  const attach = pane.getByTestId('attach-file')
   for (const [tab, offered] of [
     [de.moderator.message, 1],
     [de.moderator.notice, 1],
@@ -174,7 +176,112 @@ test('shows a link to files as a card, and offers one for a message and a note, 
   ] as const) {
     await formTab(page, tab).click()
     await expect(attach).toHaveCount(offered)
+    await expect(pane.getByTestId('attach-picture')).toHaveCount(offered)
   }
+})
+
+test('shows the pictures of a thread, those of a note among them, and one large', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({
+    ...threadAnswers([
+      threadMessage(1, { message: '', image: picture(1) }),
+      moderatorMessage(2, { type: 'MODERATOR', message: 'Nur für uns', image: picture(2) }),
+    ]),
+    adminContributionMessageImage: SERVED_PICTURE,
+  })
+  await openRow(page)
+  const pictures = page.getByTestId('message-picture')
+  await expect(pictures).toHaveCount(2)
+  // asked for as they come into sight
+  for (const shown of await pictures.all()) {
+    await shown.scrollIntoViewIfNeeded()
+    await expect(shown.locator('img')).toHaveAttribute('src', /^data:image\/jpeg/)
+  }
+  // a picture without words, and no empty line for them
+  await expect(page.getByTestId('user-message')).toHaveCount(0)
+  // each once; two in sight at a time are asked for at a time
+  expect(
+    graphql
+      .sentFor('adminContributionMessageImage')
+      .map((sent) => sent.variables.imageUuid)
+      .sort(),
+  ).toEqual([picture(1).imageUuid, picture(2).imageUuid])
+  await pictures.first().click()
+  await expect(
+    page
+      .getByRole('dialog', { name: de.picture.of.replace('{name}', 'member1') })
+      .getByTestId('message-picture-large'),
+  ).toBeVisible()
+})
+
+test('sends a picture with a message, or alone, and one of its own with a note', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({ adminCreateContributionMessage: createdMessage })
+  await openRow(page, 1)
+  const pane = form(page).locator('.tab-pane.active')
+  const attached = pane.getByTestId('attached-picture')
+  await expect(save(page)).toBeDisabled()
+  await pane.getByTestId('attach-picture').setInputFiles(CHOSEN)
+  await expect(attached.locator('img')).toHaveAttribute('src', /^data:image\/jpeg/)
+  await expect(save(page)).toBeEnabled()
+
+  // the message's stays with the message, and a note has one of its own, pasted here
+  await formTab(page, de.moderator.notice).click()
+  await expect(attached).toHaveCount(0)
+  await expect(save(page)).toBeDisabled()
+  await pasteChosen(field(page))
+  await expect(attached.locator('img')).toBeVisible()
+  await field(page).fill('So sieht es bei ihr aus')
+  await save(page).click()
+  await expect(attached).toHaveCount(0)
+
+  await formTab(page, de.moderator.message).click()
+  await expect(attached).toBeVisible()
+  await save(page).click()
+  await expect(attached).toHaveCount(0)
+  expect(asked(graphql, 'adminCreateContributionMessage')).toEqual([
+    {
+      contributionId: 2,
+      message: 'So sieht es bei ihr aus',
+      messageType: 'MODERATOR',
+      resubmissionAt: null,
+      image: SENT_PICTURE,
+    },
+    {
+      contributionId: 2,
+      message: '',
+      messageType: 'DIALOG',
+      resubmissionAt: null,
+      image: SENT_PICTURE,
+    },
+  ])
+  // the row says so, as for words: a question to the member
+  await details(page, 1).click()
+  await expect(details(page, 1)).toHaveAttribute(
+    'title',
+    `${de.details} – ${de.contribution.detailsState.question}`,
+  )
+})
+
+test('says where a picture was refused and keeps it, until the form starts over', async ({
+  page,
+  graphql,
+}) => {
+  graphql.answer({
+    adminCreateContributionMessage: new Failure('CHAT_IMAGE_NOT_ACCEPTED: SIZE'),
+  })
+  await openRow(page, 1)
+  const attached = form(page).getByTestId('attached-picture')
+  await form(page).locator('.tab-pane.active').getByTestId('attach-picture').setInputFiles(CHOSEN)
+  await save(page).click()
+  await expect(page.getByRole('alert')).toContainText(de.picture.notAccepted)
+  await expect(attached).toHaveCount(1)
+  await form(page).getByRole('button', { name: de.form.cancel }).click()
+  await expect(attached).toHaveCount(0)
 })
 
 test('keeps one contribution open at a time', async ({ page, graphql }) => {
@@ -494,6 +601,23 @@ test('starts the form over on cancel', async ({ page }) => {
   await expect(field(page)).toHaveValue('')
   await expect(box(page)).toBeChecked()
   await expect(time(page)).toHaveValue('15:30')
+})
+
+test('sends no message longer than the server keeps, and says so', async ({ page }) => {
+  await openRow(page, 1)
+  const hint = form(page).locator('.tab-pane.active').getByTestId('message-too-long')
+  await field(page).fill('🌸'.repeat(2000))
+  await expect(save(page)).toBeEnabled()
+  await expect(hint).toHaveCount(0)
+
+  await field(page).fill('🌸'.repeat(2001))
+  await expect(save(page)).toBeDisabled()
+  await expect(hint).toHaveText(de.support.tooLong.replace('{max}', '2000'))
+  // the words stay on the note's tab, and so does the hint; the contribution's text has none
+  await formTab(page, de.moderator.notice).click()
+  await expect(hint).toHaveCount(1)
+  await formTab(page, de.moderator.memo).click()
+  await expect(hint).toHaveCount(0)
 })
 
 test('sets a selection bold with Ctrl+B', async ({ page }) => {

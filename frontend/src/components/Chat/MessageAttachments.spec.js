@@ -115,6 +115,19 @@ describe('MessageAttachments', () => {
     expect(wrapper.find('[data-test="attach-picture-problem"]').exists()).toBe(false)
   })
 
+  it('leaves no form waiting for a picture that was opening as it was taken off the page', async () => {
+    wrapper = mountIn()
+    let open
+    mockOpenChatImage.mockReturnValueOnce(new Promise((resolve) => (open = resolve)))
+    await choose(wrapper, photo())
+    const taken = attachments(wrapper)
+    wrapper.unmount()
+    expect(taken.emitted('update:opening')).toEqual([[true], [false]])
+    open(SOURCE)
+    await flushPromises()
+    expect(taken.emitted('update:picture')).toBeUndefined()
+  })
+
   it('says why a picture cannot be opened, until the next one', async () => {
     mockOpenChatImage.mockRejectedValueOnce({ problem: 'HEIC' })
     wrapper = mountIn()

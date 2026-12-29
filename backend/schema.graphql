@@ -29,6 +29,8 @@ type Query {
   listTransactionLinks(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): TransactionLinkResult!
   listTransactionLinksAdmin(userId: Int!, filters: TransactionLinkFilters, currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): TransactionLinkResult!
   listContributionLinks(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC): ContributionLinkList!
+  contributionMessageImage(imageUuid: String!): String
+  adminContributionMessageImage(imageUuid: String!): String
   listContributionMessages(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC, contributionId: Int!): ContributionMessageListResult!
   adminListContributionMessages(currentPage: Int! = 1, pageSize: Int! = 3, order: Order! = DESC, contributionId: Int!): ContributionMessageListResult!
   contribution(id: Int!): Contribution!
@@ -653,6 +655,7 @@ type ContributionMessage {
   userCommunityUuid: String
   userAvatarUpdatedAt: DateTime
   isModerator: Boolean!
+  image: ChatMessageImage
 }
 
 type Contribution {
@@ -1210,8 +1213,8 @@ type Mutation {
   createContributionLink(amount: GradidoUnit!, name: String!, memo: String!, cycle: String!, validFrom: String, validTo: String, maxAmountPerMonth: GradidoUnit, maxPerCycle: Int!): ContributionLink!
   deleteContributionLink(id: Int!): Boolean!
   updateContributionLink(id: Int!, amount: GradidoUnit!, name: String!, memo: String!, cycle: String!, validFrom: String, validTo: String, maxAmountPerMonth: GradidoUnit, maxPerCycle: Int!): ContributionLink!
-  createContributionMessage(contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
-  adminCreateContributionMessage(contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
+  createContributionMessage(image: ChatImageInput = null, contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
+  adminCreateContributionMessage(image: ChatImageInput = null, contributionId: Int!, message: String!, messageType: ContributionMessageType! = DIALOG, resubmissionAt: String, aiModel: String): ContributionMessage!
   createContribution(amount: GradidoUnit!, memo: String!, contributionDate: String!, creationGroupIds: [Int!]): UnconfirmedContribution!
   assignContributionCreationGroups(creationGroupIds: [Int!]!, contributionId: Int!): Boolean!
   deleteContribution(id: Int!): Boolean!
