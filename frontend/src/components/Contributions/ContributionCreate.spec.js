@@ -87,6 +87,18 @@ describe('ContributionCreate', () => {
     expect(mockMessage).not.toHaveBeenCalled()
   })
 
+  // Filed is filed: the form must not come back and send it a second time.
+  it('shows the success screen also where the open hours cannot be read anew', async () => {
+    mockMutate.mockResolvedValueOnce({})
+    mockRefetch.mockRejectedValueOnce(new Error('offline'))
+    submit()
+    await flushPromises()
+
+    expect(mockToastError).toHaveBeenCalledWith('offline')
+    expect(wrapper.find('[data-test="success-message"]').exists()).toBe(true)
+    expect(mockReset).not.toHaveBeenCalled()
+  })
+
   // The words of a contribution stand in the community's list, the thread is the member's and the
   // moderation's: the link to a file goes there, as its first message.
   describe('with a link to a file', () => {

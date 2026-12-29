@@ -600,6 +600,23 @@ test('starts the form over on cancel', async ({ page }) => {
   await expect(time(page)).toHaveValue('15:30')
 })
 
+test('sends no message longer than the server keeps, and says so', async ({ page }) => {
+  await openRow(page, 1)
+  const hint = form(page).locator('.tab-pane.active').getByTestId('message-too-long')
+  await field(page).fill('🌸'.repeat(2000))
+  await expect(save(page)).toBeEnabled()
+  await expect(hint).toHaveCount(0)
+
+  await field(page).fill('🌸'.repeat(2001))
+  await expect(save(page)).toBeDisabled()
+  await expect(hint).toHaveText(de.support.tooLong.replace('{max}', '2000'))
+  // the words stay on the note's tab, and so does the hint; the contribution's text has none
+  await formTab(page, de.moderator.notice).click()
+  await expect(hint).toHaveCount(1)
+  await formTab(page, de.moderator.memo).click()
+  await expect(hint).toHaveCount(0)
+})
+
 test('sets a selection bold with Ctrl+B', async ({ page }) => {
   await openRow(page)
 

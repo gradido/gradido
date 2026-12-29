@@ -2,6 +2,7 @@
 
 import BootstrapTooltip from 'bootstrap/js/dist/tooltip'
 import m, { type ClassComponent, type Vnode, type VnodeDOM } from 'mithril'
+import { CONTRIBUTION_MESSAGE_MAX_CHARS } from 'shared/browser'
 import creaLogo from '@/../public/img/crea-logo.jpg'
 import { boldShortcut } from '@/components/boldShortcut'
 import { Tabs } from '@/components/bootstrap/Tabs'
@@ -240,6 +241,9 @@ export class MessageForm implements ClassComponent<Attrs> {
     const note = creaNote()
     const removing = !this.box && contribution.resubmissionAt !== null
     const memoTooLong = this.memo.length > MEMO_MAX_LENGTH
+    // by code points, as the column counts
+    const textTooLong =
+      this.tab !== FormTab.MEMO && Array.from(this.text).length > CONTRIBUTION_MESSAGE_MAX_CHARS
     const wordsMissing =
       this.tab === FormTab.MEMO
         ? this.memo.length < 5 || memoTooLong
@@ -251,17 +255,28 @@ export class MessageForm implements ClassComponent<Attrs> {
       this.sending ||
       // sent now, the message would go without it
       this.picture?.opening ||
+      textTooLong ||
       (this.box && !isTime(this.time)) ||
       (!(this.box && this.day) && !removing && wordsMissing)
     const wakesHint =
       this.tab === FormTab.NOTE && colleagueQuestion !== null && this.asItCame(contribution)
     const hintId = `${this.id}-wakes`
+    const tooLongId = `${this.id}-too-long`
+    const tooLongHint = () =>
+      textTooLong
+        ? m(
+            'p.mt-1.mb-0.text-danger.small',
+            { id: tooLongId, 'data-test': 'message-too-long' },
+            t('support.tooLong', { max: CONTRIBUTION_MESSAGE_MAX_CHARS }),
+          )
+        : null
     const textField = (placeholder: string, describedBy?: string) =>
       m('textarea.form-control', {
         placeholder,
         rows,
         value: this.text,
-        'aria-describedby': describedBy,
+        'aria-invalid': textTooLong ? 'true' : undefined,
+        'aria-describedby': textTooLong ? tooLongId : describedBy,
         oninput: (event: Event) => this.typeText((event.target as HTMLTextAreaElement).value),
         onkeydown: (event: KeyboardEvent) => boldShortcut(event, (value) => this.typeText(value)),
         onfocus: (event: FocusEvent) => {
@@ -397,6 +412,7 @@ export class MessageForm implements ClassComponent<Attrs> {
                   title: withTooltip(t('moderator.message'), t('moderator.message-tooltip')),
                   content: [
                     textField(t('contributionLink.memo')),
+                    tooLongHint(),
                     m(Attachments, { draft: this.pictures[FormTab.MESSAGE] }),
                   ],
                 },
@@ -404,6 +420,7 @@ export class MessageForm implements ClassComponent<Attrs> {
                   title: withTooltip(t('moderator.notice'), t('moderator.notice-tooltip')),
                   content: [
                     textField(t('moderator.notice'), wakesHint ? hintId : undefined),
+                    tooLongHint(),
                     wakesHint
                       ? m(
                           'p.mt-1.mb-0.small',

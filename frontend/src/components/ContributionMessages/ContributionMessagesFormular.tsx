@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { useMutation } from '@vue/apollo-composable'
 import { BButton, BCol, BForm, BFormTextarea, BRow, type ButtonVariant } from 'bootstrap-vue-next'
+import { CONTRIBUTION_MESSAGE_MAX_CHARS } from 'shared/browser'
 import { computed, defineComponent, type PropType, ref, shallowRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { MessageAttachments } from '@/components/Chat/MessageAttachments'
@@ -19,7 +20,8 @@ export type SendMessage = (
 /**
  * The reply field under a thread: a contribution's, or -- with `send` -- another one's (a support
  * request). `send` hands the words and the picture on and answers the message the thread shows;
- * what it throws is shown as it is. `maxLength` stops the field where the server stops.
+ * what it throws is shown as it is. `maxLength` stops the field where the server stops: without
+ * one where a contribution's does.
  */
 export const ContributionMessagesFormular = defineComponent({
   name: 'ContributionMessagesFormular',
@@ -29,7 +31,7 @@ export const ContributionMessagesFormular = defineComponent({
       type: Function as PropType<SendMessage>,
       default: undefined,
     },
-    maxLength: { type: Number, default: undefined },
+    maxLength: { type: Number, default: CONTRIBUTION_MESSAGE_MAX_CHARS },
   },
   emits: ['add-contribution-message'],
   setup(props, { emit, expose }) {

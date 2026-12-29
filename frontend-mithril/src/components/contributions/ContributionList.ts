@@ -3,7 +3,7 @@ import CONFIG from '@frontend/config'
 import { creationGroupLabel, sortedByCreationGroupLabel } from '@frontend/utils/creationGroupLabel'
 import { type PictureInput, pictureFailure } from '@frontend/utils/messagePicture'
 import m from 'mithril'
-import { MESSAGE_MAX_CHARS } from 'shared/browser'
+import { CONTRIBUTION_MESSAGE_MAX_CHARS } from 'shared/browser'
 import { repeatWhileVisible } from '@/browser/timer'
 import { isPhone } from '@/browser/viewport'
 import { contributionPicture } from '@/components/thread/pictureQueries'
@@ -236,7 +236,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
             messages: [...contribution.messages, ...local.added],
             pictureQuery: contributionPicture,
             canReply: status === 'PENDING' || status === 'IN_PROGRESS',
-            maxLength: MESSAGE_MAX_CHARS,
+            maxLength: CONTRIBUTION_MESSAGE_MAX_CHARS,
             send: (words, image) => this.#reply(contribution, words, image),
             onclose: toggle,
           }),

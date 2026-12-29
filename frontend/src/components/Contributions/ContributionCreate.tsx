@@ -62,6 +62,16 @@ export const ContributionCreate = defineComponent({
       }
     }
 
+    // The open hours anew. The contribution is filed here as well: where they cannot be read, the
+    // thanks stand all the same.
+    const reloadOpenCreations = async () => {
+      try {
+        await refetch()
+      } catch (err) {
+        toastError((err as Error).message)
+      }
+    }
+
     const handleCreateContribution = async (
       { fileLink, ...contribution }: ContributionFormModel,
       picture: ChosenPicture | null,
@@ -75,7 +85,7 @@ export const ContributionCreate = defineComponent({
         if (link || image) {
           await attach(answer?.data.createContribution.id, link, image)
         }
-        await refetch()
+        await reloadOpenCreations()
         showForm.value = false
       } catch (err) {
         toastError(pictureFailure(t, err) ?? (err as Error).message)

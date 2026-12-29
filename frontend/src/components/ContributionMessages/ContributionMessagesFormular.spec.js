@@ -224,9 +224,9 @@ describe('ContributionMessagesFormular', () => {
     })
   })
 
-  it('stops the field at the length it is given, and nowhere without one', () => {
+  it('stops the field at the length it is given, without one where a contribution stops', () => {
     expect(createWrapper({ maxLength: 5000 }).find('textarea').attributes('maxlength')).toBe('5000')
-    expect(createWrapper().find('textarea').attributes('maxlength')).toBeUndefined()
+    expect(createWrapper().find('textarea').attributes('maxlength')).toBe('2000')
   })
 
   it('disables submit button when form is empty', async () => {

@@ -956,6 +956,8 @@ test.describe('the own contributions', () => {
     const answer = row(page, 3).getByRole('button', { name: text('form.reply') })
     const attached = row(page, 3).getByTestId('chat-compose-attached')
     await expect(answer).toBeDisabled()
+    // no more words than the server keeps
+    await expect(row(page, 3).locator('textarea')).toHaveAttribute('maxlength', '2000')
     await row(page, 3).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
     await answer.click()
     await expect(page.getByText(text('chatThread.imageNotAccepted'))).toBeVisible()
