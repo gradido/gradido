@@ -203,6 +203,9 @@ test.describe('writing', () => {
     await expect(send(page)).toBeDisabled()
     await sameElementPicture(page_(page), info, 'support-write-file', [address(page)])
     await link(page).fill(` ${FILE} `)
+    // the button sends, not Enter after the link
+    await link(page).press('Enter')
+    await expect(link(page)).toHaveValue(` ${FILE} `)
     await send(page).click()
     await expect(row(page, 4).getByTestId('chat-file-card')).toHaveAttribute('href', FILE)
     expect(graphql.sentFor('createSupportTicket').map((sent) => sent.variables)).toEqual([

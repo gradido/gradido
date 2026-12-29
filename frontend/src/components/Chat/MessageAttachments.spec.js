@@ -146,6 +146,9 @@ describe('MessageAttachments', () => {
     await field().setValue(LINK)
     expect(attachments.fileLink.value).toBe(LINK)
     expect(wrapper.find('.invalid-feedback').exists()).toBe(false)
+    const enter = new KeyboardEvent('keydown', { key: 'Enter', cancelable: true })
+    field().element.dispatchEvent(enter)
+    expect(enter.defaultPrevented).toBe(true)
 
     await field().setValue('meine Datei')
     await field().trigger('blur')

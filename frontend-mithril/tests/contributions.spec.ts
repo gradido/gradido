@@ -1113,6 +1113,8 @@ test.describe('the own contributions', () => {
     await words.fill('a'.repeat(2000 - FILE.length - 1))
     await expect(answer).toBeEnabled()
     await words.fill('')
+    // the button sends, not Enter after the link
+    await row(page, 3).locator('[name="fileLink"]').press('Enter')
     await answer.click()
     await expect(row(page, 3).getByTestId('chat-file-card')).toHaveAttribute('href', FILE)
     expect(graphql.sentFor('createContributionMessage').map((sent) => sent.variables)).toEqual([

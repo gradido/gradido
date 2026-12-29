@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { computed, defineComponent, type PropType, ref, useId, type VNode } from 'vue'
+import { computed, defineComponent, type PropType, ref, useId, type VNode, withKeys } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AttachFile } from '@/components/Chat/AttachFile'
 import { ChatImageEditor } from '@/components/Chat/ChatImageEditor'
@@ -133,6 +133,8 @@ export const MessageAttachments = defineComponent({
               type='text'
               rules={fileLinkRules}
               disabled={props.held}
+              // Enter after the link sends nothing: the button of the form does
+              onKeydown={withKeys((event) => event.preventDefault(), ['enter'])}
               onUpdate:modelValue={(value: string) => {
                 fileLink.value = value
               }}

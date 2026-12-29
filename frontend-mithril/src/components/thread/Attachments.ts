@@ -154,6 +154,12 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
             disabled: draft.held,
             schema: fileLinkSchema(),
             defaultValue: draft.fileLink,
+            // Enter after the link sends nothing: the button of the form does
+            onkeydown: (event: KeyboardEvent) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+              }
+            },
             oninput: (_link, typed) => {
               draft.fileLink = typed
             },
