@@ -167,10 +167,7 @@ describe('a picture in a support request', () => {
       image: PICTURE,
     })
     const thread = await read(listSupportTicketMessages, { supportTicketId })
-    expect(thread.map((message: any) => message.image).reverse()).toEqual([
-      answer.image,
-      reply.image,
-    ])
+    expect(thread.map((message: any) => message.image)).toEqual([answer.image, reply.image])
     expect(await read(supportTicketImage, answer.image)).toBe(TEST_PICTURE_BASE64)
   })
 
