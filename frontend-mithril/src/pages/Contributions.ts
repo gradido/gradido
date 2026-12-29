@@ -4,6 +4,7 @@ import { contributionsInProgressResultSchema } from 'shared/browser'
 import { ContributionForm } from '@/components/contributions/ContributionForm'
 import { ContributionList } from '@/components/contributions/ContributionList'
 import { SegmentedNav } from '@/components/layout/dashboard/SegmentedNav'
+import { PictureDraft } from '@/components/thread/PictureDraft'
 import { icon, writeIcon } from '@/components/ui/icon'
 import { toastInfo } from '@/components/ui/Toasts'
 import { type ContributionDraft, contributionDraft } from '@/data/Contribution.logic'
@@ -24,8 +25,9 @@ export type ContributionsAttrs = { tab: string; page?: string }
 export class Contributions implements m.ClassComponent<ContributionsAttrs> {
   // the contribution being changed, the page of the own list it came from, and what is typed
   #editing?: { contribution: OwnContribution; page: number; draft: ContributionDraft }
-  // what is typed for a new contribution
+  // what is typed for a new contribution, and the picture chosen for it
   #newDraft = contributionDraft()
+  readonly #newPicture = new PictureDraft()
 
   // the page was left: an answer that comes after says nothing more
   #left = false
@@ -87,6 +89,7 @@ export class Contributions implements m.ClassComponent<ContributionsAttrs> {
                 key: editing?.contribution.id ?? 'new',
                 contribution: editing?.contribution,
                 draft: editing?.draft ?? this.#newDraft,
+                picture: editing ? undefined : this.#newPicture,
                 ondone:
                   editing &&
                   (() => {

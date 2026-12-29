@@ -87,6 +87,13 @@ const adminListContributionMessages = gql`
     }
   }
 `
+const adminListContributions = gql`
+  query {
+    adminListContributions(paginated: { currentPage: 1, pageSize: 25, order: DESC }) {
+      contributionList { id messages { message ${image} } }
+    }
+  }
+`
 const contributionMessageImage = gql`
   query ($imageUuid: String!) {
     contributionMessageImage(imageUuid: $imageUuid)
@@ -196,6 +203,8 @@ describe('a picture in the thread of a contribution', () => {
     })
     const { messages } = await read(adminListContributionMessages, { contributionId })
     expect(messages).toContainEqual({ message: 'Nur für uns', image: note.image })
+    const [listed] = (await read(adminListContributions)).contributionList
+    expect(listed.messages).toContainEqual({ message: 'Nur für uns', image: note.image })
     expect(await read(adminContributionMessageImage, note.image)).toBe(TEST_PICTURE_BASE64)
 
     await loginAs('bibi@bloxberg.de')

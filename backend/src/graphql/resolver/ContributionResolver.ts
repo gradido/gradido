@@ -581,10 +581,9 @@ export class ContributionResolver {
     }
 
     // The threads of the page, where they were asked for: their authors carry the same date,
-    // filled the same way (attachMessageAvatarDates).
-    await attachMessageAvatarDates(
-      result.contributionList.flatMap((contribution) => contribution.messages ?? []),
-    )
+    // filled the same way (attachMessageAvatarDates), and their messages name their pictures.
+    const messages = result.contributionList.flatMap((contribution) => contribution.messages ?? [])
+    await Promise.all([attachMessageAvatarDates(messages), attachMessageImages(messages)])
     return result
   }
 

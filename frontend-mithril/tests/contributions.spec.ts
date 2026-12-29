@@ -411,6 +411,9 @@ test('keeps a new contribution as typed while the member looks at another tab', 
   await field(page, 'contributionDate').fill('2026-11-20')
   await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
   await field(page, 'hours').fill('2,5')
+  const attached = page_(page).getByTestId('chat-compose-attached')
+  await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+  await expect(attached.locator('canvas')).toBeVisible()
   await page_(page).locator('a[href$="/contributions/all-contributions"]').click()
   await expect(page_(page).getByTestId('community-window')).toBeVisible()
   await page_(page).locator('a[href$="/contributions/contribute"]').click()
@@ -418,6 +421,7 @@ test('keeps a new contribution as typed while the member looks at another tab', 
   await expect(field(page, 'memo')).toHaveValue('Beete im Gemeinschaftsgarten gejätet')
   await expect(field(page, 'hours')).toHaveValue('2,5')
   await expect(field(page, 'amount')).toHaveValue('50.00')
+  await expect(attached.locator('canvas')).toBeVisible()
   await expect(submit(page)).toBeEnabled()
 })
 
