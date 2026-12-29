@@ -121,7 +121,14 @@ test.describe('the form', () => {
   }, info) => {
     await enterWallet(page, graphql, 'contributions/contribute', PAGE)
     await expect(submit(page)).toBeDisabled()
-    await expect(field(page, 'amount')).toHaveValue('20')
+    // no hours, nothing they are worth; the two stand side by side, on a phone as well
+    await expect(field(page, 'amount')).toHaveValue('0')
+    const [hours, amount] = await Promise.all([
+      field(page, 'hours').boundingBox(),
+      field(page, 'amount').boundingBox(),
+    ])
+    expect(amount?.y).toBe(hours?.y)
+    expect(amount?.width).toBe(hours?.width)
     await sameElementPicture(page_(page), info, 'contribution-form', [address(page)])
   })
 
@@ -367,6 +374,10 @@ test.describe('the form', () => {
     await expect(submit(page)).toBeDisabled()
     await field(page, 'contributionDate').fill('2026-10-15')
     await expect(submit(page)).toBeEnabled()
+    // where no hours can be read they are worth nothing
+    await field(page, 'hours').fill('zwei')
+    await expect(field(page, 'amount')).toHaveValue('0')
+    await expect(submit(page)).toBeDisabled()
     // 600 GDD open last month: 30 hours. Past them the amount still says what the hours are worth.
     await field(page, 'hours').fill('30.5')
     await expect(submit(page)).toBeDisabled()

@@ -290,6 +290,17 @@ describe('ContributionForm', () => {
     expect(wrapper.vm.form.amount).toBe('60.00')
   })
 
+  it.each([
+    ['an emptied field', ''],
+    ['words', 'zwei'],
+    ['none at all', '0'],
+  ])('is worth nothing where there are no hours: %s', (_, hours) => {
+    wrapper.vm.updateField('2,5', 'hours')
+    expect(wrapper.vm.form.amount).toBe('50.00')
+    wrapper.vm.updateField(hours, 'hours')
+    expect(wrapper.vm.form.amount).toBe('0')
+  })
+
   it('emits upsert-contribution event on submit for existing contribution', async () => {
     const existingContribution = {
       ...defaultProps.modelValue,

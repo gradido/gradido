@@ -11,7 +11,6 @@ import { OpenCreationsAmount } from '@/components/Contributions/OpenCreationsAmo
 import { SuccessMessage } from '@/components/SuccessMessage'
 import { useMinimalContributionDate } from '@/composables/useMinimalContributionDate'
 import { useAppToast } from '@/composables/useToast'
-import { GDD_PER_HOUR } from '@/constants'
 import { createContribution, openCreationsAmounts } from '@/graphql/contributions.graphql'
 import { createContributionMessage } from '@/graphql/mutations.js'
 import {
@@ -25,7 +24,7 @@ const emptyForm = (): ContributionFormModel => ({
   contributionDate: undefined,
   memo: '',
   hours: '',
-  amount: GDD_PER_HOUR,
+  amount: '0',
 })
 
 /** The "contribute" tab: the form, and after a submission the success screen in its place. */
