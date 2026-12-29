@@ -9,6 +9,18 @@ import { contributorSchema, threadMessageSchema, userRemarkSchema } from './Cont
  */
 const supportMemberSchema = v.omit(contributorSchema, ['salutation', 'emailContact'])
 
+const messageImageSchema = v.nullable(
+  v.object({ imageUuid: v.string(), width: v.number(), height: v.number() }),
+)
+
+/** The picture that goes with a request or a message: what to ask for it by, and its size. */
+export type MessageImage = NonNullable<v.InferOutput<typeof messageImageSchema>>
+
+/** A picture of a request or of its thread, in base64; null where there is none to see. */
+export const supportTicketImageSchema = v.object({
+  adminSupportTicketImage: v.nullable(v.string()),
+})
+
 /** A support request as the moderation lists it (adminListSupportTickets). */
 export const listedSupportTicketSchema = v.object({
   id: v.number(),
@@ -17,6 +29,7 @@ export const listedSupportTicketSchema = v.object({
   user: v.nullable(supportMemberSchema),
   userEmail: v.nullable(v.string()),
   text: v.string(),
+  image: messageImageSchema,
   status: v.picklist(['OPEN', 'IN_PROGRESS', 'CLOSED', 'DELETED']),
   creationGroupTag: v.nullable(v.string()),
   creationGroupName: v.nullable(v.string()),
@@ -50,7 +63,9 @@ export const supportTicketCountSchema = v.object({
 /** The answer to an opened request: its thread, and the remark on its member. */
 export const supportThreadSchema = v.object({
   userRemark: v.nullable(userRemarkSchema),
-  adminListSupportTicketMessages: v.array(threadMessageSchema),
+  adminListSupportTicketMessages: v.array(
+    v.object({ ...threadMessageSchema.entries, image: messageImageSchema }),
+  ),
 })
 
 /**

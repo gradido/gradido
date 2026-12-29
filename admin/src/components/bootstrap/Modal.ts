@@ -16,7 +16,7 @@ interface Attrs {
   centered?: boolean
   /** the body scrolls where the window is short, header and footer stay in it */
   scrollable?: boolean
-  size?: 'lg'
+  size?: 'lg' | 'xl'
   /** the × in the header; on where not set */
   headerClose?: boolean
 }

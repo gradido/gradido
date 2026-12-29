@@ -1,0 +1,44 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The least width of what holds the picture is no more than 16rem of it: a column of the table
+   keeps room to see it, and a phone is not made wider. */
+.place {
+  min-width: min(16rem, 100%);
+  margin: 0.35rem 0;
+  contain: inline-size;
+}
+
+/* The measure of a picture in the wallet: no higher than 22rem, no wider than twice its own size,
+   and a long screenshot stands 16rem wide and shows its top. */
+.picture {
+  display: inline-block;
+  width: max(16rem, min(var(--twice), 22rem * var(--ratio)));
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.6rem;
+  background: rgb(127 127 127 / 18%);
+  cursor: zoom-in;
+}
+
+.picture:focus-visible {
+  outline: 2px solid var(--bs-link-color);
+  outline-offset: 2px;
+}
+
+.picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 22rem;
+  object-fit: cover;
+  object-position: top;
+}
+
+.missing {
+  padding: 2rem 0.5rem;
+  font-size: 0.875rem;
+  text-align: center;
+  cursor: default;
+}

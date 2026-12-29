@@ -623,6 +623,20 @@
       "yes": "Yes, undelete user"
     }
   },
+  "picture": {
+    "attach": "Attach a picture",
+    "format": "Your browser cannot open this picture.",
+    "heic": "Your browser cannot open this picture. A photo from an iPhone (HEIC) works on the iPhone itself.",
+    "missing": "Picture not available",
+    "notAccepted": "The picture was not accepted.",
+    "of": "Picture from {name}",
+    "open": "View picture",
+    "preparing": "Preparing the picture …",
+    "remove": "Remove picture",
+    "tooBig": "This picture cannot be made small enough.",
+    "tooLarge": "The picture is larger than 20 MB.",
+    "word": "Picture"
+  },
   "projectBranding": {
     "addTooltip": "Add new project branding entry",
     "chosenSpace": "Choosen Humhub Space: {space}",

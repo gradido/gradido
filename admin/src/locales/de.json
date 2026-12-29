@@ -623,6 +623,20 @@
       "yes": "Ja, Nutzer wiederherstellen"
     }
   },
+  "picture": {
+    "attach": "Bild anhängen",
+    "format": "Dieses Bild kann Dein Browser nicht öffnen.",
+    "heic": "Dieses Bild kann Dein Browser nicht öffnen. Ein Foto vom iPhone (HEIC) geht am iPhone selbst.",
+    "missing": "Bild nicht verfügbar",
+    "notAccepted": "Das Bild wurde nicht angenommen.",
+    "of": "Bild von {name}",
+    "open": "Bild groß ansehen",
+    "preparing": "Bild wird vorbereitet …",
+    "remove": "Bild entfernen",
+    "tooBig": "Dieses Bild lässt sich nicht klein genug rechnen.",
+    "tooLarge": "Das Bild ist größer als 20 MB.",
+    "word": "Bild"
+  },
   "projectBranding": {
     "addTooltip": "Neuen Projekt-Branding-Eintrag hinzufügen",
     "chosenSpace": "Gewählter Space: {space}",

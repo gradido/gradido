@@ -623,6 +623,20 @@
       "yes": "Oui, restaurer l'utilisateur"
     }
   },
+  "picture": {
+    "attach": "Joindre une image",
+    "format": "Ton navigateur ne peut pas ouvrir cette image.",
+    "heic": "Ton navigateur ne peut pas ouvrir cette image. Une photo d'iPhone (HEIC) s'envoie depuis l'iPhone lui-même.",
+    "missing": "Image non disponible",
+    "notAccepted": "L'image n'a pas été acceptée.",
+    "of": "Image envoyée par {name}",
+    "open": "Voir l'image en grand",
+    "preparing": "Préparation de l'image …",
+    "remove": "Retirer l'image",
+    "tooBig": "Cette image ne peut pas être suffisamment réduite.",
+    "tooLarge": "L'image dépasse 20 Mo.",
+    "word": "Image"
+  },
   "projectBranding": {
     "addTooltip": "Ajouter une nouvelle entrée d'image du projet",
     "chosenSpace": "Espace Humhub choisi : {space}",

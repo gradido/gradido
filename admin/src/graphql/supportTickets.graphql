@@ -46,6 +46,11 @@ query adminListSupportTickets(
       }
       userEmail
       text
+      image {
+        imageUuid
+        width
+        height
+      }
       status
       creationGroupTag
       creationGroupName
@@ -108,7 +113,17 @@ query adminListSupportTicketMessages($supportTicketId: Int!, $userId: Int!) {
     userCommunityUuid
     userAvatarUpdatedAt
     isModerator
+    image {
+      imageUuid
+      width
+      height
+    }
   }
+}
+
+# A picture of a request the moderator reaches, by the name its words, a message or a note carry.
+query adminSupportTicketImage($imageUuid: String!) {
+  adminSupportTicketImage(imageUuid: $imageUuid)
 }
 
 # The two halves of the open tab within the moderator's groups (K3), in "Meine Gruppen" (MG2): what
@@ -136,6 +151,7 @@ mutation adminCreateSupportTicketMessage(
   $type: SupportTicketMessageType!
   $close: Boolean!
   $resubmissionAt: String
+  $image: ChatImageInput
 ) {
   adminCreateSupportTicketMessage(
     supportTicketId: $supportTicketId
@@ -143,6 +159,7 @@ mutation adminCreateSupportTicketMessage(
     type: $type
     close: $close
     resubmissionAt: $resubmissionAt
+    image: $image
   ) {
     id
   }
