@@ -42,15 +42,12 @@ import {
   findUserByUuids,
 } from 'database'
 import { getLogger } from 'log4js'
-import { uuidv4Schema } from 'shared'
 import { Arg, Args, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
-import * as v from 'valibot'
 import { chatVideoServerPool } from '@/apis/jitsi/chatVideoServerPool'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import {
   CHAT_EDITS_SETTLE_MS,
-  CHAT_IMAGES_MAX_PER_REQUEST,
   CHAT_MESSAGE_PAGES_MAX_PER_REQUEST,
   CHAT_MESSAGES_PAGE_DEFAULT,
   CHAT_UPDATE_MESSAGES_DEFAULT,
@@ -77,6 +74,7 @@ import { chatMessagesOf } from './util/chatMessagesOf'
 import { checkedReplyTo } from './util/chatReply'
 import { acceptedPicture, callerOf } from './util/chatRequest'
 import { isHomeCommunity, resolveCommunityUuid } from './util/communities'
+import { pictureAnswer } from './util/messagePicture'
 import { unreadTransfersOfUser } from './util/unreadTransfers'
 
 const createLogger = () => getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.ChatResolver`)
@@ -546,19 +544,10 @@ export class ChatResolver {
     @Arg('imageUuid', () => String) imageUuid: string,
     @Ctx() context: Context,
   ): Promise<string | null> {
-    // ⛔ Counted in the HTTP request's budget before anything is read: a document may repeat this
-    // field under any number of aliases, up to 35 KB a picture (RequestBudget).
-    context.requestBudget.chatImagesServed += 1
-    const served = context.requestBudget.chatImagesServed
-    if (served > CHAT_IMAGES_MAX_PER_REQUEST) {
-      throw new LogError('Too many chat pictures requested at once', served)
-    }
-    const parsed = v.safeParse(uuidv4Schema, imageUuid)
-    if (!parsed.success) {
-      return null
-    }
-    const found = await dbSelectChatMessageImageForMember(parsed.output, callerOf(context))
-    return found.success ? found.value.toString('base64') : null
+    return pictureAnswer(imageUuid, context, async (uuid) => {
+      const found = await dbSelectChatMessageImageForMember(uuid, callerOf(context))
+      return found.success ? found.value : null
+    })
   }
 
   /**

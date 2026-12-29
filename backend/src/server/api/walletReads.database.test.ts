@@ -9,13 +9,14 @@ import {
   dbInsertCreationGroup,
   dbUserUpdateField,
   drizzleDb,
+  supportTicketImagesTable,
   supportTicketMessagesTable,
   supportTicketsTable,
   userContactsTable,
 } from 'database'
 import { eq } from 'drizzle-orm'
 import { gql } from 'graphql-tag'
-import { OptInType } from 'shared'
+import { OptInType, Uuid } from 'shared'
 import { encode } from '@/auth/JWT'
 import { CONFIG } from '@/config'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
@@ -46,6 +47,7 @@ let gardenId: number
 
 const group = 'id tag name'
 const message = `id message createdAt type userAlias userAvatarColorIndex userGradidoID userCommunityUuid userAvatarUpdatedAt`
+const image = 'image { imageUuid width height }'
 const contribution = `id amount memo creationGroups { tag name } contributionDate contributionStatus updatedBy`
 
 const rest = async (path: string, member = bibi) => {
@@ -92,13 +94,27 @@ beforeAll(async () => {
     .values({ userId: bibi.id, text: 'Wie lege ich eine Gruppe an?' })
     .$returningId()
   ticketId = ticket.id
-  await drizzleDb().insert(supportTicketMessagesTable).values({
-    supportTicketId: ticketId,
-    userId: peter.id,
-    message: 'So.',
-    type: 'DIALOG',
-    isModerator: true,
-  })
+  const [answer] = await drizzleDb()
+    .insert(supportTicketMessagesTable)
+    .values({
+      supportTicketId: ticketId,
+      userId: peter.id,
+      message: 'So.',
+      type: 'DIALOG',
+      isModerator: true,
+    })
+    .$returningId()
+  await drizzleDb()
+    .insert(supportTicketImagesTable)
+    .values({
+      imageUuid: Uuid.v4(),
+      supportTicketId: ticketId,
+      supportTicketMessageId: answer.id,
+      width: 640,
+      height: 480,
+      image: Buffer.from('a picture'),
+      mimeType: 'image/jpeg',
+    })
 })
 
 afterAll(async () => {
@@ -214,11 +230,14 @@ describe('the routes the wallet only reads answer as the GraphQL queries', () =>
     const { listSupportTickets, listSupportTicketMessages } = await graphql(`{
       listSupportTickets(currentPage: 1, pageSize: 25) {
         count
-        tickets { id text status creationGroupTag creationGroupName createdAt matchingVisible }
+        tickets { id text status creationGroupTag creationGroupName createdAt matchingVisible ${image} }
       }
-      listSupportTicketMessages(supportTicketId: ${ticketId}) { ${message} }
+      listSupportTicketMessages(supportTicketId: ${ticketId}) { ${message} ${image} }
     }`)
-    expect(listSupportTicketMessages).toHaveLength(1)
+    expect(listSupportTicketMessages).toEqual([
+      expect.objectContaining({ image: expect.objectContaining({ width: 640, height: 480 }) }),
+    ])
+    expect(listSupportTickets.tickets[0].image).toBeNull()
     expect(await rest('/support-tickets?currentPage=1&pageSize=25')).toEqual(listSupportTickets)
     expect(await rest(`/support-tickets/${ticketId}/messages`)).toEqual(listSupportTicketMessages)
     // another member's request answers no message

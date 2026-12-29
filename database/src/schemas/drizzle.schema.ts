@@ -1724,6 +1724,37 @@ export const supportTicketMessagesTable = mysqlTable(
 export type SupportTicketMessageSelect = typeof supportTicketMessagesTable.$inferSelect
 export type SupportTicketMessageInsert = typeof supportTicketMessagesTable.$inferInsert
 
+// A picture in a support request (migration 0189): one with the words it was filed with, one with
+// each message or note of its thread. In the form of chat_message_images.
+export const supportTicketImagesTable = mysqlTable(
+  'support_ticket_images',
+  {
+    id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
+    imageUuid: customUuid('image_uuid').notNull(),
+    supportTicketId: int('support_ticket_id', { unsigned: true }).notNull(),
+    // 0: the words of the request itself
+    supportTicketMessageId: int('support_ticket_message_id', { unsigned: true })
+      .default(0)
+      .notNull(),
+    width: smallint({ unsigned: true }).notNull(),
+    height: smallint({ unsigned: true }).notNull(),
+    image: customMediumBlob('image').notNull(),
+    mimeType: varchar('mime_type', { length: 32 }).notNull(),
+    createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
+      .default(sql`current_timestamp(3)`)
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex('support_ticket_images_image_uuid_unique').on(table.imageUuid),
+    uniqueIndex('support_ticket_images_ticket_message_unique').on(
+      table.supportTicketId,
+      table.supportTicketMessageId,
+    ),
+  ],
+)
+
+export type SupportTicketImageInsert = typeof supportTicketImagesTable.$inferInsert
+
 // "Angemeldet bleiben" (migration 0181): one row per device that keeps a long-lived sign-in to the
 // harmless part of the wallet. The token is kept as its SHA-256 only.
 export const liteSessionsTable = mysqlTable(

@@ -6,11 +6,23 @@ import {
   SupportTicketMessageInsert,
   SupportTicketMessageType,
   SupportTicketStatus,
+  supportTicketImagesTable,
   supportTicketMessagesTable,
   supportTicketsTable,
   usersTable,
 } from '../schemas/drizzle.schema'
-import { SupportTicketOfModerator, supportTicketOfModerator } from './supportTickets'
+import {
+  SupportTicketImageInfo,
+  SupportTicketOfModerator,
+  supportTicketImageInfo,
+  supportTicketOfModerator,
+} from './supportTickets'
+
+/** The condition of a left join: the picture that goes with a message of a request's thread. */
+export const supportTicketImageOfMessage = and(
+  eq(supportTicketImagesTable.supportTicketId, supportTicketMessagesTable.supportTicketId),
+  eq(supportTicketImagesTable.supportTicketMessageId, supportTicketMessagesTable.id),
+)
 
 /**
  * A message of the thread as the member reads it, with what the member may be shown of its
@@ -23,6 +35,8 @@ export interface SupportTicketDialogMessage {
   message: string
   createdAt: Date
   type: SupportTicketMessageType
+  /** the picture that goes with it, by what to fetch it, never the picture */
+  image: SupportTicketImageInfo | null
   authorId: number
   authorAlias: string | null
   authorFirstName: string | null
@@ -117,6 +131,7 @@ export async function dbSelectSupportTicketDialogOfOwner(
       message: supportTicketMessagesTable.message,
       createdAt: supportTicketMessagesTable.createdAt,
       type: supportTicketMessagesTable.type,
+      image: supportTicketImageInfo,
       authorId: supportTicketMessagesTable.userId,
       authorAlias: usersTable.alias,
       authorFirstName: usersTable.firstName,
@@ -133,6 +148,7 @@ export async function dbSelectSupportTicketDialogOfOwner(
       ),
     )
     .leftJoin(usersTable, eq(usersTable.id, supportTicketMessagesTable.userId))
+    .leftJoin(supportTicketImagesTable, supportTicketImageOfMessage)
     .where(
       and(
         eq(supportTicketMessagesTable.supportTicketId, supportTicketId),
@@ -203,6 +219,7 @@ export async function dbSelectSupportTicketThread(
       createdAt: supportTicketMessagesTable.createdAt,
       type: supportTicketMessagesTable.type,
       isModerator: supportTicketMessagesTable.isModerator,
+      image: supportTicketImageInfo,
       authorId: supportTicketMessagesTable.userId,
       authorAlias: usersTable.alias,
       authorFirstName: usersTable.firstName,
@@ -212,6 +229,7 @@ export async function dbSelectSupportTicketThread(
     })
     .from(supportTicketMessagesTable)
     .leftJoin(usersTable, eq(usersTable.id, supportTicketMessagesTable.userId))
+    .leftJoin(supportTicketImagesTable, supportTicketImageOfMessage)
     .where(eq(supportTicketMessagesTable.supportTicketId, supportTicketId))
     .orderBy(asc(supportTicketMessagesTable.id))
 }

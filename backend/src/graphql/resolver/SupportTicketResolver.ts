@@ -1,4 +1,6 @@
 // AI-GENERATED — not an architecture reference
+import { ChatImageInput } from '@input/ChatImageInput'
+import { ChatMessageImage } from '@model/ChatMessageImage'
 import { SupportTicket, SupportTicketList } from '@model/SupportTicket'
 import { SupportTicketMessage } from '@model/SupportTicketMessage'
 import { SupportTicketsMenu } from '@model/SupportTicketsMenu'
@@ -10,9 +12,11 @@ import {
   dbFindMemberAvatarTimestamps,
   dbInsertEvent,
   dbInsertSupportTicket,
+  dbInsertSupportTicketImage,
   dbIsSupportTicketsActive,
   dbLockUserRowDrizzle,
   dbSelectSupportTicketDialogOfOwner,
+  dbSelectSupportTicketImageOfOwner,
   dbSelectSupportTicketsOfUser,
   dbUpdateSupportTicketMatchingVisible,
   dbUpdateSupportTicketOfOwner,
@@ -41,13 +45,18 @@ import {
   supportTicketGroupName,
   supportTicketsWindowStart,
 } from '@/data/SupportTicket.logic'
-import { supportTicketMessageSchema, supportTicketTextSchema } from '@/data/SupportTicket.schema'
+import {
+  supportTicketCaptionSchema,
+  supportTicketMessageSchema,
+  supportTicketTextSchema,
+} from '@/data/SupportTicket.schema'
 import { memberWriter } from '@/interactions/writeSupportTicketMessage/Member.role'
 import { writeSupportTicketMessage } from '@/interactions/writeSupportTicketMessage/WriteSupportTicketMessage.context'
 import { Context, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { countSupportTicketRead, countSupportTicketWrite } from './util/countSupportTicket'
 import { fromDatabase } from './util/fromDatabase'
+import { type MessagePicture, pictureAnswer, receivedPicture } from './util/messagePicture'
 import {
   mailModeratorsOfSupportTicket,
   readSupportTicketMailRecipients,
@@ -65,6 +74,7 @@ const messageOf = (
   message: row.message,
   createdAt: row.createdAt,
   type: row.type,
+  image: row.image,
   userAlias: row.authorAlias,
   userAvatarColorIndex:
     row.authorAlias === null ? null : avatarColorIndex(row.authorFirstName, row.authorLastName),
@@ -104,7 +114,8 @@ const matchingLeaveNoted = (userId: number, allowed: boolean, tx: DrizzleTransac
 /**
  * Files the request, unless the member filed SUPPORT_TICKETS_PER_DAY_MAX in the 24 hours before:
  * counted and filed in one transaction behind the member's row, so that two requests of one
- * moment count one after the other. Answers its number, or null where the limit is reached.
+ * moment count one after the other; its picture with it, where it brings one. Answers its number,
+ * or null where the limit is reached.
  */
 const ticketFiled = (
   userId: number,
@@ -112,6 +123,7 @@ const ticketFiled = (
   text: string,
   createdAt: Date,
   matchingVisible: boolean,
+  picture: MessagePicture | null,
 ): Promise<number | null> =>
   drizzleDb().transaction(async (tx: DrizzleTransaction) => {
     await dbLockUserRowDrizzle(userId, tx)
@@ -126,7 +138,17 @@ const ticketFiled = (
     if (matchingVisible) {
       await matchingLeaveNoted(userId, true, tx)
     }
-    return dbInsertSupportTicket({ userId, creationGroupId, text, createdAt, matchingVisible }, tx)
+    const id = await dbInsertSupportTicket(
+      { userId, creationGroupId, text, createdAt, matchingVisible },
+      tx,
+    )
+    if (picture) {
+      await dbInsertSupportTicketImage(
+        { ...picture, supportTicketId: id, mimeType: 'image/jpeg' },
+        tx,
+      )
+    }
+    return id
   })
 
 /**
@@ -161,6 +183,8 @@ export class SupportTicketResolver {
     creationGroupId: number | null,
     @Arg('matchingVisible', () => Boolean, { defaultValue: false })
     matchingVisible: boolean,
+    @Arg('image', () => ChatImageInput, { nullable: true, defaultValue: null })
+    image: ChatImageInput | null,
     @Ctx() context: Context,
   ): Promise<SupportTicket> {
     const member = getUser(context)
@@ -181,12 +205,13 @@ export class SupportTicketResolver {
     if (creationGroupId !== null && !group) {
       throw new LogError(SUPPORT_TICKET_UNKNOWN_GROUP)
     }
+    const picture = await receivedPicture(image, context)
     // Who hears of it, read before it is filed (never throws): what follows the filing without
     // being waited for is the sending alone.
     const recipients = await readSupportTicketMailRecipients(group, [member.id])
     const createdAt = new Date()
     const id = await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
-      ticketFiled(member.id, group?.id ?? null, words.output, createdAt, matchingVisible),
+      ticketFiled(member.id, group?.id ?? null, words.output, createdAt, matchingVisible, picture),
     )
     if (id === null) {
       throw new LogError(SUPPORT_TICKETS_PER_DAY_REACHED)
@@ -202,6 +227,7 @@ export class SupportTicketResolver {
     return {
       id,
       text: words.output,
+      image: picture && new ChatMessageImage(picture),
       status: SupportTicketStatus.OPEN,
       creationGroupTag: group?.tag ?? null,
       creationGroupName: group?.name ?? null,
@@ -315,25 +341,57 @@ export class SupportTicketResolver {
   }
 
   /**
+   * A picture of one of the member's own requests, as base64: of its words, or of a message of its
+   * thread (dbSelectSupportTicketImageOfOwner). Null for everything else alike -- also for the
+   * picture of an internal note.
+   */
+  @Authorized([RIGHTS.USE_SUPPORT_TICKETS])
+  @Query(() => String, { nullable: true })
+  async supportTicketImage(
+    @Arg('imageUuid', () => String) imageUuid: string,
+    @Ctx() context: Context,
+  ): Promise<string | null> {
+    const member = getUser(context)
+    return pictureAnswer(imageUuid, context, (uuid) =>
+      fromDatabase(SUPPORT_TICKET_NOT_READ, () =>
+        dbSelectSupportTicketImageOfOwner(uuid, member.id),
+      ),
+    )
+  }
+
+  /**
    * Writes in the thread of one of the member's own requests -- an open one, one with a question
-   * back, a closed one; afterwards it is open. Answers the message as the thread shows it.
+   * back, a closed one; afterwards it is open. With a picture the words may be left out. Answers
+   * the message as the thread shows it.
    */
   @Authorized([RIGHTS.USE_SUPPORT_TICKETS])
   @Mutation(() => SupportTicketMessage)
   async createSupportTicketMessage(
     @Arg('supportTicketId', () => Int) supportTicketId: number,
     @Arg('message', () => String) message: string,
+    @Arg('image', () => ChatImageInput, { nullable: true, defaultValue: null })
+    image: ChatImageInput | null,
     @Ctx() context: Context,
   ): Promise<SupportTicketMessage> {
     const member = getUserLegacy(context)
     countSupportTicketWrite(context)
-    const words = v.safeParse(supportTicketMessageSchema, message)
+    const words = v.safeParse(
+      image ? supportTicketCaptionSchema : supportTicketMessageSchema,
+      message,
+    )
     if (!words.success) {
       throw new LogError(SUPPORT_TICKET_INVALID)
     }
+    const picture = await receivedPicture(image, context)
     const createdAt = new Date()
     const written = await fromDatabase(SUPPORT_TICKET_NOT_STORED, () =>
-      writeSupportTicketMessage(memberWriter(member), supportTicketId, words.output, createdAt),
+      writeSupportTicketMessage(
+        memberWriter(member),
+        supportTicketId,
+        words.output,
+        createdAt,
+        picture,
+      ),
     )
     if (!written.success) {
       throw new LogError(written.error.code, supportTicketId)
@@ -344,6 +402,7 @@ export class SupportTicketResolver {
         message: words.output,
         createdAt,
         type: SupportTicketMessageType.DIALOG,
+        image: picture && new ChatMessageImage(picture),
         authorId: member.id,
         authorAlias: member.alias,
         authorFirstName: member.firstName,

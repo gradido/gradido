@@ -179,6 +179,7 @@ describe('supportTickets query test', () => {
             creationGroupTag: null,
             creationGroupName: null,
             matchingVisible: false,
+            image: null,
           },
           {
             id: first,
@@ -188,6 +189,7 @@ describe('supportTickets query test', () => {
             creationGroupTag: 'garden',
             creationGroupName: 'Garten',
             matchingVisible: false,
+            image: null,
           },
         ],
       })
@@ -365,6 +367,7 @@ describe('supportTickets query test, the moderation side', () => {
             deletedBy: null,
             resubmissionAt: null,
             matchingVisible: false,
+            image: null,
           },
           expect.objectContaining({
             id: open,

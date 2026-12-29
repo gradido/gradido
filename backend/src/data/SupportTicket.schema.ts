@@ -31,6 +31,12 @@ export const supportTicketMessageSchema = messageSchemaWithMessages({
   tooLong: MESSAGE_REFUSED,
 })
 
+/** The words that go with a picture: a message, or none. */
+export const supportTicketCaptionSchema = v.union([
+  v.pipe(v.string(), v.trim(), v.literal('')),
+  supportTicketMessageSchema,
+])
+
 /**
  * A resubmission as the admin's form sends it (K4): a moment as Date.prototype.toISOString writes
  * it -- nothing that rolls over ("2026-02-30T…" is March) or would be read in the server's time
