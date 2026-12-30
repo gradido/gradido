@@ -152,9 +152,9 @@ const BOOTSTRAP_ZOOM = 8
 
 // Marker sizes in screen pixels per step. They stay constant while zooming, the
 // way a pin does — a glow that grew with the zoom would read as a bigger match.
-// Where many matches stand close together, large marks run into one another. Bernd chose these
-// sizes from pictures of the built wallet (30.12.2026, after a first cut on 24.11.2026). The
-// steps still grow with the strength; the colour carries it too.
+// They are small and close to one another on purpose: where many matches stand together, large
+// marks run into one another and cover the town names. The steps grow only a little with the
+// strength, because the colour carries it too.
 // The smallest disc is as wide as a grey ring (RING_RADIUS and its line: 12 px) and must not
 // get smaller: a match would then look like less than somebody who shares nothing.
 // The tap area does not follow the sizes: hitSizeOf keeps it at 44 px at least, which is as

@@ -1535,16 +1535,16 @@ describe('MatchingMap', () => {
       expect(px(page.find('.gk-clickable').element, 'width')).toBe('32px')
     })
 
-    // Bernd, 24.11.2026: smaller, equally bright. The blur shrinks with the glow, so a smaller
-    // one keeps its bright middle; a fixed 3 px dimmed it.
+    // The blur is a share of the glow's size, so the middle of a small glow is as bright as that
+    // of a large one. The same blur on every size would dim the small ones.
     it('scales the blur of a glow with its size', async () => {
       const page = await buildMap('dunkel', () => [person('anna', east(0))])
 
       expect(px(page.find('.gk-glow').element, 'filter')).toBe('blur(0.92px)')
     })
 
-    // Bernd, 30.12.2026: like a star. With the wide light the glows had before (half its colour
-    // at 32 %, gone at 68 %), neighbours blurred into one patch; the white middle was 20 %.
+    // Like a star: the light around the middle ends early, so that neighbours stay two lights
+    // instead of blurring into one patch.
     it('draws a glow as a bright middle with a narrow light around it', async () => {
       const page = await buildMap('dunkel', () => [person('anna', east(0))])
 
