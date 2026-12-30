@@ -177,10 +177,10 @@
 }
 
 /* The coloured match markers hand their click to the core inside (pointer-events:auto),
-   so the box around them — much of it invisible glow on the dark map — is click-through
-   and cannot steal a tap. MapLibre sets no pointer-events on a marker at all, so the box
-   would take every tap unless told otherwise. Kept at the end of the block so specificity
-   only ever ascends (no-descending-specificity). */
+   so the box around them is click-through and cannot steal a tap, whatever its size.
+   MapLibre sets no pointer-events on a marker at all, so the box would take every tap
+   unless told otherwise. Kept at the end of the block so specificity only ever ascends
+   (no-descending-specificity). */
 .maplibregl-marker.gk-marker.gk-clickable {
   pointer-events: none;
 }

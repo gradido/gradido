@@ -1528,20 +1528,45 @@ describe('MatchingMap', () => {
       expect(box.style.transform).toContain('translate(-22px, -22px)')
     })
 
-    it('gives the same person 44 px to tap inside the glow on the dark map', async () => {
+    it('gives the same person 44 px to tap around the smaller glow on the dark map', async () => {
       const page = await buildMap('dunkel', () => [person('anna', east(0))])
 
       expect(px(page.find('.gk-hit').element, 'width')).toBe('44px')
-      expect(px(page.find('.gk-clickable').element, 'width')).toBe('40px')
+      expect(px(page.find('.gk-clickable').element, 'width')).toBe('32px')
     })
 
-    // Bernd, 24.11.2026: smaller, equally bright. The blur shrinks with the glow (3 px on the
-    // 104-px glow of old), so a smaller glow is the old one drawn smaller and keeps its bright
-    // middle; a fixed 3 px dimmed it.
+    // The blur is a share of the glow's size, so the middle of a small glow is as bright as that
+    // of a large one. The same blur on every size would dim the small ones.
     it('scales the blur of a glow with its size', async () => {
       const page = await buildMap('dunkel', () => [person('anna', east(0))])
 
-      expect(px(page.find('.gk-glow').element, 'filter')).toBe('blur(1.15px)')
+      expect(px(page.find('.gk-glow').element, 'filter')).toBe('blur(0.92px)')
+    })
+
+    // Like a star: the light around the middle ends early, so that neighbours stay two lights
+    // instead of blurring into one patch.
+    it('draws a glow as a bright middle with a narrow light around it', async () => {
+      const page = await buildMap('dunkel', () => [person('anna', east(0))])
+
+      const [core, light] = page
+        .find('.gk-glow')
+        .element.getAttribute('style')
+        .match(/radial-gradient\((?:[^()]|\([^()]*\))*\)/g)
+      expect(core).toMatch(/rgba\(255, ?255, ?255, ?0\) 26%\)$/)
+      expect(light).toMatch(/0?\.5\) 22%, rgba\([^)]*, ?0\) 56%\)$/)
+    })
+
+    // A ring is somebody who shares nothing with me. Both are measured as they are drawn, the
+    // ring with the line around it: a smaller match would look like less than no match.
+    it('never draws a match smaller than a grey ring', async () => {
+      const page = await buildMap('hell', () => [person('anna', east(0))])
+
+      const { paint } = created.at(-1).getLayer('gk-presence')
+      const ringWidth = 2 * (paint['circle-radius'] + paint['circle-stroke-width'])
+      expect(ringWidth).toBe(12)
+      expect(parseFloat(px(page.find('.gk-disc').element, 'width'))).toBeGreaterThanOrEqual(
+        ringWidth,
+      )
     })
 
     // 40 px apart, two tap areas of 44 px overlap: a finger there could mean either, so the
@@ -1586,21 +1611,21 @@ describe('MatchingMap', () => {
       it('draws the fifth size on the dark map and on the light one', async () => {
         window.localStorage.setItem(`${KEY}breite`, JSON.stringify(true))
         const dark = await buildMap('dunkel', () => [broad('clara')])
-        expect(px(dark.find('.gk-clickable').element, 'width')).toBe('64px')
+        expect(px(dark.find('.gk-clickable').element, 'width')).toBe('44px')
         expect(px(dark.find('.gk-hit').element, 'width')).toBe('44px')
-        expect(px(dark.find('.gk-glow').element, 'filter')).toBe('blur(1.85px)')
+        expect(px(dark.find('.gk-glow').element, 'filter')).toBe('blur(1.27px)')
         dark.unmount()
         wrapper = null
 
         const light = await buildMap('hell', () => [broad('clara')])
-        expect(px(light.find('.gk-disc').element, 'width')).toBe('34px')
+        expect(px(light.find('.gk-disc').element, 'width')).toBe('20px')
         expect(px(light.find('.gk-clickable').element, 'width')).toBe('44px')
       })
 
       // The control: the same person without breadth is a step-4 match, sized as one.
       it('stays on the fourth size while breadth is off', async () => {
         const dark = await buildMap('dunkel', () => [broad('clara')])
-        expect(px(dark.find('.gk-clickable').element, 'width')).toBe('58px')
+        expect(px(dark.find('.gk-clickable').element, 'width')).toBe('41px')
       })
     })
 
@@ -4789,7 +4814,7 @@ describe('MatchingMap, the tick under the search field', () => {
 
       const markers = shown.findAll('.gk-clickable')
       expect(markers).toHaveLength(1)
-      expect(markers[0].element.style.width).toBe('64px')
+      expect(markers[0].element.style.width).toBe('44px')
     })
 
     it('draws no grey rings and steps the two boxes back where it answered with its sentence', async () => {
@@ -5280,8 +5305,8 @@ describe('MatchingMap, the tick with the real search', () => {
       ],
     },
   ]
-  // A topic match of `of`: step 1, a glow of 40 px on the dark map. A carrier of its sentence: the
-  // brightest there is, 64 px.
+  // A topic match of `of`: step 1, a glow of 32 px on the dark map. A carrier of its sentence: the
+  // brightest there is, 44 px.
   const topicOf = (alias, of) => somebody(alias, channel(of, 0.46, 'thema'))
   const carrierOf = (alias, of) => somebody(alias, channel(of, 0.865, null))
 
@@ -5405,7 +5430,7 @@ describe('MatchingMap, the tick with the real search', () => {
     })
     // All my entries: a and b ask their sentences; Carl answers c by topic.
     expect(onScreen(page)).toEqual({
-      markers: [40, 64, 64, 64],
+      markers: [32, 44, 44, 44],
       rings: 2,
       listed: 4,
       nearby: 2,
@@ -5419,7 +5444,7 @@ describe('MatchingMap, the tick with the real search', () => {
     expect(onScreen(page)).toEqual(EMPTY)
     await answer()
     expect(onScreen(page)).toEqual({
-      markers: [64, 64],
+      markers: [44, 44],
       rings: 0,
       listed: 2,
       nearby: 0,
@@ -5433,7 +5458,7 @@ describe('MatchingMap, the tick with the real search', () => {
     expect(onScreen(page)).toEqual(EMPTY)
     await answer()
     expect(onScreen(page)).toEqual({
-      markers: [64],
+      markers: [44],
       rings: 0,
       listed: 1,
       nearby: 0,
@@ -5446,7 +5471,7 @@ describe('MatchingMap, the tick with the real search', () => {
     await choose(page, { kind: 'all' })
     expect(onScreen(page)).toEqual(EMPTY)
     await answer()
-    expect(onScreen(page)).toMatchObject({ markers: [40, 64, 64, 64], rings: 2, nearby: 2 })
+    expect(onScreen(page)).toMatchObject({ markers: [32, 44, 44, 44], rings: 2, nearby: 2 })
 
     // To an entry without the tick.
     answer = hold()
@@ -5454,7 +5479,7 @@ describe('MatchingMap, the tick with the real search', () => {
     expect(onScreen(page)).toEqual(EMPTY)
     await answer()
     expect(onScreen(page)).toEqual({
-      markers: [40],
+      markers: [32],
       rings: 2,
       listed: 1,
       nearby: 2,
@@ -5465,7 +5490,7 @@ describe('MatchingMap, the tick with the real search', () => {
 
   it('takes everything down at once where the tick is set and where it is taken off', async () => {
     const page = await withMap([mine('c', { exactSentence: false })], chosen('c'))
-    expect(onScreen(page)).toMatchObject({ markers: [40], rings: 2 })
+    expect(onScreen(page)).toMatchObject({ markers: [32], rings: 2 })
 
     // Set: nobody carries the sentence of c.
     writeExact.mockResolvedValueOnce({
@@ -5506,7 +5531,7 @@ describe('MatchingMap, the tick with the real search', () => {
     await settled()
     expect(onScreen(page)).toEqual(EMPTY)
     await answer()
-    expect(onScreen(page)).toMatchObject({ markers: [40], rings: 2, nearby: 2, number: null })
+    expect(onScreen(page)).toMatchObject({ markers: [32], rings: 2, nearby: 2, number: null })
   })
 
   it('takes everything down for an entry past the limit chosen on its own, and back', async () => {
@@ -5522,7 +5547,7 @@ describe('MatchingMap, the tick with the real search', () => {
     await choose(page, chosen(last))
     expect(onScreen(page)).toEqual(EMPTY)
     await answer()
-    expect(onScreen(page)).toMatchObject({ markers: [64], rings: 0, number: '1 Mensch' })
+    expect(onScreen(page)).toMatchObject({ markers: [44], rings: 0, number: '1 Mensch' })
 
     answer = hold()
     await choose(page, { kind: 'all' })
@@ -5538,14 +5563,14 @@ describe('MatchingMap, the tick with the real search', () => {
     const page = await withMap([mine('a'), mine('b'), mine('c', { exactSentence: false })], {
       kind: 'all',
     })
-    expect(onScreen(page)).toMatchObject({ markers: [40, 40, 40], rings: 2 })
+    expect(onScreen(page)).toMatchObject({ markers: [32, 32, 32], rings: 2 })
 
     let answer = hold()
     await choose(page, chosen('a'))
     expect(onScreen(page)).toEqual(EMPTY)
     await answer()
     expect(onScreen(page)).toEqual({
-      markers: [40],
+      markers: [32],
       rings: 2,
       listed: 1,
       nearby: 2,
@@ -5558,7 +5583,7 @@ describe('MatchingMap, the tick with the real search', () => {
     await choose(page, { kind: 'all' })
     expect(onScreen(page)).toEqual(EMPTY)
     await answer()
-    expect(onScreen(page)).toMatchObject({ markers: [40, 40, 40], rings: 2 })
+    expect(onScreen(page)).toMatchObject({ markers: [32, 32, 32], rings: 2 })
   })
 
   // For a member without a change in the sentences asked, a search is what it always was: the
@@ -5567,14 +5592,14 @@ describe('MatchingMap, the tick with the real search', () => {
     gms.topic = [topicOf('Tina', 'a'), topicOf('Tom', 'b')]
     const page = await withMap([mine('a'), mine('b', { exactSentence: false })], { kind: 'all' })
     const before = onScreen(page)
-    expect(before).toMatchObject({ markers: [40, 64, 64], rings: 2, waiting: false })
+    expect(before).toMatchObject({ markers: [32, 44, 44], rings: 2, waiting: false })
 
     const answer = hold()
     await choose(page, chosen('a'))
     // Nothing is taken down: the lens of the new choice shows at once, on the markers too (second
     // reader, 15.11.2026), and the rings step back, as the entry shows only its sentence.
-    expect(onScreen(page)).toMatchObject({ markers: [64, 64], rings: 0, waiting: false })
+    expect(onScreen(page)).toMatchObject({ markers: [44, 44], rings: 0, waiting: false })
     await answer()
-    expect(onScreen(page)).toMatchObject({ markers: [64, 64], rings: 0, number: '2 Menschen' })
+    expect(onScreen(page)).toMatchObject({ markers: [44, 44], rings: 0, number: '2 Menschen' })
   })
 })
