@@ -152,19 +152,23 @@ const BOOTSTRAP_ZOOM = 8
 
 // Marker sizes in screen pixels per step. They stay constant while zooming, the
 // way a pin does — a glow that grew with the zoom would read as a bigger match.
-// Bernd, 24.11.2026: the brightest glows (then up to 130 px) and the largest discs (up to
-// 60 px) covered whole stretches of the map, town names included. Both ladders were cut
-// to the sizes he chose from pictures of the built wallet: step 4 went from 104 to 58 px
-// on the dark map and from 48 to 28 px on the light ones. The steps still grow with the
-// strength. The tap area is unchanged: hitSizeOf keeps it at 44 px at least, so it now
-// reaches a little beyond the smallest glow box and every disc.
-const GLOW_SIZE: Record<number, number> = { 1: 40, 2: 46, 3: 52, 4: 58, 5: 64 }
-const DISC_SIZE: Record<number, number> = { 1: 12, 2: 16, 3: 22, 4: 28, 5: 34 }
-// The blur of a glow, per pixel of its size. It was 3 px on every glow; on a smaller glow
-// the same 3 px eat more of the bright middle (measured: the centre of a step-4 glow fell
-// from red 225 to 198 at 58 px). Scaling the blur with the size makes each glow the old one
-// drawn smaller, and its middle stays as bright as before (224 at 58 px): smaller, equally
-// bright, as asked.
+// Where many matches stand close together, large marks run into one another. Bernd chose these
+// sizes from pictures of the built wallet (30.12.2026, after a first cut on 24.11.2026). The
+// steps still grow with the strength; the colour carries it too.
+// The smallest disc is as wide as a grey ring (RING_RADIUS and its line: 12 px) and must not
+// get smaller: a match would then look like less than somebody who shares nothing.
+// The tap area does not follow the sizes: hitSizeOf keeps it at 44 px at least, which is as
+// wide as the largest glow box and wider than every disc.
+const GLOW_SIZE: Record<number, number> = { 1: 32, 2: 35, 3: 38, 4: 41, 5: 44 }
+const DISC_SIZE: Record<number, number> = { 1: 12, 2: 14, 3: 16, 4: 18, 5: 20 }
+// The shape of a glow, in percent of its radius: a star, a bright middle with a narrow light
+// around it. The white core ends at GLOW_CORE; the colour has faded to half at GLOW_HALF and
+// is gone at GLOW_END. A wider light is what makes neighbours blur into one patch.
+const GLOW_CORE = 26
+const GLOW_HALF = 22
+const GLOW_END = 56
+// The blur of a glow, per pixel of its size: a fixed blur would eat more of the bright middle
+// the smaller the glow is.
 const GLOW_BLUR_PER_PX = 3 / 104
 
 // The veil over everything outside the search. It dims by taking contrast away,
@@ -1868,10 +1872,8 @@ export const MatchingMap = defineComponent({
       return { background: LABEL_COLORS[channel] }
     }
 
-    // The glow is a wide, soft light, but its box would take a click across its whole
-    // span — so a bright neighbour, stacked on top, could steal a tap meant for the
-    // crowd beneath it. The box is therefore made click-through (the pointer-events rule
-    // at the end of the style block), and only a centred core takes the tap: at least
+    // The box of a marker is made click-through (the pointer-events rule at the end of
+    // MatchingMap.css), whatever its size, and only a centred core takes the tap: at least
     // HIT_MIN across (displayCore, the floor a finger needs, F-10), and never smaller than
     // the disc of the same step. The disc looks carry the same core, so all three looks
     // share one tap footprint.
@@ -1880,8 +1882,8 @@ export const MatchingMap = defineComponent({
       const tint = `${colour[0]}, ${colour[1]}, ${colour[2]}`
       const blur = (size * GLOW_BLUR_PER_PX).toFixed(2)
       return `<div class="gk-glow" style="width:${size}px;height:${size}px;filter:blur(${blur}px);background:
-        radial-gradient(circle closest-side, rgba(255,255,255,${core}) 0%, rgba(255,255,255,0) 20%),
-        radial-gradient(circle closest-side, rgba(${tint},1) 0%, rgba(${tint},.5) 32%, rgba(${tint},0) 68%)"></div><div class="gk-hit" style="width:${hit}px;height:${hit}px"></div>`
+        radial-gradient(circle closest-side, rgba(255,255,255,${core}) 0%, rgba(255,255,255,0) ${GLOW_CORE}%),
+        radial-gradient(circle closest-side, rgba(${tint},1) 0%, rgba(${tint},.5) ${GLOW_HALF}%, rgba(${tint},0) ${GLOW_END}%)"></div><div class="gk-hit" style="width:${hit}px;height:${hit}px"></div>`
     }
 
     // The disc shows the step and takes no tap; the invisible core over it does, as on the
