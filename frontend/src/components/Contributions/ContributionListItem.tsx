@@ -153,6 +153,10 @@ export const ContributionListItem = defineComponent({
                   </span>
                 )}
               </div>
+            </BCol>
+            {/* As wide as in a support request's row: from a tablet on under the amount, not beside
+                it; on a phone the amount stands below. */}
+            <BCol cols='9' md='9' offset='3' offsetMd='2' class='order-md-last'>
               <FiledWords
                 words={props.memo}
                 fileLink={props.fileLink}

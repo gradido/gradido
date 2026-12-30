@@ -116,6 +116,11 @@ export class ContributionRow implements m.ClassComponent<ContributionRowAttrs> {
             ),
             m('.small', d(contribution.contributionDate, 'short')),
             groupLine(creationGroupLabels(contribution.creationGroups, locale)),
+          ),
+          // as wide as in a support request's row: from a tablet on under the amount, not beside
+          // it; on a phone the amount stands below
+          m(
+            '.col-9.offset-3.col-md-9.offset-md-2.order-md-last',
             words ?? m('.mb-3.text-break.word-break', contribution.memo),
             (contribution.updatedBy ?? 0) > 0 && m('.mt-2.mb-2.small', t('moderatorChangedMemo')),
             questioned &&
