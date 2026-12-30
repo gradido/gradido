@@ -500,7 +500,6 @@
     "badge": "{n} contributo con una domanda per te | {n} contributi con una domanda per te",
     "communityWindow": "Contributi degli ultimi {months} mesi",
     "creationGroup": {
-      "help": "Facoltativo. Funziona anche senza gruppo. Una #parola nel testo non imposta un gruppo — a questo serve questo campo.",
       "label": "Gruppo di creazione",
       "none": "(senza gruppo)"
     },
@@ -536,7 +535,7 @@
     },
     "number": "Contributo n. {number}",
     "oldContribution": "Versione precedente",
-    "selectDate": "Quando hai dato il tuo contributo?",
+    "selectDate": "Quando hai contribuito?",
     "submit": "Invia",
     "submitted": "Il contributo è stato inviato.",
     "updated": "Il contributo è stato modificato.",

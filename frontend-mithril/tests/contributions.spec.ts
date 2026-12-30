@@ -138,6 +138,55 @@ test.describe('the form', () => {
     await sameElementPicture(page_(page), info, 'contribution-form', [address(page)])
   })
 
+  test('has the group beside the date, and below it on a phone', async ({
+    page,
+    graphql,
+  }, info) => {
+    await enterWallet(page, graphql, 'contributions/contribute', PAGE)
+    const [date, group] = await Promise.all([
+      field(page, 'contributionDate').boundingBox(),
+      groupField(page).locator('.themed-select-toggle').boundingBox(),
+    ])
+    expect(group?.width).toBe(date?.width)
+    expect(group?.height).toBe(date?.height)
+    if (info.project.name.endsWith('phone')) {
+      expect(group?.x).toBe(date?.x)
+      expect(group?.y).toBeGreaterThan((date?.y ?? 0) + (date?.height ?? 0))
+    } else {
+      expect(group?.y).toBe(date?.y)
+      expect(group?.x).toBeGreaterThan((date?.x ?? 0) + (date?.width ?? 0))
+    }
+  })
+
+  test('shows the whole name of a group, however long', async ({ page, graphql }) => {
+    const name = 'Freiwillige Feuerwehr und Nachbarschaftshilfe Künzelsau'
+    await enterWallet(page, graphql, 'contributions/contribute', {
+      ...PAGE,
+      creationGroups: [{ id: 1, tag: 'feuerwehr', name }],
+    })
+    const toggle = groupField(page).locator('.themed-select-toggle')
+    const entry = groupField(page).locator('.dropdown-item', { hasText: name })
+    // whether the words stay inside their box, on every side
+    const holdsItsWords = (element: Locator) =>
+      element.evaluate((box) => {
+        const words = document.createRange()
+        words.selectNodeContents(box)
+        const [inner, outer] = [words.getBoundingClientRect(), box.getBoundingClientRect()]
+        return (
+          inner.left >= outer.left &&
+          inner.right <= outer.right &&
+          inner.top >= outer.top &&
+          inner.bottom <= outer.bottom
+        )
+      })
+    await toggle.click()
+    await expect(entry).toBeVisible()
+    expect(await holdsItsWords(entry)).toBe(true)
+    await entry.click()
+    await expect(toggle).toHaveText(name)
+    expect(await holdsItsWords(toggle)).toBe(true)
+  })
+
   test('lets no group be chosen, and nothing be sent, before the suggestion is here', async ({
     page,
     graphql,

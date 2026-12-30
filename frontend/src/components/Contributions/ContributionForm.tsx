@@ -288,40 +288,50 @@ export const ContributionForm = defineComponent({
               submit()
             }}
           >
-            <ValidatedInput
-              id='contribution-date'
-              modelValue={form.contributionDate}
-              name='contributionDate'
-              label={t('contribution.selectDate')}
-              no-flip={true}
-              class='mb-4 bg-248'
-              type='date'
-              rules={validationSchema.value.fields.contributionDate}
-              disableSmartValidState={disableSmartValidState.value}
-              onUpdate:modelValue={updateField}
-            />
+            {/* side by side from a tablet on; on a phone the date's question would take two lines */}
+            <BRow>
+              <BCol cols='12' sm='6'>
+                <ValidatedInput
+                  id='contribution-date'
+                  modelValue={form.contributionDate}
+                  name='contributionDate'
+                  label={t('contribution.selectDate')}
+                  no-flip={true}
+                  class='mb-4 bg-248'
+                  type='date'
+                  rules={validationSchema.value.fields.contributionDate}
+                  disableSmartValidState={disableSmartValidState.value}
+                  onUpdate:modelValue={updateField}
+                />
+              </BCol>
+              {noOpenCreation.value ? null : (
+                <BCol cols='12' sm='6'>
+                  <BFormGroup
+                    id='contribution-creation-group-group'
+                    class='mb-4'
+                    label={t('contribution.creationGroup.label')}
+                    // the room below the date's label, so that the two fields stand level
+                    labelClass='pb-2'
+                  >
+                    <ThemedSelect
+                      modelValue={selectedCreationGroup.value}
+                      options={creationGroupSelectOptions.value}
+                      disabled={creationGroupPending.value}
+                      data-test='contribution-creation-group'
+                      onUpdate:modelValue={(value: number | null) => {
+                        selectedCreationGroup.value = value
+                      }}
+                    />
+                  </BFormGroup>
+                </BCol>
+              )}
+            </BRow>
             {noOpenCreation.value ? (
               <div class='p-3' data-test='contribution-message'>
                 {noOpenCreation.value}
               </div>
             ) : (
               <div>
-                <BFormGroup
-                  id='contribution-creation-group-group'
-                  class='mb-4'
-                  label={t('contribution.creationGroup.label')}
-                  description={t('contribution.creationGroup.help')}
-                >
-                  <ThemedSelect
-                    modelValue={selectedCreationGroup.value}
-                    options={creationGroupSelectOptions.value}
-                    disabled={creationGroupPending.value}
-                    data-test='contribution-creation-group'
-                    onUpdate:modelValue={(value: number | null) => {
-                      selectedCreationGroup.value = value
-                    }}
-                  />
-                </BFormGroup>
                 <ValidatedInput
                   id='contribution-memo'
                   modelValue={form.memo}
