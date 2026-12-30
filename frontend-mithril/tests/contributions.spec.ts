@@ -979,7 +979,7 @@ test.describe('the own contributions', () => {
     await expect(shown).toHaveAttribute('src', /^(blob|data):/)
     // on a phone as well: no picture widens the page
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
-    // at the desk they stand under the amount and take its width as well, on a phone above it
+    // at the desk they stand under the amount, on a phone above it; they reach as far as it does
     const boxOf = async (part: Locator) => {
       const box = await part.boundingBox()
       if (!box) {
@@ -987,15 +987,16 @@ test.describe('the own contributions', () => {
       }
       return { ...box, right: box.x + box.width, bottom: box.y + box.height }
     }
-    const [amount, image] = await Promise.all([
+    const [amount, image, card] = await Promise.all([
       boxOf(row(page, 3).getByText('+ 40,00 GDD')),
       boxOf(shown),
+      boxOf(row(page, 3).getByTestId('chat-file-card')),
     ])
+    expect(Math.abs(card.right - amount.right)).toBeLessThan(1)
     if (info.project.name.endsWith('-phone')) {
       expect(amount.y).toBeGreaterThanOrEqual(image.bottom)
     } else {
       expect(image.y).toBeGreaterThanOrEqual(amount.bottom)
-      expect(image.right).toBeGreaterThan(amount.x)
     }
     await sameElementPicture(row(page, 3), info, 'contribution-attached', [address(page)])
     await row(page, 3).getByTestId('chat-bubble-image').click()
