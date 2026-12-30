@@ -79,6 +79,9 @@ export const ContributionListAllItem = defineComponent({
                   </span>
                 )}
               </div>
+            </BCol>
+            {/* as in the member's own row (ContributionListItem) */}
+            <BCol cols='9' md='9' offset='3' offsetMd='2' class='order-md-last'>
               <div class='mb-3 text-break word-break'>{props.memo}</div>
               {(props.updatedBy ?? 0) > 0 ? (
                 <div class='mt-2 mb-2 small'>{t('moderatorChangedMemo')}</div>

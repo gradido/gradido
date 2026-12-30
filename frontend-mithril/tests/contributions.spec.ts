@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 // "Schöpfen": the form of a contribution, the member's own contributions with their threads, and
 // the community's.
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { closeFileHint } from './fixtures/fileHint'
 import { expect, Failure, settled, test } from './fixtures/graphql'
 import {
@@ -979,6 +979,25 @@ test.describe('the own contributions', () => {
     await expect(shown).toHaveAttribute('src', /^(blob|data):/)
     // on a phone as well: no picture widens the page
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
+    // at the desk they stand under the amount, on a phone above it; they reach as far as it does
+    const boxOf = async (part: Locator) => {
+      const box = await part.boundingBox()
+      if (!box) {
+        throw new Error('not in the page')
+      }
+      return { ...box, right: box.x + box.width, bottom: box.y + box.height }
+    }
+    const [amount, image, card] = await Promise.all([
+      boxOf(row(page, 3).getByText('+ 40,00 GDD')),
+      boxOf(shown),
+      boxOf(row(page, 3).getByTestId('chat-file-card')),
+    ])
+    expect(Math.abs(card.right - amount.right)).toBeLessThan(1)
+    if (info.project.name.endsWith('-phone')) {
+      expect(amount.y).toBeGreaterThanOrEqual(image.bottom)
+    } else {
+      expect(image.y).toBeGreaterThanOrEqual(amount.bottom)
+    }
     await sameElementPicture(row(page, 3), info, 'contribution-attached', [address(page)])
     await row(page, 3).getByTestId('chat-bubble-image').click()
     const view = page.getByTestId('chat-image-view')
