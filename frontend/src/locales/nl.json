@@ -500,7 +500,6 @@
     "badge": "{n} bijdrage wacht op je antwoord | {n} bijdragen wachten op je antwoord",
     "communityWindow": "Bijdragen van de laatste {months} maanden",
     "creationGroup": {
-      "help": "Optioneel. Het werkt ook zonder groep. Een #woord in de tekst stelt geen groep in — daarvoor is dit veld.",
       "label": "Creatiegroep",
       "none": "(zonder groep)"
     },

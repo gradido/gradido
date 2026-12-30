@@ -260,7 +260,8 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
       group &&
       m(
         'fieldset#contribution-creation-group-group.b-form-group.mb-4',
-        m('legend.form-label.col-form-label.pt-0', t('contribution.creationGroup.label')),
+        // pb-2: the room below the date's label, so that the two fields stand level
+        m('legend.form-label.col-form-label.pt-0.pb-2', t('contribution.creationGroup.label')),
         m(ThemedSelect<number | null>, {
           value: group.chosen,
           options: group.options,
@@ -269,7 +270,6 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
           },
           'data-test': 'contribution-creation-group',
         }),
-        m('small.text-body-secondary.form-text', t('contribution.creationGroup.help')),
       )
     )
   }
@@ -355,24 +355,31 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
             // nothing open: nothing to send, nor to give up
             buttonRowClass: noOpenCreation ? 'd-none' : 'justify-content-between mt-5',
           },
-          m(Field, {
-            label: t('contribution.selectDate'),
-            name: 'contributionDate',
-            type: 'date',
-            class: 'mb-4 bg-248',
-            min,
-            max: today,
-            schema: schema.entries.contributionDate,
-            defaultValue: draft.date,
-            oninput: (date) => {
-              draft.date = date ? String(date) : ''
-            },
-          }),
+          // side by side from a tablet on; on a phone the date's question would take two lines
+          m(
+            '.row',
+            m(
+              '.col-12.col-sm-6',
+              m(Field, {
+                label: t('contribution.selectDate'),
+                name: 'contributionDate',
+                type: 'date',
+                class: 'mb-4 bg-248',
+                min,
+                max: today,
+                schema: schema.entries.contributionDate,
+                defaultValue: draft.date,
+                oninput: (date) => {
+                  draft.date = date ? String(date) : ''
+                },
+              }),
+            ),
+            !noOpenCreation && m('.col-12.col-sm-6', this.#groupField()),
+          ),
           noOpenCreation
             ? m('.p-3', { 'data-test': 'contribution-message' }, noOpenCreation)
             : m(
                 'div',
-                this.#groupField(),
                 m(Field, {
                   label: t('contribution.activity'),
                   name: 'memo',

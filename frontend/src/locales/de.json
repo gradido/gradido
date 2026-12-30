@@ -500,7 +500,6 @@
     "badge": "{n} Beitrag mit Rückfrage | {n} Beiträge mit Rückfrage",
     "communityWindow": "Beiträge der letzten {months} Monate",
     "creationGroup": {
-      "help": "Optional. Ohne Gruppe geht es auch. Ein #Wort im Text setzt keine Gruppe — dafür ist dieses Feld da.",
       "label": "Schöpfungsgruppe",
       "none": "(ohne Gruppe)"
     },

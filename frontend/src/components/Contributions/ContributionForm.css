@@ -8,3 +8,16 @@
 span.errors {
   color: red;
 }
+
+/* The group has half the form's width beside the date: a long name takes more lines, and the button
+   grows with them past the fixed height of a dropdown's button (App.css). */
+.contribution-form .themed-select-toggle,
+.contribution-form .themed-select-menu .dropdown-item {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.contribution-form .themed-select-toggle {
+  height: auto;
+  min-height: 50px;
+}

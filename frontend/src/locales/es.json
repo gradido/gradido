@@ -500,7 +500,6 @@
     "badge": "{n} contribución con una pregunta para ti | {n} contribuciones con una pregunta para ti",
     "communityWindow": "Aportaciones de los últimos {months} meses",
     "creationGroup": {
-      "help": "Opcional. También funciona sin grupo. Una #palabra en el texto no asigna un grupo — para eso está este campo.",
       "label": "Grupo de creación",
       "none": "(sin grupo)"
     },
