@@ -6,7 +6,7 @@
    The rules of the scoped block the bar had, by the same flat selectors: its own specs and
    those of the windows around it read them by name, and the hint's dialog is drawn outside
    the bar (BModal teleports). Without the scope attribute each has one level less; the state
-   classes (`is-open`, `is-save`, `has-emoji`) are set in the module's spelling too. */
+   classes (`is-save`, `has-emoji`) are set in the module's spelling too. */
 
 /* Under the thread, set apart by a line, over the width of the window. On the sheet it keeps
    its own height and the thread above takes what is left (ContactWindow). `position: relative`:
@@ -191,135 +191,6 @@
   display: flex;
   align-items: flex-end;
   gap: 0.5rem;
-}
-
-/* The paperclip: round and as large as the send button at the other end of the row, drawn as
-   the contact window's gear and camera are -- the sign in the muted colour, nothing filled. A
-   surface under it where a mouse rests on it and while its hint is open. The surface for the
-   mouse only: on a touch screen a tap would leave it standing after the hint has closed. */
-.chat-compose-attach {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
-  width: 2.4rem;
-  height: 2.4rem;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--bs-secondary-color, #6c757d);
-  cursor: pointer;
-}
-
-.chat-compose-attach.is-open {
-  background: var(--surface-muted, #f2f4f6);
-  color: var(--bs-body-color);
-}
-
-@media (hover: hover) {
-  .chat-compose-attach:hover {
-    background: var(--surface-muted, #f2f4f6);
-    color: var(--bs-body-color);
-  }
-}
-
-.chat-compose-attach:focus-visible {
-  outline: 2px solid var(--success, #047006);
-  outline-offset: 2px;
-}
-
-.chat-compose-attach-icon {
-  width: 1.45rem;
-  height: 1.45rem;
-}
-
-/* The paperclip and its menu, one thing for the keys and the pointer; in the row it is only the
-   paperclip -- the menu is taken out of the flow and hangs from the bar (`.chat-compose`). */
-.chat-compose-attach-area {
-  display: flex;
-  flex: 0 0 auto;
-}
-
-/* The menu above the paperclip (the mockup, "Büroklammer offen"): a small card with a shadow, as
-   wide as its words need and never wider than the bar -- on the menus' own grey, a clear step
-   away from the window under it (`--menu-surface`; Bernd, 01.10.2026: on the window's own
-   surface it was easily overlooked). The menu at a message is drawn the same (ChatMessageMenu). */
-.chat-compose-menu {
-  position: absolute;
-  bottom: calc(100% + 0.35rem);
-  left: 0;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  min-width: 16rem;
-  max-width: 100%;
-  padding: 0.35rem;
-  border: 1px solid var(--menu-border, #b3bac2);
-  border-radius: 0.85rem;
-  background: var(--menu-surface, #dde1e6);
-  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
-}
-
-/* Closed: not seen, not reached by Tab, not read out -- and still rendered (see the template). */
-.chat-compose-menu:not(.is-open) {
-  visibility: hidden;
-}
-
-/* An entry: the sign in gold, the word, a quieter line under it. At least 44 px high, a finger's
-   size -- 3rem is 48. */
-.chat-compose-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-height: 3rem;
-  margin: 0;
-  padding: 0.4rem 0.65rem;
-  border: 0;
-  border-radius: 0.6rem;
-  background: transparent;
-  color: var(--bs-body-color);
-  font: inherit;
-  line-height: 1.25;
-  text-align: left;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .chat-compose-menu-item:hover {
-    background: var(--menu-hover, #eef0f3);
-  }
-}
-
-/* The picture's entry is a label; its field, hidden from the eye, is what the keyboard reaches.
-   The label shows the field's focus -- without this, Tab lands on something nobody can see. */
-.chat-compose-menu-item:focus-visible,
-.chat-compose-picker:focus-visible + .chat-compose-menu-item {
-  outline: 2px solid var(--success, #047006);
-  outline-offset: 2px;
-}
-
-.chat-compose-menu-icon {
-  flex: 0 0 auto;
-  width: 1.4rem;
-  height: 1.4rem;
-  color: var(--menu-icon, #a8732a);
-}
-
-.chat-compose-menu-words {
-  min-width: 0;
-}
-
-.chat-compose-menu-label {
-  display: block;
-  font-weight: 600;
-}
-
-.chat-compose-menu-hint {
-  display: block;
-  color: var(--menu-text-muted, #4d555d);
-  font-size: 0.8rem;
 }
 
 /* ⚠️ `font-size: 1rem` is not a matter of taste: Safari on the iPhone zooms into any field
