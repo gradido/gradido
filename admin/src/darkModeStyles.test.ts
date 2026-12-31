@@ -114,7 +114,7 @@ const colour = (value: string) => {
 }
 
 /** The wallet's dark tokens: its first block, on #app.dark-mode and body.dark-mode. */
-const walletTokens = (): Record<string, string> => {
+function walletTokens(): Record<string, string> {
   const wallet = readFileSync(WALLET_DARK, 'utf8')
   const start = wallet.indexOf('body.dark-mode {')
   expect(start, 'no token block in the wallet stylesheet').toBeGreaterThan(-1)

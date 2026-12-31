@@ -2,7 +2,7 @@
 import { expect, type Locator, type Page } from '@playwright/test'
 
 /** "Datei" behind the paperclip of `form`, which opens the hint to SwissTransfer. */
-export const openFileHint = async (form: Locator) => {
+export async function openFileHint(form: Locator) {
   await form.getByTestId('chat-compose-attach').click()
   await form.getByTestId('chat-compose-file').click()
 }

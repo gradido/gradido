@@ -8,7 +8,7 @@ export const OTHER_FILE = 'https://www.swisstransfer.com/d/0b6e1d94-2c7f-4a35-8e
 export const linkField = (pane: Locator) => pane.getByLabel(de.fileTransfer.field)
 
 /** "Datei" behind the paperclip of `pane`, chosen. */
-export const chooseFile = async (pane: Locator) => {
+export async function chooseFile(pane: Locator) {
   await pane.getByTestId('attach').click()
   await pane.getByTestId('attach-file').click()
 }
