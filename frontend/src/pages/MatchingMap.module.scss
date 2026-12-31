@@ -727,9 +727,11 @@
     color: rgb(255 255 255 / 80%);
   }
 
+  /* A light grey, not the near white of the buttons' marks: with no ground of its own the bracket
+     stood out as the whitest thing on the map (Bernd, 31.12.2026, chosen by eye on a picture). */
   :global(.maplibregl-ctrl-scale) {
-    border-color: var(--dark-mark);
-    color: var(--dark-mark);
+    border-color: rgb(255 255 255 / 75%);
+    color: rgb(255 255 255 / 75%);
   }
 }
 

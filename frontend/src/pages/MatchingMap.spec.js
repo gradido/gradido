@@ -2287,8 +2287,9 @@ describe('MatchingMap', () => {
         /background-color: rgb\(22 24 29 \/ 80%\);/,
       )
       const darkScale = ruleOf(source, '  :global(.maplibregl-ctrl-scale)')
-      expect(darkScale).toMatch(/border-color: var\(--dark-mark\);/)
-      expect(darkScale).toMatch(/\n {4}color: var\(--dark-mark\);/)
+      // Quieter than the marks of the buttons, line and number alike.
+      expect(darkScale).toMatch(/border-color: rgb\(255 255 255 \/ 75%\);/)
+      expect(darkScale).toMatch(/\n {4}color: rgb\(255 255 255 \/ 75%\);/)
       // The map shows through the scale, on every look.
       expect(ruleOf(source, '.map-shell :global(.maplibregl-ctrl-scale)')).toMatch(
         /background-color: transparent;/,
