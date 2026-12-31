@@ -2110,6 +2110,17 @@ describe('MatchingMap', () => {
         expect.stringContaining('gk-search'),
         expect.stringContaining('gk-home'),
       ])
+      // The credit and the scale share the bottom, one in each corner.
+      expect(cornerOf(page, '.maplibregl-ctrl-bottom-left')).toEqual([
+        expect.stringContaining('maplibregl-ctrl-attrib'),
+      ])
+      expect(cornerOf(page, '.maplibregl-ctrl-bottom-right')).toEqual([
+        expect.stringContaining('maplibregl-ctrl-scale'),
+      ])
+      expect(library().options.locale).toEqual({
+        'ScaleControl.Kilometers': 'km',
+        'ScaleControl.Meters': 'm',
+      })
       expect(page.find('.map-note').exists()).toBe(false)
     })
 
@@ -2275,6 +2286,27 @@ describe('MatchingMap', () => {
       expect(ruleOf(source, '  :global(.maplibregl-ctrl-attrib)')).toMatch(
         /background-color: rgb\(22 24 29 \/ 80%\);/,
       )
+      const darkScale = ruleOf(source, '  :global(.maplibregl-ctrl-scale)')
+      expect(darkScale).toMatch(/border-color: var\(--dark-mark\);/)
+      expect(darkScale).toMatch(/\n {4}color: var\(--dark-mark\);/)
+      // The map shows through the scale, on every look.
+      expect(ruleOf(source, '.map-shell :global(.maplibregl-ctrl-scale)')).toMatch(
+        /background-color: transparent;/,
+      )
+      expect(darkScale).not.toMatch(/background/)
+    })
+
+    // Measured on the built page: without a colour of its own the credit took the light grey of
+    // the dark wallet onto the white of the light maps. The padding keeps its first letter out of
+    // the round corner.
+    it('keeps the credit readable on the light maps and clear of the round corner', () => {
+      const credit = ruleOf(
+        sourceRules(),
+        '.map-shell :global(.maplibregl-ctrl.maplibregl-ctrl-attrib)',
+      )
+
+      expect(credit).toMatch(/\n {2}color: #212529;/)
+      expect(credit).toMatch(/padding: 0 8px 0 16px;/)
     })
   })
 })

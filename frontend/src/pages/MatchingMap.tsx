@@ -2382,6 +2382,7 @@ export const MatchingMap = defineComponent({
         maxZoom: 19,
         look: look.value,
         locale: locale.value,
+        units: { km: t('matching.map.km'), m: t('matching.map.m') },
       }
       const built = createMap(mapContainer.value, options)
       // MapLibre needs WebGL 2 and leaves the container as it found it where the device has none
@@ -2401,6 +2402,8 @@ export const MatchingMap = defineComponent({
       live.addZoomControl('topleft')
       live.addControl(searchHost.value, 'topleft')
       live.addControl(homeButton(), 'topleft', { bar: true })
+      // Across from the credit, which the engine hangs bottom left.
+      live.addScale('bottomright')
 
       // Remembering where you looked is what lets you leave and come back to it. And the
       // crosshair answers the middle: it fades as the middle nears the centre, and a rest

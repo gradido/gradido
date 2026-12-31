@@ -1146,6 +1146,7 @@
         "liste": "Lista",
         "normal": "normale"
       },
+      "m": "m",
       "noWebgl": "Questa mappa ha bisogno di WebGL 2. Il tuo browser non lo supporta — la lista mostra gli stessi risultati.",
       "radius": "Raggio",
       "radiusHintFern": "Vale per la ricerca sovraregionale. Il raggio regionale resta a {km} km.",

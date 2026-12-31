@@ -356,6 +356,43 @@ describe('the MapLibre map engine', () => {
     })
   })
 
+  // Bernd, 31.12.2026: the round "i" beside the credit did nothing but fold it away.
+  describe('the credit and the scale', () => {
+    it('hangs up one credit, bottom left and always open', async () => {
+      await build()
+
+      const credits = container.querySelectorAll('.maplibregl-ctrl-attrib')
+      expect(credits).toHaveLength(1)
+      expect(container.querySelector('.maplibregl-ctrl-bottom-left').contains(credits[0])).toBe(
+        true,
+      )
+      expect(credits[0].classList.contains('maplibregl-compact')).toBe(false)
+    })
+
+    it('draws a scale only for a page that asks for one, bottom right', async () => {
+      await build()
+      expect(container.querySelector('.maplibregl-ctrl-scale')).toBeNull()
+
+      map.addScale()
+
+      expect(
+        container.querySelectorAll('.maplibregl-ctrl-bottom-right .maplibregl-ctrl-scale'),
+      ).toHaveLength(1)
+    })
+
+    it('counts in the words of the page, and in those of MapLibre without them', async () => {
+      await build({ units: { km: 'км', m: 'м' } })
+      expect(library().options.locale).toEqual({
+        'ScaleControl.Kilometers': 'км',
+        'ScaleControl.Meters': 'м',
+      })
+      map.remove()
+
+      await build()
+      expect(library().options).not.toHaveProperty('locale')
+    })
+  })
+
   describe('a marker', () => {
     const HTML = '<div class="probe"></div>'
 

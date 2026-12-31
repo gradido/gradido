@@ -40,3 +40,10 @@
   width: 30px;
   height: 30px;
 }
+
+/* The credit in the corner lies on the map as well: dark letters whichever theme the wallet is
+   in. MapLibre gives them no colour, and the light grey of the dark wallet cannot be read on
+   its half white ground. */
+.map-container :global(.maplibregl-ctrl-attrib) {
+  color: #212529;
+}

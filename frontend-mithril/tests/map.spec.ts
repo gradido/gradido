@@ -128,6 +128,9 @@ test('shows the home in the middle of the map', async ({ page, graphql }, info) 
       }, png.toString('base64'))
     })
     .toEqual([128, 222, 234, 255])
+  // the credit is always open: no round "i" that folds it away
+  await expect(page.getByText('© OpenStreetMap-Mitwirkende')).toBeVisible()
+  await expect(page.locator('.maplibregl-ctrl-attrib-button')).toBeHidden()
   await sameElementPicture(map(page), info, 'map')
 })
 

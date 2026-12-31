@@ -1146,6 +1146,7 @@
         "liste": "Liste",
         "normal": "normal"
       },
+      "m": "m",
       "noWebgl": "Bu harita WebGL 2 gerektiriyor. Tarayıcın bunu desteklemiyor — liste aynı eşleşmeleri gösterir.",
       "radius": "Yarıçap",
       "radiusHintFern": "Bölge üstü arama için geçerli. Bölgesel yarıçap {km} km olarak kalır.",

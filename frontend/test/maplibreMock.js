@@ -220,6 +220,13 @@ export class Map extends Evented {
 
     this.syncCanvasSize()
     if (options.style) this.setStyle(options.style)
+    // A map that says nothing about the credit gets one of MapLibre's own, compact and bottom right.
+    if (options.attributionControl !== false) {
+      this.addControl(
+        new AttributionControl(options.attributionControl ?? { compact: true }),
+        'bottom-right',
+      )
+    }
     created.push(this)
   }
 
@@ -674,6 +681,39 @@ export class Popup extends Evented {
     this.map = null
     this.fire('close')
     return this
+  }
+}
+
+/** The credit: a compact one folds behind a round button, an open one shows no button. */
+export class AttributionControl {
+  constructor(options = { compact: true }) {
+    this.options = options
+  }
+
+  onAdd() {
+    this.container = element('details', 'maplibregl-ctrl maplibregl-ctrl-attrib')
+    this.container.classList.toggle('maplibregl-compact', this.options.compact !== false)
+    element('summary', 'maplibregl-ctrl-attrib-button', this.container)
+    element('div', 'maplibregl-ctrl-attrib-inner', this.container)
+    return this.container
+  }
+
+  onRemove() {
+    this.container.remove()
+  }
+}
+
+/** The scale, always at one kilometre here; its unit is the word the map was given for it. */
+export class ScaleControl {
+  onAdd(map) {
+    this.container = element('div', 'maplibregl-ctrl maplibregl-ctrl-scale')
+    const unit = map.options.locale?.['ScaleControl.Kilometers'] ?? 'km'
+    this.container.textContent = `1\u00a0${unit}`
+    return this.container
+  }
+
+  onRemove() {
+    this.container.remove()
   }
 }
 
