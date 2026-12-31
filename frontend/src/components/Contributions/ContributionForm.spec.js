@@ -137,6 +137,26 @@ describe('ContributionForm', () => {
       expect(wrapper.emitted('abort')).toHaveLength(1)
     })
 
+    it('goes with "Abbrechen", and so does all that was typed', async () => {
+      wrapper = mountForm({ contributionDate: undefined, memo: '', hours: '', amount: '0' })
+      const today = thisMonth.toISOString().slice(0, 10)
+      await wrapper.find('[name="contributionDate"]').setValue(today)
+      await wrapper.find('[name="memo"]').setValue('Beete gegossen')
+      await wrapper.find('[name="hours"]').setValue('5')
+      expect(wrapper.vm.disabled).toBe(false)
+      const cancel = wrapper.find('[data-test="button-cancel"]')
+      await cancel.trigger('click')
+      expect(wrapper.vm.form).toMatchObject({ memo: '', hours: '', amount: '0' })
+      expect(wrapper.vm.form.contributionDate).toBeUndefined()
+      expect(wrapper.vm.disabled).toBe(true)
+      const values = ['contributionDate', 'memo', 'hours', 'amount'].map(
+        (name) => wrapper.find(`[name="${name}"]`).element.value,
+      )
+      expect(values).toEqual(['', '', '', '0'])
+      // the keyboard stays where it is
+      expect(wrapper.find('[data-test="button-cancel"]').element).toBe(cancel.element)
+    })
+
     it('locks the button while it may not go, and stays as it is while the form is sent', async () => {
       expect(wrapper.vm.disabled).toBe(false)
       attached().opening.value = true

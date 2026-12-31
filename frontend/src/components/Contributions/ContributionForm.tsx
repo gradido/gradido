@@ -96,6 +96,8 @@ export const ContributionForm = defineComponent({
 
     const now = ref(new Date()) // checked every minute, updated if day, month or year changed
     const disableSmartValidState = ref(false)
+    // new fields after "Abbrechen": a field shows whether its value is valid only once it was left
+    const fields = ref(0)
     // set to true after submit, to disable submit button
     const submitted = ref(false)
 
@@ -258,6 +260,14 @@ export const ContributionForm = defineComponent({
       submitted.value = false
     }
 
+    const cancel = () => {
+      Object.assign(form, entityDataToForm.value)
+      fields.value += 1
+      disableSmartValidState.value = false
+      attachments.clear()
+      emit('abort')
+    }
+
     expose({
       form,
       isThisMonth,
@@ -292,6 +302,7 @@ export const ContributionForm = defineComponent({
             <BRow>
               <BCol cols='12' sm='6'>
                 <ValidatedInput
+                  key={fields.value}
                   id='contribution-date'
                   modelValue={form.contributionDate}
                   name='contributionDate'
@@ -337,6 +348,7 @@ export const ContributionForm = defineComponent({
                     {{
                       default: ({ withClip }: WithClip) => (
                         <ValidatedInput
+                          key={fields.value}
                           id='contribution-memo'
                           modelValue={form.memo}
                           name='memo'
@@ -361,6 +373,7 @@ export const ContributionForm = defineComponent({
                 <BRow>
                   <BCol cols='6'>
                     <ValidatedInput
+                      key={fields.value}
                       name='hours'
                       modelValue={form.hours}
                       label={t('form.hours')}
@@ -388,13 +401,10 @@ export const ContributionForm = defineComponent({
                   <BCol>
                     <BButton
                       {...block}
-                      type='reset'
+                      type='button'
                       variant='secondary'
                       data-test='button-cancel'
-                      onClick={() => {
-                        attachments.clear()
-                        emit('abort')
-                      }}
+                      onClick={cancel}
                     >
                       {t('form.cancel')}
                     </BButton>

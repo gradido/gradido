@@ -555,6 +555,48 @@ test.describe('west of UTC', () => {
     )
   })
 
+  test('is empty after "Abbrechen", and sends nothing of what was typed before', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(page, graphql, 'contributions/contribute', {
+      ...PAGE,
+      createContribution: { id: 12 },
+    })
+    await field(page, 'contributionDate').fill('2026-11-20')
+    await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
+    await field(page, 'hours').fill('5')
+    await expect(submit(page)).toBeEnabled()
+    // the pointer over the button shows what is missing
+    await submit(page).hover()
+    await page_(page).getByTestId('button-cancel').click()
+    for (const [name, empty] of [
+      ['contributionDate', ''],
+      ['memo', ''],
+      ['hours', ''],
+      ['amount', '0'],
+    ]) {
+      await expect(field(page, name)).toHaveValue(empty)
+    }
+    await expect(submit(page)).toBeDisabled()
+    // begun anew: nothing is red before it was left
+    await expect(page_(page).locator('.is-invalid')).toHaveCount(0)
+
+    await field(page, 'contributionDate').fill('2026-11-21')
+    await field(page, 'memo').fill('Beete gegossen')
+    await expect(submit(page)).toBeDisabled()
+    await field(page, 'hours').fill('1')
+    await submit(page).click()
+    await expect(page_(page).getByTestId('success-message')).toBeVisible()
+    expect(graphql.sentFor('createContribution').map((sent) => sent.variables)).toEqual([
+      expect.objectContaining({
+        contributionDate: '2026-11-21',
+        memo: 'Beete gegossen',
+        amount: '20.00',
+      }),
+    ])
+  })
+
   test('counts the 1st of a month to its month, for a new contribution and for a change', async ({
     page,
     graphql,
