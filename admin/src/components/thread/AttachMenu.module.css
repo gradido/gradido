@@ -1,0 +1,150 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The paperclip beside a field and its menu, as in the wallet's chat (frontend,
+   AttachMenu.module.scss), in the wallet's colours of a menu (`--menu-…`); the dark ones are held
+   against the wallet's in darkModeStyles.test.ts. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.area {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.clip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bs-secondary-color);
+}
+
+.clip.is-open {
+  background: var(--bs-secondary-bg);
+  color: var(--bs-body-color);
+}
+
+/* for a mouse only: on a touch screen a tap would leave it standing */
+@media (hover: hover) {
+  .clip:hover {
+    background: var(--bs-secondary-bg);
+    color: var(--bs-body-color);
+  }
+
+  .item:hover {
+    background: var(--menu-hover);
+  }
+}
+
+.clip:disabled {
+  opacity: 0.45;
+}
+
+.clip-icon {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.menu {
+  --menu-surface: #dde1e6;
+  --menu-border: #b3bac2;
+  --menu-hover: #eef0f3;
+  --menu-text-muted: #4d555d;
+  --menu-icon: #a8732a;
+
+  position: absolute;
+  bottom: 2.75rem;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 16rem;
+  max-width: 100%;
+  padding: 0.35rem;
+  border: 1px solid var(--menu-border);
+  border-radius: 0.85rem;
+  background: var(--menu-surface);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+}
+
+.menu:not(.is-open) {
+  visibility: hidden;
+}
+
+:root[data-bs-theme='dark'] .menu {
+  --menu-surface: #50545b;
+  --menu-border: #6e727a;
+  --menu-hover: #43464c;
+  --menu-text-muted: #d2d4d7;
+  --menu-icon: #e7b45e;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  margin: 0;
+  padding: 0.4rem 0.65rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--bs-body-color);
+  font: inherit;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* the keyboard stands on the field, which is hidden: its label shows the focus */
+.clip:focus-visible,
+.item:focus-visible,
+.picker:focus-visible + .item {
+  outline: 2px solid var(--bs-link-color);
+  outline-offset: 2px;
+}
+
+.icon {
+  flex: 0 0 auto;
+  width: 1.4rem;
+  height: 1.4rem;
+  color: var(--menu-icon);
+}
+
+.words {
+  min-width: 0;
+}
+
+.label {
+  display: block;
+  font-weight: 600;
+}
+
+.hint {
+  display: block;
+  color: var(--menu-text-muted);
+  font-size: 0.8rem;
+}
+
+/* as large as a finger needs (App.css) */
+@media (width < 992px) {
+  .clip {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .menu {
+    bottom: 3.1rem;
+  }
+}

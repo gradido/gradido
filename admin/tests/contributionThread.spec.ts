@@ -168,7 +168,7 @@ test('shows a link to files as a card, and offers one for a message and a note, 
   await openRow(page)
   await expect(page.getByTestId('file-card')).toHaveAttribute('href', FILE)
   const pane = form(page).locator('.tab-pane.active')
-  const attach = pane.getByTestId('attach-file')
+  const attach = pane.getByTestId('attach')
   for (const [tab, offered] of [
     [de.moderator.message, 1],
     [de.moderator.notice, 1],
@@ -176,8 +176,44 @@ test('shows a link to files as a card, and offers one for a message and a note, 
   ] as const) {
     await formTab(page, tab).click()
     await expect(attach).toHaveCount(offered)
-    await expect(pane.getByTestId('attach-picture')).toHaveCount(offered)
   }
+})
+
+test("opens the menu of the wallet's chat behind the paperclip beside the words", async ({
+  page,
+}) => {
+  await openRow(page)
+  const pane = form(page).locator('.tab-pane.active')
+  const clip = pane.getByTestId('attach')
+  const menu = pane.getByTestId('attach-menu')
+  await expect(menu).toBeHidden()
+  await clip.click()
+  await expect(menu).toHaveText(
+    [de.attach.picture, de.attach.pictureHint, de.attach.file, de.attach.fileHint].join(''),
+  )
+  await expect(menu.locator('input')).toBeFocused()
+  // the entry opens the device's own picker, and the menu has done its work
+  const chooser = page.waitForEvent('filechooser')
+  await menu.getByText(de.attach.picture, { exact: true }).click()
+  await (await chooser).setFiles(CHOSEN)
+  await expect(pane.getByTestId('attached-picture').locator('img')).toBeVisible()
+  await expect(menu).toBeHidden()
+
+  // pasted from the menu, which has done its work then as well
+  await clip.click()
+  await expect(menu.locator('input')).toBeFocused()
+  await pasteChosen(menu.locator('input'))
+  await expect(menu).toBeHidden()
+  await expect(clip).toBeFocused()
+
+  await clip.click()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(clip).toBeFocused()
+  await clip.click()
+  await field(page).click()
+  await expect(menu).toBeHidden()
+  await expect(field(page)).toBeFocused()
 })
 
 test('shows the pictures of a thread, those of a note among them, and one large', async ({
