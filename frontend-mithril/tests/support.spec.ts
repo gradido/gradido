@@ -2,7 +2,7 @@
 // "Support": writing a request, the member's own requests with their threads, and what the
 // community says of itself.
 import type { Locator, Page } from '@playwright/test'
-import { closeFileHint } from './fixtures/fileHint'
+import { closeFileHint, openFileHint } from './fixtures/fileHint'
 import { expect, Failure, settled, test } from './fixtures/graphql'
 import {
   CHOSEN_PICTURE,
@@ -163,7 +163,7 @@ test.describe('writing', () => {
     })
     const attached = page_(page).getByTestId('chat-compose-attached')
     await words(page).fill('Was sehe ich hier?')
-    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await page_(page).getByTestId('chat-compose-picker').setInputFiles(CHOSEN_PICTURE)
     await expect(attached.locator('canvas')).toBeVisible()
     await attached.getByTestId('chat-compose-attached-remove').click()
     await expect(attached).toHaveCount(0)
@@ -193,7 +193,7 @@ test.describe('writing', () => {
     })
     await words(page).fill('Mein Bildschirm:')
     await expect(link(page)).toHaveCount(0)
-    await page_(page).getByTestId('attach-file').click()
+    await openFileHint(page_(page))
     const hint = page.getByTestId('chat-compose-file-hint')
     await expect(hint).toContainText(text('fileTransfer.stepField'))
     await closeFileHint(page, page_(page))
@@ -220,7 +220,7 @@ test.describe('writing', () => {
     await enterWallet(page, graphql, 'support/write', PAGE)
     await words(page).fill('a'.repeat(5000))
     await expect(send(page)).toBeEnabled()
-    await page_(page).getByTestId('attach-file').click()
+    await openFileHint(page_(page))
     await closeFileHint(page, page_(page))
     await link(page).fill(FILE)
     await expect(send(page)).toBeDisabled()
@@ -237,7 +237,7 @@ test.describe('writing', () => {
       createSupportTicket: new Failure('CHAT_IMAGE_NOT_ACCEPTED: SIZE'),
     })
     await words(page).fill('Was sehe ich hier?')
-    const picker = page_(page).getByTestId('attach-picture')
+    const picker = page_(page).getByTestId('chat-compose-picker')
     await picker.setInputFiles({ ...CHOSEN_PICTURE, buffer: Buffer.from('no picture') })
     await expect(page_(page).getByTestId('attach-picture-problem')).toHaveText(
       text('chatThread.imageFormat'),
@@ -333,9 +333,9 @@ test.describe('writing', () => {
     await enterWallet(page, graphql, 'support/write', PAGE)
     await words(page).fill('Wie lade ich ein Bild hoch?')
     const attached = page_(page).getByTestId('chat-compose-attached')
-    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await page_(page).getByTestId('chat-compose-picker').setInputFiles(CHOSEN_PICTURE)
     await expect(attached.locator('canvas')).toBeVisible()
-    await page_(page).getByTestId('attach-file').click()
+    await openFileHint(page_(page))
     await closeFileHint(page, page_(page))
     await link(page).fill(FILE)
     await page_(page)
@@ -510,14 +510,14 @@ test.describe('the own requests', () => {
       bibi({ alias: 'bibi' }),
     )
     await row(page, 3).getByTestId('support-ticket-chat').click()
-    const picker = row(page, 3).getByTestId('attach-picture')
+    const clip = row(page, 3).getByTestId('chat-compose-attach')
     await row(page, 3).locator('textarea').fill('Moment, ich schaue nach.')
     await row(page, 3)
       .getByRole('button', { name: text('form.reply') })
       .click()
-    await expect(picker).toBeDisabled()
+    await expect(clip).toBeDisabled()
     held.resolve(message(2, 'Moment, ich schaue nach.', OWN))
-    await expect(picker).toBeEnabled()
+    await expect(clip).toBeEnabled()
   })
 
   test('take a link to a file with a reply, under its words', async ({ page, graphql }) => {
@@ -540,7 +540,7 @@ test.describe('the own requests', () => {
     )
     await row(page, 3).getByTestId('support-ticket-chat').click()
     await row(page, 3).locator('textarea').fill('Dieser:')
-    await row(page, 3).getByTestId('attach-file').click()
+    await openFileHint(row(page, 3))
     await expect(page.getByTestId('chat-compose-file-hint')).toContainText(
       text('fileTransfer.stepField'),
     )
@@ -578,7 +578,7 @@ test.describe('the own requests', () => {
     await row(page, 3).getByTestId('support-ticket-chat').click()
     const answer = row(page, 3).getByRole('button', { name: text('form.reply') })
     await expect(answer).toBeDisabled()
-    await row(page, 3).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await row(page, 3).getByTestId('chat-compose-picker').setInputFiles(CHOSEN_PICTURE)
     await answer.click()
     await expect(row(page, 3).getByTestId('chat-bubble-image')).toBeVisible()
     await expect(row(page, 3).getByTestId('chat-compose-attached')).toHaveCount(0)

@@ -8,7 +8,7 @@ import { toastSuccess } from '@/components/ui/Toasts'
 import { t } from '@/i18n'
 import type { ThreadMessage as Message } from '@/schema'
 import arrowUp from '~icons/bi/arrow-up-short'
-import { Attachments } from './Attachments'
+import { Attachments, withClip } from './Attachments'
 import { AttachmentsDraft } from './AttachmentsDraft'
 import type { PictureQuery } from './pictureQueries'
 import { ThreadMessage } from './ThreadMessage'
@@ -71,19 +71,22 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
             m('small.ps-2.pt-3', t('form.reply')),
             m(
               'div',
-              m('textarea.form-control', {
-                value: this.#words,
-                placeholder: t('form.memo'),
-                maxlength: wordsMax,
-                // what is typed while they are on their way would go with them, or be lost
-                disabled: attachments.held,
-                rows: 8,
-                // the template's height of a field would override `rows`
-                style: { height: 'auto' },
-                oninput: (event: InputEvent & { target: HTMLTextAreaElement }) => {
-                  this.#words = event.target.value
-                },
-              }),
+              withClip(
+                attachments,
+                m('textarea.form-control', {
+                  value: this.#words,
+                  placeholder: t('form.memo'),
+                  maxlength: wordsMax,
+                  // what is typed while they are on their way would go with them, or be lost
+                  disabled: attachments.held,
+                  rows: 8,
+                  // the template's height of a field would override `rows`
+                  style: { height: 'auto' },
+                  oninput: (event: InputEvent & { target: HTMLTextAreaElement }) => {
+                    this.#words = event.target.value
+                  },
+                }),
+              ),
               // the link came after the words, and left them less room
               tooLong &&
                 m(
@@ -91,7 +94,7 @@ export class Thread implements m.ClassComponent<ThreadAttrs> {
                   { role: 'alert' },
                   t('form.validation.memo.max', { max: wordsMax }),
                 ),
-              m(Attachments, { class: 'mt-2', draft: attachments }),
+              m(Attachments, { draft: attachments }),
               m(
                 '.row.mt-4.mb-4',
                 m(

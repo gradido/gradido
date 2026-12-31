@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { h } from 'vue'
 import { CHAT_IMAGE_UNEDITED } from '@/utils/chatImageEdit'
 import { isComputer } from '@/utils/isComputer'
 import { useAttachments } from '@/composables/useAttachments'
@@ -33,21 +34,28 @@ let attachments
 const mountIn = (props = {}) => {
   attachments = useAttachments()
   return mount(
+    () => [
+      h('form', [
+        h(
+          MessageAttachments,
+          { attachments, ...props },
+          { default: ({ withClip }) => withClip(h('textarea')) },
+        ),
+      ]),
+      h('input', { class: 'other' }),
+    ],
     {
-      components: { MessageAttachments },
-      props: ['more'],
-      template:
-        '<form><textarea /><MessageAttachments v-bind="more" /></form><input class="other">',
-    },
-    {
-      props: { more: { attachments, ...props } },
       attachTo: document.body,
       global: { stubs: { BModal: true }, mocks: { $i18n: { locale: 'de' } } },
     },
   )
 }
 
-const choose = async (wrapper, file, field = 'attach-picture') => {
+const clip = (wrapper) => wrapper.find('[data-test="chat-compose-attach"]')
+const menu = (wrapper) => wrapper.find('[data-test="chat-compose-menu"]')
+const hint = (wrapper) => wrapper.findComponent({ name: 'ChatFileHint' })
+
+const choose = async (wrapper, file, field = 'chat-compose-picker') => {
   const input = wrapper.find(`[data-test="${field}"]`)
   Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
   await input.trigger('change')
@@ -71,6 +79,16 @@ describe('MessageAttachments', () => {
     mockOpenChatImage.mockResolvedValue(SOURCE)
   })
 
+  it("sets the chat's paperclip beside the field, and sends nothing with it", async () => {
+    wrapper = mountIn()
+    const row = wrapper.find('textarea').element.parentElement
+    expect(row.firstElementChild.contains(clip(wrapper).element)).toBe(true)
+    expect(clip(wrapper).attributes('type')).toBe('button')
+    expect(menu(wrapper).classes()).not.toContain('is-open')
+    await clip(wrapper).trigger('click')
+    expect(menu(wrapper).classes()).toContain('is-open')
+  })
+
   it('takes a picture chosen', async () => {
     wrapper = mountIn()
     await choose(wrapper, photo())
@@ -79,22 +97,25 @@ describe('MessageAttachments', () => {
 
   it('offers the camera where there is one, not on a computer', async () => {
     wrapper = mountIn()
-    expect(wrapper.find('[data-test="attach-camera"]').exists()).toBe(false)
+    const camera = () => wrapper.find('[data-test="chat-compose-camera-field"]')
+    await clip(wrapper).trigger('click')
+    expect(camera().exists()).toBe(false)
     wrapper.unmount()
     isComputer.mockReturnValue(false)
     wrapper = mountIn()
-    expect(wrapper.find('[data-test="attach-camera"]').attributes('capture')).toBe('environment')
-    await choose(wrapper, photo(), 'attach-camera')
+    await clip(wrapper).trigger('click')
+    expect(camera().attributes('capture')).toBe('environment')
+    await choose(wrapper, photo(), 'chat-compose-camera-field')
     expect(attachments.picture.value).toEqual(PICTURE)
   })
 
-  it('says why a picture cannot be opened, until the next one', async () => {
+  it('says why a picture cannot be opened, until the menu opens for the next one', async () => {
     mockOpenChatImage.mockRejectedValueOnce({ problem: 'HEIC' })
     wrapper = mountIn()
     await choose(wrapper, photo())
     const problem = () => wrapper.find('[data-test="attach-picture-problem"]')
     expect(problem().text()).toBe('chatThread.imageHeic')
-    await choose(wrapper, photo())
+    await clip(wrapper).trigger('click')
     expect(problem().exists()).toBe(false)
   })
 
@@ -104,8 +125,10 @@ describe('MessageAttachments', () => {
     expect((await paste(wrapper.find('.other').element, photo())).defaultPrevented).toBe(false)
     expect((await paste(field, photo(), 'words win')).defaultPrevented).toBe(false)
     expect(mockOpenChatImage).not.toHaveBeenCalled()
+    await clip(wrapper).trigger('click')
     expect((await paste(field, photo())).defaultPrevented).toBe(true)
     expect(attachments.picture.value).toEqual(PICTURE)
+    expect(menu(wrapper).classes()).not.toContain('is-open')
   })
 
   it('changes nothing while the message is on its way', async () => {
@@ -113,7 +136,7 @@ describe('MessageAttachments', () => {
     attachments.picture.value = PICTURE
     attachments.fileLinkShown.value = true
     await flushPromises()
-    expect(wrapper.find('[data-test="attach-picture"]').attributes('disabled')).toBeDefined()
+    expect(clip(wrapper).attributes('disabled')).toBeDefined()
     expect(wrapper.find('input[name="fileLink"]').attributes('disabled')).toBeDefined()
     expect(wrapper.find('[data-test="chat-compose-attached-remove"]').exists()).toBe(false)
     await paste(wrapper.find('textarea').element, photo())
@@ -135,14 +158,18 @@ describe('MessageAttachments', () => {
     await wrapper.find('[data-test="chat-compose-attached-remove"]').trigger('click')
     expect(attachments.picture.value).toBeNull()
     expect(attachments.fileLink.value).toBe(LINK)
-    expect(document.activeElement).toBe(wrapper.find('[data-test="attach-picture"]').element)
+    expect(document.activeElement).toBe(clip(wrapper).element)
   })
 
   it('has the field for the link once the hint to SwissTransfer was opened', async () => {
     wrapper = mountIn()
+    // whose last step leads into it
+    expect(hint(wrapper).props('lastStep')).toBe('fileTransfer.stepField')
     const field = () => wrapper.find('input[name="fileLink"]')
     expect(field().exists()).toBe(false)
-    await wrapper.find('[data-test="attach-file"]').trigger('click')
+    await clip(wrapper).trigger('click')
+    await wrapper.find('[data-test="chat-compose-file"]').trigger('click')
+    expect(hint(wrapper).props('modelValue')).toBe(true)
     await field().setValue(LINK)
     expect(attachments.fileLink.value).toBe(LINK)
     expect(wrapper.find('.invalid-feedback').exists()).toBe(false)

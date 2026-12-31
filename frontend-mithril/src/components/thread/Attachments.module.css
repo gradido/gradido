@@ -1,12 +1,20 @@
 /* AI-GENERATED — not an architecture reference */
 
-/* The picture chosen, over the buttons: a small square of it, what it is, and the round button
-   that takes it off, as in the chat. */
+/* The paperclip beside the field, at its foot, as in the chat. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+/* The picture chosen, under the field: a small square of it, what it is, and the round button that
+   takes it off, as in the chat. */
 .attached {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  margin: 0 0 0.5rem;
+  margin: 0.5rem 0;
   padding: 0.4rem;
   border: 1px solid var(--border, #dee2e6);
   border-radius: 0.75rem;
@@ -61,8 +69,7 @@
   color: inherit;
 }
 
-.remove:focus-visible,
-.pick:focus-within {
+.remove:focus-visible {
   outline: 2px solid var(--success, #047006);
   outline-offset: 2px;
 }

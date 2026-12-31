@@ -75,7 +75,7 @@ vi.mock('@/components/Chat/MessageAttachments', () => ({
   MessageAttachments: {
     name: 'MessageAttachments',
     props: ['attachments', 'held'],
-    template: '<div />',
+    template: '<div><slot :with-clip="(field) => field" /></div>',
   },
 }))
 vi.mock('@/components/ThemedSelect', () => ({

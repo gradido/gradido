@@ -37,6 +37,8 @@ export type FieldAttrs<TSchema extends v.GenericSchema<string, unknown>> = m.Att
   keptLines?: number
   /** a button at its end that empties it */
   clearable?: boolean
+  /** what stands around the input, under its label: the paperclip beside it (`withClip`) */
+  around?: (control: m.Vnode) => m.Children
 }
 
 /**
@@ -152,6 +154,7 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
       status,
       keptLines,
       clearable,
+      around,
       'data-test': dataTest,
       ...input
     },
@@ -194,13 +197,15 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
                 icon(xCircle, { width: '17px', height: '17px' }),
               ),
             )
-          : control,
+          : (around?.(control) ?? control),
         m(
           '.invalid-feedback',
           {
             id: feedbackId,
-            // Bootstrap shows it beside an input that is invalid: not behind the button, nor before
-            class: clearable || keptLines ? 'd-block' : undefined,
+            // Bootstrap shows it right behind an input that is invalid: not behind the button or what
+            // stands around, nor before
+            class:
+              clearable || keptLines || (around && state === 'invalid') ? 'd-block' : undefined,
             style: keptLines ? { minHeight: `${keptLines * 1.5}em` } : undefined,
             'aria-live': status === undefined ? undefined : 'polite',
           },

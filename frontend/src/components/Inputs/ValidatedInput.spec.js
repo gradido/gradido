@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
+import { h } from 'vue'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
 import * as yup from 'yup'
 import { BFormInvalidFeedback, BFormInput, BFormTextarea, BFormGroup } from 'bootstrap-vue-next'
@@ -102,6 +103,20 @@ describe('ValidatedInput', () => {
     await wrapper.vm.$nextTick()
     expect(input.classes()).toContain('is-invalid')
     expect(wrapper.text()).toContain('this must be at least 3 characters')
+  })
+
+  // Bootstrap shows the message by itself only right behind the field.
+  it('shows the message also where something stands around the field', async () => {
+    wrapper = createWrapper({
+      modelValue: 'a',
+      around: (field) => h('div', { class: 'around' }, [h('button'), field]),
+    })
+    const input = wrapper.find('.around > input')
+    const message = wrapper.find('.invalid-feedback')
+    expect(wrapper.find('.around').element.contains(message.element)).toBe(false)
+    expect(message.classes()).not.toContain('d-block')
+    await input.trigger('blur')
+    expect(message.classes()).toContain('d-block')
   })
 
   it('emits update:modelValue on input', async () => {

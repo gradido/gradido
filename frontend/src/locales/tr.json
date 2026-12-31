@@ -522,7 +522,6 @@
       "yourContribution": "Yaptığın hizmetin topluma katkısı"
     },
     "isEdited": "katkıyı düzenledi",
-    "memoIsPublic": "Açıklaman topluluk listesinde görünür ve orada bütün üyeler tarafından görülebilir. Adının yerine katkının numarası yazar.",
     "noContributions": {
       "allContributions": "Henüz hiç katkı gönderilmedi.",
       "emptyPage": "Bu sayfa boş.",
@@ -660,8 +659,6 @@
   },
   "existingGradidoAccount": "Zaten bir {communityName} hesabın var mı?",
   "fileTransfer": {
-    "attach": "Dosya ekle",
-    "attachPicture": "Görsel ekle",
     "field": "Dosyanın bağlantısı",
     "fieldHint": "Görseli ve bağlantıyı yalnızca sen ve moderasyon görür, topluluk görmez.",
     "stepField": "Sonra formda “Dosyanın bağlantısı” alanına yapıştır."

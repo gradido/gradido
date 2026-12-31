@@ -1,26 +1,36 @@
 // AI-GENERATED — not an architecture reference
-import { computed, defineComponent, type PropType, ref, useId, type VNode, withKeys } from 'vue'
+import {
+  computed,
+  defineComponent,
+  type PropType,
+  ref,
+  type SlotsType,
+  useId,
+  type VNode,
+  withKeys,
+} from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AttachFile } from '@/components/Chat/AttachFile'
+import { AttachMenu, type AttachMenuHandle } from '@/components/Chat/AttachMenu'
 import { ChatImageEditor } from '@/components/Chat/ChatImageEditor'
 import { ChosenPicturePreview } from '@/components/Chat/ChosenPicturePreview'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
 import type { Attachments } from '@/composables/useAttachments'
 import { usePastedImage } from '@/composables/usePastedImage'
 import { chatImageProblemWords } from '@/utils/chatImage'
-import { isComputer } from '@/utils/isComputer'
 import type { ChosenPicture } from '@/utils/messagePicture'
 import { pasteIsFor } from '@/utils/pastedImage'
 import { fileLinkRules } from '@/validationSchemas'
-import IMdiCamera from '~icons/mdi/camera'
-import IMdiImage from '~icons/mdi/image'
 import classes from './MessageAttachments.module.scss'
 
+/** What the slot is handed: sets the paperclip beside the field of the words. */
+export type WithClip = { withClip: (field: VNode) => VNode }
+
 /**
- * Under the words of a contribution, of a support request or of a message in their threads: what
- * goes with them (useAttachments, which the form holds), with the chat's means. A picture --
- * chosen, taken with a phone's camera or pasted, turned and cut in the chat's editor, one a message
- * -- and the way of a file, through SwissTransfer, with the field for its link.
+ * The words of a contribution, of a support request or of a message in their threads, and what goes
+ * with them (useAttachments, which the form holds), with the chat's means. The slot is the field of
+ * the words, with the chat's paperclip beside it (`withClip`); under it stand the picture -- chosen,
+ * taken with a phone's camera or pasted, turned and cut in the chat's editor, one a message -- and
+ * the field for the link to a file, which goes through SwissTransfer.
  *
  * `held`: the words are on their way, nothing changes until they are there.
  */
@@ -30,61 +40,62 @@ export const MessageAttachments = defineComponent({
     attachments: { type: Object as PropType<Attachments>, required: true },
     held: { type: Boolean, default: false },
   },
-  setup(props) {
+  slots: Object as SlotsType<{ default: WithClip }>,
+  setup(props, { slots }) {
     const { t } = useI18n()
     const id = useId()
     const root = ref<HTMLElement | null>(null)
-    const picker = ref<HTMLInputElement | null>(null)
+    const menu = ref<AttachMenuHandle | null>(null)
     const editing = ref(false)
     const { picture, opening, problem, open, choose, removePicture, fileLink, fileLinkShown } =
       props.attachments
     const problemWords = computed(() => chatImageProblemWords(problem.value, t))
-    // on a computer `capture` does nothing, and the button would be a second "Bild anhängen"
-    const offersCamera = !isComputer()
 
     // In the form the keyboard stands in: a page can show several.
-    usePastedImage(open, (event: ClipboardEvent) => {
-      const form = root.value?.closest('form')
-      return (
-        !props.held &&
-        pasteIsFor(event, root.value) &&
-        !!form?.contains(event.target as Node | null)
-      )
-    })
+    usePastedImage(
+      (file: File) => {
+        menu.value?.close({ focusClip: true })
+        open(file)
+      },
+      (event: ClipboardEvent) => {
+        const form = root.value?.closest('form')
+        return (
+          !props.held &&
+          pasteIsFor(event, root.value) &&
+          !!form?.contains(event.target as Node | null)
+        )
+      },
+    )
 
     const remove = () => {
       removePicture()
-      picker.value?.focus({ preventScroll: true })
+      menu.value?.focus()
     }
 
-    /** A label for a field hidden from the eye only: the keyboard and an embedded frame reach it. */
-    const pickButton = (
-      name: 'picture' | 'camera',
-      words: string,
-      icon: VNode,
-      more: object = {},
-    ) => (
-      <span>
-        <input
-          id={`${id}-${name}`}
-          type='file'
-          accept='image/*'
+    const withClip = (field: VNode) => (
+      <div class={classes.row}>
+        <AttachMenu
+          ref={menu}
+          lastStep={t('fileTransfer.stepField')}
           disabled={props.held}
-          class={['visually-hidden', classes.field]}
-          data-test={`attach-${name}`}
-          onChange={choose}
-          {...more}
+          onOpen={() => {
+            problem.value = null
+          }}
+          onPicture={choose}
+          onFile={() => {
+            fileLinkShown.value = true
+          }}
         />
-        <label for={`${id}-${name}`} class='btn btn-sm btn-outline-secondary mb-0'>
-          {icon} {words}
-        </label>
-      </span>
+        {field}
+      </div>
     )
 
     return () => (
       <div ref={root}>
+        {slots.default({ withClip })}
         {opening.value || picture.value ? (
           <ChosenPicturePreview
+            class='mt-2'
             picture={picture.value}
             preparing={opening.value || props.held}
             onEdit={() => {
@@ -94,33 +105,10 @@ export const MessageAttachments = defineComponent({
           />
         ) : null}
         {problem.value ? (
-          <p class='small text-danger mb-2' role='alert' data-test='attach-picture-problem'>
+          <p class='small text-danger mt-2 mb-0' role='alert' data-test='attach-picture-problem'>
             {problemWords.value}
           </p>
         ) : null}
-        <div class='d-flex flex-wrap gap-2'>
-          {pickButton(
-            'picture',
-            t('fileTransfer.attachPicture'),
-            <IMdiImage aria-hidden='true' />,
-            { ref: picker },
-          )}
-          {offersCamera
-            ? pickButton(
-                'camera',
-                t('chatThread.attachCamera'),
-                <IMdiCamera aria-hidden='true' />,
-                {
-                  capture: 'environment',
-                },
-              )
-            : null}
-          <AttachFile
-            onHint={() => {
-              fileLinkShown.value = true
-            }}
-          />
-        </div>
         {fileLinkShown.value ? (
           <div class='mt-3'>
             <ValidatedInput

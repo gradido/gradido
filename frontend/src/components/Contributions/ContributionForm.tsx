@@ -14,7 +14,7 @@ import {
 import { useI18n } from 'vue-i18n'
 import { date as dateSchema, number, object, string } from 'yup'
 import type { ChatImage } from '@/components/Chat/ChatBubbleImage'
-import { MessageAttachments } from '@/components/Chat/MessageAttachments'
+import { MessageAttachments, type WithClip } from '@/components/Chat/MessageAttachments'
 import { OpenCreationsAmount } from '@/components/Contributions/OpenCreationsAmount'
 import { LabeledInput } from '@/components/Inputs/LabeledInput'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
@@ -332,25 +332,25 @@ export const ContributionForm = defineComponent({
               </div>
             ) : (
               <div>
-                <ValidatedInput
-                  id='contribution-memo'
-                  modelValue={form.memo}
-                  name='memo'
-                  label={t('contribution.activity')}
-                  placeholder={t('contribution.yourActivity')}
-                  rules={validationSchema.value.fields.memo}
-                  textarea='true'
-                  disableSmartValidState={disableSmartValidState.value}
-                  onUpdate:modelValue={updateField}
-                />
-                {/* Data protection: said where the text is written, not buried in a help page.
-                    Deliberately without a duration — the wording must stay true if the community
-                    list's time window ever changes. */}
-                <div class='form-text mb-3' data-test='contribution-memo-publication-hint'>
-                  {t('contribution.memoIsPublic')}
-                </div>
                 <div class='mb-4'>
-                  <MessageAttachments attachments={attachments} held={submitted.value} />
+                  <MessageAttachments attachments={attachments} held={submitted.value}>
+                    {{
+                      default: ({ withClip }: WithClip) => (
+                        <ValidatedInput
+                          id='contribution-memo'
+                          modelValue={form.memo}
+                          name='memo'
+                          label={t('contribution.activity')}
+                          placeholder={t('contribution.yourActivity')}
+                          rules={validationSchema.value.fields.memo}
+                          textarea='true'
+                          around={withClip}
+                          disableSmartValidState={disableSmartValidState.value}
+                          onUpdate:modelValue={updateField}
+                        />
+                      ),
+                    }}
+                  </MessageAttachments>
                   {attachments.fileLinkShown.value || attachments.picture.value ? (
                     <div class='form-text' data-test='contribution-attachment-hint'>
                       {t('fileTransfer.fieldHint')}

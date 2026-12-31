@@ -11,8 +11,8 @@ export type Attached = { fileLink: string | null; image: PictureInput | null | u
 
 /**
  * What the member puts beside the words of a contribution, of a support request or of a message in
- * their threads: one picture and a link to files. The form holds it, `<MessageAttachments />` under
- * the words shows it.
+ * their threads: one picture and a link to files. The form holds it, `<MessageAttachments />`
+ * around the field of the words shows it.
  */
 export function useAttachments() {
   const picture = shallowRef<ChosenPicture | null>(null)

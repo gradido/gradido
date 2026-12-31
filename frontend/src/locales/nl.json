@@ -522,7 +522,6 @@
       "yourContribution": "Jouw bijdrage voor het algemeen belang"
     },
     "isEdited": "heeft de bijdrage bewerkt",
-    "memoIsPublic": "Jouw beschrijving verschijnt in de gemeenschapslijst en is daar voor alle leden zichtbaar. In plaats van jouw naam staat er het nummer van de bijdrage.",
     "noContributions": {
       "allContributions": "Er zijn nog geen bijdragen ingediend.",
       "emptyPage": "Deze pagina is leeg.",
@@ -660,8 +659,6 @@
   },
   "existingGradidoAccount": "Heb je al een {communityName}-account?",
   "fileTransfer": {
-    "attach": "Bestand bijvoegen",
-    "attachPicture": "Afbeelding bijvoegen",
     "field": "Link naar het bestand",
     "fieldHint": "Alleen jij en de moderatie zien de afbeelding en de link, niet de gemeenschap.",
     "stepField": "Plak hem daarna in het formulier bij ‘Link naar het bestand’."

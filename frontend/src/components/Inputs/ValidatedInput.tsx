@@ -7,6 +7,7 @@ import {
   onMounted,
   type PropType,
   ref,
+  type VNode,
   watch,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -39,6 +40,8 @@ export const ValidatedInput = defineComponent({
       default: false,
     },
     fieldId: { type: String, default: undefined },
+    /** as LabeledInput takes it */
+    around: { type: Function as PropType<(field: VNode) => VNode>, default: undefined },
   },
   emits: ['update:modelValue'],
   setup(props, { attrs, emit }) {
@@ -130,13 +133,18 @@ export const ValidatedInput = defineComponent({
         label={props.label}
         name={props.name}
         fieldId={props.fieldId}
+        around={props.around}
         onBlur={() => {
           afterFirstInput.value = true
         }}
         onUpdate:modelValue={updateValue}
       >
         {errorMessage.value ? (
-          <BFormInvalidFeedback>{errorMessage.value}</BFormInvalidFeedback>
+          // the state shows it: Bootstrap's own rule wants it right behind the field, and something may
+          // stand around that (`around`)
+          <BFormInvalidFeedback state={smartValidState.value}>
+            {errorMessage.value}
+          </BFormInvalidFeedback>
         ) : null}
       </LabeledInput>
     )
