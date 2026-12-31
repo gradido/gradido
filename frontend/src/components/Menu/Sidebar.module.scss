@@ -48,32 +48,11 @@
   white-space: nowrap;
 }
 
-/* The symbol and its mark: the mark hangs on the symbol's corner and takes no room in the row,
-   so nothing moves when it comes and goes. */
+/* The symbol and its mark (CountBadge): the mark hangs on the symbol's corner and takes no room
+   in the row, so nothing moves when it comes and goes. */
 .sidebar :global(.chat-menu-icon) {
   position: relative;
   display: inline-flex;
-}
-
-/* Gold B with white figures, the gold of the chat's send buttons (E-032 point 5); round for one
-   figure, a pill for "99+", which grows to the left over the symbol and not into the word. A
-   ring in the colour of the menu card keeps it off the symbol's lines. */
-.sidebar :global(.chat-unread-badge) {
-  position: absolute;
-  top: -0.5rem;
-  right: -0.4rem;
-  min-width: 1.05rem;
-  height: 1.05rem;
-  padding: 0 0.28rem;
-  border-radius: 0.525rem;
-  background: #c08935;
-  box-shadow: 0 0 0 2px var(--surface, #fff);
-  color: #fff;
-  font-size: 0.66rem;
-  font-weight: 700;
-  line-height: 1.05rem;
-  text-align: center;
-  white-space: nowrap;
 }
 
 /* The second mark of "Admin" (MG3), on the lower corner: as far below the symbol as the first

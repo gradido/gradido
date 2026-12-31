@@ -12,6 +12,7 @@ import {
 } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { RouterLink, useRoute } from 'vue-router'
+import { CountBadge } from '@/components/CountBadge'
 import { chatUnreadConversations } from '@/composables/useChatUpdates'
 import { contributionsInProgress } from '@/composables/useContributionsInProgress'
 import {
@@ -67,27 +68,6 @@ export const Sidebar = defineComponent({
       () => store.supportTicketsActive !== false || supportTicketsUnfinished.value > 0,
     )
 
-    /**
-     * The figure on the mark: the number up to 99, then "99+". The menu is narrow, and past that
-     * the exact figure tells nobody anything the sentence for screen readers does not say.
-     */
-    const chatUnreadFigure = computed(() =>
-      chatUnreadConversations.value > 99 ? '99+' : String(chatUnreadConversations.value),
-    )
-    const supportBadgeFigure = computed(() =>
-      supportTicketsInProgress.value > 99 ? '99+' : String(supportTicketsInProgress.value),
-    )
-    const creationBadgeFigure = computed(() =>
-      contributionsInProgress.value > 99 ? '99+' : String(contributionsInProgress.value),
-    )
-    const adminCreationsFigure = computed(() =>
-      moderationCreationsWaiting.value > 99 ? '99+' : String(moderationCreationsWaiting.value),
-    )
-    const adminSupportFigure = computed(() =>
-      moderationSupportTicketsWaiting.value > 99
-        ? '99+'
-        : String(moderationSupportTicketsWaiting.value),
-    )
     // the sentence the mouse sees on the mark; a screen reader hears it after the word, with a full
     // stop, so that the two sentences of the entry are not read as one
     const adminCreationsSentence = computed(() =>
@@ -196,15 +176,10 @@ export const Sidebar = defineComponent({
                   <div class='sidebar-menu-item-wrapper chat-menu-item'>
                     <span class='chat-menu-icon'>
                       <IMdiPeopleGroup class='svg-icon' data-test='creation-menu-icon' />
-                      {contributionsInProgress.value > 0 ? (
-                        <span
-                          class='chat-unread-badge'
-                          aria-hidden='true'
-                          data-test='creation-badge'
-                        >
-                          {creationBadgeFigure.value}
-                        </span>
-                      ) : null}
+                      <CountBadge
+                        count={contributionsInProgress.value}
+                        data-test='creation-badge'
+                      />
                     </span>
                     <span class='ms-2 chat-menu-label'>{t('creation')}</span>
                     {contributionsInProgress.value > 0 ? (
@@ -255,15 +230,10 @@ export const Sidebar = defineComponent({
                 <div class='sidebar-menu-item-wrapper chat-menu-item'>
                   <span class='chat-menu-icon'>
                     <IMdiChatOutline class='svg-icon' data-test='chat-menu-icon' />
-                    {chatUnreadConversations.value > 0 ? (
-                      <span
-                        class='chat-unread-badge'
-                        aria-hidden='true'
-                        data-test='chat-unread-badge'
-                      >
-                        {chatUnreadFigure.value}
-                      </span>
-                    ) : null}
+                    <CountBadge
+                      count={chatUnreadConversations.value}
+                      data-test='chat-unread-badge'
+                    />
                   </span>
                   <span class='ms-2 chat-menu-label'>{t('navigation.contacts')}</span>
                   {chatUnreadConversations.value > 0 ? (
@@ -301,15 +271,10 @@ export const Sidebar = defineComponent({
                   <div class='sidebar-menu-item-wrapper chat-menu-item'>
                     <span class='chat-menu-icon'>
                       <IMdiHelpCircle class='svg-icon' data-test='support-menu-icon' />
-                      {supportTicketsInProgress.value > 0 ? (
-                        <span
-                          class='chat-unread-badge'
-                          aria-hidden='true'
-                          data-test='support-badge'
-                        >
-                          {supportBadgeFigure.value}
-                        </span>
-                      ) : null}
+                      <CountBadge
+                        count={supportTicketsInProgress.value}
+                        data-test='support-badge'
+                      />
                     </span>
                     <span class='ms-2 chat-menu-label'>{t('navigation.support')}</span>
                     {supportTicketsInProgress.value > 0 ? (
@@ -366,26 +331,17 @@ export const Sidebar = defineComponent({
                           out as the one lit symbol in the list, although this entry can never be the
                           open one: it leaves for the admin interface. (Bernd, 08.10.2026) */}
                       <IBiShieldCheck class='svg-icon' data-test='admin-menu-icon' />
-                      {moderationCreationsWaiting.value > 0 ? (
-                        <span
-                          class='chat-unread-badge'
-                          aria-hidden='true'
-                          title={adminCreationsSentence.value}
-                          data-test='admin-creations-badge'
-                        >
-                          {adminCreationsFigure.value}
-                        </span>
-                      ) : null}
-                      {moderationSupportTicketsWaiting.value > 0 ? (
-                        <span
-                          class='chat-unread-badge chat-unread-badge-below'
-                          aria-hidden='true'
-                          title={adminSupportSentence.value}
-                          data-test='admin-support-badge'
-                        >
-                          {adminSupportFigure.value}
-                        </span>
-                      ) : null}
+                      <CountBadge
+                        count={moderationCreationsWaiting.value}
+                        title={adminCreationsSentence.value}
+                        data-test='admin-creations-badge'
+                      />
+                      <CountBadge
+                        count={moderationSupportTicketsWaiting.value}
+                        class='chat-unread-badge-below'
+                        title={adminSupportSentence.value}
+                        data-test='admin-support-badge'
+                      />
                     </span>
                     <span class='ms-2 chat-menu-label'>{t('navigation.admin_area')}</span>
                     {moderationCreationsWaiting.value > 0 ? (
