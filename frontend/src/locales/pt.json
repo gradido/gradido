@@ -1146,6 +1146,7 @@
         "liste": "Lista",
         "normal": "normal"
       },
+      "m": "m",
       "noWebgl": "Este mapa precisa de WebGL 2. O teu navegador não o suporta — a lista mostra os mesmos resultados.",
       "radius": "Raio",
       "radiusHintFern": "Aplica-se à pesquisa supra-regional. O raio regional mantém-se em {km} km.",

@@ -1146,6 +1146,7 @@
         "liste": "Lijst",
         "normal": "normaal"
       },
+      "m": "m",
       "noWebgl": "Deze kaart heeft WebGL 2 nodig. Je browser ondersteunt het niet — de lijst toont dezelfde resultaten.",
       "radius": "Straal",
       "radiusHintFern": "Geldt voor het bovenregionale zoeken. De regionale straal blijft op {km} km.",

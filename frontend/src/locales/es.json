@@ -1146,6 +1146,7 @@
         "liste": "Lista",
         "normal": "normal"
       },
+      "m": "m",
       "noWebgl": "Este mapa necesita WebGL 2. Tu navegador no lo admite — la lista muestra los mismos resultados.",
       "radius": "Radio",
       "radiusHintFern": "Se aplica a la búsqueda suprarregional. El radio regional se mantiene en {km} km.",

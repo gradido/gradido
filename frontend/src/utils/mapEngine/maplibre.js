@@ -201,10 +201,12 @@ function makeMarker(map, options) {
  * `{ success: false, error }` where MapLibre refuses - it needs WebGL 2 and throws from its
  * constructor where the device has none (K-013).
  *
- * `look` picks the style (utils/mapStyle), `locale` the language of its place names.
+ * `look` picks the style (utils/mapStyle), `locale` the language of its place names. `units` are
+ * the words the scale counts in (`addScale`), as `{ km, m }`; MapLibre writes Latin letters of
+ * its own where a page names none.
  */
 export function createMap(container, options = {}) {
-  const { center, zoom, maxZoom, look = 'normal', locale } = options
+  const { center, zoom, maxZoom, look = 'normal', locale, units } = options
 
   let map
   try {
@@ -214,7 +216,11 @@ export function createMap(container, options = {}) {
       center: lngLatOf(center),
       ...(zoom === undefined ? {} : { zoom: zoom - ZOOM_OFFSET }),
       ...(maxZoom === undefined ? {} : { maxZoom: maxZoom - ZOOM_OFFSET }),
-      attributionControl: { compact: true },
+      ...(units
+        ? { locale: { 'ScaleControl.Kilometers': units.km, 'ScaleControl.Meters': units.m } }
+        : {}),
+      // The credit is hung up below, in the corner it belongs to.
+      attributionControl: false,
       renderWorldCopies: false,
       dragRotate: false,
       pitchWithRotate: false,
@@ -226,6 +232,11 @@ export function createMap(container, options = {}) {
   }
   map.touchZoomRotate.disableRotation()
   map.keyboard.disableRotation()
+
+  // The credit of the map data, always open. MapLibre's compact form puts a round "i" beside it
+  // that does nothing but fold it away, and folds it by itself at the first drag (Bernd,
+  // 31.12.2026). Bottom left on every map, which leaves the right for the scale.
+  map.addControl(new maplibregl.AttributionControl({ compact: false }), CORNER.bottomleft)
 
   let currentLook = look
 
@@ -425,6 +436,15 @@ export function createMap(container, options = {}) {
 
       addZoomControl: (position = 'topleft') => {
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), CORNER[position])
+      },
+
+      /**
+       * A line as long as a round distance on the ground (1, 2, 3, 5, 10 and their multiples),
+       * measured in the middle of the map; it follows every move. It counts in the `units` the
+       * map was built with.
+       */
+      addScale: (position = 'bottomright') => {
+        map.addControl(new maplibregl.ScaleControl(), CORNER[position])
       },
 
       /**

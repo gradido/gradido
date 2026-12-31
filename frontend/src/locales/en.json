@@ -1146,6 +1146,7 @@
         "liste": "List",
         "normal": "normal"
       },
+      "m": "m",
       "noWebgl": "This map needs WebGL 2. Your browser does not have it — the list shows the same matches.",
       "radius": "Radius",
       "radiusHintFern": "Applies to the supra-regional search. The regional radius stays at {km} km.",

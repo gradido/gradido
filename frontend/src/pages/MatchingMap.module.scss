@@ -63,6 +63,28 @@
   background-color: rgb(0 0 0 / 5%);
 }
 
+/* The credit lies in the very corner, with no air around it, so it takes as little of the map as
+   it can (Bernd, 31.12.2026). The corner of the shell is round (26 px, .gradido-border-radius)
+   and cuts off what lies in it: the wider padding on the left keeps the first letter clear of
+   the curve. `.maplibregl-ctrl` as well, for MapLibre's own rule is written with both. The
+   colour is said here because MapLibre says none: the credit took the page's own, which in the
+   dark wallet is a light grey - on the white of the two light maps nobody could read it. */
+.map-shell :global(.maplibregl-ctrl.maplibregl-ctrl-attrib) {
+  padding: 0 8px 0 16px;
+  border-top-right-radius: 8px;
+  color: #212529;
+  background-color: rgb(255 255 255 / 75%);
+}
+
+/* The scale: MapLibre's bracket, its number in the size of the credit across from it. The map
+   shows through it (Bernd, 31.12.2026). */
+.map-shell :global(.maplibregl-ctrl-scale) {
+  background-color: transparent;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
 /* The field rides the map, so it wears the map's chrome and not the wallet's theme: white
    with a translucent rim and black marks, like the zoom buttons beside it, whichever theme
    the wallet is in. It paints itself out of --surface and --border (GeoSearchField), and
@@ -672,8 +694,8 @@
     color: var(--dark-mark);
   }
 
-  /* MapLibre's zoom marks and the sign that opens its small print are pictures, not letters,
-     so they are turned light instead of coloured: the marks are #333, inverted #ccc, and
+  /* MapLibre's zoom marks are pictures, not letters, so they are turned light instead of
+     coloured: the marks are #333, inverted #ccc, and
      brightened by 1.14 they come to the light of --dark-mark (compared side by side in a
      browser, 16.09.2026). */
   :global(.maplibregl-ctrl-group) {
@@ -705,8 +727,9 @@
     color: rgb(255 255 255 / 80%);
   }
 
-  :global(.maplibregl-ctrl-attrib-button) {
-    filter: invert(1);
+  :global(.maplibregl-ctrl-scale) {
+    border-color: var(--dark-mark);
+    color: var(--dark-mark);
   }
 }
 

@@ -1146,6 +1146,7 @@
         "liste": "Liste",
         "normal": "normal"
       },
+      "m": "m",
       "noWebgl": "Diese Karte braucht WebGL 2. Dein Browser hat es nicht — die Liste zeigt dieselben Treffer.",
       "radius": "Radius",
       "radiusHintFern": "Gilt für die überregionale Suche. Der regionale Radius bleibt bei {km} km.",

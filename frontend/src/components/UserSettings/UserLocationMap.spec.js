@@ -257,6 +257,11 @@ describe('UserLocationMap', () => {
       )
       expect(buttons?.[1]).toMatch(/width: 30px;/)
       expect(buttons?.[1]).toMatch(/height: 30px;/)
+      // The credit lies on a light map in the dark wallet too, and MapLibre gives it no colour.
+      const credit = source.match(
+        /\n\.map-container :global\(\.maplibregl-ctrl-attrib\) \{([^}]*)\}/,
+      )
+      expect(credit?.[1]).toMatch(/color: #212529;/)
     })
   })
 })
