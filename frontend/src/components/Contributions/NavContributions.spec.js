@@ -51,6 +51,12 @@ describe('NavContributions', () => {
     it('mark the tab of the route it stands on', async () => {
       const links = (await mountAt('/contributions/own-contributions', CONTRIBUTIONS)).findAll('a')
       expect(links.map((link) => link.classes('router-link-active'))).toEqual([false, true, false])
+      // The colour says it to the eye, this to a screen reader.
+      expect(links.map((link) => link.attributes('aria-current'))).toEqual([
+        undefined,
+        'page',
+        undefined,
+      ])
     })
   })
 
@@ -81,6 +87,33 @@ describe('NavContributions', () => {
         await mountAt('/support/my-requests', { routeBase: '/support/', tabs: TABS })
       ).findAll('a')
       expect(links.map((link) => link.classes('router-link-active'))).toEqual([false, true])
+    })
+  })
+
+  describe('what waits behind a tab', () => {
+    const tab = (route, count) => ({
+      route,
+      label: route,
+      icon: () => h('svg', { class: 'svg-icon' }),
+      waiting: { count, sentence: `${count} new` },
+    })
+    const links = async (...tabs) =>
+      (await mountAt('/contacts/all', { routeBase: '/contacts/', tabs })).findAll('a')
+
+    it('stands as a number on the sign, for the eye, and as a sentence after the word', async () => {
+      const [link] = await links(tab('all', 3))
+      const mark = link.find('.nav-tab-sign .chat-unread-badge')
+      expect(mark.text()).toBe('3')
+      expect(mark.attributes('aria-hidden')).toBe('true')
+      expect(link.find('.visually-hidden').text()).toBe('3 new')
+      expect(link.element.textContent.replace(/\s+/g, ' ').trim()).toBe('3 all 3 new')
+    })
+
+    it('is not there where nothing waits, and the sign keeps its place', async () => {
+      const [link] = await links(tab('groups', 0))
+      expect(link.find('.chat-unread-badge').exists()).toBe(false)
+      expect(link.find('.visually-hidden').exists()).toBe(false)
+      expect(link.find('.nav-tab-sign svg').exists()).toBe(true)
     })
   })
 })

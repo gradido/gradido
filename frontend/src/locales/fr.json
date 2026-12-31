@@ -212,6 +212,7 @@
     "rename": "Renommer",
     "renameGo": "Enregistrer",
     "renameTitle": "Renommer le groupe",
+    "search": "Rechercher un groupe …",
     "since": "Groupe depuis {date}",
     "videoAskBody": "Tous les membres du groupe recevront le lien par message.",
     "videoAskTitle": "Lancer un appel vidéo dans le groupe {name} ?",
@@ -472,6 +473,7 @@
       "arrival": "connaît Gradido grâce à toi",
       "referrer": "t’a montré Gradido"
     },
+    "people": "Contacts",
     "recent": "Récents",
     "remove": {
       "body": "{name} reste dans tes contacts. Tu peux à tout moment remettre {name} en favori.",

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
+import { createMemoryHistory, createRouter } from 'vue-router'
 import router from './router'
 import routes from './routes'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -90,8 +91,8 @@ describe('router', () => {
       expect(defaultRoute.redirect()).toEqual({ path: '/login' })
     })
 
-    it('has 49 routes defined', () => {
-      expect(routes).toHaveLength(49)
+    it('has 50 routes defined', () => {
+      expect(routes).toHaveLength(50)
     })
 
     // ZE-020, F12: the layout's greeting is left out on the redeem page, so that what the
@@ -334,6 +335,39 @@ describe('router', () => {
     // Declared ahead of /matching/:tab, so this must not fall through to Matching.
     testRoute('/matching/karte', 'MatchingMap')
     testRoute('/matching/member/:gradidoID', 'MemberMatching')
+
+    /**
+     * "Kontakte & Chat" has a tab in its address (Bernd, 31.12.2026). The mails, the way back from
+     * the send form and a start all name the page without one, and with whom to open.
+     */
+    describe('the tabs of the contacts', () => {
+      const contacts = createRouter({
+        history: createMemoryHistory(),
+        routes: routes
+          .filter((r) => r.path.startsWith('/contacts') || r.path === '/:catchAll(.*)')
+          .map((r) => ({ ...r, component: { render: () => null } })),
+      })
+
+      it.each([
+        ['/contacts', '/contacts/all'],
+        ['/contacts?with=anna&community=home', '/contacts/all?with=anna&community=home'],
+        ['/contacts?group=cafe', '/contacts/all?group=cafe'],
+        ['/contacts/people', '/contacts/people'],
+        ['/contacts/groups', '/contacts/groups'],
+      ])('%s leads to %s', async (from, to) => {
+        await contacts.push(from)
+        expect(contacts.currentRoute.value.fullPath).toBe(to)
+        expect(contacts.currentRoute.value.meta).toEqual({
+          requiresAuth: true,
+          pageTitle: 'contacts',
+        })
+      })
+
+      it('knows no other tab', () => {
+        const matched = (path) => contacts.resolve(path).matched.map((r) => r.path)
+        expect(matched('/contacts/nobody')).toEqual(['/:catchAll(.*)'])
+      })
+    })
 
     describe('contributions without tab parameter', () => {
       it('redirects to contribute tab', () => {

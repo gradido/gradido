@@ -365,11 +365,22 @@ const routes = [
     },
   },
   {
-    // Everyone this member has exchanged Gradido or messages with -- "contacts & chat" in the
-    // menu, beside matching (E-031); the conversations live in the window a row opens.
-    // `?with=<gradidoID>[&community=<uuid>]` opens one from outside (pages/Contacts.tsx). No
-    // right-hand column: the list is the page.
+    // Everyone this member has exchanged Gradido or messages with, and the member's groups --
+    // "contacts & chat" in the menu, beside matching (E-031); the conversations live in the window
+    // a row opens. `?with=<gradidoID>[&community=<uuid>]` opens one from outside, `?group=<uuid>`
+    // a group (pages/Contacts.tsx): the redirect keeps them. No right-hand column: the list is the
+    // page.
     path: '/contacts',
+    component: () => import('@/pages/Contacts').then((page) => page.Contacts),
+    meta: {
+      requiresAuth: true,
+      pageTitle: 'contacts',
+    },
+    redirect: () => ({ path: '/contacts/all' }),
+  },
+  {
+    // Everything, the people alone, the groups alone (Bernd, 31.12.2026).
+    path: '/contacts/:tab(all|people|groups)',
     component: () => import('@/pages/Contacts').then((page) => page.Contacts),
     meta: {
       requiresAuth: true,

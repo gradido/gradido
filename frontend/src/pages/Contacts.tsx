@@ -11,6 +11,7 @@ import { ContactRow } from '@/components/Contacts/ContactRow'
 import { ContactsEmpty } from '@/components/Contacts/ContactsEmpty'
 import { ContactWindow } from '@/components/Contacts/ContactWindow'
 import type { Contact, ContactUser } from '@/components/Contacts/contactDisplay'
+import { NavContributions, type NavTab } from '@/components/Contributions/NavContributions'
 import { provideChatForwardTargets } from '@/composables/useChatForwardTargets'
 import { onContactListRefresh } from '@/composables/useContactsPanel'
 import { useContactWindow } from '@/composables/useContactWindow'
@@ -27,11 +28,20 @@ import { useWalletStore } from '@/store/useWalletStore'
 import { chatMemberKey } from '@/utils/chatMemberKey'
 import { memberKey } from '@/utils/gradidoAddress'
 import { noteKeyOfEntry, noteKeyOfGroup, noteKeyOfMember } from '@/utils/userNoteKeys'
+import IonPersonSharp from '~icons/ion/person-sharp'
+import MdiChatOutline from '~icons/mdi/chat-outline'
+import MdiPeopleGroup from '~icons/mdi/people-group'
 import MdiPlus from '~icons/mdi/plus'
 import classes from './Contacts.module.scss'
 
 /** A chat group as chatGroupsQuery delivers it (P5): what this page reads of it. */
-type ChatGroup = { groupUuid: string; title: string; [field: string]: unknown }
+type ChatGroup = {
+  groupUuid: string
+  title: string
+  unreadMessages?: number
+  countsInMenu?: boolean
+  [field: string]: unknown
+}
 
 /** One of the member's own notes, as userNotesQuery delivers it. */
 type UserNote = { note: string; [field: string]: unknown }
@@ -431,10 +441,60 @@ export const Contacts = defineComponent({
         .includes(needle.value) ||
       noteHas(noteKeyOfMember(contact.user, store.communityUuid))
 
+    /**
+     * The three tabs (Bernd, 31.12.2026), each an address of its own: everything, the people, the
+     * groups. The search goes through what the open one shows; a word typed stays when the tab
+     * changes. The mark on a tab counts as the one at "Chat" in the menu does: conversations with
+     * something new, not messages, and none the member took out of that number (`countsInMenu`).
+     */
+    const peopleWaiting = computed(
+      () =>
+        contacts.value.filter(
+          (contact) => contact.unreadChatMessages && contact.countsInMenu !== false,
+        ).length,
+    )
+    const groupsWaiting = computed(
+      () =>
+        groups.value.filter((group) => group.unreadMessages && group.countsInMenu !== false).length,
+    )
+    const waiting = (count: number) => ({
+      count,
+      sentence: t('chatThread.unreadBadge', { n: count }, count),
+    })
+    const tabs = computed<NavTab[]>(() => [
+      {
+        route: 'all',
+        label: t('contacts.allShort'),
+        icon: () => <MdiChatOutline class='svg-icon' />,
+        waiting: waiting(peopleWaiting.value + groupsWaiting.value),
+      },
+      {
+        route: 'people',
+        label: t('contacts.people'),
+        icon: () => <IonPersonSharp class='svg-icon' />,
+        waiting: waiting(peopleWaiting.value),
+      },
+      {
+        route: 'groups',
+        label: t('chatGroup.heading'),
+        icon: () => <MdiPeopleGroup class='svg-icon' />,
+        waiting: waiting(groupsWaiting.value),
+      },
+    ])
+    const peopleOnly = computed(() => route.params.tab === 'people')
+    const groupsOnly = computed(() => route.params.tab === 'groups')
+    const searchHint = computed(() => {
+      if (peopleOnly.value) {
+        return t('contacts.search')
+      }
+      return groupsOnly.value ? t('chatGroup.search') : t('chatForward.search')
+    })
+
     // The groups the search leaves: a word narrows them by their name, as it narrows the
     // contacts by theirs -- and by the member's own note on them. The section stands while there
     // is a group to show -- and, with no search, once the server has answered: with "Neue
-    // Gruppe", and a line that says there is none yet or that they could not be loaded.
+    // Gruppe", and a line that says there is none yet or that they could not be loaded. On the
+    // tab of the groups it stands with a search that leaves none too: nothing else is there.
     const groupRows = computed(() =>
       groups.value.filter(
         (group) =>
@@ -444,7 +504,9 @@ export const Contacts = defineComponent({
       ),
     )
     const groupsShown = computed(
-      () => groupRows.value.length > 0 || (groupsLoaded.value && !needle.value),
+      () =>
+        !peopleOnly.value &&
+        (groupRows.value.length > 0 || (groupsLoaded.value && (groupsOnly.value || !needle.value))),
     )
 
     // Read through the composable, not the `favorite` flag the server sent: a heart given on
@@ -492,12 +554,13 @@ export const Contacts = defineComponent({
       list.map((contact) => <ContactRow key={rowKey(contact)} contact={contact} onOpen={open} />)
 
     return () => (
-      <div class={['contacts', classes.contacts]}>
+      <div class={['contacts', classes.contacts, 'mt--3']}>
+        <NavContributions tabs={tabs.value} routeBase='/contacts/' />
         <BFormInput
           modelValue={search.value}
           type='search'
-          placeholder={t('contacts.search')}
-          class='mb-3'
+          placeholder={searchHint.value}
+          class='my-3'
           data-test='contacts-search'
           onUpdate:modelValue={(typed) => {
             search.value = String(typed ?? '')
@@ -507,7 +570,8 @@ export const Contacts = defineComponent({
         {/* The member's chat groups (P5), in a section of their own above the favourites (E-050
             F1a) -- as soon as they are in, whether or not the contacts are, and with "Neue
             Gruppe" also while there is none. A search narrows them by their name, and where it
-            leaves none the section steps aside for the contacts it found. */}
+            leaves none the section steps aside for the contacts it found -- on the tab of the
+            groups it says so instead. */}
         {groupsShown.value ? (
           <section
             class='mb-4'
@@ -550,6 +614,10 @@ export const Contacts = defineComponent({
               <div class='text-muted small page-text' data-test='groups-error'>
                 {t('chatGroup.notReachable')}
               </div>
+            ) : needle.value ? (
+              <div class='text-muted small page-text' data-test='groups-none-match'>
+                {t('chatGroup.count', 0)}
+              </div>
             ) : (
               <div class='text-muted small page-text' data-test='groups-none'>
                 {t('chatGroup.none')}
@@ -558,11 +626,11 @@ export const Contacts = defineComponent({
           </section>
         ) : null}
 
-        {!loaded.value ? (
+        {!(groupsOnly.value ? groupsLoaded.value : loaded.value) ? (
           <div class='text-center py-3' data-test='contacts-loading'>
             <BSpinner small />
           </div>
-        ) : failed.value ? (
+        ) : groupsOnly.value ? null : failed.value ? (
           // A failed request is not an empty list: "no contacts yet" would tell a member with
           // a hundred of them that they have none.
           <div class='text-muted page-text' data-test='contacts-error'>

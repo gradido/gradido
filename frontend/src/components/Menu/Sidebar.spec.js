@@ -421,6 +421,20 @@ describe('Sidebar and the chat', () => {
     ).toBeTruthy()
   })
 
+  // /contacts leads to a tab, and BNavItem lights only an exact match: lit by hand on every tab.
+  it.each([
+    ['/contacts/all', '/contacts/:tab(all|people|groups)', true],
+    ['/contacts/groups', '/contacts/:tab(all|people|groups)', true],
+    ['/overview', '/overview', false],
+  ])('on %s (record %s) is lit: %s', async (path, record, on) => {
+    mockRoute.path = path
+    mockRoute.matched = [{ path: record }]
+    const wrapper = await mountWithUnread(0)
+    mockRoute.path = '/'
+    mockRoute.matched = []
+    expect(contactsEntry(wrapper).find('a').classes().includes('active-route')).toBe(on)
+  })
+
   it('says one conversation in the singular', async () => {
     const wrapper = await mountWithUnread(1)
     expect(sentence(wrapper).text()).toBe('1 conversation with new messages')

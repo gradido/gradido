@@ -61,6 +61,7 @@ export const Sidebar = defineComponent({
     const store = useWalletStore()
     const contributionsLink: NavRef = ref(null)
     const matchingLink: NavRef = ref(null)
+    const contactsLink: NavRef = ref(null)
     const supportLink: NavRef = ref(null)
 
     /** "Support" or "Information" in the menu (K5, SUA-024 point 1 b). */
@@ -92,10 +93,10 @@ export const Sidebar = defineComponent({
       return 'mb-3'
     })
 
-    // BNavItem lights active-route only on an exact route match. Three items span more
+    // BNavItem lights active-route only on an exact route match. Four items span more
     // than one route — contributions its sub-pages, matching its tabs and the map
-    // (/matching redirects to /matching/entries, the map is /matching/karte), the support its
-    // tabs (/support redirects to one of them) — so their own link element is lit by hand from
+    // (/matching redirects to /matching/entries, the map is /matching/karte), the chat and the
+    // support their tabs (/contacts and /support redirect to one of them) — so their own link element is lit by hand from
     // the path, on a route change and on first mount alike (a fresh load has no change to react
     // to), and when "Support" takes the place of "Information" or gives it back.
     function setLinkActive(navRef: NavRef, on: boolean) {
@@ -111,10 +112,9 @@ export const Sidebar = defineComponent({
       setLinkActive(contributionsLink, route.path.includes('contributions'))
       setLinkActive(matchingLink, route.path.startsWith('/matching'))
       // by the route's record, not the address as it was typed: vue-router takes /Support/Write too
-      setLinkActive(
-        supportLink,
-        route.matched.some((record) => record.path.startsWith('/support')),
-      )
+      const under = (path: string) => route.matched.some((record) => record.path.startsWith(path))
+      setLinkActive(contactsLink, under('/contacts'))
+      setLinkActive(supportLink, under('/support'))
     }
 
     // the entry that comes is drawn after this tick, and has had no route change to react to
@@ -226,7 +226,7 @@ export const Sidebar = defineComponent({
 
                   The figure is for the eye; a screen reader hears the sentence after the word, as
                   part of the link, and not the bare figure. */}
-              <BNavItem to='/contacts' class='mb-3' activeClass='active-route'>
+              <BNavItem ref={contactsLink} to='/contacts' class='mb-3' activeClass='active-route'>
                 <div class='sidebar-menu-item-wrapper chat-menu-item'>
                   <span class='chat-menu-icon'>
                     <IMdiChatOutline class='svg-icon' data-test='chat-menu-icon' />

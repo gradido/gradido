@@ -276,6 +276,10 @@ html:has(body.dark-mode) {
 // Contributions tab bar (NavContributions): same light-grey control (#d1d1d1)
 // with black inactive labels as the Matching / Send bars -> dark surface, light
 // inactive labels. The active tab keeps its teal router-link-active styling.
+#app.dark-mode .nav-contributions {
+  --count-badge-ring: var(--nav-track);
+}
+
 #app.dark-mode .nav-contributions-btn-wrapper {
   background-color: var(--nav-track) !important;
 }
