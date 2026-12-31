@@ -7,10 +7,16 @@ export const OTHER_FILE = 'https://www.swisstransfer.com/d/0b6e1d94-2c7f-4a35-8e
 
 export const linkField = (pane: Locator) => pane.getByLabel(de.fileTransfer.field)
 
-/** "Datei anhängen" in `pane`, its hint read and closed, and `link` typed into the field it shows. */
+/** "Datei" behind the paperclip of `pane`, chosen. */
+export async function chooseFile(pane: Locator) {
+  await pane.getByTestId('attach').click()
+  await pane.getByTestId('attach-file').click()
+}
+
+/** "Datei" chosen in `pane`, its hint read and closed, and `link` typed into the field it shows. */
 export const attachLink = async (pane: Locator, link: string) => {
   await expect(linkField(pane)).toHaveCount(0)
-  await pane.getByTestId('attach-file').click()
+  await chooseFile(pane)
   const hint = pane.page().getByRole('dialog', { name: de.fileTransfer.title })
   await expect(hint).toBeVisible()
   await pane.page().keyboard.press('Escape')

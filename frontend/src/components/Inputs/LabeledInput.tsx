@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { BFormGroup, BFormInput, BFormTextarea } from 'bootstrap-vue-next'
-import { computed, defineComponent, type PropType, useModel } from 'vue'
+import { computed, defineComponent, type PropType, useModel, type VNode } from 'vue'
 
 export const LabeledInput = defineComponent({
   name: 'LabeledInput',
@@ -34,6 +34,11 @@ export const LabeledInput = defineComponent({
       required: false,
       default: 4,
     },
+    /** What stands around the field, under its label: the paperclip beside it (MessageAttachments). */
+    around: {
+      type: Function as PropType<(field: VNode) => VNode>,
+      default: (field: VNode) => field,
+    },
     // The two props and the event of `defineModel()`, as the .vue file had them.
     modelValue: { type: null as unknown as PropType<string | number | Date | null> },
     modelModifiers: { type: null as unknown as PropType<Record<string, boolean>> },
@@ -54,28 +59,30 @@ export const LabeledInput = defineComponent({
     return () => (
       <div class={wrapperClassName.value}>
         <BFormGroup label={props.label} labelFor={labelFor.value}>
-          {props.textarea === 'true' ? (
-            <BFormTextarea
-              {...attrs}
-              id={labelFor.value}
-              name={props.name}
-              modelValue={shown()}
-              onUpdate:modelValue={take}
-              // no prop of BFormTextarea: it lands on the element as the empty attribute the
-              // template left there
-              {...({ trim: '' } as object)}
-              rows={props.rows}
-              maxRows={props.maxRows}
-              noResize
-            />
-          ) : (
-            <BFormInput
-              {...attrs}
-              id={labelFor.value}
-              name={props.name}
-              modelValue={shown()}
-              onUpdate:modelValue={take}
-            />
+          {props.around(
+            props.textarea === 'true' ? (
+              <BFormTextarea
+                {...attrs}
+                id={labelFor.value}
+                name={props.name}
+                modelValue={shown()}
+                onUpdate:modelValue={take}
+                // no prop of BFormTextarea: it lands on the element as the empty attribute the
+                // template left there
+                {...({ trim: '' } as object)}
+                rows={props.rows}
+                maxRows={props.maxRows}
+                noResize
+              />
+            ) : (
+              <BFormInput
+                {...attrs}
+                id={labelFor.value}
+                name={props.name}
+                modelValue={shown()}
+                onUpdate:modelValue={take}
+              />
+            ),
           )}
           {slots.default?.()}
         </BFormGroup>

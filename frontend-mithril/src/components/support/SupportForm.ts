@@ -2,7 +2,7 @@
 import m from 'mithril'
 import { MESSAGE_MAX_CHARS, withFileLink } from 'shared/browser'
 import * as v from 'valibot'
-import { Attachments } from '@/components/thread/Attachments'
+import { Attachments, withClip } from '@/components/thread/Attachments'
 import { AttachmentsDraft } from '@/components/thread/AttachmentsDraft'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
@@ -134,6 +134,7 @@ export class SupportForm implements m.ClassComponent {
               name: 'text',
               textarea: true,
               rows: 4,
+              around: (field) => withClip(attachments, field),
               placeholder: t('support.placeholder'),
               maxlength: wordsMax,
               disabled: attachments.held,
@@ -141,7 +142,7 @@ export class SupportForm implements m.ClassComponent {
             }),
           ]),
         ],
-        m(Attachments, { class: 'mt-2 mb-3', draft: attachments }),
+        m(Attachments, { class: 'mb-3', draft: attachments }),
         m(SupportMatchingTick, {
           id: 'support-matching',
           checked: this.#matchingVisible,

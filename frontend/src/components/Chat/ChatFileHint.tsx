@@ -14,7 +14,7 @@ const c = (name: string) => [name, classes[name]]
 /**
  * How a file goes through SwissTransfer (E-042, E-044): Gradido stores no files, SwissTransfer
  * carries them -- three steps, what the service is, and the way there. Behind the paperclip of the
- * chat, and of the forms for contributions and support requests (AttachFile).
+ * chat, and of the forms for contributions and support requests (AttachMenu).
  *
  * Built as the question before a video call is (ContactWindow): no header, the title in the body
  * and therefore a name of its own (`aria-label`); its own footer; `lazy`.

@@ -2,7 +2,7 @@
 // "Schöpfen": the form of a contribution, the member's own contributions with their threads, and
 // the community's.
 import type { Locator, Page } from '@playwright/test'
-import { closeFileHint } from './fixtures/fileHint'
+import { closeFileHint, openFileHint } from './fixtures/fileHint'
 import { expect, Failure, settled, test } from './fixtures/graphql'
 import {
   CHOSEN_PICTURE,
@@ -296,6 +296,49 @@ test.describe('the form', () => {
     await expect(field(page, 'memo')).toHaveValue('')
   })
 
+  test('opens the menu of the chat behind the paperclip beside the words', async ({
+    page,
+    graphql,
+  }, info) => {
+    await enterWallet(page, graphql, 'contributions/contribute', PAGE)
+    const clip = page_(page).getByTestId('chat-compose-attach')
+    const menu = page_(page).getByTestId('chat-compose-menu')
+    await expect(menu).toBeHidden()
+    await clip.click()
+    await expect(menu).toBeVisible()
+    await expect(menu).toContainText(text('chatThread.attachImageHint'))
+    await expect(menu).toContainText(text('chatThread.attachFileHint'))
+    // a phone has its camera besides
+    await expect(menu.getByText(text('chatThread.attachCamera'))).toHaveCount(
+      info.project.name.endsWith('-phone') ? 1 : 0,
+    )
+    await expect(menu.locator('input').first()).toBeFocused()
+    await sameElementPicture(page_(page), info, 'contribution-attach-menu', [address(page)])
+    // the entry opens the device's own picker, and the menu has done its work
+    const chooser = page.waitForEvent('filechooser')
+    await menu.getByText(text('chatThread.attachImage'), { exact: true }).click()
+    await (await chooser).setFiles(CHOSEN_PICTURE)
+    await expect(page_(page).getByTestId('chat-compose-attached').locator('canvas')).toBeVisible()
+    await expect(menu).toBeHidden()
+
+    // pasted from the menu, which has done its work then as well
+    await clip.click()
+    await expect(menu.locator('input').first()).toBeFocused()
+    await pastePicture(menu.locator('input').first())
+    await expect(menu).toBeHidden()
+    await expect(clip).toBeFocused()
+
+    await clip.click()
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(clip).toBeFocused()
+    await clip.click()
+    // the words lie under the menu on a phone
+    await field(page, 'hours').click()
+    await expect(menu).toBeHidden()
+    await expect(field(page, 'hours')).toBeFocused()
+  })
+
   test('takes a link to a file beside the words, and files it with them', async ({
     page,
     graphql,
@@ -308,7 +351,7 @@ test.describe('the form', () => {
     await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
     await field(page, 'hours').fill('2')
     await expect(field(page, 'fileLink')).toHaveCount(0)
-    await page_(page).getByTestId('attach-file').click()
+    await openFileHint(page_(page))
     const hint = page.getByTestId('chat-compose-file-hint')
     await expect(hint).toContainText(text('fileTransfer.stepField'))
     await expect(hint.getByTestId('chat-compose-file-open')).toHaveAttribute(
@@ -351,7 +394,7 @@ test.describe('the form', () => {
     await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
     await field(page, 'hours').fill('2')
     await expect(hint).toHaveCount(0)
-    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await page_(page).getByTestId('chat-compose-picker').setInputFiles(CHOSEN_PICTURE)
     await expect(attached.locator('canvas')).toBeVisible()
     await expect(hint).toHaveText(text('fileTransfer.fieldHint'))
     await sameElementPicture(hint, info, 'contribution-attachment-hint')
@@ -384,8 +427,8 @@ test.describe('the form', () => {
     await field(page, 'contributionDate').fill('2026-11-20')
     await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
     await field(page, 'hours').fill('2')
-    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
-    await page_(page).getByTestId('attach-file').click()
+    await page_(page).getByTestId('chat-compose-picker').setInputFiles(CHOSEN_PICTURE)
+    await openFileHint(page_(page))
     await closeFileHint(page, page_(page))
     await field(page, 'fileLink').fill(FILE)
     await submit(page).click()
@@ -477,9 +520,9 @@ test('keeps a new contribution as typed while the member looks at another tab', 
   await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
   await field(page, 'hours').fill('2,5')
   const attached = page_(page).getByTestId('chat-compose-attached')
-  await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+  await page_(page).getByTestId('chat-compose-picker').setInputFiles(CHOSEN_PICTURE)
   await expect(attached.locator('canvas')).toBeVisible()
-  await page_(page).getByTestId('attach-file').click()
+  await openFileHint(page_(page))
   await closeFileHint(page, page_(page))
   await field(page, 'fileLink').fill(FILE)
   await page_(page).locator('a[href$="/contributions/all-contributions"]').click()
@@ -510,6 +553,48 @@ test.describe('west of UTC', () => {
     await expect(page_(page).locator('#contributionDate-feedback')).toHaveText(
       text('form.validation.contributionDate.max', { max: '27.11.2026' }),
     )
+  })
+
+  test('is empty after "Abbrechen", and sends nothing of what was typed before', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(page, graphql, 'contributions/contribute', {
+      ...PAGE,
+      createContribution: { id: 12 },
+    })
+    await field(page, 'contributionDate').fill('2026-11-20')
+    await field(page, 'memo').fill('Beete im Gemeinschaftsgarten gejätet')
+    await field(page, 'hours').fill('5')
+    await expect(submit(page)).toBeEnabled()
+    // the pointer over the button shows what is missing
+    await submit(page).hover()
+    await page_(page).getByTestId('button-cancel').click()
+    for (const [name, empty] of [
+      ['contributionDate', ''],
+      ['memo', ''],
+      ['hours', ''],
+      ['amount', '0'],
+    ]) {
+      await expect(field(page, name)).toHaveValue(empty)
+    }
+    await expect(submit(page)).toBeDisabled()
+    // begun anew: nothing is red before it was left
+    await expect(page_(page).locator('.is-invalid')).toHaveCount(0)
+
+    await field(page, 'contributionDate').fill('2026-11-21')
+    await field(page, 'memo').fill('Beete gegossen')
+    await expect(submit(page)).toBeDisabled()
+    await field(page, 'hours').fill('1')
+    await submit(page).click()
+    await expect(page_(page).getByTestId('success-message')).toBeVisible()
+    expect(graphql.sentFor('createContribution').map((sent) => sent.variables)).toEqual([
+      expect.objectContaining({
+        contributionDate: '2026-11-21',
+        memo: 'Beete gegossen',
+        amount: '20.00',
+      }),
+    ])
   })
 
   test('counts the 1st of a month to its month, for a new contribution and for a change', async ({
@@ -739,12 +824,30 @@ test.describe('the own contributions', () => {
     await openAttached(page, graphql)
     const attached = page_(page).getByTestId('chat-compose-attached')
     await expect(attached.locator('canvas')).toBeVisible()
-    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await page_(page).getByTestId('chat-compose-picker').setInputFiles(CHOSEN_PICTURE)
     await field(page, 'fileLink').fill(`${FILE}1`)
     expect(await change(page, graphql)).toMatchObject({
       fileLink: `${FILE}1`,
       image: SENT_PICTURE,
     })
+  })
+
+  test('open the menu behind the paperclip also while the picture of one is loading', async ({
+    page,
+    graphql,
+  }) => {
+    const held = Promise.withResolvers<unknown>()
+    // the row has it, the form asks anew
+    let asked = 0
+    await openAttached(page, graphql, {
+      contributionImage: () => (asked++ ? held.promise : FACE),
+    })
+    await expect(page_(page).getByTestId('chat-compose-attached')).toContainText(
+      text('chatThread.imagePreparing'),
+    )
+    await openFileHint(page_(page))
+    await expect(page.getByTestId('chat-compose-file-hint')).toBeVisible()
+    held.resolve(FACE)
   })
 
   test('say so where the picture of one cannot be loaded, and leave it as it is', async ({
@@ -964,7 +1067,8 @@ test.describe('the own contributions', () => {
     test.skip(info.project.name.startsWith('old'), 'the old wallet names the arrow nowhere')
     const asked = contribution(3, { messagesCount: 1, messages: [message(1, 'Welche Beete?')] })
     await enterWallet(page, graphql, OWN, { ...PAGE, ...list([asked]) })
-    const arrow = row(page, 3).locator('[aria-expanded]')
+    // by its place: the paperclip beside the reply says whether its menu is open as well
+    const arrow = row(page, 3).locator('[aria-expanded]').first()
     await expect(arrow).toHaveRole('button')
     await expect(arrow).toHaveAccessibleName(text('Chat'))
     await expect(arrow).toHaveAttribute('aria-expanded', 'false')
@@ -1061,7 +1165,7 @@ test.describe('the own contributions', () => {
 
   test('show the picture as it is after a change', async ({ page, graphql }) => {
     await openAttached(page, graphql)
-    await page_(page).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await page_(page).getByTestId('chat-compose-picker').setInputFiles(CHOSEN_PICTURE)
     graphql.answer({
       updateContribution: () => {
         graphql.answer({
@@ -1121,7 +1225,7 @@ test.describe('the own contributions', () => {
     const link = row(page, 3).locator('[name="fileLink"]')
     const answer = row(page, 3).getByRole('button', { name: text('form.reply') })
     await expect(link).toHaveCount(0)
-    await row(page, 3).getByTestId('attach-file').click()
+    await openFileHint(row(page, 3))
     await expect(page.getByTestId('chat-compose-file-hint')).toContainText(
       text('fileTransfer.stepField'),
     )
@@ -1152,7 +1256,7 @@ test.describe('the own contributions', () => {
     })
     for (const id of [3, 2]) {
       await row(page, id).getByText(text('Chat'), { exact: true }).click()
-      await row(page, id).getByTestId('attach-file').click()
+      await openFileHint(row(page, id))
       await closeFileHint(page, row(page, id))
     }
     await row(page, 2).getByText(text('fileTransfer.field'), { exact: true }).click()
@@ -1179,7 +1283,7 @@ test.describe('the own contributions', () => {
     // the 2000 characters the server keeps: the words alone fit, not with the link under them
     await words.fill('a'.repeat(2000))
     await expect(answer).toBeEnabled()
-    await row(page, 3).getByTestId('attach-file').click()
+    await openFileHint(row(page, 3))
     await closeFileHint(page, row(page, 3))
     await row(page, 3).locator('[name="fileLink"]').fill(FILE)
     await expect(answer).toBeDisabled()
@@ -1269,7 +1373,7 @@ test.describe('the own contributions', () => {
     await expect(answer).toBeDisabled()
     // no more words than the server keeps
     await expect(row(page, 3).locator('textarea')).toHaveAttribute('maxlength', '2000')
-    await row(page, 3).getByTestId('attach-picture').setInputFiles(CHOSEN_PICTURE)
+    await row(page, 3).getByTestId('chat-compose-picker').setInputFiles(CHOSEN_PICTURE)
     await answer.click()
     // apart, so that a failure says which: nothing sent, or another word than this one
     await expect.poll(() => graphql.sentFor('createContributionMessage').length).toBe(1)

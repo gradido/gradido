@@ -522,7 +522,6 @@
       "yourContribution": "Il tuo contributo al bene comune"
     },
     "isEdited": "ha modificato il contributo",
-    "memoIsPublic": "La tua descrizione compare nell’elenco della comunità, dove è visibile a tutti i membri. Al posto del tuo nome vi figura il numero del contributo.",
     "noContributions": {
       "allContributions": "Non è ancora stato inviato alcun contributo.",
       "emptyPage": "Questa pagina è vuota.",
@@ -660,8 +659,6 @@
   },
   "existingGradidoAccount": "Hai già un account {communityName}?",
   "fileTransfer": {
-    "attach": "Allega un file",
-    "attachPicture": "Allega un'immagine",
     "field": "Link al file",
     "fieldHint": "L'immagine e il link li vedete solo tu e la moderazione, non la comunità.",
     "stepField": "Poi incollalo nel modulo, sotto «Link al file»."

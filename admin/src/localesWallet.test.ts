@@ -6,9 +6,9 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /**
- * The switch of light and dark in the account menu (NavBar.ts) speaks the wallet's words
- * (AO-012): what the wallet's settings page calls the setting and its three modes, in each
- * language, letter for letter -- the admin coins no word of its own for it.
+ * Where the admin shows what the wallet has as well, it speaks the wallet's words, in each
+ * language, letter for letter -- it coins no word of its own for it: the switch of light and dark in
+ * the account menu (NavBar.ts, AO-012), and the menu behind the paperclip (AttachMenu.ts).
  *
  * The two apps share no package, so the wallet's language files are read across the tree, as
  * darkModeStyles.test.ts reads its dark tones; the admin's workflow runs on them as well
@@ -49,6 +49,24 @@ describe('the switch of light and dark', () => {
         system: wallet.system,
         light: wallet.light,
         dark: wallet.dark,
+      })
+    }
+  })
+})
+
+describe('the menu behind the paperclip', () => {
+  it("speaks the words of the wallet's chat in every language", () => {
+    for (const [language, path] of Object.entries(WALLET)) {
+      const chat = read(path).chatThread
+      expect(chat.attach, language).toBeTruthy()
+      expect(read(join(ADMIN, `${language}.json`)).attach, language).toEqual({
+        camera: chat.attachCamera,
+        cameraHint: chat.attachCameraHint,
+        file: chat.attachFile,
+        fileHint: chat.attachFileHint,
+        picture: chat.attachImage,
+        pictureHint: chat.attachImageHint,
+        title: chat.attach,
       })
     }
   })

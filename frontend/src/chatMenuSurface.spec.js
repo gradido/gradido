@@ -20,6 +20,7 @@ const read = (path) => readFileSync(resolve(here, path), 'utf8')
 const LIGHT = read('./assets/scss/_design-tokens.scss')
 const DARK = read('./assets/scss/gradido-template-dark.scss')
 const COMPOSE = read('./components/Chat/ChatComposeBar.module.scss')
+const ATTACH = read('./components/Chat/AttachMenu.module.scss')
 const MESSAGE = read('./components/Chat/ChatMessageMenu.module.scss')
 // The row of a link is a .tsx now: its unscoped block is a sheet of its own, its scoped one a
 // style module, where each rule stands under the root's class.
@@ -135,7 +136,7 @@ describe('the two menus', () => {
   }
 
   it.each([
-    ["the paperclip's", COMPOSE, 'chat-compose-menu'],
+    ["the paperclip's", ATTACH, 'chat-compose-menu'],
     ['the one at a message', MESSAGE, 'chat-message-menu'],
   ])('take all of it from the tokens: %s', (_which, source, name) => {
     expect(ruleOf(source, `.${name}`)).toMatch(/background:\s*var\(--menu-surface,/)

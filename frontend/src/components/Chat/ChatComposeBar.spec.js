@@ -3136,13 +3136,16 @@ describe('ChatComposeBar', () => {
     expect(field().element.style.height).toBe('88px')
   })
 
+  /** The bar's sheet and the one of its paperclip (AttachMenu). */
   const style = () =>
-    readFileSync(
-      join(dirname(fileURLToPath(import.meta.url)), 'ChatComposeBar.module.scss'),
-      'utf8',
-    )
-      .replace(/\/\*[\s\S]*?\*\//g, '')
-      .replace(/<!--[\s\S]*?-->/g, '')
+    ['ChatComposeBar.module.scss', 'AttachMenu.module.scss']
+      .map((sheet) =>
+        readFileSync(join(dirname(fileURLToPath(import.meta.url)), sheet), 'utf8').replace(
+          /\/\*[\s\S]*?\*\//g,
+          '',
+        ),
+      )
+      .join('\n')
 
   /**
    * ⛔ Three rules only the stylesheet holds, comments stripped first so their explanations
@@ -3196,7 +3199,7 @@ describe('ChatComposeBar', () => {
     expect(rule('\\.chat-compose-menu:not\\(\\.is-open\\)')).toMatch(/visibility:\s*hidden/)
     expect(code).not.toMatch(/\.chat-compose-menu[^{]*\{[^}]*display:\s*none/)
     expect(rule('\\.chat-compose-menu')).toMatch(/position:\s*absolute/)
-    expect(rule('\\.chat-compose-menu')).toMatch(/bottom:\s*calc\(100%/)
+    expect(rule('\\.chat-compose-menu')).toMatch(/bottom:\s*var\(--attach-menu-bottom, calc\(100%/)
     const item = rule('\\.chat-compose-menu-item')
     const height = item.match(/min-height:\s*([\d.]+)rem/)?.[1]
     expect(Number(height) * 16).toBeGreaterThanOrEqual(44)

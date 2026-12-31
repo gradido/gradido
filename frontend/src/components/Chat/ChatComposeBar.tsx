@@ -13,7 +13,7 @@ import {
   withKeys,
 } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ChatFileHint } from '@/components/Chat/ChatFileHint'
+import { AttachMenu, type AttachMenuHandle } from '@/components/Chat/AttachMenu'
 import { ChatImageEditor } from '@/components/Chat/ChatImageEditor'
 import { ChosenPicturePreview } from '@/components/Chat/ChosenPicturePreview'
 import { EmojiPicker } from '@/components/Inputs/EmojiPicker'
@@ -24,18 +24,13 @@ import { chatImageProblemWords, encodeChatImage } from '@/utils/chatImage'
 import { CHAT_IMAGE_UNEDITED } from '@/utils/chatImageEdit'
 import { chatNotifyFor } from '@/utils/chatNotify'
 import { offersEmojiPicker } from '@/utils/emojiChoice'
-import { isComputer } from '@/utils/isComputer'
 import type { ChosenPicture } from '@/utils/messagePicture'
 import { pasteIsFor } from '@/utils/pastedImage'
 import { MESSAGE_MAX_CHARS, message as messageSchema } from '@/validationSchemas'
-import IMdiCamera from '~icons/mdi/camera'
 import IMdiCheck from '~icons/mdi/check'
 import IMdiClose from '~icons/mdi/close'
 import IMdiEmailOutline from '~icons/mdi/email-outline'
-import IMdiFileDocument from '~icons/mdi/file-document'
-import IMdiImage from '~icons/mdi/image'
 import IMdiImageOutline from '~icons/mdi/image-outline'
-import IMdiPaperclip from '~icons/mdi/paperclip'
 import IMdiPencilOutline from '~icons/mdi/pencil-outline'
 import IMdiReplyOutline from '~icons/mdi/reply-outline'
 import IMdiSend from '~icons/mdi/send'
@@ -244,6 +239,7 @@ export const ChatComposeBar = defineComponent({
     const emojiOffered = offersEmojiPicker()
     /** The smiley and its choice (EmojiPicker), to shut the choice when a message goes out. */
     const emojiChoice = ref<{ close: () => void } | null>(null)
+    const attachMenu = ref<AttachMenuHandle | null>(null)
     const leftBox = typeof left?.alsoByEmail === 'boolean' ? left.alsoByEmail : null
     const alsoByEmail = ref<boolean>(leftBox ?? (props.firstOwn && !props.group))
     /**
@@ -700,7 +696,7 @@ export const ChatComposeBar = defineComponent({
      */
     usePastedImage(
       (file: File) => {
-        closeMenu({ focusClip: true })
+        attachMenu.value?.close({ focusClip: true })
         openPicture(file)
       },
       (event: ClipboardEvent) => !props.textOnly && !props.editing && pasteIsFor(event, root.value),
@@ -709,7 +705,7 @@ export const ChatComposeBar = defineComponent({
     /** "Bild entfernen": the picture is taken off; the focus goes to the paperclip, for another one. */
     const removePicture = () => {
       picture.value = null
-      clip.value?.focus({ preventScroll: true })
+      attachMenu.value?.focus()
     }
 
     /** The editor (E-047): open while the member turns, mirrors or cuts the picture. */
@@ -727,116 +723,6 @@ export const ChatComposeBar = defineComponent({
         picture.value = { ...picture.value, edit }
       }
     }
-
-    /**
-     * The paperclip's menu (E-044, F1): "Foto aufnehmen" on a phone or a tablet (E-047), "Bild" and
-     * "Datei". It closes when an entry is chosen, on Esc and on a press anywhere else; the focus goes
-     * into it when it opens and back to the paperclip when it closes by a choice or by Esc. A press
-     * elsewhere leaves the focus where the press put it.
-     */
-    const menuId = `${id}-attach-menu`
-    const pickerId = `${id}-picker`
-    const cameraId = `${id}-camera`
-    const attachArea = ref<HTMLElement | null>(null)
-    const clip = ref<HTMLButtonElement | null>(null)
-    const picker = ref<HTMLInputElement | null>(null)
-    const camera = ref<HTMLInputElement | null>(null)
-    const menuOpen = ref(false)
-
-    /**
-     * Whether "Foto aufnehmen" is in the menu: not on a computer (isComputer), where `capture` does
-     * nothing. Asked when the menu opens and kept after it closes -- the camera's field has to stay in
-     * the page while the camera app is open, as "Bild"'s does while the picker is.
-     */
-    const offersCamera = ref(false)
-
-    const closeMenuOnPressElsewhere = (event: Event) => {
-      if (!attachArea.value?.contains(event.target as Node | null)) {
-        closeMenu()
-      }
-    }
-
-    const openMenu = async () => {
-      // Another go: what went wrong with the last picture is said no longer.
-      pictureProblem.value = null
-      offersCamera.value = !isComputer()
-      menuOpen.value = true
-      document.addEventListener('pointerdown', closeMenuOnPressElsewhere, true)
-      await nextTick()
-      // Into the first entry: the camera where there is one.
-      ;(offersCamera.value ? camera : picker).value?.focus({ preventScroll: true })
-    }
-
-    const closeMenu = ({ focusClip = false } = {}) => {
-      if (!menuOpen.value) {
-        return
-      }
-      menuOpen.value = false
-      document.removeEventListener('pointerdown', closeMenuOnPressElsewhere, true)
-      if (focusClip) {
-        clip.value?.focus({ preventScroll: true })
-      }
-    }
-    onBeforeUnmount(() =>
-      document.removeEventListener('pointerdown', closeMenuOnPressElsewhere, true),
-    )
-
-    const toggleMenu = () => (menuOpen.value ? closeMenu({ focusClip: true }) : openMenu())
-
-    /**
-     * ⛔ Esc closes the menu and nothing more: stopped here, it does not reach the contact window,
-     * whose dialog closes on an Esc from anywhere inside it. With the menu shut, Esc goes on as always.
-     */
-    const closeMenuByKey = (event: KeyboardEvent) => {
-      if (!menuOpen.value) {
-        return
-      }
-      event.stopPropagation()
-      event.preventDefault()
-      closeMenu({ focusClip: true })
-    }
-
-    /**
-     * Tab past the last entry, or anywhere out of the menu: it closes behind the focus.
-     *
-     * ⛔ Only a focus that lands on something else is leaving. A press on a part that takes no focus
-     * -- the label of "Bild", the space between the entries -- hands the focus to the nearest ancestor
-     * that does, the contact window. Measured in Chrome (P7c): closed on that, the menu hid the label
-     * under the pointer before the button came up, and the picker never opened. A press outside closes
-     * the menu by itself (`closeMenuOnPressElsewhere`).
-     */
-    const closeMenuWhenFocusLeaves = (event: FocusEvent) => {
-      const to = event.relatedTarget as Node | null
-      if (
-        !menuOpen.value ||
-        !to ||
-        to.contains(attachArea.value) ||
-        attachArea.value?.contains(to)
-      ) {
-        return
-      }
-      closeMenu()
-    }
-
-    /**
-     * "Bild" was chosen -- with the label or a key on the field; either way the field hears the click
-     * that opens the device's picker. The menu closes a moment later, in a task of its own: the picker
-     * opens after the click, and the field stays in a menu that is still shown until then.
-     */
-    const closeMenuOnceChosen = () => {
-      setTimeout(() => closeMenu({ focusClip: true }))
-    }
-
-    /** "Datei": the hint, as the paperclip opened it before the pictures. */
-    const chooseFile = () => {
-      // The focus goes to the paperclip first: the hint's dialog hands it back, when it closes, to
-      // whatever had it when it opened -- and the entry that had it is hidden by then.
-      closeMenu({ focusClip: true })
-      fileHintOpen.value = true
-    }
-
-    /** The hint behind the paperclip: how a file goes through SwissTransfer (E-042). */
-    const fileHintOpen = ref(false)
 
     /** Cmd+Enter or Ctrl+Enter sends; Enter alone is a new line (see the markup). */
     const sendOnModifiedEnter = (event: KeyboardEvent) => {
@@ -880,7 +766,6 @@ export const ChatComposeBar = defineComponent({
         listener(event)
       }
     }
-    const onAttachAreaKeydown = withKeys(closeMenuByKey, ['esc'])
     /** `@mousedown.prevent`: the press does not take the focus out of the field. */
     const keepFocus = (event: MouseEvent) => event.preventDefault()
 
@@ -1008,7 +893,6 @@ export const ChatComposeBar = defineComponent({
           if (!before) {
             held = { text: text.value, alsoByEmail: alsoByEmail.value, picture: picture.value }
           }
-          closeMenu()
           picture.value = null
           pictureProblem.value = null
           alsoByEmail.value = false
@@ -1157,138 +1041,21 @@ export const ChatComposeBar = defineComponent({
         ) : null}
 
         <div class={cls('chat-compose-row')}>
-          {/* The paperclip (E-042, E-044 F1): with the pictures (P7) it opens a small menu above it,
-              "Bild — Foto oder Bildschirmfoto" and "Datei — über SwissTransfer, bis 50 GB", and on a
-              phone or a tablet "Foto aufnehmen — mit der Kamera" first (E-047). A sign without a
-              word: the paperclip is the learnt exception to E-033; the words are in the menu. Also
-              with the first message of a conversation -- a picture or a link is an ordinary
-              message.
-
-              ⚠️ A disclosure, not an ARIA menu, and so no `aria-haspopup`: the picture's entry is a
-              file field, and a file field may not take the role of a menu item -- a "menu" that is
-              not one would send a screen reader into keys that do nothing. The button says whether
-              the entries are shown (`aria-expanded`) and which they are (`aria-controls`); Tab walks
-              them, Esc closes them. */}
+          {/* The paperclip (AttachMenu), also with the first message of a conversation -- a picture
+              or a link is an ordinary message. */}
           {/* Not in the contact window's first form (E-055): a first word to somebody met in a group
               is only the text, and the paperclip comes with the conversation. And not while a message
               is being changed (E-060): its picture stays as it is, and no other goes with it. */}
           {!props.textOnly && !props.editing ? (
-            <div
-              ref={attachArea}
-              class={cls('chat-compose-attach-area')}
-              onKeydown={onAttachAreaKeydown}
-              onFocusout={closeMenuWhenFocusLeaves}
-            >
-              <button
-                ref={clip}
-                type='button'
-                class={[
-                  cls('chat-compose-attach'),
-                  menuOpen.value || fileHintOpen.value ? cls('is-open') : null,
-                ]}
-                aria-label={t('chatThread.attach')}
-                title={t('chatThread.attach')}
-                aria-expanded={menuOpen.value ? 'true' : 'false'}
-                aria-controls={menuId}
-                data-test='chat-compose-attach'
-                onClick={toggleMenu}
-              >
-                <IMdiPaperclip class={cls('chat-compose-attach-icon')} aria-hidden='true' />
-              </button>
-              {/* ⛔ Always in the page, hidden by a class while closed -- not `v-if`, not `v-show`. The
-                  picture's file field lives in here, and it has to stay rendered while the device's
-                  picker is open: the menu closes the moment an entry is chosen, and a field that is
-                  taken out of the page or set to `display: none` under an open picker may never hear
-                  which file was chosen. `visibility: hidden` takes the entries out of the tab order and
-                  out of a screen reader's reach just the same. */}
-              <div
-                id={menuId}
-                class={[cls('chat-compose-menu'), menuOpen.value ? cls('is-open') : null]}
-                role='group'
-                aria-label={t('chatThread.attach')}
-                data-test='chat-compose-menu'
-              >
-                {/* "Foto aufnehmen" (E-047): the same kind of field with `capture`, which a phone and a
-                    tablet answer with their camera app -- the back camera first, the app itself can turn
-                    round. A computer's browser takes no notice of `capture` and would open the same
-                    dialog as "Bild": there is no such entry there at all (Bernd, 29.09.2026: "Es ist nur
-                    wichtig, dass im Computer dann keine Kamera-Option zu sehen ist."). */}
-                {offersCamera.value ? (
-                  <>
-                    <input
-                      id={cameraId}
-                      ref={camera}
-                      type='file'
-                      accept='image/*'
-                      capture='environment'
-                      class={[cls('chat-compose-picker'), 'visually-hidden']}
-                      data-test='chat-compose-camera-field'
-                      onClick={closeMenuOnceChosen}
-                      onChange={takePicture}
-                    />
-                    <label
-                      for={cameraId}
-                      class={cls('chat-compose-menu-item')}
-                      data-test='chat-compose-camera'
-                    >
-                      <IMdiCamera class={cls('chat-compose-menu-icon')} aria-hidden='true' />
-                      <span class={cls('chat-compose-menu-words')}>
-                        <span class={cls('chat-compose-menu-label')}>
-                          {t('chatThread.attachCamera')}
-                        </span>
-                        <span class={cls('chat-compose-menu-hint')}>
-                          {t('chatThread.attachCameraHint')}
-                        </span>
-                      </span>
-                    </label>
-                  </>
-                ) : null}
-                {/* ⛔ A label for a file field that is hidden only from the eye (FOTO-04): a field set to
-                    `display: none` and opened with `input.click()` did nothing at all in an embedded
-                    frame. The label opens the field without a line of script; the field stays in the tab
-                    order, and the label beside it shows its focus. No `capture` on this one: here the
-                    picker offers the photos and the files. */}
-                <input
-                  id={pickerId}
-                  ref={picker}
-                  type='file'
-                  accept='image/*'
-                  class={[cls('chat-compose-picker'), 'visually-hidden']}
-                  data-test='chat-compose-picker'
-                  onClick={closeMenuOnceChosen}
-                  onChange={takePicture}
-                />
-                <label
-                  for={pickerId}
-                  class={cls('chat-compose-menu-item')}
-                  data-test='chat-compose-picture'
-                >
-                  <IMdiImage class={cls('chat-compose-menu-icon')} aria-hidden='true' />
-                  <span class={cls('chat-compose-menu-words')}>
-                    <span class={cls('chat-compose-menu-label')}>
-                      {t('chatThread.attachImage')}
-                    </span>
-                    <span class={cls('chat-compose-menu-hint')}>
-                      {t('chatThread.attachImageHint')}
-                    </span>
-                  </span>
-                </label>
-                <button
-                  type='button'
-                  class={cls('chat-compose-menu-item')}
-                  data-test='chat-compose-file'
-                  onClick={chooseFile}
-                >
-                  <IMdiFileDocument class={cls('chat-compose-menu-icon')} aria-hidden='true' />
-                  <span class={cls('chat-compose-menu-words')}>
-                    <span class={cls('chat-compose-menu-label')}>{t('chatThread.attachFile')}</span>
-                    <span class={cls('chat-compose-menu-hint')}>
-                      {t('chatThread.attachFileHint')}
-                    </span>
-                  </span>
-                </button>
-              </div>
-            </div>
+            <AttachMenu
+              ref={attachMenu}
+              lastStep={t('chatThread.fileStep3')}
+              onOpen={() => {
+                // Another go: what went wrong with the last picture is said no longer.
+                pictureProblem.value = null
+              }}
+              onPicture={takePicture}
+            />
           ) : null}
           <label for={fieldId} class='visually-hidden'>
             {placeholder.value}
@@ -1423,10 +1190,6 @@ export const ChatComposeBar = defineComponent({
           edit={picture.value?.edit ?? CHAT_IMAGE_UNEDITED}
           onDone={applyEdit}
         />
-
-        {/* The hint behind the paperclip (E-042, E-044): Gradido stores no files, SwissTransfer
-            carries them. */}
-        <ChatFileHint v-model={fileHintOpen.value} lastStep={t('chatThread.fileStep3')} />
       </div>
     )
   },

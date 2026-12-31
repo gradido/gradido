@@ -2,7 +2,7 @@
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
 import { groups } from './fixtures/contributions'
-import { attachLink, FILE, linkField, OTHER_FILE } from './fixtures/fileLinks'
+import { attachLink, chooseFile, FILE, linkField, OTHER_FILE } from './fixtures/fileLinks'
 import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
 import { CHOSEN, pasteChosen, picture, SENT_PICTURE, SERVED_PICTURE } from './fixtures/pictures'
 import { moderator, signedInAnswers, signIn } from './fixtures/signIn'
@@ -417,7 +417,7 @@ test('offers a file through SwissTransfer under an answer and under a note', asy
     await picked.click()
     // drawn: until then the pane before it is the active one
     await expect(picked).toHaveAttribute('aria-selected', 'true')
-    await card(page).locator('.tab-pane.active').getByTestId('attach-file').click()
+    await chooseFile(card(page).locator('.tab-pane.active'))
     const hint = page.getByRole('dialog', { name: de.fileTransfer.title })
     await expect(hint).toBeVisible()
     await expect(hint.locator('li')).toHaveText([
@@ -848,15 +848,14 @@ test('takes no other picture and no other link while an answer is on its way: th
   })
   await opened(page)
   const pane = card(page).locator('.tab-pane.active')
-  const picker = pane.getByTestId('attach-picture')
+  const clip = pane.getByTestId('attach')
   await field(page).fill('Moment, ich schaue nach.')
   await attachLink(pane, FILE)
   await button(page, de.support.answer).click()
-  await expect(picker).toBeDisabled()
+  await expect(clip).toBeDisabled()
   await expect(linkField(pane)).toBeDisabled()
-  await expect(pane.getByTestId('attach-file')).toBeDisabled()
   release()
-  await expect(picker).toBeEnabled()
+  await expect(clip).toBeEnabled()
 })
 
 test('says in the large view where a picture could not be read, and asks again', async ({

@@ -12,7 +12,7 @@ import {
 import { withFileLink } from 'shared/browser'
 import { computed, defineComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { MessageAttachments } from '@/components/Chat/MessageAttachments'
+import { MessageAttachments, type WithClip } from '@/components/Chat/MessageAttachments'
 import { I18nText } from '@/components/I18nText'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
 import { SupportMatchingTick } from '@/components/Support/SupportMatchingTick'
@@ -155,23 +155,30 @@ export const SupportForm = defineComponent({
                 }}
               />
             </BFormGroup>
-            <ValidatedInput
-              key={field.value}
-              id='support-text'
-              modelValue={text.value}
-              name='text'
-              label={t('support.question')}
-              placeholder={t('support.placeholder')}
-              rules={textRules.value}
-              textarea='true'
-              maxlength={maxLength.value}
-              // what is typed while the request is on its way would be lost with the reset after it
-              disabled={sending.value}
-              onUpdate:modelValue={(value: string) => {
-                text.value = value
+            <MessageAttachments class='mb-3' attachments={attachments} held={sending.value}>
+              {{
+                default: ({ withClip }: WithClip) => (
+                  <ValidatedInput
+                    key={field.value}
+                    id='support-text'
+                    modelValue={text.value}
+                    name='text'
+                    label={t('support.question')}
+                    placeholder={t('support.placeholder')}
+                    rules={textRules.value}
+                    textarea='true'
+                    around={withClip}
+                    maxlength={maxLength.value}
+                    // what is typed while the request is on its way would be lost with the reset
+                    // after it
+                    disabled={sending.value}
+                    onUpdate:modelValue={(value: string) => {
+                      text.value = value
+                    }}
+                  />
+                ),
               }}
-            />
-            <MessageAttachments class='mt-2 mb-3' attachments={attachments} held={sending.value} />
+            </MessageAttachments>
             <SupportMatchingTick
               id='support-matching'
               modelValue={matchingVisible.value}

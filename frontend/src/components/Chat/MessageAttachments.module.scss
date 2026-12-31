@@ -1,12 +1,12 @@
 /* AI-GENERATED — not an architecture reference */
 
-/* The keyboard stands on the field, which is hidden: its label shows the focus. */
-.field:focus-visible + label {
-  outline: 2px solid var(--success, #047006);
-  outline-offset: 2px;
-}
+/* The paperclip beside the field, at its foot, as in the chat's bar (`.chat-compose-row`). The
+   field is several lines high: the menu stands over the paperclip, not over the whole row. */
+.row {
+  --attach-menu-bottom: 2.75rem;
 
-.field:disabled + label {
-  opacity: 0.65;
-  pointer-events: none;
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
 }

@@ -1,0 +1,154 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The paperclip and its menu, as in the chat (frontend, AttachMenu.module.scss). The menu is taken
+   out of the flow and hangs from the row of the field (Attachments.module.css). */
+.area {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+.clip {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bs-secondary-color, #6c757d);
+}
+
+.clip.is-open {
+  background: var(--surface-muted, #f2f4f6);
+  color: var(--bs-body-color);
+}
+
+/* for a mouse only: on a touch screen a tap would leave it standing */
+@media (hover: hover) {
+  .clip:hover {
+    background: var(--surface-muted, #f2f4f6);
+    color: var(--bs-body-color);
+  }
+
+  .item:hover {
+    background: var(--menu-hover, #eef0f3);
+  }
+}
+
+.clip:disabled {
+  opacity: 0.45;
+}
+
+.clip-icon {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.menu {
+  position: absolute;
+  bottom: 2.75rem;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 16rem;
+  max-width: 100%;
+  padding: 0.35rem;
+  border: 1px solid var(--menu-border, #b3bac2);
+  border-radius: 0.85rem;
+  background: var(--menu-surface, #dde1e6);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+}
+
+.menu:not(.is-open) {
+  visibility: hidden;
+}
+
+/* as high as a finger needs */
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  margin: 0;
+  padding: 0.4rem 0.65rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--bs-body-color);
+  font: inherit;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* the keyboard stands on the field, which is hidden: its label shows the focus */
+.clip:focus-visible,
+.item:focus-visible,
+.picker:focus-visible + .item {
+  outline: 2px solid var(--success, #047006);
+  outline-offset: 2px;
+}
+
+.icon {
+  flex: 0 0 auto;
+  width: 1.4rem;
+  height: 1.4rem;
+  color: var(--menu-icon, #a8732a);
+}
+
+.words {
+  min-width: 0;
+}
+
+.label {
+  display: block;
+  font-weight: 600;
+}
+
+.hint {
+  display: block;
+  color: var(--menu-text-muted, #4d555d);
+  font-size: 0.8rem;
+}
+
+/* The hint's three steps: a numbered list, a little air between its lines. */
+.chat-compose-file-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.75rem 0;
+  padding-left: 1.35rem;
+}
+
+/* The tip to the app on a phone: a quiet box, the phone in gold before its words. */
+.chat-compose-file-tip {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.75rem 0 0;
+  padding: 0.6rem 0.7rem;
+  border-radius: 0.6rem;
+  background: var(--surface-muted, #f2f4f6);
+}
+
+.chat-compose-file-tip-icon {
+  flex: 0 0 auto;
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: 0.1rem;
+  color: var(--gold, #c58d38);
+}
+
+/* The sign after "Open SwissTransfer": it opens elsewhere. `.btn-gradido` holds the link at
+   `inline-block` with `!important`, so the sign stands in the line of the words. */
+.chat-compose-file-open-icon {
+  width: 1em;
+  height: 1em;
+  margin-left: 0.35rem;
+  vertical-align: -0.125em;
+}

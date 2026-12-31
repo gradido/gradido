@@ -522,7 +522,6 @@
       "yourContribution": "Dein Beitrag zum Gemeinwohl"
     },
     "isEdited": "hat den Beitrag bearbeitet",
-    "memoIsPublic": "Deine Beschreibung erscheint in der Gemeinschafts-Liste und ist dort für alle Mitglieder sichtbar. Statt Deines Namens steht dort die Nummer des Beitrags.",
     "noContributions": {
       "allContributions": "Es wurden noch keine Beiträge eingereicht.",
       "emptyPage": "Diese Seite ist leer.",
@@ -660,8 +659,6 @@
   },
   "existingGradidoAccount": "Du hast schon ein {communityName} Konto?",
   "fileTransfer": {
-    "attach": "Datei anhängen",
-    "attachPicture": "Bild anhängen",
     "field": "Link zur Datei",
     "fieldHint": "Bild und Link sehen nur Du und die Moderation, nicht die Gemeinschaft.",
     "stepField": "Füge ihn danach im Formular bei „Link zur Datei“ ein."

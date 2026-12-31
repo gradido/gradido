@@ -2,6 +2,8 @@
 import m, { type ClassComponent, type Vnode } from 'mithril'
 import { boldShortcut } from '@/components/boldShortcut'
 import { isPhone } from '@/viewport'
+import { AttachMenu } from './AttachMenu'
+import classes from './AttachMenu.module.css'
 import { Attachments } from './Attachments'
 import type { AttachmentsDraft } from './AttachmentsDraft'
 
@@ -30,16 +32,19 @@ export class MessageField implements ClassComponent<Attrs> {
   view({ attrs, children }: Vnode<Attrs>) {
     const { words, onwords, placeholder, problem, attachments, describedBy, onfocus } = attrs
     return [
-      m('textarea.form-control', {
-        placeholder,
-        rows: isPhone() ? 6 : 12,
-        value: words,
-        'aria-invalid': problem ? 'true' : undefined,
-        'aria-describedby': problem ? this.problemId : describedBy,
-        oninput: (event: Event) => onwords((event.target as HTMLTextAreaElement).value),
-        onkeydown: (event: KeyboardEvent) => boldShortcut(event, onwords),
-        onfocus,
-      }),
+      m('div', { class: classes.row }, [
+        attachments ? m(AttachMenu, { draft: attachments }) : null,
+        m('textarea.form-control', {
+          placeholder,
+          rows: isPhone() ? 6 : 12,
+          value: words,
+          'aria-invalid': problem ? 'true' : undefined,
+          'aria-describedby': problem ? this.problemId : describedBy,
+          oninput: (event: Event) => onwords((event.target as HTMLTextAreaElement).value),
+          onkeydown: (event: KeyboardEvent) => boldShortcut(event, onwords),
+          onfocus,
+        }),
+      ]),
       problem
         ? m(
             'p.mt-1.mb-0.text-danger.small',

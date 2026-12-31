@@ -5,7 +5,7 @@
   align-items: center;
   gap: 0.65rem;
   max-width: 24rem;
-  margin-bottom: 0.5rem;
+  margin-top: 0.5rem;
   padding: 0.4rem;
   border: 1px solid var(--bs-border-color);
   border-radius: 0.65rem;
@@ -26,9 +26,4 @@
 
 .waiting {
   background: var(--bs-border-color);
-}
-
-.pick:focus-within {
-  outline: 2px solid var(--bs-link-color);
-  outline-offset: 2px;
 }

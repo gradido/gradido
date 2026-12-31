@@ -35,6 +35,7 @@ const SWEEP = {
   chatSettings: join(here, 'pages', 'ChatSettings.module.css'),
   creaWindow: join(here, 'components', 'CreaEvaluationModal.module.css'),
   creaChat: join(here, 'components', 'AiChat.module.css'),
+  attachMenu: join(here, 'components', 'thread', 'AttachMenu.module.css'),
 }
 // The wallet's dark tones. The two apps share no package; this file is read across the tree, as
 // utils/avatarColor.test.ts reads the wallet's copy of its rule.
@@ -112,19 +113,32 @@ const colour = (value: string) => {
   return variable ? bridge[variable[1]] : plain
 }
 
+/** The wallet's dark tokens: its first block, on #app.dark-mode and body.dark-mode. */
+function walletTokens(): Record<string, string> {
+  const wallet = readFileSync(WALLET_DARK, 'utf8')
+  const start = wallet.indexOf('body.dark-mode {')
+  expect(start, 'no token block in the wallet stylesheet').toBeGreaterThan(-1)
+  const block = wallet.slice(start, wallet.indexOf('}', start))
+  return Object.fromEntries(
+    [...block.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{3,8})\b/gi)].map(([, name, hex]) => [
+      name,
+      hex.toLowerCase(),
+    ]),
+  )
+}
+
 describe('the dark mode of the admin', () => {
+  it("the menu behind the paperclip carries the wallet's dark tokens of a menu", () => {
+    const tokens = walletTokens()
+    const menu = declarationsOf(darkRules(read(SWEEP.attachMenu)), `${DARK} .menu`)
+    expect(Object.keys(menu)).toHaveLength(5)
+    for (const [token, value] of Object.entries(menu)) {
+      expect(value, token).toBe(tokens[token])
+    }
+  })
+
   it("the bridge carries the wallet's dark tokens", () => {
-    const wallet = readFileSync(WALLET_DARK, 'utf8')
-    // The wallet's token block: the first one, on #app.dark-mode and body.dark-mode.
-    const start = wallet.indexOf('body.dark-mode {')
-    expect(start, 'no token block in the wallet stylesheet').toBeGreaterThan(-1)
-    const block = wallet.slice(start, wallet.indexOf('}', start))
-    const tokens = Object.fromEntries(
-      [...block.matchAll(/(--[\w-]+)\s*:\s*(#[0-9a-f]{3,8})\b/gi)].map(([, name, hex]) => [
-        name,
-        hex.toLowerCase(),
-      ]),
-    )
+    const tokens = walletTokens()
     const PAIRS = {
       '--bg': '--bs-body-bg',
       '--surface': '--bs-tertiary-bg',
@@ -278,6 +292,8 @@ describe('the dark mode of the admin', () => {
       [SWEEP.creaWindow]: 4,
       // The shadow of the window, Crea's bubble, the error's ground and its red, the opener's edge.
       [SWEEP.creaChat]: 5,
+      // The wallet's grey of a menu, its edge, its entry under the pointer, its quiet words, its gold.
+      [SWEEP.attachMenu]: 5,
       // The top bar: the black of the window's bar, and the light line below it; the black once
       // more as the ground the ring of the mark at the face takes (16.11.2026).
       [join(here, 'components', 'NavBar.scss')]: 3,

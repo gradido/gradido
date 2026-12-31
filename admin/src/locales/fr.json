@@ -22,6 +22,15 @@
     "reload": "Recharger",
     "text": "Nouvelle version disponible."
   },
+  "attach": {
+    "camera": "Prendre une photo",
+    "cameraHint": "avec l'appareil photo",
+    "file": "Fichier",
+    "fileHint": "via SwissTransfer, jusqu'à 50 Go",
+    "picture": "Image",
+    "pictureHint": "photo ou capture d'écran",
+    "title": "Joindre une image ou un fichier"
+  },
   "avatar": {
     "zoom-open": "Agrandir la photo de {name}",
     "zoom-open-plain": "Agrandir la photo",
@@ -466,7 +475,6 @@
   "fileTransfer": {
     "about": "SwissTransfer est un service gratuit d'Infomaniak, en Suisse, pas un service de Gradido : jusqu'à 50 Go, disponibles de 1 à 30 jours selon ton choix. La première fois, tu y confirmes ton adresse e-mail avec un code. Tu peux envoyer de la même façon un lien d'un autre service.",
     "appTip": "Sur ton téléphone, le plus rapide est l'application SwissTransfer : partager le fichier, choisir SwissTransfer, copier le lien.",
-    "attach": "Joindre un fichier",
     "card": "Fichier sur {service}",
     "field": "Lien vers le fichier",
     "intro": "Tu envoies les fichiers via SwissTransfer. Gradido ne les stocke pas.",
@@ -626,7 +634,6 @@
     }
   },
   "picture": {
-    "attach": "Joindre une image",
     "failed": "L'image n'a pas pu être chargée.",
     "format": "Ton navigateur ne peut pas ouvrir cette image.",
     "heic": "Ton navigateur ne peut pas ouvrir cette image. Une photo d'iPhone (HEIC) s'envoie depuis l'iPhone lui-même.",

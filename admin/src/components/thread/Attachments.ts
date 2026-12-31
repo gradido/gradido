@@ -3,8 +3,6 @@ import m, { type ClassComponent, type Vnode } from 'mithril'
 import { icon } from '@/components/icon'
 import { t } from '@/i18n'
 import closeIcon from '~icons/mdi/close'
-import imageIcon from '~icons/mdi/image'
-import { AttachFile } from './AttachFile'
 import classes from './Attachments.module.css'
 import type { AttachmentsDraft } from './AttachmentsDraft'
 
@@ -15,9 +13,9 @@ interface Attrs {
 let lastId = 0
 
 /**
- * What a message or a note can carry beside its words, under their field, as in the wallet: a
- * picture -- chosen, or pasted where the form hands the paste to the draft -- and the link to a
- * file, which SwissTransfer carries.
+ * What a message or a note carries beside its words, under their field, as in the wallet: a picture
+ * -- chosen behind the paperclip (AttachMenu), or pasted where the form hands the paste to the draft
+ * -- and the link to a file, which SwissTransfer carries.
  */
 export class Attachments implements ClassComponent<Attrs> {
   private readonly id = `attachments-${++lastId}`
@@ -85,43 +83,16 @@ export class Attachments implements ClassComponent<Attrs> {
   }
 
   view({ attrs: { draft } }: Vnode<Attrs>) {
-    return m('.mt-2', [
+    return [
       draft.chosen || draft.opening ? this.preview(draft) : null,
       draft.problem
         ? m(
-            'p.small.text-danger.mb-2',
+            'p.small.text-danger.mt-2.mb-0',
             { role: 'alert', 'data-test': 'picture-problem' },
             draft.problem,
           )
         : null,
-      m('.d-flex.flex-wrap.gap-2.align-items-center', [
-        // a file field inside its label: the label opens it, the keyboard reaches it
-        m(
-          'label.btn.btn-sm.btn-outline-secondary.mb-0',
-          { class: `${classes.pick} ${draft.held ? 'disabled' : ''}` },
-          [
-            m('input.visually-hidden', {
-              type: 'file',
-              accept: 'image/*',
-              disabled: draft.held,
-              'data-test': 'attach-picture',
-              onchange: (event: Event) => {
-                const field = event.target as HTMLInputElement
-                const file = field.files?.[0]
-                // the same file chosen again is a change again
-                field.value = ''
-                if (file) {
-                  draft.open(file)
-                }
-              },
-            }),
-            icon(imageIcon, { 'aria-hidden': 'true' }),
-            ` ${t('picture.attach')}`,
-          ],
-        ),
-        m(AttachFile, { draft }),
-      ]),
       draft.linkShown ? this.linkField(draft) : null,
-    ])
+    ]
   }
 }

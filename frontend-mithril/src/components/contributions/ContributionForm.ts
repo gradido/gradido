@@ -2,7 +2,7 @@
 import { type PictureInput, pictureFailure } from '@frontend/utils/messagePicture'
 import m from 'mithril'
 import * as v from 'valibot'
-import { Attachments } from '@/components/thread/Attachments'
+import { Attachments, withClip } from '@/components/thread/Attachments'
 import type { AttachmentsDraft } from '@/components/thread/AttachmentsDraft'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
@@ -385,6 +385,7 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
                   name: 'memo',
                   textarea: true,
                   rows: 4,
+                  around: (field) => withClip(attachments, field),
                   placeholder: t('contribution.yourActivity'),
                   schema: schema.entries.memo,
                   defaultValue: draft.memo,
@@ -392,12 +393,6 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
                     draft.memo = typed
                   },
                 }),
-                // said where the words are written; without a duration, which could change
-                m(
-                  '.form-text.mb-3',
-                  { 'data-test': 'contribution-memo-publication-hint' },
-                  t('contribution.memoIsPublic'),
-                ),
                 // for the moderation: not in the words, which the whole community reads
                 m(
                   '.mb-4',

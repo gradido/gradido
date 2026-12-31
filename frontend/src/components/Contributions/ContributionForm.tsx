@@ -14,7 +14,7 @@ import {
 import { useI18n } from 'vue-i18n'
 import { date as dateSchema, number, object, string } from 'yup'
 import type { ChatImage } from '@/components/Chat/ChatBubbleImage'
-import { MessageAttachments } from '@/components/Chat/MessageAttachments'
+import { MessageAttachments, type WithClip } from '@/components/Chat/MessageAttachments'
 import { OpenCreationsAmount } from '@/components/Contributions/OpenCreationsAmount'
 import { LabeledInput } from '@/components/Inputs/LabeledInput'
 import { ValidatedInput } from '@/components/Inputs/ValidatedInput'
@@ -96,6 +96,8 @@ export const ContributionForm = defineComponent({
 
     const now = ref(new Date()) // checked every minute, updated if day, month or year changed
     const disableSmartValidState = ref(false)
+    // new fields after "Abbrechen": a field shows whether its value is valid only once it was left
+    const fields = ref(0)
     // set to true after submit, to disable submit button
     const submitted = ref(false)
 
@@ -258,6 +260,14 @@ export const ContributionForm = defineComponent({
       submitted.value = false
     }
 
+    const cancel = () => {
+      Object.assign(form, entityDataToForm.value)
+      fields.value += 1
+      disableSmartValidState.value = false
+      attachments.clear()
+      emit('abort')
+    }
+
     expose({
       form,
       isThisMonth,
@@ -292,6 +302,7 @@ export const ContributionForm = defineComponent({
             <BRow>
               <BCol cols='12' sm='6'>
                 <ValidatedInput
+                  key={fields.value}
                   id='contribution-date'
                   modelValue={form.contributionDate}
                   name='contributionDate'
@@ -332,25 +343,26 @@ export const ContributionForm = defineComponent({
               </div>
             ) : (
               <div>
-                <ValidatedInput
-                  id='contribution-memo'
-                  modelValue={form.memo}
-                  name='memo'
-                  label={t('contribution.activity')}
-                  placeholder={t('contribution.yourActivity')}
-                  rules={validationSchema.value.fields.memo}
-                  textarea='true'
-                  disableSmartValidState={disableSmartValidState.value}
-                  onUpdate:modelValue={updateField}
-                />
-                {/* Data protection: said where the text is written, not buried in a help page.
-                    Deliberately without a duration — the wording must stay true if the community
-                    list's time window ever changes. */}
-                <div class='form-text mb-3' data-test='contribution-memo-publication-hint'>
-                  {t('contribution.memoIsPublic')}
-                </div>
                 <div class='mb-4'>
-                  <MessageAttachments attachments={attachments} held={submitted.value} />
+                  <MessageAttachments attachments={attachments} held={submitted.value}>
+                    {{
+                      default: ({ withClip }: WithClip) => (
+                        <ValidatedInput
+                          key={fields.value}
+                          id='contribution-memo'
+                          modelValue={form.memo}
+                          name='memo'
+                          label={t('contribution.activity')}
+                          placeholder={t('contribution.yourActivity')}
+                          rules={validationSchema.value.fields.memo}
+                          textarea='true'
+                          around={withClip}
+                          disableSmartValidState={disableSmartValidState.value}
+                          onUpdate:modelValue={updateField}
+                        />
+                      ),
+                    }}
+                  </MessageAttachments>
                   {attachments.fileLinkShown.value || attachments.picture.value ? (
                     <div class='form-text' data-test='contribution-attachment-hint'>
                       {t('fileTransfer.fieldHint')}
@@ -361,6 +373,7 @@ export const ContributionForm = defineComponent({
                 <BRow>
                   <BCol cols='6'>
                     <ValidatedInput
+                      key={fields.value}
                       name='hours'
                       modelValue={form.hours}
                       label={t('form.hours')}
@@ -388,13 +401,10 @@ export const ContributionForm = defineComponent({
                   <BCol>
                     <BButton
                       {...block}
-                      type='reset'
+                      type='button'
                       variant='secondary'
                       data-test='button-cancel'
-                      onClick={() => {
-                        attachments.clear()
-                        emit('abort')
-                      }}
+                      onClick={cancel}
                     >
                       {t('form.cancel')}
                     </BButton>

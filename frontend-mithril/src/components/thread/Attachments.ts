@@ -1,16 +1,13 @@
 // AI-GENERATED — not an architecture reference
 import { chatImageCut, drawChatImageCut } from '@frontend/utils/chatImageEdit'
-import { isComputer } from '@frontend/utils/isComputer'
 import type { ChosenPicture } from '@frontend/utils/messagePicture'
 import m from 'mithril'
 import { Field } from '@/components/ui/form/Field'
 import { icon } from '@/components/ui/icon'
 import { t } from '@/i18n'
 import { fileLinkSchema } from '@/schema'
-import camera from '~icons/mdi/camera'
 import close from '~icons/mdi/close'
-import image from '~icons/mdi/image'
-import { AttachFile } from './AttachFile'
+import { AttachMenu } from './AttachMenu'
 import classes from './Attachments.module.css'
 import type { AttachmentsDraft } from './AttachmentsDraft'
 
@@ -21,6 +18,11 @@ const SIDE = 56
 let lastLinkFieldId = 0
 
 export type AttachmentsAttrs = { class?: string; draft: AttachmentsDraft }
+
+/** The field of a form's words, with the paperclip beside it. */
+export function withClip(draft: AttachmentsDraft, field: m.Children) {
+  return m('div', { class: classes.row }, m(AttachMenu, { draft }), field)
+}
 
 /** The picture, filling the square from its middle. */
 function draw(canvas: HTMLCanvasElement, { source, edit }: ChosenPicture) {
@@ -44,9 +46,9 @@ function draw(canvas: HTMLCanvasElement, { source, edit }: ChosenPicture) {
 }
 
 /**
- * What a form takes beside its words, under their field: a picture -- chosen, taken with a phone's
- * camera, or pasted where the caller hands the paste to the draft -- and the way of a file, through
- * SwissTransfer, with the field for its link.
+ * What goes with the words of a form, under their field, which has the paperclip beside it
+ * (`withClip`): a picture -- chosen, taken with a phone's camera, or pasted where the caller hands
+ * the paste to the draft -- and the field for the link to a file, which goes through SwissTransfer.
  */
 export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
   #drawn?: ChosenPicture
@@ -99,31 +101,6 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
     )
   }
 
-  // a file field inside its label: the label opens it, the keyboard reaches it
-  #pick(draft: AttachmentsDraft, test: string, svg: string, words: string, capture?: string) {
-    return m(
-      'label.btn.btn-sm.btn-outline-secondary.mb-0',
-      { class: `${classes.pick} ${draft.held ? 'disabled' : ''}` },
-      m('input.visually-hidden', {
-        type: 'file',
-        accept: 'image/*',
-        disabled: draft.held,
-        capture,
-        'data-test': test,
-        onchange: (event: Event & { target: HTMLInputElement }) => {
-          const file = event.target.files?.[0]
-          // the same file chosen again is a change again
-          event.target.value = ''
-          if (file) {
-            draft.open(file)
-          }
-        },
-      }),
-      icon(svg),
-      ` ${words}`,
-    )
-  }
-
   view({ attrs: { draft, class: more } }: m.Vnode<AttachmentsAttrs>) {
     return m(
       'div',
@@ -131,18 +108,10 @@ export class Attachments implements m.ClassComponent<AttachmentsAttrs> {
       (draft.chosen || draft.opening) && this.#preview(draft),
       draft.problem &&
         m(
-          'p.small.text-danger.mb-2',
+          'p.small.text-danger.mt-2.mb-0',
           { role: 'alert', 'data-test': 'attach-picture-problem' },
           draft.problem,
         ),
-      m(
-        '.d-flex.flex-wrap.gap-2',
-        this.#pick(draft, 'attach-picture', image, t('fileTransfer.attachPicture')),
-        // on a computer it would be a second "Bild anhängen"
-        !isComputer() &&
-          this.#pick(draft, 'attach-camera', camera, t('chatThread.attachCamera'), 'environment'),
-        m(AttachFile, { draft }),
-      ),
       draft.linkShown &&
         m(
           '.mt-3',

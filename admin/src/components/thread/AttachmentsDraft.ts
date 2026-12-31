@@ -33,7 +33,7 @@ export class AttachmentsDraft {
   problem = ''
   /** what is typed into "Link zur Datei" */
   fileLink = ''
-  /** the field for it stands: "Datei anhängen" was pressed */
+  /** the field for it stands: the hint to SwissTransfer was opened */
   linkShown = false
   // the newest picture counts, however long the one before takes
   private round = 0

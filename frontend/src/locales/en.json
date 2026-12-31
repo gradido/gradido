@@ -522,7 +522,6 @@
       "yourContribution": "Your Contributions to the Common Good"
     },
     "isEdited": "edited the contribution",
-    "memoIsPublic": "Your description appears in the community list, where it is visible to all members. It shows the contribution's number instead of your name.",
     "noContributions": {
       "allContributions": "No contributions have been submitted yet.",
       "emptyPage": "This page is empty.",
@@ -660,8 +659,6 @@
   },
   "existingGradidoAccount": "Already have a {communityName} account?",
   "fileTransfer": {
-    "attach": "Attach a file",
-    "attachPicture": "Attach a picture",
     "field": "Link to the file",
     "fieldHint": "Only you and the moderators see the picture and the link, not the community.",
     "stepField": "Then paste it into the form under “Link to the file”."
