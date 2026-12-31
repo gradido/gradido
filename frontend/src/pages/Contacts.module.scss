@@ -20,6 +20,13 @@
   max-width: 450px;
 }
 
+/* The tabs take the page's whole measure, as the search field under them: the margins they have on
+   the wide pages (`mx-lg-5`, `mx-xl-6`) would leave them 354 of the 450px. */
+.contacts :global(.nav-contributions-btn-wrapper) {
+  margin-right: 0 !important;
+  margin-left: 0 !important;
+}
+
 /* The groups' heading with "Neue Gruppe" at the right end of its line (the mockup). */
 .contacts-groups-head {
   display: flex;

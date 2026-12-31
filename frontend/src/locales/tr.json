@@ -212,6 +212,7 @@
     "rename": "Yeniden adlandır",
     "renameGo": "Kaydet",
     "renameTitle": "Grubu yeniden adlandır",
+    "search": "Grup ara …",
     "since": "{date} tarihinden beri grup",
     "videoAskBody": "Gruptaki herkes bağlantıyı mesaj olarak alacak.",
     "videoAskTitle": "{name} grubunda görüntülü görüşme başlatılsın mı?",
@@ -472,6 +473,7 @@
       "arrival": "Gradido'yu senin sayende tanıyor",
       "referrer": "sana Gradido'yu gösterdi"
     },
+    "people": "Kişiler",
     "recent": "Son",
     "remove": {
       "body": "{name} kişilerinde kalır. {name} kişisini istediğin zaman yeniden favori yapabilirsin.",

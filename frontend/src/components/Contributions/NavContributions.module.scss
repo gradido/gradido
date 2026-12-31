@@ -1,5 +1,36 @@
 /* AI-GENERATED — not an architecture reference */
 
+/* The sign of a tab whose page counts what waits behind it, and the gold mark on its corner
+   (CountBadge) -- 12px past it, further out than in the menu: there the mark would cover the head of
+   the person. The word begins clear of it. The ring of the mark has the colour of what it stands on:
+   the bar's, or the open tab's. The bar's in the dark is in gradido-template-dark.scss, with the
+   bar. */
+.nav-contributions {
+  --count-badge-ring: #d1d1d1;
+}
+
+.nav-contributions .nav-tab-sign {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  margin-right: 15px;
+}
+
+.nav-contributions .nav-tab-sign > :global(.chat-unread-badge) {
+  right: -12px;
+}
+
+.nav-contributions :global(.router-link-active) .nav-tab-sign {
+  --count-badge-ring: rgb(23 141 129);
+}
+
+/* The word under the sign, as in every tab: no gap beside it. */
+@media (width <= 575.98px) {
+  .nav-contributions .nav-tab-sign {
+    margin-right: 0;
+  }
+}
+
 /* Under the root class: the scoped rules these were had one level more (the scope attribute). */
 .nav-contributions .nav-contributions-btn-wrapper {
   background-color: #d1d1d1;

@@ -34,7 +34,7 @@ const apolloQuery = vi.fn(async (options) =>
 
 /** The address the page is opened with, and where it sends the cleaned one. */
 const { route, routerReplace, routerPush, toastError, storeState } = vi.hoisted(() => ({
-  route: { query: {} },
+  route: { query: {}, params: { tab: 'all' } },
   routerReplace: vi.fn(),
   routerPush: vi.fn(),
   toastError: vi.fn(),
@@ -128,6 +128,13 @@ describe('Contacts page', () => {
               '<input data-test="contacts-search" :value="modelValue" @input="$emit(\'update:modelValue\', $event.target.value)" />',
           },
           BSpinner: true,
+          // What the page hands the bar: its tabs, in order. The bar's own drawing -- links, the
+          // open tab, the mark -- is its spec's business (NavContributions.spec.js).
+          NavContributions: {
+            name: 'NavContributions',
+            props: ['tabs', 'routeBase'],
+            template: '<nav data-test="contacts-tabs" />',
+          },
           BPagination: {
             // `noEllipsis` is carried through: it is what makes the pager fit the narrowed
             // page, so it has to be visible to a test.
@@ -203,6 +210,7 @@ describe('Contacts page', () => {
     forwardAsks.mockClear()
     answers.clear()
     route.query = {}
+    route.params = { tab: 'all' }
     routerReplace.mockClear()
     toastError.mockClear()
   })
@@ -1449,6 +1457,181 @@ describe('Contacts page', () => {
         await flushPromises()
 
         expect(apolloQuery.mock.calls.some(([o]) => o.query === 'chatGroupsQuery')).toBe(false)
+      })
+    })
+  })
+
+  /**
+   * Bernd, 31.12.2026: "Alle", "Kontakte" and "Gruppen" above the search, each with the number of
+   * what is new behind it, and the search in the open one.
+   */
+  describe('the three tabs', () => {
+    const cafe = { groupUuid: 'cafe', title: 'Café' }
+    const garden = { groupUuid: 'garden', title: 'Garten' }
+    const openTab = async (
+      tab,
+      { contacts = [person(1), person(2)], groups = [cafe, garden] } = {},
+    ) => {
+      route.params = { tab }
+      mountPage()
+      if (contacts) fire('contactListQuery', { contactList: { count: contacts.length, contacts } })
+      if (groups) fire('chatGroupsQuery', { chatGroups: groups })
+      await nextTick()
+    }
+    const shows = (name) => wrapper.find(`[data-test="${name}"]`).exists()
+    const groupRows = () => wrapper.findAll('[data-test="chat-group-row"]').map((r) => r.text())
+    const searchFor = (word) => wrapper.find('[data-test="contacts-search"]').setValue(word)
+    const bar = () => wrapper.findComponent({ name: 'NavContributions' })
+    const counts = () =>
+      bar()
+        .props('tabs')
+        .map((tab) => tab.waiting.count)
+
+    it('hands the bar its three tabs, in this order, under the address of the page', async () => {
+      await openTab('all')
+      expect(bar().props('routeBase')).toBe('/contacts/')
+      expect(
+        bar()
+          .props('tabs')
+          .map(({ route: to, label }) => [to, label]),
+      ).toEqual([
+        ['all', 'contacts.allShort'],
+        ['people', 'contacts.people'],
+        ['groups', 'chatGroup.heading'],
+      ])
+    })
+
+    it('shows groups and people on the first', async () => {
+      await openTab('all')
+      expect(groupRows()).toEqual(['Café', 'Garten'])
+      expect(rowsIn('contacts-page')).toEqual(['Alias1', 'Alias2'])
+    })
+
+    it('shows the people alone on the second, the favourites above them', async () => {
+      rememberFavorites([{ communityUuid: 'home', gradidoID: 'id-2' }])
+      await openTab('people')
+      expect(shows('contacts-groups')).toBe(false)
+      expect(rowsIn('contacts-favorites')).toEqual(['Alias2'])
+      expect(rowsIn('contacts-page')).toEqual(['Alias1'])
+    })
+
+    it('shows the groups alone on the third, with the way to a new one', async () => {
+      await openTab('groups')
+      expect(groupRows()).toEqual(['Café', 'Garten'])
+      expect(shows('contacts-groups-new')).toBe(true)
+      expect(shows('contacts-all')).toBe(false)
+      expect(shows('contacts-favorites')).toBe(false)
+    })
+
+    it('says nothing about the people on the tab of the groups', async () => {
+      await openTab('groups', { contacts: [] })
+      expect(shows('contacts-empty')).toBe(false)
+      handlers.get('contactListQuery').error(new Error('offline'))
+      await nextTick()
+      expect(shows('contacts-error')).toBe(false)
+    })
+
+    it('waits for the list the open tab shows, and for no other', async () => {
+      await openTab('groups', { groups: null })
+      expect(shows('contacts-loading')).toBe(true)
+      fire('chatGroupsQuery', { chatGroups: [cafe] })
+      await nextTick()
+      expect(shows('contacts-loading')).toBe(false)
+      wrapper.unmount()
+
+      await openTab('people', { contacts: null })
+      expect(shows('contacts-loading')).toBe(true)
+      wrapper.unmount()
+
+      await openTab('groups', { contacts: null })
+      expect(shows('contacts-loading')).toBe(false)
+    })
+
+    it.each([
+      ['all', 'chatForward.search'],
+      ['people', 'contacts.search'],
+      ['groups', 'chatGroup.search'],
+    ])('says in the field what is searched on the tab "%s"', async (tab, hint) => {
+      await openTab(tab)
+      expect(wrapper.find('[data-test="contacts-search"]').attributes('placeholder')).toBe(hint)
+    })
+
+    it('searches the open tab only', async () => {
+      const contacts = [person(1, { alias: 'Gartenfreund' }), person(2)]
+      await openTab('people', { contacts })
+      await searchFor('garten')
+      expect(rowsIn('contacts-page')).toEqual(['Gartenfreund'])
+      expect(groupRows()).toEqual([])
+      wrapper.unmount()
+
+      await openTab('groups', { contacts })
+      await searchFor('garten')
+      expect(groupRows()).toEqual(['Garten'])
+      expect(wrapper.findAll('[data-test="contact-row"]')).toHaveLength(0)
+      wrapper.unmount()
+
+      await openTab('all', { contacts })
+      await searchFor('garten')
+      expect(groupRows()).toEqual(['Garten'])
+      expect(rowsIn('contacts-page')).toEqual(['Gartenfreund'])
+    })
+
+    // On the first tab the section steps aside; here nothing would be left on the page.
+    it('says so where the search leaves no group', async () => {
+      await openTab('groups')
+      await searchFor('zzz')
+      expect(wrapper.find('[data-test="groups-none-match"]').text()).toBe('chatGroup.count:0')
+      expect(shows('groups-none')).toBe(false)
+    })
+
+    describe('the number at each', () => {
+      const wrote = (n, unreadChatMessages, extra = {}) => ({
+        ...person(n),
+        unreadChatMessages,
+        ...extra,
+      })
+
+      it('counts conversations, not messages, and the first tab has both together', async () => {
+        await openTab('all', {
+          contacts: [wrote(1, 5), wrote(2, 1), wrote(3, 0)],
+          groups: [
+            { ...cafe, unreadMessages: 7 },
+            { ...garden, unreadMessages: 0 },
+          ],
+        })
+        expect(counts()).toEqual([3, 2, 1])
+      })
+
+      // As the number at "Chat" in the menu: what the member took out of it there is out here.
+      it('leaves out what the member took out of the number at the bell', async () => {
+        await openTab('all', {
+          contacts: [wrote(1, 5, { countsInMenu: false }), wrote(2, 1, { countsInMenu: true })],
+          groups: [
+            { ...cafe, unreadMessages: 7, countsInMenu: false },
+            { ...garden, unreadMessages: 2, countsInMenu: true },
+          ],
+        })
+        expect(counts()).toEqual([2, 1, 1])
+      })
+
+      it('stays the same whichever tab is open and whatever is searched', async () => {
+        await openTab('groups', {
+          contacts: [wrote(1, 5)],
+          groups: [{ ...cafe, unreadMessages: 7 }],
+        })
+        await searchFor('zzz')
+        expect(counts()).toEqual([2, 1, 1])
+      })
+
+      it('goes with the list that is asked again', async () => {
+        await openTab('all', { contacts: [wrote(1, 5)], groups: [] })
+        expect(counts()).toEqual([1, 1, 0])
+        answers.set('contactListQuery', () => ({
+          data: { contactList: { count: 1, contacts: [wrote(1, 0)] } },
+        }))
+        refreshContactsPanel()
+        await flushPromises()
+        expect(counts()).toEqual([0, 0, 0])
       })
     })
   })

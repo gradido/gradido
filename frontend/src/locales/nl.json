@@ -212,6 +212,7 @@
     "rename": "Naam wijzigen",
     "renameGo": "Opslaan",
     "renameTitle": "Naam van de groep wijzigen",
+    "search": "Groep zoeken …",
     "since": "Groep sinds {date}",
     "videoAskBody": "Iedereen in de groep krijgt de link als bericht.",
     "videoAskTitle": "Videogesprek in de groep {name} starten?",
@@ -472,6 +473,7 @@
       "arrival": "kent Gradido via jou",
       "referrer": "heeft je Gradido laten zien"
     },
+    "people": "Contacten",
     "recent": "Recent",
     "remove": {
       "body": "{name} blijft in je contacten. Je kunt {name} altijd weer favoriet maken.",

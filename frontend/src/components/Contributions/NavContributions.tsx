@@ -3,16 +3,26 @@ import { BButton, BImg } from 'bootstrap-vue-next'
 import { computed, defineComponent, type PropType, type VNode } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
+import { CountBadge } from '@/components/CountBadge'
 import IonPersonSharp from '~icons/ion/person-sharp'
 import MdiPeopleGroup from '~icons/mdi/people-group'
 import classes from './NavContributions.module.scss'
 
-/** A tab of the bar: the route it leads to, its word ready to show, and its sign. */
-export type NavTab = { route: string; label: string; icon: () => VNode }
+/**
+ * A tab of the bar: the route it leads to, its word ready to show, and its sign -- and what waits
+ * behind it, where the page counts that: the number for the mark on the sign, and the sentence that
+ * says it to a screen reader.
+ */
+export type NavTab = {
+  route: string
+  label: string
+  icon: () => VNode
+  waiting?: { count: number; sentence: string }
+}
 
 /**
  * The tabs of a page, each a link to a route of its own: the three of the contributions page,
- * or the ones another page hands in as `tabs` (the support page).
+ * or the ones another page hands in as `tabs` (the support page, "Kontakte & Chat").
  */
 export const NavContributions = defineComponent({
   name: 'NavContributions',
@@ -27,12 +37,7 @@ export const NavContributions = defineComponent({
     const { t } = useI18n()
     const currentRoute = useRoute()
 
-    const stateClasses = (route: string) => {
-      if (currentRoute.path.includes(route)) {
-        return 'router-link-active router-link-exact-active'
-      }
-      return ''
-    }
+    const isOpen = (route: string) => currentRoute.path.includes(route)
     const routeToTab = (route: string) => props.routeBase + route
 
     const tabs = computed<NavTab[]>(
@@ -72,11 +77,26 @@ export const NavContributions = defineComponent({
             <BButton
               key={tab.route}
               to={{ path: routeToTab(tab.route) }}
-              class={[stateClasses(tab.route), 'nav-contributions__btn']}
+              class={[
+                isOpen(tab.route) ? 'router-link-active router-link-exact-active' : '',
+                'nav-contributions__btn',
+              ]}
+              aria-current={isOpen(tab.route) ? 'page' : undefined}
               {...block}
               variant='link'
             >
-              {tab.icon()} {tab.label}
+              {tab.waiting ? (
+                <span class={['nav-tab-sign', classes['nav-tab-sign']]}>
+                  {tab.icon()}
+                  <CountBadge count={tab.waiting.count} />
+                </span>
+              ) : (
+                tab.icon()
+              )}{' '}
+              {tab.label}
+              {tab.waiting?.count ? (
+                <span class='visually-hidden'> {tab.waiting.sentence}</span>
+              ) : null}
             </BButton>
           ))}
         </div>

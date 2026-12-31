@@ -25,6 +25,17 @@ vi.mock('@vue/apollo-composable', () => ({
   useResult: vi.fn(),
 }))
 
+/** What the stylesheet of the gold mark (CountBadge) says, by property -- without its comments. */
+const badgeRule = () =>
+  Object.fromEntries(
+    readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'CountBadge.scss'), 'utf8')
+      .replace(/\/\*[\s\S]*?\*\//g, '')
+      .match(/\.chat-unread-badge \{([^}]*)\}/)[1]
+      .split(';')
+      .map((line) => line.split(':').map((part) => part.trim()))
+      .filter(([name]) => name),
+  )
+
 // Mock i18n
 const i18n = createI18n({
   legacy: false,
@@ -410,6 +421,20 @@ describe('Sidebar and the chat', () => {
     ).toBeTruthy()
   })
 
+  // /contacts leads to a tab, and BNavItem lights only an exact match: lit by hand on every tab.
+  it.each([
+    ['/contacts/all', '/contacts/:tab(all|people|groups)', true],
+    ['/contacts/groups', '/contacts/:tab(all|people|groups)', true],
+    ['/overview', '/overview', false],
+  ])('on %s (record %s) is lit: %s', async (path, record, on) => {
+    mockRoute.path = path
+    mockRoute.matched = [{ path: record }]
+    const wrapper = await mountWithUnread(0)
+    mockRoute.path = '/'
+    mockRoute.matched = []
+    expect(contactsEntry(wrapper).find('a').classes().includes('active-route')).toBe(on)
+  })
+
   it('says one conversation in the singular', async () => {
     const wrapper = await mountWithUnread(1)
     expect(sentence(wrapper).text()).toBe('1 conversation with new messages')
@@ -448,7 +473,7 @@ describe('Sidebar and the chat', () => {
   }
 
   it('is gold with white figures, on the symbol, in the stylesheet', () => {
-    // The style module: every rule stands under the root's class (`:global(.chat-unread-badge)`).
+    // The style module: every rule stands under the root's class (`:global(.chat-menu-icon)`).
     const style = readFileSync(
       join(dirname(fileURLToPath(import.meta.url)), 'Sidebar.module.scss'),
       'utf8',
@@ -456,10 +481,10 @@ describe('Sidebar and the chat', () => {
     const rule = (selector) =>
       style.match(new RegExp(`:global\\(${selector}\\)\\s*\\{([^}]*)\\}`))?.[1] ?? ''
 
-    expect(rule('\\.chat-unread-badge')).toMatch(/background:\s*#c08935/)
-    expect(rule('\\.chat-unread-badge')).toMatch(/color:\s*#fff/)
+    expect(badgeRule().background).toBe('#c08935')
+    expect(badgeRule().color).toBe('#fff')
     // Hung on the symbol's corner: it takes no room in the row.
-    expect(rule('\\.chat-unread-badge')).toMatch(/position:\s*absolute/)
+    expect(badgeRule().position).toBe('absolute')
     expect(rule('\\.chat-menu-icon')).toMatch(/position:\s*relative/)
     // ⛔ Symbol and word in a row, the word on one line: as a line of text, the longest word
     // ("Contacten en chat") dropped whole under its symbol (measured in the probe).
@@ -894,7 +919,7 @@ describe('Sidebar and what is open in the moderation (MG3)', () => {
           .filter(([name]) => name),
       )
 
-    const above = rule('\\.chat-unread-badge')
+    const above = badgeRule()
     expect(above.top).toBe('-0.5rem')
     expect(rule('\\.chat-unread-badge\\.chat-unread-badge-below')).toEqual({
       top: 'auto',
