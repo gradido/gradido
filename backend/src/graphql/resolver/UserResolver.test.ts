@@ -3978,7 +3978,7 @@ describe('UserResolver', () => {
         })
 
         // Every word of the text has to turn up in a member. What a word finds is the query's
-        // own test (dbFindUserIdsWithEveryWord); here it reaches the list, its count and filters.
+        // own test (dbSelectLocalUsersPage); here it reaches the list, its count and filters.
         describe('by several words', () => {
           const searched = async (text: string, filters: object | null = null) => {
             const res: any = await query({

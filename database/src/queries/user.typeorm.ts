@@ -1,21 +1,15 @@
 // functions copied over from there previous positions, step in refactoring
 // legacy code, not a architecture reference
 
-import { Order, searchWords, VoidResult } from 'shared'
-import { EntityManager, In, IsNull, Like, Not } from 'typeorm'
+import { VoidResult } from 'shared'
+import { EntityManager } from 'typeorm'
 import { User as DbUser } from '../entity'
 import { DBNotFoundError } from '../errorTypes'
-import { dbFindUserIdsWithEveryWord } from './user'
 
 /*
- * The TypeORM queries that select `from users`: the ones not yet translated to Drizzle, and
- * the ones that stay on TypeORM for now because they join a TypeORM transaction (see
- * `dbSetCreationAllowed`). Once one is translated it moves to `./user`, which holds only
- * Drizzle queries.
- *
- * The ones from `./user` come first. Those after them were collected from the backend -
- * step one of the query migration AGENTS.md describes, and step one only: moved, still
- * TypeORM, same options, same result.
+ * The TypeORM queries that select `from users` and stay on TypeORM for now: `dbSetCreationAllowed`
+ * joins a TypeORM transaction, `dbSaveUser` stores the entity the profile update changes. Once one
+ * is translated it moves to `./user`, which holds only Drizzle queries.
  */
 
 /**
@@ -47,78 +41,4 @@ export async function dbSetCreationAllowed(
 /** Persist a member - inside the caller's transaction when given. */
 export async function dbSaveUser(user: DbUser, manager?: EntityManager): Promise<DbUser> {
   return manager ? manager.save(user) : DbUser.save(user)
-}
-
-type SearchUsersFilters = {
-  byActivated?: boolean | null
-  byDeleted?: boolean | null
-}
-
-function emailCheckedQuery(filters: SearchUsersFilters) {
-  return filters.byActivated ?? undefined
-}
-
-function deletedAtQuery(filters: SearchUsersFilters | null) {
-  return filters?.byDeleted !== undefined && filters?.byDeleted !== null
-    ? filters.byDeleted
-      ? Not(IsNull())
-      : IsNull()
-    : undefined
-}
-
-/**
- * The admin's member search, own members only -- those of other communities are listed by
- * `dbSelectForeignUsersPage`: every word of the text has to turn up in a member, see
- * `dbFindUserIdsWithEveryWord`.
- * Moved from `backend/src/graphql/resolver/util/findUsers.ts`.
- */
-export const dbFindUsers = async (
-  select: string[],
-  searchCriteria: string,
-  filters: SearchUsersFilters | null,
-  currentPage: number,
-  pageSize: number,
-  order = Order.ASC,
-): Promise<[DbUser[], number]> => {
-  const words = searchWords(searchCriteria)
-  const idsWithEveryWord = words.length > 0 ? await dbFindUserIdsWithEveryWord(words) : null
-  if (idsWithEveryWord?.length === 0) {
-    return [[], 0]
-  }
-  const status = {
-    foreign: false,
-    deletedAt: deletedAtQuery(filters),
-    // The "activated" filter still reads the current address.
-    emailContact: filters
-      ? {
-          emailChecked: emailCheckedQuery(filters),
-        }
-      : undefined,
-  }
-  const where = idsWithEveryWord
-    ? [{ id: In(idsWithEveryWord), ...status }]
-    : // No word asked for: everybody who has a name.
-      [
-        { firstName: Like('%'), ...status },
-        { lastName: Like('%'), ...status },
-      ]
-  const selectFind = Object.fromEntries(select.map((item) => [item, true]))
-  const relations = ['emailContact', 'userRole']
-  const orderFind = {
-    id: order,
-  }
-  const take = pageSize
-  const skip = (currentPage - 1) * pageSize
-  const withDeleted = true
-
-  const [users, count] = await DbUser.findAndCount({
-    where,
-    withDeleted,
-    select: selectFind,
-    relations,
-    order: orderFind,
-    take,
-    skip,
-  })
-  return [users, count]
 }

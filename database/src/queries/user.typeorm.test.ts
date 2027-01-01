@@ -1,15 +1,12 @@
 // AI-GENERATED — not an architecture reference
 
-import { Order, Uuid } from 'shared'
 import { User as DbUser } from '..'
 import { AppDatabase } from '../AppDatabase'
-import { AccountState } from '../enum'
 import { createCommunity } from '../seeds/community'
 import { userFactory } from '../seeds/factory/user'
 import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
-import { dbInsertUser } from './user'
-import { dbFindUsers, dbSaveUser, dbSetCreationAllowed } from './user.typeorm'
+import { dbSaveUser, dbSetCreationAllowed } from './user.typeorm'
 
 const db = AppDatabase.getInstance()
 
@@ -21,36 +18,6 @@ afterAll(async () => {
 })
 
 describe('user.typeorm.queries', () => {
-  // What the search finds in a member is `dbFindUserIdsWithEveryWord`'s test, its filters the
-  // resolver's.
-  describe('dbFindUsers', () => {
-    let bibi: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-      bibi = await userFactory(bibiBloxberg, await createCommunity(false))
-      // a member of another community, stored with a name as they were at first
-      await dbInsertUser({
-        foreign: true,
-        accountState: AccountState.FOREIGN,
-        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000002'),
-        communityUuid: Uuid.parse('99999999-2222-4333-8444-555555555555'),
-        alias: 'bibiAway',
-        firstName: 'Bibi',
-        lastName: 'Away',
-      })
-    })
-
-    it.each(['', 'bibi'])('lists own members only for "%s"', async (text) => {
-      const [users, count] = await dbFindUsers(['id'], text, null, 1, 25, Order.DESC)
-      expect([count, users.map(({ id }) => id)]).toEqual([1, [bibi.id]])
-    })
-
-    it('finds nobody where a text turns up in a member of another community alone', async () => {
-      expect(await dbFindUsers(['id'], 'away', null, 1, 25, Order.DESC)).toEqual([[], 0])
-    })
-  })
-
   describe('dbSaveUser', () => {
     let bibi: DbUser
 

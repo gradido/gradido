@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 import { UserAdmin } from '@model/UserAdmin'
-import { User } from 'database'
+import { LocalUserOfPage } from 'database'
 
 import { CONFIG } from '@/config'
 import { Location2Point } from '@/graphql/resolver/util/Location2Point'
@@ -16,13 +16,13 @@ describe('UserAdmin', () => {
   const GRADIDO_ID = '1b2c3d4e-5f60-4a7b-8c9d-0e1f2a3b4c5d'
   const COMMUNITY_UUID = '9f8e7d6c-5b4a-4c3d-9e2f-1a0b9c8d7e6f'
 
-  const member = (more: Partial<User> = {}) =>
+  const member = (more: Partial<LocalUserOfPage> = {}) =>
     ({
       id: 7,
       firstName: 'Bibi',
       lastName: 'Bloxberg',
       alias: 'bibi',
-      gradidoID: GRADIDO_ID,
+      gradidoId: GRADIDO_ID,
       communityUuid: COMMUNITY_UUID,
       gmsAllowed: true,
       location: Location2Point({ longitude: 9.495606, latitude: 51.314472 }),
@@ -30,8 +30,8 @@ describe('UserAdmin', () => {
       createdAt: new Date('2025-03-01T10:00:00.000Z'),
       creationAllowed: true,
       ...more,
-    }) as User
-  const row = (more: Partial<User> = {}, readsSupportDuty = false) =>
+    }) as unknown as LocalUserOfPage
+  const row = (more: Partial<LocalUserOfPage> = {}, readsSupportDuty = false) =>
     new UserAdmin(member(more), [], '', readsSupportDuty)
 
   beforeEach(() => {
@@ -83,15 +83,15 @@ describe('UserAdmin', () => {
   // Support-Anfragen K6: the tick "may handle support requests" goes to whoever may set it -- the
   // raw column, on every role row -- and to no other caller of the search.
   describe('supportDuty', () => {
-    const ticked = { userRole: { role: 'MODERATOR', supportDuty: true } as User['userRole'] }
+    const ticked = { role: { role: 'MODERATOR', supportDuty: true } as LocalUserOfPage['role'] }
 
     it('tells whoever may set it the tick on the row, and no where there is no row', () => {
       expect(row(ticked, true).supportDuty).toBe(true)
       expect(
-        row({ userRole: { role: 'ADMIN', supportDuty: false } as User['userRole'] }, true)
+        row({ role: { role: 'ADMIN', supportDuty: false } as LocalUserOfPage['role'] }, true)
           .supportDuty,
       ).toBe(false)
-      expect(row({ userRole: null }, true).supportDuty).toBe(false)
+      expect(row({ role: null }, true).supportDuty).toBe(false)
     })
 
     it('tells no other caller, also of a row with the tick', () => {

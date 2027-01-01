@@ -57,7 +57,6 @@ import {
   dbFindUserByIdentifier,
   dbFindUserContact,
   dbFindUserContactByCodeAndTypes,
-  dbFindUsers,
   dbFindUserWithContactByEmail,
   dbInsertEvent,
   dbInsertUserAlias,
@@ -66,6 +65,7 @@ import {
   dbReleaseUnconfirmedEmailChangeFor,
   dbSaveUser,
   dbSelectForeignUsersPage,
+  dbSelectLocalUsersPage,
   dbSelectUserRole,
   dbUpsertUserAvatar,
   dbUserContactUpdate,
@@ -1358,28 +1358,7 @@ export class UserResolver {
     @Ctx() context: Context,
   ): Promise<SearchUsersResult> {
     const clientTimezoneOffset = getClientTimezoneOffset(context)
-    const userFields = [
-      'id',
-      'firstName',
-      'lastName',
-      'alias',
-      'emailId',
-      'emailContact',
-      'deletedAt',
-      'createdAt',
-      // ES-021: the admin's "may create" switch. Listed here or the row comes back without
-      // it and every switch would show "off".
-      'creationAllowed',
-      // The pin behind the username: the pair it addresses the wallet's map by, and the two
-      // columns the answer "stands on the map" is read from (isFindableOnMap). Listed here
-      // or the row comes back without them and no member would carry a pin.
-      'gradidoID',
-      'communityUuid',
-      'gmsAllowed',
-      'location',
-    ]
-    const [users, count] = await dbFindUsers(
-      userFields,
+    const { users, count } = await dbSelectLocalUsersPage(
       query,
       filters ?? null,
       currentPage,
@@ -1403,12 +1382,9 @@ export class UserResolver {
     const readsSupportDuty = context.role?.hasRight(RIGHTS.SET_SUPPORT_DUTY) ?? false
     const adminUsers = users.map((user) => {
       let emailConfirmationSend = ''
-      if (!user.emailContact?.emailChecked) {
-        if (user.emailContact?.updatedAt) {
-          emailConfirmationSend = user.emailContact?.updatedAt.toISOString()
-        } else {
-          emailConfirmationSend = user.emailContact?.createdAt.toISOString()
-        }
+      const { emailContact } = user
+      if (emailContact && !emailContact.emailChecked) {
+        emailConfirmationSend = (emailContact.updatedAt ?? emailContact.createdAt).toISOString()
       }
       return new UserAdmin(
         user,

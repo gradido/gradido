@@ -57,7 +57,6 @@ import {
   dbFindUserByEmail,
   dbFindUserById,
   dbFindUserByIdentifier,
-  dbFindUserIdsWithEveryWord,
   dbFindUserLoginByEmail,
   dbFindUsersByIds,
   dbFindUsersWithEmailContactByIds,
@@ -73,6 +72,7 @@ import {
   dbSelectForeignMemberGradidoIds,
   dbSelectForeignUsersPage,
   dbSelectLatestUserBalances,
+  dbSelectLocalUsersPage,
   dbSelectReferralContactsByUserId,
   dbSelectSignInEmails,
   dbSelectUsersByUuids,
@@ -890,7 +890,7 @@ describe('user.queries', () => {
     })
   })
 
-  describe('dbFindUserIdsWithEveryWord', () => {
+  describe('dbSelectLocalUsersPage', () => {
     let michaelMueller: DbUser
     let michaelMerz: DbUser
     let peter: DbUser
@@ -913,7 +913,11 @@ describe('user.queries', () => {
         deletedAt,
       })
 
-    const found = async (...words: string[]) => (await dbFindUserIdsWithEveryWord(words)).sort()
+    const found = async (...words: string[]) => {
+      const { count, users } = await dbSelectLocalUsersPage(words.join(' '), null, 1, 25, Order.ASC)
+      expect(count).toBe(users.length)
+      return users.map(({ id }) => id).sort()
+    }
 
     beforeAll(async () => {
       await dbDeleteAllRowsExceptMigrations()
@@ -998,10 +1002,48 @@ describe('user.queries', () => {
       expect(await found('same-word')).toEqual([peter.id])
     })
 
-    it('finds a deleted member too: the search decides who is shown', async () => {
+    it('finds a deleted member too, unless the filter says otherwise', async () => {
+      const filtered = async (byDeleted: boolean) =>
+        (await dbSelectLocalUsersPage('michael', { byDeleted }, 1, 25, Order.ASC)).users.map(
+          ({ id }) => id,
+        )
       await DbUser.update({ id: michaelMerz.id }, { deletedAt: new Date() })
       expect(await found('merz')).toEqual([michaelMerz.id])
+      expect(await filtered(true)).toEqual([michaelMerz.id])
+      expect(await filtered(false)).toEqual([michaelMueller.id])
       await DbUser.update({ id: michaelMerz.id }, { deletedAt: null })
+    })
+
+    it('asks the address in force whether it is confirmed', async () => {
+      const filtered = async (byActivated: boolean) =>
+        (await dbSelectLocalUsersPage('', { byActivated }, 1, 25, Order.ASC)).users.map(
+          ({ id }) => id,
+        )
+      const addressInForce = { id: peter.emailId! }
+      await DbUserContact.update(addressInForce, { emailChecked: false })
+      expect(await filtered(false)).toEqual([peter.id])
+      expect(await filtered(true)).toEqual([michaelMueller.id, michaelMerz.id])
+      await DbUserContact.update(addressInForce, { emailChecked: true })
+    })
+
+    it('lists own members only, a page at a time and in either order', async () => {
+      await dbInsertUser({
+        foreign: true,
+        accountState: AccountState.FOREIGN,
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000002'),
+        communityUuid: Uuid.parse('99999999-2222-4333-8444-555555555555'),
+        alias: 'michaelAway',
+        firstName: 'Michael',
+        lastName: 'Away',
+      })
+      const page = async (text: string, currentPage: number, order: Order) => {
+        const { count, users } = await dbSelectLocalUsersPage(text, null, currentPage, 2, order)
+        return [count, users.map(({ id }) => id)]
+      }
+      expect(await page('', 1, Order.ASC)).toEqual([3, [michaelMueller.id, michaelMerz.id]])
+      expect(await page('', 2, Order.ASC)).toEqual([3, [peter.id]])
+      expect(await page('michael', 1, Order.DESC)).toEqual([2, [michaelMerz.id, michaelMueller.id]])
+      expect(await page('away', 1, Order.ASC)).toEqual([0, []])
     })
   })
 

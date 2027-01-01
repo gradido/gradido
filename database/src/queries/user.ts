@@ -1008,25 +1008,77 @@ export const memberHasWord = (word: string) => {
 }
 
 /**
- * The admin's member search: the members in whom every one of these words turns up, each id once.
- * One word may sit in the name and the next in an address, so "Michael Müller" finds "Michael E."
- * "Müller", whichever word comes first. Deleted members are included; the user query decides who
- * is shown.
+ * The admin's member search: a page of this community's own members in whom every word of the text
+ * turns up, by id, and how many there are in all. One word may sit in the name and the next in an
+ * address, so "Michael Müller" finds "Michael E." "Müller", whichever word comes first. Those of
+ * other communities are listed by `dbSelectForeignUsersPage`.
  *
- * One statement however many words there are: `shared`'s `searchWords` caps them, and this is
- * asked again with every key the moderator presses.
+ * Deleted members are included unless `byDeleted` says otherwise; `byActivated` asks for the
+ * confirmation of the address in force.
  */
-export async function dbFindUserIdsWithEveryWord(words: string[]): Promise<number[]> {
-  const rows = await drizzleDb()
-    .select({ id: usersTable.id })
-    .from(usersTable)
-    .where(and(...words.map(memberHasWord)))
-  return rows.map((row) => row.id)
+export async function dbSelectLocalUsersPage(
+  searchText: string,
+  filters: { byActivated?: boolean | null; byDeleted?: boolean | null } | null,
+  currentPage: number,
+  pageSize: number,
+  order: Order,
+) {
+  const byActivated = filters?.byActivated ?? null
+  const byDeleted = filters?.byDeleted ?? null
+  const where = and(
+    eq(usersTable.foreign, false),
+    byActivated === null ? undefined : eq(userContactsTable.emailChecked, byActivated),
+    byDeleted === null
+      ? undefined
+      : byDeleted
+        ? isNotNull(usersTable.deletedAt)
+        : isNull(usersTable.deletedAt),
+    ...searchWords(searchText).map(memberHasWord),
+  )
+  const [[total], users] = await Promise.all([
+    drizzleDb()
+      .select({ count: count() })
+      .from(usersTable)
+      .leftJoin(userContactsTable, eq(userContactsTable.id, usersTable.emailId))
+      .where(where),
+    drizzleDb()
+      .select({
+        id: usersTable.id,
+        gradidoId: usersTable.gradidoId,
+        communityUuid: usersTable.communityUuid,
+        alias: usersTable.alias,
+        firstName: usersTable.firstName,
+        lastName: usersTable.lastName,
+        createdAt: usersTable.createdAt,
+        deletedAt: usersTable.deletedAt,
+        creationAllowed: usersTable.creationAllowed,
+        gmsAllowed: usersTable.gmsAllowed,
+        location: usersTable.location,
+        emailContact: {
+          email: userContactsTable.email,
+          emailChecked: userContactsTable.emailChecked,
+          createdAt: userContactsTable.createdAt,
+          updatedAt: userContactsTable.updatedAt,
+        },
+        role: { role: userRolesTable.role, supportDuty: userRolesTable.supportDuty },
+      })
+      .from(usersTable)
+      .leftJoin(userContactsTable, eq(userContactsTable.id, usersTable.emailId))
+      // 0..1 by shape: user_roles.user_id is UNIQUE (migration 0135).
+      .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+      .where(where)
+      .orderBy(order === Order.ASC ? asc(usersTable.id) : desc(usersTable.id))
+      .limit(pageSize)
+      .offset((currentPage - 1) * pageSize),
+  ])
+  return { count: total.count, users }
 }
+
+export type LocalUserOfPage = Awaited<ReturnType<typeof dbSelectLocalUsersPage>>['users'][number]
 
 /**
  * How many members the admin's member search finds for this text under each of its tabs. The first
- * four count own members by the filters the tabs hand to `dbFindUsers`: a deleted one is deleted,
+ * four count own members by the filters the tabs hand to `dbSelectLocalUsersPage`: a deleted one is deleted,
  * whatever became of their address. `foreign` counts what `dbSelectForeignUsersPage` lists.
  */
 export async function dbCountSearchedUsers(searchText: string) {
