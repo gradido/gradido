@@ -400,10 +400,10 @@ test('asks again for the link, and opens as it would have: with its photo', asyn
   // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
   await page.clock.fastForward(1000)
   await again.click()
-  await expect(sheet(page).getByTestId('redeem-thanks-paper-photo')).toHaveJSProperty(
-    'complete',
-    true,
-  )
+  const photo = sheet(page).getByTestId('redeem-thanks-paper-photo')
+  await expect(photo).toHaveJSProperty('complete', true)
+  // complete is also a picture that broke: decoded, it has a width
+  expect(await photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
 })
 
 test('asks again for a greeting photo that did not come', async ({ page, graphql }, info) => {
@@ -424,10 +424,10 @@ test('asks again for a greeting photo that did not come', async ({ page, graphql
   await sheet(page)
     .getByRole('button', { name: text('wait.retry') })
     .click()
-  await expect(sheet(page).getByTestId('redeem-thanks-paper-photo')).toHaveJSProperty(
-    'complete',
-    true,
-  )
+  const photo = sheet(page).getByTestId('redeem-thanks-paper-photo')
+  await expect(photo).toHaveJSProperty('complete', true)
+  // complete is also a picture that broke: decoded, it has a width
+  expect(await photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0)
 })
 
 test('opens another link as a page of its own, also without a reload', async ({

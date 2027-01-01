@@ -91,9 +91,10 @@ export class ImageCutter implements m.ClassComponent<ImageCutterAttrs> {
   #size = { width: 0, height: 0 }
   #observer?: ResizeObserver
   #settleTimer?: ReturnType<typeof setTimeout>
-  #drag?: { x: number; y: number; edit: PictureEdit; scale: number }
+  // where the pointer went down, the edit then, and where the pointer is now
+  #drag?: { x: number; y: number; edit: PictureEdit; scale: number; atX: number; atY: number }
   #working?: { of: PictureSource; copy?: HTMLCanvasElement }
-  #painted?: PictureEdit
+  #painted?: { edit: PictureEdit; source: PictureSource }
   // the latest, for the measure that comes from outside a draw
   #attrs!: ImageCutterAttrs
 
@@ -105,7 +106,8 @@ export class ImageCutter implements m.ClassComponent<ImageCutterAttrs> {
 
   // a new edit is drawn at once from the smaller copy, and sharp once it rests
   onupdate({ attrs }: m.VnodeDOM<ImageCutterAttrs>) {
-    if (attrs.edit === this.#painted) {
+    // another picture under the same edit is drawn too: the next avatar chosen
+    if (attrs.edit === this.#painted?.edit && attrs.source === this.#painted.source) {
       return
     }
     this.#paint(attrs, true)
@@ -153,8 +155,8 @@ export class ImageCutter implements m.ClassComponent<ImageCutterAttrs> {
   }
 
   // screen pixels to one pixel of the picture
-  #scale(attrs: ImageCutterAttrs) {
-    const cut = chatImageCut(attrs.source.width, attrs.source.height, attrs.edit)
+  #scale(attrs: ImageCutterAttrs, edit = attrs.edit) {
+    const cut = chatImageCut(attrs.source.width, attrs.source.height, edit)
     return this.#frame(attrs).width / cut.width
   }
 
@@ -164,7 +166,7 @@ export class ImageCutter implements m.ClassComponent<ImageCutterAttrs> {
     if (!surface || !width || !height) {
       return
     }
-    this.#painted = attrs.edit
+    this.#painted = { edit: attrs.edit, source: attrs.source }
     const ratio = Math.min(2, window.devicePixelRatio || 1)
     surface.width = Math.round(width * ratio)
     surface.height = Math.round(height * ratio)
@@ -192,8 +194,14 @@ export class ImageCutter implements m.ClassComponent<ImageCutterAttrs> {
   }
 
   // the wheel and the keys stop once at "fills the frame", where the ground would begin to show
-  #stepped({ source, edit }: ImageCutterAttrs, zoom: number) {
-    return zoomed(source, edit, zoomStoppingAtFrameFill(edit.zoom, zoom))
+  #zoom(attrs: ImageCutterAttrs, zoom: number) {
+    const edit = zoomed(attrs.source, attrs.edit, zoomStoppingAtFrameFill(attrs.edit.zoom, zoom))
+    // zoomed while the pointer is held: the drag goes on from here, it does not undo the zoom
+    const drag = this.#drag
+    if (drag) {
+      this.#drag = { ...drag, x: drag.atX, y: drag.atY, edit, scale: this.#scale(attrs, edit) }
+    }
+    attrs.onedit(edit)
   }
 
   #onkey(attrs: ImageCutterAttrs, event: KeyboardEvent) {
@@ -208,9 +216,9 @@ export class ImageCutter implements m.ClassComponent<ImageCutterAttrs> {
     if (move) {
       attrs.onedit(this.#moved(attrs, attrs.edit, ...move, this.#scale(attrs)))
     } else if (event.key === '+' || event.key === '=') {
-      attrs.onedit(this.#stepped(attrs, attrs.edit.zoom + KEY_ZOOM))
+      this.#zoom(attrs, attrs.edit.zoom + KEY_ZOOM)
     } else if (event.key === '-') {
-      attrs.onedit(this.#stepped(attrs, attrs.edit.zoom - KEY_ZOOM))
+      this.#zoom(attrs, attrs.edit.zoom - KEY_ZOOM)
     } else {
       return
     }
@@ -238,11 +246,15 @@ export class ImageCutter implements m.ClassComponent<ImageCutterAttrs> {
             y: event.clientY,
             edit: attrs.edit,
             scale: this.#scale(attrs),
+            atX: event.clientX,
+            atY: event.clientY,
           }
         },
         onpointermove: (event: PointerEvent) => {
           const drag = this.#drag
           if (drag) {
+            drag.atX = event.clientX
+            drag.atY = event.clientY
             attrs.onedit(
               this.#moved(
                 attrs,
@@ -262,7 +274,7 @@ export class ImageCutter implements m.ClassComponent<ImageCutterAttrs> {
         },
         onwheel: (event: WheelEvent) => {
           event.preventDefault()
-          attrs.onedit(this.#stepped(attrs, attrs.edit.zoom - event.deltaY * 0.002))
+          this.#zoom(attrs, attrs.edit.zoom - event.deltaY * 0.002)
         },
         onkeydown: (event: KeyboardEvent) => this.#onkey(attrs, event),
       },
