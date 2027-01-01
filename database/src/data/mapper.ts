@@ -76,18 +76,15 @@ export function fullUserToTypeOrmUser(user: DbFullUser): User {
   })
 }
 
-export async function typeOrmUserToDbUserCommunity(user: User): Promise<DbUserCommunity> {
-  let userCom: CommunitiesSelect | null = await getHomeCommunityDrizzle()
-  if (!user.communityUuid.equals(userCom.communityUuid)) {
-    userCom = await dbFindCommunityByUuid(user.communityUuid)
-    if (!userCom) {
+export async function withCommunity(user: UserSelect): Promise<DbUserCommunity> {
+  let community: CommunitiesSelect | null = await getHomeCommunityDrizzle()
+  if (!user.communityUuid.equals(community.communityUuid)) {
+    community = await dbFindCommunityByUuid(user.communityUuid)
+    if (!community) {
       throw new Error(`Missing community of foreign user: ${user.id}`)
     }
   }
-  return {
-    ...typeOrmUserToUserSelect(user),
-    community: userCom,
-  }
+  return { ...user, community }
 }
 export async function typeOrmLocalUserToDbUserCommunity(user: User): Promise<DbUserCommunity> {
   if (user.foreign) {

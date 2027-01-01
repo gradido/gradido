@@ -441,22 +441,21 @@ describe('send coins', () => {
         )
       })
 
-      // Of a transfer the log is told who sent how much to whom, through the log views: not the
+      // Of a transfer the log is told who sent how much to whom, by their ids: not the
       // rows of the two members as they were loaded, and of the message only its length.
-      it('notes the transfer in the log through the log views', async () => {
+      it('notes the transfer in the log with the ids of the two members', async () => {
         const noted = (transferLogger.info as jest.Mock).mock.calls
           .filter(([message]) => message === 'executeTransaction')
           .pop() as unknown[]
         const [sender, recipient] = [user[1], user[0]]
 
-        expect(noted.some((arg) => arg instanceof User)).toBe(false)
         // The line as the log would write it: strings as they are, objects through inspect.
         const line = noted
           .map((arg) => (typeof arg === 'string' ? arg : inspect(arg, { depth: 5 })))
           .join(' ')
         expect(line).toContain('memoLength: 17')
-        const from = line.indexOf(`"gradidoID":"${sender.gradidoID}"`)
-        const to = line.indexOf(`"gradidoID":"${recipient.gradidoID}"`)
+        const from = line.indexOf(`gradidoId: '${sender.gradidoID}'`)
+        const to = line.indexOf(`gradidoId: '${recipient.gradidoID}'`)
         expect(from).toBeGreaterThan(-1)
         expect(to).toBeGreaterThan(from)
         // the row of the recipient's community holds its keys

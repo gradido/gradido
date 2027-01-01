@@ -23,6 +23,7 @@ import {
   ChatMessageSelect,
   dbFindAuthenticatedForeignCommunityByIdentifier,
   dbFindDirectChatConversation,
+  dbFindLocalUserWithContactByIdentifier,
   dbInsertEvent,
   dbMarkReceivedTransferSeen,
   dbMarkReceivedTransfersSeen,
@@ -39,7 +40,6 @@ import {
   dbUpdateChatConversationMemberLastRead,
   dbUpdateChatConversationMemberMuted,
   EventType,
-  findUserByUuids,
 } from 'database'
 import { getLogger } from 'log4js'
 import { Arg, Args, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
@@ -64,7 +64,7 @@ import {
   ChatVideoServer,
   chatVideoRoomName,
 } from '@/data/ChatVideoServer.logic'
-import { Context, getUser, getUserLegacy } from '@/server/context'
+import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
   deliverChatMessageAcrossBorder,
@@ -453,7 +453,7 @@ export class ChatResolver {
     @Ctx() context: Context,
   ): Promise<ChatMessage> {
     const images = image ? [await acceptedPicture(image, context)] : []
-    const senderUser = getUserLegacy(context)
+    const senderUser = getUser(context)
     const caller = callerOf(context)
     const { communityUuid, gradidoID } = memberRefOf(ref)
     const other = { communityUuid: await resolveCommunityUuid(communityUuid), gradidoId: gradidoID }
@@ -470,7 +470,7 @@ export class ChatResolver {
     const helloFromMap = origin === ChatMessageOrigin.MAP && conversation === null
 
     if (await isHomeCommunity(other.communityUuid)) {
-      const recipientUser = await findUserByUuids(other.communityUuid, other.gradidoId)
+      const recipientUser = await dbFindLocalUserWithContactByIdentifier(other.gradidoId)
       if (!recipientUser) {
         throw new LogError('CHAT_MESSAGE_NOT_SENT: UNKNOWN_RECIPIENT', other.gradidoId)
       }

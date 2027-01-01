@@ -1,7 +1,7 @@
 import { GmsPublishLocationType } from '@enum/GmsPublishLocationType'
 import { PublishNameType } from '@enum/PublishNameType'
 import { isLegacyUser } from 'core'
-import { DbLoginUser, User as LegacyUser } from 'database'
+import { DbLoginUser, User as LegacyUser, UserSelect } from 'database'
 import { avatarColorIndex, FirstCreationStatus, Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { Point } from 'typeorm'
@@ -15,7 +15,13 @@ import { UserContact } from './UserContact'
 
 @ObjectType()
 export class User {
-  constructor(dbUser: DbLoginUser | LegacyUser | null, liteToken?: string) {
+  constructor(
+    dbUser:
+      | (UserSelect & Partial<Pick<DbLoginUser, 'role' | 'avatar' | 'emailContact'>>)
+      | LegacyUser
+      | null,
+    liteToken?: string,
+  ) {
     if (dbUser) {
       this.id = dbUser.id
       this.foreign = dbUser.foreign
@@ -167,8 +173,9 @@ export class User {
   @Field(() => Date)
   createdAt: Date
 
-  @Field(() => Boolean)
-  emailChecked: boolean
+  // Left open where the member was read without their address: the field resolver asks then.
+  @Field(() => Boolean, { nullable: true })
+  emailChecked?: boolean | null
 
   @Field(() => String)
   language: string

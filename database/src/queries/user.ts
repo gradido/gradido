@@ -21,8 +21,8 @@ import {
 
 import { alias as aliasedTable, type BuildAliasTable, unionAll } from 'drizzle-orm/mysql-core'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { getLogger } from 'log4js'
 import {
-  Alias,
   aliasSchema,
   ContactOrigin,
   Email,
@@ -33,13 +33,10 @@ import {
   PasswordEncryptionType,
   Result,
   searchWords,
-  UserIdentifier,
   UserPublicInfo,
   Uuid,
-  uuidv4Schema,
   VoidResult,
 } from 'shared'
-
 import * as v from 'valibot'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { DbFullUser, DbLoginUser, DbUser } from '../data'
@@ -65,6 +62,8 @@ import {
 } from '../schemas/drizzle.schema'
 import { getHomeCommunityDrizzle } from './communities'
 import { countFields, countsOfRow, rowsFrom, WeeklyCount, weekStartOf } from './figureCounts'
+import { LOG4JS_QUERIES_CATEGORY_NAME } from './index'
+import { dbFindAliasOwner } from './userAliases'
 
 // Drizzle only. The `users` queries still on TypeORM live in `./user.typeorm` until they
 // are translated.
@@ -425,47 +424,121 @@ export async function dbFindFullUserById(
   return row ?? null
 }
 
-// if searched by alias, there is a high probability for collision with other communities, so we need also the community uuid here
-export async function dbFindUserByAlias(
-  alias: Alias,
-  communityUuid: Uuid,
-  withDeleted = false,
+/**
+ * Turns the identifier into the condition `find` reads the member with, so each caller selects
+ * only what it needs. An address counts only once it is confirmed, and an earlier alias still
+ * leads to its owner.
+ */
+async function dbFindByIdentifier<T>(
+  identifier: string | Uuid,
+  find: (condition: SQL) => Promise<T | null>,
+): Promise<T | null> {
+  const gradidoId = identifier instanceof Uuid ? identifier : Uuid.fromString(identifier)
+  if (gradidoId?.isV4()) {
+    return find(eq(usersTable.gradidoId, gradidoId))
+  }
+  const email = v.safeParse(emailSchema, identifier)
+  if (email.success) {
+    // Over `users.email_id`: a member keeps a confirmed row for every address they ever held,
+    // and only the one in force leads to them. Whether a FORMER address should still lead to its
+    // owner - the way a former alias does below - is a product question, not this one's to settle.
+    const confirmedContact = drizzleDb()
+      .select({ id: userContactsTable.id })
+      .from(userContactsTable)
+      .where(
+        and(
+          eq(userContactsTable.email, email.output),
+          eq(userContactsTable.emailChecked, true),
+          isNull(userContactsTable.deletedAt),
+        ),
+      )
+    return find(eq(usersTable.emailId, confirmedContact))
+  }
+  const alias = v.safeParse(aliasSchema, identifier)
+  if (alias.success) {
+    const found = await find(eq(usersTable.alias, alias.output))
+    if (found) {
+      return found
+    }
+    // Not a current name - but an earlier one still leads to its owner, which is what keeps a
+    // printed card working after a rename. Only local members have rows there.
+    const owner = await dbFindAliasOwner(alias.output)
+    return owner ? find(eq(usersTable.id, owner.userId)) : null
+  }
+  // does not happen often, so the logger is created only here
+  getLogger(`${LOG4JS_QUERIES_CATEGORY_NAME}.user.dbFindByIdentifier`).warn(
+    'Unknown identifier type',
+    identifier,
+  )
+  return null
+}
+
+/**
+ * The member the identifier names, null for a deleted one.
+ *
+ * @param identifier gradido id, alias or email of the member
+ * @param communityUuid the member's community; without it only local members are found
+ */
+export async function dbFindUserByIdentifier(
+  identifier: string | Uuid,
+  communityUuid?: Uuid,
 ): Promise<UserSelect | null> {
-  const rows = await drizzleDb()
+  return dbFindByIdentifier(identifier, async (condition) => {
+    const rows = await drizzleDb()
+      .select()
+      .from(usersTable)
+      .where(
+        and(
+          condition,
+          communityUuid
+            ? eq(usersTable.communityUuid, communityUuid)
+            : eq(usersTable.foreign, false),
+          isNull(usersTable.deletedAt),
+        ),
+      )
+    return rows[0] ?? null
+  })
+}
+
+/** The local member the identifier names, with the address in force; null if either is deleted. */
+export async function dbFindLocalUserWithContactByIdentifier(
+  identifier: string | Uuid,
+): Promise<DbUser | null> {
+  return dbFindByIdentifier(identifier, async (condition) => {
+    const rows = await drizzleDb()
+      .select({ ...getColumns(usersTable), emailContact: userContactsTable })
+      .from(usersTable)
+      .innerJoin(userContactsTable, eq(usersTable.emailId, userContactsTable.id))
+      .where(
+        and(
+          condition,
+          eq(usersTable.foreign, false),
+          isNull(usersTable.deletedAt),
+          isNull(userContactsTable.deletedAt),
+        ),
+      )
+    return rows[0] ?? null
+  })
+}
+
+/**
+ * The `users` rows for a set of ids, in one query -- how a list resolves its local
+ * counterparties. `withDeleted`: a booking keeps naming a member whose account is gone
+ * (AS-009 leaves them the name and takes the picture), so the lists pass true.
+ */
+export async function dbFindUsersByIds(
+  userIds: number[],
+  withDeleted = false,
+): Promise<UserSelect[]> {
+  if (userIds.length === 0) {
+    return []
+  }
+  return drizzleDb()
     .select()
     .from(usersTable)
     .where(
-      and(
-        eq(usersTable.alias, alias),
-        eq(usersTable.communityUuid, communityUuid),
-        withDeleted ? undefined : isNull(usersTable.deletedAt),
-      ),
+      and(inArray(usersTable.id, userIds), withDeleted ? undefined : isNull(usersTable.deletedAt)),
     )
-  return rows[0] ?? null
-}
-
-// communityIdentifier as hint for filter especially on alias case or on gradido id duplicates.
-// A deleted member is not found on any of the three ways unless `withDeleted` - as the local
-// transfer never found one (TypeORM's findUserByIdentifier). The cross-community recipient side
-// answers such a member "Not Found", before anything is written.
-export async function dbFindUserByIdentifier(
-  userIdentifier: UserIdentifier,
-  communityUuid: Uuid,
-  withDeleted = false,
-): Promise<UserSelect | null> {
-  // fast path on gradido id, I assume that nearly no collision will occur, even with ignoring community identifier
-  const gradidoId = v.safeParse(uuidv4Schema, userIdentifier)
-  if (gradidoId.success) {
-    const findUserResult = await dbFindUserByGradidoId(gradidoId.output, communityUuid, withDeleted)
-    return findUserResult.success ? findUserResult.value : null
-  }
-  // emails are unique and currently only stored for our own users, so we don't need to check the community identifier here either
-  const email = v.safeParse(emailSchema, userIdentifier)
-  if (email.success) {
-    return dbFindUserByEmail(email.output, withDeleted)
-  } else {
-    return dbFindUserByAlias(v.parse(aliasSchema, userIdentifier), communityUuid, withDeleted)
-  }
 }
 
 export async function dbIsHomeCommunityUserExistByUuid(gradidoId: Uuid): Promise<boolean> {

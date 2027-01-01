@@ -54,7 +54,8 @@ import {
   dbFindUserAvatarFull,
   dbFindUserAvatarSmall,
   dbFindUserById,
-  dbFindUserByIdLegacy,
+  dbFindUserByIdentifier,
+  dbFindUserContact,
   dbFindUserContactByCodeAndTypes,
   dbFindUsers,
   dbFindUserWithContactByEmail,
@@ -62,20 +63,18 @@ import {
   dbInsertUserAlias,
   dbLockUserRowDrizzle,
   dbMarkAliasAdopted,
-  dbRecoverUser,
   dbReleaseUnconfirmedEmailChangeFor,
   dbSaveUser,
   dbSelectForeignUsersPage,
   dbSelectUserRole,
-  dbSoftRemoveUser,
   dbUpsertUserAvatar,
   dbUserContactUpdate,
   dbUserContactUpdateField,
   dbUserUpdateField,
+  dbUserUpdateFields,
   dbUserUpdatePassword,
   drizzleDb,
   EventType,
-  findUserByIdentifier,
   getHomeCommunityDrizzle,
   UserLoggingView,
 } from 'database'
@@ -143,7 +142,7 @@ import { LogError } from '@/server/LogError'
 import { durationInMinutesFromDates, getTimeDurationObject, printTimeDuration } from '@/util/time'
 import { acceptAvatarRenditions } from './util/acceptAvatarRenditions'
 import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlayground'
-import { communityNameOf, resolveCommunityUuid } from './util/communities'
+import { communityNameOf, findCommunityUuid, resolveCommunityUuid } from './util/communities'
 import { compareGmsRelevantUserSettings } from './util/compareGmsRelevantUserSettings'
 import { mayKnowFindable } from './util/findableOnMap'
 import { getKlicktippState } from './util/getKlicktippState'
@@ -875,7 +874,7 @@ export class UserResolver {
         // there is idempotent, so doing it once too often costs one request, while
         // doing it once too rarely leaves them findable by name and on the map.
         logger.debug(`member does not take part in the gms, delete user in gms...`)
-        await removeUserFromGms(user)
+        await removeUserFromGms(user.id, user.gradidoID)
       } else if (CONFIG.GMS_ACTIVE && updateUserInGMS && user.gmsAllowed) {
         logger.debug(`changed user-settings relevant for gms-user update...`)
         const homeCom = await getHomeCommunityDrizzle()
@@ -1443,7 +1442,7 @@ export class UserResolver {
     @Ctx()
     context: Context,
   ): Promise<string | null> {
-    const user = await dbFindUserByIdLegacy(userId, { withUserRole: true })
+    const user = await dbFindUserById(userId)
     // user exists ?
     if (!user) {
       throw new LogError('Could not find user with given ID', userId)
@@ -1453,17 +1452,18 @@ export class UserResolver {
     if (moderator.id === userId) {
       throw new LogError('Administrator can not change his own role')
     }
+    const currentRole = (await dbSelectUserRole(userId))?.role ?? null
     // role=null as parameter removes the user's role
     let newRole: string | null = null
     if (role === null) {
-      await deleteUserRole(user)
+      await deleteUserRole(userId, currentRole)
     } else if (role && !ASSIGNABLE_ROLE_NAMES.includes(role)) {
       // USER in particular: a usual member has no row, and removing a role is role=null.
       throw new LogError('Role can not be assigned=', role)
-    } else if (role && user.userRole?.role === role) {
+    } else if (role && currentRole === role) {
       throw new LogError('User already has role=', role)
     } else {
-      newRole = await setUserRole(user, role)
+      newRole = await setUserRole(userId, currentRole, role)
     }
     await dbInsertEvent({
       type: EventType.ADMIN_USER_ROLE_SET,
@@ -1479,7 +1479,7 @@ export class UserResolver {
     @Arg('userId', () => Int) userId: number,
     @Ctx() context: Context,
   ): Promise<Date | null> {
-    const user = await dbFindUserByIdLegacy(userId)
+    const user = await dbFindUserById(userId)
     // user exists ?
     if (!user) {
       throw new LogError('Could not find user with given ID', userId)
@@ -1490,18 +1490,18 @@ export class UserResolver {
       throw new LogError('Moderator can not delete his own account')
     }
     // soft-delete user
-    await dbSoftRemoveUser(user)
+    const deletedAt = new Date()
+    await dbUserUpdateFields(userId, { deletedAt, accountState: AccountState.DELETED })
     // The member leaves the GMS with their account: right after the deletion, ahead of
     // everything else that could still go wrong here, and without an error of its own
     // (removeDeletedUserFromGms).
-    await removeDeletedUserFromGms(user)
+    await removeDeletedUserFromGms(user.id, user.gradidoId)
     await dbInsertEvent({
       type: EventType.ADMIN_USER_DELETE,
       affectedUserId: user.id,
       actingUserId: moderator.id,
     })
-    const newUser = await dbFindUserById(userId, true)
-    return newUser ? newUser.deletedAt : null
+    return deletedAt
   }
 
   @Authorized([RIGHTS.UNDELETE_USER])
@@ -1510,17 +1510,19 @@ export class UserResolver {
     @Arg('userId', () => Int) userId: number,
     @Ctx() context: Context,
   ): Promise<Date | null> {
-    const user = await dbFindUserByIdLegacy(userId, { withDeleted: true, withEmailContact: true })
+    const user = await dbFindUserById(userId, true)
     if (!user) {
       throw new LogError('Could not find user with given ID', userId)
     }
     if (!user.deletedAt) {
       throw new LogError('User is not deleted')
     }
-    await dbRecoverUser(
-      user,
-      accountStateFromFields(user, user.emailContact?.emailChecked ?? false),
-    )
+    // A member of another community has no address here.
+    const emailContact = user.emailId ? await dbFindUserContact(user.emailId, true) : null
+    await dbUserUpdateFields(userId, {
+      deletedAt: null,
+      accountState: accountStateFromFields(user, emailContact?.emailChecked ?? false),
+    })
     await dbInsertEvent({
       type: EventType.ADMIN_USER_UNDELETE,
       affectedUserId: user.id,
@@ -1593,10 +1595,14 @@ export class UserResolver {
       communityIdentifier = parts[0]
       identifier = parts[1]
     }
-    const foundDbUser = await findUserByIdentifier(
-      identifier,
-      communityIdentifier && parseOrThrowFirstIssue(communityIdentifierSchema, communityIdentifier),
-    )
+    // null: a community was named, but it is not known here
+    const communityUuid = communityIdentifier
+      ? await findCommunityUuid(
+          parseOrThrowFirstIssue(communityIdentifierSchema, communityIdentifier),
+        )
+      : undefined
+    const foundDbUser =
+      communityUuid === null ? null : await dbFindUserByIdentifier(identifier, communityUuid)
     if (!foundDbUser) {
       createLogger('user').debug('User not found', identifier, communityIdentifier)
       throw new Error(USER_NOT_FOUND)
@@ -1619,6 +1625,19 @@ export class UserResolver {
       throw new LogError('User has no email contact', user.id)
     }
     return new UserContact(userContact)
+  }
+
+  /**
+   * Whether the member confirmed their address: for whoever may see the address, null for
+   * everybody else -- null instead of throwing, like salutation below.
+   */
+  @FieldResolver(() => Boolean, { nullable: true })
+  async emailChecked(@Root() user: User, @Ctx() context: Context): Promise<boolean | null> {
+    const own = context.user !== null && context.user !== undefined && context.user.id === user.id
+    if (!own && !context.role?.hasRight(RIGHTS.VIEW_USER_CONTACT)) {
+      return null
+    }
+    return user.emailChecked ?? (await dbFindEmailContactByUserId(user.id))?.emailChecked ?? null
   }
 
   /**

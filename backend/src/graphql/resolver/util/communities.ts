@@ -1,6 +1,7 @@
 import {
   CommunitiesSelect,
   communitiesTable,
+  dbFindAuthenticatedForeignCommunityByIdentifier,
   drizzleDb,
   getForeignCommunities,
   getHomeCommunityDrizzle,
@@ -40,6 +41,20 @@ export async function isHomeCommunity(communityIdentifier: CommunityIdentifier):
     )
   }
   return homeCom.publicKey.equals(communityIdentifier)
+}
+
+/** The uuid of the community the identifier names; null for one this server does not know. */
+export async function findCommunityUuid(
+  communityIdentifier: CommunityIdentifier,
+): Promise<Uuid | null> {
+  if (communityIdentifier instanceof Uuid) {
+    return communityIdentifier
+  }
+  if (await isHomeCommunity(communityIdentifier)) {
+    return (await getHomeCommunityDrizzle()).communityUuid
+  }
+  const community = await dbFindAuthenticatedForeignCommunityByIdentifier(communityIdentifier)
+  return community?.communityUuid ?? null
 }
 
 /**

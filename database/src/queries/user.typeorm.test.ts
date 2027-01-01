@@ -2,8 +2,7 @@
 
 import { eq } from 'drizzle-orm'
 import { Order, Uuid } from 'shared'
-import { clearLogs, getLogger, printLogs } from '../../../config-schema/test/testSetup.bun'
-import { CommunitiesSelect, User as DbUser, UserContact as DbUserContact } from '..'
+import { User as DbUser } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { AccountState, RoleNames } from '../enum'
 import { userRolesTable } from '../schemas/drizzle.schema'
@@ -13,23 +12,18 @@ import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
 import { bobBaumeister } from '../seeds/users/bob-baumeister'
 import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
-import { LOG4JS_QUERIES_CATEGORY_NAME } from '.'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
 import { dbInsertUser } from './user'
 import {
   dbFindAdminUsersPage,
   dbFindUsers,
-  dbFindUsersByIds,
   dbFindUsersWithEmailContactPage,
   dbSaveUser,
   dbSetCreationAllowed,
-  findUserByIdentifier,
 } from './user.typeorm'
-import { dbInsertUserAlias } from './userAliases'
 import { dbInsertUserRoles } from './userRoles'
 
 const db = AppDatabase.getInstance()
-const userIdentifierLoggerName = `${LOG4JS_QUERIES_CATEGORY_NAME}.user.findUserByIdentifier`
 
 beforeAll(async () => {
   await db.init()
@@ -39,176 +33,6 @@ afterAll(async () => {
 })
 
 describe('user.typeorm.queries', () => {
-  describe('findUserByIdentifier', () => {
-    let homeCom: CommunitiesSelect
-    let communityUuid: Uuid
-    let communityName: string
-    let userBibi: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-
-      homeCom = await createCommunity(false)
-      communityUuid = homeCom.communityUuid
-      communityName = homeCom.name!
-      userBibi = await userFactory(bibiBloxberg)
-      await userFactory(peterLustig)
-      await userFactory(bobBaumeister)
-    })
-    beforeEach(() => {
-      clearLogs()
-    })
-    describe('communityIdentifier is community uuid', () => {
-      it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID.toString(), communityUuid)
-        expect(user).toMatchObject(userBibi)
-      })
-
-      it('userIdentifier is alias', async () => {
-        const user = await findUserByIdentifier(userBibi.alias, communityUuid)
-        expect(user).toMatchObject(userBibi)
-      })
-
-      it('userIdentifier is email', async () => {
-        const user = await findUserByIdentifier(userBibi.emailContact.email, communityUuid)
-        expect(user).toMatchObject(userBibi)
-      })
-      it('userIdentifier is unknown', async () => {
-        const user = await findUserByIdentifier('unknown', communityUuid)
-        expect(user).toBeNull()
-      })
-    })
-
-    describe('communityIdentifier is community public key', () => {
-      it('userIdentifier is alias', async () => {
-        const user = await findUserByIdentifier(userBibi.alias, homeCom.publicKey)
-        expect(user).toMatchObject(userBibi)
-      })
-    })
-
-    describe('communityIdentifier is community name', () => {
-      it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID.toString(), communityName)
-        expect(user).toMatchObject(userBibi)
-      })
-
-      it('userIdentifier is alias', async () => {
-        const user = await findUserByIdentifier(userBibi.alias, communityName)
-        expect(user).toMatchObject(userBibi)
-      })
-
-      it('userIdentifier is email', async () => {
-        const user = await findUserByIdentifier(userBibi.emailContact.email, communityName)
-        expect(user).toMatchObject(userBibi)
-      })
-    })
-    describe('communityIdentifier is unknown', () => {
-      it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID.toString(), 'unknown')
-        expect(user).toBeNull()
-      })
-      it('userIdentifier is unknown', async () => {
-        const user = await findUserByIdentifier('unknown', communityUuid)
-        expect(user).toBeNull()
-      })
-    })
-    describe('communityIdentifier is empty', () => {
-      it('userIdentifier is gradido id', async () => {
-        const user = await findUserByIdentifier(userBibi.gradidoID.toString())
-        expect(user).toMatchObject(userBibi)
-      })
-
-      it('userIdentifier is alias', async () => {
-        const user = await findUserByIdentifier(userBibi.alias)
-        expect(user).toMatchObject(userBibi)
-      })
-
-      it('userIdentifier is email', async () => {
-        const user = await findUserByIdentifier(userBibi.emailContact.email)
-        expect(user).toMatchObject(userBibi)
-      })
-      it('userIdentifier is unknown type', async () => {
-        const user = await findUserByIdentifier('sa')
-        printLogs()
-        expect(getLogger(userIdentifierLoggerName).warn).toHaveBeenCalledWith(
-          'Unknown identifier type',
-          'sa',
-        )
-        expect(user).toBeNull()
-      })
-    })
-  })
-
-  // The point of keeping every name a member ever held: a card printed under the old
-  // one still reaches them. This is the path `…/u/alias` takes.
-  describe('finding somebody by a name they no longer use', () => {
-    let homeCom: CommunitiesSelect
-    let communityUuid: Uuid
-    let communityName: string
-    let bibi: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-
-      homeCom = await createCommunity(false)
-      communityUuid = homeCom.communityUuid
-      communityName = homeCom.name!
-      bibi = await userFactory({ ...bibiBloxberg, alias: 'newname' })
-      await dbInsertUserAlias({ userId: bibi.id, alias: 'oldname', origin: 'chosen' })
-    })
-
-    it('finds them by the name they hold now', async () => {
-      const user = await findUserByIdentifier('newname', communityUuid)
-      expect(user?.id).toBe(bibi.id)
-    })
-
-    it('finds them by a name they left behind', async () => {
-      const user = await findUserByIdentifier('oldname', communityUuid)
-      expect(user?.id).toBe(bibi.id)
-    })
-
-    // The community may arrive as a name rather than a uuid - the wallet resolves it
-    // either way - and an earlier lookup passed it straight into a uuid column, so this
-    // path silently found nothing.
-    it('finds them by an earlier name when the community is given by name', async () => {
-      const user = await findUserByIdentifier('oldname', communityName)
-      expect(user?.id).toBe(bibi.id)
-    })
-
-    it('still finds nobody for a name that was never held', async () => {
-      expect(await findUserByIdentifier('nevermine', communityUuid)).toBeNull()
-    })
-  })
-
-  describe('dbFindUsersByIds', () => {
-    let bibi: DbUser
-    let peter: DbUser
-    let bob: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-      await createCommunity(false)
-      bibi = await userFactory(bibiBloxberg)
-      peter = await userFactory(peterLustig)
-      bob = await userFactory(bobBaumeister)
-      await DbUser.update({ id: bob.id }, { deletedAt: new Date() })
-    })
-
-    it('answers the rows for the ids, and nothing for an empty list', async () => {
-      const rows = await dbFindUsersByIds([bibi.id, peter.id])
-      expect(rows.map((row) => row.id).sort()).toEqual([bibi.id, peter.id].sort())
-      expect(await dbFindUsersByIds([])).toEqual([])
-    })
-
-    it('leaves a deleted member out unless asked to keep them', async () => {
-      const living = await dbFindUsersByIds([bibi.id, bob.id])
-      expect(living.map((row) => row.id)).toEqual([bibi.id])
-      const all = await dbFindUsersByIds([bibi.id, bob.id], { withDeleted: true })
-      expect(all.map((row) => row.id).sort()).toEqual([bibi.id, bob.id].sort())
-      expect(all.find((row) => row.id === bob.id)?.deletedAt).not.toBeNull()
-    })
-  })
-
   // What the search finds in a member is `dbFindUserIdsWithEveryWord`'s test, its filters the
   // resolver's.
   describe('dbFindUsers', () => {
@@ -268,51 +92,6 @@ describe('user.typeorm.queries', () => {
       await runner.release()
 
       expect((await DbUser.findOneByOrFail({ id: bibi.id })).language).toBe('en')
-    })
-  })
-
-  describe('an address the member has left behind', () => {
-    let bibi: DbUser
-    let leftBehind: string
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-
-      await createCommunity(false)
-      bibi = await userFactory(bibiBloxberg)
-      leftBehind = bibi.emailContact.email
-
-      // What a confirmed e-mail change leaves: the old row stays - it is the address the GDT
-      // server knows the member by - and `users.email_id` points at the new one.
-      const moved = DbUserContact.create({
-        userId: bibi.id,
-        email: 'bibi-moved-on@bloxberg.de',
-        type: bibi.emailContact.type,
-        emailChecked: true,
-        emailOptInTypeId: bibi.emailContact.emailOptInTypeId,
-        emailVerificationCode: '112233445566778899',
-      })
-      await moved.save()
-      // Through the column, not through the entity: `bibi` still carries its ORIGINAL
-      // `emailContact` relation, and that relation IS `email_id` - saving the entity would
-      // write the old contact's id straight back over the new one. That is precisely what
-      // happened on the first run, and it made both tests below fail for opposite reasons.
-      await DbUser.update({ id: bibi.id }, { emailId: moved.id })
-      // So the fixture has to prove itself. A silent no-op here would leave two tests that
-      // look like they cover something and cover the reverse.
-      expect((await DbUser.findOneByOrFail({ id: bibi.id })).emailId).toBe(moved.id)
-    })
-
-    // `UserContact.user` IS `users.email_id`, seen from the other side, so the row left
-    // behind has no member on it at all. Nothing else in the query tells it apart from a
-    // current address - it is still `emailChecked` - and the relation condition is a LEFT
-    // JOIN, so it comes through. Before the guard the next line wrote to null.
-    it('answers with nothing instead of falling over', async () => {
-      expect(await findUserByIdentifier(leftBehind)).toBeNull()
-    })
-
-    it('still finds the member under the address that is now in force', async () => {
-      expect((await findUserByIdentifier('bibi-moved-on@bloxberg.de'))?.id).toBe(bibi.id)
     })
   })
 

@@ -792,16 +792,18 @@ describe('the chat message routes', () => {
     } as never)
     spies.push(
       store,
-      spyOn(database, 'findUserByUuids').mockImplementation((async (_c: Uuid, gradidoId: Uuid) =>
-        gradidoId.equals(ANNA)
-          ? { gradidoID: ANNA, communityUuid: sender.communityUuid, alias: 'anna' }
-          : {
-              id: 9,
-              gradidoID: BEN,
-              communityUuid: home.communityUuid,
-              alias: 'ben',
-              emailContact: {},
-            }) as never),
+      spyOn(database, 'dbFindUserByIdentifier').mockResolvedValue({
+        gradidoId: ANNA,
+        communityUuid: sender.communityUuid,
+        alias: 'anna',
+      } as never),
+      spyOn(database, 'dbFindLocalUserWithContactByIdentifier').mockResolvedValue({
+        id: 9,
+        gradidoId: BEN,
+        communityUuid: home.communityUuid,
+        alias: 'ben',
+        emailContact: {},
+      } as never),
       spyOn(chatMessageLogic, 'readChatMemberMutedAt').mockResolvedValue(null),
       spyOn(mails, 'sendCustomEmail').mockResolvedValue(true as never),
       spyOn(apis, 'getUserAvatarDateCatched').mockResolvedValue(null),

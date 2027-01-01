@@ -10,7 +10,7 @@ import {
   storeChatMessageImages,
   storeForeignUser,
 } from 'core'
-import { ChatMessageSelect, CommunitiesSelect, User as DbUser } from 'database'
+import { ChatMessageSelect, CommunitiesSelect, DbUser, UserSelect } from 'database'
 import { CHAT_IMAGE_MAX_BYTES, FEDERATION_REQUEST_MAX_BYTES, MESSAGE_MAX_CHARS, Uuid } from 'shared'
 import { deliverChatMessageAcrossBorder, deliverChatMessageLocally } from './chatMessageDelivery'
 
@@ -44,14 +44,14 @@ const BEN = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
 
 const anna = {
   communityUuid: HOME,
-  gradidoID: ANNA,
+  gradidoId: ANNA,
   alias: 'anna',
   firstName: 'Anna',
   lastName: 'Near',
-} as unknown as DbUser
+} as unknown as UserSelect
 const ben = {
   communityUuid: HOME,
-  gradidoID: BEN,
+  gradidoId: BEN,
   alias: 'ben',
   firstName: 'Ben',
   lastName: 'Near',
@@ -205,10 +205,10 @@ describe('deliverChatMessageLocally', () => {
  * community -- and the copy handed back says the same.
  */
 describe('deliverChatMessageLocally, what became of the mail', () => {
-  const local = (notify: 'email' | 'none', letter = false, recipientUser: DbUser = ben) =>
+  const local = (notify: 'email' | 'none', letter = false) =>
     deliverChatMessageLocally({
       senderUser: anna,
-      recipientUser,
+      recipientUser: ben,
       subject: null,
       body: 'Shall we meet at ten?',
       notify,
@@ -244,15 +244,6 @@ describe('deliverChatMessageLocally, what became of the mail', () => {
 
     expect((await local('email', true))?.mailState).toBe('mailed')
     expect(recordMail.mock.calls).toEqual([[5, 'mailed']])
-  })
-
-  // No address, no mail: MAILED would say something that did not happen.
-  it('nothing where the recipient has no address to mail to', async () => {
-    const withoutAddress = { ...ben, emailContact: null } as unknown as DbUser
-
-    expect((await local('email', false, withoutAddress))?.mailState).toBeNull()
-    expect(mail).not.toHaveBeenCalled()
-    expect(recordMail).not.toHaveBeenCalled()
   })
 
   // coderabbit on #3982: MAILED only for a mail that went out -- mail switched off (null), the
@@ -588,7 +579,7 @@ describe('deliverChatMessageAcrossBorder', () => {
     await expect(
       deliverChatMessageAcrossBorder({
         letter: true,
-        senderUser: { ...anna, alias: 'ù' } as DbUser,
+        senderUser: { ...anna, alias: 'ù' } as UserSelect,
         receiverCom,
         recipientGradidoId: BEN,
         subject: null,

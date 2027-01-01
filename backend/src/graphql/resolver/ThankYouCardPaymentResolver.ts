@@ -5,6 +5,7 @@ import {
   AppDatabase,
   dbBlockThankYouCard,
   dbConsumeThankYouCardPayment,
+  dbFindUserWithContactById,
   dbIncrementFailedAttempts,
   dbInsertThankYouCardPayment,
   dbResetFailedAttempts,
@@ -14,7 +15,6 @@ import {
   dbSelectThankYouCardPayment,
   dbSelectThankYouCardSettings,
   dbSumConsumedThankYouCardPayments,
-  User as dbUser,
   MAX_FAILED_ATTEMPTS,
   ThankYouCardSelect,
   ThankYouCardSettingsSelect,
@@ -35,7 +35,7 @@ import { ThankYouCardPaymentStatus } from '@/graphql/enum/ThankYouCardPaymentSta
 import { ThankYouCardPayment, ThankYouCardPaymentResult } from '@/graphql/model/ThankYouCardPayment'
 import { ThankYouCardPaymentTarget } from '@/graphql/model/ThankYouCardPaymentTarget'
 import { deriveKeyedPinKey } from '@/password/PinEncryptor'
-import { Context, getUser, getUserLegacy } from '@/server/context'
+import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { calculateBalance } from '@/util/validate'
 import { executeTransaction } from './TransactionResolver'
@@ -187,7 +187,7 @@ export class ThankYouCardPaymentResolver {
     @Ctx() context: Context,
   ): Promise<ThankYouCardPaymentResult> {
     const logger = createLogger()
-    const recipient = getUserLegacy(context)
+    const recipient = getUser(context)
     const now = new Date()
 
     // ⛔ The still-OPEN request, not merely the row. Everything below this line has to be
@@ -319,10 +319,7 @@ export class ThankYouCardPaymentResolver {
         return failure(ThankYouCardPaymentStatus.LIMIT_PER_DAY_EXCEEDED)
       }
 
-      const owner = await dbUser.findOne({
-        where: { id: card.userId },
-        relations: ['emailContact'],
-      })
+      const owner = await dbFindUserWithContactById(card.userId)
       if (!owner) {
         throw new LogError('Thank you card has no owner', card.id, card.userId)
       }
@@ -365,8 +362,8 @@ export class ThankYouCardPaymentResolver {
       paid = {
         result: success,
         receipt: {
-          firstName: owner.firstName,
-          lastName: owner.lastName,
+          firstName: owner.firstName ?? '',
+          lastName: owner.lastName ?? '',
           email: owner.emailContact.email,
           language: owner.language,
           recipientName: recipient.alias,

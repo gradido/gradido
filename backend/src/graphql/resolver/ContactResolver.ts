@@ -119,7 +119,7 @@ export class ContactResolver {
       .map((row) => row.linkedUserId)
       .filter((id): id is number => id !== null)
     const [localRows, avatarDates] = await Promise.all([
-      dbFindUsersByIds(localIds, { withDeleted: true }),
+      dbFindUsersByIds(localIds, true),
       dbFindMemberAvatarTimestamps(localIds),
     ])
 

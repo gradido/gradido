@@ -2,10 +2,12 @@
 import { fullName, Uuid } from 'shared'
 import { AccountState } from '../../enum'
 import { RoleNames } from '../../enum/RoleNames'
+import { UserInsert } from '../../schemas'
 import { SeedUserRef } from '../factory/user'
 import { UserInterface } from '../users/UserInterface'
 import {
   ACCOUNT_STATES,
+  ACTIVATION_DELAY_MS,
   ACTIVE_SHARE,
   ACTIVITY_SPREAD,
   ADMIN_COUNT,
@@ -138,6 +140,8 @@ export interface ScaledMember extends SeedUserRef {
   /** Until when they create and send: triers stop soon, the others stay for years. */
   activeUntil: Date
   accountState: AccountState
+  /** The member who vouches for a PARTLY_ACTIVATED_GUARANTOR one. */
+  referrerId?: number
   /** Weights with mean 1 among those who do it at all; 0 for whoever never does. */
   creationWeight: number
   sendWeight: number
@@ -183,6 +187,8 @@ export function buildScaledMembers(
   const members: ScaledMember[] = []
   const founders = ADMIN_COUNT + MODERATOR_COUNT
   const span = now.getTime() - start.getTime()
+  // the first member is an admin, so somebody can vouch from the start
+  let guarantor = { id: firstId, activatedAt: start.getTime() }
   for (let index = offset; index < offset + count; index++) {
     const id = firstId + index
     const firstName = random.pick(FIRST_NAMES)
@@ -197,6 +203,13 @@ export function buildScaledMembers(
     const activated = accountState === AccountState.ACTIVATED
     // ACTIVE_SHARE of all members, drawn among the activated ones
     const active = !founder && activated && random.chance(ACTIVE_SHARE / ACTIVATED_SHARE)
+    const vouchedFor = accountState === AccountState.PARTLY_ACTIVATED_GUARANTOR
+    // only an activated member vouches; the admin where the last one is not activated yet
+    const guarantorId = guarantor.activatedAt <= createdAt.getTime() ? guarantor.id : firstId
+    const referrerId = vouchedFor ? guarantorId : undefined
+    if (activated) {
+      guarantor = { id, activatedAt: createdAt.getTime() + ACTIVATION_DELAY_MS }
+    }
     const gradidoId = Uuid.v4()
     users.push({
       // unique through the id; the standard users' aliases carry no number after a hyphen
@@ -206,7 +219,9 @@ export function buildScaledMembers(
       firstName,
       lastName,
       createdAt,
-      emailChecked: accountState !== AccountState.REGISTERED,
+      emailChecked: accountState !== AccountState.REGISTERED && !vouchedFor,
+      password: vouchedFor,
+      referrerId,
       language: random.weighted(LANGUAGES),
       accountState,
       deletedAt:
@@ -221,6 +236,7 @@ export function buildScaledMembers(
       createdAt,
       activeUntil: activeUntil(random, createdAt),
       accountState,
+      referrerId,
       creationWeight: active ? random.heavyTail(ACTIVITY_SPREAD) : 0,
       sendWeight:
         active && random.chance(SENDER_SHARE)
@@ -234,6 +250,24 @@ export function buildScaledMembers(
     })
   }
   return { users, members }
+}
+
+/** `count` members of another community, as a server knows them: without name and address. */
+export function buildForeignMembers(
+  random: SeedRandom,
+  count: number,
+  communityUuid: Uuid,
+  start: Date,
+  now: Date,
+): UserInsert[] {
+  return Array.from({ length: count }, (_, index) => ({
+    foreign: true,
+    accountState: AccountState.FOREIGN,
+    communityUuid,
+    gradidoId: Uuid.v4(),
+    alias: `${random.pick(FIRST_NAMES).toLowerCase()}-${index + 1}`,
+    createdAt: random.dateBetween(start, now),
+  }))
 }
 
 /**
