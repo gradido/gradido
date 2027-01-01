@@ -1,0 +1,149 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* Light, the sheet is white like every box of the wallet; dark, a step lighter than the card it
+   lies on, with the gold of the greeting bubble in the chat. The sizes are in em of the card's
+   size, which the "Aa" control of the layout sets.
+   ⛔ Nothing on the sheet is a card, a heading, a link or a rule: the dark theme repaints all four
+   with `!important`. */
+.greeting-sheet {
+  overflow: hidden;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 8%);
+  text-align: left;
+}
+
+.greeting-sheet-text {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 16px;
+}
+
+/* ⛔ Cream in both themes: a photo fitted in whole carries its margin in that colour
+   (THANK_YOU_PICTURE_GROUND), and the room has to vanish around it. */
+.greeting-sheet-picture {
+  aspect-ratio: 36 / 25;
+  background: #fbf3de;
+}
+
+.greeting-sheet-picture img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.greeting-sheet-text.is-greeting {
+  gap: 8px;
+  padding-top: 14px;
+}
+
+.greeting-sheet-for {
+  color: #8a6124;
+  font-size: 0.7188em;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+/* a line with a letter the handwriting lacks: italic in the page's font */
+.greeting-sheet-line {
+  color: #8a6124;
+  font-size: 1.25em;
+  font-style: italic;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.greeting-sheet-line.is-by-hand {
+  font-family: Caveat, 'Open Sans', sans-serif;
+  font-size: 1.6875em;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.greeting-sheet-message {
+  color: #4a4a4a;
+  font-size: 0.9375em;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.greeting-sheet-message.is-under-line {
+  font-size: 0.8438em;
+}
+
+.greeting-sheet-rule {
+  height: 1px;
+  background: #e6e6e6;
+}
+
+.greeting-sheet-sender {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.greeting-sheet-face,
+.greeting-sheet-initial {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+}
+
+.greeting-sheet-face {
+  display: block;
+  object-fit: cover;
+}
+
+.greeting-sheet-initial {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #8a6124;
+  color: #fff;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.greeting-sheet-from {
+  min-width: 0;
+  color: #383838;
+  font-size: 0.8438em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* the figure and its unit on one line */
+.greeting-sheet-amount {
+  white-space: nowrap;
+}
+
+.dark-mode .greeting-sheet {
+  background: var(--surface-muted);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
+.dark-mode .greeting-sheet-message,
+.dark-mode .greeting-sheet-from {
+  color: var(--text);
+}
+
+.dark-mode .greeting-sheet-rule {
+  background: rgb(255 255 255 / 14%);
+}
+
+.dark-mode .greeting-sheet-for,
+.dark-mode .greeting-sheet-line {
+  color: #e2b55c;
+}
+
+.dark-mode .greeting-sheet-initial {
+  background: #e2b55c;
+  color: #1b1b1b;
+}

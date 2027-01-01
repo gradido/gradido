@@ -16,10 +16,9 @@ import { TokenRefused } from './TokenRefused'
  * `restRequest`, which sends the token. The answer stays as the server wrote it: the route's schema
  * reads it (`parseDate` would make a Date of every text that looks like one, a memo's as well).
  */
-export const restClient = treaty<ApiRoutes>(
-  new URL(CONFIG.GRAPHQL_URI, globalThis.location?.href).origin,
-  { parseDate: false },
-)
+export const BACKEND_ORIGIN = new URL(CONFIG.GRAPHQL_URI, globalThis.location?.href).origin
+
+export const restClient = treaty<ApiRoutes>(BACKEND_ORIGIN, { parseDate: false })
 
 /** What Eden answers a call with: the body on success, else the status and the body as `error`. */
 type RestAnswer = {
