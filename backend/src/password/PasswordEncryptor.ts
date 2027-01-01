@@ -4,6 +4,9 @@ import { AppContext, delay, PasswordHashPriority, ResourceExhausted, Result } fr
 import { getUserCryptographicSalt } from './EncryptorUtils'
 import { PasswordDataInput } from './passwordData.schema'
 
+/** The queue of the hashing threads is full: the message is the client's to read. */
+export class PasswordHashingRefused extends Error {}
+
 /**
  * Hands the derivation to the hashing threads of the app context. Whether it took a place in
  * its queue is known at once and is the result; a full queue is the expected failure. Once
@@ -28,7 +31,7 @@ export function encryptPassword(
 ): Promise<bigint> {
   const result = encryptPasswordSync(dbUser, password, priority)
   if (!result.success) {
-    throw new Error(result.error.clientMessage)
+    throw new PasswordHashingRefused(result.error.clientMessage)
   }
   return result.value
 }
@@ -57,7 +60,7 @@ export async function fakeVerifyPassword(): Promise<void> {
   const context = AppContext.getInstance()
   const refusal = context.passwordHashingRefusalNow()
   if (refusal) {
-    throw new Error(refusal.clientMessage)
+    throw new PasswordHashingRefused(refusal.clientMessage)
   }
   const stats = context.getPasswordHashingStats()
   const expectedMs = stats.expectedWaitMs + stats.averageDurationMs

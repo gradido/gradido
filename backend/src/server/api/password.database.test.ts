@@ -10,6 +10,7 @@ import {
   dbFindUserWithContactById,
   dbStartLiteSession,
 } from 'database'
+import { AppContext, ResourceExhausted } from 'shared'
 import { encode } from '@/auth/JWT'
 import { liteSessionUsedSince, liteTokenHash, newLiteToken } from '@/auth/LiteSession'
 import { CONFIG } from '@/config'
@@ -94,6 +95,18 @@ describe('POST /api/password', () => {
     expect(await refused.text()).toBe('Old password is invalid')
     expect(await holds('Aa12345_')).toBe(true)
     expect(await isSignIn(other)).toBe(true)
+  })
+
+  it('tells that the server is full, and changes nothing', async () => {
+    const spy = jest.spyOn(AppContext.prototype, 'hashPassword').mockReturnValue({
+      success: false,
+      error: new ResourceExhausted('PasswordHashingQueue', 'test', 'Server is full'),
+    })
+    const refused = await change(NEW)
+    spy.mockRestore()
+    expect(refused.status).toBe(400)
+    expect(await refused.text()).toBe('Server is full')
+    expect(await holds('Aa12345_')).toBe(true)
   })
 
   it("asks for the password on the device's long-lived sign-in", async () => {

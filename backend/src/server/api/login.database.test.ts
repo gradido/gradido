@@ -10,6 +10,7 @@ import {
   dbFindLiteSession,
   EventType,
 } from 'database'
+import { AppContext, ResourceExhausted } from 'shared'
 import { encode } from '@/auth/JWT'
 import { liteSessionUsedSince, liteTokenHash } from '@/auth/LiteSession'
 import { CONFIG } from '@/config'
@@ -109,6 +110,23 @@ describe('POST /api/login, /api/verify-login and /api/logout', () => {
     expect(refused.status).toBe(400)
     expect(await refused.text()).toBe('No user with this credentials')
     expect(refused.headers.get('token')).toBeNull()
+  })
+
+  it.each([
+    ['a known', BIBI],
+    ['an unknown', { ...BIBI, email: 'nobody@bloxberg.de' }],
+  ])('tell %s address alike that the server is full', async (_, body) => {
+    const refusal = new ResourceExhausted('PasswordHashingQueue', 'test', 'Server is full')
+    const spies = [
+      jest
+        .spyOn(AppContext.prototype, 'hashPassword')
+        .mockReturnValue({ success: false, error: refusal }),
+      jest.spyOn(AppContext.prototype, 'passwordHashingRefusalNow').mockReturnValue(refusal),
+    ]
+    const refused = await post('/login', { body })
+    spies.forEach((spy) => spy.mockRestore())
+    expect(refused.status).toBe(400)
+    expect(await refused.text()).toBe('Server is full')
   })
 
   it('refuse a question without a token, or with one of nobody', async () => {
