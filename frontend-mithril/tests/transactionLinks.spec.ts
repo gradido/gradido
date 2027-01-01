@@ -3,9 +3,15 @@
 // row, which opens on the links themselves, five at a time, each with its menu.
 import type { Page } from '@playwright/test'
 import { expect, Failure, test } from './fixtures/graphql'
-import { sameElementPicture } from './fixtures/picture'
+import { FACE, sameElementPicture } from './fixtures/picture'
 import { text } from './fixtures/texts'
 import { enterWallet } from './fixtures/wallet'
+
+declare global {
+  interface Window {
+    greetingSheetsPrinted?: number
+  }
+}
 
 const NOW = new Date('2026-12-20T10:00:00Z')
 
@@ -320,4 +326,237 @@ test('says where the links could not be asked for, and asks again', async ({
     .getByRole('button', { name: text('wait.retry') })
     .click()
   await expect(linkRows(page)).toHaveCount(2)
+})
+
+test.describe('a greeting among the links', () => {
+  const HELP = text('thank-you-greeting.line.help')
+  const greetingLink = (id: number, greeting: Record<string, unknown>) =>
+    link(id, {
+      memo: `${HELP}\nFür die Blumen.`,
+      greeting: { motif: null, line: HELP, recipientName: null, hasPicture: false, ...greeting },
+    })
+  const FOR_MONA = greetingLink(3, { motif: 'bouquet', recipientName: 'Mona' })
+  const WITH_PHOTO = greetingLink(4, { hasPicture: true })
+  const PHOTO_GONE = greetingLink(5, { hasPicture: true })
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'share', { value: undefined }))
+    // the sheet is printed out of a frame of its own
+    await page.addInitScript(() => {
+      globalThis.print = () => {
+        const top = globalThis.top
+        if (top) {
+          top.greetingSheetsPrinted = (top.greetingSheetsPrinted ?? 0) + 1
+        }
+      }
+    })
+  })
+
+  test('is marked with its picture and whom it is for', async ({ page, graphql }, info) => {
+    await enterWallet(page, graphql, 'transactions', {
+      transactionList: list(3),
+      listTransactionLinks: links(FOR_MONA, WITH_PHOTO, PHOTO_GONE),
+      thankYouGreetingPicture: ({ linkId }: { linkId: number }) => (linkId === 4 ? FACE : null),
+    })
+    await summary(page).click()
+    const [forMona, withPhoto, photoGone] = [0, 1, 2].map((index) => linkRows(page).nth(index))
+    await expect(forMona.getByTestId('link-greeting-label')).toHaveText(
+      text('thank-you-greeting.list.for', { name: 'Mona' }),
+    )
+    await expect(
+      forMona.getByRole('img', { name: text('thank-you-greeting.motif.bouquet') }),
+    ).toBeVisible()
+    await expect(withPhoto.getByTestId('link-greeting-label')).toHaveText(
+      text('thank-you-greeting.name'),
+    )
+    // a photo is asked for once its row is in sight
+    expect(graphql.sentFor('thankYouGreetingPicture')).toHaveLength(0)
+    await photoGone.scrollIntoViewIfNeeded()
+    await expect(withPhoto.getByTestId('thank-you-greeting-photo')).toHaveAttribute(
+      'src',
+      `data:image/jpeg;base64,${FACE}`,
+    )
+    await expect(photoGone.getByTestId('link-greeting-photo-missing')).toHaveText(
+      text('chatThread.imageMissing'),
+    )
+    await expect(forMona.getByTestId('link-memo')).toHaveText(FOR_MONA.memo.replace('\n', ' '))
+    await pictureFrame(page)
+    await sameElementPicture(forMona, info, 'transaction-links-greeting')
+    await sameElementPicture(photoGone, info, 'transaction-links-greeting-photo-gone')
+  })
+
+  test('is handed on by mail with its picture, on paper and as a cheque', async ({
+    page,
+    graphql,
+    context,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+    await enterWallet(page, graphql, 'transactions', {
+      transactionList: list(1),
+      listTransactionLinks: links(FOR_MONA),
+    })
+    await summary(page).click()
+    await menu(page, 0).click()
+    const mail = entry(page, text('gdd_per_link.by-email'))
+    const href = decodeURIComponent((await mail.getAttribute('href')) ?? '')
+    expect(href).toContain(
+      `mailto:?subject=${text('thank-you-greeting.share.email-subject', { name: 'bibi' })}`,
+    )
+    expect(href).toContain(text('thank-you-greeting.share.line1-for', { name: 'Mona' }))
+    // the mail program is not opened here: the picture is to be in the clipboard at the tap
+    await mail.evaluate((element) =>
+      element.addEventListener('click', (event) => event.preventDefault()),
+    )
+    await mail.click()
+    await expect
+      .poll(() =>
+        page.evaluate(async () => (await navigator.clipboard.read()).flatMap((item) => item.types)),
+      )
+      .toContain('image/png')
+
+    await menu(page, 0).click()
+    await entry(page, text('thank-you-greeting.paper.print')).click()
+    await expect.poll(() => page.evaluate(() => globalThis.top?.greetingSheetsPrinted)).toBe(1)
+
+    await menu(page, 0).click()
+    const sheet = page.waitForEvent('download')
+    await entry(page, text('thank-you-greeting.paper.save')).click()
+    expect((await sheet).suggestedFilename()).toBe(
+      `${text('thank-you-greeting.list.for', { name: 'Mona' })}.png`,
+    )
+
+    await menu(page, 0).click()
+    const cheque = page.waitForEvent('download')
+    await entry(page, text('thank-you-cheque.download')).click()
+    expect((await cheque).suggestedFilename()).toMatch(/\.png$/)
+  })
+
+  test.describe('made once more', () => {
+    const byTest = (page: Page, id: string) => page.getByTestId(id)
+    const duplicate = async (page: Page) => {
+      await summary(page).click()
+      await menu(page, 0).click()
+      await entry(page, text('gdd_per_link.duplicate')).click()
+    }
+
+    test('opens at its words, its picture one step back', async ({ page, graphql }) => {
+      await enterWallet(page, graphql, 'transactions', {
+        transactionList: list(1),
+        listTransactionLinks: links({ ...FOR_MONA, amount: '12.5' }),
+      })
+      await duplicate(page)
+      await expect(page).toHaveURL(/\/thank-you-greeting\?step=words$/)
+      await expect(byTest(page, 'thank-you-greeting-name')).toHaveValue('Mona')
+      await expect(byTest(page, 'thank-you-greeting-line-help')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+      await expect(byTest(page, 'thank-you-greeting-words-input')).toHaveValue('Für die Blumen.')
+      await expect(
+        page.getByLabel(text('thank-you-greeting.words.amount'), { exact: true }),
+      ).toHaveValue('12,5')
+      await page.goBack()
+      await expect(page).toHaveURL(/\/thank-you-greeting$/)
+      await expect(byTest(page, 'thank-you-greeting-motif-bouquet')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+      )
+    })
+
+    test('takes its photo along once it has come, and sends it as it came', async ({
+      page,
+      graphql,
+    }) => {
+      const { promise: comes, resolve: photoComes } = Promise.withResolvers<void>()
+      await enterWallet(page, graphql, 'transactions', {
+        transactionList: list(1),
+        listTransactionLinks: links(WITH_PHOTO),
+        thankYouGreetingPicture: FACE,
+        small: () => comes.then(() => FACE),
+        large: null,
+        createTransactionLink: {
+          __typename: 'TransactionLink',
+          id: 31,
+          link: 'http://localhost/redeem/NEW',
+          amount: '20',
+          memo: WITH_PHOTO.memo,
+          validUntil: '2027-01-03T10:00:00.000Z',
+          greeting: {
+            __typename: 'ThankYouGreeting',
+            motif: null,
+            line: HELP,
+            recipientName: null,
+            hasPicture: true,
+          },
+        },
+      })
+      await duplicate(page)
+      // while it is on its way, the page does not go on: no greeting with another picture
+      await expect(byTest(page, 'thank-you-greeting-own')).toHaveAttribute('aria-busy', 'true')
+      await expect(byTest(page, 'thank-you-greeting-next')).toBeDisabled()
+      photoComes()
+      await expect(page).toHaveURL(/\/thank-you-greeting\?step=words$/)
+      await byTest(page, 'thank-you-greeting-next').click()
+      await byTest(page, 'thank-you-greeting-finish').click()
+      await expect(page).toHaveURL(/step=done$/)
+      expect(graphql.sentFor('createTransactionLink')[0].variables.greeting).toMatchObject({
+        picture: { data: FACE, width: 8, height: 8 },
+      })
+      // no large one was filed: none goes out
+      expect(graphql.sentFor('addThankYouGreetingPicture')).toHaveLength(0)
+    })
+
+    test('stays at the picture where its photo does not come, and says so', async ({
+      page,
+      graphql,
+    }) => {
+      await enterWallet(page, graphql, 'transactions', {
+        transactionList: list(1),
+        listTransactionLinks: links(WITH_PHOTO),
+        // deleted meanwhile
+        thankYouGreetingPicture: null,
+        small: null,
+        large: null,
+      })
+      await duplicate(page)
+      await expect(byTest(page, 'thank-you-greeting-photo-not-taken-over')).toHaveText(
+        text('thank-you-greeting.picture.not-taken-over'),
+      )
+      await expect(page).toHaveURL(/\/thank-you-greeting$/)
+      await byTest(page, 'thank-you-greeting-next').click()
+      await expect(byTest(page, 'thank-you-greeting-words-input')).toHaveValue('Für die Blumen.')
+    })
+  })
+
+  test('of an expired greeting is not handed on, only made once more', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(page, graphql, 'transactions', {
+      transactionList: list(1),
+      listTransactionLinks: links({ ...FOR_MONA, validUntil: '2026-12-01T10:00:00.000Z' }),
+    })
+    await summary(page).click()
+    await menu(page, 0).click()
+    await expect(entry(page, text('gdd_per_link.duplicate'))).toBeVisible()
+    for (const name of [
+      'gdd_per_link.by-email',
+      'thank-you-greeting.paper.print',
+      'thank-you-greeting.paper.save',
+      'thank-you-cheque.download',
+    ]) {
+      await expect(entry(page, text(name))).toHaveCount(0)
+    }
+  })
+})
+
+test('makes a plain link once more on the page that sends', async ({ page, graphql }) => {
+  await enterWallet(page, graphql, 'transactions', {
+    transactionList: list(1),
+    listTransactionLinks: links(OPEN),
+  })
+  await summary(page).click()
+  await menu(page, 0).click()
+  await entry(page, text('gdd_per_link.duplicate')).click()
+  await expect(page).toHaveURL(/\/send\?art=link$/)
 })

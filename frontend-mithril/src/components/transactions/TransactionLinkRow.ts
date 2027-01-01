@@ -1,15 +1,34 @@
 // AI-GENERATED — not an architecture reference
 import { textWithLinks } from '@/components/fragments/textWithLinks'
 import './TransactionLinkRow.css'
+import { saveChatImageFile } from '@frontend/utils/chatImageSave'
+import { memberAlias } from '@frontend/utils/gradidoAddress'
+import {
+  THANK_YOU_MOTIF_HEIGHT,
+  THANK_YOU_MOTIF_WIDTH,
+  thankYouMotif,
+} from '@frontend/utils/thankYouMotifs'
 import m from 'mithril'
-import { copyText, shareText } from '@/browser/copyAndShare'
+import { BASE_PATH } from '@/browser/basePath'
+import { copyPicture, copyText, shareText, takesPicture } from '@/browser/copyAndShare'
+import { greetingPicture } from '@/browser/greetingPicture'
 import { qrCodePicture } from '@/browser/qrCode'
+import { downloadThankYouCheque } from '@/browser/thankYouCheque'
+import {
+  type GreetingLink,
+  greetingMailPicture,
+  greetingPictureOf,
+  greetingSheetFile,
+  printGreetingSheet,
+} from '@/browser/thankYouGreeting'
+import { ThankYouPhoto } from '@/components/greeting/ThankYouPhoto'
 import { ConfirmModal } from '@/components/ui/ConfirmModal'
 import { Dropdown } from '@/components/ui/Dropdown'
 import { icon } from '@/components/ui/icon'
 import { Modal } from '@/components/ui/Modal'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { formatGddForView } from '@/components/ui/viewHelper'
+import { linkDraft } from '@/data/linkDraft'
 import { balance } from '@/data/Resource'
 import { session } from '@/data/Session'
 import { linkMailHref, linkText } from '@/data/TransactionLink.logic'
@@ -18,9 +37,14 @@ import { deleteTransactionLink } from '@/graphql/transactionLinks'
 import { d, t } from '@/i18n'
 import type { TransactionLink } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
+import { greetingPhoto } from '@/store/pictures'
 import clipboard from '~icons/bi/clipboard'
+import download from '~icons/bi/download'
 import dropletHalf from '~icons/bi/droplet-half'
 import envelope from '~icons/bi/envelope'
+import files from '~icons/bi/files'
+import image from '~icons/bi/image'
+import printer from '~icons/bi/printer'
 import qrCode from '~icons/bi/qr-code'
 import share from '~icons/bi/share'
 import threeDotsVertical from '~icons/bi/three-dots-vertical'
@@ -32,12 +56,74 @@ export type TransactionLinkRowAttrs = {
   ondeleted: () => void
 }
 
+type OwnGreetingLink = GreetingLink & { id: number }
+
+// the small photo a greeting of the list shows, where it carries one
+async function smallPhoto(linkId: number) {
+  const photo = greetingPhoto(linkId)
+  await photo.ensureLoaded(undefined, photo.hasErrors() ? 0 : undefined)
+  return photo.value ?? null
+}
+
 /**
  * A link of the member's own: until when it can be redeemed, how much it holds and what it lost
- * to the decay, its memo whole. Its menu hands an open link on; every link can be deleted.
+ * to the decay, a greeting's picture and for whom, its memo whole. Its menu hands an open link
+ * on, a greeting on paper too; every link can be made once more, and deleted.
  */
 export class TransactionLinkRow implements m.ClassComponent<TransactionLinkRowAttrs> {
   #window?: 'qrCode' | 'delete'
+  // made as the menu opens: the copy has to happen within the tap on the mail entry
+  #mailPicture?: Promise<Blob>
+  #paperBusy = false
+
+  #prepareMailPicture(link: OwnGreetingLink) {
+    if (this.#mailPicture || !takesPicture()) {
+      return
+    }
+    this.#mailPicture = (link.greeting.hasPicture ? smallPhoto(link.id) : Promise.resolve(null))
+      .then((photo) => greetingPictureOf(link.greeting, photo))
+      .then((picture) => (picture ? greetingMailPicture(picture) : Promise.reject()))
+    // a picture that could not be made is no picture in the mail, and no error
+    this.#mailPicture.catch(() => {
+      this.#mailPicture = undefined
+    })
+  }
+
+  // the sheet with the large photo, where the server has one: the small one is for the screen
+  async #paper(link: OwnGreetingLink, work: (photo: string | null) => Promise<unknown>) {
+    if (this.#paperBusy) {
+      return
+    }
+    this.#paperBusy = true
+    let large: string | null = null
+    try {
+      if (link.greeting.hasPicture) {
+        large = await greetingPicture(new URL(link.link).pathname.split('/').pop() ?? '')
+      }
+      await work(large ?? (link.greeting.hasPicture ? await smallPhoto(link.id) : null))
+    } catch {
+      toastError(t('thank-you-greeting.paper.failed'))
+    } finally {
+      if (large) {
+        URL.revokeObjectURL(large)
+      }
+      this.#paperBusy = false
+    }
+  }
+
+  async #saveSheet(link: GreetingLink, photo: string | null) {
+    const file = await greetingSheetFile(link, photo)
+    // a share sheet that wants a tap of its own is not waited for: the file is downloaded
+    if ((await saveChatImageFile(file)) === 'again') {
+      await saveChatImageFile(file, { computer: true })
+    }
+  }
+
+  #duplicate({ id, amount, memo, greeting }: TransactionLink) {
+    linkDraft.put({ id, amount, memo, greeting })
+    // the page that makes a plain link comes with step 13 (todo.md)
+    m.route.set(greeting ? '/thank-you-greeting' : '/send', greeting ? undefined : { art: 'link' })
+  }
 
   async #delete({ link, ondeleted }: TransactionLinkRowAttrs) {
     const answer = await request(
@@ -88,18 +174,59 @@ export class TransactionLinkRow implements m.ClassComponent<TransactionLinkRowAt
         m('.col-auto.d-flex.justify-content-end.align-items-center', this.#menu(attrs, open)),
         m('.w-100'),
         m(
-          '.col-12.mt-1.transaction-link-memo',
-          { 'data-test': 'link-memo' },
-          textWithLinks(link.memo),
+          '.col-12.mt-1',
+          link.greeting && this.#greetingMark(link.id, link.greeting),
+          m('.transaction-link-memo', { 'data-test': 'link-memo' }, textWithLinks(link.memo)),
         ),
       ),
       this.#windowView(attrs),
     )
   }
 
+  #greetingMark(linkId: number, greeting: NonNullable<TransactionLink['greeting']>) {
+    const member = session.getMember()
+    const photo = greeting.hasPicture ? greetingPhoto(linkId) : undefined
+    const motif = thankYouMotif(greeting.motif, t)
+    return m(
+      '.transaction-link-greeting',
+      { 'data-test': 'link-greeting' },
+      photo
+        ? m(ThankYouPhoto, {
+            photo,
+            class: 'transaction-link-greeting-motif',
+            alt: t('thank-you-greeting.photo-of', {
+              name: String(memberAlias(member?.alias, member?.gradidoID)),
+            }),
+          })
+        : motif &&
+            m('img.transaction-link-greeting-motif', {
+              src: BASE_PATH + motif.src,
+              alt: motif.name,
+              width: THANK_YOU_MOTIF_WIDTH,
+              height: THANK_YOU_MOTIF_HEIGHT,
+            }),
+      m(
+        'span.transaction-link-greeting-label',
+        { 'data-test': 'link-greeting-label' },
+        greeting.recipientName
+          ? t('thank-you-greeting.list.for', { name: greeting.recipientName })
+          : t('thank-you-greeting.name'),
+        ' ',
+        photo?.value === null &&
+          m(
+            'span.transaction-link-greeting-missing',
+            { 'data-test': 'link-greeting-photo-missing' },
+            t('chatThread.imageMissing'),
+          ),
+      ),
+    )
+  }
+
   #menu(attrs: TransactionLinkRowAttrs, open: boolean) {
     const { link } = attrs
     const sender = session.member?.alias ?? ''
+    const { greeting } = link
+    const greetingLink = greeting && { ...link, greeting }
     const entry = (iconSvg: string, words: string, more: Record<string, unknown>, tag = 'button') =>
       m(
         'li',
@@ -135,9 +262,35 @@ export class TransactionLinkRow implements m.ClassComponent<TransactionLinkRowAt
           },
         }),
         // a real link: the browser opens the mail program from the tap itself
-        entry(envelope, t('gdd_per_link.by-email'), { href: linkMailHref(link, sender) }, 'a'),
+        entry(
+          envelope,
+          t('gdd_per_link.by-email'),
+          {
+            href: linkMailHref(link, sender),
+            oncreate: () => greetingLink && this.#prepareMailPicture(greetingLink),
+            onclick: () => {
+              // the clipboard may refuse: the mail goes without the picture
+              this.#mailPicture && copyPicture(this.#mailPicture).catch(() => undefined)
+            },
+          },
+          'a',
+        ),
+        greetingLink && [
+          entry(printer, t('thank-you-greeting.paper.print'), {
+            onclick: () =>
+              this.#paper(greetingLink, (photo) => printGreetingSheet(greetingLink, photo)),
+          }),
+          entry(image, t('thank-you-greeting.paper.save'), {
+            onclick: () =>
+              this.#paper(greetingLink, (photo) => this.#saveSheet(greetingLink, photo)),
+          }),
+        ],
+        entry(download, t('thank-you-cheque.download'), {
+          onclick: () => downloadThankYouCheque(link).catch((error) => toastError(error.message)),
+        }),
         entry(qrCode, t('qrCode'), { onclick: () => (this.#window = 'qrCode') }),
       ],
+      entry(files, t('gdd_per_link.duplicate'), { onclick: () => this.#duplicate(link) }),
       entry(trash, t('delete'), { onclick: () => (this.#window = 'delete') }),
     )
   }

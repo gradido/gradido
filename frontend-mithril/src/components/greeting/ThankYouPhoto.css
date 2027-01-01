@@ -1,0 +1,27 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The two renditions are 36 : 25 to a pixel's rounding: `cover` takes that pixel instead of
+   stretching the picture. */
+.thank-you-photo {
+  object-fit: cover;
+}
+
+/* Until the photo has come its room is a box that is in sight with any part of its place: an
+   empty inline element is a point at its top left corner. */
+.thank-you-photo.is-waiting {
+  display: block;
+}
+
+/* on the card's ground, which is light in both themes: its own colour */
+.thank-you-photo.is-waiting.is-missing {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.thank-you-photo-missing {
+  padding: 0.5rem;
+  color: #6b5a3a;
+  font-size: 0.8rem;
+  text-align: center;
+}
