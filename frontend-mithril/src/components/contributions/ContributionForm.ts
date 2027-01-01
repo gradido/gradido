@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { type PictureInput, pictureFailure } from '@frontend/utils/messagePicture'
 import m from 'mithril'
+import { GDD_PER_HOUR } from 'shared/browser'
 import * as v from 'valibot'
 import { Attachments, withClip } from '@/components/thread/Attachments'
 import type { AttachmentsDraft } from '@/components/thread/AttachmentsDraft'
@@ -16,7 +17,6 @@ import {
   contributionDraft,
   dateInputValue,
   earliestContributionDate,
-  GDD_PER_HOUR,
   hoursOf,
   monthKey,
 } from '@/data/Contribution.logic'
@@ -289,17 +289,9 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
     )
   }
 
-  view({ attrs }: m.Vnode<ContributionFormAttrs>) {
+  #formView([lastMonth, thisMonth]: [number, number], attrs: ContributionFormAttrs) {
     const { contribution, draft, attachments, ondone } = attrs
-    if (!this.#open) {
-      return m(Placeholder, {
-        type: PlaceholderType.Block,
-        height: '20rem',
-        waitFor: this.#form,
-      })
-    }
     const now = new Date()
-    const [lastMonth, thisMonth] = this.#open
     const table = this.#openCreationsTable(lastMonth, thisMonth, now)
     if (this.#submitted) {
       return [table, m('.mb-3'), this.#thanks()]
@@ -427,5 +419,15 @@ export class ContributionForm implements m.ClassComponent<ContributionFormAttrs>
         ),
       ),
     ]
+  }
+
+  view({ attrs }: m.Vnode<ContributionFormAttrs>) {
+    return m(Placeholder, {
+      type: PlaceholderType.Block,
+      height: '20rem',
+      waitFor: this.#form,
+      // what is open stands in a field of its own: a sent contribution asks for it anew
+      content: () => this.#open && this.#formView(this.#open, attrs),
+    })
   }
 }

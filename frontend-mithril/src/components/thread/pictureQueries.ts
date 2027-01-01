@@ -9,7 +9,7 @@ import { pictureAnswer } from '@/schema/Answer'
  * Asks by its `imageUuid` for a picture filed with a contribution or a request, or with a message
  * of its thread: an image source, null where it is not there.
  */
-export type PictureQuery = (variables: Record<string, unknown>) => Promise<Result<string | null>>
+export type PictureQuery = (variables: { imageUuid: string }) => Promise<Result<string | null>>
 
 export const contributionPicture: PictureQuery = (variables) =>
   request(contributionImage, variables, pictureAnswer('contributionImage'))

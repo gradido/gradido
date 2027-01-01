@@ -35,9 +35,14 @@ test('draws the pages bootstrap-vue-next drew', async ({ page }) => {
           .join(' '),
       ),
     )
-  // One difference: bootstrap-vue-next hid the page shown itself on a small screen in two
-  // cases (`2ha`). Here the page shown is never hidden.
-  expect(drawn).toEqual(drawnByVue.map((line) => line.split(': ')[1].replace('ha', 'a')))
+  // Two differences: bootstrap-vue-next hid the page shown itself on a small screen in two
+  // cases (`2ha`), here the page shown is never hidden; and it drew a pager of one page, which
+  // each list of the old wallet left out, as this one does.
+  expect(drawn).toEqual(
+    drawnByVue
+      .filter((line) => line.split('/')[1] !== '1')
+      .map((line) => line.split(': ')[1].replace('ha', 'a')),
+  )
 })
 
 test('goes to the page clicked, and moves the focus by the arrow keys', async ({ page }) => {

@@ -339,6 +339,19 @@ test.describe('the form', () => {
     await expect(field(page, 'hours')).toBeFocused()
   })
 
+  // The old wallet's dialog noted what had the focus only frames after it showed: on a slow device
+  // the dialog itself, and closed, it gave the focus to nothing.
+  test('gives the focus back to the paperclip after the hint, on a slow device', async ({
+    page,
+    graphql,
+  }) => {
+    await enterWallet(page, graphql, 'contributions/contribute', PAGE)
+    const cdp = await page.context().newCDPSession(page)
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+    await openFileHint(page_(page))
+    await closeFileHint(page, page_(page))
+  })
+
   test('takes a link to a file beside the words, and files it with them', async ({
     page,
     graphql,

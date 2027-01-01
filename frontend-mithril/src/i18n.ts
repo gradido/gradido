@@ -1,5 +1,6 @@
 import en from '@frontend/locales/en.json'
 import { slavicPlural } from '@frontend/utils/pluralRules'
+import { largestTimeUnit } from 'shared/browser'
 import * as v from 'valibot'
 
 type Texts = { [key: string]: string | Texts }
@@ -126,4 +127,10 @@ const NUMBER_FORMATS = {
 /** `value` in the language shown: as it comes, or with two places (the sums of GDD). */
 export function n(value: number, format?: keyof typeof NUMBER_FORMATS) {
   return new Intl.NumberFormat(locale, format && NUMBER_FORMATS[format]).format(value)
+}
+
+/** The time from `start` to `end` in the language shown, in its largest unit: "19 Tage". */
+export function timePassed(start: Date, end: Date) {
+  const [count, unit] = largestTimeUnit(start, end)
+  return new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(count)
 }

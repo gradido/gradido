@@ -26,7 +26,9 @@ const keptToken = () => JSON.parse(localStorage.getItem(AUTH_TOKEN_KEY) ?? 'null
 // admin interface signed out, and knows nothing of the wallet's entry.
 localStorage.setItem(STATE_KEY, JSON.stringify({ member: member(BIBI), language: 'de' }))
 // the sign-out of a session that runs tells the server first
-const request = mock(async (): Promise<unknown> => ({ success: true, value: { logout: true } }))
+const request = mock(
+  async (..._args: unknown[]): Promise<unknown> => ({ success: true, value: { logout: true } }),
+)
 mock.module('@/graphql/client', () => ({ request }))
 const { AuthToken, authTokenSchema, SessionStateType, session } = await import('./Session')
 // after the stub: Mithril takes the browser's frame timer as it loads
@@ -184,9 +186,25 @@ describe('signInWithKeptToken', () => {
     }))
     expect(await session.signInWithKeptToken()).toBe(true)
     // asked with the kept token: no member here it belongs to
-    expect((request.mock.calls[0] as unknown[])[3]).toEqual({ token: tokenOf(BOB) })
+    expect(request.mock.calls[0][3]).toEqual({ token: tokenOf(BOB) })
     expect(session.state.member?.gradidoID).toBe(BOB)
     expect(session.authToken?.token).toBe(tokenOf(BOB))
+  })
+
+  // the hour run out, and the member kept by a wallet before a change of `memberSchema`, which
+  // drops it: "Angemeldet bleiben" is not to end with an update
+  it("signs in with the device's long-lived token where the hour's is gone", async () => {
+    otherTabStores('gradido-lite-token', JSON.stringify({ token: 'lite_bob', member: BOB }))
+    otherTabStores(STATE_KEY, JSON.stringify({ member: { ...member(BOB), aliasSettled: null } }))
+    expect(session.state.member).toBeNull()
+    request.mockImplementationOnce(async () => ({
+      success: true,
+      value: { verifyLogin: member(BOB) },
+    }))
+    expect(await session.signInWithKeptToken()).toBe(true)
+    expect(request.mock.calls[0][3]).toEqual({ token: 'lite_bob' })
+    expect(session.state.member?.gradidoID).toBe(BOB)
+    expect(session.getSessionStateType()).toBe(SessionStateType.Lite)
   })
 
   it('signs in nobody, and asks nothing, without a token', async () => {

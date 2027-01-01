@@ -7,7 +7,7 @@ import type { Waitable } from '@/components/ui/Placeholder'
  * module loaded when first needed. What a `Placeholder` waits for. The newest run wins, and the
  * last value stays while a new run is on its way.
  */
-export class Attempt<T> implements Waitable {
+export class Attempt<T> implements Waitable<T> {
   value?: T
   error?: Error
   #pending?: Promise<void>

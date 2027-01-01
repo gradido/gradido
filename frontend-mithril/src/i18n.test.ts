@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { afterEach, describe, expect, it } from 'bun:test'
-import { d, LANGUAGES, locale, n, setLocale, t, tSlots } from './i18n'
+import { d, LANGUAGES, locale, n, setLocale, t, timePassed, tSlots } from './i18n'
 
 afterEach(async () => {
   await setLocale('en')
@@ -125,5 +125,17 @@ describe('d and n', () => {
     expect(n(1234)).toBe('1.234')
     expect(n(1234.5, 'decimal')).toBe('1.234,50')
     expect(n(1234.5, 'ungroupedDecimal')).toBe('1234,50')
+  })
+})
+
+describe('timePassed', () => {
+  it('names the time passed in its largest unit, in every language of the wallet', async () => {
+    const start = new Date('2026-11-18T15:30:00Z')
+    await setLocale('de')
+    expect(timePassed(start, new Date('2026-12-18T15:30:00Z'))).toBe('1 Monat')
+    expect(timePassed(start, new Date('2026-12-07T15:30:00Z'))).toBe('19 Tage')
+    // date-fns, which the old wallet took, had no Turkish
+    await setLocale('tr')
+    expect(timePassed(start, new Date('2026-12-07T15:30:00Z'))).toBe('19 gün')
   })
 })

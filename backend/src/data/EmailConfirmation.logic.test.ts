@@ -1,9 +1,6 @@
 // AI-GENERATED — not an architecture reference
-import {
-  CONFIRMATION_GRACE_PERIOD_HOURS,
-  confirmationDeadline,
-  isConfirmationOverdue,
-} from './EmailConfirmation.logic'
+import { CONFIRMATION_GRACE_PERIOD_HOURS } from 'shared'
+import { confirmationDeadline, isConfirmationOverdue } from './EmailConfirmation.logic'
 
 describe('EmailConfirmation.logic', () => {
   const createdAt = new Date('2026-08-25T10:00:00.000Z')

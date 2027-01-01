@@ -29,7 +29,7 @@ export type MessagePictureAttrs = {
  */
 export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
   // a picture never changes: it is asked for once
-  readonly #picture: Resource<string | null>
+  readonly #picture: Resource<string | null, { imageUuid: string }>
   #large = false
   #watcher?: IntersectionObserver
 
@@ -41,7 +41,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
     this.#watcher = new IntersectionObserver((entries) => {
       if (entries.some((entry) => entry.isIntersecting)) {
         this.#watcher?.disconnect()
-        this.#picture.ensureLoaded(undefined, { imageUuid: image.imageUuid })
+        this.#picture.ensureLoaded({ imageUuid: image.imageUuid })
       }
     })
     this.#watcher.observe(dom)
@@ -51,7 +51,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
     this.#watcher?.disconnect()
   }
 
-  #view({ image, who, name, at, caption }: MessagePictureAttrs, source?: string) {
+  #view({ image, who, name, at, caption }: MessagePictureAttrs) {
     const onclose = () => {
       this.#large = false
     }
@@ -96,18 +96,16 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
             }
           },
         },
-        m(
-          Placeholder,
-          {
-            type: PlaceholderType.Block,
-            width: `min(80vw, ${image.width}px)`,
-            height: `min(60vh, ${image.height}px)`,
-            waitFor: this.#picture,
-          },
-          source
-            ? m('img', { src: source, alt: '', 'data-test': 'chat-image-view-picture' })
-            : m('p', t('chatThread.imageMissing')),
-        ),
+        m(Placeholder<string | null>, {
+          type: PlaceholderType.Block,
+          width: `min(80vw, ${image.width}px)`,
+          height: `min(60vh, ${image.height}px)`,
+          waitFor: this.#picture,
+          content: (source) =>
+            source
+              ? m('img', { src: source, alt: '', 'data-test': 'chat-image-view-picture' })
+              : m('p', t('chatThread.imageMissing')),
+        }),
       ),
       caption && m('div', { class: classes.caption }, messageWords(caption, 'DIALOG')),
     )
@@ -144,7 +142,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
                 this.#large = true
                 // one that did not come is asked for once more
                 if (!source) {
-                  this.#picture.ensureLoaded(0, { imageUuid: attrs.image.imageUuid })
+                  this.#picture.ensureLoaded({ imageUuid: attrs.image.imageUuid }, 0)
                 }
               },
             },
@@ -158,7 +156,7 @@ export class MessagePicture implements m.ClassComponent<MessagePictureAttrs> {
               'data-test': 'chat-bubble-image-picture',
             }),
           ),
-      this.#large && this.#view(attrs, source),
+      this.#large && this.#view(attrs),
     )
   }
 }

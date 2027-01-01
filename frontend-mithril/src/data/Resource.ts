@@ -19,16 +19,18 @@ import { thankYouCardSchema } from '@/schema/ThankYouCard'
  * A fact that is none of the long-lived sign-in's business (`updatableInLiteMode: false`, the
  * server refuses it: backend LITE_RIGHTS) is not asked for while only that holds; once the hour's
  * token is back it is asked anew, what was kept is from before.
+ *
+ * `TVariables`: what a question is asked with, handed to `ask` as it is (a page, a filter); none
+ * where the fact is one only.
  */
-export class Resource<T> implements Waitable {
+export class Resource<T, TVariables = void> implements Waitable<T> {
   /** Why the last question failed, until one succeeds. */
   error?: Error
   #errorRequestsInARow: number = 0
   #value?: T
   #pendingRequest?: Promise<T | undefined>
-  // the variables of the last question
-  #variables: Record<string, unknown> = {}
-  #variablesJson?: string
+  // the last question, its variables also as text: other variables, another question
+  #asked?: { variables: TVariables; json?: string }
   // when the last question was answered, also with an error: a struggling server is not to be
   // asked again too soon
   #answeredAt: number | null = null
@@ -37,7 +39,7 @@ export class Resource<T> implements Waitable {
   readonly #updatableInLiteMode: boolean
 
   constructor(
-    private readonly ask: (variables: Record<string, unknown>) => Promise<Result<T>>,
+    private readonly ask: (variables: TVariables) => Promise<Result<T>>,
     { maxAge = 10 * 60_000, updatableInLiteMode = true } = {},
   ) {
     this.#maxAge = Math.max(maxAge, RESOURCE_RELOAD_MIN_AGE_MS)
@@ -72,7 +74,7 @@ export class Resource<T> implements Waitable {
 
   /** Asks the last question again, with its variables. */
   retry() {
-    return this.ensureLoaded(0, this.#variables)
+    return this.#asked && this.ensureLoaded(this.#asked.variables, 0)
   }
 
   /**
@@ -81,32 +83,33 @@ export class Resource<T> implements Waitable {
    * later one overtook it.
    */
   async askAnew() {
+    if (!this.#asked) {
+      return false
+    }
     this.#pendingRequest = undefined
     this.#answeredAt = null
-    const read = await this.ensureLoaded(0, this.#variables)
+    const read = await this.ensureLoaded(this.#asked.variables, 0)
     return read !== undefined && !this.hasErrors()
   }
 
   /**
    * Asks unless the last answer is not older than `maxAge` milliseconds: `ensureLoaded()` where an
-   * answer of some minutes ago will do, `ensureLoaded(0)` where it must be the current one. Up to
+   * answer of some minutes ago will do, `ensureLoaded(variables, 0)` where it must be the current one. Up to
    * 100 ms, the time an answer takes, an answer counts as current. `value` stays until the answer
    * replaces it. With other `variables` than the last question it asks at once, and `value` is
    * none until the answer: it was the answer to another question.
    */
-  // TODO: flip parameters
-  ensureLoaded(maxAgeMs = this.#maxAge, variables: Record<string, unknown> = {}) {
-    const variablesJson = JSON.stringify(variables)
+  ensureLoaded(variables: TVariables, maxAgeMs = this.#maxAge) {
+    const json = JSON.stringify(variables)
     // TODO: Check if it is better to use a map and variablesJson as key instead of overwriting dataset with other input variables,
     // for example for pagination
-    if (variablesJson !== this.#variablesJson) {
+    if (this.#asked && json !== this.#asked.json) {
       this.error = undefined
       this.#value = undefined
       this.#pendingRequest = undefined
-      this.#variables = variables
-      this.#variablesJson = variablesJson
       this.#answeredAt = null
     }
+    this.#asked = { variables, json }
 
     if (
       this.#pendingRequest ||
@@ -158,7 +161,7 @@ export const balance = new Resource(() =>
 
 /** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
 export const thankYouCard = new Resource(
-  (variables) => request(thankYouCardDocument, variables, thankYouCardSchema),
+  () => request(thankYouCardDocument, {}, thankYouCardSchema),
   { updatableInLiteMode: false },
 )
 
@@ -173,8 +176,8 @@ export const accountSettings = new Resource(
 )
 
 /** Where the member stands with the first creation: read by its window and the settings menu. */
-export const firstCreation = new Resource((variables) =>
-  request(firstCreationStatus, variables, firstCreationStatusSchema),
+export const firstCreation = new Resource(() =>
+  request(firstCreationStatus, {}, firstCreationStatusSchema),
 )
 
 /**
@@ -185,9 +188,9 @@ export const firstCreation = new Resource((variables) =>
  * The server answers 404 for a project without a banner and for a name it does not know, as
  * GraphQL answered null for both: no banner, the project's name goes along all the same.
  */
-export const projectBranding = new Resource(({ project }) =>
+export const projectBranding = new Resource(({ project }: { project: string }) =>
   restRequest(async (headers) => {
-    const answer = await restClient.api['project-branding-banner']({ alias: String(project) }).get({
+    const answer = await restClient.api['project-branding-banner']({ alias: project }).get({
       headers,
     })
     return answer.status === 404 ? { data: { logoUrl: null }, error: null, status: 200 } : answer

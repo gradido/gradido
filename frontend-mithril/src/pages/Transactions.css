@@ -1,0 +1,35 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* the mark of a list narrowed to one member */
+.transactions-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  padding: 0.35rem 0.5rem 0.35rem 0.75rem;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  border-radius: 999px;
+  width: fit-content;
+  max-width: 100%;
+}
+
+.transactions-filter-label {
+  font-size: 0.85rem;
+  color: var(--bs-secondary-color, #6c757d);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transactions-filter-clear {
+  display: flex;
+  align-items: center;
+  color: var(--bs-secondary-color, #6c757d);
+  line-height: 1;
+  flex: none;
+}
+
+.transactions-filter-clear:hover,
+.transactions-filter-clear:focus-visible {
+  color: var(--bs-body-color);
+}

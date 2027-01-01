@@ -1,5 +1,7 @@
 // AI-GENERATED — not an architecture reference
+
 import m from 'mithril'
+import { RoleNames } from 'shared/browser'
 import { SettingsSection } from '@/components/settings/SettingsSection'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
@@ -23,7 +25,7 @@ export class FunctionTests implements m.ClassComponent {
   #result?: 'started' | 'failed'
 
   oninit() {
-    firstCreation.ensureLoaded(0)
+    firstCreation.ensureLoaded(undefined, 0)
   }
 
   oncreate() {
@@ -38,7 +40,7 @@ export class FunctionTests implements m.ClassComponent {
   // answered. It refuses the tests themselves as well.
   #leaveWhereNotOffered() {
     const offered = firstCreation.value?.firstCreationStatus.functionTestsEnabled
-    if (session.state.member?.role !== 'ADMIN' || offered === false) {
+    if (session.state.member?.role !== RoleNames.ADMIN || offered === false) {
       m.route.set('/settings', null, { replace: true })
     }
   }
@@ -71,66 +73,69 @@ export class FunctionTests implements m.ClassComponent {
     return m(
       SettingsSection,
       { title: t('settings.menu.function-tests') },
-      m(
-        Placeholder,
-        { type: PlaceholderType.Block, height: '20rem', waitFor: firstCreation },
-        m('.h5', t('settings.functionTests.firstCreation.title')),
-        m('p.mt-3', t('settings.functionTests.firstCreation.intro')),
-        m(
-          'p.fw-bold',
-          { 'data-test': 'function-tests-runs-left' },
-          left > 0
-            ? t('settings.functionTests.firstCreation.runsLeft', { left, total: RUNS_PER_MONTH })
-            : t('settings.functionTests.firstCreation.noRunsLeft', { total: RUNS_PER_MONTH }),
-        ),
-        // nobody confirms a contribution of their own
-        isSigner
-          ? m(
-              '.alert.alert-warning',
-              { role: 'alert', 'data-test': 'function-tests-signer-hint' },
-              t('settings.functionTests.firstCreation.signerHint'),
-            )
-          : undefined,
-        m(
-          '.d-grid.gap-2.mt-4',
+      m(Placeholder, {
+        type: PlaceholderType.Block,
+        height: '20rem',
+        waitFor: firstCreation,
+        content: () => [
+          m('.h5', t('settings.functionTests.firstCreation.title')),
+          m('p.mt-3', t('settings.functionTests.firstCreation.intro')),
           m(
-            BusyButton,
-            {
-              class: 'btn-primary',
-              disabled: locked,
-              'data-test': 'function-tests-with-booking',
-              onclick: () => this.#start(true),
-            },
-            t('settings.functionTests.firstCreation.withBooking'),
+            'p.fw-bold',
+            { 'data-test': 'function-tests-runs-left' },
+            left > 0
+              ? t('settings.functionTests.firstCreation.runsLeft', { left, total: RUNS_PER_MONTH })
+              : t('settings.functionTests.firstCreation.noRunsLeft', { total: RUNS_PER_MONTH }),
           ),
+          // nobody confirms a contribution of their own
+          isSigner
+            ? m(
+                '.alert.alert-warning',
+                { role: 'alert', 'data-test': 'function-tests-signer-hint' },
+                t('settings.functionTests.firstCreation.signerHint'),
+              )
+            : undefined,
           m(
-            BusyButton,
-            {
-              class: 'btn-secondary',
-              disabled: locked,
-              'data-test': 'function-tests-without-booking',
-              onclick: () => this.#start(false),
-            },
-            t('settings.functionTests.firstCreation.withoutBooking'),
+            '.d-grid.gap-2.mt-4',
+            m(
+              BusyButton,
+              {
+                class: 'btn-primary',
+                disabled: locked,
+                'data-test': 'function-tests-with-booking',
+                onclick: () => this.#start(true),
+              },
+              t('settings.functionTests.firstCreation.withBooking'),
+            ),
+            m(
+              BusyButton,
+              {
+                class: 'btn-secondary',
+                disabled: locked,
+                'data-test': 'function-tests-without-booking',
+                onclick: () => this.#start(false),
+              },
+              t('settings.functionTests.firstCreation.withoutBooking'),
+            ),
           ),
-        ),
-        m('p.small.text-muted.mt-3', t('settings.functionTests.firstCreation.unbookedHint')),
-        m('p.small.text-muted', t('settings.functionTests.firstCreation.reloginHint')),
-        this.#result === 'started'
-          ? m(
-              '.alert.alert-success',
-              { role: 'alert', 'data-test': 'function-tests-started' },
-              t('settings.functionTests.firstCreation.started'),
-            )
-          : undefined,
-        this.#result === 'failed'
-          ? m(
-              '.alert.alert-danger',
-              { role: 'alert', 'data-test': 'function-tests-failed' },
-              t('settings.functionTests.firstCreation.failed'),
-            )
-          : undefined,
-      ),
+          m('p.small.text-muted.mt-3', t('settings.functionTests.firstCreation.unbookedHint')),
+          m('p.small.text-muted', t('settings.functionTests.firstCreation.reloginHint')),
+          this.#result === 'started'
+            ? m(
+                '.alert.alert-success',
+                { role: 'alert', 'data-test': 'function-tests-started' },
+                t('settings.functionTests.firstCreation.started'),
+              )
+            : undefined,
+          this.#result === 'failed'
+            ? m(
+                '.alert.alert-danger',
+                { role: 'alert', 'data-test': 'function-tests-failed' },
+                t('settings.functionTests.firstCreation.failed'),
+              )
+            : undefined,
+        ],
+      }),
     )
   }
 }

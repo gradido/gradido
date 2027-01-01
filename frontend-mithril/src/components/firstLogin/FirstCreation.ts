@@ -2,7 +2,7 @@
 
 import CONFIG from '@frontend/config'
 import m from 'mithril'
-import { FirstCreationStatus, MEMO_MAX_CHARS } from 'shared/browser'
+import { FIRST_CREATION_MAX_ENTRIES, FirstCreationStatus, MEMO_MAX_CHARS } from 'shared/browser'
 import { repeatWhileVisible } from '@/browser/timer'
 import { ProjectAccountConfirm } from '@/components/member/ProjectAccountConfirm'
 import { BusyButton } from '@/components/ui/BusyButton'
@@ -10,7 +10,6 @@ import { Modal } from '@/components/ui/Modal'
 import {
   FIRST_CREATION_CATEGORIES,
   FIRST_CREATION_CHECKS,
-  FIRST_CREATION_MAX_ENTRIES,
   type FirstCreationCategory,
   type FirstCreationCheck,
   FirstCreationDraft,
@@ -150,7 +149,7 @@ export class FirstCreation implements m.ClassComponent {
   }
 
   oninit() {
-    firstCreation.ensureLoaded(0).then(() => {
+    firstCreation.ensureLoaded(undefined, 0).then(() => {
       this.#takeResource()
       // the sign-in's word is older: another device may have answered meanwhile
       if (!firstCreation.error && !firstCreation.value?.firstCreationStatus.eligible) {
@@ -193,7 +192,7 @@ export class FirstCreation implements m.ClassComponent {
           this.#stopPolling?.()
           return
         }
-        firstCreation.ensureLoaded(0).then(() => this.#takeResource())
+        firstCreation.ensureLoaded(undefined, 0).then(() => this.#takeResource())
       })
     } else if (!orphaned && this.#stopPolling) {
       this.#stopPolling()

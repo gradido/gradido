@@ -67,6 +67,12 @@ const foreignCommunitiesCache = new CachedValue(
   },
 )
 
+/** For whoever wrote communities past the query functions (a seed, emptied tables): in every process. */
+export function invalidateCommunities(): void {
+  homeCommunityCache.invalidateEverywhere()
+  foreignCommunitiesCache.invalidateEverywhere()
+}
+
 /** Every foreign community without its verifiedAt, by `communityUuid.key`. */
 export type ForeignCommunities = Awaited<ReturnType<typeof foreignCommunitiesCache.get>>
 

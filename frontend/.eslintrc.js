@@ -148,6 +148,7 @@ module.exports = {
           'error.no-storage',
           'form.validation.email',
           'form.validation.minLength',
+          'gdt.perEuro',
           'pagination.label',
           'pagination.next',
           'pagination.page',

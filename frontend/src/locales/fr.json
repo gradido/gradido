@@ -944,6 +944,7 @@
     "gdtKonto": "Compte GDT",
     "no-transactions": "Tu ne possèdes pas encore Gradido Transform (GDT).",
     "not-reachable": "Le Serveur GDT n'est pas accessible.",
+    "perEuro": "{factor} GDT par €",
     "publisher": "Un membre que tu as référé a apporté une contribution",
     "raise": "Augmentation",
     "recruited-member": "Membre invité"

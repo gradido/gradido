@@ -1,9 +1,9 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
-import { VariantIcon } from '@/components/ui/VariantIcon'
+import { IconType, VariantIcon } from '@/components/ui/VariantIcon'
 
 export type Sign = {
-  icon: 'bell-fill' | 'question' | 'check' | 'x-circle' | 'trash'
+  icon: IconType
   variant: string
 }
 

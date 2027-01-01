@@ -13,7 +13,7 @@ import { session } from '@/data/Session'
 import { updateAlias } from '@/graphql/alias'
 import { request } from '@/graphql/client'
 import { d, t } from '@/i18n'
-import { aliasFieldSchema } from '@/schema'
+import { type AccountSettings, aliasFieldSchema } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
 
 /**
@@ -163,21 +163,23 @@ export class AliasChange implements m.ClassComponent {
         ),
         m(
           '.col',
-          m(
-            Placeholder,
-            { type: PlaceholderType.Line, width: '14rem', waitFor: accountSettings },
-            status?.changesLeft === 0
-              ? m(
-                  'small.text-danger',
-                  { 'data-test': 'username-quota-blocked' },
-                  this.#blockedText(),
-                )
-              : m(
-                  'small.text-muted',
-                  { 'data-test': 'username-quota-left' },
-                  t('settings.username.quota-left', {}, status?.changesLeft),
-                ),
-          ),
+          m(Placeholder<AccountSettings>, {
+            type: PlaceholderType.Line,
+            width: '14rem',
+            waitFor: accountSettings,
+            content: ({ aliasStatus }) =>
+              aliasStatus.changesLeft === 0
+                ? m(
+                    'small.text-danger',
+                    { 'data-test': 'username-quota-blocked' },
+                    this.#blockedText(),
+                  )
+                : m(
+                    'small.text-muted',
+                    { 'data-test': 'username-quota-left' },
+                    t('settings.username.quota-left', {}, aliasStatus.changesLeft),
+                  ),
+          }),
         ),
       ),
       this.#confirming ? this.#question(current) : undefined,

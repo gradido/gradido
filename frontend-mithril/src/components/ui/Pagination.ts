@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import m from 'mithril'
 import './Pagination.css'
+import { isPhone } from '@/browser/viewport'
 import { t } from '@/i18n'
 
 export type PaginationAttrs = {
@@ -8,16 +9,16 @@ export type PaginationAttrs = {
   page: number
   pages: number
   onpage: (page: number) => void
-  /** how many places for pages at most */
-  limit: number
-  class?: string
+  /** how many places for pages at most: three on a phone, five else */
+  limit?: number
 }
 
 /**
  * The wallet's pager: round buttons for the pages around the one shown, between ‹ and ›. To a
  * screen reader a menubar (WAI-ARIA), as bootstrap-vue-next drew it, with what that left out:
  * the list items are no part of it, the page shown says `aria-current`, and an arrow that
- * leads nowhere is still reached by the keys.
+ * leads nowhere is still reached by the keys. Nothing where there is one page only; shown on a
+ * page past the end as well (the last entry of a page deleted), as the last.
  */
 export class Pagination implements m.ClassComponent<PaginationAttrs> {
   /**
@@ -62,17 +63,22 @@ export class Pagination implements m.ClassComponent<PaginationAttrs> {
   // the last page leads nowhere now, and is no button any more. It goes to the page shown.
   #hadFocus = false
 
+  // a pager of one page draws nothing, and has no `dom` then, whatever Mithril's types say
   onbeforeupdate(_vnode: m.Vnode<PaginationAttrs>, old: m.VnodeDOM<PaginationAttrs>) {
-    this.#hadFocus = old.dom.contains(document.activeElement)
+    this.#hadFocus = old.dom?.contains(document.activeElement) ?? false
   }
 
   onupdate({ dom }: m.VnodeDOM<PaginationAttrs>) {
-    if (this.#hadFocus && !dom.contains(document.activeElement)) {
+    if (this.#hadFocus && dom && !dom.contains(document.activeElement)) {
       dom.querySelector<HTMLElement>('[aria-current]')?.focus()
     }
   }
 
-  view({ attrs: { page, pages, onpage, limit, class: classes } }: m.Vnode<PaginationAttrs>) {
+  view({ attrs: { page, onpage, limit = isPhone() ? 3 : 5, ...attrs } }: m.Vnode<PaginationAttrs>) {
+    const pages = Math.max(attrs.pages, page)
+    if (pages <= 1) {
+      return null
+    }
     const arrow = (to: number, text: string, label: string) =>
       to < 1 || to > pages
         ? m(
@@ -100,9 +106,8 @@ export class Pagination implements m.ClassComponent<PaginationAttrs> {
             ),
           )
     return m(
-      'ul.pagination.justify-content-center.pagination-lg.b-pagination-pills',
+      'ul.pagination.justify-content-center.pagination-lg.b-pagination-pills.mt-3.flex-wrap',
       {
-        class: classes,
         role: 'menubar',
         'aria-disabled': 'false',
         'aria-label': t('pagination.label'),
