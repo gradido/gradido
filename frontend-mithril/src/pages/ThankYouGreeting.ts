@@ -343,6 +343,10 @@ export class ThankYouGreeting implements m.ClassComponent {
       const pictures = photo
         ? (photo.renditions ?? (await encodeThankYouPictures(photo.source, photo.edit)))
         : null
+      // left while the photo was made small: no link is made for a page nobody looks at
+      if (this.#left) {
+        return
+      }
       const answer = await request(
         createTransactionLink,
         {

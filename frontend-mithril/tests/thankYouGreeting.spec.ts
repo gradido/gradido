@@ -148,7 +148,13 @@ test('asks for a first line, takes an own one, and shows all twelve', async ({
     12,
   )
   await byTest(page, 'thank-you-greeting-own-line').click()
-  await byTest(page, 'thank-you-greeting-own-line-input').fill('Du bist toll.')
+  const ownLine = byTest(page, 'thank-you-greeting-own-line-input')
+  if (!info.project.name.startsWith('old')) {
+    // an empty own line is told as invalid, also to a screen reader
+    await expect(ownLine).toHaveAttribute('aria-invalid', 'true')
+  }
+  await ownLine.fill('Du bist toll.')
+  await expect(ownLine).not.toHaveAttribute('aria-invalid', 'true')
   await expect(byTest(page, 'thank-you-greeting-line-error')).toHaveCount(0)
   await next(page).click()
   await byTest(page, 'thank-you-greeting-finish').click()

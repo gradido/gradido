@@ -165,6 +165,7 @@ export class LineChoice extends FormField implements m.ClassComponent<LineChoice
             maxlength: THANK_YOU_LINE_MAX_CHARS,
             value: ownLine,
             class: error ? 'is-invalid' : undefined,
+            'aria-invalid': String(error !== ''),
             'aria-label': t('thank-you-greeting.words.own-line'),
             'aria-describedby': error ? 'thank-you-greeting-line-error' : undefined,
             'data-test': 'thank-you-greeting-own-line-input',
