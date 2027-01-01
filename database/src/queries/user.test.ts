@@ -45,6 +45,7 @@ import {
   dbCountUsersDeletedByWeek,
   dbCountUsersFindable,
   dbCountUsersWithHome,
+  dbFindFullUserById,
   dbFindGmsAllowedLocalUserIds,
   dbFindLatestArrival,
   dbFindReferrerAlias,
@@ -1672,6 +1673,49 @@ describe('user.queries', () => {
         expect(found).not.toContain(guests[1].id)
         expect(found).not.toContain(guests[2].id)
       })
+    })
+  })
+
+  describe('dbFindFullUserById', () => {
+    let peter: DbUser
+    let bibi: DbUser
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+      await createCommunity(false)
+      peter = await userFactory(peterLustig)
+      bibi = await userFactory(bibiBloxberg)
+    })
+
+    it('brings the role row and the address along', async () => {
+      const found = await dbFindFullUserById(peter.id)
+      expect(found?.id).toBe(peter.id)
+      expect(found?.role?.role).toBe('ADMIN')
+      expect(found?.emailContact.email).toBe(peterLustig.email)
+    })
+
+    it('answers no role for a plain member', async () => {
+      const found = await dbFindFullUserById(bibi.id)
+      expect(found?.id).toBe(bibi.id)
+      expect(found?.role).toBeNull()
+    })
+
+    it('answers null for an id nobody has', async () => {
+      expect(await dbFindFullUserById(999999, true)).toBeNull()
+    })
+
+    it('finds a deleted member only when asked for', async () => {
+      await DbUser.update(bibi.id, { deletedAt: new Date() })
+      expect(await dbFindFullUserById(bibi.id)).toBeNull()
+      expect((await dbFindFullUserById(bibi.id, true))?.deletedAt).toBeInstanceOf(Date)
+      await DbUser.update(bibi.id, { deletedAt: null })
+    })
+
+    it('answers null for a foreign member, deleted ones included or not', async () => {
+      await DbUser.update(bibi.id, { foreign: true })
+      expect(await dbFindFullUserById(bibi.id)).toBeNull()
+      expect(await dbFindFullUserById(bibi.id, true)).toBeNull()
+      await DbUser.update(bibi.id, { foreign: false })
     })
   })
 

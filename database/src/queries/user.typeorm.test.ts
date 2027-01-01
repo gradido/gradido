@@ -21,7 +21,6 @@ import {
   dbFindUsers,
   dbFindUsersByIds,
   dbFindUsersWithEmailContactPage,
-  dbGetUserWithRoleById,
   dbSaveUser,
   dbSetCreationAllowed,
   findUserByIdentifier,
@@ -364,41 +363,6 @@ describe('user.typeorm.queries', () => {
         }),
       ).rejects.toThrow('roll it back')
       expect((await DbUser.findOneByOrFail({ id: before.id })).creationAllowed).toBe(true)
-    })
-  })
-
-  describe('dbGetUserWithRoleById', () => {
-    let peter: DbUser
-    let bibi: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-      await createCommunity(false)
-      peter = await userFactory(peterLustig)
-      bibi = await userFactory(bibiBloxberg)
-    })
-
-    it('brings the role row along, so a stored id can be checked without a request', async () => {
-      const found = await dbGetUserWithRoleById(peter.id)
-      expect(found.success).toBe(true)
-      if (found.success) {
-        expect(found.value.id).toBe(peter.id)
-        expect(found.value.userRole?.role).toBe('ADMIN')
-        expect(found.value.emailContact).toBeDefined()
-      }
-    })
-
-    it('answers no role for a plain member', async () => {
-      const found = await dbGetUserWithRoleById(bibi.id)
-      expect(found.success && found.value.userRole).toBeNull()
-    })
-
-    it('reports an id nobody has as not found rather than throwing', async () => {
-      const missing = await dbGetUserWithRoleById(999999)
-      expect(missing.success).toBe(false)
-      if (!missing.success) {
-        expect(missing.error.name).toBe('DBNotFoundError')
-      }
     })
   })
 

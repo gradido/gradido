@@ -5,11 +5,10 @@ import {
   AppDatabase,
   Contribution as DbContribution,
   ContributionMessage as DbContributionMessage,
-  User as DbUser,
+  DbFullUser,
   dbFindUserWithContactById,
   dbInsertEvent,
   EventType,
-  typeOrmUserToDbLoginUser,
 } from 'database'
 import { getLogger } from 'log4js'
 import { EntityManager } from 'typeorm'
@@ -48,7 +47,7 @@ const createLogger = () =>
  */
 export const addModeratorMessageAs = async (
   contributionMessageArgs: ContributionMessageArgs,
-  signer: DbUser,
+  signer: DbFullUser,
   signerRole: Role,
   clientTimezoneOffset: number,
   {
@@ -76,7 +75,7 @@ export const addModeratorMessageAs = async (
   const signerContext: Context = {
     token: null,
     setHeaders: [],
-    user: typeOrmUserToDbLoginUser(signer),
+    user: signer,
     role: signerRole,
     clientTimezoneOffset,
     requestBudget: newRequestBudget(),

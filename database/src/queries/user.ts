@@ -393,6 +393,38 @@ export async function dbFindFullUserByGradidoId(
   return row ?? null
 }
 
+/**
+ * The full profile of a home member by id, for somebody who is not signed in but acts through a
+ * stored id (the first-creation signer). Null for a foreign member. `withDeleted` finds a deleted
+ * account too: the caller decides what that means.
+ */
+export async function dbFindFullUserById(
+  userId: number,
+  withDeleted = false,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<DbFullUser | null> {
+  const [row] = await tx
+    .select({
+      ...getColumns(usersTable),
+      emailContact: userContactsTable,
+      role: userRolesTable,
+    })
+    .from(usersTable)
+    .innerJoin(userContactsTable, eq(usersTable.emailId, userContactsTable.id))
+    // 0..1 by shape: user_roles.user_id is UNIQUE (migration 0135).
+    .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+    .where(
+      and(
+        eq(usersTable.id, userId),
+        eq(usersTable.foreign, false),
+        withDeleted
+          ? undefined
+          : and(isNull(usersTable.deletedAt), isNull(userContactsTable.deletedAt)),
+      ),
+    )
+  return row ?? null
+}
+
 // if searched by alias, there is a high probability for collision with other communities, so we need also the community uuid here
 export async function dbFindUserByAlias(
   alias: Alias,

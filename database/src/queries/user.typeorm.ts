@@ -7,7 +7,6 @@ import {
   CommunityIdentifier,
   emailSchema,
   Order,
-  Result,
   searchWords,
   Uuid,
   urlSchema,
@@ -32,26 +31,6 @@ import { dbFindAliasOwner } from './userAliases'
  * step one of the query migration AGENTS.md describes, and step one only: moved, still
  * TypeORM, same options, same result.
  */
-
-/**
- * A user together with the role row that isAuthorized reads for the logged-in person -
- * for somebody who is NOT logged in but acts through a stored id, the first-creation
- * signer. Deleted accounts come back too (`withDeleted`): the caller decides what a
- * deleted signer means, and "not found" would hide that it was ever somebody.
- *
- * Not found IS an expected outcome here: the stored id may point at an account that has
- * since been removed for good.
- */
-export async function dbGetUserWithRoleById(id: number): Promise<Result<DbUser, DBNotFoundError>> {
-  const user = await DbUser.findOne({
-    where: { id },
-    withDeleted: true,
-    relations: { userRole: true, emailContact: true },
-  })
-  return user
-    ? { success: true, value: user }
-    : { success: false, error: new DBNotFoundError('users', `id = ${id}`) }
-}
 
 /**
  * One member by id, or null. `withDeleted` finds a soft-deleted account too; the two
