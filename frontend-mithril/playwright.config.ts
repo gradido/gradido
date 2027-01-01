@@ -31,6 +31,7 @@ const PORTED_TO_MITHRIL: string[] = [
   'settingsCards.spec.ts',
   'shell.spec.ts',
   'support.spec.ts',
+  'transactionLinks.spec.ts',
   'transactions.spec.ts',
 ]
 

@@ -26,6 +26,7 @@ import {
   resendEmailChangeSchema,
   submitFirstCreationSchema,
   thankYouCardSchema,
+  transactionLinkListSchema,
   unblockThankYouCardSchema,
   updateContributionSchema,
 } from '@/schema'
@@ -92,6 +93,7 @@ import {
   thankYouCard,
   unblockThankYouCard,
 } from './thankYouCard'
+import { deleteTransactionLink, listTransactionLinks } from './transactionLinks'
 
 const server = buildSchema(
   readFileSync(new URL('../../../backend/schema.graphql', import.meta.url), 'utf8'),
@@ -150,6 +152,8 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   setUserAvatar: [setUserAvatar, booleanAnswer('setUserAvatar')],
   removeUserAvatar: [removeUserAvatar, booleanAnswer('removeUserAvatar')],
   listGDTEntries: [listGDTEntries, gdtListSchema],
+  listTransactionLinks: [listTransactionLinks, transactionLinkListSchema],
+  deleteTransactionLink: [deleteTransactionLink, booleanAnswer('deleteTransactionLink')],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,
     v.object({ authenticateHumhubAutoLogin: v.string() }),

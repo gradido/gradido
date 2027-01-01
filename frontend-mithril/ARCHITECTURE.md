@@ -96,10 +96,12 @@ src/
 tests/                 Playwright specs and fixtures
 ```
 
-- `components/` has four folders by kind, and one for each field of the wallet. A component
+- `components/` has five folders by kind, and one for each field of the wallet. A component
   goes into the first that fits: `ui/` knows nothing of Gradido (`Modal`, `Tabs`,
   `BusyButton`), `form/` is part of a form (`Form`, `Field`, `PasswordField`), `layout/` is the
-  frame around the pages, with a folder per layout (`layout/auth/`). Else it goes into the
+  frame around the pages, with a folder per layout (`layout/auth/`). `fragments/` holds the
+  functions that draw a piece of markup, no component, for more than one field
+  (`collapseArrow`, `badges`, `textWithLinks`), a file for each kind. Else it goes into the
   folder of the one field that draws it (`transactions/`, `chat/`, as the steps of `todo.md`
   bring them), and only when a second field draws it too into the folder of the thing it is
   about (`member/`: `MemberAvatar`, `GradidoAddressCopy`). Folders are named in lower case,
@@ -108,7 +110,7 @@ tests/                 Playwright specs and fixtures
   what it is, `Thing.logic.ts` holds logic on it that is too simple for an interaction of its
   own. Nothing else goes there.
 - `browser/` holds what wraps a facility of the browser: `timer.ts` (`repeatWhileVisible`, and
-  any timer with other properties beside it), `viewport.ts`, `clipboard.ts`, and
+  any timer with other properties beside it), `viewport.ts`, `copyAndShare.ts`, and
   `newVersion.ts` (the reload on a stale chunk, the check for a new version).
 - `map/` is cut by its subject, not by kind: a subject gets a folder of its own here when it has
   its own library, its own data and its own components, which mean nothing without each other.

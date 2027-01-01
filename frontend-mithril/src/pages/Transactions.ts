@@ -1,10 +1,12 @@
 import { DEFAULT_PAGINATION_PAGE_SIZE } from 'shared/browser'
+import { collapseArrow } from '@/components/fragments/collapseArrow'
 import './Transactions.css'
 import m from 'mithril'
 import * as v from 'valibot'
 import { BookingRow } from '@/components/transactions/BookingRow'
 import { DecayToNow } from '@/components/transactions/DecayInformation'
-import { Collapse, collapseArrow } from '@/components/ui/Collapse'
+import { LinkSummaryRow } from '@/components/transactions/LinkSummaryRow'
+import { Collapse } from '@/components/ui/Collapse'
 import { icon } from '@/components/ui/icon'
 import { Pagination } from '@/components/ui/Pagination'
 import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
@@ -126,6 +128,13 @@ export class Transactions implements m.ClassComponent<TransactionsAttrs> {
               m(
                 'div',
                 { class: list.decayToNow ? 'mt-3' : '', 'data-test': 'transaction-rows' },
+                list.openLinksAmount !== undefined &&
+                  m(LinkSummaryRow, {
+                    amount: list.openLinksAmount,
+                    linkCount: list.linkCount,
+                    openLinkCount: list.openLinkCount,
+                    ondeleted: () => this.#list.askAnew(),
+                  }),
                 list.transactions.map((booking) => m(BookingRow, { key: booking.id, booking })),
               ),
             ),

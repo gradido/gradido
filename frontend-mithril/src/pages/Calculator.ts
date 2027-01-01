@@ -3,7 +3,7 @@ import './Calculator.css'
 import { decimalSeparatorFor } from '@frontend/utils/numberFormat'
 import m from 'mithril'
 import { type CalculatorSoundName, calculatorSound } from '@/browser/calculatorSound'
-import { copyText } from '@/browser/clipboard'
+import { copyText } from '@/browser/copyAndShare'
 import { repeatWhileVisible } from '@/browser/timer'
 import {
   CalculatorSettings,

@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 // "Transaktionen": the member's bookings a page at a time, the decay since the last one on top,
 // each booking opening on its calculation; narrowed to one member by the address. And the GDT
-// entries on `/gdt`. The summary of the open links is step 11b.
+// entries on `/gdt`. The summary of the open links: transactionLinks.spec.ts.
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expect, Failure, test } from './fixtures/graphql'
 import { sameElementPicture } from './fixtures/picture'
