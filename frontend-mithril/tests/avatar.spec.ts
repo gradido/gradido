@@ -14,7 +14,8 @@ const window_ = (page: Page, title: string) =>
 
 test('sets the picture chosen, and shows it', async ({ page, graphql }, info) => {
   await enterWallet(page, graphql, 'overview', { setUserAvatar: true })
-  await expect(face(page)).toHaveText('BB')
+  // the letters of the user name, which every member has (`bibi`)
+  await expect(face(page)).toHaveText('BI')
   await face(page).click()
   const cropper = window_(page, text('avatar.set'))
   const apply = cropper.getByRole('button', { name: text('avatar.apply') })
@@ -125,5 +126,5 @@ test('takes the picture away once asked twice, and shows the letters again', asy
   await expect(cropper).toBeHidden()
   await expect(page.getByText(text('avatar.removed'))).toBeVisible()
   expect(graphql.sentFor('removeUserAvatar')).toHaveLength(1)
-  await expect(face(page)).toHaveText('BB')
+  await expect(face(page)).toHaveText('BI')
 })
