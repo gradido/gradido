@@ -3978,7 +3978,7 @@ describe('UserResolver', () => {
         })
 
         // Every word of the text has to turn up in a member. What a word finds is the query's
-        // own test (dbFindUserIdsWithEveryWord); here it reaches the list, its count and filters.
+        // own test (dbSelectLocalUsersPage); here it reaches the list, its count and filters.
         describe('by several words', () => {
           const searched = async (text: string, filters: object | null = null) => {
             const res: any = await query({
@@ -5895,6 +5895,25 @@ describe('UserResolver', () => {
       )
     })
 
+    // The delete did not get through or its answer was lost, so the row still says "registered".
+    // What the GMS holds is unknown: the member goes over whole, and if that fails, the next save
+    // sends them whole again.
+    it('sends the entries of a member who joins while a registration is left over', async () => {
+      await User.update({ id: member.id }, { gmsAllowed: false, gmsRegistered: true })
+      upsertMock.mockClear()
+      snapshotMock.mockClear()
+      upsertMock.mockRejectedValueOnce(new Error('the GMS is away'))
+
+      await mutate({ mutation: updateUserInfos, variables: { gmsAllowed: true } })
+      expect(upsertMock).toHaveBeenCalledTimes(1)
+      expect((await User.findOneOrFail({ where: { id: member.id } })).gmsRegistered).toBe(false)
+
+      await mutate({ mutation: updateUserInfos, variables: { aboutMe: 'Noch einmal.' } })
+      expect(snapshotMock).toHaveBeenCalledTimes(1)
+      expect(snapshotMock.mock.calls[0][1][0].entries).toHaveLength(1)
+      expect((await User.findOneOrFail({ where: { id: member.id } })).gmsRegistered).toBe(true)
+    })
+
     // The words of a member's entries are worked out only while the member takes part, so the
     // entries of one who joins reach the GMS without them, and the map finds nothing with them.
     // The keying run is asked at once, after the member and the entries are over there - not
@@ -6084,6 +6103,25 @@ describe('UserResolver', () => {
       expect(upsertMock).not.toHaveBeenCalled()
       const stored = await User.findOneOrFail({ where: { id: member.id } })
       expect(stored.gmsRegistered).toBe(false)
+    })
+
+    // An earlier save stored the setting and failed before the GMS was told. The member sends the
+    // same setting again: nothing to store, but the copy over there still has to go.
+    it('removes the copy on a save that changes nothing, without an event', async () => {
+      await User.update({ id: member.id }, { gmsRegistered: true, gmsRegisteredAt: new Date() })
+      const updates = () => DbEvent.countBy({ type: EventType.USER_INFO_UPDATE })
+      const before = await updates()
+
+      const { data } = await mutate({
+        mutation: updateUserInfos,
+        variables: { gmsAllowed: false },
+      })
+
+      expect(data.updateUserInfos).toBe(true)
+      expect(deleteMock).toHaveBeenCalledWith('gms-test-key', member.gradidoID)
+      const stored = await User.findOneOrFail({ where: { id: member.id } })
+      expect(stored.gmsRegistered).toBe(false)
+      expect(await updates()).toBe(before)
     })
   })
 

@@ -18,8 +18,6 @@ import {
 } from 'drizzle-orm'
 import { alias as aliasedTable, MySqlColumn } from 'drizzle-orm/mysql-core'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { Order } from 'shared'
-import { EntityManager } from 'typeorm'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { ContributionLink as DbContributionLink, Event as DbEvent, User as DbUser } from '../entity'
 import { EventType } from '../enum/EventType'
@@ -38,26 +36,6 @@ export async function findModeratorCreatingContributionLink(
     relations: { actingUser: true },
   })
   return event?.actingUser
-}
-
-/**
- * The most recent event of one type that concerns this member, or null.
- *
- * Used as a rate limit that survives the disappearance of the thing it guards: a pending
- * e-mail change is a row that gets deleted on cancel, so "when was the last mail sent"
- * cannot be read from it - the event stays.
- */
-export async function dbFindLatestEventForAffectedUserLegacy(
-  type: string,
-  affectedUserId: number,
-  manager?: EntityManager,
-): Promise<DbEvent | null> {
-  const options = {
-    // todo: move event types into db
-    where: { type, affectedUserId },
-    order: { createdAt: Order.DESC },
-  }
-  return manager ? manager.findOne(DbEvent, options) : DbEvent.findOne(options)
 }
 
 /**
@@ -119,20 +97,6 @@ export async function dbInsertEvent(
   tx: DrizzleTransaction | MySql2Database = drizzleDb(),
 ): Promise<void> {
   await tx.insert(eventsTable).values(event)
-}
-
-/**
- * `dbInsertEvent` inside the caller's TypeORM transaction. Drizzle writes over a pool of its
- * own, so an event that has to commit or roll back together with TypeORM writes - or that is
- * read and written under the same lock - cannot go through `dbInsertEvent` yet.
- * TODO: remove once those transactions have moved to Drizzle.
- */
-export async function dbInsertEventInTransaction(
-  manager: EntityManager,
-  event: Omit<EventInsert, 'amountLegacy'>,
-): Promise<void> {
-  const { amountGdd4, ...columns } = event
-  await manager.insert(DbEvent, { ...columns, amount: amountGdd4 ?? null })
 }
 
 // The figures of the admin's start page (CommunityFiguresResolver): sums, never who. How a count

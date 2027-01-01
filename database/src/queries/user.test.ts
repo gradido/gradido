@@ -18,9 +18,10 @@ import {
   UserContact as DbUserContact,
 } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
-import { AccountState, EventType } from '../enum'
+import { AccountState, RoleNames } from '../enum'
+import { EventType } from '../enum/EventType'
 import { DBDuplicateEntryError, DBNotFoundError } from '../errorTypes'
-import { userContactsTable } from '../schemas'
+import { userContactsTable, userRolesTable } from '../schemas'
 import { createCommunity } from '../seeds/community'
 import { creationFactory, nMonthsBefore } from '../seeds/factory/creation'
 import { foreignReceive, transferGradidos } from '../seeds/factory/transaction'
@@ -32,7 +33,7 @@ import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
 import { stephenHawking } from '../seeds/users/stephen-hawking'
 import { LOG4JS_QUERIES_CATEGORY_NAME } from '.'
-import { dbInsertEvent } from './events'
+import { dbFindLatestEventForAffectedUser, dbInsertEvent } from './events'
 import {
   dbDeleteAllRowsExceptMigrations,
   dbWaitUntilRowLockAwaited,
@@ -47,18 +48,19 @@ import {
   dbCountUsersDeletedByWeek,
   dbCountUsersFindable,
   dbCountUsersWithHome,
+  dbFindAdminUsersPage,
   dbFindFullUserById,
-  dbFindGmsAllowedLocalUserIds,
   dbFindLatestArrival,
+  dbFindLocalUserIds,
   dbFindLocalUserWithContactByIdentifier,
   dbFindReferrerAlias,
   dbFindUnconfirmedVouchedAccounts,
   dbFindUserByEmail,
   dbFindUserById,
   dbFindUserByIdentifier,
-  dbFindUserIdsWithEveryWord,
   dbFindUserLoginByEmail,
   dbFindUsersByIds,
+  dbFindUsersWithEmailContactByIds,
   dbFindUserWithContactByEmail,
   dbFindUserWithContactById,
   dbHasGuestRegisteredByLink,
@@ -71,6 +73,7 @@ import {
   dbSelectForeignMemberGradidoIds,
   dbSelectForeignUsersPage,
   dbSelectLatestUserBalances,
+  dbSelectLocalUsersPage,
   dbSelectReferralContactsByUserId,
   dbSelectSignInEmails,
   dbSelectUsersByUuids,
@@ -84,6 +87,7 @@ import {
 } from './user'
 import { dbInsertUserAlias } from './userAliases'
 import { dbUpsertUserAvatar } from './userAvatars'
+import { dbInsertUserRoles } from './userRoles'
 
 const db = AppDatabase.getInstance()
 const userIdentifierLoggerName = `${LOG4JS_QUERIES_CATEGORY_NAME}.user.dbFindByIdentifier`
@@ -391,6 +395,29 @@ describe('user.queries', () => {
       expect(stored.firstName).toBe(before.firstName)
       expect(stored.alias).toBe(before.alias)
       expect(stored.password.toString()).toBe(before.password.toString())
+    })
+
+    // declareProjectAccount writes the column and its event together or not at all.
+    it('goes back with the transaction it was written in, and the event with it', async () => {
+      await expect(
+        drizzleDb().transaction(async (tx) => {
+          expect(await dbUserUpdateField(bibi.id, 'creationAllowed', false, tx)).toBe(1)
+          await dbInsertEvent(
+            {
+              type: EventType.PROJECT_ACCOUNT_DECLARE,
+              affectedUserId: bibi.id,
+              actingUserId: bibi.id,
+            },
+            tx,
+          )
+          throw new Error('roll it back')
+        }),
+      ).rejects.toThrow('roll it back')
+
+      expect((await DbUser.findOneByOrFail({ id: bibi.id })).creationAllowed).toBe(true)
+      expect(
+        await dbFindLatestEventForAffectedUser(EventType.PROJECT_ACCOUNT_DECLARE, bibi.id),
+      ).toBeNull()
     })
 
     // ⛔ The write half of customGeometry. A geometry column refuses a plain WKT string
@@ -887,7 +914,7 @@ describe('user.queries', () => {
     })
   })
 
-  describe('dbFindUserIdsWithEveryWord', () => {
+  describe('dbSelectLocalUsersPage', () => {
     let michaelMueller: DbUser
     let michaelMerz: DbUser
     let peter: DbUser
@@ -910,7 +937,11 @@ describe('user.queries', () => {
         deletedAt,
       })
 
-    const found = async (...words: string[]) => (await dbFindUserIdsWithEveryWord(words)).sort()
+    const found = async (...words: string[]) => {
+      const { count, users } = await dbSelectLocalUsersPage(words.join(' '), null, 1, 25, Order.ASC)
+      expect(count).toBe(users.length)
+      return users.map(({ id }) => id).sort()
+    }
 
     beforeAll(async () => {
       await dbDeleteAllRowsExceptMigrations()
@@ -995,10 +1026,48 @@ describe('user.queries', () => {
       expect(await found('same-word')).toEqual([peter.id])
     })
 
-    it('finds a deleted member too: the search decides who is shown', async () => {
+    it('finds a deleted member too, unless the filter says otherwise', async () => {
+      const filtered = async (byDeleted: boolean) =>
+        (await dbSelectLocalUsersPage('michael', { byDeleted }, 1, 25, Order.ASC)).users.map(
+          ({ id }) => id,
+        )
       await DbUser.update({ id: michaelMerz.id }, { deletedAt: new Date() })
       expect(await found('merz')).toEqual([michaelMerz.id])
+      expect(await filtered(true)).toEqual([michaelMerz.id])
+      expect(await filtered(false)).toEqual([michaelMueller.id])
       await DbUser.update({ id: michaelMerz.id }, { deletedAt: null })
+    })
+
+    it('asks the address in force whether it is confirmed', async () => {
+      const filtered = async (byActivated: boolean) =>
+        (await dbSelectLocalUsersPage('', { byActivated }, 1, 25, Order.ASC)).users.map(
+          ({ id }) => id,
+        )
+      const addressInForce = { id: peter.emailId! }
+      await DbUserContact.update(addressInForce, { emailChecked: false })
+      expect(await filtered(false)).toEqual([peter.id])
+      expect(await filtered(true)).toEqual([michaelMueller.id, michaelMerz.id])
+      await DbUserContact.update(addressInForce, { emailChecked: true })
+    })
+
+    it('lists own members only, a page at a time and in either order', async () => {
+      await dbInsertUser({
+        foreign: true,
+        accountState: AccountState.FOREIGN,
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000002'),
+        communityUuid: Uuid.parse('99999999-2222-4333-8444-555555555555'),
+        alias: 'michaelAway',
+        firstName: 'Michael',
+        lastName: 'Away',
+      })
+      const page = async (text: string, currentPage: number, order: Order) => {
+        const { count, users } = await dbSelectLocalUsersPage(text, null, currentPage, 2, order)
+        return [count, users.map(({ id }) => id)]
+      }
+      expect(await page('', 1, Order.ASC)).toEqual([3, [michaelMueller.id, michaelMerz.id]])
+      expect(await page('', 2, Order.ASC)).toEqual([3, [peter.id]])
+      expect(await page('michael', 1, Order.DESC)).toEqual([2, [michaelMerz.id, michaelMueller.id]])
+      expect(await page('away', 1, Order.ASC)).toEqual([0, []])
     })
   })
 
@@ -1126,7 +1195,43 @@ describe('user.queries', () => {
     })
   })
 
-  describe('dbFindGmsAllowedLocalUserIds and dbMarkUsersGmsRegistered', () => {
+  // Pages are only pages over a fixed order. Three members with the very same `createdAt`
+  // are where an order by `createdAt` alone stops being one.
+  describe('dbFindAdminUsersPage', () => {
+    const sameMoment = new Date(Date.UTC(2026, 0, 1, 12, 0, 0))
+    let ids: number[]
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+      await createCommunity(false)
+      const members = [
+        await userFactory(bibiBloxberg),
+        await userFactory(bobBaumeister),
+        await userFactory(raeuberHotzenplotz),
+      ]
+      for (const member of members) {
+        await dbInsertUserRoles([{ userId: member.id, role: RoleNames.MODERATOR }])
+      }
+      // A member without a role, so the admin list has somebody to leave out.
+      await userFactory(peterLustig)
+      await drizzleDb().delete(userRolesTable).where(eq(userRolesTable.role, RoleNames.ADMIN))
+      await DbUser.createQueryBuilder().update().set({ createdAt: sameMoment }).execute()
+      ids = members.map((member) => member.id).sort((a, b) => a - b)
+    })
+
+    it('lists the moderators newest first, and equal timestamps by id the same way', async () => {
+      const { users: first, count } = await dbFindAdminUsersPage(1, 2, Order.DESC)
+      const { users: second } = await dbFindAdminUsersPage(2, 2, Order.DESC)
+      expect(count).toBe(3)
+      expect(first.map((user) => user.id)).toEqual([ids[2], ids[1]])
+      expect(second.map((user) => user.id)).toEqual([ids[0]])
+
+      const { users: ascending } = await dbFindAdminUsersPage(1, 3, Order.ASC)
+      expect(ascending.map((user) => user.id)).toEqual(ids)
+    })
+  })
+
+  describe('dbFindLocalUserIds and dbMarkUsersGmsRegistered', () => {
     let bibi: DbUser
     let peter: DbUser
     let bob: DbUser
@@ -1139,13 +1244,15 @@ describe('user.queries', () => {
       bob = await userFactory(bobBaumeister)
     })
 
-    it('finds the local members who allow the GMS, and nobody deleted', async () => {
+    it('finds the local members, all or those who allow the GMS, and nobody deleted', async () => {
       await DbUser.update({ id: bob.id }, { deletedAt: new Date() })
       await DbUser.update({ id: bibi.id }, { gmsAllowed: true })
       try {
-        expect(await dbFindGmsAllowedLocalUserIds()).toEqual([{ id: bibi.id }])
+        expect((await dbFindLocalUserIds()).sort()).toEqual([bibi.id, peter.id].sort())
+        expect(await dbFindLocalUserIds(true)).toEqual([bibi.id])
         await DbUser.update({ id: bibi.id }, { foreign: true })
-        expect(await dbFindGmsAllowedLocalUserIds()).toEqual([])
+        expect(await dbFindLocalUserIds()).toEqual([peter.id])
+        expect(await dbFindLocalUserIds(true)).toEqual([])
       } finally {
         await DbUser.update({ id: bibi.id }, { foreign: false })
         await DbUser.update({ id: peter.id }, { gmsAllowed: true })
@@ -1750,6 +1857,30 @@ describe('user.queries', () => {
       const all = await dbFindUsersByIds([bibi.id, bob.id], true)
       expect(all.map((row) => row.id).sort()).toEqual([bibi.id, bob.id].sort())
       expect(all.find((row) => row.id === bob.id)?.deletedAt).not.toBeNull()
+    })
+  })
+
+  describe('dbFindUsersWithEmailContactByIds', () => {
+    it('answers own members with their address, nobody deleted and nobody of another community', async () => {
+      await dbDeleteAllRowsExceptMigrations()
+      await createCommunity(false)
+      const bibi = await userFactory(bibiBloxberg)
+      const bob = await userFactory(bobBaumeister)
+      await DbUser.update({ id: bob.id }, { deletedAt: new Date() })
+      const away = await dbUpsertForeignUser({
+        communityUuid: Uuid.parse('99999999-2222-4333-8444-555555555555'),
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000001'),
+        alias: 'wanderer',
+      })
+      if (!away.success) {
+        throw away.error
+      }
+
+      const users = await dbFindUsersWithEmailContactByIds([bibi.id, bob.id, away.value])
+      expect(users.map(({ id, emailContact }) => [id, emailContact.email])).toEqual([
+        [bibi.id, bibiBloxberg.email!],
+      ])
+      expect(await dbFindUsersWithEmailContactByIds([])).toEqual([])
     })
   })
 

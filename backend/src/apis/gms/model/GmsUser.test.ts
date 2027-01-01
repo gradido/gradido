@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
-import { User as dbUser } from 'database'
+import { UserSelect } from 'database'
 import { Uuid } from 'shared'
 
 import { CONFIG } from '@/config'
@@ -16,11 +16,11 @@ import { GmsUser } from './GmsUser'
 
 const ABOUT_ME = 'I grow tomatoes and lend out my cargo bike.'
 
-// Only the fields the constructor reads. Cast, because a real dbUser carries a lot that
+// Only the fields the constructor reads. Cast, because a real UserSelect carries a lot that
 // has no say in what is sent over.
-function member(gmsAllowed: boolean): dbUser {
+function member(gmsAllowed: boolean): UserSelect {
   return {
-    gradidoID: Uuid.parse('3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01'),
+    gradidoId: Uuid.parse('3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01'),
     language: 'de',
     aboutMe: ABOUT_ME,
     gmsAllowed,
@@ -30,11 +30,27 @@ function member(gmsAllowed: boolean): dbUser {
     gmsPublishName: PublishNameType.PUBLISH_NAME_ALIAS_OR_INITALS,
     gmsPublishLocation: GmsPublishLocationType.GMS_LOCATION_TYPE_APPROXIMATE,
     location: { type: 'Point', coordinates: [9.69, 49.28] },
-    emailContact: { email: 'bibi@bloxberg.de', gmsPublishEmail: true },
-  } as unknown as dbUser
+  } as unknown as UserSelect
 }
 
 describe('GmsUser', () => {
+  it('never carries the e-mail address or the phone number, even where the contact is marked for it', () => {
+    const withContact = {
+      ...member(true),
+      emailContact: {
+        email: 'bibi@bloxberg.de',
+        gmsPublishEmail: true,
+        countryCode: '+49',
+        phone: '1701234567',
+        gmsPublishPhone: 2,
+      },
+    }
+    const sent = JSON.stringify(new GmsUser(withContact))
+    expect(sent).not.toContain('bibi@bloxberg.de')
+    expect(sent).not.toContain('+49')
+    expect(sent).not.toContain('1701234567')
+  })
+
   describe('alias', () => {
     // NU-024: the display is the alias, no longer steered by the publish-name setting.
     // The key the GMS recognises the member by is uuid and does not move.
@@ -42,7 +58,7 @@ describe('GmsUser', () => {
       const withFullNameSetting = {
         ...member(true),
         gmsPublishName: PublishNameType.PUBLISH_NAME_FULL,
-      } as dbUser
+      } as UserSelect
       expect(new GmsUser(withFullNameSetting).alias).toBe('bibi')
       expect(new GmsUser(withFullNameSetting).uuid).toBe('3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01')
     })
@@ -61,7 +77,7 @@ describe('GmsUser', () => {
         ...member(true),
         gmsPublishLocation: GmsPublishLocationType.GMS_LOCATION_TYPE_EXACT,
         location: { type: 'Point', coordinates },
-      }) as unknown as dbUser
+      }) as unknown as UserSelect
 
     it('sends the pair the way the GMS reads it, longitude first', () => {
       const sent = new GmsUser(withPoint([9.69, 49.28]))
@@ -81,7 +97,7 @@ describe('GmsUser', () => {
     })
 
     it('refuses to send a member without a point at all', () => {
-      const pointless = { ...member(true), location: null } as unknown as dbUser
+      const pointless = { ...member(true), location: null } as unknown as UserSelect
       expect(() => new GmsUser(pointless)).toThrow('Missing Location')
     })
   })
@@ -93,8 +109,8 @@ describe('GmsUser', () => {
    */
   describe('the point of a member who is to be found approximately', () => {
     const HOME = [9.69, 49.28]
-    const approximately = (over: Partial<dbUser> = {}) =>
-      ({ ...member(true), location: { type: 'Point', coordinates: HOME }, ...over }) as dbUser
+    const approximately = (over: Partial<UserSelect> = {}) =>
+      ({ ...member(true), location: { type: 'Point', coordinates: HOME }, ...over }) as UserSelect
     // Metres between two pairs as the GMS reads them, longitude first.
     const metersBetween = (a: number[], b: number[]) => {
       const rad = (degrees: number) => (degrees * Math.PI) / 180
@@ -158,7 +174,7 @@ describe('GmsUser', () => {
     it('is another one for another member at the same address', () => {
       const one = new GmsUser(approximately()).location
       const other = new GmsUser(
-        approximately({ gradidoID: Uuid.parse('7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f') }),
+        approximately({ gradidoId: Uuid.parse('7c1d2e3f-4a5b-4c6d-8e7f-9a0b1c2d3e4f') }),
       ).location
 
       expect(metersBetween(one, other)).toBeGreaterThan(10)
@@ -192,13 +208,6 @@ describe('GmsUser', () => {
       // null, not left out: leaving it out lets the GMS keep what it already has, and a
       // text written while consent was on has to go when it is switched off.
       expect(new GmsUser(member(false)).aboutMe).toBeNull()
-    })
-
-    it('is gated the same way as the email next to it', () => {
-      // Proves the fixture rather than the field: without gmsAllowed doing any work here,
-      // the test above could pass for the wrong reason.
-      expect(new GmsUser(member(true)).email).toBe('bibi@bloxberg.de')
-      expect(new GmsUser(member(false)).email).toBeUndefined()
     })
   })
 })

@@ -1,12 +1,11 @@
 // AI-GENERATED — not an architecture reference
 import {
   CommunitiesSelect,
-  User as DbUser,
   dbClearGmsRegistration,
   dbFindUserById,
-  dbFindUsersWithEmailContactByIds,
   getHomeCommunityDrizzle,
   MatchingEntrySelect,
+  UserSelect,
 } from 'database'
 import { getLogger } from 'log4js'
 import { Uuid } from 'shared'
@@ -106,7 +105,7 @@ async function runRetries(
  * and would take an entry of theirs.
  */
 export async function syncMatchingEntryToGms(
-  user: DbUser,
+  user: UserSelect,
   entry: MatchingEntrySelect,
 ): Promise<void> {
   const gms = await findGmsApiKey()
@@ -125,7 +124,7 @@ export async function syncMatchingEntryToGms(
     if (!user.gmsRegistered) {
       await sendUsersToGms([user], gms.community)
     }
-    await putGmsMatchingEntry(gms.apiKey, new GmsUserMatchingEntry(user.gradidoID, entry))
+    await putGmsMatchingEntry(gms.apiKey, new GmsUserMatchingEntry(user.gradidoId, entry))
   } catch (e) {
     // The member keeps their entry either way; it just may not be findable yet.
     // The next edit, or a bulk repair run, brings it over.
@@ -156,6 +155,9 @@ export async function removeMatchingEntryFromGms(uuid: Uuid): Promise<void> {
  *
  * Until now nothing was sent in that case at all: switching GMS off left the copy
  * over there untouched, for good. This is the path that honours the withdrawal.
+ *
+ * The member counts as registered until a delete got through: where every try fails, or the
+ * server stops in between, the next save of a member who does not take part tries again.
  */
 export async function removeUserFromGms(userId: number, gradidoId: Uuid): Promise<void> {
   const gms = await findGmsApiKey()
@@ -163,8 +165,12 @@ export async function removeUserFromGms(userId: number, gradidoId: Uuid): Promis
     return
   }
 
-  try {
+  const removeAndForget = async () => {
     await deleteGmsUser(gms.apiKey, gradidoId)
+    await forgetGmsRegistration(userId)
+  }
+  try {
+    await removeAndForget()
   } catch (e) {
     logger.warn(`could not delete user ${userId} from the GMS: ${e}`)
     // Named by id: where every retry fails too, the last line says whose copy may remain.
@@ -172,11 +178,10 @@ export async function removeUserFromGms(userId: number, gradidoId: Uuid): Promis
     // (gmsUserDeletesUnderWay.ts).
     retryInBackground(
       `deleting user ${userId} from the GMS`,
-      () => deleteGmsUser(gms.apiKey, gradidoId),
+      removeAndForget,
       noteUserDeleteUnderWay(userId),
     )
   }
-  await forgetGmsRegistration(userId)
 }
 
 /**
@@ -188,8 +193,8 @@ export async function removeUserFromGms(userId: number, gradidoId: Uuid): Promis
  * consent.
  *
  * For every account, whatever its row says about the GMS. The row can say "does not take
- * part, not held" for a member who stands over there all the same -- a delete after a
- * withdrawn consent that failed for good clears the note here and leaves the copy there.
+ * part, not held" for a member who stands over there all the same -- one whose publish was
+ * taken there and failed here before it was noted.
  * Deleting there is idempotent and answers for a member it does not know as for one it
  * took off, so asking once too often costs a request and nothing else.
  *
@@ -207,8 +212,7 @@ export async function removeDeletedUserFromGms(userId: number, gradidoId: Uuid):
 
 /**
  * What `unDeleteUser` does towards the GMS, as one step that cannot fail it: the row read
- * anew - as it stands now, not the one that was loaded as deleted, with the query the repair
- * run reads its members with - and handed over (returnRestoredUserToGms). Nobody, should the
+ * anew - as it stands now, not the one that was loaded as deleted - and handed over (returnRestoredUserToGms). Nobody, should the
  * account have been deleted again meanwhile.
  *
  * Never throws, the read included: the account is restored by now, and a row that cannot be
@@ -216,7 +220,7 @@ export async function removeDeletedUserFromGms(userId: number, gradidoId: Uuid):
  */
 export async function returnRestoredAccountToGms(userId: number): Promise<void> {
   try {
-    const [restored] = await dbFindUsersWithEmailContactByIds([userId])
+    const restored = await dbFindUserById(userId)
     if (restored) {
       await returnRestoredUserToGms(restored)
     }
@@ -246,7 +250,7 @@ export async function returnRestoredAccountToGms(userId: number): Promise<void> 
  * the two calls that hand a member over have no timeout. A GMS that does not answer in time
  * is said here, and what is still under way goes on by itself, to its end.
  */
-export async function returnRestoredUserToGms(user: DbUser): Promise<void> {
+export async function returnRestoredUserToGms(user: UserSelect): Promise<void> {
   if (user.foreign || !user.gmsAllowed || Point2Location(user.location as Point) === null) {
     return
   }
@@ -271,11 +275,16 @@ export async function returnRestoredUserToGms(user: DbUser): Promise<void> {
  * The hand-over itself, with everything that can go wrong in it said and kept here - and
  * at its end, where the GMS was asked at all, a look at the account as it stands by then.
  */
-async function handOverRestoredUser(user: DbUser): Promise<void> {
+async function handOverRestoredUser(user: UserSelect): Promise<void> {
   try {
     const gms = await findGmsApiKey()
     if (!gms) {
       return
+    }
+    // Still set where the delete of the deletion did not get through, or its answer was lost.
+    // Cleared first, so that a hand-over that fails now leaves a later save to send them whole.
+    if (user.gmsRegistered) {
+      await forgetGmsRegistration(user.id)
     }
     // false where the GMS did not take them and GMS_CREATE_USER_THROW_ERRORS is off: the
     // line it writes then names nobody, so this one does.
@@ -296,13 +305,13 @@ async function handOverRestoredUser(user: DbUser): Promise<void> {
  * member whose account is deleted by then is taken off once more: nothing else would do
  * that - the repair run leaves a deleted account out, and it cannot be deleted twice.
  */
-async function takeOffAgainIfDeletedMeanwhile(user: DbUser): Promise<void> {
+async function takeOffAgainIfDeletedMeanwhile(user: UserSelect): Promise<void> {
   try {
     if (!(await dbFindUserById(user.id))) {
       logger.warn(
         `user ${user.id} was deleted again while the GMS was asked to take them back, taken off once more`,
       )
-      await removeUserFromGms(user.id, user.gradidoID)
+      await removeUserFromGms(user.id, user.gradidoId)
     }
   } catch (e) {
     logger.error(`could not look at user ${user.id} after the hand-over to the GMS: ${e}`)
@@ -310,10 +319,9 @@ async function takeOffAgainIfDeletedMeanwhile(user: DbUser): Promise<void> {
 }
 
 /**
- * From here on the member counts as no longer being in the GMS - also when the delete
- * just failed and is still being retried. The flag decides whether a later publish
- * registers them again first, and getting that wrong is one-sided: a needless upsert
- * costs one request, while a skipped one writes an entry that belongs to nobody.
+ * From here on the member counts as no longer being in the GMS. The flag decides whether a
+ * later publish registers them again first, and getting that wrong is one-sided: a needless
+ * upsert costs one request, while a skipped one writes an entry that belongs to nobody.
  */
 async function forgetGmsRegistration(userId: number): Promise<void> {
   const cleared = await dbClearGmsRegistration(userId)

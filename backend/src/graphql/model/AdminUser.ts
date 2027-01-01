@@ -1,20 +1,15 @@
-import { User } from 'database'
+import { UserRoleSelect, UserSelect } from 'database'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { describeModeratorCreationGroups } from '@/graphql/resolver/util/moderatorCreationGroupScope'
 
 @ObjectType()
 export class AdminUser {
-  constructor(user: User) {
-    // Only built from dbFindAdminUsersPage, which lists members with an assignable role
-    // and nobody else. A member without one reaching this is a bug in the caller, not a
-    // row to show with an empty role.
-    const role = user.userRole
-    if (!role) {
-      throw new Error(`AdminUser without a role: user ${user.id}`)
-    }
-    const groups = describeModeratorCreationGroups(role)
+  constructor(
+    user: Pick<UserSelect, 'alias'> & Pick<UserRoleSelect, 'role' | 'visibleCreationGroups'>,
+  ) {
+    const groups = describeModeratorCreationGroups(user)
     this.alias = user.alias
-    this.role = role.role
+    this.role = user.role
     this.visibleCreationGroups = groups.tags
     this.seesAllCreationGroups = groups.seesAllCreationGroups
     this.seesUntagged = groups.seesUntagged

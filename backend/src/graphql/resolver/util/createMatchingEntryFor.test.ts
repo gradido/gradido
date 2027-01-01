@@ -1,10 +1,10 @@
 // AI-GENERATED — not an architecture reference
 import {
-  User as DbUser,
   dbInsertMatchingEntry,
   dbSelectMatchingEntryByUuid,
   MatchingEntryInsert,
   MatchingEntrySelect,
+  UserSelect,
 } from 'database'
 import { Uuid } from 'shared'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
@@ -36,7 +36,7 @@ const selectMock = dbSelectMatchingEntryByUuid as jest.Mock
 const syncMock = syncMatchingEntryToGms as jest.Mock
 const nudgeMock = matchingKeyingRun.nudge as jest.Mock
 
-const bibi = { id: 7, gradidoID: 'bibis-gradido-id', gmsAllowed: true } as unknown as DbUser
+const bibi = { id: 7, gradidoId: 'bibis-gradido-id', gmsAllowed: true } as unknown as UserSelect
 const content = {
   matchingType: 'offer',
   summary: 'Lastenrad zum Ausleihen',

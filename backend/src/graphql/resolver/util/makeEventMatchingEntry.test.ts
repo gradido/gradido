@@ -1,8 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { getLogger } from 'config-schema/test/testSetup'
 import {
-  User as DbUser,
-  dbFindUsersWithEmailContactByIds,
+  dbFindUserById,
   dbHasEventMatchingEntry,
   dbInsertMatchingEntry,
   dbMarkEventMatchingArrival,
@@ -14,6 +13,7 @@ import {
   EventMatchingEntrySelect,
   MatchingEntryInsert,
   MatchingEntrySelect,
+  UserSelect,
 } from 'database'
 import { Uuid } from 'shared'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
@@ -31,7 +31,7 @@ import { syncMatchingEntryToGms } from './syncMatchingEntryToGms'
 jest.mock('database', () => ({
   __esModule: true,
   ...jest.requireActual('database'),
-  dbFindUsersWithEmailContactByIds: jest.fn(),
+  dbFindUserById: jest.fn(),
   dbHasEventMatchingEntry: jest.fn(),
   dbInsertMatchingEntry: jest.fn(),
   dbMarkEventMatchingArrival: jest.fn(),
@@ -53,7 +53,7 @@ const insertMock = dbInsertMatchingEntry as jest.Mock
 const markArrivalMock = dbMarkEventMatchingArrival as jest.Mock
 const selectMock = dbSelectMatchingEntryByUuid as jest.Mock
 const decideMock = dbSetUndecidedExactSentence as jest.Mock
-const usersMock = dbFindUsersWithEmailContactByIds as jest.Mock
+const userMock = dbFindUserById as jest.Mock
 const syncMock = syncMatchingEntryToGms as jest.Mock
 const nudgeMock = matchingKeyingRun.nudge as jest.Mock
 const logger = getLogger(
@@ -62,7 +62,11 @@ const logger = getLogger(
 
 const MAREN = 17
 // A member who takes part in the matching: the GMS is asked about her entries.
-const maren = { id: MAREN, gradidoID: 'marens-gradido-id', gmsAllowed: true } as unknown as DbUser
+const maren = {
+  id: MAREN,
+  gradidoId: 'marens-gradido-id',
+  gmsAllowed: true,
+} as unknown as UserSelect
 const HOUR_MS = 60 * 60 * 1000
 const DAY_MS = 24 * HOUR_MS
 
@@ -153,7 +157,7 @@ beforeEach(() => {
   markArrivalMock.mockResolvedValue(undefined)
   selectMock.mockImplementation(async () => ({ success: true, value: stored(storedRow()) }))
   decideMock.mockResolvedValue(true)
-  usersMock.mockResolvedValue([maren])
+  userMock.mockResolvedValue(maren)
   syncMock.mockResolvedValue(undefined)
 })
 
@@ -174,7 +178,7 @@ describe('makeEventMatchingEntry', () => {
       expect(takeMock).not.toHaveBeenCalled()
       expect(insertMock).not.toHaveBeenCalled()
       expect(markArrivalMock).not.toHaveBeenCalled()
-      expect(usersMock).not.toHaveBeenCalled()
+      expect(userMock).not.toHaveBeenCalled()
       expect(selectMock).not.toHaveBeenCalled()
       expect(syncMock).not.toHaveBeenCalled()
       expect(nudgeMock).not.toHaveBeenCalled()
@@ -242,7 +246,7 @@ describe('makeEventMatchingEntry', () => {
 
       expect(insertMock).toHaveBeenCalledTimes(1)
       expect(transactions).toEqual(['rolled back'])
-      expect(usersMock).not.toHaveBeenCalled()
+      expect(userMock).not.toHaveBeenCalled()
       expect(syncMock).not.toHaveBeenCalled()
       expect(nudgeMock).not.toHaveBeenCalled()
       expect(logger.error).toHaveBeenCalledWith(
@@ -301,7 +305,7 @@ describe('makeEventMatchingEntry', () => {
     it('hands the stored entry to the GMS with the member, and tells the keying run', async () => {
       await makeEventMatchingEntry(MAREN)
 
-      expect(usersMock).toHaveBeenCalledWith([MAREN])
+      expect(userMock).toHaveBeenCalledWith(MAREN)
       expect(selectMock).toHaveBeenCalledWith(storedRow().uuid)
       expect(syncMock).toHaveBeenCalledTimes(1)
       expect(syncMock.mock.calls[0][0]).toBe(maren)
@@ -338,7 +342,7 @@ describe('makeEventMatchingEntry', () => {
     // A fresh account does not take part: the GMS holds nothing of it, and a new entry is
     // nothing it could hold. The entry reaches the GMS once the member takes part.
     it('asks the GMS nothing for a member who does not take part, and tells the keying run', async () => {
-      usersMock.mockResolvedValue([{ ...maren, gmsAllowed: false }])
+      userMock.mockResolvedValue({ ...maren, gmsAllowed: false })
 
       await makeEventMatchingEntry(MAREN)
 
@@ -501,7 +505,7 @@ describe('makeEventMatchingEntry', () => {
 
       // The transaction ended by throwing: the note is back with it.
       expect(transactions).toEqual(['rolled back'])
-      expect(usersMock).not.toHaveBeenCalled()
+      expect(userMock).not.toHaveBeenCalled()
       expect(syncMock).not.toHaveBeenCalled()
       expect(nudgeMock).not.toHaveBeenCalled()
       expect(logger.info).not.toHaveBeenCalled()
@@ -566,7 +570,7 @@ describe('makeEventMatchingEntry', () => {
 
     // The entry is stored and stays: what failed is only the telling.
     it('keeps the stored entry where the account cannot be read afterwards', async () => {
-      usersMock.mockRejectedValue(new Error('connection lost'))
+      userMock.mockRejectedValue(new Error('connection lost'))
 
       await expect(makeEventMatchingEntry(MAREN)).resolves.toBeUndefined()
 
@@ -581,7 +585,7 @@ describe('makeEventMatchingEntry', () => {
 
     // A deleted account: its entry is stored, and no path publishes it.
     it('hands nothing on for an account that is gone', async () => {
-      usersMock.mockResolvedValue([])
+      userMock.mockResolvedValue(null)
 
       await expect(makeEventMatchingEntry(MAREN)).resolves.toBeUndefined()
 
@@ -625,13 +629,13 @@ describe('makeEventMatchingEntry', () => {
     takeMock.mockImplementation(async (userId: number) =>
       userId === 23 ? noted({ userId: 23, summary: 'Kongress B' }) : undefined,
     )
-    usersMock.mockResolvedValue([{ id: 23 } as DbUser])
+    userMock.mockResolvedValue({ id: 23 } as UserSelect)
 
     await makeEventMatchingEntry(MAREN)
     expect(insertMock).not.toHaveBeenCalled()
 
     await makeEventMatchingEntry(23)
     expect(storedRow()).toMatchObject({ userId: 23, summary: 'Kongress B' })
-    expect(usersMock).toHaveBeenCalledWith([23])
+    expect(userMock).toHaveBeenCalledWith(23)
   })
 })

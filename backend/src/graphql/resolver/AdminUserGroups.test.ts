@@ -102,8 +102,6 @@ describe('searchAdminUsers — groups shown on the community info page', () => {
     resetToken()
   })
 
-  // AdminUser.role is `String!` and the constructor refuses a member without a role: this
-  // is what makes that safe. Nobody without an assignable role reaches the list.
   it('lists the members with a role and nobody else', async () => {
     const users = await listAdminUsers()
     expect(users.map((user) => user.alias).sort()).toEqual([AI_MODERATOR, MODERATOR, ADMIN].sort())

@@ -25,7 +25,7 @@ const mockDatabase = {
     FIRST_CREATION_DONE: 'FIRST_CREATION_DONE',
     FIRST_CREATION_SKIP: 'FIRST_CREATION_SKIP',
   },
-  dbFindLatestEventForAffectedUserLegacy: jest.fn(),
+  dbFindLatestEventForAffectedUser: jest.fn(),
   dbFindReferrerAlias: jest.fn(),
   dbGetFirstCreationSignerUserId: jest.fn(),
   dbInsertEvent: jest.fn(),
@@ -105,7 +105,7 @@ beforeEach(() => {
   )
   mockDatabase.dbUpdateUserFirstCreationStatus.mockResolvedValue({ success: true })
   mockDatabase.dbInsertEvent.mockResolvedValue(undefined)
-  mockDatabase.dbFindLatestEventForAffectedUserLegacy.mockResolvedValue(null)
+  mockDatabase.dbFindLatestEventForAffectedUser.mockResolvedValue(null)
   mockDatabase.dbFindReferrerAlias.mockResolvedValue(null)
   mockDatabase.dbSelectFirstCreationMessage.mockResolvedValue('Liebe Ira, willkommen!')
   mockLoadSignerFor.mockResolvedValue({ success: true, value: { user: { id: SIGNER_ID } } })

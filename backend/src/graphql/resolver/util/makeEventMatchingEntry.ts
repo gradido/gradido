@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import {
   DrizzleTransaction,
-  dbFindUsersWithEmailContactByIds,
+  dbFindUserById,
   dbHasEventMatchingEntry,
   dbInsertMatchingEntry,
   dbMarkEventMatchingArrival,
@@ -124,9 +124,8 @@ async function entryOfTheNote(userId: number): Promise<Uuid | null> {
  */
 async function handOver(userId: number, uuid: Uuid): Promise<void> {
   try {
-    // The member as every hand-over to the GMS reads them, with the address in force. Read
-    // here, where there is an entry to hand over, and not for every confirmation.
-    const [user] = await dbFindUsersWithEmailContactByIds([userId])
+    // Read here, where there is an entry to hand over, and not for every confirmation.
+    const user = await dbFindUserById(userId)
     if (!user) {
       logger.warn(`user ${userId} not found, the entry ${uuid} is not handed to the GMS`)
       return

@@ -2,13 +2,13 @@
 import { sendCreationRightRequestSupportEmail } from 'core'
 import {
   AppDatabase,
-  User as DbUser,
+  DbFullUser,
+  DrizzleTransaction,
   dbCountOpenContributionsByUserId,
-  dbFindLatestEventForAffectedUserLegacy,
+  dbFindLatestEventForAffectedUser,
   dbInsertEvent,
-  dbInsertEventInTransaction,
-  dbSetCreationAllowed,
   dbUserUpdateField,
+  drizzleDb,
   EventType,
 } from 'database'
 import { getLogger } from 'log4js'
@@ -23,7 +23,7 @@ import {
   isCreationRightRequestTooSoon,
   ProjectAccountRefused,
 } from '@/data/ProjectAccount.logic'
-import { Context, getUser, getUserLegacy } from '@/server/context'
+import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 const db = AppDatabase.getInstance()
@@ -51,7 +51,7 @@ export class ProjectAccountResolver {
   @Mutation(() => Boolean)
   async declareProjectAccount(@Ctx() context: Context): Promise<boolean> {
     const logger = createLogger('declareProjectAccount')
-    const user = getUserLegacy(context)
+    const user = getUser(context)
     const result = await declareProjectAccount(user)
     if (!result.success) {
       throw new LogError(result.error.message)
@@ -69,7 +69,7 @@ export class ProjectAccountResolver {
   @Mutation(() => Boolean)
   async requestCreationRight(@Ctx() context: Context): Promise<boolean> {
     const logger = createLogger('requestCreationRight')
-    const user = getUserLegacy(context)
+    const user = getUser(context)
     const result = await requestCreationRight(user)
     if (!result.success) {
       throw new LogError(result.error.message)
@@ -105,7 +105,7 @@ export class ProjectAccountResolver {
   }
 }
 
-async function declareProjectAccount(user: DbUser): Promise<VoidResult<ProjectAccountRefused>> {
+async function declareProjectAccount(user: DbFullUser): Promise<VoidResult<ProjectAccountRefused>> {
   if (!user.creationAllowed) {
     // Already a project account: nothing to move, nothing to record twice.
     return { success: true }
@@ -115,24 +115,22 @@ async function declareProjectAccount(user: DbUser): Promise<VoidResult<ProjectAc
   }
   // Column and event together or not at all: the event's timestamp is what the support
   // mail later names as "declared at", and a project account without one would read as
-  // "switched off by an administrator". One TypeORM transaction covers both (the column
-  // write joined the event's ORM for exactly this, see dbSetCreationAllowed).
-  await db.getDataSource().transaction(async (manager) => {
-    const written = await dbSetCreationAllowed(user.id, false, manager)
-    if (!written.success) {
+  // "switched off by an administrator".
+  await drizzleDb().transaction(async (tx: DrizzleTransaction) => {
+    if ((await dbUserUpdateField(user.id, 'creationAllowed', false, tx)) !== 1) {
       // The caller is the row that was just loaded for this request; a miss here is a
       // programmer error, not a runtime condition.
       throw new LogError('Could not find user with given ID', user.id)
     }
-    // Its timestamp is the "declared at" of the support mail, so it commits with the column.
-    await dbInsertEventInTransaction(manager, {
-      type: EventType.PROJECT_ACCOUNT_DECLARE,
-      affectedUserId: user.id,
-      actingUserId: user.id,
-    })
+    await dbInsertEvent(
+      {
+        type: EventType.PROJECT_ACCOUNT_DECLARE,
+        affectedUserId: user.id,
+        actingUserId: user.id,
+      },
+      tx,
+    )
   })
-  // The caller keeps acting on the snapshot in this request; keep it true to the row.
-  user.creationAllowed = false
   return { success: true }
 }
 
@@ -149,7 +147,7 @@ const requestLock = (userId: number) =>
  * the two mistakes, and the one the support can live with (one mail too many).
  */
 async function requestCreationRight(
-  user: DbUser,
+  user: DbFullUser,
 ): Promise<VoidResult<CreationRightRequestRefused>> {
   if (user.creationAllowed) {
     return { success: false, error: new CreationRightRequestRefused('ALREADY_ALLOWED') }
@@ -157,27 +155,27 @@ async function requestCreationRight(
   const mutex = requestLock(user.id)
   await mutex.acquire()
   try {
-    const lastRequest = await dbFindLatestEventForAffectedUserLegacy(
+    const lastRequest = await dbFindLatestEventForAffectedUser(
       EventType.CREATION_RIGHT_REQUEST,
       user.id,
     )
     if (isCreationRightRequestTooSoon(lastRequest?.createdAt ?? null)) {
       return { success: false, error: new CreationRightRequestRefused('RATE_LIMITED') }
     }
-    const declared = await dbFindLatestEventForAffectedUserLegacy(
+    const declared = await dbFindLatestEventForAffectedUser(
       EventType.PROJECT_ACCOUNT_DECLARE,
       user.id,
     )
     const accepted = await sendCreationRightRequestSupportEmail({
-      firstName: user.firstName,
-      lastName: user.lastName,
+      firstName: user.firstName ?? '',
+      lastName: user.lastName ?? '',
       email: CONFIG.COMMUNITY_SUPPORT_MAIL,
       // The one mailbox the backend writes to in a fixed language (ES-022): whoever reads
       // the support inbox has to act on it, whatever language the member speaks.
       language: 'en',
-      alias: user.alias ?? '',
-      gradidoId: user.gradidoID,
-      memberEmail: user.emailContact?.email ?? '',
+      alias: user.alias,
+      gradidoId: user.gradidoId,
+      memberEmail: user.emailContact.email,
       // Null where no declaration event exists: then an administrator switched it off.
       declaredAt: declared?.createdAt ?? null,
       requestedAt: new Date(),

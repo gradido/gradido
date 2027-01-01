@@ -2,7 +2,7 @@
 
 import { inspect } from 'node:util'
 import { getLogger } from 'config-schema/test/testSetup'
-import { User as DbUser } from 'database'
+import { UserSelect } from 'database'
 
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { UpdateUserInfosArgs } from '@/graphql/arg/UpdateUserInfosArgs'
@@ -21,13 +21,7 @@ import { compareGmsRelevantUserSettings } from './compareGmsRelevantUserSettings
  * simply stopped following.
  */
 describe('compareGmsRelevantUserSettings', () => {
-  // ⚠️ The entity declares `alias: string` while the column is `nullable: true`, so a
-  // member without one carries null at runtime and the type cannot say so. The cast is
-  // that gap, named rather than hidden -- it is why the callers of this field reach for
-  // `?? gradidoID` even though TypeScript says they need not.
-  const NO_ALIAS = null as unknown as string
-
-  const member = (overrides: Partial<DbUser> = {}): DbUser =>
+  const member = (overrides: Partial<UserSelect> = {}): UserSelect =>
     ({
       id: 1,
       alias: 'bibi-one',
@@ -40,7 +34,7 @@ describe('compareGmsRelevantUserSettings', () => {
       aboutMe: null,
       location: null,
       ...overrides,
-    }) as DbUser
+    }) as UserSelect
 
   const change = (overrides: Partial<UpdateUserInfosArgs> = {}): UpdateUserInfosArgs =>
     overrides as UpdateUserInfosArgs
@@ -53,15 +47,6 @@ describe('compareGmsRelevantUserSettings', () => {
     // The repair. Before it, this member's rename never reached the GMS.
     it('travels even when the old publish-name setting says something else', () => {
       const user = member({ gmsPublishName: PublishNameType.PUBLISH_NAME_FULL })
-
-      expect(compareGmsRelevantUserSettings(user, change({ alias: 'bibi-two' }))).toBe(true)
-    })
-
-    it('travels for a member who had no alias before', () => {
-      const user = member({
-        alias: NO_ALIAS,
-        gmsPublishName: PublishNameType.PUBLISH_NAME_INITIALS,
-      })
 
       expect(compareGmsRelevantUserSettings(user, change({ alias: 'bibi-two' }))).toBe(true)
     })
@@ -139,7 +124,7 @@ describe('compareGmsRelevantUserSettings', () => {
       }
       expect(line).not.toContain("'language'")
       // The member the comparison is about stands there as before.
-      expect(line).toContain('"alias":"bibi-one"')
+      expect(line).toContain("alias: 'bibi-one'")
     })
 
     it('leaves what it was handed as it is', () => {

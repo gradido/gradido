@@ -1,4 +1,4 @@
-import { User } from 'database'
+import { LocalUserOfPage } from 'database'
 import { GradidoUnit, Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 
@@ -7,26 +7,26 @@ import { isFindableOnMap } from '@/graphql/resolver/util/findableOnMap'
 @ObjectType()
 export class UserAdmin {
   constructor(
-    user: User,
+    user: LocalUserOfPage,
     creation: GradidoUnit[],
     emailConfirmationSend: string,
     // whether the caller may set the tick "may handle support requests" (SET_SUPPORT_DUTY)
     readsSupportDuty: boolean,
   ) {
     this.userId = user.id
-    this.email = user.emailContact?.email
-    this.firstName = user.firstName
-    this.lastName = user.lastName
+    this.email = user.emailContact?.email ?? null
+    this.firstName = user.firstName ?? ''
+    this.lastName = user.lastName ?? ''
     this.alias = user.alias || null
     this.creation = creation
-    this.emailChecked = user.emailContact?.emailChecked
+    this.emailChecked = user.emailContact?.emailChecked ?? null
     this.deletedAt = user.deletedAt
     this.createdAt = user.createdAt
     this.emailConfirmationSend = emailConfirmationSend
-    this.role = user.userRole?.role ?? null
-    this.supportDuty = readsSupportDuty ? (user.userRole?.supportDuty ?? false) : null
+    this.role = user.role?.role ?? null
+    this.supportDuty = readsSupportDuty ? (user.role?.supportDuty ?? false) : null
     this.creationAllowed = user.creationAllowed
-    this.gradidoID = user.gradidoID
+    this.gradidoID = user.gradidoId
     this.communityUuid = user.communityUuid
     this.findableOnMap = isFindableOnMap(user)
   }

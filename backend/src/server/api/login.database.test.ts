@@ -6,7 +6,7 @@ import { listenOnFreePort } from '@test/listenOnFreePort'
 import {
   AppDatabase,
   DbUser,
-  dbFindLatestEventForAffectedUserLegacy,
+  dbFindLatestEventForAffectedUser,
   dbFindLiteSession,
   EventType,
 } from 'database'
@@ -97,9 +97,7 @@ describe('POST /api/login, /api/verify-login and /api/logout', () => {
     const signedOut = await post('/logout', { body: { liteToken }, bearer: liteToken })
     expect(signedOut.status).toBe(200)
     expect((await post('/verify-login', { bearer: liteToken })).status).toBe(401)
-    expect(
-      await dbFindLatestEventForAffectedUserLegacy(EventType.USER_LOGOUT, bibi.id),
-    ).toBeTruthy()
+    expect(await dbFindLatestEventForAffectedUser(EventType.USER_LOGOUT, bibi.id)).toBeTruthy()
   })
 
   it.each([

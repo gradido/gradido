@@ -27,6 +27,7 @@ import {
   SupportTicketStatus,
   supportTicketImagesTable,
   supportTicketsTable,
+  userContactsTable,
   usersTable,
 } from '../schemas/drizzle.schema'
 import { memberHasWord } from './user'
@@ -300,6 +301,8 @@ function inFilterGroup(group: SupportTicketFilter['group']) {
 export interface SupportTicketOfModeration {
   id: number
   userId: number
+  /** the member's address in force; null without one, and for a deleted account */
+  userEmail: string | null
   text: string
   status: SupportTicketStatus
   createdAt: Date
@@ -339,6 +342,7 @@ export async function dbSelectSupportTicketsInScope(
       .select({
         id: supportTicketsTable.id,
         userId: supportTicketsTable.userId,
+        userEmail: userContactsTable.email,
         text: supportTicketsTable.text,
         status: supportTicketsTable.status,
         createdAt: supportTicketsTable.createdAt,
@@ -353,6 +357,14 @@ export async function dbSelectSupportTicketsInScope(
         image: supportTicketImageInfo,
       })
       .from(supportTicketsTable)
+      .leftJoin(
+        usersTable,
+        and(eq(usersTable.id, supportTicketsTable.userId), isNull(usersTable.deletedAt)),
+      )
+      .leftJoin(
+        userContactsTable,
+        and(eq(userContactsTable.id, usersTable.emailId), isNull(userContactsTable.deletedAt)),
+      )
       .leftJoin(
         creationGroupsTable,
         eq(creationGroupsTable.id, supportTicketsTable.creationGroupId),
