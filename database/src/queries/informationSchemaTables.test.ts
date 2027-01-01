@@ -1,7 +1,11 @@
 // AI-GENERATED — not an architecture reference
-import { sql } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
+import { MissingHomeCommunityError } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { MIGRATIONS_TABLE } from '../config/const'
+import { communitiesTable } from '../schemas'
+import { createCommunity } from '../seeds/community'
+import { getHomeCommunityDrizzle, HOME_COMMUNITY_CHANGED_CHANNEL } from './communities'
 import {
   dbDeleteAllRowsExceptMigrations,
   dbTruncateAllRowsExceptMigrations,
@@ -120,5 +124,30 @@ describe('dbTruncateAllRowsExceptMigrations', () => {
 
     await insertEvents(1)
     expect(await highestEventId()).toBe(1)
+  })
+})
+
+describe.each([
+  ['dbDeleteAllRowsExceptMigrations', dbDeleteAllRowsExceptMigrations],
+  ['dbTruncateAllRowsExceptMigrations', dbTruncateAllRowsExceptMigrations],
+])('%s', (_name, empty) => {
+  // A test file that empties the tables must not meet what an earlier one left in the caches of
+  // this process: the home community of the earlier file, say.
+  it('forgets what the caches kept of the rows', async () => {
+    const home = await createCommunity(false)
+    expect((await getHomeCommunityDrizzle()).name).toBe('HomeCommunity-name')
+    // the cache keeps the row only once Redis has confirmed the subscription
+    await appDB.subscribe(HOME_COMMUNITY_CHANGED_CHANNEL, () => undefined)
+    expect((await getHomeCommunityDrizzle()).name).toBe('HomeCommunity-name')
+    // The fixture has to prove itself: the row is read from the cache, not the table.
+    await drizzleDb()
+      .update(communitiesTable)
+      .set({ name: 'changed past the cache' })
+      .where(eq(communitiesTable.id, home.id))
+    expect((await getHomeCommunityDrizzle()).name).toBe('HomeCommunity-name')
+
+    await empty()
+
+    await expect(getHomeCommunityDrizzle()).rejects.toBeInstanceOf(MissingHomeCommunityError)
   })
 })

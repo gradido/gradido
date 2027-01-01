@@ -1,8 +1,9 @@
 // AI-GENERATED — not an architecture reference
+
+import { GDD_PER_HOUR } from 'shared'
 import {
   buildSalutation,
   computeDiscrepancy,
-  GDD_PER_HOUR,
   isCapReached,
   resolveEnteredGdd,
   resolveEnteredHours,

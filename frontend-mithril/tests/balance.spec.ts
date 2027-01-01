@@ -132,6 +132,24 @@ test('asks for the balance anew where a member opens a page a minute later', asy
   expect(asked()).toBe(before + 1)
 })
 
+test('keeps the balance it showed where asking anew fails', async ({ page, graphql }, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old pages ask the list themselves')
+  await page.clock.install()
+  await enterWallet(page, graphql, 'overview')
+  await expect(cards(page)).toContainText('100,00')
+  const before = graphql.sentFor('balance').length
+  graphql.answer({ balance: new Failure('no network') })
+  await page.clock.fastForward(61_000)
+  await cards(page).locator('a[href="/transactions"]').click()
+  await expect.poll(() => graphql.sentFor('balance').length).toBe(before + 1)
+  await settled(page)
+  const gdd = cards(page)
+    .locator('.wallet-amount')
+    .filter({ has: page.locator('[data-test="toggle-hide-amount-gdd"]') })
+  await expect(gdd).toContainText('100,00')
+  await expect(gdd).not.toContainText(text('wait.failed'))
+})
+
 test('hides the amount on the card that leads to the transactions, without going there', async ({
   page,
   graphql,

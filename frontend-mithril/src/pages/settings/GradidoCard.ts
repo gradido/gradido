@@ -1,18 +1,10 @@
 // AI-GENERATED — not an architecture reference
-import { memberAlias } from '@frontend/utils/gradidoAddress'
 import { CONTACT_MAX_LINES, contactLines } from '@frontend/utils/gradidoCard'
 import m from 'mithril'
-import {
-  type CardChoice,
-  type CardMember,
-  downloadCard,
-  drawCard,
-  printCardSheet,
-} from '@/browser/gradidoCard'
+import { type CardChoice, downloadCard, drawCard, printCardSheet } from '@/browser/gradidoCard'
 import { SettingsSection } from '@/components/settings/SettingsSection'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { icon } from '@/components/ui/icon'
-import { Modal } from '@/components/ui/Modal'
 import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { toastError } from '@/components/ui/Toasts'
 import { Attempt } from '@/data/Attempt'
@@ -20,7 +12,7 @@ import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import { avatarFull } from '@/graphql/member'
 import { t } from '@/i18n'
-import { avatarFullSchema } from '@/schema'
+import { avatarFullSchema, type Member } from '@/schema'
 import { cardContact, cardContactHeading, cardRealName } from '@/store/gradidoCard'
 import download from '~icons/bi/download'
 import printer from '~icons/bi/printer'
@@ -39,7 +31,6 @@ export class GradidoCard implements m.ClassComponent {
   readonly #realName = cardRealName.forSignedInMember()
   readonly #preview = new Attempt<string>()
   #drawTimer?: ReturnType<typeof setTimeout>
-  #needsAlias = false
 
   oninit() {
     this.#draw()
@@ -47,17 +38,6 @@ export class GradidoCard implements m.ClassComponent {
 
   onremove() {
     clearTimeout(this.#drawTimer)
-  }
-
-  /**
-   * The member, where they have a user name: a card shows a name, for good, and not the
-   * identifier that stands in for one too short for an address.
-   */
-  get #member(): CardMember | undefined {
-    const { member } = session.state
-    return member?.alias && memberAlias(member.alias, member.gradidoID) === member.alias
-      ? { ...member, alias: member.alias }
-      : undefined
   }
 
   get #choice() {
@@ -70,7 +50,7 @@ export class GradidoCard implements m.ClassComponent {
 
   // on the screen with the small picture, which the wallet has already
   #draw() {
-    const member = this.#member
+    const { member } = session.state
     if (member) {
       const choice = this.#choice
       this.#preview.start(() => drawCard(member, choice, member.avatar))
@@ -78,7 +58,7 @@ export class GradidoCard implements m.ClassComponent {
   }
 
   // With the picture in the size of the print. What was handed over is what is shown after it.
-  async #handOver(member: CardMember, give: (card: string, choice: CardChoice) => unknown) {
+  async #handOver(member: Member, give: (card: string, choice: CardChoice) => unknown) {
     const picture = await request(avatarFull, {}, avatarFullSchema)
     try {
       // a card without the picture is still a card: it shows the member's letters
@@ -113,27 +93,22 @@ export class GradidoCard implements m.ClassComponent {
   }
 
   #view() {
-    if (!this.#member) {
-      return m(
-        '.small',
-        { class: classes.empty, 'data-test': 'gradido-card-empty' },
-        t('gradido-card.needs-username'),
-      )
-    }
     return m(
       'div',
       { class: classes.place },
-      m(
-        Placeholder,
+      m(Placeholder<string>, {
+        type: PlaceholderType.Block,
         // a bank card's sides, 85.6 by 54 mm, at the width of the place
-        { type: PlaceholderType.Block, height: '15.1rem', waitFor: this.#preview },
-        m('img', {
-          src: this.#preview.value,
-          class: classes.preview,
-          alt: t('gradido-card.title'),
-          'data-test': 'gradido-card-preview',
-        }),
-      ),
+        height: '15.1rem',
+        waitFor: this.#preview,
+        content: (src) =>
+          m('img', {
+            src,
+            class: classes.preview,
+            alt: t('gradido-card.title'),
+            'data-test': 'gradido-card-preview',
+          }),
+      }),
     )
   }
 
@@ -194,17 +169,9 @@ export class GradidoCard implements m.ClassComponent {
   }
 
   view() {
-    // the name to ask for first, or the card handed to `give`
-    const handOver = (give: (card: string, member: CardMember, choice: CardChoice) => unknown) => {
-      const member = this.#member
-      if (!member) {
-        this.#needsAlias = true
-        return
-      }
-      return this.#handOver(member, (card, choice) => give(card, member, choice))
-    }
-    const closeHint = () => {
-      this.#needsAlias = false
+    const handOver = (give: (card: string, member: Member, choice: CardChoice) => unknown) => {
+      const { member } = session.state
+      return member && this.#handOver(member, (card, choice) => give(card, member, choice))
     }
     return m(
       SettingsSection,
@@ -251,22 +218,6 @@ export class GradidoCard implements m.ClassComponent {
           ),
         ),
       ),
-      this.#needsAlias
-        ? m(
-            Modal,
-            {
-              title: t('gradido-card.needs-username-title'),
-              onclose: closeHint,
-              footer: m(
-                'button.btn.btn-success',
-                { type: 'button', onclick: closeHint },
-                t('form.ok'),
-              ),
-              'data-test': 'gradido-card-needs-username',
-            },
-            t('gradido-card.needs-username'),
-          )
-        : undefined,
     )
   }
 }

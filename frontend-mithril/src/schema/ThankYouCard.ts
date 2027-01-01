@@ -24,6 +24,7 @@ export const thankYouCardSchema = v.object({
   thankYouCardSettings: v.nullable(v.object({ maxPerPayment: v.string(), maxPerDay: v.string() })),
   thankYouCards: v.array(ownCardSchema),
 })
+export type ThankYouCards = v.InferOutput<typeof thankYouCardSchema>
 
 const changedCardSchema = v.object({ id: v.number() })
 export const createThankYouCardSchema = v.object({ createThankYouCard: changedCardSchema })

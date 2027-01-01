@@ -58,6 +58,14 @@ export const sameElementPicture = async (
   await page.addStyleTag({ content: '.modal-backdrop { opacity: 1 !important }' })
   // measured once fonts and images are there: a late one moves what stands under it
   await loaded(page)
+  // a box still sliding open: scrolled to while it slides, the picture takes as much of it as fit
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(
+        (animation) => !(animation instanceof CSSTransition) || animation.playState !== 'running',
+      ),
+  )
   // from the top: where the page stood decides which end of an element higher than the window is seen
   await page.evaluate(() => scrollTo(0, 0))
   await element.scrollIntoViewIfNeeded()

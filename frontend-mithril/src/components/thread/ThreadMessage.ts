@@ -2,7 +2,7 @@
 import { avatarLettering } from '@frontend/utils/avatarLettering'
 import m from 'mithril'
 import { zoomOf } from '@/components/member/AvatarZoom'
-import { MemberAvatar } from '@/components/member/MemberAvatar'
+import { LIST_AVATAR_SIZE, MemberAvatar } from '@/components/member/MemberAvatar'
 import { reassignedGroups } from '@/data/Contribution.logic'
 import { session } from '@/data/Session'
 import { d, t } from '@/i18n'
@@ -11,9 +11,6 @@ import { faceOf } from '@/store/pictures'
 import type { PictureQuery } from './pictureQueries'
 import classes from './ThreadMessage.module.css'
 import { WordsWithPicture } from './WordsWithPicture'
-
-// the size of every circle in a list of people
-const AVATAR_SIZE = 48
 
 export type ThreadMessageAttrs = { message: Message; pictureQuery: PictureQuery }
 
@@ -44,7 +41,7 @@ export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
     const lettering = avatarLettering(member)
     const ownAvatar = m(MemberAvatar, {
       class: 'vue3-avatar',
-      size: AVATAR_SIZE,
+      size: LIST_AVATAR_SIZE,
       initials: lettering.letters,
       colorSeed: lettering.colorSeed,
       src: member?.avatar ? `data:image/jpeg;base64,${member.avatar}` : undefined,
@@ -62,7 +59,7 @@ export class ThreadMessage implements m.ClassComponent<ThreadMessageAttrs> {
     const authorAvatar = (more = '') =>
       m(MemberAvatar, {
         class: more,
-        size: AVATAR_SIZE,
+        size: LIST_AVATAR_SIZE,
         initials: avatarLettering({ alias: message.userAlias }).letters,
         colorIndex: message.userAvatarColorIndex,
         src: face?.source,

@@ -490,21 +490,26 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
 
   /**
    * Signs in the member the kept token is of, as the server names them: a token without its
-   * member here -- the admin interface shares the token, not the member; `/authenticate`. Says
-   * whether somebody is signed in after it.
+   * member here -- the admin interface shares the token, not the member; `/authenticate`; a
+   * member kept by a wallet before a change of `memberSchema`, which no longer reads it. With the
+   * token of the hour, else with the device's long-lived one (`verifyLogin` is in the backend's
+   * LITE_RIGHTS). Says whether somebody is signed in after it.
    */
   async signInWithKeptToken() {
-    const kept = this.#authToken.validToken()
+    const hour = this.#authToken.validToken()
+    const kept = hour
+      ? { token: hour.token, memberOf: () => this.#authToken.state?.tokenMemberId }
+      : this.#liteToken.state && {
+          token: this.#liteToken.state.token,
+          memberOf: () => this.#liteToken.state?.member,
+        }
     if (kept) {
       // with the kept token itself: `validToken()` names none without its member here
       const answer = await request(verifyLogin, {}, verifyLoginSchema, { token: kept.token })
       // Only with a token of that member still kept: another tab (the admin's as well) may have
       // put another one meanwhile, which `request` then did not replace. The answer's own
       // renewal is of the same member.
-      if (
-        answer.success &&
-        answer.value.verifyLogin.gradidoID === this.#authToken.state?.tokenMemberId
-      ) {
+      if (answer.success && answer.value.verifyLogin.gradidoID === kept.memberOf()) {
         await this.login(answer.value.verifyLogin)
       }
     }

@@ -1,6 +1,13 @@
 // AI-GENERATED — not an architecture reference
 import { hasPhraseInLocale, translateForLocale } from 'core'
-import { DomainError, GradidoUnit, MEMO_MAX_CHARS, MEMO_MIN_CHARS, Result } from 'shared'
+import {
+  DomainError,
+  FIRST_CREATION_MAX_ENTRIES,
+  GradidoUnit,
+  MEMO_MAX_CHARS,
+  MEMO_MIN_CHARS,
+  Result,
+} from 'shared'
 import { guessGender } from '@/apis/anthropic/crea/nameGender'
 
 // Plain rules of the first creation: which sentence stems exist, how an entry becomes a
@@ -10,9 +17,6 @@ import { guessGender } from '@/apis/anthropic/crea/nameGender'
 
 /** 100 Gradido, the whole first creation (E-022 / ES-008). */
 export const FIRST_CREATION_TOTAL = GradidoUnit.fromNumber(100)
-
-/** More entries than this and the smallest share drops under 10 GDD; the window stops at 10. */
-export const FIRST_CREATION_MAX_ENTRIES = 10
 
 /**
  * The sentence stems a member can complete (D §4, J §4). The list is flat: how the window

@@ -19,9 +19,6 @@ export type CardChoice = {
   realName: boolean
 }
 
-/** Only a member with a user name has a card: it is in the address printed on it. */
-export type CardMember = Member & { alias: string }
-
 // Ten cards on an A4 page: 2 x 85.6 mm and 2 x 19.4 mm of margin are 210 mm, 5 x 54 mm and
 // 2 x 13.5 mm are 297. Each card is a picture of its own: a browser prints no background.
 const SHEET_STYLE = `
@@ -35,7 +32,7 @@ const SHEET_STYLE = `
   .sheet img { width: 85.6mm; height: 54mm; display: block }
 `
 
-function nameOnCard({ firstName, lastName, alias }: CardMember, realName: boolean) {
+function nameOnCard({ firstName, lastName, alias }: Member, realName: boolean) {
   return realName ? `${firstName ?? ''} ${lastName ?? ''}`.trim() : alias
 }
 
@@ -44,7 +41,7 @@ function nameOnCard({ firstName, lastName, alias }: CardMember, realName: boolea
  * `avatar`: their picture as JPEG in base64; without one their letters are drawn.
  */
 export async function drawCard(
-  member: CardMember,
+  member: Member,
   { contact, heading, realName }: CardChoice,
   avatar: string | null,
 ): Promise<string> {
@@ -71,7 +68,7 @@ export async function drawCard(
 }
 
 /** Hands `card` over as a file, named after the name that is on it: a print shop reads it. */
-export function downloadCard(card: string, member: CardMember, realName: boolean) {
+export function downloadCard(card: string, member: Member, realName: boolean) {
   const anchor = document.createElement('a')
   anchor.href = card
   anchor.download = cardFileName(nameOnCard(member, realName))
