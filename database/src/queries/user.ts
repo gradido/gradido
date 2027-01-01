@@ -40,7 +40,7 @@ import {
 import * as v from 'valibot'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { DbFullUser, DbLoginUser, DbUser } from '../data'
-import { AccountState, EventType } from '../enum'
+import { AccountState, ASSIGNABLE_ROLE_NAMES, EventType } from '../enum'
 import {
   DBDuplicateEntryError,
   DBInsertFailed,
@@ -65,8 +65,7 @@ import { countFields, countsOfRow, rowsFrom, WeeklyCount, weekStartOf } from './
 import { LOG4JS_QUERIES_CATEGORY_NAME } from './index'
 import { dbFindAliasOwner } from './userAliases'
 
-// Drizzle only. The `users` queries still on TypeORM live in `./user.typeorm` until they
-// are translated.
+// Drizzle only.
 //
 // Wherever TypeORM read `users` as its main table it added `deleted_at IS NULL` on its own
 // (the entity has a `@DeleteDateColumn`); Drizzle adds nothing, so the translations below
@@ -541,6 +540,30 @@ export async function dbFindUsersByIds(
     )
 }
 
+/**
+ * The members of this community with these ids, each with the address in force. Without deleted
+ * accounts; a member of another community has no address here and is left out.
+ */
+export async function dbFindUsersWithEmailContactByIds(userIds: number[]): Promise<DbUser[]> {
+  if (userIds.length === 0) {
+    return []
+  }
+  return drizzleDb()
+    .select({
+      ...getColumns(usersTable),
+      emailContact: userContactsTable,
+    })
+    .from(usersTable)
+    .innerJoin(userContactsTable, eq(usersTable.emailId, userContactsTable.id))
+    .where(
+      and(
+        inArray(usersTable.id, userIds),
+        isNull(usersTable.deletedAt),
+        isNull(userContactsTable.deletedAt),
+      ),
+    )
+}
+
 export async function dbIsHomeCommunityUserExistByUuid(gradidoId: Uuid): Promise<boolean> {
   const rows = await drizzleDb()
     .select({ id: usersTable.id })
@@ -984,25 +1007,77 @@ export const memberHasWord = (word: string) => {
 }
 
 /**
- * The admin's member search: the members in whom every one of these words turns up, each id once.
- * One word may sit in the name and the next in an address, so "Michael Müller" finds "Michael E."
- * "Müller", whichever word comes first. Deleted members are included; the user query decides who
- * is shown.
+ * The admin's member search: a page of this community's own members in whom every word of the text
+ * turns up, by id, and how many there are in all. One word may sit in the name and the next in an
+ * address, so "Michael Müller" finds "Michael E." "Müller", whichever word comes first. Those of
+ * other communities are listed by `dbSelectForeignUsersPage`.
  *
- * One statement however many words there are: `shared`'s `searchWords` caps them, and this is
- * asked again with every key the moderator presses.
+ * Deleted members are included unless `byDeleted` says otherwise; `byActivated` asks for the
+ * confirmation of the address in force.
  */
-export async function dbFindUserIdsWithEveryWord(words: string[]): Promise<number[]> {
-  const rows = await drizzleDb()
-    .select({ id: usersTable.id })
-    .from(usersTable)
-    .where(and(...words.map(memberHasWord)))
-  return rows.map((row) => row.id)
+export async function dbSelectLocalUsersPage(
+  searchText: string,
+  filters: { byActivated?: boolean | null; byDeleted?: boolean | null } | null,
+  currentPage: number,
+  pageSize: number,
+  order: Order,
+) {
+  const byActivated = filters?.byActivated ?? null
+  const byDeleted = filters?.byDeleted ?? null
+  const where = and(
+    eq(usersTable.foreign, false),
+    byActivated === null ? undefined : eq(userContactsTable.emailChecked, byActivated),
+    byDeleted === null
+      ? undefined
+      : byDeleted
+        ? isNotNull(usersTable.deletedAt)
+        : isNull(usersTable.deletedAt),
+    ...searchWords(searchText).map(memberHasWord),
+  )
+  const [[total], users] = await Promise.all([
+    drizzleDb()
+      .select({ count: count() })
+      .from(usersTable)
+      .leftJoin(userContactsTable, eq(userContactsTable.id, usersTable.emailId))
+      .where(where),
+    drizzleDb()
+      .select({
+        id: usersTable.id,
+        gradidoId: usersTable.gradidoId,
+        communityUuid: usersTable.communityUuid,
+        alias: usersTable.alias,
+        firstName: usersTable.firstName,
+        lastName: usersTable.lastName,
+        createdAt: usersTable.createdAt,
+        deletedAt: usersTable.deletedAt,
+        creationAllowed: usersTable.creationAllowed,
+        gmsAllowed: usersTable.gmsAllowed,
+        location: usersTable.location,
+        emailContact: {
+          email: userContactsTable.email,
+          emailChecked: userContactsTable.emailChecked,
+          createdAt: userContactsTable.createdAt,
+          updatedAt: userContactsTable.updatedAt,
+        },
+        role: { role: userRolesTable.role, supportDuty: userRolesTable.supportDuty },
+      })
+      .from(usersTable)
+      .leftJoin(userContactsTable, eq(userContactsTable.id, usersTable.emailId))
+      // 0..1 by shape: user_roles.user_id is UNIQUE (migration 0135).
+      .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+      .where(where)
+      .orderBy(order === Order.ASC ? asc(usersTable.id) : desc(usersTable.id))
+      .limit(pageSize)
+      .offset((currentPage - 1) * pageSize),
+  ])
+  return { count: total.count, users }
 }
+
+export type LocalUserOfPage = Awaited<ReturnType<typeof dbSelectLocalUsersPage>>['users'][number]
 
 /**
  * How many members the admin's member search finds for this text under each of its tabs. The first
- * four count own members by the filters the tabs hand to `dbFindUsers`: a deleted one is deleted,
+ * four count own members by the filters the tabs hand to `dbSelectLocalUsersPage`: a deleted one is deleted,
  * whatever became of their address. `foreign` counts what `dbSelectForeignUsersPage` lists.
  */
 export async function dbCountSearchedUsers(searchText: string) {
@@ -1062,20 +1137,57 @@ export async function dbSelectForeignUsersPage(
 }
 
 /**
- * The ids of all local members who allow the GMS to hold a copy of them and whose account
- * is not deleted. Moved from `backend/src/apis/gms/ExportUsers.ts`.
+ * A page of the admins and moderators with what their role lets them see, and how many there are
+ * in all. By `createdAt`, and among equal ones by id in the same direction.
  */
-export async function dbFindGmsAllowedLocalUserIds(): Promise<{ id: number }[]> {
-  return drizzleDb()
+export async function dbFindAdminUsersPage(currentPage: number, pageSize: number, order: Order) {
+  // MODERATOR_AI belongs here too: a KI-Moderator is a moderator who may additionally use
+  // Crea, so leaving the role out would drop real moderators from the community info page
+  // and leave their groups without a contact.
+  const where = and(
+    inArray(userRolesTable.role, ASSIGNABLE_ROLE_NAMES),
+    isNull(usersTable.deletedAt),
+  )
+  const direction = order === Order.ASC ? asc : desc
+  const [[total], users] = await Promise.all([
+    drizzleDb()
+      .select({ count: count() })
+      .from(usersTable)
+      .innerJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+      .where(where),
+    drizzleDb()
+      .select({
+        id: usersTable.id,
+        alias: usersTable.alias,
+        role: userRolesTable.role,
+        visibleCreationGroups: userRolesTable.visibleCreationGroups,
+      })
+      .from(usersTable)
+      .innerJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+      .where(where)
+      .orderBy(direction(usersTable.createdAt), direction(usersTable.id))
+      .limit(pageSize)
+      .offset((currentPage - 1) * pageSize),
+  ])
+  return { count: total.count, users }
+}
+
+/**
+ * The ids of all local members whose account is not deleted, for an export that reads them in
+ * batches. `onlyGmsAllowed`: those alone who allow the GMS to hold a copy of them.
+ */
+export async function dbFindLocalUserIds(onlyGmsAllowed = false): Promise<number[]> {
+  const rows = await drizzleDb()
     .select({ id: usersTable.id })
     .from(usersTable)
     .where(
       and(
         eq(usersTable.foreign, false),
-        eq(usersTable.gmsAllowed, true),
         isNull(usersTable.deletedAt),
+        onlyGmsAllowed ? eq(usersTable.gmsAllowed, true) : undefined,
       ),
     )
+  return rows.map(({ id }) => id)
 }
 
 /**

@@ -45,7 +45,7 @@ export function updateAllDefinedAndChanged<T extends object>(
 
 /**
  * Collects the fields of incoming which differ from current, Buffers and Dates compared by content.
- * incoming should contain only keys with values: an undefined value counts as a change.
+ * As above, undefined means don't touch the value and is left out.
  * @returns success: true with the changed fields, success: false if nothing changed
  */
 export function getChangedFields<T extends object, I extends Partial<T>>(
@@ -56,6 +56,9 @@ export function getChangedFields<T extends object, I extends Partial<T>>(
 
   let changed = false
   for (const [field, incomingValue] of Object.entries(incoming)) {
+    if (incomingValue === undefined) {
+      continue
+    }
     const currentValue = current[field as keyof T]
 
     let equal = true

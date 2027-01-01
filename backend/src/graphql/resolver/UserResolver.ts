@@ -57,15 +57,14 @@ import {
   dbFindUserByIdentifier,
   dbFindUserContact,
   dbFindUserContactByCodeAndTypes,
-  dbFindUsers,
   dbFindUserWithContactByEmail,
   dbInsertEvent,
   dbInsertUserAlias,
   dbLockUserRowDrizzle,
   dbMarkAliasAdopted,
   dbReleaseUnconfirmedEmailChangeFor,
-  dbSaveUser,
   dbSelectForeignUsersPage,
+  dbSelectLocalUsersPage,
   dbSelectUserRole,
   dbUpsertUserAvatar,
   dbUserContactUpdate,
@@ -76,7 +75,7 @@ import {
   drizzleDb,
   EventType,
   getHomeCommunityDrizzle,
-  UserLoggingView,
+  UserSelect,
 } from 'database'
 import { getLogger, Logger } from 'log4js'
 import random from 'random-bigint'
@@ -85,6 +84,7 @@ import {
   ALIAS_QUOTA_WINDOW_MS,
   communityIdentifierSchema,
   FirstCreationStatus,
+  getChangedFields,
   isUsableLocation,
   languageSchema,
   MEMBER_AVATARS_MAX_REFS,
@@ -95,7 +95,6 @@ import {
   USER_NOT_FOUND,
   Uuid,
   uint64StringSchema,
-  updateAllDefinedAndChanged,
   VoidResult,
   XComRequestError,
 } from 'shared'
@@ -665,7 +664,7 @@ export class UserResolver {
       gmsPublishLocation,
       aboutMe,
     } = updateUserInfosArgs
-    let user = getUserLegacy(context)
+    const user = getUser(context)
     const logger = createLogger('updateUserInfos')
     logger.addContext('user', user.id)
     // log only if a value is set
@@ -713,42 +712,24 @@ export class UserResolver {
     }
 
     const updateUserInGMS = compareGmsRelevantUserSettings(user, updateUserInfosArgs)
-    // Read before the update overwrites it: gmsAllowed going true -> false is the
+    // gmsAllowed going true -> false is the
     // member leaving the GMS. compareGmsRelevantUserSettings only reports the way
     // in (it checks `updateUserInfosArgs.gmsAllowed &&`), which is precisely why
     // leaving never reached the GMS. Kept next to the gmsRegistered check below
     // rather than replaced by it: a member whose publish failed on the way in is
     // not marked as registered, and their copy may still have landed over there.
     const gmsConsentWithdrawn = user.gmsAllowed && updateUserInfosArgs.gmsAllowed === false
-    // And the way in, read before the update as well: the member starts taking part with this
+    // And the way in: the member starts taking part with this
     // save, and the words of their entries are worked out from now on (below).
     const joinsGms = !user.gmsAllowed && updateUserInfosArgs.gmsAllowed === true
     const publishNameLogic = new PublishNameLogic(user)
     const oldHumhubUsername = publishNameLogic.getUserIdentifier(
       user.humhubPublishName as PublishNameType,
     )
-    let updated = updateAllDefinedAndChanged(user, {
-      firstName,
-      lastName,
-      hideAmountGDD,
-      hideAmountGDT,
-      humhubAllowed,
-      gmsAllowed,
-      avatarVisibleToMembers,
-      transfersInChat,
-      gmsPublishName: gmsPublishName?.valueOf(),
-      humhubPublishName: humhubPublishName?.valueOf(),
-      gmsPublishLocation: gmsPublishLocation?.valueOf(),
-      aboutMe,
-    })
 
-    if (language) {
-      if (!v.safeParse(languageSchema, language).success) {
-        logger.warn('try to set unsupported language', language)
-        throw new LogError('Given language is not a valid language or not supported')
-      }
-      user.language = language
-      updated = true
+    if (language && !v.safeParse(languageSchema, language).success) {
+      logger.warn('try to set unsupported language', language)
+      throw new LogError('Given language is not a valid language or not supported')
     }
 
     let newPasswordHash: bigint | undefined
@@ -771,18 +752,34 @@ export class UserResolver {
         throw new LogError(`Old password is invalid`)
       }
 
-      // The scheme first: encryptPassword reads the salt rule off the entity it is handed.
-      user.passwordEncryptionType = PasswordEncryptionType.GRADIDO_ID
-      newPasswordHash = await encryptPassword(user, passwordNew)
-      // Kept on the entity as well: the save below diffs it against the row, which already
-      // holds the new hash by then, and would otherwise write the old one back.
-      user.password = newPasswordHash
+      // The new scheme, not the stored one: encryptPassword reads the salt rule off what it is handed.
+      newPasswordHash = await encryptPassword(
+        { gradidoId: user.gradidoId, passwordEncryptionType: PasswordEncryptionType.GRADIDO_ID },
+        passwordNew,
+      )
     }
 
-    if (gmsLocation) {
-      user.location = Location2Point(gmsLocation)
-      updated = true
+    const settings: Partial<UserSelect> = {
+      firstName,
+      lastName,
+      language: language || undefined,
+      hideAmountGdd: hideAmountGDD,
+      hideAmountGdt: hideAmountGDT,
+      humhubAllowed,
+      gmsAllowed,
+      avatarVisibleToMembers,
+      transfersInChat,
+      gmsPublishName: gmsPublishName?.valueOf(),
+      humhubPublishName: humhubPublishName?.valueOf(),
+      gmsPublishLocation: gmsPublishLocation?.valueOf(),
+      location: gmsLocation ? Location2Point(gmsLocation) : undefined,
+      aboutMe,
+      // Still set where a delete in the GMS did not get through, or its answer was lost. Whoever
+      // joins is sent whole, entries included, and by a later save if this one's hand-over fails.
+      gmsRegistered: joinsGms ? false : undefined,
+      gmsRegisteredAt: joinsGms ? null : undefined,
     }
+    const changedSettings = getChangedFields(user, settings)
 
     // Taking a name inserts a row and moves the marker; reclaiming one the member
     // already owns only moves the marker. Leaving a name writes nothing - its row is
@@ -824,12 +821,23 @@ export class UserResolver {
         },
         { isolationLevel: 'repeatable read' },
       )
-      user.alias = alias
       aliasChanged = true
     }
 
-    // early exit if no update was made
-    if (!updated && !aliasChanged && newPasswordHash === undefined) {
+    // the GMS and HumHub are sent the whole member as they are after this save
+    const updatedUser = {
+      ...user,
+      ...(changedSettings.success && changedSettings.value),
+      alias: alias || user.alias,
+    }
+
+    const mustLeaveGms =
+      CONFIG.GMS_ACTIVE && !updatedUser.gmsAllowed && (gmsConsentWithdrawn || user.gmsRegistered)
+
+    // early exit if no update was made. Not while the GMS still holds a member who does not take
+    // part: an earlier save may have stored that and failed before it told the GMS.
+    const updated = changedSettings.success || aliasChanged || newPasswordHash !== undefined
+    if (!updated && !mustLeaveGms) {
       return true
     }
 
@@ -850,8 +858,11 @@ export class UserResolver {
           await dbEndLiteSessionsOf(user.id, tx)
         })
       }
-      if (updated) {
-        user = await dbSaveUser(user)
+      if (
+        changedSettings.success &&
+        (await dbUserUpdateFields(user.id, changedSettings.value)) !== 1
+      ) {
+        throw new Error(`no row written for user=${user.id}`)
       }
     } catch (err) {
       const errorMessage = 'Error saving user'
@@ -859,23 +870,25 @@ export class UserResolver {
       throw new Error(errorMessage)
     }
     logger.info('updateUserInfos() successfully finished...')
-    logger.debug('writing User data successful...', new UserLoggingView(user))
-    await dbInsertEvent({
-      type: EventType.USER_INFO_UPDATE,
-      affectedUserId: user.id,
-      actingUserId: user.id,
-    })
+    logger.debug('writing User data successful...')
+    if (updated) {
+      await dbInsertEvent({
+        type: EventType.USER_INFO_UPDATE,
+        affectedUserId: user.id,
+        actingUserId: user.id,
+      })
+    }
 
     // validate if user settings are changed with relevance to update gms-user
     try {
-      if (CONFIG.GMS_ACTIVE && !user.gmsAllowed && (gmsConsentWithdrawn || user.gmsRegistered)) {
+      if (mustLeaveGms) {
         // The member does not take part, and the GMS may hold them anyway: they just
         // left, or a copy was made of them that never should have been. Deleting over
         // there is idempotent, so doing it once too often costs one request, while
         // doing it once too rarely leaves them findable by name and on the map.
         logger.debug(`member does not take part in the gms, delete user in gms...`)
-        await removeUserFromGms(user.id, user.gradidoID)
-      } else if (CONFIG.GMS_ACTIVE && updateUserInGMS && user.gmsAllowed) {
+        await removeUserFromGms(user.id, user.gradidoId)
+      } else if (CONFIG.GMS_ACTIVE && updateUserInGMS && updatedUser.gmsAllowed) {
         logger.debug(`changed user-settings relevant for gms-user update...`)
         const homeCom = await getHomeCommunityDrizzle()
         if (homeCom.gmsApiKey !== null) {
@@ -885,7 +898,7 @@ export class UserResolver {
           // and everything of theirs, and this is what brings the entries back when
           // they join again. For a member the GMS already holds, sending the settings
           // alone is enough and leaves their entries untouched.
-          const sent = await sendUsersToGms([user], homeCom, !user.gmsRegistered)
+          const sent = await sendUsersToGms([updatedUser], homeCom, !updatedUser.gmsRegistered)
           logger.debug(`sendUserToGms successfully.`)
           // The words of a member's entries are worked out only while the member takes part
           // (mayReachTheGms), so a member who joins with this save - registered through an event
@@ -905,7 +918,7 @@ export class UserResolver {
     }
     try {
       if (CONFIG.HUMHUB_ACTIVE) {
-        await syncHumhub(updateUserInfosArgs, user, oldHumhubUsername)
+        await syncHumhub(updateUserInfosArgs, updatedUser, oldHumhubUsername)
       }
     } catch (e) {
       logger.error('error sync user with humhub', e)
@@ -1335,7 +1348,7 @@ export class UserResolver {
     @Args()
     { currentPage = 1, pageSize = 25, order = Order.DESC }: Paginated,
   ): Promise<SearchAdminUsersResult> {
-    const [users, count] = await dbFindAdminUsersPage(currentPage, pageSize, order)
+    const { users, count } = await dbFindAdminUsersPage(currentPage, pageSize, order)
     return {
       userCount: count,
       userList: users.map((user) => new AdminUser(user)),
@@ -1353,28 +1366,7 @@ export class UserResolver {
     @Ctx() context: Context,
   ): Promise<SearchUsersResult> {
     const clientTimezoneOffset = getClientTimezoneOffset(context)
-    const userFields = [
-      'id',
-      'firstName',
-      'lastName',
-      'alias',
-      'emailId',
-      'emailContact',
-      'deletedAt',
-      'createdAt',
-      // ES-021: the admin's "may create" switch. Listed here or the row comes back without
-      // it and every switch would show "off".
-      'creationAllowed',
-      // The pin behind the username: the pair it addresses the wallet's map by, and the two
-      // columns the answer "stands on the map" is read from (isFindableOnMap). Listed here
-      // or the row comes back without them and no member would carry a pin.
-      'gradidoID',
-      'communityUuid',
-      'gmsAllowed',
-      'location',
-    ]
-    const [users, count] = await dbFindUsers(
-      userFields,
+    const { users, count } = await dbSelectLocalUsersPage(
       query,
       filters ?? null,
       currentPage,
@@ -1398,12 +1390,9 @@ export class UserResolver {
     const readsSupportDuty = context.role?.hasRight(RIGHTS.SET_SUPPORT_DUTY) ?? false
     const adminUsers = users.map((user) => {
       let emailConfirmationSend = ''
-      if (!user.emailContact?.emailChecked) {
-        if (user.emailContact?.updatedAt) {
-          emailConfirmationSend = user.emailContact?.updatedAt.toISOString()
-        } else {
-          emailConfirmationSend = user.emailContact?.createdAt.toISOString()
-        }
+      const { emailContact } = user
+      if (emailContact && !emailContact.emailChecked) {
+        emailConfirmationSend = (emailContact.updatedAt ?? emailContact.createdAt).toISOString()
       }
       return new UserAdmin(
         user,

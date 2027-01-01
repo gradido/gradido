@@ -87,6 +87,12 @@ describe('getChangedFields', () => {
   it('reports no change for empty incoming', () => {
     expect(getChangedFields({ field1: 'current' }, {})).toEqual({ success: false })
   })
+  it('leaves out undefined, but not null', () => {
+    const current: { field1: string | null; field2: string | null } = { field1: 'a', field2: 'b' }
+    expect(getChangedFields(current, { field1: undefined })).toEqual({ success: false })
+    const result = getChangedFields(current, { field1: undefined, field2: null })
+    expect(result).toStrictEqual({ success: true, value: { field2: null } })
+  })
   it('compares buffers by content, not by reference', () => {
     const current = { key: Buffer.from('same') }
     expect(getChangedFields(current, { key: Buffer.from('same') })).toEqual({ success: false })

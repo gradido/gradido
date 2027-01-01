@@ -1,4 +1,4 @@
-import { AppDatabase, dbFindUsersWithEmailContactPage } from 'database'
+import { AppDatabase, dbFindLocalUserIds, dbFindUsersWithEmailContactByIds } from 'database'
 import { getLogger } from 'log4js'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { initLogging } from '@/server/logger'
@@ -56,23 +56,22 @@ async function main() {
   const con = AppDatabase.getInstance()
   await con.init()
 
-  let userCount = 0
-  let page = 0
   const humHubClient = HumHubClient.getInstance()
   if (!humHubClient) {
     throw new Error('error creating humhub client')
   }
   const humhubUsers = await loadUsersFromHumHub(humHubClient)
 
+  const userIds = await dbFindLocalUserIds()
   let dbUserCount = 0
   const executedHumhubActionsCount = [0, 0, 0, 0, 0]
 
-  do {
+  for (let first = 0; first < userIds.length; first += USER_BULK_SIZE) {
     try {
-      const [users, totalUsers] = await dbFindUsersWithEmailContactPage(page, USER_BULK_SIZE)
+      const users = await dbFindUsersWithEmailContactByIds(
+        userIds.slice(first, first + USER_BULK_SIZE),
+      )
       dbUserCount += users.length
-      userCount = users.length
-      page++
       const promises: Promise<ExecutedHumhubAction>[] = []
       for (const user of users) {
         promises.push(syncUser(user, humhubUsers))
@@ -82,13 +81,13 @@ async function main() {
         executedHumhubActionsCount[executedAction as number]++
       }
       // using process.stdout.write here so that carriage-return is working analog to c
-      // printf("\rchecked user: %d/%d", dbUserCount, totalUsers);
-      process.stdout.write(`checked user: ${dbUserCount}/${totalUsers}\r`)
+      // printf("\rchecked user: %d/%d", dbUserCount, userIds.length);
+      process.stdout.write(`checked user: ${dbUserCount}/${userIds.length}\r`)
     } catch (e) {
       process.stdout.write('\n')
       throw e
     }
-  } while (userCount === USER_BULK_SIZE)
+  }
   process.stdout.write('\n')
 
   await con.destroy()

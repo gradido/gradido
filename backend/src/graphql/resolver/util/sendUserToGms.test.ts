@@ -1,10 +1,10 @@
 // AI-GENERATED — not an architecture reference
 import {
   CommunitiesSelect,
-  User as DbUser,
   dbMarkUsersGmsRegistered,
   dbSelectActiveMatchingEntriesByUserIds,
   MatchingEntrySelect,
+  UserSelect,
 } from 'database'
 import { putGmsMatchingEntrySnapshots, upsertGmsUsers } from '@/apis/gms/GmsClient'
 import { CONFIG } from '@/config'
@@ -31,10 +31,10 @@ const markRegisteredMock = dbMarkUsersGmsRegistered as jest.Mock
 
 const HOME_COM = { gmsApiKey: 'gms-test-key' } as CommunitiesSelect
 
-function member(id: number, gradidoID: string): DbUser {
+function member(id: number, gradidoId: string): UserSelect {
   return {
     id,
-    gradidoID,
+    gradidoId,
     language: 'de',
     aboutMe: null,
     gmsAllowed: true,
@@ -44,8 +44,7 @@ function member(id: number, gradidoID: string): DbUser {
     gmsPublishName: 0,
     gmsPublishLocation: 0,
     location: { type: 'Point', coordinates: [9.69, 49.28] },
-    emailContact: { email: `member-${id}@example.org`, gmsPublishEmail: true },
-  } as unknown as DbUser
+  } as unknown as UserSelect
 }
 
 function entry(userId: number, uuid: string): MatchingEntrySelect {
@@ -94,7 +93,10 @@ describe('sendUsersToGms', () => {
   // Every way of handing a member over comes through here: so a deleted account is handed
   // over by none of them, and is not noted as held either.
   describe('a deleted account', () => {
-    const DELETED = { ...WITH_ENTRIES, deletedAt: new Date('2026-10-12T10:00:00.000Z') } as DbUser
+    const DELETED = {
+      ...WITH_ENTRIES,
+      deletedAt: new Date('2026-10-12T10:00:00.000Z'),
+    } as UserSelect
 
     it('is not handed over on the everyday path, and a batch of nobody is done', async () => {
       await expect(sendUsersToGms([DELETED], HOME_COM)).resolves.toBe(true)
@@ -117,12 +119,12 @@ describe('sendUsersToGms', () => {
 
       const [, gmsUsers] = upsertMock.mock.calls[0]
       expect(gmsUsers.map((gmsUser: { uuid: string }) => gmsUser.uuid)).toEqual([
-        WITHOUT_ENTRIES.gradidoID,
+        WITHOUT_ENTRIES.gradidoId,
       ])
       expect(selectEntriesMock).toHaveBeenCalledWith([WITHOUT_ENTRIES.id])
       const [, snapshots] = snapshotMock.mock.calls[0]
       expect(snapshots.map((snapshot: { userUuid: string }) => snapshot.userUuid)).toEqual([
-        WITHOUT_ENTRIES.gradidoID,
+        WITHOUT_ENTRIES.gradidoId,
       ])
       expect(markRegisteredMock).toHaveBeenCalledWith([WITHOUT_ENTRIES.id])
     })
@@ -145,7 +147,7 @@ describe('sendUsersToGms', () => {
 
     // A deleted account is not handed over -- so the delete it waits for goes on.
     it('goes on for a deleted account, which is not handed over', async () => {
-      const deleted = { ...WITH_ENTRIES, id: 99, deletedAt: new Date() } as DbUser
+      const deleted = { ...WITH_ENTRIES, id: 99, deletedAt: new Date() } as UserSelect
       const itsDelete = noteUserDeleteUnderWay(deleted.id)
 
       await sendUsersToGms([deleted, WITHOUT_ENTRIES], HOME_COM)
@@ -176,7 +178,7 @@ describe('sendUsersToGms', () => {
       expect(apiKey).toBe('gms-test-key')
       expect(snapshots).toEqual([
         expect.objectContaining({
-          userUuid: WITH_ENTRIES.gradidoID,
+          userUuid: WITH_ENTRIES.gradidoId,
           entries: [expect.objectContaining({ uuid: ENTRY_UUID })],
         }),
       ])
@@ -190,7 +192,7 @@ describe('sendUsersToGms', () => {
       const [, snapshots] = snapshotMock.mock.calls[0]
       expect(snapshots).toHaveLength(2)
       expect(snapshots[1]).toEqual(
-        expect.objectContaining({ userUuid: WITHOUT_ENTRIES.gradidoID, entries: [] }),
+        expect.objectContaining({ userUuid: WITHOUT_ENTRIES.gradidoId, entries: [] }),
       )
     })
 
@@ -249,7 +251,7 @@ describe('sendUsersToGms', () => {
       expect(snapshotMock.mock.calls).toHaveLength(1)
       const [, sent] = snapshotMock.mock.calls[0]
       expect(sent).toHaveLength(1)
-      expect(sent[0].userUuid).toBe(light.gradidoID)
+      expect(sent[0].userUuid).toBe(light.gradidoId)
     })
 
     it('carries on past a refused chunk rather than losing the ones behind it', async () => {
@@ -268,7 +270,7 @@ describe('sendUsersToGms', () => {
       // The heavy chunk never reaches the mock at all, so the rejection queued above
       // is still waiting - which is the point: nothing was sent that could be refused.
       expect(snapshotMock.mock.calls).toHaveLength(1)
-      expect(snapshotMock.mock.calls[0][1][0].userUuid).toBe(light.gradidoID)
+      expect(snapshotMock.mock.calls[0][1][0].userUuid).toBe(light.gradidoId)
     })
 
     // ⛔ A snapshot carries the entry's KEYING now, and the words in it go on into a
@@ -279,20 +281,20 @@ describe('sendUsersToGms', () => {
       ['who deleted their account', { deletedAt: new Date() }],
       ['of another community', { foreign: true }],
     ])('leaves out a member %s', async (_name, state) => {
-      const excluded = { ...member(9, 'uuid-9'), ...state } as DbUser
+      const excluded = { ...member(9, 'uuid-9'), ...state } as UserSelect
 
       await sendUsersToGms([WITH_ENTRIES, excluded], HOME_COM, true)
 
       const [, snapshots] = snapshotMock.mock.calls[0]
       expect(snapshots).toHaveLength(1)
-      expect(snapshots[0].userUuid).toBe(WITH_ENTRIES.gradidoID)
+      expect(snapshots[0].userUuid).toBe(WITH_ENTRIES.gradidoId)
     })
 
     // Left out, not sent empty: an empty snapshot says "this member has no live
     // entries", which would DELETE what the GMS holds. For somebody who has withdrawn
     // that removal is `removeUserFromGms`'s job, which retries until it lands.
     it('sends no snapshot call at all when nobody in the batch may be published', async () => {
-      const excluded = { ...member(9, 'uuid-9'), gmsAllowed: false } as DbUser
+      const excluded = { ...member(9, 'uuid-9'), gmsAllowed: false } as UserSelect
 
       await sendUsersToGms([excluded], HOME_COM, true)
 

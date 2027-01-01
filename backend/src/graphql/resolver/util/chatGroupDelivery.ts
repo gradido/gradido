@@ -14,7 +14,7 @@ import {
   ChatMessageDeliveryState,
   ChatMessageNotify,
   ChatMessageSelect,
-  User as DbUser,
+  DbUser,
   dbFindUsersWithEmailContactByIds,
   dbInsertChatMessage,
   dbSelectChatConversationMembers,
@@ -129,12 +129,7 @@ export async function mailableChatMembers(pairs: ChatMemberRef[]): Promise<DbUse
   const ids = (await dbSelectUsersByUuids(pairs))
     .filter((row) => row.deletedAt === null)
     .map((row) => row.id)
-  if (ids.length === 0) {
-    return []
-  }
-  return (await dbFindUsersWithEmailContactByIds(ids)).filter(
-    (user) => !user.foreign && Boolean(user.emailContact?.email),
-  )
+  return dbFindUsersWithEmailContactByIds(ids)
 }
 
 /**
@@ -183,8 +178,8 @@ async function mailOneAfterAnother(
 
 /** Who the mail is to, as every mail of this server names them. */
 const addressOf = (recipient: DbUser) => ({
-  firstName: recipient.firstName,
-  lastName: recipient.lastName,
+  firstName: recipient.firstName ?? '',
+  lastName: recipient.lastName ?? '',
   email: recipient.emailContact.email,
   language: recipient.language,
 })

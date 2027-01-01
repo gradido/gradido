@@ -11,7 +11,7 @@ import {
   ChatConversationMemberSelect,
   ChatConversationSelect,
   ChatMessageSelect,
-  User as DbUser,
+  DbUser,
   dbFindUsersWithEmailContactByIds,
   dbInsertChatMessage,
   dbSelectChatConversationMembers,
@@ -74,11 +74,11 @@ const group = {
   createdAt: new Date('2026-09-29T08:00:00.000Z'),
 } as ChatConversationSelect
 
-const user = (id: number, gradidoID: Uuid, alias: string, extra: Partial<DbUser> = {}) =>
+const user = (id: number, gradidoId: Uuid, alias: string, extra: Partial<DbUser> = {}) =>
   ({
     id,
     communityUuid: HOME,
-    gradidoID,
+    gradidoId,
     alias,
     firstName: alias,
     lastName: 'Near',
@@ -264,24 +264,6 @@ describe('mailableChatMembers', () => {
     expect(await mailableChatMembers(pairs)).toEqual([ben])
     // The deleted account is not even asked for its address.
     expect(withEmail).toHaveBeenCalledWith([2])
-  })
-
-  it('mails nobody without an address, and nobody of another community', async () => {
-    byUuids.mockResolvedValue([
-      { id: 2, communityUuid: HOME, gradidoId: BEN, alias: 'ben', deletedAt: null },
-      { id: 3, communityUuid: HOME, gradidoId: CARLA, alias: 'carla', deletedAt: null },
-    ])
-    withEmail.mockResolvedValue([
-      user(2, BEN, 'ben', { emailContact: null } as unknown as Partial<DbUser>),
-      user(3, CARLA, 'carla', { foreign: true }),
-    ])
-    expect(await mailableChatMembers(pairs)).toEqual([])
-  })
-
-  it('asks for no address where nobody is left', async () => {
-    byUuids.mockResolvedValue([])
-    expect(await mailableChatMembers(pairs)).toEqual([])
-    expect(withEmail).not.toHaveBeenCalled()
   })
 })
 

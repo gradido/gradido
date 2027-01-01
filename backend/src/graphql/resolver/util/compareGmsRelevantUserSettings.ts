@@ -1,4 +1,4 @@
-import { User as DbUser, UserLoggingView } from 'database'
+import { UserSelect } from 'database'
 import { getLogger } from 'log4js'
 import { Point } from 'typeorm'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -20,7 +20,7 @@ const namedSettings = (updateUserInfosArgs: UpdateUserInfosArgs): string[] =>
     .map(([name]) => name)
 
 export function compareGmsRelevantUserSettings(
-  orgUser: DbUser,
+  orgUser: UserSelect,
   updateUserInfosArgs: UpdateUserInfosArgs,
 ): boolean {
   if (!orgUser) {
@@ -28,7 +28,7 @@ export function compareGmsRelevantUserSettings(
   }
   logger.debug(
     'compareGmsRelevantUserSettings:',
-    new UserLoggingView(orgUser),
+    { id: orgUser.id, alias: orgUser.alias },
     namedSettings(updateUserInfosArgs),
   )
   // A changed alias always has to reach the GMS. It used to depend on the publish-name

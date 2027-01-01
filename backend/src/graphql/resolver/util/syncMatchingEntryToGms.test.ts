@@ -3,14 +3,13 @@
 import { useFakeTimersForDrizzle } from '@test/helpers'
 import { getLogger } from 'config-schema/test/testSetup'
 import {
-  User as DbUser,
   dbClearGmsRegistration,
   dbFindUserById,
-  dbFindUsersWithEmailContactByIds,
   dbMarkUsersGmsRegistered,
   dbSelectActiveMatchingEntriesByUserIds,
   getHomeCommunityDrizzle,
   MatchingEntrySelect,
+  UserSelect,
 } from 'database'
 import { Uuid } from 'shared'
 import {
@@ -46,7 +45,6 @@ jest.mock('database', () => {
     getHomeCommunityDrizzle: jest.fn(),
     dbClearGmsRegistration: jest.fn(),
     dbFindUserById: jest.fn(),
-    dbFindUsersWithEmailContactByIds: jest.fn(),
     dbSelectActiveMatchingEntriesByUserIds: jest.fn(),
     dbMarkUsersGmsRegistered: jest.fn(),
   }
@@ -64,9 +62,8 @@ const homeCommunityMock = getHomeCommunityDrizzle as jest.Mock
 const clearRegistrationMock = dbClearGmsRegistration as jest.Mock
 const markRegisteredMock = dbMarkUsersGmsRegistered as jest.Mock
 const selectEntriesMock = dbSelectActiveMatchingEntriesByUserIds as jest.Mock
-// The restored account as it is read anew for the hand-over: one row, or none.
-const restoredMock = dbFindUsersWithEmailContactByIds as jest.Mock
-// How the account stands when a hand-over ends: there (the row) or deleted (null).
+// The account as it stands, read for the hand-over of a restored one and when a hand-over ends:
+// there (the row) or deleted (null).
 const accountNowMock = dbFindUserById as jest.Mock
 
 const API_KEY = 'gms-test-key'
@@ -75,10 +72,10 @@ const MEMBER_UUID = Uuid.parse('3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01')
 const ENTRY_UUID = 'b6f0c1d2-3e4a-4b5c-8d9e-0f1a2b3c4d5e'
 
 /** A member of this community who takes part, has a place pinned and stands in the GMS. */
-const member = (changed: Partial<DbUser> = {}): DbUser =>
+const member = (changed: Partial<UserSelect> = {}): UserSelect =>
   ({
     id: 7,
-    gradidoID: MEMBER_UUID,
+    gradidoId: MEMBER_UUID,
     foreign: false,
     language: 'de',
     aboutMe: null,
@@ -92,9 +89,8 @@ const member = (changed: Partial<DbUser> = {}): DbUser =>
     gmsPublishLocation: 0,
     location: { type: 'Point', coordinates: [9.69, 49.28] },
     deletedAt: null,
-    emailContact: { email: 'bibi@example.org', gmsPublishEmail: true },
     ...changed,
-  }) as unknown as DbUser
+  }) as unknown as UserSelect
 
 const liveEntry = {
   userId: 7,
@@ -179,13 +175,16 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
 
       await expect(removeDeletedUserFromGms(7, MEMBER_UUID)).resolves.toBeUndefined()
       expect(deleteMock).toHaveBeenCalledTimes(1)
-      // From here on they count as gone: a later publish registers them anew.
-      expect(clearRegistrationMock).toHaveBeenCalledWith(7)
+      // The copy may still be there, so they go on counting as registered ...
+      expect(clearRegistrationMock).not.toHaveBeenCalled()
 
       jest.advanceTimersByTime(2000)
-      await Promise.resolve()
+      await letItGoOn()
       expect(deleteMock).toHaveBeenCalledTimes(2)
       expect(deleteMock).toHaveBeenLastCalledWith(API_KEY, MEMBER_UUID)
+      // ... until a try gets through.
+      expect(clearRegistrationMock).toHaveBeenCalledTimes(1)
+      expect(clearRegistrationMock).toHaveBeenCalledWith(7)
     })
 
     // ⛔ A try that came after the member was handed over again would take off the member
@@ -243,6 +242,8 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
       expect(logger.error).toHaveBeenCalledWith(
         'deleting user 7 from the GMS still failing after 3 retries - GMS copy may remain',
       )
+      // The mark stays, so that the next save of a member who does not take part tries again.
+      expect(clearRegistrationMock).not.toHaveBeenCalled()
     })
 
     it('does not fail where the community cannot be read', async () => {
@@ -278,13 +279,25 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
       expect(deleteMock).not.toHaveBeenCalled()
     })
 
+    // The delete of the deletion did not get through, so the row still says "registered". It is
+    // cleared before the hand-over: should that fail, a later save sends the whole member.
+    it('clears a registration left over from the deletion before the hand-over', async () => {
+      await returnRestoredUserToGms(member({ gmsRegistered: true }))
+
+      expect(clearRegistrationMock).toHaveBeenCalledWith(7)
+      expect(clearRegistrationMock.mock.invocationCallOrder[0]).toBeLessThan(
+        upsertMock.mock.invocationCallOrder[0],
+      )
+      expect(markRegisteredMock).toHaveBeenCalledWith([7])
+    })
+
     it.each([
       ['who does not take part', { gmsAllowed: false }],
       ['without a place', { location: null }],
       ['whose place holds no coordinates', { location: { type: 'Point', coordinates: [] } }],
       ['of another community', { foreign: true }],
     ])('hands nobody over %s', async (_name, changed) => {
-      await returnRestoredUserToGms(member(changed as unknown as Partial<DbUser>))
+      await returnRestoredUserToGms(member(changed as unknown as Partial<UserSelect>))
 
       expect(homeCommunityMock).not.toHaveBeenCalled()
       expect(upsertMock).not.toHaveBeenCalled()
@@ -479,11 +492,11 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
   describe('returnRestoredAccountToGms', () => {
     it('reads the row anew and hands that member over', async () => {
       const asItStandsNow = member({ alias: 'bibi-now' })
-      restoredMock.mockResolvedValueOnce([asItStandsNow])
+      accountNowMock.mockResolvedValueOnce(asItStandsNow)
 
       await returnRestoredAccountToGms(7)
 
-      expect(restoredMock).toHaveBeenCalledWith([7])
+      expect(accountNowMock).toHaveBeenCalledWith(7)
       expect(upsertMock).toHaveBeenCalledTimes(1)
       const [, gmsUsers] = upsertMock.mock.calls[0]
       expect(gmsUsers[0].uuid).toBe(MEMBER_UUID.toString())
@@ -492,7 +505,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
 
     // Deleted again between the restore and this read: there is no row, and nobody to hand over.
     it('hands nobody over where the account is deleted again by then', async () => {
-      restoredMock.mockResolvedValueOnce([])
+      accountNowMock.mockResolvedValueOnce(null)
 
       await returnRestoredAccountToGms(7)
 
@@ -505,7 +518,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
     // ⛔ The account is restored by now. A row that cannot be read for the GMS is no reason
     // to tell the moderator that restoring failed.
     it('does not fail where the row cannot be read, and says whose', async () => {
-      restoredMock.mockRejectedValueOnce(new Error('Connection lost'))
+      accountNowMock.mockRejectedValueOnce(new Error('Connection lost'))
 
       await expect(returnRestoredAccountToGms(7)).resolves.toBeUndefined()
 

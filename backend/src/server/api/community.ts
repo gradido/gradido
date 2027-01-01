@@ -11,7 +11,7 @@ const STAFF_PAGE_SIZE = 100
  * GraphQL queries `creationGroups` and `searchAdminUsers` (the first page of 100, by alias).
  */
 export async function communityFacts(): Promise<CommunityFactsResult> {
-  const [creationGroups, [staff]] = await Promise.all([
+  const [creationGroups, { users: staff }] = await Promise.all([
     getCreationGroups(),
     dbFindAdminUsersPage(1, STAFF_PAGE_SIZE, Order.ASC),
   ])

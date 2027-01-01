@@ -356,6 +356,7 @@ describe('supportTickets query test, the moderation side', () => {
           {
             id: asked,
             userId: bibi.id,
+            userEmail: 'bibi@bloxberg.de',
             text: 'a question back',
             status: 'IN_PROGRESS',
             createdAt: MORNING,
