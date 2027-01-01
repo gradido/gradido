@@ -216,6 +216,24 @@ export const GRADIDO_REALM = 'gradido'
 
 // communication with frontend
 export const DEFAULT_PAGINATION_PAGE_SIZE = 25
+
+/** What an hour of work for the community is worth: 1 hour = 20 GDD. */
+export const GDD_PER_HOUR = 20
+
+/**
+ * The grace period of an assisted registration (EM-013): an account whose address was
+ * never confirmed keeps full access for this long after it was created, and is then
+ * narrowed down until the guest confirms (see the backend's RESTRICTED_WHILE_UNCONFIRMED).
+ *
+ * A constant, not a setting (rule E-020) — and deliberately gentle to get wrong: past
+ * the deadline nothing is deleted and nothing expires, the account only waits.
+ */
+export const CONFIRMATION_GRACE_PERIOD_HOURS = 24
+
+/** More entries than this and the smallest share drops under 10 GDD; the window stops at 10. */
+export const FIRST_CREATION_MAX_ENTRIES = 10
+
+export const THANK_YOU_CARD_LABEL_MAX_CHARS = 64
 export const FRONTEND_CONTRIBUTIONS_ITEM_ANCHOR_PREFIX = 'contributionListItem-'
 export const FRONTEND_LOGIN_ROUTE = 'login'
 

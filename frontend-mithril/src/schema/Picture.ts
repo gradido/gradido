@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
+import { dateSchema } from 'shared/browser'
 import * as v from 'valibot'
-import { dateSchema } from './Contribution'
 
 /** A picture as the server keeps it, JPEG in base64, as an image source. */
 export const jpegSourceSchema = v.pipe(

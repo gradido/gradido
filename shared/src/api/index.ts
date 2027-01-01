@@ -65,7 +65,11 @@ import {
   VersionResult,
   versionSchema,
 } from '../schema/api.schema'
-import { TransactionListResult, transactionListResultSchema } from '../schema/toWire.schema'
+import {
+  TransactionListResult,
+  transactionListParameterWireSchema,
+  transactionListResultSchema,
+} from '../schema/toWire.schema'
 
 /** Who the session token names, and with `renew` its successor; null where the check fails: a 401. */
 type Check<Member> = (
@@ -403,11 +407,14 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
         ({ member, query, set }) => {
           noStore(set)
           // Elysia types the answer as the schema's output; its response check makes it that
-          return call.listTransactions(member, query) as Promise<TransactionListResult>
+          return call.listTransactions(
+            member,
+            v.parse(transactionListParameterSchema, query),
+          ) as Promise<TransactionListResult>
         },
         {
           rights: ['TRANSACTION_LIST'],
-          query: transactionListParameterSchema,
+          query: transactionListParameterWireSchema,
           response: { 200: transactionListResultSchema, 401: v.string() },
         },
       )

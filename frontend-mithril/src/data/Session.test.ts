@@ -196,6 +196,19 @@ describe('signInWithKeptToken', () => {
     expect(session.authToken?.token).toBe(tokenOf(BOB))
   })
 
+  // the hour run out, and the member kept by a wallet before a change of `memberSchema`, which
+  // drops it: "Angemeldet bleiben" is not to end with an update
+  it("signs in with the device's long-lived token where the hour's is gone", async () => {
+    otherTabStores('gradido-lite-token', JSON.stringify({ token: 'lite_bob', member: BOB }))
+    otherTabStores(STATE_KEY, JSON.stringify({ member: { ...member(BOB), aliasSettled: null } }))
+    expect(session.state.member).toBeNull()
+    restRequest.mockImplementationOnce(async () => ({ success: true, value: member(BOB) }))
+    expect(await session.signInWithKeptToken()).toBe(true)
+    expect((restRequest.mock.calls[0] as unknown[])[2]).toEqual({ token: 'lite_bob' })
+    expect(session.state.member?.gradidoID).toBe(BOB)
+    expect(session.getSessionStateType()).toBe(SessionStateType.Lite)
+  })
+
   it('signs in nobody, and asks nothing, without a token', async () => {
     expect(await session.signInWithKeptToken()).toBe(false)
     expect(restRequest).not.toHaveBeenCalled()

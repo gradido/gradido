@@ -3,11 +3,16 @@ import { nonEmptyStringSchema } from 'config-schema/schema'
 import { FirstCreationStatus, locationSchema, uuidv4StringSchema } from 'shared/browser'
 import * as v from 'valibot'
 
-/** The member signed in, as POST /api/verify-login answers, and as the device keeps them. */
+/**
+ * The member signed in, as POST /api/verify-login answers, and as the device keeps them: their own
+ * view, in which the server gives every setting of theirs (null in GraphQL's `User` is "not yours
+ * to know", for another member). Null only where the member has none. A member kept from a wallet
+ * before a change of this schema does not parse, and is asked anew (`Session.signInWithKeptToken`).
+ */
 export const memberSchema = v.object({
   gradidoID: uuidv4StringSchema,
   communityUuid: v.string(),
-  alias: v.nullable(v.string()),
+  alias: v.string(),
   firstName: v.nullable(v.string()),
   lastName: v.nullable(v.string()),
   language: v.string(),
@@ -16,18 +21,18 @@ export const memberSchema = v.object({
   emailChecked: v.boolean(),
   klickTipp: v.nullable(v.object({ newsletterState: v.boolean() })),
   avatar: v.nullable(v.string()),
-  avatarVisibleToMembers: v.nullable(v.boolean()),
+  avatarVisibleToMembers: v.boolean(),
   creationAllowed: v.boolean(),
   firstCreationStatus: v.nullable(v.enum(FirstCreationStatus)),
   // whether the windows of the first logins are due: the name the system built is still held,
   // the words of the event link the member came by, the first creation's window opens
-  aliasSettled: v.nullable(v.boolean()),
+  aliasSettled: v.boolean(),
   eventMatchingArrival: v.nullable(v.string()),
-  firstCreationEligible: v.nullable(v.boolean()),
-  transfersInChat: v.nullable(v.boolean()),
-  gmsAllowed: v.nullable(v.boolean()),
-  gmsPublishLocation: v.nullable(v.string()),
-  humhubAllowed: v.nullable(v.boolean()),
+  firstCreationEligible: v.boolean(),
+  transfersInChat: v.boolean(),
+  gmsAllowed: v.boolean(),
+  gmsPublishLocation: v.string(),
+  humhubAllowed: v.boolean(),
   userLocation: v.nullable(locationSchema),
   // never chosen is not hidden, as in the old wallet
   hideAmountGDD: v.nullable(v.boolean(), false),

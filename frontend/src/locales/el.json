@@ -944,6 +944,7 @@
     "gdtKonto": "Λογαριασμός GDT",
     "no-transactions": "Δεν έχεις ακόμη Gradido Transform (GDT).",
     "not-reachable": "Ο διακομιστής GDT δεν είναι προσβάσιμος.",
+    "perEuro": "{factor} GDT ανά €",
     "publisher": "Ένα μέλος που πρότεινες πλήρωσε μια συνεισφορά",
     "raise": "Αύξηση",
     "recruited-member": "Προσκεκλημένο μέλος"

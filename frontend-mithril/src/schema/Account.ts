@@ -1,7 +1,6 @@
 // AI-GENERATED — not an architecture reference
-import { accountSettingsResultSchema, optInResultSchema } from 'shared/browser'
+import { accountSettingsResultSchema, dateSchema, optInResultSchema } from 'shared/browser'
 import * as v from 'valibot'
-import { dateSchema } from './Contribution'
 
 // The answers of the account's mutations that say more than that they ran (`booleanAnswer`).
 export const confirmEmailChangeSchema = v.object({ confirmEmailChange: v.string() })

@@ -21,7 +21,7 @@ export class Account implements m.ClassComponent {
   #lastName = session.state.member?.lastName ?? ''
 
   oninit() {
-    accountSettings.ensureLoaded(0)
+    accountSettings.ensureLoaded(undefined, 0)
   }
 
   #nameForm() {

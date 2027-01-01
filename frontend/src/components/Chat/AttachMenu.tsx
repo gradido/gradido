@@ -143,8 +143,8 @@ export const AttachMenu = defineComponent({
     }
 
     const chooseFile = () => {
-      // The focus goes to the paperclip first: the hint's dialog hands it back, when it closes, to
-      // whatever had it when it opened -- and the entry that had it is hidden by then.
+      // the entry that was pressed is hidden with the menu; the hint gives the focus back to the
+      // paperclip once it is gone (`hidden`)
       close({ focusClip: true })
       fileHintOpen.value = true
       emit('file')
@@ -271,7 +271,7 @@ export const AttachMenu = defineComponent({
             </button>
           </div>
         </div>
-        <ChatFileHint v-model={fileHintOpen.value} lastStep={props.lastStep} />
+        <ChatFileHint v-model={fileHintOpen.value} lastStep={props.lastStep} onHidden={focus} />
       </>
     )
   },

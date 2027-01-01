@@ -129,7 +129,11 @@ test.describe('the Gradido card', () => {
 
   // shorter than the rules allow: the address would name the member by their ID
   for (const alias of [null, 'bb']) {
-    test(`is none without a user name (${alias}), and says so`, async ({ page, graphql }) => {
+    test(`is none without a user name (${alias}), and says so`, async ({ page, graphql }, info) => {
+      test.skip(
+        !info.project.name.startsWith('old'),
+        'every member has a user name since migration 0164 (users.alias NOT NULL, 3 to 20 characters)',
+      )
       await enterWallet(page, graphql, ADDRESS, {}, bibi({ alias }))
       await expect(page.getByTestId('gradido-card-empty')).toBeVisible()
       await page.getByTestId('print-gradido-sheet').click()

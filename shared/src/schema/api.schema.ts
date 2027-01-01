@@ -49,7 +49,7 @@ export type LoginBody = v.InferOutput<typeof loginBodySchema>
 export const memberResultSchema = v.object({
   gradidoID: jsonTextSchema,
   communityUuid: jsonTextSchema,
-  alias: v.nullable(v.string()),
+  alias: v.string(),
   firstName: v.nullable(v.string()),
   lastName: v.nullable(v.string()),
   language: v.string(),

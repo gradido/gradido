@@ -1,25 +1,24 @@
 // AI-GENERATED — not an architecture reference
+import { GDD_PER_HOUR } from 'shared/browser'
 import type { Sign } from '@/components/ui/Legend'
+import { IconType } from '@/components/ui/VariantIcon'
 import type { ContributionStatus, SupportTicketStatus } from '@/schema'
-
-/** What an hour of work for the community is worth. */
-export const GDD_PER_HOUR = 20
 
 /** The sign each state of a contribution carries, in its row and in the legend beside the list. */
 export const CONTRIBUTION_SIGNS: Record<ContributionStatus, Sign> = {
-  PENDING: { icon: 'bell-fill', variant: 'primary' },
-  IN_PROGRESS: { icon: 'question', variant: '205' },
-  CONFIRMED: { icon: 'check', variant: 'success' },
-  DENIED: { icon: 'x-circle', variant: 'warning' },
-  DELETED: { icon: 'trash', variant: 'danger' },
+  PENDING: { icon: IconType.bellFill, variant: 'primary' },
+  IN_PROGRESS: { icon: IconType.question, variant: '205' },
+  CONFIRMED: { icon: IconType.check, variant: 'success' },
+  DENIED: { icon: IconType.xCircle, variant: 'warning' },
+  DELETED: { icon: IconType.trash, variant: 'danger' },
 }
 
 /** The same for a support request: a question back is no colour of its own there. */
 export const SUPPORT_TICKET_SIGNS: Record<SupportTicketStatus, Sign> = {
-  OPEN: { icon: 'bell-fill', variant: 'primary' },
-  IN_PROGRESS: { icon: 'question', variant: 'primary' },
-  CLOSED: { icon: 'check', variant: 'success' },
-  DELETED: { icon: 'trash', variant: 'danger' },
+  OPEN: { icon: IconType.bellFill, variant: 'primary' },
+  IN_PROGRESS: { icon: IconType.question, variant: 'primary' },
+  CLOSED: { icon: IconType.check, variant: 'success' },
+  DELETED: { icon: IconType.trash, variant: 'danger' },
 }
 
 /** The hours an amount stands for, to two places at most. */

@@ -21,6 +21,7 @@ import {
   createSupportTicketSchema,
   createThankYouCardSchema,
   firstCreationStatusSchema,
+  gdtListSchema,
   requestEmailChangeSchema,
   resendEmailChangeSchema,
   submitFirstCreationSchema,
@@ -67,6 +68,7 @@ import {
   startFirstCreationTest,
   submitFirstCreation,
 } from './firstCreation'
+import { listGDTEntries } from './gdt'
 import { settleEventMatchingArrival } from './matching'
 import { avatarFull } from './member'
 import {
@@ -147,6 +149,7 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   keptPictureFull: [keptPictureFull, keptPictureFullSchema],
   setUserAvatar: [setUserAvatar, booleanAnswer('setUserAvatar')],
   removeUserAvatar: [removeUserAvatar, booleanAnswer('removeUserAvatar')],
+  listGDTEntries: [listGDTEntries, gdtListSchema],
   authenticateHumhubAutoLogin: [
     authenticateHumhubAutoLogin,
     v.object({ authenticateHumhubAutoLogin: v.string() }),

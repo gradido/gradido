@@ -21,7 +21,7 @@ export class FirstLoginWindows implements m.ClassComponent {
     return Boolean(deadline && Date.now() > deadline.getTime())
   }
   #isAliasNeedConfirmation(member: Member, closed: ClosableFirstLoginWindow[]): boolean {
-    return Boolean(member.alias) && member.aliasSettled === false && !closed.includes('alias')
+    return !member.aliasSettled && !closed.includes('alias')
   }
   #isMapNeedInvitation(member: Member): boolean {
     // who stands on the map already is not invited onto it
@@ -32,7 +32,7 @@ export class FirstLoginWindows implements m.ClassComponent {
   }
   #isNeedFirstCreation(member: Member, closed: ClosableFirstLoginWindow[]): boolean {
     return (
-      member.firstCreationEligible === true &&
+      member.firstCreationEligible &&
       !closed.includes('firstCreation') &&
       !(this.#isMapNeedInvitation(member) || session.state.mapInvitationShown)
     )

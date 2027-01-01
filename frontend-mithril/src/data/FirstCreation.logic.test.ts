@@ -1,10 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import { describe, expect, it } from 'bun:test'
-import {
-  FIRST_CREATION_CATEGORIES,
-  FIRST_CREATION_MAX_ENTRIES,
-  FirstCreationDraft,
-} from './FirstCreation.logic'
+import { FIRST_CREATION_MAX_ENTRIES } from 'shared/browser'
+import { FIRST_CREATION_CATEGORIES, FirstCreationDraft } from './FirstCreation.logic'
 
 const OPENING = 'Ich habe einem kranken Menschen geholfen, indem ich '
 const draft = () => new FirstCreationDraft(() => OPENING)

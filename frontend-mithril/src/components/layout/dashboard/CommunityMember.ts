@@ -29,7 +29,6 @@ export class CommunityMember implements m.ClassComponent {
   }
 
   view() {
-    const memberCount = this.#memberCountResource.value?.totalUsers
     return m(
       '.community-member.mt-3.mt-lg-0.position-relative.flex-grow-1.d-flex.flex-column',
       m(
@@ -50,11 +49,11 @@ export class CommunityMember implements m.ClassComponent {
             [
               icon(people),
               ' ',
-              m(
-                Placeholder,
-                { type: PlaceholderType.Line, waitFor: this.#memberCountResource },
-                memberCount,
-              ),
+              m(Placeholder<CommunityStatistics>, {
+                type: PlaceholderType.Line,
+                waitFor: this.#memberCountResource,
+                content: ({ totalUsers }) => totalUsers,
+              }),
               ' ',
             ],
             m('span.visually-hidden', t('community.members')),

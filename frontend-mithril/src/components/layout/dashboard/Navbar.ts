@@ -136,7 +136,7 @@ export class Navbar implements m.ClassComponent<NavbarAttrs> {
                   m(
                     '.small.navbar-like-link.pointer.mt-1',
                     { 'data-test': 'navbar-item-gradido-address' },
-                    m(GradidoAddressCopy, { alias: member.alias ?? member.gradidoID }),
+                    m(GradidoAddressCopy, { alias: member.alias }),
                   ),
                 ),
               ),

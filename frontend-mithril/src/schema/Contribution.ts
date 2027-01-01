@@ -2,6 +2,7 @@
 import {
   communityContributionsResultSchema,
   contributionFormResultSchema,
+  dateSchema,
   messageImageSchemaOf,
   ownContributionsResultSchema,
   uuidv4StringSchema,
@@ -10,13 +11,6 @@ import * as v from 'valibot'
 import { creationGroupChoiceSchema } from './CreationGroup'
 import { openCreationSchema } from './OpenCreation'
 import { gddSchema } from './Transaction'
-
-/** A moment as the server sends it, as a `Date`. */
-export const dateSchema = v.pipe(
-  v.string(),
-  v.isoTimestamp(),
-  v.transform((text) => new Date(text)),
-)
 
 export const messageImageSchema = messageImageSchemaOf(uuidv4StringSchema)
 

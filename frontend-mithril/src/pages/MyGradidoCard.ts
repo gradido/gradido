@@ -16,7 +16,7 @@ export class MyGradidoCard implements m.ClassComponent {
     if (!member) {
       return undefined
     }
-    const alias = member.alias ?? member.gradidoID
+    const { alias } = member
     return m(
       OwnCodeView,
       {

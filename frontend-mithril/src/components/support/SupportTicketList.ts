@@ -1,9 +1,9 @@
 // AI-GENERATED — not an architecture reference
+
 import CONFIG from '@frontend/config'
 import m from 'mithril'
+import { DEFAULT_PAGINATION_PAGE_SIZE } from 'shared/browser'
 import { repeatWhileVisible } from '@/browser/timer'
-import { isPhone } from '@/browser/viewport'
-import { PAGE_SIZE } from '@/components/contributions/ContributionList'
 import { Pagination } from '@/components/ui/Pagination'
 import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { Resource } from '@/data/Resource'
@@ -20,12 +20,12 @@ export type SupportTicketListAttrs = { page: number }
  */
 export class SupportTicketList implements m.ClassComponent<SupportTicketListAttrs> {
   // the page shown, by its number: another page asks anew
-  #list = new Resource<SupportTicketPage>(({ currentPage }) =>
+  #list = new Resource(({ currentPage }: { currentPage: number }) =>
     restRequest(
       (headers) =>
         restClient.api['support-tickets'].get({
           headers,
-          query: { currentPage: Number(currentPage), pageSize: PAGE_SIZE },
+          query: { currentPage, pageSize: DEFAULT_PAGINATION_PAGE_SIZE },
         }),
       supportTicketsSchema,
     ),
@@ -46,7 +46,7 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
 
   // the current page now, not an answer of minutes ago
   #load() {
-    return this.#list.ensureLoaded(0, { currentPage: this.#page })
+    return this.#list.ensureLoaded({ currentPage: this.#page }, 0)
   }
 
   // After a write the list is read anew, and whoever waits for that is told once the newest read is
@@ -65,45 +65,43 @@ export class SupportTicketList implements m.ClassComponent<SupportTicketListAttr
 
   view({ attrs: { page } }: m.Vnode<SupportTicketListAttrs>) {
     this.#page = page
-    this.#list.ensureLoaded(undefined, { currentPage: page })
-    const answer = this.#list.value
-    const pages = Math.ceil((answer?.count ?? 0) / PAGE_SIZE)
+    this.#list.ensureLoaded({ currentPage: page })
+    const pages = Math.ceil((this.#list.value?.count ?? 0) / DEFAULT_PAGINATION_PAGE_SIZE)
     return [
       // a list that could not be read is no empty list
-      !answer
-        ? m(Placeholder, { type: PlaceholderType.Row, waitFor: this.#list })
-        : answer.tickets.length === 0
-          ? m(
-              '.page-text',
-              { 'data-test': 'support-no-requests' },
-              page === 1 ? t('support.noRequests') : t('contribution.noContributions.emptyPage'),
-            )
-          : m(
-              '.support-ticket-list',
-              answer.tickets.map((ticket) =>
-                m(
-                  '.mb-3',
-                  { key: ticket.id, id: `supportTicket-${ticket.id}` },
-                  m(SupportTicketRow, {
-                    ticket,
-                    open: this.#open === ticket.id,
-                    ontoggle: () => {
-                      this.#open = this.#open === ticket.id ? undefined : ticket.id
-                    },
-                    onchanged: (onread) => this.#readAnew(onread),
-                  }),
+      m(Placeholder<SupportTicketPage>, {
+        type: PlaceholderType.Row,
+        waitFor: this.#list,
+        content: (list) =>
+          list.tickets.length === 0
+            ? m(
+                '.page-text',
+                { 'data-test': 'support-no-requests' },
+                page === 1 ? t('support.noRequests') : t('contribution.noContributions.emptyPage'),
+              )
+            : m(
+                '.support-ticket-list',
+                list.tickets.map((ticket) =>
+                  m(
+                    '.mb-3',
+                    { key: ticket.id, id: `supportTicket-${ticket.id}` },
+                    m(SupportTicketRow, {
+                      ticket,
+                      open: this.#open === ticket.id,
+                      ontoggle: () => {
+                        this.#open = this.#open === ticket.id ? undefined : ticket.id
+                      },
+                      onchanged: (onread) => this.#readAnew(onread),
+                    }),
+                  ),
                 ),
               ),
-            ),
-      answer &&
-        (pages > 1 || page > 1) &&
-        m(Pagination, {
-          class: 'mt-3 flex-wrap',
-          page,
-          pages: Math.max(pages, page),
-          limit: isPhone() ? 3 : 5,
-          onpage: (to: number) => m.route.set(`/support/my-requests/${to}`),
-        }),
+      }),
+      m(Pagination, {
+        page,
+        pages,
+        onpage: (to: number) => m.route.set(`/support/my-requests/${to}`),
+      }),
     ]
   }
 }
