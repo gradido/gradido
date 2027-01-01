@@ -774,6 +774,10 @@ export class UserResolver {
       gmsPublishLocation: gmsPublishLocation?.valueOf(),
       location: gmsLocation ? Location2Point(gmsLocation) : undefined,
       aboutMe,
+      // Still set where a delete in the GMS did not get through, or its answer was lost. Whoever
+      // joins is sent whole, entries included, and by a later save if this one's hand-over fails.
+      gmsRegistered: joinsGms ? false : undefined,
+      gmsRegisteredAt: joinsGms ? null : undefined,
     }
     const changedSettings = getChangedFields(user, settings)
 
@@ -820,8 +824,20 @@ export class UserResolver {
       aliasChanged = true
     }
 
-    // early exit if no update was made
-    if (!changedSettings.success && !aliasChanged && newPasswordHash === undefined) {
+    // the GMS and HumHub are sent the whole member as they are after this save
+    const updatedUser = {
+      ...user,
+      ...(changedSettings.success && changedSettings.value),
+      alias: alias || user.alias,
+    }
+
+    const mustLeaveGms =
+      CONFIG.GMS_ACTIVE && !updatedUser.gmsAllowed && (gmsConsentWithdrawn || user.gmsRegistered)
+
+    // early exit if no update was made. Not while the GMS still holds a member who does not take
+    // part: an earlier save may have stored that and failed before it told the GMS.
+    const updated = changedSettings.success || aliasChanged || newPasswordHash !== undefined
+    if (!updated && !mustLeaveGms) {
       return true
     }
 
@@ -855,26 +871,17 @@ export class UserResolver {
     }
     logger.info('updateUserInfos() successfully finished...')
     logger.debug('writing User data successful...')
-    await dbInsertEvent({
-      type: EventType.USER_INFO_UPDATE,
-      affectedUserId: user.id,
-      actingUserId: user.id,
-    })
-
-    // the GMS and HumHub are sent the whole member as they are after this save
-    const updatedUser = {
-      ...user,
-      ...(changedSettings.success && changedSettings.value),
-      alias: alias || user.alias,
+    if (updated) {
+      await dbInsertEvent({
+        type: EventType.USER_INFO_UPDATE,
+        affectedUserId: user.id,
+        actingUserId: user.id,
+      })
     }
 
     // validate if user settings are changed with relevance to update gms-user
     try {
-      if (
-        CONFIG.GMS_ACTIVE &&
-        !updatedUser.gmsAllowed &&
-        (gmsConsentWithdrawn || user.gmsRegistered)
-      ) {
+      if (mustLeaveGms) {
         // The member does not take part, and the GMS may hold them anyway: they just
         // left, or a copy was made of them that never should have been. Deleting over
         // there is idempotent, so doing it once too often costs one request, while
@@ -891,7 +898,7 @@ export class UserResolver {
           // and everything of theirs, and this is what brings the entries back when
           // they join again. For a member the GMS already holds, sending the settings
           // alone is enough and leaves their entries untouched.
-          const sent = await sendUsersToGms([updatedUser], homeCom, !user.gmsRegistered)
+          const sent = await sendUsersToGms([updatedUser], homeCom, !updatedUser.gmsRegistered)
           logger.debug(`sendUserToGms successfully.`)
           // The words of a member's entries are worked out only while the member takes part
           // (mayReachTheGms), so a member who joins with this save - registered through an event

@@ -155,6 +155,9 @@ export async function removeMatchingEntryFromGms(uuid: Uuid): Promise<void> {
  *
  * Until now nothing was sent in that case at all: switching GMS off left the copy
  * over there untouched, for good. This is the path that honours the withdrawal.
+ *
+ * The member counts as registered until a delete got through: where every try fails, or the
+ * server stops in between, the next save of a member who does not take part tries again.
  */
 export async function removeUserFromGms(userId: number, gradidoId: Uuid): Promise<void> {
   const gms = await findGmsApiKey()
@@ -162,8 +165,12 @@ export async function removeUserFromGms(userId: number, gradidoId: Uuid): Promis
     return
   }
 
-  try {
+  const removeAndForget = async () => {
     await deleteGmsUser(gms.apiKey, gradidoId)
+    await forgetGmsRegistration(userId)
+  }
+  try {
+    await removeAndForget()
   } catch (e) {
     logger.warn(`could not delete user ${userId} from the GMS: ${e}`)
     // Named by id: where every retry fails too, the last line says whose copy may remain.
@@ -171,11 +178,10 @@ export async function removeUserFromGms(userId: number, gradidoId: Uuid): Promis
     // (gmsUserDeletesUnderWay.ts).
     retryInBackground(
       `deleting user ${userId} from the GMS`,
-      () => deleteGmsUser(gms.apiKey, gradidoId),
+      removeAndForget,
       noteUserDeleteUnderWay(userId),
     )
   }
-  await forgetGmsRegistration(userId)
 }
 
 /**
@@ -187,8 +193,8 @@ export async function removeUserFromGms(userId: number, gradidoId: Uuid): Promis
  * consent.
  *
  * For every account, whatever its row says about the GMS. The row can say "does not take
- * part, not held" for a member who stands over there all the same -- a delete after a
- * withdrawn consent that failed for good clears the note here and leaves the copy there.
+ * part, not held" for a member who stands over there all the same -- one whose publish was
+ * taken there and failed here before it was noted.
  * Deleting there is idempotent and answers for a member it does not know as for one it
  * took off, so asking once too often costs a request and nothing else.
  *
@@ -275,6 +281,11 @@ async function handOverRestoredUser(user: UserSelect): Promise<void> {
     if (!gms) {
       return
     }
+    // Still set where the delete of the deletion did not get through, or its answer was lost.
+    // Cleared first, so that a hand-over that fails now leaves a later save to send them whole.
+    if (user.gmsRegistered) {
+      await forgetGmsRegistration(user.id)
+    }
     // false where the GMS did not take them and GMS_CREATE_USER_THROW_ERRORS is off: the
     // line it writes then names nobody, so this one does.
     if (!(await sendUsersToGms([user], gms.community, true))) {
@@ -308,10 +319,9 @@ async function takeOffAgainIfDeletedMeanwhile(user: UserSelect): Promise<void> {
 }
 
 /**
- * From here on the member counts as no longer being in the GMS - also when the delete
- * just failed and is still being retried. The flag decides whether a later publish
- * registers them again first, and getting that wrong is one-sided: a needless upsert
- * costs one request, while a skipped one writes an entry that belongs to nobody.
+ * From here on the member counts as no longer being in the GMS. The flag decides whether a
+ * later publish registers them again first, and getting that wrong is one-sided: a needless
+ * upsert costs one request, while a skipped one writes an entry that belongs to nobody.
  */
 async function forgetGmsRegistration(userId: number): Promise<void> {
   const cleared = await dbClearGmsRegistration(userId)

@@ -175,13 +175,16 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
 
       await expect(removeDeletedUserFromGms(7, MEMBER_UUID)).resolves.toBeUndefined()
       expect(deleteMock).toHaveBeenCalledTimes(1)
-      // From here on they count as gone: a later publish registers them anew.
-      expect(clearRegistrationMock).toHaveBeenCalledWith(7)
+      // The copy may still be there, so they go on counting as registered ...
+      expect(clearRegistrationMock).not.toHaveBeenCalled()
 
       jest.advanceTimersByTime(2000)
-      await Promise.resolve()
+      await letItGoOn()
       expect(deleteMock).toHaveBeenCalledTimes(2)
       expect(deleteMock).toHaveBeenLastCalledWith(API_KEY, MEMBER_UUID)
+      // ... until a try gets through.
+      expect(clearRegistrationMock).toHaveBeenCalledTimes(1)
+      expect(clearRegistrationMock).toHaveBeenCalledWith(7)
     })
 
     // ⛔ A try that came after the member was handed over again would take off the member
@@ -239,6 +242,8 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
       expect(logger.error).toHaveBeenCalledWith(
         'deleting user 7 from the GMS still failing after 3 retries - GMS copy may remain',
       )
+      // The mark stays, so that the next save of a member who does not take part tries again.
+      expect(clearRegistrationMock).not.toHaveBeenCalled()
     })
 
     it('does not fail where the community cannot be read', async () => {
@@ -272,6 +277,18 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
 
       expect(markRegisteredMock).toHaveBeenCalledWith([7])
       expect(deleteMock).not.toHaveBeenCalled()
+    })
+
+    // The delete of the deletion did not get through, so the row still says "registered". It is
+    // cleared before the hand-over: should that fail, a later save sends the whole member.
+    it('clears a registration left over from the deletion before the hand-over', async () => {
+      await returnRestoredUserToGms(member({ gmsRegistered: true }))
+
+      expect(clearRegistrationMock).toHaveBeenCalledWith(7)
+      expect(clearRegistrationMock.mock.invocationCallOrder[0]).toBeLessThan(
+        upsertMock.mock.invocationCallOrder[0],
+      )
+      expect(markRegisteredMock).toHaveBeenCalledWith([7])
     })
 
     it.each([
