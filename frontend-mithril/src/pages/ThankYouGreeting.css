@@ -130,6 +130,34 @@
   font-weight: 600;
 }
 
+/* a field of the form: label, input and hint as the fields around it, at the same gaps */
+.thank-you-greeting .tyg-field .b-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* the size of `.small`, as the hints of the other fields: the template's 80 %, not Bootstrap's */
+.thank-you-greeting .tyg-field .form-text {
+  margin: 0;
+  font-size: 80%;
+}
+
+/* the form's button stands under the card, in the middle, as the other steps' buttons */
+.thank-you-greeting .tyg-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.thank-you-greeting .tyg-words > .tyg-card {
+  align-self: stretch;
+}
+
+.thank-you-greeting .tyg-submit {
+  margin-top: 1.25rem;
+}
+
 .thank-you-greeting .tyg-hint,
 .thank-you-greeting .tyg-line-group-title {
   color: var(--bs-secondary-color, #6c757d);

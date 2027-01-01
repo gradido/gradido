@@ -474,12 +474,16 @@ test.describe('a greeting among the links', () => {
       })
       await duplicate(page)
       await expect(page).toHaveURL(/\/thank-you-greeting\?step=words$/)
-      await expect(byTest(page, 'thank-you-greeting-name')).toHaveValue('Mona')
+      await expect(
+        page.getByLabel(text('thank-you-greeting.words.for-whom'), { exact: true }),
+      ).toHaveValue('Mona')
       await expect(byTest(page, 'thank-you-greeting-line-help')).toHaveAttribute(
         'aria-pressed',
         'true',
       )
-      await expect(byTest(page, 'thank-you-greeting-words-input')).toHaveValue('Für die Blumen.')
+      await expect(
+        page.getByLabel(text('thank-you-greeting.words.own-words'), { exact: true }),
+      ).toHaveValue('Für die Blumen.')
       await expect(
         page.getByLabel(text('thank-you-greeting.words.amount'), { exact: true }),
       ).toHaveValue('12,5')
@@ -552,7 +556,9 @@ test.describe('a greeting among the links', () => {
       )
       await expect(page).toHaveURL(/\/thank-you-greeting$/)
       await byTest(page, 'thank-you-greeting-next').click()
-      await expect(byTest(page, 'thank-you-greeting-words-input')).toHaveValue('Für die Blumen.')
+      await expect(
+        page.getByLabel(text('thank-you-greeting.words.own-words'), { exact: true }),
+      ).toHaveValue('Für die Blumen.')
     })
   })
 

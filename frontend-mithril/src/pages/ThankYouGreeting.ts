@@ -10,14 +10,23 @@ import {
   thankYouPictureInput,
 } from '@frontend/utils/thankYouPicture'
 import m from 'mithril'
-import { THANK_YOU_LINE_MAX_CHARS, THANK_YOU_RECIPIENT_NAME_MAX_CHARS } from 'shared/browser'
+import { THANK_YOU_RECIPIENT_NAME_MAX_CHARS } from 'shared/browser'
 import * as v from 'valibot'
 import { backOrOverview } from '@/browser/back'
 import { GreetingDone } from '@/components/greeting/GreetingDone'
+import {
+  LINES,
+  LineChoice,
+  type LineChoiceValue,
+  type LineKey,
+  lineOf,
+  OWN,
+} from '@/components/greeting/LineChoice'
 import { type GreetingPhoto, PictureChoice } from '@/components/greeting/PictureChoice'
 import { GreetingSheet } from '@/components/redeem/GreetingSheet'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
+import { Form } from '@/components/ui/form/Form'
 import { type LinkDraft, linkDraft } from '@/data/linkDraft'
 import { greetingParts } from '@/data/Redeem.logic'
 import { balance } from '@/data/Resource'
@@ -53,41 +62,26 @@ const greetingNumberSchema = v.fallback(
   Number.NaN,
 )
 
-const LINES = {
-  help: () => t('thank-you-greeting.line.help'),
-  talk: () => t('thank-you-greeting.line.talk'),
-  time: () => t('thank-you-greeting.line.time'),
-  effort: () => t('thank-you-greeting.line.effort'),
-  'just-so': () => t('thank-you-greeting.line.just-so'),
-  encouragement: () => t('thank-you-greeting.line.encouragement'),
-  appreciation: () => t('thank-you-greeting.line.appreciation'),
-  joy: () => t('thank-you-greeting.line.joy'),
-  welcome: () => t('thank-you-greeting.line.welcome'),
-  birthday: () => t('thank-you-greeting.line.birthday'),
-  recovery: () => t('thank-you-greeting.line.recovery'),
-  farewell: () => t('thank-you-greeting.line.farewell'),
+/**
+ * The rule of the words step, one for its form: the memo is the line and the words, and fits as
+ * one; without a line, the line says what is wrong.
+ */
+function wordsSchema(line: string, balanceNow: number) {
+  const memoIssue = (words: string) =>
+    line ? v.safeParse(memoSchema(), greetingMemo(line, words)).issues?.[0].message : undefined
+  return v.object({
+    recipientName: v.pipe(v.string(), v.maxLength(THANK_YOU_RECIPIENT_NAME_MAX_CHARS)),
+    line: v.pipe(v.string(), v.nonEmpty(t('thank-you-greeting.words.missing'))),
+    words: v.pipe(
+      v.string(),
+      v.check(
+        (words) => !memoIssue(words),
+        (issue) => memoIssue(String(issue.input)) ?? '',
+      ),
+    ),
+    amount: amountSchema(linkAmountMax(balanceNow)),
+  })
 }
-type LineKey = keyof typeof LINES
-
-const LINE_GROUPS: { name: string; title: () => string; lines: LineKey[] }[] = [
-  {
-    name: 'for-something',
-    title: () => t('thank-you-greeting.group.for-something'),
-    lines: ['help', 'talk', 'time', 'effort'],
-  },
-  {
-    name: 'just-so',
-    title: () => t('thank-you-greeting.group.just-so'),
-    lines: ['just-so', 'encouragement', 'appreciation', 'joy'],
-  },
-  {
-    name: 'occasion',
-    title: () => t('thank-you-greeting.group.occasion'),
-    lines: ['welcome', 'birthday', 'recovery', 'farewell'],
-  },
-]
-const QUICK_LINES: LineKey[] = ['help', 'talk', 'just-so', 'joy']
-const OWN = 'own'
 
 // how long the photo of a duplicated greeting is waited for, before the page says it did not come
 const PHOTO_TAKEOVER_MAX_MS = 15_000
@@ -131,7 +125,7 @@ function passedMark() {
 type Written = {
   motif: string | null
   photo: GreetingPhoto | null
-  lineChoice: LineKey | typeof OWN | null
+  lineChoice: LineChoiceValue
   ownLine: string
   words: string
   amount: string
@@ -149,11 +143,10 @@ export class ThankYouGreeting implements m.ClassComponent {
   #motif: string | null = THANK_YOU_MOTIF_KEYS[0]
   #photo: GreetingPhoto | null = null
   #recipientName = ''
-  #lineChoice: LineKey | typeof OWN | null = null
+  #lineChoice: LineChoiceValue = null
   #ownLine = ''
   #words = ''
   #amount = ''
-  #allLinesOpen = false
   // "Weiter" was pressed: what is wrong is said from now on
   #tried = false
   #greetingNumber = 1
@@ -267,7 +260,7 @@ export class ThankYouGreeting implements m.ClassComponent {
       right = step === 'done' ? undefined : '/transactions'
     } else if (step === 'done' || !this.#reached.has(step)) {
       right = this.#here()
-    } else if (step === 'preview' && !this.#formValid()) {
+    } else if (step === 'preview' && !v.is(this.#wordsSchema(), this.#values())) {
       this.#tried = true
       right = this.#here('words')
     }
@@ -298,38 +291,24 @@ export class ThankYouGreeting implements m.ClassComponent {
   }
 
   #line() {
-    if (this.#lineChoice === OWN) {
-      return this.#ownLine.trim()
-    }
-    return this.#lineChoice ? LINES[this.#lineChoice]() : ''
+    return lineOf(this.#lineChoice, this.#ownLine)
   }
 
   #memo() {
     return greetingMemo(this.#line(), this.#words)
   }
 
-  #lineError() {
-    return this.#line() === '' ? t('thank-you-greeting.words.missing') : ''
+  #wordsSchema() {
+    return wordsSchema(this.#line(), Number(balance.value?.balance ?? 0))
   }
 
-  // the line goes into the memo: its error first, the memo's only where there is a line
-  #memoError() {
-    if (this.#lineError()) {
-      return ''
+  #values() {
+    return {
+      recipientName: this.#recipientName,
+      line: this.#line(),
+      words: this.#words,
+      amount: this.#amount,
     }
-    return v.safeParse(memoSchema(), this.#memo()).issues?.[0].message ?? ''
-  }
-
-  #amountSchema() {
-    return amountSchema(linkAmountMax(Number(balance.value?.balance ?? 0)))
-  }
-
-  #formValid() {
-    return (
-      !this.#lineError() &&
-      !this.#memoError() &&
-      v.safeParse(this.#amountSchema(), this.#amount).success
-    )
   }
 
   #greeting() {
@@ -342,7 +321,7 @@ export class ThankYouGreeting implements m.ClassComponent {
   }
 
   async #create() {
-    const amount = v.parse(this.#amountSchema(), this.#amount)
+    const amount = v.parse(this.#wordsSchema().entries.amount, this.#amount)
     if (this.#pending || this.#created) {
       return
     }
@@ -424,7 +403,6 @@ export class ThankYouGreeting implements m.ClassComponent {
     this.#words = written.words
     this.#amount = written.amount
     this.#recipientName = ''
-    this.#allLinesOpen = false
     this.#tried = false
     this.#created = undefined
     this.#written = undefined
@@ -550,173 +528,92 @@ export class ThankYouGreeting implements m.ClassComponent {
     )
   }
 
-  #chip(key: LineKey) {
-    const chosen = this.#lineChoice === key
+  #wordsStep() {
+    const schema = this.#wordsSchema()
+    const next = m(
+      BusyButton,
+      { class: 'btn-md btn-gradido', 'data-test': 'thank-you-greeting-next' },
+      t('thank-you-greeting.next'),
+    )
     return m(
-      'button.tyg-chip',
+      Form<typeof schema>,
       {
-        key,
-        type: 'button',
-        class: chosen ? 'is-chosen' : undefined,
-        'aria-pressed': String(chosen),
-        'data-test': `thank-you-greeting-line-${key}`,
-        onclick: () => {
-          this.#lineChoice = chosen ? null : key
+        class: 'tyg-words',
+        schema,
+        submitBusyButton: next,
+        submitPlaceClass: 'tyg-submit',
+        'data-test': 'thank-you-greeting-words',
+        onsubmit: () => {
+          this.#createError = ''
+          this.#go('preview')
         },
       },
-      LINES[key](),
-    )
-  }
-
-  #wordsStep() {
-    const lineError = this.#tried ? this.#lineError() : ''
-    const memoError = this.#tried ? this.#memoError() : ''
-    const amountRule = this.#amountSchema()
-    // a suggestion chosen among all twelve stays in sight once they are closed
-    const shownLines =
-      this.#lineChoice && this.#lineChoice !== OWN && !QUICK_LINES.includes(this.#lineChoice)
-        ? [...QUICK_LINES, this.#lineChoice]
-        : QUICK_LINES
-    return m(
-      'section',
-      { 'data-test': 'thank-you-greeting-words' },
       m(
         '.tyg-card.bg-white.app-box-shadow.gradido-border-radius',
         m(
           '.tyg-field',
-          m(
-            'label.tyg-label',
-            { for: 'thank-you-greeting-name' },
-            t('thank-you-greeting.words.for-whom'),
-          ),
-          m('input#thank-you-greeting-name.form-control', {
+          {
+            // the next greeting starts at whom it is for
+            oncreate: ({ dom }: m.VnodeDOM) => {
+              const input = dom.querySelector('input')
+              if (this.#focusName && input) {
+                this.#focusName = false
+                input.focus()
+              }
+            },
+          },
+          m(Field<typeof schema.entries.recipientName>, {
+            label: t('thank-you-greeting.words.for-whom'),
+            labelClass: 'tyg-label',
+            name: 'recipientName',
+            id: 'thank-you-greeting-name',
+            schema: schema.entries.recipientName,
+            defaultValue: this.#recipientName,
             type: 'text',
             autocomplete: 'off',
             maxlength: THANK_YOU_RECIPIENT_NAME_MAX_CHARS,
-            value: this.#recipientName,
-            'aria-describedby': 'thank-you-greeting-name-hint',
-            'data-test': 'thank-you-greeting-name',
-            oncreate: ({ dom }: m.VnodeDOM) => {
-              if (this.#focusName && dom instanceof HTMLInputElement) {
-                this.#focusName = false
-                dom.focus()
-              }
-            },
-            oninput: (event: Event & { currentTarget: HTMLInputElement }) => {
-              this.#recipientName = event.currentTarget.value
+            hint: t('thank-you-greeting.words.for-whom-hint'),
+            touched: this.#tried,
+            oninput: (_value, typed) => {
+              this.#recipientName = typed
             },
           }),
-          m(
-            '#thank-you-greeting-name-hint.tyg-hint.small',
-            t('thank-you-greeting.words.for-whom-hint'),
-          ),
         ),
-        m(
-          '.tyg-field',
-          {
-            role: 'group',
-            'aria-labelledby': 'thank-you-greeting-line-label',
-            'aria-describedby': lineError ? 'thank-you-greeting-line-error' : undefined,
+        m(LineChoice, {
+          choice: this.#lineChoice,
+          ownLine: this.#ownLine,
+          schema: schema.entries.line,
+          touched: this.#tried,
+          onchoose: (choice) => {
+            this.#lineChoice = choice
           },
-          m('#thank-you-greeting-line-label.tyg-label', t('thank-you-greeting.words.line')),
-          this.#allLinesOpen
-            ? LINE_GROUPS.map((group) =>
-                m(
-                  '.tyg-line-group',
-                  { key: group.name, 'data-test': `thank-you-greeting-group-${group.name}` },
-                  m('.tyg-line-group-title.small', group.title()),
-                  m(
-                    '.tyg-chips',
-                    group.lines.map((key) => this.#chip(key)),
-                  ),
-                ),
-              )
-            : m(
-                '.tyg-chips',
-                shownLines.map((key) => this.#chip(key)),
-              ),
-          m(
-            '.tyg-line-more',
-            m(
-              'button.tyg-link',
-              {
-                type: 'button',
-                'aria-expanded': String(this.#allLinesOpen),
-                'data-test': 'thank-you-greeting-all-lines',
-                onclick: () => {
-                  this.#allLinesOpen = !this.#allLinesOpen
-                },
-              },
-              t('thank-you-greeting.words.all-lines'),
-            ),
-            m(
-              'button.tyg-link',
-              {
-                type: 'button',
-                'aria-pressed': String(this.#lineChoice === OWN),
-                'data-test': 'thank-you-greeting-own-line',
-                onclick: () => {
-                  this.#lineChoice = this.#lineChoice === OWN ? null : OWN
-                },
-              },
-              t('thank-you-greeting.words.own-line'),
-            ),
-          ),
-          this.#lineChoice === OWN
-            ? m('input.form-control', {
-                type: 'text',
-                autocomplete: 'off',
-                maxlength: THANK_YOU_LINE_MAX_CHARS,
-                value: this.#ownLine,
-                class: lineError ? 'is-invalid' : undefined,
-                'aria-label': t('thank-you-greeting.words.own-line'),
-                'aria-describedby': lineError ? 'thank-you-greeting-line-error' : undefined,
-                'data-test': 'thank-you-greeting-own-line-input',
-                oninput: (event: Event & { currentTarget: HTMLInputElement }) => {
-                  this.#ownLine = event.currentTarget.value
-                },
-              })
-            : undefined,
-          lineError
-            ? m(
-                '#thank-you-greeting-line-error.tyg-error.small',
-                { role: 'alert', 'data-test': 'thank-you-greeting-line-error' },
-                lineError,
-              )
-            : undefined,
-        ),
+          onownline: (typed) => {
+            this.#ownLine = typed
+          },
+        }),
         m(
           '.tyg-field',
-          m(
-            'label.tyg-label',
-            { for: 'thank-you-greeting-words-input' },
-            t('thank-you-greeting.words.own-words'),
-          ),
-          m('textarea#thank-you-greeting-words-input.form-control', {
+          m(Field<typeof schema.entries.words>, {
+            label: t('thank-you-greeting.words.own-words'),
+            labelClass: 'tyg-label',
+            name: 'words',
+            id: 'thank-you-greeting-words-input',
+            schema: schema.entries.words,
+            defaultValue: this.#words,
+            textarea: true,
             rows: 4,
-            value: this.#words,
-            class: memoError ? 'is-invalid' : undefined,
-            style: { height: 'auto', resize: 'none' },
-            'aria-describedby': memoError ? 'thank-you-greeting-memo-error' : undefined,
-            'data-test': 'thank-you-greeting-words-input',
-            oninput: (event: Event & { currentTarget: HTMLTextAreaElement }) => {
-              this.#words = event.currentTarget.value
+            touched: this.#tried,
+            oninput: (_value, typed) => {
+              this.#words = typed
             },
           }),
-          memoError
-            ? m(
-                '#thank-you-greeting-memo-error.tyg-error.small',
-                { role: 'alert', 'data-test': 'thank-you-greeting-memo-error' },
-                memoError,
-              )
-            : undefined,
         ),
         m(
           '.tyg-amount',
-          m(Field<typeof amountRule>, {
+          m(Field<typeof schema.entries.amount>, {
             label: t('thank-you-greeting.words.amount'),
             name: 'amount',
-            schema: amountRule,
+            schema: schema.entries.amount,
             defaultValue: this.#amount,
             placeholder: '0.01',
             inputmode: 'decimal',
@@ -729,13 +626,6 @@ export class ThankYouGreeting implements m.ClassComponent {
           }),
         ),
       ),
-      this.#next(() => {
-        this.#tried = true
-        if (this.#formValid()) {
-          this.#createError = ''
-          this.#go('preview')
-        }
-      }),
     )
   }
 
@@ -757,7 +647,7 @@ export class ThankYouGreeting implements m.ClassComponent {
         '.tyg-paper',
         m(GreetingSheet, {
           link: {
-            amount: Number(v.parse(this.#amountSchema(), this.#amount)),
+            amount: Number(v.parse(this.#wordsSchema().entries.amount, this.#amount)),
             memo: this.#memo(),
             greeting: { ...this.#greeting(), hasPicture: photo !== null },
             senderUser: { alias: member?.alias ?? '', gradidoID: member?.gradidoID ?? '' },

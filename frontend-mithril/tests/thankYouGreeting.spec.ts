@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 // Writing a thank-you greeting: a picture, the words and the Gradido, a look at the card as the
 // other person will see it, then the link to hand on.
-import type { Page } from '@playwright/test'
+import type { Page, TestInfo } from '@playwright/test'
 import { expect, Failure, test } from './fixtures/graphql'
 import { CHOSEN_PICTURE, SENT_PICTURE, sameElementPicture } from './fixtures/picture'
 import { text } from './fixtures/texts'
@@ -29,11 +29,28 @@ const next = (page: Page) => byTest(page, 'thank-you-greeting-next')
 const port = (page: Page) => byTest(page, 'gradido-address-host')
 const amountField = (page: Page) =>
   page.getByLabel(text('thank-you-greeting.words.amount'), { exact: true })
+const nameField = (page: Page) =>
+  page.getByLabel(text('thank-you-greeting.words.for-whom'), { exact: true })
+const wordsField = (page: Page) =>
+  page.getByLabel(text('thank-you-greeting.words.own-words'), { exact: true })
+
+// "Weiter" where something does not fit: the old wallet says what once it is pressed, the new one
+// keeps it locked and says so as the pointer goes to it
+async function nextDespite(page: Page, info: TestInfo) {
+  if (info.project.name.startsWith('old')) {
+    await next(page).click()
+    return
+  }
+  await expect(next(page)).toBeDisabled()
+  // a pointer that comes to it from elsewhere; a locked button hears none, the place around it does
+  await page.mouse.move(0, 0)
+  await next(page).locator('xpath=..').hover()
+}
 
 async function fillWords(page: Page, name = 'Mona') {
-  await byTest(page, 'thank-you-greeting-name').fill(name)
+  await nameField(page).fill(name)
   await byTest(page, 'thank-you-greeting-line-help').click()
-  await byTest(page, 'thank-you-greeting-words-input').fill('Für die Blumen.')
+  await wordsField(page).fill('Für die Blumen.')
   await amountField(page).fill('10')
 }
 
@@ -62,6 +79,8 @@ test('goes from the picture over the words to the card, and hands the link on', 
   await sameElementPicture(greeting, info, 'thank-you-greeting-words', [
     port(page),
     // green with a tick in the Mithril wallet, as every field that fits
+    nameField(page),
+    wordsField(page),
     amountField(page),
   ])
 
@@ -102,7 +121,10 @@ test('goes from the picture over the words to the card, and hands the link on', 
   await expect(page).toHaveURL(/\/transactions$/)
 })
 
-test('asks for a first line, takes an own one, and shows all twelve', async ({ page, graphql }) => {
+test('asks for a first line, takes an own one, and shows all twelve', async ({
+  page,
+  graphql,
+}, info) => {
   await enterWallet(page, graphql, 'thank-you-greeting', {
     createTransactionLink: created({
       motif: 'heart-leaves',
@@ -112,7 +134,7 @@ test('asks for a first line, takes an own one, and shows all twelve', async ({ p
   })
   await next(page).click()
   await amountField(page).fill('10')
-  await next(page).click()
+  await nextDespite(page, info)
   await expect(byTest(page, 'thank-you-greeting-line-error')).toHaveText(
     text('thank-you-greeting.words.missing'),
   )
@@ -143,16 +165,25 @@ test('asks for a first line, takes an own one, and shows all twelve', async ({ p
 test('takes no more than the balance can carry for the days the link waits', async ({
   page,
   graphql,
-}) => {
+}, info) => {
   await enterWallet(page, graphql, 'thank-you-greeting')
   await next(page).click()
   await fillWords(page)
   await amountField(page).fill('100')
-  await next(page).click()
+  await nextDespite(page, info)
   await expect(page).toHaveURL(/step=words$/)
   const [tooMuch] = text('form.validation.amount.max', { max: '§' }).split('§')
   await expect(page.getByText(tooMuch, { exact: false })).toBeVisible()
   expect(graphql.sentFor('createTransactionLink')).toHaveLength(0)
+})
+
+test('goes on to the card by Enter as well', async ({ page, graphql }, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet goes on by the button only')
+  await enterWallet(page, graphql, 'thank-you-greeting')
+  await next(page).click()
+  await fillWords(page)
+  await nameField(page).press('Enter')
+  await expect(page).toHaveURL(/step=preview$/)
 })
 
 test('starts at the picture where a later step is opened by its address', async ({
@@ -236,7 +267,7 @@ test('says why the link was not made, and keeps what was written', async ({ page
   await expect(byTest(page, 'thank-you-greeting-create-error')).toHaveText(/the server is asleep/)
   await expect(page).toHaveURL(/step=preview$/)
   await page.goBack()
-  await expect(byTest(page, 'thank-you-greeting-name')).toHaveValue('Mona')
+  await expect(nameField(page)).toHaveValue('Mona')
 })
 
 test('writes another for somebody else, with the same words', async ({ page, graphql }) => {
@@ -250,10 +281,10 @@ test('writes another for somebody else, with the same words', async ({ page, gra
   await byTest(page, 'thank-you-greeting-another').click()
 
   await expect(page).toHaveURL(/step=words&greeting=2$/)
-  await expect(byTest(page, 'thank-you-greeting-name')).toHaveValue('')
-  await expect(byTest(page, 'thank-you-greeting-name')).toBeFocused()
+  await expect(nameField(page)).toHaveValue('')
+  await expect(nameField(page)).toBeFocused()
   await expect(byTest(page, 'thank-you-greeting-line-help')).toHaveAttribute('aria-pressed', 'true')
-  await expect(byTest(page, 'thank-you-greeting-words-input')).toHaveValue('Für die Blumen.')
+  await expect(wordsField(page)).toHaveValue('Für die Blumen.')
   // back to the second one's picture, and no further into the first one's steps
   await page.goBack()
   await expect(page).toHaveURL(/\/thank-you-greeting\?greeting=2$/)
