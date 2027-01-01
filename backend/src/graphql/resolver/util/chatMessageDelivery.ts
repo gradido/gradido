@@ -9,7 +9,6 @@ import {
   chatMessageMailState,
   chatMessageWireSchema,
   databaseErrorCode,
-  gradidoIdOf,
   readChatMemberMutedAt,
   recordChatMessageDelivery,
   recordChatMessageMailState,
@@ -28,7 +27,6 @@ import {
   ChatMessageSelect,
   CommunitiesSelect,
   DbUser,
-  User as LegacyUser,
   UserSelect,
 } from 'database'
 import { getLogger } from 'log4js'
@@ -60,7 +58,7 @@ const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.util.cha
 
 export interface ChatMessageLocalDelivery {
   senderUser: UserSelect
-  recipientUser: DbUser | LegacyUser
+  recipientUser: DbUser
   subject: string | null
   body: string
   /** The sender's wish after the wake-up rule (chatMessageNotify); the form always mails. */
@@ -103,7 +101,7 @@ export interface ChatMessageForwarded {
  * and nothing is mailed; the form's mail goes out regardless. The row says what became of the
  * mail (E-034, `mail_state`): MAILED where one went out, MUTED where one was asked for and the
  * recipient muted the conversation, nothing where none was asked for -- or where none went out:
- * the recipient has no address, mail is switched off, or the transport failed.
+ * mail is switched off, or the transport failed.
  *
  * ⛔ A message with pictures (P7): the pictures first, under the message's uuid, then the
  * message. Where the pictures could not be filed, nothing is filed and nothing mailed; where the
@@ -126,7 +124,7 @@ export async function deliverChatMessageLocally({
 }: ChatMessageLocalDelivery): Promise<ChatMessageSelect | null> {
   const recipient = {
     communityUuid: recipientUser.communityUuid,
-    gradidoId: gradidoIdOf(recipientUser),
+    gradidoId: recipientUser.gradidoId,
   }
   // The pictures are filed under it before the message is.
   const messageUuid = Uuid.v4()
@@ -161,11 +159,8 @@ export async function deliverChatMessageLocally({
   }
   // Without a row there is no conversation, and no mark to read: the form's mail goes out.
   const mutedAt = stored ? await readChatMemberMutedAt(stored.conversationId, recipient) : null
-  const decided = chatMessageMailState(notify, mutedAt, letter)
-  // A mail is only MAILED where one goes out: without an address, none does.
-  let mailState =
-    decided === ChatMessageMailState.MAILED && !recipientUser.emailContact ? null : decided
-  if (mailState === ChatMessageMailState.MAILED && recipientUser.emailContact) {
+  let mailState = chatMessageMailState(notify, mutedAt, letter)
+  if (mailState === ChatMessageMailState.MAILED) {
     const sent = await sendCustomEmail({
       firstName: recipientUser.firstName ?? '',
       lastName: recipientUser.lastName ?? '',
@@ -182,7 +177,7 @@ export async function deliverChatMessageLocally({
       forwardedFromAlias: forwarded?.fromAlias ?? null,
       forwardWords: forwarded?.words ?? null,
     })
-    // Nor where the transport did not take it (coderabbit on #3982).
+    // Only MAILED where one goes out, not where the transport did not take it (coderabbit on #3982).
     if (!chatMailWentOut(sent)) {
       mailState = null
     }

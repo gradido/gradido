@@ -1,7 +1,7 @@
 // functions copied over from there previous positions, step in refactoring
 // legacy code, not a architecture reference
 
-import { Order, searchWords, Uuid, VoidResult } from 'shared'
+import { Order, searchWords, VoidResult } from 'shared'
 import { EntityManager, In, IsNull, Like, Not } from 'typeorm'
 import { User as DbUser } from '../entity'
 import { ASSIGNABLE_ROLE_NAMES } from '../enum'
@@ -35,17 +35,6 @@ export async function dbFindUsersByIds(
     return []
   }
   return DbUser.find({ where: { id: In(userIds) }, withDeleted: options.withDeleted ?? false })
-}
-
-export async function findUserByUuids(
-  communityUuid: Uuid,
-  gradidoID: Uuid,
-  foreign: boolean = false,
-): Promise<DbUser | null> {
-  return DbUser.findOne({
-    where: { foreign, communityUuid, gradidoID },
-    relations: ['emailContact'],
-  })
 }
 
 /**

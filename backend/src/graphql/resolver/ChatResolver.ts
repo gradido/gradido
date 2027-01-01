@@ -23,6 +23,7 @@ import {
   ChatMessageSelect,
   dbFindAuthenticatedForeignCommunityByIdentifier,
   dbFindDirectChatConversation,
+  dbFindLocalUserWithContactByIdentifier,
   dbInsertEvent,
   dbMarkReceivedTransferSeen,
   dbMarkReceivedTransfersSeen,
@@ -39,7 +40,6 @@ import {
   dbUpdateChatConversationMemberLastRead,
   dbUpdateChatConversationMemberMuted,
   EventType,
-  findUserByUuids,
 } from 'database'
 import { getLogger } from 'log4js'
 import { Arg, Args, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
@@ -470,7 +470,7 @@ export class ChatResolver {
     const helloFromMap = origin === ChatMessageOrigin.MAP && conversation === null
 
     if (await isHomeCommunity(other.communityUuid)) {
-      const recipientUser = await findUserByUuids(other.communityUuid, other.gradidoId)
+      const recipientUser = await dbFindLocalUserWithContactByIdentifier(other.gradidoId)
       if (!recipientUser) {
         throw new LogError('CHAT_MESSAGE_NOT_SENT: UNKNOWN_RECIPIENT', other.gradidoId)
       }

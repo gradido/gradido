@@ -16,6 +16,7 @@ import {
   User as DbUser,
   dbFindChatGroupByUuid,
   dbFindDirectChatConversation,
+  dbFindLocalUserWithContactByIdentifier,
   dbFindUsersByIds,
   dbInsertChatMessage,
   dbSelectChatConversationMember,
@@ -24,7 +25,6 @@ import {
   dbSelectChatMessageImageForMember,
   dbSelectChatMessageImageInfos,
   dbSelectUsersByUuids,
-  findUserByUuids,
 } from 'database'
 import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -55,7 +55,7 @@ jest.mock('database', () => {
     dbSelectChatMessageForMember: jest.fn(),
     dbFindChatGroupByUuid: jest.fn(),
     dbSelectChatConversationMember: jest.fn(),
-    findUserByUuids: jest.fn(),
+    dbFindLocalUserWithContactByIdentifier: jest.fn(),
     dbFindDirectChatConversation: jest.fn(),
     dbSelectChatMessageImageInfos: jest.fn(),
     dbSelectChatMessageImageForMember: jest.fn(),
@@ -182,7 +182,7 @@ const row = (rest: Partial<ChatMessageSelect> = {}): ChatMessageSelect => ({
 const source = dbSelectChatMessageForMember as jest.Mock
 const findGroup = dbFindChatGroupByUuid as jest.Mock
 const myRow = dbSelectChatConversationMember as jest.Mock
-const recipientUser = findUserByUuids as jest.Mock
+const recipientUser = dbFindLocalUserWithContactByIdentifier as jest.Mock
 const pairConversation = dbFindDirectChatConversation as jest.Mock
 const pictureInfos = dbSelectChatMessageImageInfos as jest.Mock
 const pictureBytes = dbSelectChatMessageImageForMember as jest.Mock
@@ -231,8 +231,8 @@ beforeEach(() => {
   source.mockResolvedValue({ success: true, value: row() })
   findGroup.mockImplementation(async (uuid: Uuid) => (GROUP.equals(uuid) ? group : null))
   myRow.mockResolvedValue(lenasRow)
-  recipientUser.mockImplementation(async (_community: string, gradidoId: Uuid) =>
-    ALIASES[gradidoId.toString()] ? user(gradidoId) : null,
+  recipientUser.mockImplementation(async (gradidoId: Uuid) =>
+    ALIASES[gradidoId.toString()] ? { ...user(gradidoId), gradidoId } : null,
   )
   pairConversation.mockResolvedValue({ id: 30 })
   pictureInfos.mockResolvedValue([])

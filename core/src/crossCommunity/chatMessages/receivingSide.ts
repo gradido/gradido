@@ -2,12 +2,13 @@
 import {
   ChatMessageMailState,
   ChatMessageNotify,
-  User as DbUser,
+  dbFindLocalUserWithContactByIdentifier,
+  dbFindUserByIdentifier,
   dbSelectChatMessageImageInfos,
   dbUpdateChatMessageBody,
   dbUpdateForeignUserAlias,
   dbUpsertForeignUser,
-  findUserByUuids,
+  UserSelect,
 } from 'database'
 import { status } from 'elysia'
 import { getLogger } from 'log4js'
@@ -74,17 +75,14 @@ export async function receiveChatMessage({
     return status('Not Found', 'Sender user not found')
   }
   // a member of this community: never a row filed for one of another
-  const recipientUser = await findUserByUuids(
-    body.recipient.communityUuid,
-    body.recipient.gradidoId,
-  )
-  if (!recipientUser) {
+  const recipientUser = await dbFindLocalUserWithContactByIdentifier(body.recipient.gradidoId)
+  if (!recipientUser?.communityUuid.equals(body.recipient.communityUuid)) {
     return status('Not Found', 'Recipient user not found')
   }
   // Built before anything is filed or mailed: an answer that cannot be built must not follow them.
   const aboutRecipient = v.safeParse(userPublicInfoWireSchema, {
     alias: recipientUser.alias,
-    gradidoId: recipientUser.gradidoID,
+    gradidoId: recipientUser.gradidoId,
     communityUuid: recipientUser.communityUuid,
     avatarUpdatedAt: await getUserAvatarDateCatched(recipientUser.id),
   })
@@ -99,7 +97,7 @@ export async function receiveChatMessage({
   const notify = body.notify === 'letter' ? ChatMessageNotify.EMAIL : body.notify
   const recipient = {
     communityUuid: recipientUser.communityUuid,
-    gradidoId: recipientUser.gradidoID,
+    gradidoId: recipientUser.gradidoId,
   }
   // The picture first, under the message's uuid, then the message -- as the sending server filed
   // its copy. A message whose picture cannot be filed is not filed and not mailed. A picture a
@@ -118,7 +116,7 @@ export async function receiveChatMessage({
   const stored = await storeChatMessage(
     {
       messageUuid,
-      sender: { communityUuid: senderUser.communityUuid, gradidoId: senderUser.gradidoID },
+      sender: { communityUuid: senderUser.communityUuid, gradidoId: senderUser.gradidoId },
       recipient,
       subject: body.subject || null,
       body: body.body,
@@ -141,13 +139,13 @@ export async function receiveChatMessage({
     : ChatMessageMailState.MAILED
   if (mailState === ChatMessageMailState.MAILED) {
     const sent = await sendCustomEmail({
-      firstName: recipientUser.firstName,
-      lastName: recipientUser.lastName,
+      firstName: recipientUser.firstName ?? '',
+      lastName: recipientUser.lastName ?? '',
       email: recipientUser.emailContact.email,
       language: recipientUser.language,
       senderAlias: senderUser.alias,
       // the way back to the sender behind the mail's button
-      senderUuid: senderUser.gradidoID,
+      senderUuid: senderUser.gradidoId,
       senderCommunityUuid: senderUser.communityUuid,
       subject: body.subject ?? '',
       memo: body.body,
@@ -168,9 +166,9 @@ export async function receiveChatMessage({
  * by the pair and the alias -- and brought up to date where the alias changed over there. What
  * cannot be filed or updated leaves the sender as it was, and a sender not on file unknown.
  */
-async function findSender(sender: ChatMessageWire['sender']): Promise<DbUser | null> {
+async function findSender(sender: ChatMessageWire['sender']): Promise<UserSelect | null> {
   const logger = createLogger('findSender')
-  const onFile = await findUserByUuids(sender.communityUuid, sender.gradidoId, true)
+  const onFile = await dbFindUserByIdentifier(sender.gradidoId, sender.communityUuid)
   try {
     if (onFile) {
       if (onFile.alias !== sender.alias) {
@@ -190,7 +188,7 @@ async function findSender(sender: ChatMessageWire['sender']): Promise<DbUser | n
       return null
     }
     logger.info(`sender filed as a member of another community: users.id=${filed.value}`)
-    return await findUserByUuids(sender.communityUuid, sender.gradidoId, true)
+    return await dbFindUserByIdentifier(sender.gradidoId, sender.communityUuid)
   } catch (error) {
     logger.error(`sender not filed or not updated (${databaseErrorCode(error)})`)
     return onFile

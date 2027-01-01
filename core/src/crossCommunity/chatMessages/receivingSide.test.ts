@@ -19,20 +19,20 @@ const HOME = Uuid.parse('11111111-1111-4111-8111-111111111111')
 const MESSAGE_UUID = Uuid.parse('10000000-0000-4000-8000-000000000001')
 const SENDER = {
   id: 7,
-  gradidoID: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+  gradidoId: Uuid.parse('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
   communityUuid: SENDER_COMMUNITY,
   alias: 'anna',
-} as database.User
+} as database.UserSelect
 const RECIPIENT = {
   id: 9,
-  gradidoID: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
+  gradidoId: Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'),
   communityUuid: HOME,
   alias: 'ben',
   firstName: 'Ben',
   lastName: 'Near',
   language: 'de',
   emailContact: { email: 'ben@example.org' },
-} as database.User
+} as database.DbUser
 const PICTURE = {
   imageUuid: Uuid.parse('40000000-0000-4000-8000-000000000001'),
   width: 4,
@@ -42,7 +42,7 @@ const PICTURE = {
 const ABOUT_THE_RECIPIENT = {
   recipient: {
     alias: 'ben',
-    gradidoId: RECIPIENT.gradidoID,
+    gradidoId: RECIPIENT.gradidoId,
     communityUuid: HOME,
     avatarUpdatedAt: null,
   },
@@ -51,8 +51,8 @@ const FILED = { conversationId: 3 } as database.ChatMessageSelect
 const senderClient = { communityUuid: SENDER_COMMUNITY } as ApiClientCompleted
 
 const message = (rest: Partial<ChatMessageWire> = {}): ChatMessageWire => ({
-  sender: { communityUuid: SENDER_COMMUNITY, gradidoId: SENDER.gradidoID, alias: SENDER.alias },
-  recipient: { communityUuid: HOME, gradidoId: RECIPIENT.gradidoID },
+  sender: { communityUuid: SENDER_COMMUNITY, gradidoId: SENDER.gradidoId, alias: SENDER.alias },
+  recipient: { communityUuid: HOME, gradidoId: RECIPIENT.gradidoId },
   messageUuid: MESSAGE_UUID,
   subject: 'About Saturday',
   body: 'Shall we meet at ten?',
@@ -64,7 +64,8 @@ const receive = (body: ChatMessageWire = message()) => receiveChatMessage({ body
 const statusOf = (answer: unknown) => (answer as { code?: number }).code
 
 let spies: { mockRestore: () => void }[] = []
-let findUser: ReturnType<typeof spyOn>
+let findSender: ReturnType<typeof spyOn>
+let findRecipient: ReturnType<typeof spyOn>
 let fileSender: ReturnType<typeof spyOn>
 let updateAlias: ReturnType<typeof spyOn>
 let accept: ReturnType<typeof spyOn>
@@ -76,9 +77,11 @@ let mail: ReturnType<typeof spyOn>
 let avatarDate: ReturnType<typeof spyOn>
 
 beforeEach(() => {
-  findUser = spyOn(database, 'findUserByUuids').mockImplementation(
-    async (_communityUuid: Uuid, gradidoId: Uuid) =>
-      gradidoId.equals(SENDER.gradidoID) ? { ...SENDER } : RECIPIENT,
+  findSender = spyOn(database, 'dbFindUserByIdentifier').mockImplementation(async () => ({
+    ...SENDER,
+  }))
+  findRecipient = spyOn(database, 'dbFindLocalUserWithContactByIdentifier').mockResolvedValue(
+    RECIPIENT,
   )
   fileSender = spyOn(database, 'dbUpsertForeignUser').mockResolvedValue({
     success: true,
@@ -101,7 +104,8 @@ beforeEach(() => {
   mail = spyOn(mails, 'sendCustomEmail').mockResolvedValue(true as never)
   avatarDate = spyOn(apis, 'getUserAvatarDateCatched').mockResolvedValue(null)
   spies = [
-    findUser,
+    findSender,
+    findRecipient,
     fileSender,
     updateAlias,
     accept,
@@ -133,8 +137,8 @@ describe('receiveChatMessage', () => {
     expect(store).toHaveBeenCalledWith(
       {
         messageUuid: MESSAGE_UUID,
-        sender: { communityUuid: SENDER_COMMUNITY, gradidoId: SENDER.gradidoID },
-        recipient: { communityUuid: HOME, gradidoId: RECIPIENT.gradidoID },
+        sender: { communityUuid: SENDER_COMMUNITY, gradidoId: SENDER.gradidoId },
+        recipient: { communityUuid: HOME, gradidoId: RECIPIENT.gradidoId },
         subject: 'About Saturday',
         body: 'Shall we meet at ten?',
         notify: 'email',
@@ -161,14 +165,14 @@ describe('receiveChatMessage', () => {
   })
 
   it('files a sender it does not know yet, then the message', async () => {
-    findUser.mockResolvedValueOnce(null)
+    findSender.mockResolvedValueOnce(null)
     await receive()
     expect(fileSender).toHaveBeenCalledWith(message().sender)
     expect(store).toHaveBeenCalledTimes(1)
   })
 
   it('answers 404 where the sender cannot be filed', async () => {
-    findUser.mockResolvedValueOnce(null)
+    findSender.mockResolvedValueOnce(null)
     fileSender.mockResolvedValue({ success: false, error: new Error('duplicate alias') } as never)
     expect(statusOf(await receive())).toBe(404)
     expect(store).not.toHaveBeenCalled()
@@ -183,9 +187,7 @@ describe('receiveChatMessage', () => {
   // The answer is built first: one that cannot be built must not follow a filed and mailed message.
   it('answers 500 and files and mails nothing where the recipient has no valid alias', async () => {
     withPicture()
-    findUser.mockImplementation(async (_c: Uuid, gradidoId: Uuid) =>
-      gradidoId.equals(SENDER.gradidoID) ? { ...SENDER } : { ...RECIPIENT, alias: 'ù' },
-    )
+    findRecipient.mockResolvedValue({ ...RECIPIENT, alias: 'ù' })
     expect(statusOf(await receive())).toBe(500)
     expect(storePicture).not.toHaveBeenCalled()
     expect(store).not.toHaveBeenCalled()
@@ -193,10 +195,15 @@ describe('receiveChatMessage', () => {
   })
 
   it('answers 404 for a recipient who is no member here', async () => {
-    findUser.mockImplementation(async (_c: Uuid, gradidoId: Uuid) =>
-      gradidoId.equals(SENDER.gradidoID) ? SENDER : null,
-    )
+    findRecipient.mockResolvedValue(null)
     expect(statusOf(await receive())).toBe(404)
+  })
+
+  it('answers 404 for a member here who is named as one of another community', async () => {
+    const recipient = { communityUuid: Uuid.v4(), gradidoId: RECIPIENT.gradidoId }
+    expect(statusOf(await receive(message({ recipient })))).toBe(404)
+    expect(store).not.toHaveBeenCalled()
+    expect(mail).not.toHaveBeenCalled()
   })
 
   it('files a message wished without a mail as such, mails nothing and answers null', async () => {
@@ -278,7 +285,7 @@ describe('receiveChatMessage', () => {
 })
 
 describe('editChatMessage', () => {
-  const WRITER = { communityUuid: SENDER_COMMUNITY, gradidoId: SENDER.gradidoID }
+  const WRITER = { communityUuid: SENDER_COMMUNITY, gradidoId: SENDER.gradidoId }
   const NEW_TEXT = 'Der Hofflohmarkt ist am Samstag ab 10 Uhr.'
   const edit = (rest: Partial<{ writer: typeof WRITER; body: string }> = {}) =>
     editChatMessage({

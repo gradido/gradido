@@ -8,13 +8,13 @@ import {
   ChatMemberRef,
   ChatMessageNotify,
   ChatMessageSelect,
-  User as DbUser,
+  DbUser,
   dbFindDirectChatConversation,
+  dbFindLocalUserWithContactByIdentifier,
   dbSelectChatMessageForMember,
   dbSelectChatMessageImageForMember,
   dbSelectChatMessageImageInfos,
   dbSelectUsersByUuids,
-  findUserByUuids,
 } from 'database'
 import { getLogger } from 'log4js'
 import { Uuid } from 'shared'
@@ -159,7 +159,7 @@ export class ChatForwardResolver {
       if (!(await isHomeCommunity(other.communityUuid))) {
         throw new LogError('CHAT_MESSAGE_NOT_FORWARDED: OTHER_COMMUNITY', other.communityUuid)
       }
-      const user = await findUserByUuids(other.communityUuid, other.gradidoId)
+      const user = await dbFindLocalUserWithContactByIdentifier(other.gradidoId)
       if (!user) {
         throw new LogError('CHAT_MESSAGE_NOT_FORWARDED: UNKNOWN_RECIPIENT', other.gradidoId)
       }
