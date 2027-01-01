@@ -452,8 +452,7 @@ export async function dbIsHomeCommunityUserExistByUuid(gradidoId: Uuid): Promise
 
 /**
  * Holds the member's row under a write lock until the caller's transaction ends: the next
- * registration this member vouches for waits here until the one before it is stored. The
- * Drizzle twin of `dbLockUserRow`; moved from RegisterUserGuarantorRole.
+ * registration this member vouches for waits here until the one before it is stored.
  *
  * ⛔ Has to be the first statement of its transaction. Under REPEATABLE READ the first plain
  * read fixes what the transaction sees: read before the lock, a request that waited would go

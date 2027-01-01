@@ -22,7 +22,6 @@ import {
   dbFindUsersByIds,
   dbFindUsersWithEmailContactPage,
   dbGetUserWithRoleById,
-  dbLockUserRow,
   dbSaveUser,
   dbSetCreationAllowed,
   findUserByIdentifier,
@@ -270,30 +269,6 @@ describe('user.typeorm.queries', () => {
       await runner.release()
 
       expect((await DbUser.findOneByOrFail({ id: bibi.id })).language).toBe('en')
-    })
-  })
-
-  describe('dbLockUserRow', () => {
-    let bibi: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-
-      await createCommunity(false)
-      bibi = await userFactory(bibiBloxberg)
-    })
-
-    // What a lock does to a concurrent writer cannot be shown in a single-connection test;
-    // what can be shown is that it runs inside a transaction and changes nothing by itself.
-    it('takes the row inside a transaction and leaves the member as they are', async () => {
-      const runner = db.getDataSource().createQueryRunner()
-      await runner.connect()
-      await runner.startTransaction()
-      await expect(dbLockUserRow(bibi.id, runner.manager)).resolves.toBeUndefined()
-      await runner.commitTransaction()
-      await runner.release()
-
-      expect((await DbUser.findOneByOrFail({ id: bibi.id })).alias).toBe(bibi.alias)
     })
   })
 

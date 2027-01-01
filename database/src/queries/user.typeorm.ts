@@ -71,14 +71,6 @@ export async function dbFindUserByIdLegacy(
 }
 
 /**
- * Every member that is not deleted, with their address.
- * Moved from `backend/src/util/klicktipp.ts`.
- */
-export async function dbFindUsersWithEmailContact(): Promise<DbUser[]> {
-  return DbUser.find({ relations: ['emailContact'] })
-}
-
-/**
  * One query: the member the condition names, with their address, in the community the
  * identifier names if it names one. A uuid compares with `users.community_uuid` itself; only a
  * url or a name needs the communities table. Joined by condition, not by a relation: a relation
@@ -244,16 +236,6 @@ export async function dbRecoverUser(user: DbUser, accountState: AccountState): P
     await manager.update(DbUser, { id: user.id }, { accountState })
     await manager.recover(user)
   })
-}
-
-/**
- * Holds the member's row under a write lock for the rest of the caller's transaction -
- * the plain way to run "look, then change" for one member without a second request
- * slipping in between (the e-mail change: one pending change, one mail per window).
- * Returns nothing; the caller already holds the member.
- */
-export async function dbLockUserRow(userId: number, manager: EntityManager): Promise<void> {
-  await manager.findOne(DbUser, { where: { id: userId }, lock: { mode: 'pessimistic_write' } })
 }
 
 /** Moved from `backend/src/apis/gms/ExportUsers.ts`. */
