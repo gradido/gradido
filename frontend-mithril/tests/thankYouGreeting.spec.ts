@@ -188,6 +188,9 @@ test('goes on to the card by Enter as well', async ({ page, graphql }, info) => 
   await enterWallet(page, graphql, 'thank-you-greeting')
   await next(page).click()
   await fillWords(page)
+  // Enter sends only where the button is not locked, as a browser does it: the draw after the
+  // last key unlocks it, a frame later
+  await expect(next(page)).toBeEnabled()
   await nameField(page).press('Enter')
   await expect(page).toHaveURL(/step=preview$/)
 })
