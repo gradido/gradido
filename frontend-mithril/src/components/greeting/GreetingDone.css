@@ -1,0 +1,126 @@
+/* AI-GENERATED — not an architecture reference */
+/* The greeting is made: its picture, the ways to hand it on, the sentence that goes with it. */
+.thank-you-greeting-done .tyg-done-head {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.thank-you-greeting-done .tyg-done-motif {
+  flex-shrink: 0;
+  width: 96px;
+  height: auto;
+  aspect-ratio: 36 / 25;
+  border-radius: 10px;
+  background: #fbf3de;
+  box-shadow: 0 4px 12px rgb(90 70 30 / 18%);
+  object-fit: cover;
+}
+
+.thank-you-greeting-done .tyg-done-head-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.thank-you-greeting-done .tyg-done-title {
+  outline: none;
+}
+
+.thank-you-greeting-done .tyg-done-muted {
+  color: var(--bs-secondary-color, #6c757d);
+  line-height: 1.5;
+}
+
+.thank-you-greeting-done .tyg-done-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 1.25rem;
+  padding: 1.25rem;
+}
+
+.thank-you-greeting-done .tyg-done-paper {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.thank-you-greeting-done .tyg-done-paper-title {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 6px;
+  color: var(--bs-secondary-color, #6c757d);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.thank-you-greeting-done .tyg-done-paper-title::before,
+.thank-you-greeting-done .tyg-done-paper-title::after {
+  flex: 1;
+  height: 1px;
+  background: var(--bs-border-color, #dee2e6);
+  content: '';
+}
+
+.thank-you-greeting-done .tyg-done-button {
+  align-self: center;
+  width: min(24rem, 100%);
+
+  
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.thank-you-greeting-done .tyg-done-save {
+  align-self: center;
+  padding: 2px 0;
+  font-size: 0.9375rem;
+}
+
+.thank-you-greeting-done .tyg-done-paper-hint,
+.thank-you-greeting-done .tyg-done-email-hint {
+  align-self: center;
+  max-width: 34rem;
+  margin-top: 2px;
+  font-size: 0.8125rem;
+  text-align: center;
+}
+
+.thank-you-greeting-done .tyg-done-email-hint {
+  text-wrap: balance;
+}
+
+.thank-you-greeting-done .tyg-done-label {
+  margin-bottom: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.thank-you-greeting-done .tyg-done-quote {
+  margin: 0 0 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  border-radius: 14px;
+  background: var(--bs-body-bg, #fff);
+  font-size: 0.875rem;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.thank-you-greeting-done .tyg-done-foot {
+  margin-top: 1.25rem;
+}
+
+.thank-you-greeting-done .tyg-done-foot p {
+  margin-bottom: 6px;
+}
+
+.thank-you-greeting-done .tyg-done-another {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.5rem;
+}

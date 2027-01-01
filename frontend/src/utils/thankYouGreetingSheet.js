@@ -2,7 +2,7 @@
 
 // The face of the handwriting: declared once, and taken in by whatever sets a line in it.
 import { chequeFileName, printFontReady, renderQrCodeCanvas } from 'shared/browser'
-import '@/assets/fonts/caveat/caveat.css'
+import '../assets/fonts/caveat/caveat.css'
 import {
   HANDWRITING_FAMILY,
   HANDWRITING_WEIGHT,

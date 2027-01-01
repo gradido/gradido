@@ -183,6 +183,8 @@ describe('the declaration of the handwriting', () => {
     return sfc.slice(sfc.indexOf('<script'), sfc.indexOf('</script>')).replace(/^\s*\/\/.*$/gm, '')
   }
   const IMPORT = /^import '@\/assets\/fonts\/caveat\/caveat\.css'$/m
+  // the drawer of the sheet imports its neighbours by their path: the Mithril wallet takes it too
+  const RELATIVE_IMPORT = /^import '\.\.\/assets\/fonts\/caveat\/caveat\.css'$/m
 
   it('is one face under one name, from the file beside it', () => {
     expect(faces).toHaveLength(1)
@@ -235,7 +237,7 @@ describe('the declaration of the handwriting', () => {
     for (const file of DRAWERS) {
       // Named there through the constant this module exports, in the font of a canvas.
       expect(read(file), file).toMatch(/px \$\{HANDWRITING_FAMILY\}, /)
-      expect(read(file).replace(/^\s*\/\/.*$/gm, ''), file).toMatch(IMPORT)
+      expect(read(file).replace(/^\s*\/\/.*$/gm, ''), file).toMatch(RELATIVE_IMPORT)
     }
     const importing = sources()
       .filter((file) => read(file).includes('fonts/caveat/caveat.css'))

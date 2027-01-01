@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
-import { drawChatImage } from '@/utils/chatImage'
-import { CHAT_IMAGE_FULL_MAX_PIXELS, chatImageCutSize } from '@/utils/chatImageEdit'
-import { isComputer } from '@/utils/isComputer'
+import { drawChatImage } from './chatImage'
+import { CHAT_IMAGE_FULL_MAX_PIXELS, chatImageCutSize } from './chatImageEdit'
+import { isComputer } from './isComputer'
 
 // "Sichern" (E-047, point 5): the edited picture in full quality on the member's own device --
 // before anything is made small, which happens only when the message is sent. A photo taken with

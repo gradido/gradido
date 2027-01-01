@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { hasFormOfLinkCode, THANK_YOU_GREETING_PICTURE_PATH } from 'shared/browser'
-import CONFIG from '@/config'
+import CONFIG from '../config'
 import {
   CHAT_IMAGE_AREA,
   CHAT_IMAGE_TARGET_BYTES,
@@ -8,9 +8,9 @@ import {
   drawChatImage,
   encodeChatImage,
   openChatImage,
-} from '@/utils/chatImage'
-import { chatImageCut, framedChatImageEdit } from '@/utils/chatImageEdit'
-import { THANK_YOU_MOTIF_HEIGHT, THANK_YOU_MOTIF_WIDTH } from '@/utils/thankYouMotifs'
+} from './chatImage'
+import { chatImageCut, framedChatImageEdit } from './chatImageEdit'
+import { THANK_YOU_MOTIF_HEIGHT, THANK_YOU_MOTIF_WIDTH } from './thankYouMotifs'
 
 // A photo of the member's own on a thank-you greeting, in the place of a motif (ZE-019, ZE-024).
 //
@@ -70,7 +70,7 @@ export const THANK_YOU_PICTURE_LARGE = Object.freeze({
  * `encode` is there for the spec and defaults to the chat's encoder.
  *
  * @param {{ image: CanvasImageSource, width: number, height: number }} source from openChatImage
- * @param {ReturnType<typeof thankYouPictureEdit>} edit what the member did in the editor
+ * @param {import('./chatImageEdit').ChatImageEdit} edit what the member did in the editor
  */
 export const encodeThankYouPictures = async (source, edit, { encode = encodeChatImage } = {}) => {
   const small = await encode(source, edit, THANK_YOU_PICTURE_SMALL)
