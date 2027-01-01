@@ -76,6 +76,7 @@ import {
   drizzleDb,
   EventType,
   getHomeCommunityDrizzle,
+  typeOrmUserToUserSelect,
   UserLoggingView,
 } from 'database'
 import { getLogger, Logger } from 'log4js'
@@ -885,7 +886,11 @@ export class UserResolver {
           // and everything of theirs, and this is what brings the entries back when
           // they join again. For a member the GMS already holds, sending the settings
           // alone is enough and leaves their entries untouched.
-          const sent = await sendUsersToGms([user], homeCom, !user.gmsRegistered)
+          const sent = await sendUsersToGms(
+            [typeOrmUserToUserSelect(user)],
+            homeCom,
+            !user.gmsRegistered,
+          )
           logger.debug(`sendUserToGms successfully.`)
           // The words of a member's entries are worked out only while the member takes part
           // (mayReachTheGms), so a member who joins with this save - registered through an event

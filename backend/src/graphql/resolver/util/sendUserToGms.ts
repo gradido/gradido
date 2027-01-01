@@ -1,9 +1,9 @@
 import {
   CommunitiesSelect,
-  User as DbUser,
   dbMarkUsersGmsRegistered,
   dbSelectActiveMatchingEntriesByUserIds,
   MatchingEntrySelect,
+  UserSelect,
 } from 'database'
 import { getLogger } from 'log4js'
 import { putGmsMatchingEntrySnapshots, upsertGmsUsers } from '@/apis/gms/GmsClient'
@@ -74,7 +74,7 @@ function chunkByEntryCount(snapshots: GmsMatchingEntrySnapshot[]): GmsMatchingEn
  *   the GMS keeps the entries it has.
  */
 export async function sendUsersToGms(
-  users: DbUser[],
+  users: UserSelect[],
   homeCom: CommunitiesSelect,
   withMatchingEntries = false,
 ): Promise<boolean> {
@@ -123,7 +123,7 @@ export async function sendUsersToGms(
         // list matters: it tells the GMS this member has no live entries, so any it
         // still holds are removed. A member left out of the batch is not touched.
         .map(
-          (user) => new GmsMatchingEntrySnapshot(user.gradidoID, entriesByUser.get(user.id) ?? []),
+          (user) => new GmsMatchingEntrySnapshot(user.gradidoId, entriesByUser.get(user.id) ?? []),
         )
     }
 

@@ -2,7 +2,7 @@ import { CONFIG as CORE_CONFIG } from 'core'
 import {
   AppDatabase,
   dbFindGmsAllowedLocalUserIds,
-  dbFindUsersWithEmailContactByIds,
+  dbFindUsersByIds,
   getHomeCommunityDrizzle,
 } from 'database'
 import { getLogger } from 'log4js'
@@ -63,7 +63,7 @@ async function main() {
     const lastIndex = Math.min(current + BATCH_SIZE, userIds.length)
     const ids = userIds.slice(current, lastIndex).map((idStr) => idStr.id)
     logger.debug(`ids: ${JSON.stringify(ids)}`)
-    const users = await dbFindUsersWithEmailContactByIds(ids)
+    const users = await dbFindUsersByIds(ids)
     if (users) {
       // The repair run sends the entries along, so the GMS also drops copies of
       // entries that were paused or deleted while it could not be reached.

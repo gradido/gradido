@@ -1,25 +1,21 @@
-import { User as dbUser } from 'database'
+import { UserSelect } from 'database'
 import { Point } from 'typeorm'
 
 import { approximatePoint } from '@/apis/gms/approximatePoint'
 import { CONFIG } from '@/config'
 import { GmsPublishLocationType } from '@/graphql/enum/GmsPublishLocationType'
-import { GmsPublishPhoneType } from '@/graphql/enum/GmsPublishPhoneType'
 import { Point2Location } from '@/graphql/resolver/util/Location2Point'
 
 export class GmsUser {
-  constructor(user: dbUser) {
-    this.uuid = user.gradidoID.toString()
+  constructor(user: UserSelect) {
+    this.uuid = user.gradidoId.toString()
     // this.communityUuid = user.communityUuid
     this.language = user.language
     // Everything a member writes about themselves only goes over there while they take
-    // part - like the email, the phone and the name below. `null` rather than leaving it
-    // out, because leaving it out lets the GMS keep what it has: a text written while
-    // consent was on has to go when it is switched off.
+    // part. `null` rather than leaving it out, because leaving it out lets the GMS keep what
+    // it has: a text written while consent was on has to go when it is switched off.
     this.aboutMe = user.gmsAllowed ? user.aboutMe : null
-    this.email = this.getGmsEmail(user)
-    this.countryCode = this.getGmsCountryCode(user)
-    this.mobile = this.getGmsPhone(user)
+    // ⛔ Never the e-mail address or the phone number, whatever the contact's `gmsPublish…` say.
     // The alias, no longer steered by the publish-name setting (NU-024). The KEY the
     // GMS recognises the user by is this.uuid above and stays untouched; the next
     // upsert overwrites the display on its own.
@@ -42,7 +38,7 @@ export class GmsUser {
       (user.gmsPublishLocation as GmsPublishLocationType) ===
       GmsPublishLocationType.GMS_LOCATION_TYPE_EXACT
         ? location
-        : approximatePoint(location, user.gradidoID.toString(), CONFIG.JWT_SECRET)
+        : approximatePoint(location, user.gradidoId.toString(), CONFIG.JWT_SECRET)
     this.location = [sent.longitude, sent.latitude]
     // use string for http transfer to make sure the correct value reachs the target
     this.type = GmsPublishLocationType[user.gmsPublishLocation]
@@ -51,9 +47,6 @@ export class GmsUser {
   id: number
   uuid: string
   communityUuid: string
-  email: string | undefined
-  countryCode: string | null | undefined
-  mobile: string | null | undefined
   status: number
   createdAt: Date
   updatedAt: Date
@@ -67,32 +60,4 @@ export class GmsUser {
   language: string
   location: number[]
   aboutMe: string | null
-
-  private getGmsEmail(user: dbUser): string | undefined {
-    if (user.gmsAllowed && user.emailContact?.gmsPublishEmail) {
-      return user.emailContact.email
-    }
-  }
-
-  private getGmsCountryCode(user: dbUser): string | null | undefined {
-    if (
-      user.gmsAllowed &&
-      ((user.emailContact?.gmsPublishPhone as GmsPublishPhoneType) ===
-        GmsPublishPhoneType.GMS_PUBLISH_PHONE_COUNTRY ||
-        (user.emailContact?.gmsPublishPhone as GmsPublishPhoneType) ===
-          GmsPublishPhoneType.GMS_PUBLISH_PHONE_FULL)
-    ) {
-      return user.emailContact?.countryCode
-    }
-  }
-
-  private getGmsPhone(user: dbUser): string | null | undefined {
-    if (
-      user.gmsAllowed &&
-      (user.emailContact?.gmsPublishPhone as GmsPublishPhoneType) ===
-        GmsPublishPhoneType.GMS_PUBLISH_PHONE_FULL
-    ) {
-      return user.emailContact?.phone
-    }
-  }
 }

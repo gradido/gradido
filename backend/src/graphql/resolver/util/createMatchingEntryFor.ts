@@ -1,11 +1,11 @@
 // AI-GENERATED — not an architecture reference
 import {
-  User as DbUser,
   dbInsertMatchingEntry,
   dbSelectMatchingEntryByUuid,
   MatchingEntryContent,
   MatchingEntryInsert,
   MatchingEntrySelect,
+  UserSelect,
 } from 'database'
 import { Uuid } from 'shared'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
@@ -49,7 +49,7 @@ export const newMatchingEntryRow = (
 
 /** A new, live entry of this member's: stored, handed to the GMS, and the keying run told. */
 export async function createMatchingEntryFor(
-  user: DbUser,
+  user: UserSelect,
   content: NewMatchingEntry,
 ): Promise<MatchingEntrySelect> {
   const row = newMatchingEntryRow(user.id, content)
