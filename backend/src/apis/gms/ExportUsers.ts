@@ -1,7 +1,7 @@
 import { CONFIG as CORE_CONFIG } from 'core'
 import {
   AppDatabase,
-  dbFindGmsAllowedLocalUserIds,
+  dbFindLocalUserIds,
   dbFindUsersByIds,
   getHomeCommunityDrizzle,
 } from 'database'
@@ -42,7 +42,7 @@ async function main() {
     throw new LogError('HomeCommunity needs GMS-ApiKey to publish user data to GMS.')
   }
   // read the ids of all local users, which are still not gms registered
-  const userIds = await dbFindGmsAllowedLocalUserIds()
+  const userIds = await dbFindLocalUserIds(true)
 
   let alreadyUpdatedUserCount = 0
   let current = 0
@@ -61,7 +61,7 @@ async function main() {
       )
     }
     const lastIndex = Math.min(current + BATCH_SIZE, userIds.length)
-    const ids = userIds.slice(current, lastIndex).map((idStr) => idStr.id)
+    const ids = userIds.slice(current, lastIndex)
     logger.debug(`ids: ${JSON.stringify(ids)}`)
     const users = await dbFindUsersByIds(ids)
     if (users) {

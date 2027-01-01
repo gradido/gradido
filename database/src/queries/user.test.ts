@@ -48,8 +48,8 @@ import {
   dbCountUsersFindable,
   dbCountUsersWithHome,
   dbFindFullUserById,
-  dbFindGmsAllowedLocalUserIds,
   dbFindLatestArrival,
+  dbFindLocalUserIds,
   dbFindLocalUserWithContactByIdentifier,
   dbFindReferrerAlias,
   dbFindUnconfirmedVouchedAccounts,
@@ -1127,7 +1127,7 @@ describe('user.queries', () => {
     })
   })
 
-  describe('dbFindGmsAllowedLocalUserIds and dbMarkUsersGmsRegistered', () => {
+  describe('dbFindLocalUserIds and dbMarkUsersGmsRegistered', () => {
     let bibi: DbUser
     let peter: DbUser
     let bob: DbUser
@@ -1140,13 +1140,15 @@ describe('user.queries', () => {
       bob = await userFactory(bobBaumeister)
     })
 
-    it('finds the local members who allow the GMS, and nobody deleted', async () => {
+    it('finds the local members, all or those who allow the GMS, and nobody deleted', async () => {
       await DbUser.update({ id: bob.id }, { deletedAt: new Date() })
       await DbUser.update({ id: bibi.id }, { gmsAllowed: true })
       try {
-        expect(await dbFindGmsAllowedLocalUserIds()).toEqual([{ id: bibi.id }])
+        expect((await dbFindLocalUserIds()).sort()).toEqual([bibi.id, peter.id].sort())
+        expect(await dbFindLocalUserIds(true)).toEqual([bibi.id])
         await DbUser.update({ id: bibi.id }, { foreign: true })
-        expect(await dbFindGmsAllowedLocalUserIds()).toEqual([])
+        expect(await dbFindLocalUserIds()).toEqual([peter.id])
+        expect(await dbFindLocalUserIds(true)).toEqual([])
       } finally {
         await DbUser.update({ id: bibi.id }, { foreign: false })
         await DbUser.update({ id: peter.id }, { gmsAllowed: true })

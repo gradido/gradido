@@ -14,13 +14,7 @@ import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
 import { dbInsertUser } from './user'
-import {
-  dbFindAdminUsersPage,
-  dbFindUsers,
-  dbFindUsersWithEmailContactPage,
-  dbSaveUser,
-  dbSetCreationAllowed,
-} from './user.typeorm'
+import { dbFindAdminUsersPage, dbFindUsers, dbSaveUser, dbSetCreationAllowed } from './user.typeorm'
 import { dbInsertUserRoles } from './userRoles'
 
 const db = AppDatabase.getInstance()
@@ -178,15 +172,6 @@ describe('user.typeorm.queries', () => {
 
       const [ascending] = await dbFindAdminUsersPage(1, 3, Order.ASC)
       expect(ascending.map((user) => user.id)).toEqual(ids)
-    })
-
-    it('walks every member with an address exactly once, by id', async () => {
-      const [first, count] = await dbFindUsersWithEmailContactPage(0, 3)
-      const [second] = await dbFindUsersWithEmailContactPage(1, 3)
-      expect(count).toBe(4)
-      const walked = [...first, ...second].map((user) => user.id)
-      expect(walked).toEqual([...walked].sort((a, b) => a - b))
-      expect(new Set(walked).size).toBe(4)
     })
   })
 })

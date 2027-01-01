@@ -1086,20 +1086,21 @@ export async function dbSelectForeignUsersPage(
 }
 
 /**
- * The ids of all local members who allow the GMS to hold a copy of them and whose account
- * is not deleted. Moved from `backend/src/apis/gms/ExportUsers.ts`.
+ * The ids of all local members whose account is not deleted, for an export that reads them in
+ * batches. `onlyGmsAllowed`: those alone who allow the GMS to hold a copy of them.
  */
-export async function dbFindGmsAllowedLocalUserIds(): Promise<{ id: number }[]> {
-  return drizzleDb()
+export async function dbFindLocalUserIds(onlyGmsAllowed = false): Promise<number[]> {
+  const rows = await drizzleDb()
     .select({ id: usersTable.id })
     .from(usersTable)
     .where(
       and(
         eq(usersTable.foreign, false),
-        eq(usersTable.gmsAllowed, true),
         isNull(usersTable.deletedAt),
+        onlyGmsAllowed ? eq(usersTable.gmsAllowed, true) : undefined,
       ),
     )
+  return rows.map(({ id }) => id)
 }
 
 /**
