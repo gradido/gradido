@@ -9,6 +9,7 @@ import {
   UserContactType,
   Uuid,
 } from 'shared'
+import { clearLogs, getLogger } from '../../../config-schema/test/testSetup.bun'
 import { clearDatabase } from '../../migration/clear'
 import {
   CommunitiesSelect,
@@ -30,6 +31,7 @@ import { garrickOllivander } from '../seeds/users/garrick-ollivander'
 import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
 import { stephenHawking } from '../seeds/users/stephen-hawking'
+import { LOG4JS_QUERIES_CATEGORY_NAME } from '.'
 import { dbInsertEvent } from './events'
 import {
   dbDeleteAllRowsExceptMigrations,
@@ -48,6 +50,7 @@ import {
   dbFindFullUserById,
   dbFindGmsAllowedLocalUserIds,
   dbFindLatestArrival,
+  dbFindLocalUserWithContactByIdentifier,
   dbFindReferrerAlias,
   dbFindUnconfirmedVouchedAccounts,
   dbFindUserByEmail,
@@ -82,6 +85,7 @@ import { dbInsertUserAlias } from './userAliases'
 import { dbUpsertUserAvatar } from './userAvatars'
 
 const db = AppDatabase.getInstance()
+const userIdentifierLoggerName = `${LOG4JS_QUERIES_CATEGORY_NAME}.user.findByIdentifier`
 
 beforeAll(async () => {
   await db.init()
@@ -1719,6 +1723,192 @@ describe('user.queries', () => {
     })
   })
 
+  describe('dbFindUserByIdentifier and dbFindLocalUserWithContactByIdentifier', () => {
+    const foreign = { communityUuid: Uuid.v4(), gradidoId: Uuid.v4(), alias: bibiBloxberg.alias! }
+    let communityUuid: Uuid
+    let userBibi: DbUser
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+
+      communityUuid = (await createCommunity(false)).communityUuid
+      userBibi = await userFactory(bibiBloxberg)
+      await userFactory(peterLustig)
+      await userFactory(bobBaumeister)
+      await dbUpsertForeignUser(foreign)
+    })
+    beforeEach(() => {
+      clearLogs()
+    })
+
+    describe.each([
+      ['gradido id', () => userBibi.gradidoID],
+      ['gradido id as string', () => userBibi.gradidoID.toString()],
+      ['alias', () => userBibi.alias],
+      ['alias in another capitalisation', () => userBibi.alias.toUpperCase()],
+      ['email', () => userBibi.emailContact.email],
+    ])('by %s', (_, identifier) => {
+      it('finds the member in the community given', async () => {
+        const user = await dbFindUserByIdentifier(identifier(), communityUuid)
+        expect(user?.id).toBe(userBibi.id)
+      })
+
+      it('finds the local member without a community', async () => {
+        expect((await dbFindUserByIdentifier(identifier()))?.id).toBe(userBibi.id)
+      })
+
+      it('hands the address out only where it is asked for', async () => {
+        expect(await dbFindUserByIdentifier(identifier())).not.toHaveProperty('emailContact')
+        expect(await dbFindLocalUserWithContactByIdentifier(identifier())).toMatchObject({
+          id: userBibi.id,
+          emailContact: { email: userBibi.emailContact.email },
+        })
+      })
+
+      it('does not find the member in another community', async () => {
+        expect(await dbFindUserByIdentifier(identifier(), Uuid.v4())).toBeNull()
+      })
+
+      it('does not find a deleted member', async () => {
+        await DbUser.update({ id: userBibi.id }, { deletedAt: new Date() })
+        try {
+          expect(await dbFindUserByIdentifier(identifier(), communityUuid)).toBeNull()
+          expect(await dbFindLocalUserWithContactByIdentifier(identifier())).toBeNull()
+        } finally {
+          await DbUser.update({ id: userBibi.id }, { deletedAt: null })
+        }
+      })
+    })
+
+    it('finds nobody for an unknown alias', async () => {
+      expect(await dbFindUserByIdentifier('unknown', communityUuid)).toBeNull()
+    })
+
+    it('warns about an identifier of no known type', async () => {
+      expect(await dbFindUserByIdentifier('sa')).toBeNull()
+      expect(getLogger(userIdentifierLoggerName).warn).toHaveBeenCalledWith(
+        'Unknown identifier type',
+        'sa',
+      )
+    })
+
+    it('finds a member of another community only where that one is given', async () => {
+      for (const identifier of [foreign.alias, foreign.gradidoId]) {
+        const user = await dbFindUserByIdentifier(identifier, foreign.communityUuid)
+        expect(user?.foreign).toBe(true)
+        expect(user?.gradidoId.equals(foreign.gradidoId)).toBe(true)
+      }
+      expect(await dbFindUserByIdentifier(foreign.gradidoId)).toBeNull()
+      expect(await dbFindLocalUserWithContactByIdentifier(foreign.gradidoId.toString())).toBeNull()
+    })
+
+    it('finds a member whose address is not confirmed, but not by that address', async () => {
+      const { id, email } = userBibi.emailContact
+      await DbUserContact.update({ id }, { emailChecked: false })
+      try {
+        expect(await dbFindUserByIdentifier(email, communityUuid)).toBeNull()
+        for (const identifier of [userBibi.alias, userBibi.gradidoID]) {
+          const user = await dbFindUserByIdentifier(identifier, communityUuid)
+          expect(user?.id).toBe(userBibi.id)
+        }
+      } finally {
+        await DbUserContact.update({ id }, { emailChecked: true })
+      }
+    })
+
+    it('finds a member whose address row is deleted only where no address is asked for', async () => {
+      const { id, email } = userBibi.emailContact
+      await DbUserContact.update({ id }, { deletedAt: new Date() })
+      try {
+        expect((await dbFindUserByIdentifier(userBibi.alias))?.id).toBe(userBibi.id)
+        expect(await dbFindUserByIdentifier(email)).toBeNull()
+        expect(await dbFindLocalUserWithContactByIdentifier(userBibi.alias)).toBeNull()
+      } finally {
+        await DbUserContact.update({ id }, { deletedAt: null })
+      }
+    })
+  })
+
+  // The point of keeping every name a member ever held: a card printed under the old
+  // one still reaches them. This is the path `…/u/alias` takes.
+  describe('finding somebody by a name they no longer use', () => {
+    let communityUuid: Uuid
+    let bibi: DbUser
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+
+      communityUuid = (await createCommunity(false)).communityUuid
+      bibi = await userFactory({ ...bibiBloxberg, alias: 'newname' })
+      await dbInsertUserAlias({ userId: bibi.id, alias: 'oldname', origin: 'chosen' })
+    })
+
+    it('finds them by the name they hold now', async () => {
+      const user = await dbFindUserByIdentifier('newname', communityUuid)
+      expect(user?.id).toBe(bibi.id)
+    })
+
+    it('finds them by a name they left behind', async () => {
+      const user = await dbFindUserByIdentifier('oldname', communityUuid)
+      expect(user?.id).toBe(bibi.id)
+    })
+
+    it('still finds nobody for a name that was never held', async () => {
+      expect(await dbFindUserByIdentifier('nevermine', communityUuid)).toBeNull()
+    })
+
+    it('finds them by an earlier name a foreign member holds now, where no community is given', async () => {
+      await dbUpsertForeignUser({
+        communityUuid: Uuid.v4(),
+        gradidoId: Uuid.v4(),
+        alias: 'oldname',
+      })
+      expect((await dbFindUserByIdentifier('oldname'))?.id).toBe(bibi.id)
+    })
+  })
+
+  describe('an address the member has left behind', () => {
+    let bibi: DbUser
+    let leftBehind: string
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+
+      await createCommunity(false)
+      bibi = await userFactory(bibiBloxberg)
+      leftBehind = bibi.emailContact.email
+
+      // What a confirmed e-mail change leaves: the old row stays - it is the address the GDT
+      // server knows the member by - and `users.email_id` points at the new one.
+      const moved = DbUserContact.create({
+        userId: bibi.id,
+        email: 'bibi-moved-on@bloxberg.de',
+        type: bibi.emailContact.type,
+        emailChecked: true,
+        emailOptInTypeId: bibi.emailContact.emailOptInTypeId,
+        emailVerificationCode: '112233445566778899',
+      })
+      await moved.save()
+      // Through the column, not through the entity: `bibi` still carries its ORIGINAL
+      // `emailContact` relation, and that relation IS `email_id` - saving the entity would
+      // write the old contact's id straight back over the new one. That is precisely what
+      // happened on the first run, and it made both tests below fail for opposite reasons.
+      await DbUser.update({ id: bibi.id }, { emailId: moved.id })
+      // So the fixture has to prove itself. A silent no-op here would leave two tests that
+      // look like they cover something and cover the reverse.
+      expect((await DbUser.findOneByOrFail({ id: bibi.id })).emailId).toBe(moved.id)
+    })
+
+    // The row left behind is still `emailChecked`: only `users.email_id` tells it apart.
+    it('answers with nothing', async () => {
+      expect(await dbFindUserByIdentifier(leftBehind)).toBeNull()
+    })
+
+    it('still finds the member under the address that is now in force', async () => {
+      expect((await dbFindUserByIdentifier('bibi-moved-on@bloxberg.de'))?.id).toBe(bibi.id)
+    })
+  })
+
   describe('the queries registration uses', () => {
     let homeCommunityUuid: Uuid
     let bob: DbUser
@@ -2035,34 +2225,6 @@ describe('user.queries', () => {
           emailOptInTypeId: OptInType.EMAIL_OPT_IN_CHANGE,
         })
         expect(await dbFindUserByEmail('wanted@example.org')).toBeNull()
-      })
-    })
-
-    // The recipient of a transfer from another community: by gradido id, address or alias.
-    describe('dbFindUserByIdentifier', () => {
-      it('finds the member on each of the three ways', async () => {
-        for (const identifier of [bob.gradidoID, bobBaumeister.email!, bob.alias]) {
-          expect((await dbFindUserByIdentifier(identifier.toString(), homeCommunityUuid))?.id).toBe(
-            bob.id,
-          )
-        }
-      })
-
-      it('finds a deleted member on none of them, unless withDeleted', async () => {
-        const gone = await userFactory({
-          alias: 'GoneI',
-          email: 'gone-identifier@example.org',
-          firstName: 'Gone',
-          lastName: 'Identifier',
-        })
-        await DbUser.softRemove(gone)
-
-        for (const identifier of [gone.gradidoID, 'gone-identifier@example.org', 'GoneI']) {
-          expect(await dbFindUserByIdentifier(identifier.toString(), homeCommunityUuid)).toBeNull()
-          expect(
-            (await dbFindUserByIdentifier(identifier.toString(), homeCommunityUuid, true))?.id,
-          ).toBe(gone.id)
-        }
       })
     })
 

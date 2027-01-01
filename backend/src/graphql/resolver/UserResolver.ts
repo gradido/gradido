@@ -54,6 +54,7 @@ import {
   dbFindUserAvatarFull,
   dbFindUserAvatarSmall,
   dbFindUserById,
+  dbFindUserByIdentifier,
   dbFindUserContact,
   dbFindUserContactByCodeAndTypes,
   dbFindUsers,
@@ -74,7 +75,6 @@ import {
   dbUserUpdatePassword,
   drizzleDb,
   EventType,
-  findUserByIdentifier,
   getHomeCommunityDrizzle,
   UserLoggingView,
 } from 'database'
@@ -142,7 +142,7 @@ import { LogError } from '@/server/LogError'
 import { durationInMinutesFromDates, getTimeDurationObject, printTimeDuration } from '@/util/time'
 import { acceptAvatarRenditions } from './util/acceptAvatarRenditions'
 import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlayground'
-import { communityNameOf, resolveCommunityUuid } from './util/communities'
+import { communityNameOf, findCommunityUuid, resolveCommunityUuid } from './util/communities'
 import { compareGmsRelevantUserSettings } from './util/compareGmsRelevantUserSettings'
 import { mayKnowFindable } from './util/findableOnMap'
 import { getKlicktippState } from './util/getKlicktippState'
@@ -1595,10 +1595,14 @@ export class UserResolver {
       communityIdentifier = parts[0]
       identifier = parts[1]
     }
-    const foundDbUser = await findUserByIdentifier(
-      identifier,
-      communityIdentifier && parseOrThrowFirstIssue(communityIdentifierSchema, communityIdentifier),
-    )
+    // null: a community was named, but it is not known here
+    const communityUuid = communityIdentifier
+      ? await findCommunityUuid(
+          parseOrThrowFirstIssue(communityIdentifierSchema, communityIdentifier),
+        )
+      : undefined
+    const foundDbUser =
+      communityUuid === null ? null : await dbFindUserByIdentifier(identifier, communityUuid)
     if (!foundDbUser) {
       createLogger('user').debug('User not found', identifier, communityIdentifier)
       throw new Error(USER_NOT_FOUND)

@@ -33,6 +33,7 @@ import {
   createCommunity,
   Event as DbEvent,
   dbDeleteForeignCommunity,
+  dbFindAuthenticatedForeignCommunityByIdentifier,
   dbFindOldestChosenAliasSince,
   dbFindUserById,
   dbInsertMatchingEntry,
@@ -45,6 +46,7 @@ import {
   dbUserUpdatePassword,
   drizzleDb,
   EventType,
+  getHomeCommunityDrizzle,
   TransactionLinkInterface,
   User,
   UserContact,
@@ -4149,6 +4151,7 @@ describe('UserResolver', () => {
 
   describe('user', () => {
     beforeAll(async () => {
+      await cleanDB()
       await createCommunity(false, {
         url: 'http://localhost/api',
         publicKey: Buffer.from('publicKey-HomeCommunity'),
@@ -4194,6 +4197,58 @@ describe('UserResolver', () => {
           }),
         )
         expect(logErrorLogger.error).toHaveBeenCalledWith('401 Unauthorized')
+      })
+    })
+
+    describe('authenticated', () => {
+      let bibi: User
+      const far = { communityUuid: Uuid.v4(), gradidoId: Uuid.v4(), alias: 'farAway' }
+
+      beforeAll(async () => {
+        bibi = await userFactory(testEnv, bibiBloxberg)
+        await userFactory(testEnv, bobBaumeister)
+        const stage2 =
+          await dbFindAuthenticatedForeignCommunityByIdentifier('Stage-2_Community-name')
+        far.communityUuid = stage2!.communityUuid!
+        await dbUpsertForeignUser(far)
+        await mutate({
+          mutation: login,
+          variables: { email: 'bob@baumeister.de', password: 'Aa12345_' },
+        })
+      })
+
+      afterAll(() => {
+        resetToken()
+      })
+
+      const ask = (identifier: string, communityIdentifier?: string): Promise<any> =>
+        query({ query: userQuery, variables: { identifier, communityIdentifier } })
+
+      // userFactory writes the home community with the name and url of the config
+      it('finds a member of this community named by name and by url', async () => {
+        const { name, url } = await getHomeCommunityDrizzle()
+        for (const community of [name!, url]) {
+          const res = await ask(bibi.alias, community)
+          expect(res.errors).toBeUndefined()
+          expect(res.data.user.gradidoID).toEqual(bibi.gradidoID)
+        }
+      })
+
+      it.each(['Stage-2_Community-name', 'http://stage-2.gradido.net/api'])(
+        'finds a member of another community named by %s',
+        async (community) => {
+          const res = await ask(far.alias, community)
+          expect(res.errors).toBeUndefined()
+          expect(res.data.user.gradidoID).toEqual(far.gradidoId)
+        },
+      )
+
+      // ⛔ A community nobody knows must not turn into "no community given", which would answer
+      // with the local member of that alias.
+      it('finds nobody in a community that is not known', async () => {
+        const res = await ask(bibi.alias, 'nowhere at all')
+        expect(res.errors).toHaveLength(1)
+        expect(res.data?.user ?? null).toBeNull()
       })
     })
   })

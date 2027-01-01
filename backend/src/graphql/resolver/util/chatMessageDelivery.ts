@@ -9,6 +9,7 @@ import {
   chatMessageMailState,
   chatMessageWireSchema,
   databaseErrorCode,
+  gradidoIdOf,
   readChatMemberMutedAt,
   recordChatMessageDelivery,
   recordChatMessageMailState,
@@ -26,7 +27,9 @@ import {
   ChatMessageNotify,
   ChatMessageSelect,
   CommunitiesSelect,
-  User as DbUser,
+  DbUser,
+  User as LegacyUser,
+  UserSelect,
 } from 'database'
 import { getLogger } from 'log4js'
 import { UserPublicInfo, Uuid } from 'shared'
@@ -56,8 +59,8 @@ const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.util.cha
  */
 
 export interface ChatMessageLocalDelivery {
-  senderUser: DbUser
-  recipientUser: DbUser
+  senderUser: UserSelect
+  recipientUser: DbUser | LegacyUser
   subject: string | null
   body: string
   /** The sender's wish after the wake-up rule (chatMessageNotify); the form always mails. */
@@ -123,7 +126,7 @@ export async function deliverChatMessageLocally({
 }: ChatMessageLocalDelivery): Promise<ChatMessageSelect | null> {
   const recipient = {
     communityUuid: recipientUser.communityUuid,
-    gradidoId: recipientUser.gradidoID,
+    gradidoId: gradidoIdOf(recipientUser),
   }
   // The pictures are filed under it before the message is.
   const messageUuid = Uuid.v4()
@@ -139,7 +142,7 @@ export async function deliverChatMessageLocally({
   const stored = await storeChatMessage(
     {
       messageUuid,
-      sender: { communityUuid: senderUser.communityUuid, gradidoId: senderUser.gradidoID },
+      sender: { communityUuid: senderUser.communityUuid, gradidoId: senderUser.gradidoId },
       recipient,
       subject,
       body,
@@ -164,14 +167,14 @@ export async function deliverChatMessageLocally({
     decided === ChatMessageMailState.MAILED && !recipientUser.emailContact ? null : decided
   if (mailState === ChatMessageMailState.MAILED && recipientUser.emailContact) {
     const sent = await sendCustomEmail({
-      firstName: recipientUser.firstName,
-      lastName: recipientUser.lastName,
+      firstName: recipientUser.firstName ?? '',
+      lastName: recipientUser.lastName ?? '',
       email: recipientUser.emailContact.email,
       language: recipientUser.language,
       senderAlias: senderUser.alias,
       subject: subject ?? '',
       memo: body,
-      senderUuid: senderUser.gradidoID,
+      senderUuid: senderUser.gradidoId,
       senderCommunityUuid: senderUser.communityUuid,
       // The mail says there is a picture, and shows none (MAIL-008).
       hasImage: images.length > 0,
@@ -194,7 +197,7 @@ export async function deliverChatMessageLocally({
 }
 
 export interface ChatMessageBorderDelivery {
-  senderUser: DbUser
+  senderUser: UserSelect
   /** The recipient's community, authenticated: the request goes there, and its uuid files the copy. */
   receiverCom: CommunitiesSelect
   recipientGradidoId: Uuid
@@ -289,7 +292,7 @@ export async function deliverChatMessageAcrossBorder({
   const message = v.parse(chatMessageWireSchema, {
     sender: {
       communityUuid: senderUser.communityUuid,
-      gradidoId: senderUser.gradidoID,
+      gradidoId: senderUser.gradidoId,
       // what the receiving server files a sender it does not know yet with (E-034)
       alias: senderUser.alias,
     },
@@ -316,7 +319,7 @@ export async function deliverChatMessageAcrossBorder({
   const ownCopy = await storeChatMessage(
     {
       messageUuid,
-      sender: { communityUuid: senderUser.communityUuid, gradidoId: senderUser.gradidoID },
+      sender: { communityUuid: senderUser.communityUuid, gradidoId: senderUser.gradidoId },
       recipient,
       subject,
       body,

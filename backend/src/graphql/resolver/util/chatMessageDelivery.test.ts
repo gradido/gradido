@@ -10,7 +10,7 @@ import {
   storeChatMessageImages,
   storeForeignUser,
 } from 'core'
-import { ChatMessageSelect, CommunitiesSelect, User as DbUser } from 'database'
+import { ChatMessageSelect, CommunitiesSelect, User as DbUser, UserSelect } from 'database'
 import { CHAT_IMAGE_MAX_BYTES, FEDERATION_REQUEST_MAX_BYTES, MESSAGE_MAX_CHARS, Uuid } from 'shared'
 import { deliverChatMessageAcrossBorder, deliverChatMessageLocally } from './chatMessageDelivery'
 
@@ -44,11 +44,11 @@ const BEN = Uuid.parse('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')
 
 const anna = {
   communityUuid: HOME,
-  gradidoID: ANNA,
+  gradidoId: ANNA,
   alias: 'anna',
   firstName: 'Anna',
   lastName: 'Near',
-} as unknown as DbUser
+} as unknown as UserSelect
 const ben = {
   communityUuid: HOME,
   gradidoID: BEN,
@@ -588,7 +588,7 @@ describe('deliverChatMessageAcrossBorder', () => {
     await expect(
       deliverChatMessageAcrossBorder({
         letter: true,
-        senderUser: { ...anna, alias: 'ù' } as DbUser,
+        senderUser: { ...anna, alias: 'ù' } as UserSelect,
         receiverCom,
         recipientGradidoId: BEN,
         subject: null,

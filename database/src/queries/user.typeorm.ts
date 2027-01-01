@@ -1,25 +1,12 @@
 // functions copied over from there previous positions, step in refactoring
 // legacy code, not a architecture reference
 
-import { getLogger } from 'log4js'
-import {
-  aliasSchema,
-  CommunityIdentifier,
-  emailSchema,
-  Order,
-  searchWords,
-  Uuid,
-  urlSchema,
-  VoidResult,
-} from 'shared'
-import { EntityManager, In, IsNull, Like, Not, ObjectLiteral } from 'typeorm'
-import * as v from 'valibot'
-import { Community as DbCommunity, User as DbUser } from '../entity'
+import { Order, searchWords, Uuid, VoidResult } from 'shared'
+import { EntityManager, In, IsNull, Like, Not } from 'typeorm'
+import { User as DbUser } from '../entity'
 import { ASSIGNABLE_ROLE_NAMES } from '../enum'
 import { DBNotFoundError } from '../errorTypes'
-import { LOG4JS_QUERIES_CATEGORY_NAME } from './index'
 import { dbFindUserIdsWithEveryWord } from './user'
-import { dbFindAliasOwner } from './userAliases'
 
 /*
  * The TypeORM queries that select `from users`: the ones not yet translated to Drizzle, and
@@ -31,91 +18,6 @@ import { dbFindAliasOwner } from './userAliases'
  * step one of the query migration AGENTS.md describes, and step one only: moved, still
  * TypeORM, same options, same result.
  */
-
-/**
- * One query: the member the condition names, with their address, in the community the
- * identifier names if it names one. A uuid compares with `users.community_uuid` itself; only a
- * url or a name needs the communities table. Joined by condition, not by a relation: a relation
- * on `users.community_uuid` would make TypeORM write the Uuid object as a related entity.
- */
-function findUserInCommunity(
-  condition: string,
-  parameters: ObjectLiteral,
-  communityIdentifier?: CommunityIdentifier,
-): Promise<DbUser | null> {
-  const query = DbUser.createQueryBuilder('user')
-    .leftJoinAndSelect('user.emailContact', 'emailContact')
-    .where(condition, parameters)
-  if (!communityIdentifier) {
-    return query.getOne()
-  }
-  if (communityIdentifier instanceof Uuid) {
-    return query
-      .andWhere('user.communityUuid = :communityUuid', { communityUuid: communityIdentifier })
-      .getOne()
-  }
-  const column =
-    typeof communityIdentifier !== 'string'
-      ? 'publicKey'
-      : v.safeParse(urlSchema, communityIdentifier).success
-        ? 'url'
-        : 'name'
-  return query
-    .innerJoin(DbCommunity, 'community', 'community.communityUuid = user.communityUuid')
-    .andWhere(`community.${column} = :communityIdentifier`, { communityIdentifier })
-    .getOne()
-}
-
-/**
- *
- * @param identifier could be gradidoID, alias or email of user
- * @param communityIdentifier uuid, url, name or public key of the community (communityIdentifierSchema)
- * @returns
- */
-export const findUserByIdentifier = async (
-  identifier: string,
-  communityIdentifier?: CommunityIdentifier,
-): Promise<DbUser | null> => {
-  const gradidoId = Uuid.fromString(identifier)
-  if (gradidoId?.isV4()) {
-    return findUserInCommunity('user.gradidoID = :gradidoId', { gradidoId }, communityIdentifier)
-  } else if (v.safeParse(emailSchema, identifier).success) {
-    // Over `users.email_id`: a member keeps a confirmed row for every address they ever
-    // held, and only the one in force leads to them - which is what `findUserByEmail`
-    // answers with the same input. Whether a FORMER address should still lead to its owner -
-    // the way a former alias does further down - is a product question, not this one's to
-    // settle.
-    return findUserInCommunity(
-      'emailContact.email = :email AND emailContact.emailChecked = 1',
-      { email: identifier },
-      communityIdentifier,
-    )
-  } else if (v.safeParse(aliasSchema, identifier).success) {
-    const foundUser = await findUserInCommunity(
-      'LOWER(user.alias) = LOWER(:alias)',
-      { alias: identifier },
-      communityIdentifier,
-    )
-    if (foundUser !== null) {
-      return foundUser
-    }
-    // Not a current name - but an earlier one still leads to its owner, which is what
-    // keeps a printed card working after a rename. Looking the row up by alias alone
-    // avoids the community identifier here: it may be a name rather than a uuid, and
-    // only local members have rows at all.
-    const owner = await dbFindAliasOwner(identifier)
-    if (owner) {
-      return findUserInCommunity('user.id = :id', { id: owner.userId }, communityIdentifier)
-    }
-  } else {
-    // should don't happen often, so we create only in the rare case a logger for it
-    getLogger(`${LOG4JS_QUERIES_CATEGORY_NAME}.user.findUserByIdentifier`).warn(
-      'Unknown identifier type',
-      identifier,
-    )
-  }
-  return null
-}
 
 /**
  * The `users` rows for a set of ids, in one query -- how a list resolves its local
