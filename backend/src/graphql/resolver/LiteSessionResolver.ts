@@ -5,15 +5,9 @@ import { liteSessionUsedSince, liteTokenHash, newLiteToken } from '@/auth/LiteSe
 import { RIGHTS } from '@/auth/RIGHTS'
 import { Context, getUser } from '@/server/context'
 
-export async function startLiteSession(context: Context): Promise<string> {
+export async function startLiteSession(userId: number): Promise<string> {
   const token = newLiteToken()
-  // the answer carries the token: it stays out of the request log (plugins.ts)
-  context.requestBudget.liteTokensServed += 1
-  await dbStartLiteSession(
-    getUser(context).id,
-    liteTokenHash(token),
-    liteSessionUsedSince(new Date()),
-  )
+  await dbStartLiteSession(userId, liteTokenHash(token), liteSessionUsedSince(new Date()))
   return token
 }
 
@@ -28,6 +22,8 @@ export class LiteSessionResolver {
   @Authorized([RIGHTS.START_LITE_SESSION])
   @Mutation(() => String)
   async startLiteSession(@Ctx() context: Context): Promise<string> {
-    return startLiteSession(context)
+    // the answer carries the token: it stays out of the request log (plugins.ts)
+    context.requestBudget.liteTokensServed += 1
+    return startLiteSession(getUser(context).id)
   }
 }

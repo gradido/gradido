@@ -5,10 +5,9 @@ import { Modal } from '@/components/ui/Modal'
 import { toastErrorAfterReload } from '@/components/ui/Toasts'
 import { WARNING_SECONDS } from '@/data/const'
 import { session } from '@/data/Session'
-import { request } from '@/graphql/client'
-import { verifyLogin } from '@/graphql/member'
 import { t } from '@/i18n'
-import { verifyLoginSchema } from '@/schema/Member'
+import { restClient, restRequest } from '@/rest/client'
+import { memberSchema } from '@/schema/Member'
 
 /**
  * The question before a session ends: the seconds left, "sign out" and "stay signed in". A click
@@ -34,9 +33,12 @@ export class SessionLogoutTimeout implements m.ClassComponent {
     this.#stop?.()
   }
 
-  // verifyLogin's answer carries a fresh token, which `request` takes
+  // the answer carries a fresh token, which `restRequest` takes
   async #extend() {
-    const answer = await request(verifyLogin, {}, verifyLoginSchema)
+    const answer = await restRequest(
+      (headers) => restClient.api['verify-login'].post(undefined, { headers }),
+      memberSchema,
+    )
     if (!answer.success) {
       toastErrorAfterReload(t('error.session-renewal-failed'))
       session.logout()

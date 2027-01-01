@@ -9,6 +9,7 @@ import { communityFacts } from './community'
 import { communityContributions, contributionsInProgress, ownContributions } from './contributions'
 import { contributionForm, creationGroupChoice } from './creations'
 import { gdtBalance } from './gdtBalance'
+import { login, logout, verifyLogin } from './login'
 import { changePassword } from './password'
 import { projectBrandingBanner } from './projectBranding'
 import { supportTicketMessages, supportTickets } from './supportTickets'
@@ -20,7 +21,10 @@ export const apiRoutes = apiRoutesConstruct({
   version,
   projectBrandingBanner,
   optIn: ({ code }) => checkOptInCode(code),
+  login,
   authGuard,
+  verifyLogin,
+  logout,
   balance,
   gdtBalance,
   ownContributions,

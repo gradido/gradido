@@ -220,8 +220,7 @@ the merged GraphQL documents, why a session ended (the hand-over to the sign-in 
   booking at once, not a minute later. The number of members is not asked with it. The counter
   of answers in `DashboardLayout`, by which the first-creation window tells a new balance from
   an old one, goes: the window refreshes and waits for that answer.
-- Done: GraphQL documents that ask nearly the same are one each, with one schema: the member
-  of `login` and `verifyLogin` (one fragment, `graphql/member.ts`), the four lists of creation
+- Done: GraphQL documents that ask nearly the same are one each, with one schema: the four lists of creation
   groups (`graphql/creationGroups.ts`), `openCreations` for `openCreations` and
   `openCreationsAmounts`. They are `.ts` files with `gql`: typed, and a test can import them.
   `graphql/documents.test.ts` holds each against `backend/schema.graphql`, and against its
