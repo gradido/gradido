@@ -944,6 +944,7 @@
     "gdtKonto": "Счёт GDT",
     "no-transactions": "У вас еще нет Gradido Transform (GDT).",
     "not-reachable": "Сервер GDT недоступен.",
+    "perEuro": "{factor} GDT за €",
     "publisher": "Набранный вами участник заплатил взнос",
     "raise": "Повышение",
     "recruited-member": "Приглашенный член сообщества"

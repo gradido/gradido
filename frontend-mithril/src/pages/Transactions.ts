@@ -1,6 +1,7 @@
 import { DEFAULT_PAGINATION_PAGE_SIZE } from 'shared/browser'
 import './Transactions.css'
 import m from 'mithril'
+import * as v from 'valibot'
 import { BookingRow } from '@/components/transactions/BookingRow'
 import { DecayToNow } from '@/components/transactions/DecayInformation'
 import { Collapse, collapseArrow } from '@/components/ui/Collapse'
@@ -14,8 +15,23 @@ import { restClient, restRequest } from '@/rest/client'
 import { type BookingList, bookingListSchema } from '@/schema'
 import x from '~icons/bi/x'
 
-/** The member the list is narrowed to, by the address's `with` and `community`. */
-export type Counterparty = { gradidoID: string; communityUuid?: string }
+const uuidTextSchema = v.pipe(v.string(), v.uuid())
+
+/**
+ * The member the list is narrowed to, by the address: `?with=<gradidoID>&community=<uuid>`. An
+ * address that names nobody, or not by a uuid, narrows nothing.
+ */
+export const counterpartyAddressSchema = v.fallback(
+  v.pipe(
+    v.object({ with: v.optional(uuidTextSchema), community: v.optional(uuidTextSchema) }),
+    v.transform(({ with: gradidoID, community }) =>
+      gradidoID ? { gradidoID, communityUuid: community } : undefined,
+    ),
+  ),
+  undefined,
+)
+
+export type Counterparty = NonNullable<v.InferOutput<typeof counterpartyAddressSchema>>
 
 export type TransactionsAttrs = { counterparty?: Counterparty }
 
@@ -26,23 +42,37 @@ type BookingListQuery = NonNullable<Parameters<typeof restClient.api.transaction
 class DecayRow implements m.ClassComponent<NonNullable<BookingList['decayToNow']>> {
   #open = false
 
+  #toggle() {
+    this.#open = !this.#open
+  }
+
   view({ attrs: { decay, balance } }: m.Vnode<NonNullable<BookingList['decayToNow']>>) {
     return m(
       '.pointer.bg-white.app-box-shadow.gradido-border-radius.px-4.pt-2.test-list-group-item',
       m(
         '.transaction-slot-decay',
         {
-          onclick: () => {
-            this.#open = !this.#open
-          },
+          onclick: () => this.#toggle(),
         },
         m(
           '.row.text-color-gdd-yellow.align-items-center',
           m('.col-1', m(VariantIcon, { icon: IconType.dropletHalf, variant: 'gold' })),
           m('.col', t('decay.decay_since_last_transaction')),
-          m('.col-12.col-md-1.col-lg-1.text-end', collapseArrow(this.#open)),
+          m(
+            '.col-12.col-md-1.col-lg-1.text-end',
+            collapseArrow(
+              this.#open,
+              () => this.#toggle(),
+              t('decay.calculation_decay'),
+              'decay-to-now',
+            ),
+          ),
         ),
-        m(Collapse, { open: this.#open, class: 'pb-4 pt-5' }, m(DecayToNow, { decay, balance })),
+        m(
+          Collapse,
+          { open: this.#open, id: 'decay-to-now', class: 'pb-4 pt-5' },
+          m(DecayToNow, { decay, balance }),
+        ),
       ),
     )
   }

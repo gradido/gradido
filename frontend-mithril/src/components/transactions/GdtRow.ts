@@ -12,6 +12,10 @@ export type GdtRowAttrs = { entry: GdtEntry }
 export class GdtRow implements m.ClassComponent<GdtRowAttrs> {
   #open = false
 
+  #toggle() {
+    this.#open = !this.#open
+  }
+
   view({ attrs: { entry } }: m.Vnode<GdtRowAttrs>) {
     const typeView = this.#viewForType(entry)
     const collapseId = `gdt-collapse-${entry.id}`
@@ -20,9 +24,7 @@ export class GdtRow implements m.ClassComponent<GdtRowAttrs> {
       m(
         '.list-group.bg-white.app-box-shadow.gradido-border-radius.p-3.mb-3',
         {
-          onclick: () => {
-            this.#open = !this.#open
-          },
+          onclick: () => this.#toggle(),
         },
         m(
           '.row.align-items-center',
@@ -49,7 +51,10 @@ export class GdtRow implements m.ClassComponent<GdtRowAttrs> {
             m('.small.mb-2', t('gdt.credit')),
             m('.fw-bold', formatGdtForView(typeView.credit)),
           ),
-          m('.col-12.col-md-1.col-lg-1.text-end', collapseArrow(this.#open)),
+          m(
+            '.col-12.col-md-1.col-lg-1.text-end',
+            collapseArrow(this.#open, () => this.#toggle(), t('gdt.calculation'), collapseId),
+          ),
         ),
         m(
           Collapse,
@@ -96,10 +101,10 @@ export class GdtRow implements m.ClassComponent<GdtRowAttrs> {
           credit: gdt,
           headline: t('gdt.conversion-gdt-euro'),
           calculation: [
-            [t('gdt.raise'), `${factor * 100} % `],
+            [t('gdt.raise'), `${n(factor * 100)} %`],
             [
               t('gdt.conversion'),
-              `${formatGdtForView(amount)} * ${factor * 100} % = ${formatGdtForView(gdt)}`,
+              `${formatGdtForView(amount)} * ${n(factor * 100)} % = ${formatGdtForView(gdt)}`,
             ],
           ],
         }
@@ -111,10 +116,10 @@ export class GdtRow implements m.ClassComponent<GdtRowAttrs> {
           credit: gdt,
           headline: t('gdt.calculation'),
           calculation: [
-            [t('gdt.factor'), `${factor} GDT pro €`],
+            [t('gdt.factor'), t('gdt.perEuro', { factor: n(factor) })],
             [
               t('gdt.formula'),
-              `${n(amount, 'decimal')} € * ${factor} GDT / € = ${formatGdtForView(gdt)}`,
+              `${n(amount, 'decimal')} € * ${n(factor)} GDT / € = ${formatGdtForView(gdt)}`,
             ],
           ],
         }

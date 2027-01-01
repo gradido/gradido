@@ -944,6 +944,7 @@
     "gdtKonto": "GDT-account",
     "no-transactions": "Je hebt nog geen Gradido Transform (GDT).",
     "not-reachable": "De GDT server is niet bereikbaar.",
+    "perEuro": "{factor} GDT per €",
     "publisher": "Jouw geworven lid heeft een bijdrage betaald ",
     "raise": "Verhoging",
     "recruited-member": "Uitgenodigd lid"

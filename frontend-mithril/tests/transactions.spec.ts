@@ -216,6 +216,21 @@ test('opens a booking on its decay, in each of its three forms', async ({
   await expect(memo).toHaveCSS('white-space', 'nowrap')
 })
 
+test('opens and shuts a booking from the keys', async ({ page, graphql }, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet opens a booking by a click only')
+  await enterWallet(page, graphql, 'transactions', { transactionList: list(BOOKINGS) })
+  const arrow = card(page, 7).getByRole('button', { name: text('decay.calculation_decay') })
+  await arrow.focus()
+  await page.keyboard.press('Enter')
+  await expect(arrow).toHaveAttribute('aria-expanded', 'true')
+  await expect(opened(page, 7)).toBeVisible()
+  await page.keyboard.press(' ')
+  await expect(arrow).toHaveAttribute('aria-expanded', 'false')
+  // a click on the arrow opens it once, not again through the row around it
+  await arrow.click()
+  await expect(arrow).toHaveAttribute('aria-expanded', 'true')
+})
+
 test('says what decayed since the last booking', async ({ page, graphql }, info) => {
   await enterWallet(page, graphql, 'transactions', { transactionList: list(BOOKINGS) })
   await decayRow(page).click()
@@ -273,6 +288,19 @@ test.describe('narrowed to one member', () => {
     await page.getByTestId('transactions-filter-clear').click()
     await expect(card(page, 6)).toBeVisible()
     await expect(mark(page)).toHaveCount(0)
+  })
+
+  test('narrows nothing where the address names nobody by a uuid', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet asks with what the address says')
+    await enterWallet(page, graphql, 'transactions?with=not-a-uuid', {
+      transactionList: ({ counterparty }: { counterparty: unknown }) => narrowed(counterparty),
+    })
+    await expect(card(page, 6)).toBeVisible()
+    await expect(mark(page)).toHaveCount(0)
+    expect(graphql.sentFor('transactionList').at(-1)?.variables.counterparty).toBeNull()
   })
 
   test('says that there is none with this member', async ({ page, graphql }) => {
@@ -344,6 +372,19 @@ test.describe('GDT', () => {
     await sameElementPicture(rows(page).nth(0), info, 'gdt-row-opened')
     await rows(page).nth(2).click()
     await expect(rows(page).nth(2)).toContainText('2.000,00 GDT * 10 % = 200,00 GDT')
+  })
+
+  test('says the factor in the language of the member', async ({ page, graphql }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet says "pro" in every language')
+    await enterWallet(
+      page,
+      graphql,
+      'gdt',
+      gdt([entry(1, { factor: 2.5, gdt: 250 })]),
+      bibi({ language: 'en' }),
+    )
+    await rows(page).nth(0).click()
+    await expect(rows(page).nth(0)).toContainText('2.5 GDT per €')
   })
 
   test('leads to the funding where there are none', async ({ page, graphql }) => {

@@ -24,6 +24,10 @@ export type BookingRowAttrs = { booking: Booking }
 export class BookingRow implements m.ClassComponent<BookingRowAttrs> {
   #open = false
 
+  #toggle() {
+    this.#open = !this.#open
+  }
+
   view({ attrs: { booking } }: m.Vnode<BookingRowAttrs>) {
     const { id, typeId, linkedUser, memo, balanceDate } = booking
     const creation = typeId === TransactionTypeId.CREATION
@@ -37,9 +41,7 @@ export class BookingRow implements m.ClassComponent<BookingRowAttrs> {
         {
           id: `transaction-${id}`,
           'data-transaction-id': `transaction-${id}`,
-          onclick: () => {
-            this.#open = !this.#open
-          },
+          onclick: () => this.#toggle(),
         },
         m(
           '.row.align-items-center.gdd-transaction-row',
@@ -114,7 +116,12 @@ export class BookingRow implements m.ClassComponent<BookingRowAttrs> {
           ),
           m(
             '.col-auto.d-flex.justify-content-end.align-items-center.transaction-arrow-col',
-            collapseArrow(this.#open),
+            collapseArrow(
+              this.#open,
+              () => this.#toggle(),
+              t('decay.calculation_decay'),
+              `transaction-collapse-${id}`,
+            ),
           ),
           memo && [
             m('.w-100'),
@@ -133,7 +140,11 @@ export class BookingRow implements m.ClassComponent<BookingRowAttrs> {
             ),
           ],
         ),
-        m(Collapse, { open: this.#open, class: 'pb-4 pt-3' }, m(DecayInformation, { booking })),
+        m(
+          Collapse,
+          { open: this.#open, id: `transaction-collapse-${id}`, class: 'pb-4 pt-3' },
+          m(DecayInformation, { booking }),
+        ),
       ),
     )
   }

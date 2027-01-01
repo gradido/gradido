@@ -26,7 +26,9 @@ const keptToken = () => JSON.parse(localStorage.getItem(AUTH_TOKEN_KEY) ?? 'null
 // admin interface signed out, and knows nothing of the wallet's entry.
 localStorage.setItem(STATE_KEY, JSON.stringify({ member: member(BIBI), language: 'de' }))
 // the sign-out of a session that runs tells the server first
-const request = mock(async (): Promise<unknown> => ({ success: true, value: { logout: true } }))
+const request = mock(
+  async (..._args: unknown[]): Promise<unknown> => ({ success: true, value: { logout: true } }),
+)
 mock.module('@/graphql/client', () => ({ request }))
 const { AuthToken, authTokenSchema, SessionStateType, session } = await import('./Session')
 // after the stub: Mithril takes the browser's frame timer as it loads
@@ -184,7 +186,7 @@ describe('signInWithKeptToken', () => {
     }))
     expect(await session.signInWithKeptToken()).toBe(true)
     // asked with the kept token: no member here it belongs to
-    expect((request.mock.calls[0] as unknown[])[3]).toEqual({ token: tokenOf(BOB) })
+    expect(request.mock.calls[0][3]).toEqual({ token: tokenOf(BOB) })
     expect(session.state.member?.gradidoID).toBe(BOB)
     expect(session.authToken?.token).toBe(tokenOf(BOB))
   })
@@ -200,7 +202,7 @@ describe('signInWithKeptToken', () => {
       value: { verifyLogin: member(BOB) },
     }))
     expect(await session.signInWithKeptToken()).toBe(true)
-    expect((request.mock.calls[0] as unknown[])[3]).toEqual({ token: 'lite_bob' })
+    expect(request.mock.calls[0][3]).toEqual({ token: 'lite_bob' })
     expect(session.state.member?.gradidoID).toBe(BOB)
     expect(session.getSessionStateType()).toBe(SessionStateType.Lite)
   })

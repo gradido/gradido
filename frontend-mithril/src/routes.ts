@@ -31,7 +31,7 @@ import { Notifications } from '@/pages/settings/Notifications'
 import { SettingsList } from '@/pages/settings/SettingsList'
 import { ThankYouCard } from '@/pages/settings/ThankYouCard'
 import { Visibility } from '@/pages/settings/Visibility'
-import { Transactions } from '@/pages/Transactions'
+import { counterpartyAddressSchema, Transactions } from '@/pages/Transactions'
 import { restClient, restRequest } from '@/rest/client'
 import { authWayAttrsSchema, optInSchema } from '@/schema'
 import { passwordConfirmation } from '@/store/passwordConfirmation'
@@ -174,19 +174,13 @@ const supportResolver: m.RouteResolver<TabAttrs> = {
     ),
 }
 
-// TODO: use same type here and in Transactions
-/** `?with=<gradidoID>&community=<uuid>` narrows the list to one member. */
-const transactionsResolver: m.RouteResolver<{ with?: string; community?: string }> = {
+const transactionsResolver: m.RouteResolver = {
   onmatch: authGuard,
   render: ({ attrs }) =>
     m(
       DashboardLayout,
       { title: t('pageTitle.transactions') },
-      m(Transactions, {
-        counterparty: attrs.with
-          ? { gradidoID: attrs.with, communityUuid: attrs.community }
-          : undefined,
-      }),
+      m(Transactions, { counterparty: v.parse(counterpartyAddressSchema, attrs) }),
     ),
 }
 
