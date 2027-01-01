@@ -1340,7 +1340,7 @@ export class UserResolver {
     @Args()
     { currentPage = 1, pageSize = 25, order = Order.DESC }: Paginated,
   ): Promise<SearchAdminUsersResult> {
-    const [users, count] = await dbFindAdminUsersPage(currentPage, pageSize, order)
+    const { users, count } = await dbFindAdminUsersPage(currentPage, pageSize, order)
     return {
       userCount: count,
       userList: users.map((user) => new AdminUser(user)),

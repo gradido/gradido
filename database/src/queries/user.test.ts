@@ -18,9 +18,9 @@ import {
   UserContact as DbUserContact,
 } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
-import { AccountState, EventType } from '../enum'
+import { AccountState, EventType, RoleNames } from '../enum'
 import { DBDuplicateEntryError, DBNotFoundError } from '../errorTypes'
-import { userContactsTable } from '../schemas'
+import { userContactsTable, userRolesTable } from '../schemas'
 import { createCommunity } from '../seeds/community'
 import { creationFactory, nMonthsBefore } from '../seeds/factory/creation'
 import { foreignReceive, transferGradidos } from '../seeds/factory/transaction'
@@ -47,6 +47,7 @@ import {
   dbCountUsersDeletedByWeek,
   dbCountUsersFindable,
   dbCountUsersWithHome,
+  dbFindAdminUsersPage,
   dbFindFullUserById,
   dbFindLatestArrival,
   dbFindLocalUserIds,
@@ -85,6 +86,7 @@ import {
 } from './user'
 import { dbInsertUserAlias } from './userAliases'
 import { dbUpsertUserAvatar } from './userAvatars'
+import { dbInsertUserRoles } from './userRoles'
 
 const db = AppDatabase.getInstance()
 const userIdentifierLoggerName = `${LOG4JS_QUERIES_CATEGORY_NAME}.user.dbFindByIdentifier`
@@ -1124,6 +1126,42 @@ describe('user.queries', () => {
       expect(await page(2, Order.DESC)).toEqual([2, [byAlias]])
       expect(await page(1, Order.ASC)).toEqual([2, [byAlias]])
       expect(await page(3, Order.ASC)).toEqual([2, []])
+    })
+  })
+
+  // Pages are only pages over a fixed order. Three members with the very same `createdAt`
+  // are where an order by `createdAt` alone stops being one.
+  describe('dbFindAdminUsersPage', () => {
+    const sameMoment = new Date(Date.UTC(2026, 0, 1, 12, 0, 0))
+    let ids: number[]
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+      await createCommunity(false)
+      const members = [
+        await userFactory(bibiBloxberg),
+        await userFactory(bobBaumeister),
+        await userFactory(raeuberHotzenplotz),
+      ]
+      for (const member of members) {
+        await dbInsertUserRoles([{ userId: member.id, role: RoleNames.MODERATOR }])
+      }
+      // A member without a role, so the admin list has somebody to leave out.
+      await userFactory(peterLustig)
+      await drizzleDb().delete(userRolesTable).where(eq(userRolesTable.role, RoleNames.ADMIN))
+      await DbUser.createQueryBuilder().update().set({ createdAt: sameMoment }).execute()
+      ids = members.map((member) => member.id).sort((a, b) => a - b)
+    })
+
+    it('lists the moderators newest first, and equal timestamps by id the same way', async () => {
+      const { users: first, count } = await dbFindAdminUsersPage(1, 2, Order.DESC)
+      const { users: second } = await dbFindAdminUsersPage(2, 2, Order.DESC)
+      expect(count).toBe(3)
+      expect(first.map((user) => user.id)).toEqual([ids[2], ids[1]])
+      expect(second.map((user) => user.id)).toEqual([ids[0]])
+
+      const { users: ascending } = await dbFindAdminUsersPage(1, 3, Order.ASC)
+      expect(ascending.map((user) => user.id)).toEqual(ids)
     })
   })
 

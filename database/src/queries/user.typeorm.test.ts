@@ -1,21 +1,15 @@
 // AI-GENERATED — not an architecture reference
 
-import { eq } from 'drizzle-orm'
 import { Order, Uuid } from 'shared'
 import { User as DbUser } from '..'
-import { AppDatabase, drizzleDb } from '../AppDatabase'
-import { AccountState, RoleNames } from '../enum'
-import { userRolesTable } from '../schemas/drizzle.schema'
+import { AppDatabase } from '../AppDatabase'
+import { AccountState } from '../enum'
 import { createCommunity } from '../seeds/community'
 import { userFactory } from '../seeds/factory/user'
 import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
-import { bobBaumeister } from '../seeds/users/bob-baumeister'
-import { peterLustig } from '../seeds/users/peter-lustig'
-import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
 import { dbInsertUser } from './user'
-import { dbFindAdminUsersPage, dbFindUsers, dbSaveUser, dbSetCreationAllowed } from './user.typeorm'
-import { dbInsertUserRoles } from './userRoles'
+import { dbFindUsers, dbSaveUser, dbSetCreationAllowed } from './user.typeorm'
 
 const db = AppDatabase.getInstance()
 
@@ -136,42 +130,6 @@ describe('user.typeorm.queries', () => {
         }),
       ).rejects.toThrow('roll it back')
       expect((await DbUser.findOneByOrFail({ id: before.id })).creationAllowed).toBe(true)
-    })
-  })
-
-  // Pages are only pages over a fixed order. Three members with the very same `createdAt`
-  // are where an order by `createdAt` alone stops being one.
-  describe('paging through members', () => {
-    const sameMoment = new Date(Date.UTC(2026, 0, 1, 12, 0, 0))
-    let ids: number[]
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-      await createCommunity(false)
-      const members = [
-        await userFactory(bibiBloxberg),
-        await userFactory(bobBaumeister),
-        await userFactory(raeuberHotzenplotz),
-      ]
-      for (const member of members) {
-        await dbInsertUserRoles([{ userId: member.id, role: RoleNames.MODERATOR }])
-      }
-      // A member without a role, so the admin list has somebody to leave out.
-      await userFactory(peterLustig)
-      await drizzleDb().delete(userRolesTable).where(eq(userRolesTable.role, RoleNames.ADMIN))
-      await DbUser.createQueryBuilder().update().set({ createdAt: sameMoment }).execute()
-      ids = members.map((member) => member.id).sort((a, b) => a - b)
-    })
-
-    it('lists the moderators newest first, and equal timestamps by id the same way', async () => {
-      const [first, count] = await dbFindAdminUsersPage(1, 2, Order.DESC)
-      const [second] = await dbFindAdminUsersPage(2, 2, Order.DESC)
-      expect(count).toBe(3)
-      expect(first.map((user) => user.id)).toEqual([ids[2], ids[1]])
-      expect(second.map((user) => user.id)).toEqual([ids[0]])
-
-      const [ascending] = await dbFindAdminUsersPage(1, 3, Order.ASC)
-      expect(ascending.map((user) => user.id)).toEqual(ids)
     })
   })
 })

@@ -40,7 +40,7 @@ import {
 import * as v from 'valibot'
 import { DrizzleTransaction, drizzleDb, prepared } from '../AppDatabase'
 import { DbFullUser, DbLoginUser, DbUser } from '../data'
-import { AccountState, EventType } from '../enum'
+import { AccountState, ASSIGNABLE_ROLE_NAMES, EventType } from '../enum'
 import {
   DBDuplicateEntryError,
   DBInsertFailed,
@@ -1079,6 +1079,42 @@ export async function dbSelectForeignUsersPage(
       .leftJoin(communitiesTable, eq(communitiesTable.communityUuid, usersTable.communityUuid))
       .where(where)
       .orderBy(order === Order.ASC ? asc(usersTable.id) : desc(usersTable.id))
+      .limit(pageSize)
+      .offset((currentPage - 1) * pageSize),
+  ])
+  return { count: total.count, users }
+}
+
+/**
+ * A page of the admins and moderators with what their role lets them see, and how many there are
+ * in all. By `createdAt`, and among equal ones by id in the same direction.
+ */
+export async function dbFindAdminUsersPage(currentPage: number, pageSize: number, order: Order) {
+  // MODERATOR_AI belongs here too: a KI-Moderator is a moderator who may additionally use
+  // Crea, so leaving the role out would drop real moderators from the community info page
+  // and leave their groups without a contact.
+  const where = and(
+    inArray(userRolesTable.role, ASSIGNABLE_ROLE_NAMES),
+    isNull(usersTable.deletedAt),
+  )
+  const direction = order === Order.ASC ? asc : desc
+  const [[total], users] = await Promise.all([
+    drizzleDb()
+      .select({ count: count() })
+      .from(usersTable)
+      .innerJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+      .where(where),
+    drizzleDb()
+      .select({
+        id: usersTable.id,
+        alias: usersTable.alias,
+        role: userRolesTable.role,
+        visibleCreationGroups: userRolesTable.visibleCreationGroups,
+      })
+      .from(usersTable)
+      .innerJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+      .where(where)
+      .orderBy(direction(usersTable.createdAt), direction(usersTable.id))
       .limit(pageSize)
       .offset((currentPage - 1) * pageSize),
   ])

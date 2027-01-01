@@ -4,7 +4,6 @@
 import { Order, searchWords, VoidResult } from 'shared'
 import { EntityManager, In, IsNull, Like, Not } from 'typeorm'
 import { User as DbUser } from '../entity'
-import { ASSIGNABLE_ROLE_NAMES } from '../enum'
 import { DBNotFoundError } from '../errorTypes'
 import { dbFindUserIdsWithEveryWord } from './user'
 
@@ -48,35 +47,6 @@ export async function dbSetCreationAllowed(
 /** Persist a member - inside the caller's transaction when given. */
 export async function dbSaveUser(user: DbUser, manager?: EntityManager): Promise<DbUser> {
   return manager ? manager.save(user) : DbUser.save(user)
-}
-
-/**
- * One page of the admins and moderators, with their roles, and the count of all of them.
- * Moved from `searchAdminUsers` in `backend/src/graphql/resolver/UserResolver.ts`.
- *
- * By `createdAt`, and among equal ones by id in the same direction - see
- * `dbFindUsersWithEmailContactPage` for what TypeORM did without it.
- */
-export async function dbFindAdminUsersPage(
-  currentPage: number,
-  pageSize: number,
-  order: Order,
-): Promise<[DbUser[], number]> {
-  // MODERATOR_AI belongs here too: a KI-Moderator is a moderator who may additionally use
-  // Crea, so leaving the role out would drop real moderators from the community info page
-  // and leave their groups without a contact.
-  return DbUser.findAndCount({
-    relations: ['userRole'],
-    where: {
-      userRole: { role: In(ASSIGNABLE_ROLE_NAMES) },
-    },
-    order: {
-      createdAt: order,
-      id: order,
-    },
-    skip: (currentPage - 1) * pageSize,
-    take: pageSize,
-  })
 }
 
 type SearchUsersFilters = {
