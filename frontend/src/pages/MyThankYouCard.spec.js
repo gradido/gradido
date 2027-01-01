@@ -1,19 +1,19 @@
 // AI-GENERATED — not an architecture reference
 
+import { renderQrCodeCanvas } from 'shared/browser'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createWebHistory } from 'vue-router'
 import { walletStore } from '@test/walletStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MyThankYouCard } from './MyThankYouCard'
-import { renderQrCodeCanvas } from '@/utils/qrCode'
 
 /**
  * The real `OwnCodeView` is mounted underneath, on purpose: what has to be right is the
  * LINK, and only a test that follows it to the generator can say the page shows the card
  * it means.
  */
-vi.mock('@/utils/qrCode', () => ({ renderQrCodeCanvas: vi.fn() }))
+vi.mock('../../../shared/src/print/qrCode', () => ({ renderQrCodeCanvas: vi.fn() }))
 
 vi.mock('@/config', () => ({ default: { COMMUNITY_NAME: 'KI Playground' } }))
 

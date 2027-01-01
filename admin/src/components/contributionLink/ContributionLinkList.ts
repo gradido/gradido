@@ -1,13 +1,13 @@
 // AI-GENERATED — not an architecture reference
 
 import m, { type ClassComponent, type Vnode } from 'mithril'
+import { chequeFileName, drawCheque, renderQrCodeCanvas } from 'shared/browser'
 import { type Field, Table } from '@/components/bootstrap/Table'
 import { toastError } from '@/components/Toasts'
 import { CONFIG } from '@/config'
 import type { ContributionLink } from '@/data/ContributionLink.schema'
 import { d, t } from '@/i18n'
-import { renderQrCodeCanvas } from '@/utils/qrCode'
-import { chequeFileName, drawCheque } from '@/utils/thankYouCheque'
+import { declarePrintFont } from '@/utils/printFont'
 import downloadIcon from '~icons/bi/download'
 import eyeIcon from '~icons/bi/eye'
 import pencilIcon from '~icons/bi/pencil'
@@ -42,6 +42,7 @@ const validLine = ({ validFrom, validTo }: ContributionLink) =>
  */
 const downloadCheque = async (link: ContributionLink) => {
   try {
+    declarePrintFont()
     const image = await drawCheque({
       kind: 'startingBonus',
       community: CONFIG.COMMUNITY_NAME,

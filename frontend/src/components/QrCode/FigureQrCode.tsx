@@ -1,8 +1,9 @@
 // AI-GENERATED — not an architecture reference
+
 import { QRCanvas } from 'qrcanvas-vue'
+import { COIN_IMAGE_PATH, qrCodeOptions } from 'shared/browser'
 import { computed, defineComponent, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { COIN_IMAGE_PATH, qrCodeOptions } from '@/utils/qrCode'
 import classes from './FigureQrCode.module.scss'
 
 export const FigureQrCode = defineComponent({

@@ -1,9 +1,9 @@
 // AI-GENERATED — not an architecture reference
 
+import { drawCheque } from 'shared/browser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { drawGradidoCard } from './gradidoCard'
 import { drawThankYouCard } from './thankYouCard'
-import { drawCheque } from './thankYouCheque'
 
 // The printed pieces wait for their font before they measure or write a word. A canvas that
 // does not have the font yet draws -- and MEASURES -- in the fallback, and paper cannot be
@@ -16,16 +16,16 @@ import { drawCheque } from './thankYouCheque'
 //   font are fetched -- a Greek name that is not handed in is drawn in the fallback)
 // - a font that cannot be loaded does not cost the member the piece
 
-// The stand-in for printFont.js records what it was asked for and answers as each test says.
+// The stand-in for shared/src/print/printFont.ts records what it was asked for and answers as each test says.
 const font = vi.hoisted(() => ({ asked: [], answer: null }))
-vi.mock('./printFont', () => ({
+vi.mock('../../../shared/src/print/printFont', () => ({
   printFontReady: (texts) => {
     font.asked.push(texts)
     return font.answer(texts)
   },
 }))
 vi.mock('./printSheet', () => ({ printSheet: vi.fn() }))
-vi.mock('./qrCode', () => ({
+vi.mock('../../../shared/src/print/qrCode', () => ({
   renderQrCodeCanvas: vi.fn(async () => ({ width: 296, height: 296 })),
 }))
 
@@ -209,7 +209,7 @@ describe.each(PIECES)('$name', ({ draw, mustSet }) => {
     // The fixture is really drawn in full -- otherwise the comparison below says little.
     for (const text of mustSet) expect(written).toContain(text)
 
-    // What printFont.js makes of the list: the texts joined by a space.
+    // What shared/src/print/printFont.ts makes of the list: the texts joined by a space.
     const asked = new Set(font.asked[0].filter((text) => typeof text === 'string').join(' '))
     const missing = [
       ...new Set(ctx.texts.flatMap(({ text }) => [...text]).filter((char) => !asked.has(char))),
@@ -218,7 +218,7 @@ describe.each(PIECES)('$name', ({ draw, mustSet }) => {
   })
 
   it('is drawn all the same when the font cannot be loaded', async () => {
-    const { printFontReady } = await vi.importActual('./printFont')
+    const { printFontReady } = await vi.importActual('../../../shared/src/print/printFont')
     const load = vi.fn(() => Promise.reject(new Error('NetworkError')))
     Object.defineProperty(document, 'fonts', { configurable: true, value: { load } })
     font.answer = printFontReady

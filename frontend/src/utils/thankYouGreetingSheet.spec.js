@@ -1,11 +1,11 @@
 // AI-GENERATED — not an architecture reference
+import { renderQrCodeCanvas } from 'shared/browser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import { CHAT_IMAGE_FULL_MAX_PIXELS } from './chatImageEdit'
 import { printSheet } from './printSheet'
-import { renderQrCodeCanvas } from './qrCode'
 import {
   THANK_YOU_GREETING_SHEET_HEIGHT,
   THANK_YOU_GREETING_SHEET_PANELS,
@@ -26,7 +26,7 @@ import {
 // The stand-ins for the two fonts' waiting note what they were asked for and answer as each
 // test says.
 const fonts = vi.hoisted(() => ({ sans: [], hand: [], answer: async () => {} }))
-vi.mock('./printFont', () => ({
+vi.mock('../../../shared/src/print/printFont', () => ({
   printFontReady: (texts) => {
     fonts.sans.push(texts)
     return fonts.answer()
@@ -42,7 +42,7 @@ vi.mock('./handwriting', async (importOriginal) => ({
 vi.mock('./printSheet', () => ({ printSheet: vi.fn() }))
 // 41 modules of 8 pixels, as `renderQrCodeCanvas` makes the code of a link.
 const QR = { width: 328, height: 328 }
-vi.mock('./qrCode', () => ({ renderQrCodeCanvas: vi.fn(async () => QR) }))
+vi.mock('../../../shared/src/print/qrCode', () => ({ renderQrCodeCanvas: vi.fn(async () => QR) }))
 
 const mm = (value) => Math.round((value * 300) / 25.4)
 const SHEET_W = mm(210)
@@ -1159,7 +1159,7 @@ describe('drawThankYouGreetingSheet', () => {
     })
 
     it('is drawn all the same when neither font can be loaded', async () => {
-      const { printFontReady } = await vi.importActual('./printFont')
+      const { printFontReady } = await vi.importActual('../../../shared/src/print/printFont')
       const { handwritingReady } = await vi.importActual('./handwriting')
       const load = vi.fn(() => Promise.reject(new Error('NetworkError')))
       Object.defineProperty(document, 'fonts', { configurable: true, value: { load } })

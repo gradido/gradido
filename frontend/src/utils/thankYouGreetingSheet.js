@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 // The face of the handwriting: declared once, and taken in by whatever sets a line in it.
+import { chequeFileName, printFontReady, renderQrCodeCanvas } from 'shared/browser'
 import '@/assets/fonts/caveat/caveat.css'
 import {
   HANDWRITING_FAMILY,
@@ -8,10 +9,7 @@ import {
   canWriteByHand,
   handwritingReady,
 } from './handwriting'
-import { printFontReady } from './printFont'
 import { printSheet } from './printSheet'
-import { renderQrCodeCanvas } from './qrCode'
-import { chequeFileName } from './thankYouCheque'
 
 /**
  * The sheet a thank-you greeting is printed on (ZE-017, F8): one A4 page, printed on one side
@@ -92,7 +90,7 @@ export const THANK_YOU_GREETING_SHEET_PANELS = Object.freeze({
 })
 
 // Open Sans ships with the wallet and is waited for before the first word is measured (see
-// printFont.js); the families behind it only draw if the font cannot be loaded at all.
+// shared/src/print/printFont.ts); the families behind it only draw if the font cannot be loaded at all.
 const SANS = '"Open Sans", Helvetica, Arial, sans-serif'
 const sansFont = (weight, size) => `${weight} ${size}px ${SANS}`
 // What the handwriting lacks -- a sign that is no letter -- is drawn in Open Sans.
@@ -570,7 +568,7 @@ export const drawThankYouGreetingSheet = async ({
   // ⛔ Both fonts are waited for here, with the pictures, BEFORE anything is measured: every
   // text is broken and sized by measuring it, and a canvas that does not have a font yet
   // measures the fallback. Every text the sheet sets goes in, the fixed ones too -- the text
-  // decides which subsets of a font are fetched (printFont.js). Open Sans gets all of them: it
+  // decides which subsets of a font are fetched (shared/src/print/printFont.ts). Open Sans gets all of them: it
   // also draws what the handwriting lacks.
   const [logo, qr, image] = await Promise.all([
     loadImage(LOGO_PATH),

@@ -37,8 +37,7 @@ const SWEEP = {
   creaChat: join(here, 'components', 'AiChat.module.css'),
   attachMenu: join(here, 'components', 'thread', 'AttachMenu.module.css'),
 }
-// The wallet's dark tones. The two apps share no package; this file is read across the tree, as
-// utils/avatarColor.test.ts reads the wallet's copy of its rule.
+// The wallet's dark tones, read across the tree: the two apps share no stylesheet.
 const WALLET_DARK = resolve(here, '../../frontend/src/assets/scss/gradido-template-dark.scss')
 
 const DARK = ":root[data-bs-theme='dark']"

@@ -1,8 +1,8 @@
 // AI-GENERATED — not an architecture reference
 
 import m, { type ClassComponent, type Vnode, type VnodeDOM } from 'mithril'
+import { renderQrCodeCanvas } from 'shared/browser'
 import classes from '@/components/FigureQrCode.module.css'
-import { renderQrCodeCanvas } from '@/utils/qrCode'
 
 interface Attrs {
   link: string

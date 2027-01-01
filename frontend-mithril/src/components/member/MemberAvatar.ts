@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import './MemberAvatar.css'
-import { AVATAR_COLOR_PALETTE, avatarPaletteEntry } from '@frontend/utils/avatarColor'
 import m from 'mithril'
+import { AVATAR_COLOR_PALETTE, avatarPaletteEntry } from 'shared/browser'
 
 // the face beside a person in every list of people: one size, so nobody changes size from one
 // list to the next; 48, not less, since a face with a picture is tapped to open it (44 at least)

@@ -12,18 +12,15 @@
  * `document.fonts.load(font, text)` fetches the faces THE TEXT needs and resolves when they are
  * usable. Measured in Chrome:
  * - ⛔ The text decides which files are fetched. Open Sans is declared in ten subsets
- *   (assets/fonts/open-sans/open-sans.css); without the text only the Latin one arrives, and
+ *   (frontend/src/assets/fonts/open-sans/open-sans.css); without the text only the Latin one arrives, and
  *   a Greek or Cyrillic name would stand in the fallback the first time. So a drawer hands in
  *   EVERY text it sets, the fixed ones too.
  * - A missing file makes `load()` reject. A family that is not declared at all gives an empty
  *   list and no error.
  *
- * The family is declared in the wallet's stylesheet (main.js imports it) and nowhere else:
- * two declarations of one family in a page fetch every file twice.
- *
- * The admin has a file of the same name that declares the family first, because the admin's
- * pages do not know it. Same name, same call -- which is what lets thankYouCheque.ts stay
- * byte-identical in both.
+ * The family has to be declared in the page, once: the wallet's stylesheet declares it, the
+ * admin declares it before it draws (admin/src/utils/printFont.ts). Two declarations of one
+ * family in a page fetch every file twice.
  */
 
 // The weights the drawers ask for.
@@ -36,12 +33,15 @@ const WEIGHTS = [400, 600, 700]
  * the font cannot be loaded -- or the environment has no `document.fonts` -- the piece is
  * drawn in the fallback: a card in the wrong font is better than no card.
  *
- * @param {Array<string|null|undefined>} texts every text the piece will set
- * @returns {Promise<void>}
+ * @param texts every text the piece will set
  */
-export const printFontReady = async (texts) => {
+export const printFontReady = async (
+  texts: Array<string | null | undefined> | string | null | undefined,
+): Promise<void> => {
   const fonts = typeof document === 'undefined' ? undefined : document.fonts
-  if (!fonts || typeof fonts.load !== 'function') return
+  if (!fonts || typeof fonts.load !== 'function') {
+    return
+  }
 
   const text = (Array.isArray(texts) ? texts : [texts])
     .filter((part) => typeof part === 'string' && part.length > 0)
