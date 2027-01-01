@@ -1,11 +1,13 @@
 // AI-GENERATED — not an architecture reference
+
 import { creationGroupLabels } from '@frontend/utils/creationGroupLabel'
 import m from 'mithril'
-import { collapseArrow } from '@/components/ui/Collapse'
+import { statusBadge } from '@/components/fragments/badges'
+import { collapseArrow } from '@/components/fragments/collapseArrow'
+import { groupLine } from '@/components/fragments/groupLine'
 import { clickable } from '@/components/ui/clickable'
 import { icon } from '@/components/ui/icon'
-import type { Sign } from '@/components/ui/Legend'
-import { IconType, iconBadge, VariantIcon } from '@/components/ui/VariantIcon'
+import { IconType, VariantIcon } from '@/components/ui/VariantIcon'
 import { formatGddForView } from '@/components/ui/viewHelper'
 import { CONTRIBUTION_SIGNS, hoursOf } from '@/data/Contribution.logic'
 import { d, locale, t } from '@/i18n'
@@ -36,21 +38,6 @@ export type ContributionRowAttrs = {
   threadOpen?: boolean
   onthread?: () => void
   thread?: m.Children
-}
-
-/** A list's round sign of a state: `badge` its colour, named whole (`text-bg-primary`). */
-export function statusBadge(sign: Sign, badge: string) {
-  return iconBadge(sign.icon, { variant: 'white', badge: `rounded-5 ${badge}`, size: '4.55em' })
-}
-
-/** The groups a row is filed in, or that it is in none. */
-export function groupLine(label: string) {
-  return m(
-    '.mt-3.fw-bold',
-    label
-      ? m('span', label)
-      : m('span.fw-normal.fst-italic.text-muted', t('contribution.creationGroup.none')),
-  )
 }
 
 /**

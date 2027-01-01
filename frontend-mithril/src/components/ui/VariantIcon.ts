@@ -6,6 +6,7 @@ import check from '~icons/bi/check'
 import dropletHalf from '~icons/bi/droplet-half'
 import gift from '~icons/bi/gift'
 import heart from '~icons/bi/heart'
+import link from '~icons/bi/link'
 import link45deg from '~icons/bi/link-45deg'
 import personCheck from '~icons/bi/person-check'
 import question from '~icons/bi/question'
@@ -23,6 +24,7 @@ export enum IconType {
   dropletHalf,
   gift,
   heart,
+  link,
   link45deg,
   personCheck,
   question,
@@ -37,6 +39,7 @@ const ICONS = {
   [IconType.dropletHalf]: dropletHalf,
   [IconType.gift]: gift,
   [IconType.heart]: heart,
+  [IconType.link]: link,
   [IconType.link45deg]: link45deg,
   [IconType.personCheck]: personCheck,
   [IconType.question]: question,
@@ -49,18 +52,6 @@ export type VariantIconAttrs = {
   /** A colour of Bootstrap's: success, danger, … */
   variant: string
   class?: string
-}
-
-/** A round badge, `badge` its colour and form (`text-bg-success rounded-5`), an icon in it. */
-export function iconBadge(
-  icon: IconType,
-  { variant, badge, size }: { variant: string; badge: string; size: string },
-) {
-  return m(
-    'span.b-avatar.badge',
-    { class: badge, style: { width: size, height: size } },
-    m('span.b-avatar-custom', m(VariantIcon, { icon, variant })),
-  )
 }
 
 /** An icon in the colour of a Bootstrap variant. Each icon comes with its first caller. */

@@ -8,7 +8,7 @@ const toastError = mock()
 mock.module('clipboard-polyfill', () => ({ writeText }))
 mock.module('@/components/ui/Toasts', () => ({ toastSuccess, toastError }))
 
-const { copyText } = await import('./clipboard')
+const { copyText } = await import('./copyAndShare')
 
 it('says copied once the text is copied', async () => {
   expect(await copyText('gradido.net/u/bibi', 'Copied')).toBe(true)
@@ -35,7 +35,7 @@ it('is the only file of the wallet that reaches for the clipboard', () => {
     (file) =>
       file.endsWith('.ts') &&
       !file.endsWith('.test.ts') &&
-      file !== 'browser/clipboard.ts' &&
+      file !== 'browser/copyAndShare.ts' &&
       /navigator\s*\.\s*clipboard|clipboard-polyfill/.test(readFileSync(`${src}/${file}`, 'utf8')),
   )
   expect(reaching).toEqual([])

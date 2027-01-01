@@ -914,6 +914,7 @@
     "links_open": "{n} abiertos",
     "links_sum": "Enlaces, cheques, códigos QR, saludos",
     "memo-stays-on-page": "Tu mensaje es demasiado largo para el correo: aparece en la página que abre el enlace.",
+    "menu": "Más opciones para este enlace",
     "no-account": "¿Aún no tienes una cuenta de Gradido?",
     "not-copied": "¡Desafortunadamente, tu dispositivo no permite copiar! ¡Copia el enlace manualmente!",
     "opens-mail-program": "Se abrirá tu programa de correo.",

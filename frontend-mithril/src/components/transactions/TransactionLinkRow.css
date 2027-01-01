@@ -1,0 +1,26 @@
+/* AI-GENERATED — not an architecture reference */
+
+.transaction-link .light-gray-text {
+  color: #adb5bd !important;
+}
+
+/* a `col` is at least as wide as its content: a long word would push the amount and the menu off */
+.transaction-link .min-w-0 {
+  min-width: 0;
+}
+
+/* Italic and muted say that somebody wrote it; an address in it is one unbreakable run. An
+   expired row recedes as a whole, the memo with it. */
+.transaction-link .transaction-link-memo {
+  font-style: italic;
+  color: var(--bs-secondary-color, #6c757d);
+  overflow-wrap: anywhere;
+}
+
+.transaction-link .light-gray-text .transaction-link-memo {
+  color: inherit;
+}
+
+.transaction-link .transaction-link-menu-button::after {
+  display: none;
+}

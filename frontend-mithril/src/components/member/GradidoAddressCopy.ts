@@ -2,7 +2,7 @@
 
 import CONFIG from '@frontend/config'
 import m from 'mithril'
-import { copyText } from '@/browser/clipboard'
+import { copyText } from '@/browser/copyAndShare'
 import { icon } from '@/components/ui/icon'
 import { t } from '@/i18n'
 import copyIcon from '~icons/bi/copy'
