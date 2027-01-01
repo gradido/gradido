@@ -1628,6 +1628,19 @@ export class UserResolver {
   }
 
   /**
+   * Whether the member confirmed their address: for whoever may see the address, null for
+   * everybody else -- null instead of throwing, like salutation below.
+   */
+  @FieldResolver(() => Boolean, { nullable: true })
+  async emailChecked(@Root() user: User, @Ctx() context: Context): Promise<boolean | null> {
+    const own = context.user !== null && context.user !== undefined && context.user.id === user.id
+    if (!own && !context.role?.hasRight(RIGHTS.VIEW_USER_CONTACT)) {
+      return null
+    }
+    return user.emailChecked ?? (await dbFindEmailContactByUserId(user.id))?.emailChecked ?? null
+  }
+
+  /**
    * The salutation is what the moderation noted about a person (E-013), not the person's
    * own data - and this ObjectType is shared with the wallet, which reaches it through
    * `user()` and through `transactionList { linkedUser }`. So it is guarded here, like

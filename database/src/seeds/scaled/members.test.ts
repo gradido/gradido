@@ -2,19 +2,20 @@ import { describe, expect, it } from 'bun:test'
 import { Uuid } from 'shared'
 import { AccountState } from '../../enum'
 import { buildForeignMembers, buildScaledMembers } from './members'
-import { ACCOUNT_STATES } from './profile'
+import { ACCOUNT_STATES, ACTIVATION_DELAY_MS } from './profile'
 import { SeedRandom } from './random'
 
-const START = new Date('2020-01-01')
-const NOW = new Date('2026-01-01')
+// registrations about four minutes apart, so the time until the activation matters
+const START = new Date('2026-01-01')
+const NOW = new Date('2026-03-01')
 const FIRST_ID = 107
 
 describe('buildScaledMembers', () => {
   const { users } = buildScaledMembers(
     new SeedRandom(1),
     0,
-    5_000,
-    5_000,
+    20_000,
+    20_000,
     FIRST_ID,
     Uuid.v4(),
     START,
@@ -27,7 +28,7 @@ describe('buildScaledMembers', () => {
     }
   })
 
-  it('has an activated member registered before vouch for each partly activated one', () => {
+  it('has a member activated before vouch for each partly activated one', () => {
     const vouchedFor = users.filter(
       (user) => user.accountState === AccountState.PARTLY_ACTIVATED_GUARANTOR,
     )
@@ -35,7 +36,9 @@ describe('buildScaledMembers', () => {
       expect(user).toMatchObject({ emailChecked: false, password: true })
       const guarantor = users[user.referrerId! - FIRST_ID]
       expect(guarantor.accountState).toBe(AccountState.ACTIVATED)
-      expect(guarantor.createdAt!.getTime()).toBeLessThan(user.createdAt!.getTime())
+      expect(guarantor.createdAt!.getTime() + ACTIVATION_DELAY_MS).toBeLessThanOrEqual(
+        user.createdAt!.getTime(),
+      )
     }
   })
 })

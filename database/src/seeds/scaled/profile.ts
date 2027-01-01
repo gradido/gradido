@@ -125,6 +125,8 @@ export const ACCOUNT_STATES = [
   ['DELETED', 2.2],
   ['PARTLY_ACTIVATED_GUARANTOR', 0.5],
 ] as const
+/** How long after the registration a member confirms their address and is activated. */
+export const ACTIVATION_DELAY_MS = 600_000
 /**
  * Members of another community, on top of the local ones and per local member.
  * shortcut: assumed, take the production ratio once it is read.

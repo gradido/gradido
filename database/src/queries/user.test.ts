@@ -86,7 +86,7 @@ import { dbInsertUserAlias } from './userAliases'
 import { dbUpsertUserAvatar } from './userAvatars'
 
 const db = AppDatabase.getInstance()
-const userIdentifierLoggerName = `${LOG4JS_QUERIES_CATEGORY_NAME}.user.findByIdentifier`
+const userIdentifierLoggerName = `${LOG4JS_QUERIES_CATEGORY_NAME}.user.dbFindByIdentifier`
 
 beforeAll(async () => {
   await db.init()

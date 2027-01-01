@@ -183,7 +183,7 @@ type User {
   salutation: String
   deletedAt: DateTime
   createdAt: DateTime!
-  emailChecked: Boolean!
+  emailChecked: Boolean
   language: String!
   hideAmountGDD: Boolean
   hideAmountGDT: Boolean

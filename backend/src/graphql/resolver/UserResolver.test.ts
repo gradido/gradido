@@ -120,6 +120,7 @@ import {
   searchUsersCounts,
   userAboutMe,
   userAvatar,
+  userEmailChecked,
   userEmailContact,
   userFindableOnMap,
   userFirstLoginWindows,
@@ -4922,6 +4923,20 @@ describe('UserResolver', () => {
       })
       const res: any = await asksForBibi()
       expect(res.data.user.emailContact.email).toBe('bibi@bloxberg.de')
+    })
+
+    it.each([
+      ['the member themselves', 'bibi@bloxberg.de', true],
+      ['the moderation', 'peter@lustig.de', true],
+      ['another member', 'bob@baumeister.de', null],
+    ])('answers %s whether the address is confirmed: %s %s', async (_, email, answer) => {
+      await mutate({ mutation: login, variables: { email, password: 'Aa12345_' } })
+      const res: any = await query({
+        query: userEmailChecked,
+        variables: { identifier: bibi.gradidoID, communityIdentifier: homeCom.communityUuid },
+      })
+      expect(res.errors).toBeUndefined()
+      expect(res.data.user).toEqual({ gradidoID: bibi.gradidoID, emailChecked: answer })
     })
   })
 

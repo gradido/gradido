@@ -731,6 +731,15 @@ export const userEmailContact = gql`
   }
 `
 
+export const userEmailChecked = gql`
+  query ($identifier: String!, $communityIdentifier: String!) {
+    user(identifier: $identifier, communityIdentifier: $communityIdentifier) {
+      gradidoID
+      emailChecked
+    }
+  }
+`
+
 export const userAboutMe = gql`
   query ($identifier: String!, $communityIdentifier: String!) {
     user(identifier: $identifier, communityIdentifier: $communityIdentifier) {

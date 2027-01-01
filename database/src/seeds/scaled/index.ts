@@ -11,6 +11,7 @@ import { buildSeedUserRows, insertSeedUserRows, SeedUserRows } from '../factory/
 import { seedChat, seedFavorites } from './chat'
 import { buildForeignMembers, buildScaledMembers, PopularityPicker, ScaledMember } from './members'
 import {
+  ACTIVATION_DELAY_MS,
   ADMIN_COUNT,
   FOREIGN_MEMBER_SHARE,
   LOGIN_EVERY,
@@ -160,7 +161,7 @@ async function registrationEvents(context: SimulationContext, member: ScaledMemb
   if (member.accountState === AccountState.REGISTERED) {
     return
   }
-  const confirmed = new Date(member.createdAt.getTime() + 600_000)
+  const confirmed = new Date(member.createdAt.getTime() + ACTIVATION_DELAY_MS)
   await event(context, EventType.EMAIL_CONFIRMATION, confirmed, member, member, {})
   await event(context, EventType.USER_ACTIVATE_ACCOUNT, confirmed, member, member, {})
   await dlt(context, DltTransactionType.REGISTER_ADDRESS, confirmed, { userId: member.id })

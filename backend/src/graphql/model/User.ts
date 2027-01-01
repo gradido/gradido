@@ -173,8 +173,9 @@ export class User {
   @Field(() => Date)
   createdAt: Date
 
-  @Field(() => Boolean)
-  emailChecked: boolean
+  // Left open where the member was read without their address: the field resolver asks then.
+  @Field(() => Boolean, { nullable: true })
+  emailChecked?: boolean | null
 
   @Field(() => String)
   language: string

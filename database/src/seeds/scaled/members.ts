@@ -7,6 +7,7 @@ import { SeedUserRef } from '../factory/user'
 import { UserInterface } from '../users/UserInterface'
 import {
   ACCOUNT_STATES,
+  ACTIVATION_DELAY_MS,
   ACTIVE_SHARE,
   ACTIVITY_SPREAD,
   ADMIN_COUNT,
@@ -187,7 +188,7 @@ export function buildScaledMembers(
   const founders = ADMIN_COUNT + MODERATOR_COUNT
   const span = now.getTime() - start.getTime()
   // the first member is an admin, so somebody can vouch from the start
-  let lastActivatedId = firstId
+  let guarantor = { id: firstId, activatedAt: start.getTime() }
   for (let index = offset; index < offset + count; index++) {
     const id = firstId + index
     const firstName = random.pick(FIRST_NAMES)
@@ -203,9 +204,11 @@ export function buildScaledMembers(
     // ACTIVE_SHARE of all members, drawn among the activated ones
     const active = !founder && activated && random.chance(ACTIVE_SHARE / ACTIVATED_SHARE)
     const vouchedFor = accountState === AccountState.PARTLY_ACTIVATED_GUARANTOR
-    const referrerId = vouchedFor ? lastActivatedId : undefined
+    // only an activated member vouches; the admin where the last one is not activated yet
+    const guarantorId = guarantor.activatedAt <= createdAt.getTime() ? guarantor.id : firstId
+    const referrerId = vouchedFor ? guarantorId : undefined
     if (activated) {
-      lastActivatedId = id
+      guarantor = { id, activatedAt: createdAt.getTime() + ACTIVATION_DELAY_MS }
     }
     const gradidoId = Uuid.v4()
     users.push({

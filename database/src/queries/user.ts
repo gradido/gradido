@@ -429,7 +429,7 @@ export async function dbFindFullUserById(
  * only what it needs. An address counts only once it is confirmed, and an earlier alias still
  * leads to its owner.
  */
-async function findByIdentifier<T>(
+async function dbFindByIdentifier<T>(
   identifier: string | Uuid,
   find: (condition: SQL) => Promise<T | null>,
 ): Promise<T | null> {
@@ -466,7 +466,7 @@ async function findByIdentifier<T>(
     return owner ? find(eq(usersTable.id, owner.userId)) : null
   }
   // does not happen often, so the logger is created only here
-  getLogger(`${LOG4JS_QUERIES_CATEGORY_NAME}.user.findByIdentifier`).warn(
+  getLogger(`${LOG4JS_QUERIES_CATEGORY_NAME}.user.dbFindByIdentifier`).warn(
     'Unknown identifier type',
     identifier,
   )
@@ -483,7 +483,7 @@ export async function dbFindUserByIdentifier(
   identifier: string | Uuid,
   communityUuid?: Uuid,
 ): Promise<UserSelect | null> {
-  return findByIdentifier(identifier, async (condition) => {
+  return dbFindByIdentifier(identifier, async (condition) => {
     const rows = await drizzleDb()
       .select()
       .from(usersTable)
@@ -504,7 +504,7 @@ export async function dbFindUserByIdentifier(
 export async function dbFindLocalUserWithContactByIdentifier(
   identifier: string | Uuid,
 ): Promise<DbUser | null> {
-  return findByIdentifier(identifier, async (condition) => {
+  return dbFindByIdentifier(identifier, async (condition) => {
     const rows = await drizzleDb()
       .select({ ...getColumns(usersTable), emailContact: userContactsTable })
       .from(usersTable)
