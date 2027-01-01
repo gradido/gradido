@@ -199,8 +199,8 @@ export async function findUserByUuids(
  *
  * TypeORM rather than Drizzle, on purpose: the declaration writes this column AND an event
  * row, and the two must land together or not at all. The events live in TypeORM, one
- * transaction covers one ORM only (AGENTS.md), so this write joins the event's side. Pass
- * `manager` from inside that transaction.
+ * transaction covers one ORM only (AGENTS.md), so this write joins the event's side through
+ * the `manager` of that transaction. Without a transaction: `dbUserUpdateField`.
  *
  * Writing the value the row already holds is a success: mysql2 connects with FOUND_ROWS,
  * so `affected` counts the matched row, not a changed one — dbClearGmsRegistration
@@ -209,11 +209,9 @@ export async function findUserByUuids(
 export async function dbSetCreationAllowed(
   userId: number,
   allowed: boolean,
-  manager?: EntityManager,
+  manager: EntityManager,
 ): Promise<VoidResult<DBNotFoundError>> {
-  const result = manager
-    ? await manager.update(DbUser, { id: userId }, { creationAllowed: allowed })
-    : await DbUser.update({ id: userId }, { creationAllowed: allowed })
+  const result = await manager.update(DbUser, { id: userId }, { creationAllowed: allowed })
   if (result.affected === 1) {
     return { success: true }
   }

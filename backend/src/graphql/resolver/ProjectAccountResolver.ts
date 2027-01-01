@@ -5,10 +5,10 @@ import {
   User as DbUser,
   dbCountOpenContributionsByUserId,
   dbFindLatestEventForAffectedUserLegacy,
-  dbGetUserWithRoleById,
   dbInsertEvent,
   dbInsertEventInTransaction,
   dbSetCreationAllowed,
+  dbUserUpdateField,
   EventType,
 } from 'database'
 import { getLogger } from 'log4js'
@@ -92,17 +92,12 @@ export class ProjectAccountResolver {
   ): Promise<boolean> {
     const logger = createLogger('setCreationAllowed')
     const moderator = getUser(context)
-    const target = await dbGetUserWithRoleById(userId)
-    if (!target.success) {
-      throw new LogError('Could not find user with given ID', userId)
-    }
-    const written = await dbSetCreationAllowed(userId, allowed)
-    if (!written.success) {
+    if ((await dbUserUpdateField(userId, 'creationAllowed', allowed)) !== 1) {
       throw new LogError('Could not find user with given ID', userId)
     }
     await dbInsertEvent({
       type: EventType.ADMIN_USER_CREATION_ALLOWED_SET,
-      affectedUserId: target.value.id,
+      affectedUserId: userId,
       actingUserId: moderator.id,
     })
     logger.info(`creation right of account ${userId} set to ${allowed} by ${moderator.id}`)

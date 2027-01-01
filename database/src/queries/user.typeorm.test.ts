@@ -356,11 +356,11 @@ describe('user.typeorm.queries', () => {
       // The column's default is the sentence for every existing account.
       expect(before.creationAllowed).toBe(true)
 
-      const off = await dbSetCreationAllowed(before.id, false)
+      const off = await dbSetCreationAllowed(before.id, false, db.getDataSource().manager)
       expect(off.success).toBe(true)
       expect((await DbUser.findOneByOrFail({ id: before.id })).creationAllowed).toBe(false)
 
-      const on = await dbSetCreationAllowed(before.id, true)
+      const on = await dbSetCreationAllowed(before.id, true, db.getDataSource().manager)
       expect(on.success).toBe(true)
       const after = await DbUser.findOneByOrFail({ id: before.id })
       expect(after.creationAllowed).toBe(true)
@@ -370,11 +370,13 @@ describe('user.typeorm.queries', () => {
     })
 
     it('counts writing the value the row already holds as a success', async () => {
-      expect((await dbSetCreationAllowed(before.id, true)).success).toBe(true)
+      expect(
+        (await dbSetCreationAllowed(before.id, true, db.getDataSource().manager)).success,
+      ).toBe(true)
     })
 
     it('reports an id nobody has as not found', async () => {
-      const result = await dbSetCreationAllowed(424242, false)
+      const result = await dbSetCreationAllowed(424242, false, db.getDataSource().manager)
       expect(result.success).toBe(false)
     })
 

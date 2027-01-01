@@ -50,7 +50,7 @@ import {
   dbFindContributionLinkByCode,
   dbFindMemberAvatarsSmall,
   dbFindTransactionLinkByCodeWithUser,
-  dbFindUserByIdLegacy,
+  dbFindUserById,
   dbInsertEvent,
   dbInsertThankYouGreeting,
   dbInsertThankYouGreetingPicture,
@@ -901,7 +901,7 @@ export class TransactionLinkResolver {
         withExpired: true,
         withRedeemed: false,
       },
-      getUserLegacy(context),
+      getUser(context),
     )
   }
 
@@ -915,7 +915,7 @@ export class TransactionLinkResolver {
     @Arg('userId', () => Int)
     userId: number,
   ): Promise<TransactionLinkResult> {
-    const user = await dbFindUserByIdLegacy(userId)
+    const user = await dbFindUserById(userId)
     if (!user) {
       throw new LogError('Could not find requested User', userId)
     }

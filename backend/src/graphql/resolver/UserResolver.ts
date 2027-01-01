@@ -57,6 +57,7 @@ import {
   dbFindProjectSpaceId,
   dbFindUserAvatarFull,
   dbFindUserAvatarSmall,
+  dbFindUserById,
   dbFindUserByIdLegacy,
   dbFindUserContactByCodeAndTypes,
   dbFindUserLoginByEmail,
@@ -1642,7 +1643,7 @@ export class UserResolver {
       affectedUserId: user.id,
       actingUserId: moderator.id,
     })
-    const newUser = await dbFindUserByIdLegacy(userId, { withDeleted: true })
+    const newUser = await dbFindUserById(userId, true)
     return newUser ? newUser.deletedAt : null
   }
 
