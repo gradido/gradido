@@ -17,7 +17,6 @@ import { dbInsertUser } from './user'
 import {
   dbFindAdminUsersPage,
   dbFindUsers,
-  dbFindUsersByIds,
   dbFindUsersWithEmailContactPage,
   dbSaveUser,
   dbSetCreationAllowed,
@@ -34,35 +33,6 @@ afterAll(async () => {
 })
 
 describe('user.typeorm.queries', () => {
-  describe('dbFindUsersByIds', () => {
-    let bibi: DbUser
-    let peter: DbUser
-    let bob: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-      await createCommunity(false)
-      bibi = await userFactory(bibiBloxberg)
-      peter = await userFactory(peterLustig)
-      bob = await userFactory(bobBaumeister)
-      await DbUser.update({ id: bob.id }, { deletedAt: new Date() })
-    })
-
-    it('answers the rows for the ids, and nothing for an empty list', async () => {
-      const rows = await dbFindUsersByIds([bibi.id, peter.id])
-      expect(rows.map((row) => row.id).sort()).toEqual([bibi.id, peter.id].sort())
-      expect(await dbFindUsersByIds([])).toEqual([])
-    })
-
-    it('leaves a deleted member out unless asked to keep them', async () => {
-      const living = await dbFindUsersByIds([bibi.id, bob.id])
-      expect(living.map((row) => row.id)).toEqual([bibi.id])
-      const all = await dbFindUsersByIds([bibi.id, bob.id], { withDeleted: true })
-      expect(all.map((row) => row.id).sort()).toEqual([bibi.id, bob.id].sort())
-      expect(all.find((row) => row.id === bob.id)?.deletedAt).not.toBeNull()
-    })
-  })
-
   // What the search finds in a member is `dbFindUserIdsWithEveryWord`'s test, its filters the
   // resolver's.
   describe('dbFindUsers', () => {

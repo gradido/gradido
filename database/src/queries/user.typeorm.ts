@@ -20,24 +20,6 @@ import { dbFindUserIdsWithEveryWord } from './user'
  */
 
 /**
- * The `users` rows for a set of ids, in one query -- how a list resolves its local
- * counterparties. `withDeleted`: a booking keeps naming a member whose account is gone
- * (AS-009 leaves them the name and takes the picture), so the lists pass true.
- *
- * TypeORM as it was in the resolvers (AGENTS.md, step 1: move); translated with the rest
- * of this file.
- */
-export async function dbFindUsersByIds(
-  userIds: number[],
-  options: { withDeleted?: boolean } = {},
-): Promise<DbUser[]> {
-  if (userIds.length === 0) {
-    return []
-  }
-  return DbUser.find({ where: { id: In(userIds) }, withDeleted: options.withDeleted ?? false })
-}
-
-/**
  * ES-021: switch an account between "person, may create" and "project account, may not".
  * This one column and nothing else — the callers hold a request-context snapshot of the
  * member, and a full `save()` would write every stale column back (see dbUserUpdateField in `./user`).

@@ -521,6 +521,26 @@ export async function dbFindLocalUserWithContactByIdentifier(
   })
 }
 
+/**
+ * The `users` rows for a set of ids, in one query -- how a list resolves its local
+ * counterparties. `withDeleted`: a booking keeps naming a member whose account is gone
+ * (AS-009 leaves them the name and takes the picture), so the lists pass true.
+ */
+export async function dbFindUsersByIds(
+  userIds: number[],
+  withDeleted = false,
+): Promise<UserSelect[]> {
+  if (userIds.length === 0) {
+    return []
+  }
+  return drizzleDb()
+    .select()
+    .from(usersTable)
+    .where(
+      and(inArray(usersTable.id, userIds), withDeleted ? undefined : isNull(usersTable.deletedAt)),
+    )
+}
+
 export async function dbIsHomeCommunityUserExistByUuid(gradidoId: Uuid): Promise<boolean> {
   const rows = await drizzleDb()
     .select({ id: usersTable.id })

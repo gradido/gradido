@@ -7,7 +7,6 @@ import {
   ChatConversationMemberSelect,
   ChatConversationSelect,
   ChatMessageSelect,
-  User as DbUser,
   dbFindChatGroupByUuid,
   dbFindUsersByIds,
   dbFindUsersWithEmailContactByIds,
@@ -17,6 +16,7 @@ import {
   dbSelectChatMessageForMember,
   dbSelectChatMessagesByUuids,
   dbSelectUsersByUuids,
+  UserSelect,
 } from 'database'
 import { Uuid } from 'shared'
 import { Context, newRequestBudget } from '@/server/context'
@@ -68,12 +68,12 @@ const TEXT = 'Treffen am Samstag um 14 Uhr'
 const lena = {
   id: 1,
   communityUuid: HOME,
-  gradidoID: LENA,
+  gradidoId: LENA,
   alias: 'lena',
   firstName: 'Lena',
   lastName: 'Near',
   foreign: false,
-} as unknown as DbUser
+} as unknown as UserSelect
 
 /** A request of Lena's, with a budget of its own. */
 const lenasRequest = (): Context => ({

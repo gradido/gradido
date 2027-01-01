@@ -13,7 +13,7 @@ import {
   ChatConversationMemberSelect,
   ChatConversationSelect,
   ChatMessageSelect,
-  User as DbUser,
+  DbUser,
   dbFindChatGroupByUuid,
   dbFindDirectChatConversation,
   dbFindLocalUserWithContactByIdentifier,
@@ -105,17 +105,17 @@ const IDS: Record<string, number> = {
   [OTTO.toString()]: 5,
 }
 
-const user = (gradidoID: Uuid): DbUser =>
+const user = (gradidoId: Uuid): DbUser =>
   ({
-    id: IDS[gradidoID.toString()],
+    id: IDS[gradidoId.toString()],
     communityUuid: HOME,
-    gradidoID,
-    alias: ALIASES[gradidoID.toString()],
-    firstName: ALIASES[gradidoID.toString()],
+    gradidoId,
+    alias: ALIASES[gradidoId.toString()],
+    firstName: ALIASES[gradidoId.toString()],
     lastName: 'Near',
     language: 'de',
     foreign: false,
-    emailContact: { email: `${ALIASES[gradidoID.toString()]}@example.org` },
+    emailContact: { email: `${ALIASES[gradidoId.toString()]}@example.org` },
   }) as unknown as DbUser
 
 /** A request of Lena's, with a budget of its own. */
@@ -232,7 +232,7 @@ beforeEach(() => {
   findGroup.mockImplementation(async (uuid: Uuid) => (GROUP.equals(uuid) ? group : null))
   myRow.mockResolvedValue(lenasRow)
   recipientUser.mockImplementation(async (gradidoId: Uuid) =>
-    ALIASES[gradidoId.toString()] ? { ...user(gradidoId), gradidoId } : null,
+    ALIASES[gradidoId.toString()] ? user(gradidoId) : null,
   )
   pairConversation.mockResolvedValue({ id: 30 })
   pictureInfos.mockResolvedValue([])

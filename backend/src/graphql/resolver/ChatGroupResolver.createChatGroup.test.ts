@@ -5,7 +5,6 @@ import { fullUser } from 'core/test/fullUser'
 import {
   ChatConversationSelect,
   ContactRow,
-  User as DbUser,
   dbFindUsersByIds,
   dbFindUsersWithEmailContactByIds,
   dbInsertChatConversationMembers,
@@ -14,6 +13,7 @@ import {
   dbSelectContactsByUserId,
   dbSelectUsersByUuids,
   getHomeCommunityDrizzle,
+  UserSelect,
 } from 'database'
 import { Uuid } from 'shared'
 import { Context, newRequestBudget } from '@/server/context'
@@ -58,12 +58,12 @@ const GROUP = Uuid.parse('30000000-0000-4000-8000-000000000009')
 const lena = {
   id: 1,
   communityUuid: HOME,
-  gradidoID: LENA,
+  gradidoId: LENA,
   alias: 'lena',
   firstName: 'Lena',
   lastName: 'Near',
   foreign: false,
-} as unknown as DbUser
+} as unknown as UserSelect
 
 /** A request of Lena's, with a budget of its own. */
 const lenasRequest = (): Context => ({

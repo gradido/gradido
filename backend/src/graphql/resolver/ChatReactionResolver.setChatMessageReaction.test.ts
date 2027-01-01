@@ -6,7 +6,6 @@ import {
   ChatConversationMemberSelect,
   ChatMessageReactionSelect,
   ChatMessageSelect,
-  User as DbUser,
   dbDeleteChatMessageReaction,
   dbFindUsersByIds,
   dbSelectChatConversationMembers,
@@ -17,6 +16,7 @@ import {
   dbSelectUsersByUuids,
   dbUpdateChatMessageReactedAt,
   dbUpsertChatMessageReaction,
+  UserSelect,
 } from 'database'
 import { CHAT_REACTION_EMOJI_ROWS, Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -74,13 +74,13 @@ const TX = { the: 'transaction' }
 const lenaUser = {
   id: 1,
   communityUuid: HOME,
-  gradidoID: LENA,
+  gradidoId: LENA,
   alias: 'lena',
   firstName: 'Lena',
   lastName: 'Near',
   language: 'de',
   foreign: false,
-} as unknown as DbUser
+} as unknown as UserSelect
 
 /** A request of Lena's, with a budget of its own. */
 const lenasRequest = (): Context => ({
