@@ -17,7 +17,6 @@ import { ChatMessage } from '@model/ChatMessage'
 import { ChatMessagePage } from '@model/ChatMessagePage'
 import {
   ChatMemberRef,
-  User as DbUser,
   dbDeleteChatConversationMember,
   dbInsertChatConversationMembers,
   dbInsertChatGroup,
@@ -33,6 +32,7 @@ import {
   dbUpdateChatConversationMemberRole,
   dbUpdateChatGroupTitle,
   getHomeCommunityDrizzle,
+  UserSelect,
 } from 'database'
 import { getLogger } from 'log4js'
 import { Uuid } from 'shared'
@@ -56,7 +56,7 @@ import {
   mayRemoveFromChatGroup,
 } from '@/data/ChatGroup.logic'
 import { isSameCommunity } from '@/data/Community.logic'
-import { Context, getUserLegacy } from '@/server/context'
+import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import {
   chatGroupAnnouncementRecipients,
@@ -196,13 +196,13 @@ const handOwnerlessChatGroupOn = async (conversationId: number, left: ChatMember
  * strangers in, and each of them would get a mail (build plan, Falle 5).
  */
 const checkedNewMembers = async (
-  callerUser: DbUser,
+  callerUser: UserSelect,
   refs: MemberAvatarRefInput[],
   homeCommunityUuid: Uuid,
   refusal: string,
   alreadyIn: Set<string> = new Set(),
 ): Promise<ChatMemberRef[]> => {
-  const caller = { communityUuid: callerUser.communityUuid, gradidoId: callerUser.gradidoID }
+  const caller = { communityUuid: callerUser.communityUuid, gradidoId: callerUser.gradidoId }
   const wanted = new Map<string, ChatMemberRef>()
   for (const ref of refs) {
     // A null community is this one (resolveCommunityUuid, MemberAvatarRefInput).
@@ -370,7 +370,7 @@ export class ChatGroupResolver {
       throw new LogError('CHAT_GROUP_NOT_CREATED: TITLE')
     }
     const home = await getHomeCommunityDrizzle()
-    const callerUser = getUserLegacy(context)
+    const callerUser = getUser(context)
     const caller = callerOf(context)
     const members = await checkedNewMembers(
       callerUser,
@@ -424,7 +424,7 @@ export class ChatGroupResolver {
     @Ctx() context: Context,
   ): Promise<ChatMessage> {
     const images = image ? [await acceptedPicture(image, context)] : []
-    const senderUser = getUserLegacy(context)
+    const senderUser = getUser(context)
     const caller = callerOf(context)
     const { group, me } = await groupOfCallerOrFail(Uuid.parse(groupUuid), caller)
     if (announce && !mayAnnounceInChatGroup(me.role)) {
@@ -480,7 +480,7 @@ export class ChatGroupResolver {
     @Args() { groupUuid, members: refs }: ChatGroupMembersArgs,
     @Ctx() context: Context,
   ): Promise<ChatGroup> {
-    const callerUser = getUserLegacy(context)
+    const callerUser = getUser(context)
     const caller = callerOf(context)
     const { group, me } = await groupOfCallerOrFail(Uuid.parse(groupUuid), caller)
     if (!mayManageChatGroup(me.role)) {

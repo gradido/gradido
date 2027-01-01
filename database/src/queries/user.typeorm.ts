@@ -50,14 +50,6 @@ export async function dbSaveUser(user: DbUser, manager?: EntityManager): Promise
   return manager ? manager.save(user) : DbUser.save(user)
 }
 
-/** Moved from `backend/src/apis/gms/ExportUsers.ts`. */
-export async function dbFindUsersWithEmailContactByIds(ids: number[]): Promise<DbUser[]> {
-  return DbUser.find({
-    where: { id: In(ids) },
-    relations: ['emailContact'],
-  })
-}
-
 /**
  * One page of the members who have an e-mail address, with that address, and the count
  * of all of them. Moved from `backend/src/apis/humhub/ExportUsers.ts`.

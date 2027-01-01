@@ -541,6 +541,30 @@ export async function dbFindUsersByIds(
     )
 }
 
+/**
+ * The members of this community with these ids, each with the address in force. Without deleted
+ * accounts; a member of another community has no address here and is left out.
+ */
+export async function dbFindUsersWithEmailContactByIds(userIds: number[]): Promise<DbUser[]> {
+  if (userIds.length === 0) {
+    return []
+  }
+  return drizzleDb()
+    .select({
+      ...getColumns(usersTable),
+      emailContact: userContactsTable,
+    })
+    .from(usersTable)
+    .innerJoin(userContactsTable, eq(usersTable.emailId, userContactsTable.id))
+    .where(
+      and(
+        inArray(usersTable.id, userIds),
+        isNull(usersTable.deletedAt),
+        isNull(userContactsTable.deletedAt),
+      ),
+    )
+}
+
 export async function dbIsHomeCommunityUserExistByUuid(gradidoId: Uuid): Promise<boolean> {
   const rows = await drizzleDb()
     .select({ id: usersTable.id })

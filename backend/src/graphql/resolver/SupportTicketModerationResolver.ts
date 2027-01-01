@@ -10,7 +10,7 @@ import { User } from '@model/User'
 import {
   dbCountOpenSupportTicketsInScope,
   dbFindMemberAvatarTimestamps,
-  dbFindUsersWithEmailContactByIds,
+  dbFindUsersByIds,
   dbInsertEvent,
   dbIsSupportTicketsActive,
   dbSelectNewestSupportTicketDialogs,
@@ -205,7 +205,7 @@ export class SupportTicketModerationResolver {
       const memberIds = [...new Set(tickets.map(({ userId }) => userId))]
       const [members, avatarDates, names, newest] = await Promise.all([
         // without deleted accounts: a deleted member's request lists no member
-        dbFindUsersWithEmailContactByIds(memberIds),
+        dbFindUsersByIds(memberIds),
         dbFindMemberAvatarTimestamps(memberIds),
         findUserNamesByIds([...new Set(closings.flatMap(({ by }) => (by === null ? [] : [by])))]),
         dbSelectNewestSupportTicketDialogs(tickets.map(({ id }) => id)),
@@ -225,7 +225,7 @@ export class SupportTicketModerationResolver {
             id: ticket.id,
             userId: ticket.userId,
             user,
-            userEmail: member?.emailContact?.email ?? null,
+            userEmail: ticket.userEmail,
             text: ticket.text,
             image: ticket.image,
             status: ticket.status,

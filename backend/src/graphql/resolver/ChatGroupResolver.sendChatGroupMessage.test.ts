@@ -160,7 +160,7 @@ beforeEach(() => {
     ids.map((id) => ({
       id,
       communityUuid: HOME,
-      gradidoID: `id-${id}`,
+      gradidoId: `id-${id}`,
       firstName: `F${id}`,
       lastName: 'Near',
       language: 'de',

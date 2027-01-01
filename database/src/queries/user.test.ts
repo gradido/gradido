@@ -59,6 +59,7 @@ import {
   dbFindUserIdsWithEveryWord,
   dbFindUserLoginByEmail,
   dbFindUsersByIds,
+  dbFindUsersWithEmailContactByIds,
   dbFindUserWithContactByEmail,
   dbFindUserWithContactById,
   dbHasGuestRegisteredByLink,
@@ -1750,6 +1751,28 @@ describe('user.queries', () => {
       const all = await dbFindUsersByIds([bibi.id, bob.id], true)
       expect(all.map((row) => row.id).sort()).toEqual([bibi.id, bob.id].sort())
       expect(all.find((row) => row.id === bob.id)?.deletedAt).not.toBeNull()
+    })
+  })
+
+  describe('dbFindUsersWithEmailContactByIds', () => {
+    it('answers own members with their address, nobody deleted and nobody of another community', async () => {
+      await dbDeleteAllRowsExceptMigrations()
+      await createCommunity(false)
+      const bibi = await userFactory(bibiBloxberg)
+      const bob = await userFactory(bobBaumeister)
+      await DbUser.update({ id: bob.id }, { deletedAt: new Date() })
+      const away = await dbUpsertForeignUser({
+        communityUuid: Uuid.parse('99999999-2222-4333-8444-555555555555'),
+        gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000001'),
+        alias: 'wanderer',
+      })
+      const awayId = away.success ? away.value : 0
+
+      const users = await dbFindUsersWithEmailContactByIds([bibi.id, bob.id, awayId])
+      expect(users.map(({ id, emailContact }) => [id, emailContact.email])).toEqual([
+        [bibi.id, bibiBloxberg.email!],
+      ])
+      expect(await dbFindUsersWithEmailContactByIds([])).toEqual([])
     })
   })
 
