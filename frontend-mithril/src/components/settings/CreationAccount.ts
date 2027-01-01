@@ -37,8 +37,6 @@ export class CreationAccount implements m.ClassComponent {
           : answer.error.message,
       )
     }
-    // after the button of a window that is closed by now
-    m.redraw()
   }
 
   #question() {

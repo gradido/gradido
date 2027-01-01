@@ -914,6 +914,7 @@
     "links_open": "{n} ouverts",
     "links_sum": "Liens, chèques, QR codes, petits mots",
     "memo-stays-on-page": "Ton message est trop long pour l'e-mail : il figure sur la page que le lien ouvre.",
+    "menu": "Plus d'options pour ce lien",
     "no-account": "Tu n'as pas encore de compte Gradido ?",
     "not-copied": "Malheureusement, ton appareil ne permet pas de copier ! Copie le lien manuellement, s'il te plaît !",
     "opens-mail-program": "Ton logiciel de messagerie s'ouvrira.",

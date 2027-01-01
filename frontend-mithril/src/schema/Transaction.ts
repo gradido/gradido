@@ -43,11 +43,38 @@ export type Booking = v.InferOutput<typeof bookingSchema>
 /** A page of the booking list (`GET /api/transactions`). */
 export const bookingListSchema = v.object({
   count: v.number(),
+  // links not redeemed, expired ones included: what the list of links pages against
+  linkCount: v.number(),
+  // links that can still be redeemed
+  openLinkCount: v.number(),
   // the decay from the newest booking up to now, on the whole account's first page
   decayToNow: v.optional(v.object({ ...decaySchema.entries, balance: gddSchema })),
+  // what the open links hold back, on the whole account's first page where links are open
+  openLinksAmount: v.optional(gddSchema),
   transactions: v.array(bookingSchema),
 })
 export type BookingList = v.InferOutput<typeof bookingListSchema>
+
+/** A page of the member's own links not redeemed, expired ones included (`listTransactionLinks`). */
+export const transactionLinkListSchema = v.pipe(
+  v.object({
+    listTransactionLinks: v.object({
+      links: v.array(
+        v.object({
+          id: v.number(),
+          amount: gddSchema,
+          // the amount and what it would lose to the decay until it runs out: held back from the balance
+          holdAvailableAmount: gddSchema,
+          memo: v.string(),
+          link: v.string(),
+          validUntil: dateSchema,
+        }),
+      ),
+    }),
+  }),
+  v.transform(({ listTransactionLinks }) => listTransactionLinks.links),
+)
+export type TransactionLink = v.InferOutput<typeof transactionLinkListSchema>[number]
 
 /** A page of the GDT entries; `count` 0 where the GDT server holds none for the member. */
 export const gdtListSchema = v.object({

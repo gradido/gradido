@@ -914,6 +914,7 @@
     "links_open": "{n} open",
     "links_sum": "Links, cheques, QR codes, greetings",
     "memo-stays-on-page": "Your message is too long for the mail: it stands on the page the link opens.",
+    "menu": "Options for this link",
     "no-account": "You don't have a Gradido account yet?",
     "not-copied": "Unfortunately, your device does not allow copying! Please copy the link by hand!",
     "opens-mail-program": "Opens your email program.",

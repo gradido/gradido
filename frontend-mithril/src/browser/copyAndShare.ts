@@ -33,3 +33,18 @@ export function takesPicture() {
 export function copyPicture(png: Blob | Promise<Blob>) {
   return navigator.clipboard.write([new ClipboardItem({ 'image/png': png })])
 }
+
+/**
+ * Hands `text` to the device's own share sheet; where there is none, or it refuses, `fallback`
+ * runs. Only the text, no `url`: the link stands in the text, and Chrome on Android joins text
+ * and url, so the message would carry it twice. Closing the sheet is a change of mind, no failure.
+ */
+export async function shareText(text: string, fallback: () => unknown) {
+  try {
+    await navigator.share({ text })
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === 'AbortError')) {
+      await fallback()
+    }
+  }
+}

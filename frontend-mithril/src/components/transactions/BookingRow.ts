@@ -1,13 +1,16 @@
 // AI-GENERATED — not an architecture reference
+
+import { iconBadge } from '@/components/fragments/badges'
+import { collapseArrow } from '@/components/fragments/collapseArrow'
+import { textWithLinks } from '@/components/fragments/textWithLinks'
 import './BookingRow.css'
 import { avatarLettering } from '@frontend/utils/avatarLettering'
-import { memoParts } from '@frontend/utils/memoParts'
 import m from 'mithril'
 import { TransactionTypeId } from 'shared/browser'
 import { zoomOf } from '@/components/member/AvatarZoom'
 import { LIST_AVATAR_SIZE, MemberAvatar } from '@/components/member/MemberAvatar'
-import { Collapse, collapseArrow } from '@/components/ui/Collapse'
-import { IconType, iconBadge, VariantIcon } from '@/components/ui/VariantIcon'
+import { Collapse } from '@/components/ui/Collapse'
+import { IconType, VariantIcon } from '@/components/ui/VariantIcon'
 import { formatGddForView } from '@/components/ui/viewHelper'
 import { d, t } from '@/i18n'
 import type { Booking } from '@/schema'
@@ -135,7 +138,7 @@ export class BookingRow implements m.ClassComponent<BookingRowAttrs> {
                   // opened, the memo is to be marked and copied, not to close the row
                   onclick: (event: MouseEvent) => this.#open && event.stopPropagation(),
                 },
-                this.#memoText(memo),
+                textWithLinks(memo),
               ),
             ),
           ],
@@ -145,36 +148,6 @@ export class BookingRow implements m.ClassComponent<BookingRowAttrs> {
           { open: this.#open, id: `transaction-collapse-${id}`, class: 'pb-4 pt-3' },
           m(DecayInformation, { booking }),
         ),
-      ),
-    )
-  }
-
-  // a link in the memo opens itself, not the row
-  #memoText(memo: string) {
-    return m(
-      'span.memo-text',
-      memoParts(memo).map((part) =>
-        part.type === 'url'
-          ? m(
-              'a',
-              {
-                href: part.value,
-                target: '_blank',
-                rel: 'noopener noreferrer',
-                onclick: (event: MouseEvent) => event.stopPropagation(),
-              },
-              part.value,
-            )
-          : part.type === 'email'
-            ? m(
-                'a',
-                {
-                  href: `mailto:${part.value}`,
-                  onclick: (event: MouseEvent) => event.stopPropagation(),
-                },
-                part.value,
-              )
-            : part.value,
       ),
     )
   }
