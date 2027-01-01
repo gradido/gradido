@@ -7,9 +7,8 @@ import { User as DbUser } from '../entity'
 import { DBNotFoundError } from '../errorTypes'
 
 /*
- * The TypeORM queries that select `from users` and stay on TypeORM for now: `dbSetCreationAllowed`
- * joins a TypeORM transaction, `dbSaveUser` stores the entity the profile update changes. Once one
- * is translated it moves to `./user`, which holds only Drizzle queries.
+ * The one query on `users` that stays on TypeORM for now, because it joins a TypeORM transaction.
+ * Once it is translated it moves to `./user`, which holds only Drizzle queries.
  */
 
 /**
@@ -36,9 +35,4 @@ export async function dbSetCreationAllowed(
     return { success: true }
   }
   return { success: false, error: new DBNotFoundError('users', `id = ${userId}`) }
-}
-
-/** Persist a member - inside the caller's transaction when given. */
-export async function dbSaveUser(user: DbUser, manager?: EntityManager): Promise<DbUser> {
-  return manager ? manager.save(user) : DbUser.save(user)
 }

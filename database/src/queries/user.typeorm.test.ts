@@ -6,7 +6,7 @@ import { createCommunity } from '../seeds/community'
 import { userFactory } from '../seeds/factory/user'
 import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
-import { dbSaveUser, dbSetCreationAllowed } from './user.typeorm'
+import { dbSetCreationAllowed } from './user.typeorm'
 
 const db = AppDatabase.getInstance()
 
@@ -18,38 +18,6 @@ afterAll(async () => {
 })
 
 describe('user.typeorm.queries', () => {
-  describe('dbSaveUser', () => {
-    let bibi: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-
-      await createCommunity(false)
-      bibi = await userFactory(bibiBloxberg)
-    })
-
-    it('writes the changed row', async () => {
-      bibi.language = 'en'
-      await dbSaveUser(bibi)
-
-      expect((await DbUser.findOneByOrFail({ id: bibi.id })).language).toBe('en')
-    })
-
-    // The e-mail change moves `email_id` inside one transaction together with the contact
-    // row; a save that ignored the manager would slip out of that transaction.
-    it('writes through a given manager, inside its transaction', async () => {
-      const runner = db.getDataSource().createQueryRunner()
-      await runner.connect()
-      await runner.startTransaction()
-      bibi.language = 'fr'
-      await dbSaveUser(bibi, runner.manager)
-      await runner.rollbackTransaction()
-      await runner.release()
-
-      expect((await DbUser.findOneByOrFail({ id: bibi.id })).language).toBe('en')
-    })
-  })
-
   describe('dbSetCreationAllowed', () => {
     let before: DbUser
 
