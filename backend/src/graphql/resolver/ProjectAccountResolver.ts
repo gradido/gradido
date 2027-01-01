@@ -3,10 +3,9 @@ import { sendCreationRightRequestSupportEmail } from 'core'
 import {
   AppDatabase,
   DbFullUser,
-  User as DbUser,
   DrizzleTransaction,
   dbCountOpenContributionsByUserId,
-  dbFindLatestEventForAffectedUserLegacy,
+  dbFindLatestEventForAffectedUser,
   dbInsertEvent,
   dbUserUpdateField,
   drizzleDb,
@@ -24,7 +23,7 @@ import {
   isCreationRightRequestTooSoon,
   ProjectAccountRefused,
 } from '@/data/ProjectAccount.logic'
-import { Context, getUser, getUserLegacy } from '@/server/context'
+import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 const db = AppDatabase.getInstance()
@@ -70,7 +69,7 @@ export class ProjectAccountResolver {
   @Mutation(() => Boolean)
   async requestCreationRight(@Ctx() context: Context): Promise<boolean> {
     const logger = createLogger('requestCreationRight')
-    const user = getUserLegacy(context)
+    const user = getUser(context)
     const result = await requestCreationRight(user)
     if (!result.success) {
       throw new LogError(result.error.message)
@@ -148,7 +147,7 @@ const requestLock = (userId: number) =>
  * the two mistakes, and the one the support can live with (one mail too many).
  */
 async function requestCreationRight(
-  user: DbUser,
+  user: DbFullUser,
 ): Promise<VoidResult<CreationRightRequestRefused>> {
   if (user.creationAllowed) {
     return { success: false, error: new CreationRightRequestRefused('ALREADY_ALLOWED') }
@@ -156,27 +155,27 @@ async function requestCreationRight(
   const mutex = requestLock(user.id)
   await mutex.acquire()
   try {
-    const lastRequest = await dbFindLatestEventForAffectedUserLegacy(
+    const lastRequest = await dbFindLatestEventForAffectedUser(
       EventType.CREATION_RIGHT_REQUEST,
       user.id,
     )
     if (isCreationRightRequestTooSoon(lastRequest?.createdAt ?? null)) {
       return { success: false, error: new CreationRightRequestRefused('RATE_LIMITED') }
     }
-    const declared = await dbFindLatestEventForAffectedUserLegacy(
+    const declared = await dbFindLatestEventForAffectedUser(
       EventType.PROJECT_ACCOUNT_DECLARE,
       user.id,
     )
     const accepted = await sendCreationRightRequestSupportEmail({
-      firstName: user.firstName,
-      lastName: user.lastName,
+      firstName: user.firstName ?? '',
+      lastName: user.lastName ?? '',
       email: CONFIG.COMMUNITY_SUPPORT_MAIL,
       // The one mailbox the backend writes to in a fixed language (ES-022): whoever reads
       // the support inbox has to act on it, whatever language the member speaks.
       language: 'en',
-      alias: user.alias ?? '',
-      gradidoId: user.gradidoID,
-      memberEmail: user.emailContact?.email ?? '',
+      alias: user.alias,
+      gradidoId: user.gradidoId,
+      memberEmail: user.emailContact.email,
       // Null where no declaration event exists: then an administrator switched it off.
       declaredAt: declared?.createdAt ?? null,
       requestedAt: new Date(),
