@@ -82,13 +82,6 @@
   cursor: grabbing;
 }
 
-.chat-image-editor-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-}
-
 .chat-image-editor-frame {
   position: absolute;
   box-sizing: border-box;

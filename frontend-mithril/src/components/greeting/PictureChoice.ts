@@ -15,8 +15,9 @@ import {
 } from '@frontend/utils/thankYouPicture'
 import m from 'mithril'
 import { BASE_PATH } from '@/browser/basePath'
+import type { PictureEdit, PictureSource } from '@/components/ui/ImageCutter'
 import { t } from '@/i18n'
-import { ImageEditor, type PictureEdit, type PictureSource } from './ImageEditor'
+import { ImageEditor } from './ImageEditor'
 
 /** The member's own photo: as chosen, how it is cut, and the cut as an address to show. */
 export type GreetingPhoto = {
