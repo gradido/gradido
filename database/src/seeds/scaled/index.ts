@@ -3,12 +3,21 @@ import { PasswordEncryptionType, Uuid } from 'shared'
 import { drizzleDb } from '../../AppDatabase'
 import { AccountState, DltTransactionType } from '../../enum'
 import { EventType } from '../../enum/EventType'
+import { dbInsertUsers } from '../../queries/user'
+import { createCommunity } from '../community'
 import { SEED_BATCH_SIZE } from '../factory/batchSize'
 import { SeedBookingState } from '../factory/creation'
 import { buildSeedUserRows, insertSeedUserRows, SeedUserRows } from '../factory/user'
 import { seedChat, seedFavorites } from './chat'
-import { buildScaledMembers, PopularityPicker, ScaledMember } from './members'
-import { ADMIN_COUNT, LOGIN_EVERY, MEMBER_COUNT, MODERATOR_COUNT, YEARS } from './profile'
+import { buildForeignMembers, buildScaledMembers, PopularityPicker, ScaledMember } from './members'
+import {
+  ADMIN_COUNT,
+  FOREIGN_MEMBER_SHARE,
+  LOGIN_EVERY,
+  MEMBER_COUNT,
+  MODERATOR_COUNT,
+  YEARS,
+} from './profile'
 import { SeedRandom } from './random'
 import { addMonths, dlt, event, SimulationContext, simulateBookings } from './simulation'
 import { flushScaledRowSink, newScaledRowSink, scaledRowCounts } from './sink'
@@ -48,7 +57,8 @@ export async function seedScaled(options: ScaledSeedOptions): Promise<Record<str
     start,
     now,
   )
-  options.log(`S: ${members.length} members written`)
+  const foreignMembers = await seedForeignMembers(members.length, random, start, now)
+  options.log(`S: ${members.length} members and ${foreignMembers} foreign ones written`)
   const context: SimulationContext = {
     random,
     members,
@@ -72,7 +82,7 @@ export async function seedScaled(options: ScaledSeedOptions): Promise<Record<str
   await seedChat(context)
   await seedFavorites(context)
   await flushScaledRowSink(context.sink)
-  return { users: members.length, ...scaledRowCounts(context.sink) }
+  return { users: members.length, foreignUsers: foreignMembers, ...scaledRowCounts(context.sink) }
 }
 
 async function seedScaledMembers(
@@ -103,7 +113,11 @@ async function seedScaledMembers(
       new Set(),
     )
     const signIns = rows.users.filter((user, index) => {
-      const signIn = offset + index < founders || (offset + index) % LOGIN_EVERY === 0
+      // whoever a guarantor vouches for holds a password, that is what sets them apart
+      const signIn =
+        offset + index < founders ||
+        (offset + index) % LOGIN_EVERY === 0 ||
+        user.accountState === AccountState.PARTLY_ACTIVATED_GUARANTOR
       if (!signIn && user.passwordEncryptionType === PasswordEncryptionType.GRADIDO_ID) {
         user.passwordEncryptionType = PasswordEncryptionType.NO_PASSWORD
       }
@@ -116,7 +130,32 @@ async function seedScaledMembers(
   return members
 }
 
+/** One other community and its members. After the local ones, whose ids are counted. */
+async function seedForeignMembers(
+  localMemberCount: number,
+  random: SeedRandom,
+  start: Date,
+  now: Date,
+): Promise<number> {
+  const { communityUuid } = await createCommunity(true, {
+    name: 'Seed Nachbar-Community',
+    // .invalid: nobody answers there, whatever a local server tries
+    url: 'http://nachbar.invalid/api',
+  })
+  const count = Math.ceil(localMemberCount * FOREIGN_MEMBER_SHARE)
+  const rows = buildForeignMembers(random, count, communityUuid, start, now)
+  for (let offset = 0; offset < count; offset += SEED_BATCH_SIZE) {
+    await dbInsertUsers(rows.slice(offset, offset + SEED_BATCH_SIZE))
+  }
+  return count
+}
+
 async function registrationEvents(context: SimulationContext, member: ScaledMember): Promise<void> {
+  if (member.referrerId) {
+    const guarantor = { id: member.referrerId }
+    await event(context, EventType.USER_REGISTER_GUARANTOR, member.createdAt, member, guarantor, {})
+    return
+  }
   await event(context, EventType.USER_REGISTER, member.createdAt, member, member, {})
   if (member.accountState === AccountState.REGISTERED) {
     return

@@ -601,7 +601,7 @@ export async function event(
   type: EventType,
   createdAt: Date,
   affected: ScaledMember,
-  acting: ScaledMember,
+  acting: Pick<ScaledMember, 'id'>,
   involved: Partial<EventInsert>,
 ): Promise<void> {
   await context.sink.events.add({
