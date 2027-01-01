@@ -10,6 +10,7 @@ import { icon } from '@/components/ui/icon'
 import { Modal } from '@/components/ui/Modal'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { formatGddForView } from '@/components/ui/viewHelper'
+import { balance } from '@/data/Resource'
 import { session } from '@/data/Session'
 import { linkMailHref, linkText } from '@/data/TransactionLink.logic'
 import { request } from '@/graphql/client'
@@ -48,6 +49,8 @@ export class TransactionLinkRow implements m.ClassComponent<TransactionLinkRowAt
       return toastError(answer.error.message)
     }
     toastSuccess(t('gdd_per_link.deleted'))
+    // what the link held back is the member's again
+    balance.ensureLoaded(undefined, 0)
     ondeleted()
   }
 

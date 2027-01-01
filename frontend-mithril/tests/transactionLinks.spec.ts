@@ -255,6 +255,7 @@ test('deletes a link after asking, and asks for both lists anew', async ({
   await summary(page).click()
   await expect(linkRows(page)).toHaveCount(2)
   const bookingLists = graphql.sentFor('transactionList').length
+  const balances = graphql.sentFor('balance').length
   await menu(page, 1).click()
   await entry(page, text('delete')).click()
   await expect(window(page)).toContainText(text('gdd_per_link.delete-the-link'))
@@ -269,6 +270,32 @@ test('deletes a link after asking, and asks for both lists anew', async ({
     currentPage: 1,
   })
   await expect.poll(() => graphql.sentFor('transactionList').length).toBeGreaterThan(bookingLists)
+  // what the link held back is the member's again; the old wallet reads it in the booking list
+  if (!info.project.name.startsWith('old')) {
+    await expect.poll(() => graphql.sentFor('balance').length).toBeGreaterThan(balances)
+  }
+})
+
+test('keeps the question, its button locked, while the link is deleted', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet shuts the question at once')
+  const deleted = Promise.withResolvers<boolean>()
+  await enterWallet(page, graphql, 'transactions', {
+    transactionList: list(2),
+    listTransactionLinks: links(OPEN, EXPIRED),
+    deleteTransactionLink: () => deleted.promise,
+  })
+  await summary(page).click()
+  await menu(page, 1).click()
+  await entry(page, text('delete')).click()
+  const yes = window(page).getByRole('button', { name: text('delete'), exact: true })
+  await yes.click()
+  await expect(yes).toBeDisabled()
+  deleted.resolve(true)
+  await expect(window(page)).toHaveCount(0)
+  await expect(page.getByText(text('gdd_per_link.deleted'))).toBeVisible()
 })
 
 test('says where the links could not be asked for, and asks again', async ({

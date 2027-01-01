@@ -34,7 +34,7 @@ function encoded(text: string) {
 export function linkMailHref(link: TransactionLink, sender: string) {
   const subject = encoded(t('gdd_per_link.email-subject', { name: sender }))
   const href = (text: string) =>
-    `mailto:?subject=${subject}&body=${encoded(text.replace(/\n/g, '\r\n'))}`
+    `mailto:?subject=${subject}&body=${encoded(text.replace(/\r\n|\r|\n/g, '\r\n'))}`
   const whole = href(linkText(link, sender))
   return whole.length > MAILTO_MAX_LENGTH
     ? href(linkText(link, sender, { withMemo: false }))

@@ -1,5 +1,6 @@
 import m from 'mithril'
 import { t } from '@/i18n'
+import { BusyButton } from './BusyButton'
 import { Modal } from './Modal'
 
 export type ConfirmModalAttrs = {
@@ -10,7 +11,8 @@ export type ConfirmModalAttrs = {
   no?: string
   /** the colour of the button that agrees; primary where not set */
   variant?: 'primary' | 'danger' | 'success'
-  onyes: () => void
+  /** the step; the window stays, its button locked, until the promise it returns is settled */
+  onyes: () => unknown
   onclose: () => void
 }
 
@@ -38,13 +40,12 @@ export class ConfirmModal implements m.ClassComponent<ConfirmModalAttrs> {
             attrs.no ?? t('form.cancel'),
           ),
           m(
-            'button.btn.btn-md',
+            BusyButton,
             {
-              type: 'button',
-              class: BUTTON_CLASS[attrs.variant ?? 'primary'],
-              onclick: () => {
+              class: `btn-md ${BUTTON_CLASS[attrs.variant ?? 'primary']}`,
+              onclick: async () => {
+                await attrs.onyes()
                 attrs.onclose()
-                attrs.onyes()
               },
             },
             attrs.yes,
