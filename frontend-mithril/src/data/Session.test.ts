@@ -28,15 +28,25 @@ localStorage.setItem(STATE_KEY, JSON.stringify({ member: member(BIBI), language:
 const request = mock()
 mock.module('@/graphql/client', () => ({ request }))
 // the sign-out of a session that runs tells the server first
-const restRequest = mock(async (call: (headers: object) => unknown): Promise<unknown> => {
-  call({})
-  return { success: true, value: { signedOut: true } }
-})
+const restRequest = mock(
+  async (
+    call: (headers: object) => unknown,
+    _schema: unknown,
+    _options?: { token?: string; background?: boolean },
+  ): Promise<unknown> => {
+    call({})
+    return { success: true, value: { signedOut: true } }
+  },
+)
 const logoutPost = mock()
+const verifyLoginPost = mock()
 mock.module('@/rest/client', () => ({
   restRequest,
-  restClient: { api: { logout: { post: logoutPost } } },
+  restClient: {
+    api: { logout: { post: logoutPost }, 'verify-login': { post: verifyLoginPost } },
+  },
 }))
+const { TokenRefused } = await import('@/rest/TokenRefused')
 const { AuthToken, authTokenSchema, SessionStateType, session } = await import('./Session')
 // after the stub: Mithril takes the browser's frame timer as it loads
 const { default: m } = await import('mithril')
@@ -64,6 +74,7 @@ beforeEach(() => {
   otherTabStores(null, null)
   request.mockClear()
   restRequest.mockClear()
+  verifyLoginPost.mockClear()
   location.reload.mockClear()
   location.assign.mockClear()
   setSystemTime(new Date(NOW))
@@ -186,12 +197,19 @@ describe('the session', () => {
 })
 
 describe('signInWithKeptToken', () => {
+  const answeringMember = (gradidoID: string) =>
+    restRequest.mockImplementationOnce(async (call) => {
+      call({})
+      return { success: true, value: member(gradidoID) }
+    })
+
   it("signs in the member the server names, the kept token's own, and keeps the token", async () => {
     session.updateToken(tokenOf(BOB))
-    restRequest.mockImplementationOnce(async () => ({ success: true, value: member(BOB) }))
+    answeringMember(BOB)
     expect(await session.signInWithKeptToken()).toBe(true)
     // asked with the kept token: no member here it belongs to
-    expect((restRequest.mock.calls[0] as unknown[])[2]).toEqual({ token: tokenOf(BOB) })
+    expect(restRequest.mock.calls[0][2]).toEqual({ token: tokenOf(BOB) })
+    expect(verifyLoginPost).toHaveBeenCalledWith(undefined, { headers: {} })
     expect(session.state.member?.gradidoID).toBe(BOB)
     expect(session.authToken?.token).toBe(tokenOf(BOB))
   })
@@ -202,11 +220,44 @@ describe('signInWithKeptToken', () => {
     otherTabStores('gradido-lite-token', JSON.stringify({ token: 'lite_bob', member: BOB }))
     otherTabStores(STATE_KEY, JSON.stringify({ member: { ...member(BOB), aliasSettled: null } }))
     expect(session.state.member).toBeNull()
-    restRequest.mockImplementationOnce(async () => ({ success: true, value: member(BOB) }))
+    answeringMember(BOB)
     expect(await session.signInWithKeptToken()).toBe(true)
-    expect((restRequest.mock.calls[0] as unknown[])[2]).toEqual({ token: 'lite_bob' })
+    expect(restRequest.mock.calls[0][2]).toEqual({ token: 'lite_bob' })
     expect(session.state.member?.gradidoID).toBe(BOB)
     expect(session.getSessionStateType()).toBe(SessionStateType.Lite)
+  })
+
+  const answeringFailure = (error: Error) =>
+    restRequest.mockImplementationOnce(async () => ({ success: false, error }))
+
+  it('puts away a token the server refuses, also where its member is still signed in here', async () => {
+    signIn()
+    answeringFailure(new TokenRefused('Unauthorized'))
+    expect(await session.signInWithKeptToken()).toBe(false)
+    expect(keptToken()).toBeNull()
+    expect(restRequest).toHaveBeenCalledTimes(1)
+    // the page asked for is not left
+    expect(location.assign).not.toHaveBeenCalled()
+  })
+
+  it("asks with the device's long-lived token where the hour's is refused", async () => {
+    signIn()
+    otherTabStores('gradido-lite-token', JSON.stringify({ token: 'lite_bibi', member: BIBI }))
+    answeringFailure(new TokenRefused('Unauthorized'))
+    answeringMember(BIBI)
+    expect(await session.signInWithKeptToken()).toBe(true)
+    expect(restRequest.mock.calls.map(([, , options]) => options?.token)).toEqual([
+      tokenOf(BIBI),
+      'lite_bibi',
+    ])
+    expect(session.getSessionStateType()).toBe(SessionStateType.Lite)
+  })
+
+  it('keeps the session where the server could not be asked', async () => {
+    signIn()
+    answeringFailure(new Error('the server answered 500'))
+    expect(await session.signInWithKeptToken()).toBe(true)
+    expect(keptToken()?.token).toBe(tokenOf(BIBI))
   })
 
   it('signs in nobody, and asks nothing, without a token', async () => {
@@ -623,7 +674,7 @@ describe('the long-lived sign-in', () => {
     hourOver('lite_bibi')
     await session.logout()
     expect(logoutPost).toHaveBeenCalledWith({ liteToken: 'lite_bibi' }, { headers: {} })
-    expect((restRequest.mock.calls[0] as unknown[])[2]).toEqual({
+    expect(restRequest.mock.calls[0][2]).toEqual({
       token: 'lite_bibi',
       background: true,
     })

@@ -13,6 +13,7 @@ mock.module('@frontend/config', () => ({
 }))
 
 const { restRequest } = await import('./client')
+const { TokenRefused } = await import('./TokenRefused')
 const { session } = await import('@/data/Session')
 const { passwordConfirmation } = await import('@/store/passwordConfirmation')
 
@@ -112,7 +113,7 @@ describe('restRequest', () => {
     const call = mock((_headers: unknown) => answered(null, 401, { value: 'Unauthorized' }))
     const answer = await restRequest(call, schema, { token: tokenOf(BOB) })
     expect(call.mock.calls).toEqual([[{ authorization: `Bearer ${tokenOf(BOB)}` }]])
-    expect(answer.success).toBe(false)
+    expect(!answer.success && answer.error).toBeInstanceOf(TokenRefused)
     expect(location.assign).not.toHaveBeenCalled()
   })
 

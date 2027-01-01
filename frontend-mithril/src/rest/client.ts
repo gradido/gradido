@@ -7,6 +7,7 @@ import { toastErrorAfterReload } from '@/components/ui/Toasts'
 import { session } from '@/data/Session'
 import { t } from '@/i18n'
 import { passwordConfirmation } from '@/store/passwordConfirmation'
+import { TokenRefused } from './TokenRefused'
 
 /**
  * The backend's REST routes, typed by ApiRoutes (shared/browser): `rest.api.balance.get()`,
@@ -42,8 +43,8 @@ type RestHeaders = { authorization?: string }
  * `anonymous`: asked as nobody, whatever token lies on the device (the sign-in).
  * `token`: the token to ask with in place of `session.validToken()`, which names only a token of
  * the member signed in here: the kept token whose member the server is to name
- * (Session.signInWithKeptToken), or the one a sign-out ends. A refusal ends no session: what comes
- * after it is the caller's to say.
+ * (Session.signInWithKeptToken), or the one a sign-out ends. A refusal ends no session, and is
+ * a `TokenRefused`: what comes after it is the caller's to say.
  */
 export async function restRequest<const TSchema extends v.GenericSchema>(
   call: (headers: RestHeaders) => Promise<RestAnswer>,
@@ -67,13 +68,9 @@ export async function restRequest<const TSchema extends v.GenericSchema>(
     if (askingMemberId !== currentMemberId) {
       return { success: false, error: new Error('logged in user changed or logged out') }
     }
+    const tokenRefused = answer.status === 401 || answer.status === 440
     // a token renewed meanwhile, in another tab, is not the one rejected
-    if (
-      bearer &&
-      !token &&
-      (answer.status === 401 || answer.status === 440) &&
-      session.isKeptToken(bearer)
-    ) {
+    if (bearer && !token && tokenRefused && session.isKeptToken(bearer)) {
       // revoke loads the page anew, at the sign-in: said there
       toastErrorAfterReload(t('error.session-expired'))
       session.revoke(bearer)
@@ -90,11 +87,10 @@ export async function restRequest<const TSchema extends v.GenericSchema>(
     if (answer.error) {
       // a refusal (4xx) in words of the route's: what the member is to be told
       const refusal = answer.status < 500 && typeof answer.error.value === 'string'
+      const message = refusal ? String(answer.error.value) : `the server answered ${answer.status}`
       return {
         success: false,
-        error: new Error(
-          refusal ? String(answer.error.value) : `the server answered ${answer.status}`,
-        ),
+        error: tokenRefused ? new TokenRefused(message) : new Error(message),
       }
     }
     const parsed = v.safeParse(schema, answer.data)

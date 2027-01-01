@@ -10,6 +10,7 @@ import { updateUserInfos } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { Language, setLocale, t } from '@/i18n'
 import { restClient, restRequest } from '@/rest/client'
+import { TokenRefused } from '@/rest/TokenRefused'
 import { booleanAnswer } from '@/schema/Answer'
 import { BackendMember, Member, memberSchema } from '@/schema/Member'
 import { ownPathSchema } from '../schema/Path'
@@ -493,9 +494,10 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
    * member here -- the admin interface shares the token, not the member; `/authenticate`; a
    * member kept by a wallet before a change of `memberSchema`, which no longer reads it. With the
    * token of the hour, else with the device's long-lived one (`VERIFY_LOGIN` is in the backend's
-   * LITE_RIGHTS). Says whether somebody is signed in after it.
+   * LITE_RIGHTS). A token the server refuses is put away, and the other one asked with. Says
+   * whether somebody is signed in after it.
    */
-  async signInWithKeptToken() {
+  async signInWithKeptToken(): Promise<boolean> {
     const hour = this.#authToken.validToken()
     const kept = hour
       ? { token: hour.token, memberOf: () => this.#authToken.state?.tokenMemberId }
@@ -515,6 +517,15 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
       // renewal is of the same member.
       if (answer.success && answer.value.gradidoID === kept.memberOf()) {
         await this.login(answer.value)
+      } else if (!answer.success && answer.error instanceof TokenRefused) {
+        for (const store of [this.#authToken, this.#liteToken]) {
+          if (store.state?.token === kept.token) {
+            store.set(null)
+          }
+        }
+        // else it would sign out at the end of the token put away, from a page for anybody too
+        this.#updateTimer()
+        return this.signInWithKeptToken()
       }
     }
     return this.getSessionStateType() !== SessionStateType.None
