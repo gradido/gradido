@@ -488,6 +488,41 @@ export async function dbCountUnconfirmedVouchedAccounts(
   return rows[0]?.count ?? 0
 }
 
+/** One unconfirmed account a member vouches for, as the member sees it (E-020). */
+export type UnconfirmedVouchedAccount = Pick<
+  UserSelect,
+  'id' | 'firstName' | 'lastName' | 'alias' | 'createdAt'
+>
+
+/**
+ * The accounts a member vouches for that can act without a mailbox (E-018, E-019): the member
+ * is their referrer and they are PARTLY_ACTIVATED_GUARANTOR - opened at a table, address not
+ * confirmed, not deleted. No time window - an account from months ago counts until it
+ * confirms or support deletes it. Oldest first. The list on the member's "show it to your
+ * friends" page (E-020).
+ */
+export async function dbFindUnconfirmedVouchedAccounts(
+  referrerId: number,
+): Promise<UnconfirmedVouchedAccount[]> {
+  return drizzleDb()
+    .select({
+      id: usersTable.id,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+      alias: usersTable.alias,
+      createdAt: usersTable.createdAt,
+    })
+    .from(usersTable)
+    .where(
+      and(
+        eq(usersTable.referrerId, referrerId),
+        eq(usersTable.accountState, AccountState.PARTLY_ACTIVATED_GUARANTOR),
+        isNull(usersTable.deletedAt),
+      ),
+    )
+    .orderBy(asc(usersTable.createdAt), asc(usersTable.id))
+}
+
 /**
  * Whether an account was registered through this redeem link of the member already: one of
  * the accounts they brought carries the event of that registration, `USER_REGISTER_REDEEM`

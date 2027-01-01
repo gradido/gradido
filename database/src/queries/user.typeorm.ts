@@ -258,39 +258,6 @@ export async function dbLockUserRow(userId: number, manager: EntityManager): Pro
   await manager.findOne(DbUser, { where: { id: userId }, lock: { mode: 'pessimistic_write' } })
 }
 
-/** One unconfirmed account a member vouches for, as the member sees it (E-020). */
-export type UnconfirmedVouchedAccount = Pick<
-  DbUser,
-  'id' | 'firstName' | 'lastName' | 'alias' | 'createdAt'
->
-
-/**
- * The accounts a member vouches for that can act without a mailbox (E-018, E-019): the member
- * is their referrer and they are PARTLY_ACTIVATED_GUARANTOR - opened at a table, address not
- * confirmed, not deleted. No time window - an account from months ago counts until it
- * confirms or support deletes it. Oldest first.
- *
- * One query for both uses: the list on the member's "show it to your friends" page (E-020),
- * and the count before one more guarantor-code account is opened. A caller inside a transaction
- * passes its manager, so that the count reads through that transaction.
- */
-export async function dbFindUnconfirmedVouchedAccounts(
-  referrerId: number,
-  manager?: EntityManager,
-): Promise<UnconfirmedVouchedAccount[]> {
-  const repository = manager ? manager.getRepository(DbUser) : DbUser.getRepository()
-  return repository
-    .createQueryBuilder('user')
-    .select(['user.id', 'user.firstName', 'user.lastName', 'user.alias', 'user.createdAt'])
-    .where('user.referrerId = :referrerId', { referrerId })
-    .andWhere('user.accountState = :accountState', {
-      accountState: AccountState.PARTLY_ACTIVATED_GUARANTOR,
-    })
-    .orderBy('user.createdAt', 'ASC')
-    .addOrderBy('user.id', 'ASC')
-    .getMany()
-}
-
 /** Moved from `backend/src/apis/gms/ExportUsers.ts`. */
 export async function dbFindUsersWithEmailContactByIds(ids: number[]): Promise<DbUser[]> {
   return DbUser.find({
