@@ -70,26 +70,28 @@ export class Placeholder<T> implements m.ClassComponent<PlaceholderAttrs<T>> {
           ])
         : m('div', busy, lines)
     }
-    if (waitFor.hasErrors()) {
-      return m(
-        'span.small.text-muted',
-        { role: 'status' },
-        `${t('wait.failed')} `,
-        m(
-          'button.btn.btn-link.btn-sm.p-0.align-baseline',
-          {
-            type: 'button',
-            // also where it stands inside a link (a card leading to its page): it only asks again
-            onclick: (event: Event) => {
-              event.preventDefault()
-              event.stopPropagation()
-              waitFor.retry()
-            },
-          },
-          t('wait.retry'),
-        ),
-      )
-    }
-    return null
+    return waitFor.hasErrors() ? failedWithRetry(() => waitFor.retry()) : null
   }
+}
+
+/** What stands where content did not come: a short line saying so, and "try again". */
+export function failedWithRetry(retry: () => unknown) {
+  return m(
+    'span.small.text-muted',
+    { role: 'status' },
+    `${t('wait.failed')} `,
+    m(
+      'button.btn.btn-link.btn-sm.p-0.align-baseline',
+      {
+        type: 'button',
+        // also where it stands inside a link (a card leading to its page): it only asks again
+        onclick: (event: Event) => {
+          event.preventDefault()
+          event.stopPropagation()
+          retry()
+        },
+      },
+      t('wait.retry'),
+    ),
+  )
 }

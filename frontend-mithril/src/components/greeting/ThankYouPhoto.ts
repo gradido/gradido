@@ -2,8 +2,10 @@
 import './ThankYouPhoto.css'
 import { THANK_YOU_MOTIF_HEIGHT, THANK_YOU_MOTIF_WIDTH } from '@frontend/utils/thankYouMotifs'
 import m from 'mithril'
+import { icon } from '@/components/ui/icon'
 import type { Resource } from '@/data/Resource'
 import { t } from '@/i18n'
+import retryIcon from '~icons/bi/arrow-clockwise'
 
 export type ThankYouPhotoAttrs = {
   /** from `greetingPhoto` or `transferPhoto` */
@@ -44,6 +46,30 @@ export class ThankYouPhoto implements m.ClassComponent<ThankYouPhotoAttrs> {
         height: THANK_YOU_MOTIF_HEIGHT,
         'data-test': 'thank-you-greeting-photo',
       })
+    }
+    if (attrs.photo.hasErrors()) {
+      // the room is too small for words: they go to the button's name
+      const failed = `${t('wait.failed')} ${t('wait.retry')}`
+      return m(
+        'span.thank-you-photo.is-waiting.is-missing',
+        { class: attrs.class, 'data-test': 'thank-you-greeting-photo-room' },
+        m(
+          'button.thank-you-photo-retry',
+          {
+            type: 'button',
+            title: failed,
+            'aria-label': failed,
+            'data-test': 'thank-you-greeting-photo-retry',
+            // also inside a row that opens on a click: it only asks again
+            onclick: (event: Event) => {
+              event.preventDefault()
+              event.stopPropagation()
+              attrs.photo.retry()
+            },
+          },
+          icon(retryIcon),
+        ),
+      )
     }
     const missing = source === null
     return m(

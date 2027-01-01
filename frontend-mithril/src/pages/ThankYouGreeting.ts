@@ -16,6 +16,7 @@ import { backOrOverview } from '@/browser/back'
 import { GreetingDone } from '@/components/greeting/GreetingDone'
 import { type GreetingPhoto, PictureChoice } from '@/components/greeting/PictureChoice'
 import { GreetingSheet } from '@/components/redeem/GreetingSheet'
+import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
 import { type LinkDraft, linkDraft } from '@/data/linkDraft'
 import { greetingParts } from '@/data/Redeem.logic'
@@ -167,6 +168,7 @@ export class ThankYouGreeting implements m.ClassComponent {
   #redirecting = false
   // the photo of a duplicated greeting: on its way, or it did not come
   #photoTakeover?: 'coming' | 'missing'
+  // gone elsewhere: what is still on its way changes nothing here
   #left = false
 
   oninit() {
@@ -355,7 +357,9 @@ export class ThankYouGreeting implements m.ClassComponent {
       amount: this.#amount,
     }
     const photo = this.#photoChosen()
+    // the greeting and the memo of one moment: the memo begins with its line
     const greeting = this.#greeting()
+    const memo = this.#memo()
     try {
       const pictures = photo
         ? (photo.renditions ?? (await encodeThankYouPictures(photo.source, photo.edit)))
@@ -364,7 +368,7 @@ export class ThankYouGreeting implements m.ClassComponent {
         createTransactionLink,
         {
           amount: String(amount),
-          memo: this.#memo(),
+          memo,
           greeting: pictures
             ? { ...greeting, picture: thankYouPictureInput(pictures.small) }
             : greeting,
@@ -392,8 +396,10 @@ export class ThankYouGreeting implements m.ClassComponent {
         photo: photo?.preview ?? null,
       }
       this.#written = written
-      balance.ensureLoaded(undefined, 0)
-      m.route.set(this.#here('done'), undefined, { replace: true })
+      balance.askAnew()
+      if (!this.#left) {
+        m.route.set(this.#here('done'), undefined, { replace: true })
+      }
     } catch (error) {
       // the photo could not be made small enough, or not read at all
       this.#createError = chatImageProblemWords(
@@ -493,7 +499,7 @@ export class ThankYouGreeting implements m.ClassComponent {
   }
 
   #next(
-    onclick: () => void,
+    onclick: () => unknown,
     test = 'thank-you-greeting-next',
     words = t('thank-you-greeting.next'),
     waiting = false,
@@ -501,8 +507,13 @@ export class ThankYouGreeting implements m.ClassComponent {
     return m(
       '.tyg-actions',
       m(
-        'button.btn.btn-md.btn-gradido',
-        { type: 'button', disabled: this.#pending || waiting, 'data-test': test, onclick },
+        BusyButton,
+        {
+          class: 'btn-md btn-gradido',
+          disabled: this.#pending || waiting,
+          'data-test': test,
+          onclick,
+        },
         words,
       ),
     )

@@ -16,6 +16,7 @@ import {
   greetingSheetFile,
   printGreetingSheet,
 } from '@/browser/thankYouGreeting'
+import { BusyButton } from '@/components/ui/BusyButton'
 import { toastError } from '@/components/ui/Toasts'
 import { session } from '@/data/Session'
 import { linkMailHref, linkText } from '@/data/TransactionLink.logic'
@@ -173,19 +174,22 @@ export class GreetingDone implements m.ClassComponent<GreetingDoneAttrs> {
             { 'data-test': 'thank-you-greeting-paper-title' },
             t('thank-you-greeting.paper.title'),
           ),
+          // one sheet at a time: the other button waits, the pressed one spins
           m(
-            'button.btn.btn-md.btn-outline-secondary.tyg-done-button',
+            BusyButton,
             {
-              type: 'button',
+              class: 'btn-md btn-outline-secondary tyg-done-button',
+              disabled: this.#paperBusy,
               'data-test': 'thank-you-greeting-print',
               onclick: () => this.#paper(() => printGreetingSheet(link, photo)),
             },
             t('thank-you-greeting.paper.print'),
           ),
           m(
-            'button.btn.btn-md.btn-link.tyg-done-save',
+            BusyButton,
             {
-              type: 'button',
+              class: 'btn-md btn-link tyg-done-save',
+              disabled: this.#paperBusy,
               'data-test': 'thank-you-greeting-save',
               onclick: () => this.#save(link, photo),
             },

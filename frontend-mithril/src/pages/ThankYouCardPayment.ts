@@ -7,7 +7,9 @@ import * as v from 'valibot'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Field } from '@/components/ui/form/Field'
 import { Form } from '@/components/ui/form/Form'
+import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { toastError } from '@/components/ui/Toasts'
+import { Resource } from '@/data/Resource'
 import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
 import {
@@ -48,8 +50,11 @@ export type ThankYouCardPaymentAttrs = { code: string }
  * typed --, then the payer's PIN on the merchant's device, then the thanks both of them read.
  */
 export class ThankYouCardPayment implements m.ClassComponent<ThankYouCardPaymentAttrs> {
-  #status?: PaymentStatus
-  #cardLabel: string | null = null
+  readonly #target = new Resource((code: string) =>
+    request(thankYouCardPaymentTarget, { code }, paymentTargetSchema),
+  )
+  // the card was blocked while it paid
+  #blocked?: PaymentStatus
   #step: 'amount' | 'pin' | 'done' = 'amount'
   // the calculator's, until the amount is touched
   readonly #parked = freshParkedAmount()
@@ -64,10 +69,12 @@ export class ThankYouCardPayment implements m.ClassComponent<ThankYouCardPayment
   #payerName = ''
   #confirming = false
 
-  async oninit({ attrs: { code } }: m.Vnode<ThankYouCardPaymentAttrs>) {
-    const answer = await request(thankYouCardPaymentTarget, { code }, paymentTargetSchema)
-    this.#status = answer.success ? answer.value.thankYouCardPaymentTarget.status : 'CARD_UNKNOWN'
-    this.#cardLabel = answer.success ? answer.value.thankYouCardPaymentTarget.cardLabel : null
+  oninit({ attrs: { code } }: m.Vnode<ThankYouCardPaymentAttrs>) {
+    this.#target.ensureLoaded(code)
+  }
+
+  get #cardLabel() {
+    return this.#target.value?.thankYouCardPaymentTarget.cardLabel ?? null
   }
 
   async #start(code: string, amount: number, memo: string) {
@@ -121,14 +128,19 @@ export class ThankYouCardPayment implements m.ClassComponent<ThankYouCardPayment
       this.#payerName = payerName ?? ''
       this.#step = 'done'
     } else if (status === 'BLOCKED_NOW' || status === 'CARD_BLOCKED') {
-      this.#status = status
+      this.#blocked = status
     } else {
       this.#failure = status
     }
   }
 
   view({ attrs: { code } }: m.Vnode<ThankYouCardPaymentAttrs>) {
-    return this.#status && m('.thank-you-card-payment', this.#content(this.#status, code))
+    return m(Placeholder<v.InferOutput<typeof paymentTargetSchema>>, {
+      type: PlaceholderType.Block,
+      waitFor: this.#target,
+      content: ({ thankYouCardPaymentTarget: target }) =>
+        m('.thank-you-card-payment', this.#content(this.#blocked ?? target.status, code)),
+    })
   }
 
   #content(status: PaymentStatus, code: string) {

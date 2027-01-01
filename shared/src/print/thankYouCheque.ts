@@ -76,7 +76,7 @@ const loadImage = (source: string) =>
  * Canvas does not wrap on its own, so every line has to be drawn separately.
  */
 export const wrapText = (
-  ctx: Pick<CanvasRenderingContext2D, 'measureText'>,
+  ctx: { measureText(text: string): Pick<TextMetrics, 'width'> },
   text: unknown,
   maxWidth: number,
   maxLines = Infinity,

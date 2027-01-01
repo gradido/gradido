@@ -8,11 +8,12 @@ import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { GreetingSheet } from '@/components/redeem/GreetingSheet'
 import { type AccountValues, RedeemAccount } from '@/components/redeem/RedeemAccount'
 import { BusyButton } from '@/components/ui/BusyButton'
+import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { formatGddForView } from '@/components/ui/viewHelper'
 import { authWay } from '@/data/AuthWayAttrs'
 import { type RedeemState, redeemState, waitedDays } from '@/data/Redeem.logic'
-import { balance } from '@/data/Resource'
+import { balance, Resource } from '@/data/Resource'
 import { session } from '@/data/Session'
 import { createUser } from '@/graphql/account'
 import { request } from '@/graphql/client'
@@ -28,6 +29,9 @@ import { booleanAnswer } from '@/schema/Answer'
 
 export type RedeemAttrs = { code: string; codeCommunityUuid?: string }
 
+// the same two for every question: other variables would make the page wait anew
+type LinkCode = Pick<RedeemAttrs, 'code' | 'codeCommunityUuid'>
+
 // the form an account is opened with is a step of the browser's history under the same address,
 // so that the way back leads from it to the sheet; not kept over a reload
 const ACCOUNT_FORM = 'redeemAccount'
@@ -38,8 +42,21 @@ const ACCOUNT_FORM = 'redeemAccount'
  * contribution link asks a guest in, and is booked for a member as the page opens.
  */
 export class Redeem implements m.ClassComponent<RedeemAttrs> {
-  #link?: RedeemLink
+  readonly #link = new Resource(async ({ code, codeCommunityUuid }: LinkCode) => {
+    const answer = await request(
+      queryTransactionLink,
+      { code, codeCommunityUuid: codeCommunityUuid ?? null },
+      redeemLinkSchema,
+    )
+    if (!answer.success) {
+      toastError(t('gdd_per_link.redeemlink-error'))
+    }
+    return answer
+  })
   #picture: string | null = null
+  #pictureFailed = false
+  // gone elsewhere: what is still on its way changes nothing here
+  #left = false
   // the new account could not be signed in to
   #almost = false
   // what succeeded of opening the account: no step twice (a second createUser mails the member
@@ -51,32 +68,23 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
     if (history.state?.[ACCOUNT_FORM]) {
       history.replaceState({ ...history.state, [ACCOUNT_FORM]: false }, '')
     }
-    this.#ask(attrs).then(() => {
-      const link = this.#link
-      if (link?.__typename === 'ContributionLink' && session.getMember()) {
-        this.#bookContributionLink(link.amount, attrs.code)
-      } else if (link && link.__typename !== 'ContributionLink' && link.greeting?.hasPicture) {
-        this.#loadPicture(link, attrs.code)
-      }
-    })
+    this.#open(attrs)
   }
 
   onremove() {
+    this.#left = true
     if (this.#picture?.startsWith('blob:')) {
       URL.revokeObjectURL(this.#picture)
     }
   }
 
-  async #ask({ code, codeCommunityUuid }: RedeemAttrs) {
-    const answer = await request(
-      queryTransactionLink,
-      { code, codeCommunityUuid: codeCommunityUuid ?? null },
-      redeemLinkSchema,
-    )
-    if (answer.success) {
-      this.#link = answer.value
-    } else {
-      toastError(t('gdd_per_link.redeemlink-error'))
+  // the link, and what follows from it as the page opens
+  async #open({ code, codeCommunityUuid }: RedeemAttrs) {
+    const link = await this.#link.ensureLoaded({ code, codeCommunityUuid }, 0)
+    if (link?.__typename === 'ContributionLink' && session.getMember()) {
+      this.#bookContributionLink(link.amount, code)
+    } else if (link && link.__typename !== 'ContributionLink' && link.greeting?.hasPicture) {
+      this.#loadPicture(link, code)
     }
   }
 
@@ -85,8 +93,22 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
     if (link.__typename === 'ForeignTransactionLink') {
       this.#picture = link.picture ? `data:image/jpeg;base64,${link.picture}` : null
     } else if (['guest', 'member', 'own'].includes(this.#state(link))) {
-      this.#picture = await greetingPicture(code)
+      this.#pictureFailed = false
+      const picture = await greetingPicture(code)
+      if (this.#left) {
+        picture && URL.revokeObjectURL(picture)
+        return
+      }
+      // an open link's greeting has its photo: none is a failure
+      this.#picture = picture
+      this.#pictureFailed = picture === null
       m.redraw()
+    }
+  }
+
+  #toOverview() {
+    if (!this.#left) {
+      m.route.set('/overview')
     }
   }
 
@@ -98,11 +120,11 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
     )
     if (answer.success) {
       toastSuccess(t('gdd_per_link.redeemed', { n: amount }))
-      balance.ensureLoaded(undefined, 0)
+      balance.askAnew()
     } else {
       toastError(answer.error.message)
     }
-    m.route.set('/overview')
+    this.#toOverview()
   }
 
   // a link of another community is paid out from there
@@ -120,11 +142,11 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
   async #accept(link: MemberLink, code: string) {
     const answer = await this.#book(link, code)
     if (answer.success) {
-      balance.ensureLoaded(undefined, 0)
+      balance.askAnew()
     } else {
       toastError(answer.error.message)
     }
-    m.route.set('/overview')
+    this.#toOverview()
   }
 
   /**
@@ -169,7 +191,7 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
         { anonymous: true },
       )
       if (!signedIn.success) {
-        await this.#ask({ code, codeCommunityUuid })
+        await this.#link.ensureLoaded({ code, codeCommunityUuid }, 0)
         this.#almost = true
         return
       }
@@ -186,11 +208,11 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
     const booked = await this.#book(link, code)
     if (!booked.success) {
       toastError(booked.error.message)
-      await this.#ask({ code, codeCommunityUuid })
+      await this.#link.ensureLoaded({ code, codeCommunityUuid }, 0)
       return
     }
-    balance.ensureLoaded(undefined, 0)
-    m.route.set('/overview')
+    balance.askAnew()
+    this.#toOverview()
   }
 
   #state(link: MemberLink): RedeemState {
@@ -198,14 +220,25 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
   }
 
   view({ attrs }: m.Vnode<RedeemAttrs>) {
-    return m('.redeem', m(AuthTriads), this.#content(attrs))
+    const link = this.#link
+    return m(
+      '.redeem',
+      m(AuthTriads),
+      m(Placeholder<RedeemLink>, {
+        type: PlaceholderType.Block,
+        // asked again, the page opens as it would have: a contribution link is booked
+        waitFor: {
+          value: link.value,
+          isLoading: () => link.isLoading(),
+          hasErrors: () => link.hasErrors(),
+          retry: () => this.#open(attrs),
+        },
+        content: (value) => this.#content(value, attrs),
+      }),
+    )
   }
 
-  #content(attrs: RedeemAttrs) {
-    const link = this.#link
-    if (!link) {
-      return undefined
-    }
+  #content(link: RedeemLink, attrs: RedeemAttrs) {
     if (link.__typename === 'ContributionLink') {
       return session.getMember() ? undefined : this.#contributionLink(link.amount, link.memo, attrs)
     }
@@ -240,7 +273,11 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
             ? t('thank-you-greeting.received-title')
             : t('redeem-thanks.title'),
       ),
-      m(GreetingSheet, { link, picture: this.#picture }),
+      m(GreetingSheet, {
+        link,
+        picture: this.#picture,
+        onretry: this.#pictureFailed ? () => this.#loadPicture(link, attrs.code) : undefined,
+      }),
       this.#whatToDo(link, state, attrs),
     )
   }

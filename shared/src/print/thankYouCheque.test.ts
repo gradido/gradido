@@ -7,7 +7,7 @@ import { type ChequeData, chequeFileName, drawCheque, wrapText } from './thankYo
 // There is no canvas in the test environment. `wrapText` only needs measureText,
 // mocked here with a fixed character width so the line breaks are predictable.
 function ctxWithCharWidth(width: number) {
-  return { measureText: (text: string) => ({ width: text.length * width }) as TextMetrics }
+  return { measureText: (text: string) => ({ width: text.length * width }) }
 }
 
 describe('chequeFileName', () => {
@@ -129,20 +129,23 @@ function recordingContext() {
   return { ctx, calls }
 }
 
-const CHEQUE: ChequeData = {
-  qrCanvas: { width: 360 } as HTMLCanvasElement,
-  kind: 'thankYou',
-  // The shape the wallet really sends since Option B: the community up top, the circle
-  // lettered from the alias while its colour hashes from the real initials (AS-010).
-  name: 'KI Playground',
-  initials: 'BE',
-  colorSeed: 'BH',
-  headline: 'bernd sends you 20 Gradido.',
-  memo: 'Thank you for the evening',
-  hintLine: 'Scan the QR code!',
-  validLine: 'Valid until 26.08.2026.',
-  host: 'ki-playground.gradido.net',
-  alias: 'bernd',
+// made once the test's document is there
+function cheque(): ChequeData {
+  return {
+    qrCanvas: Object.assign(document.createElement('canvas'), { width: 360 }),
+    kind: 'thankYou',
+    // The shape the wallet really sends since Option B: the community up top, the circle
+    // lettered from the alias while its colour hashes from the real initials (AS-010).
+    name: 'KI Playground',
+    initials: 'BE',
+    colorSeed: 'BH',
+    headline: 'bernd sends you 20 Gradido.',
+    memo: 'Thank you for the evening',
+    hintLine: 'Scan the QR code!',
+    validLine: 'Valid until 26.08.2026.',
+    host: 'ki-playground.gradido.net',
+    alias: 'bernd',
+  }
 }
 
 describe('drawCheque', () => {
@@ -191,7 +194,7 @@ describe('drawCheque', () => {
   // The address moved out of the header, because in its durable form it is half again as
   // long and would crowd it.
   it('keeps the header to the community and drops the address from it', async () => {
-    await drawCheque(CHEQUE)
+    await drawCheque(cheque())
 
     expect(texts()).toContain('KI Playground')
     expect(texts()).not.toContain('ki-playground.gradido.net/u/bernd')
@@ -200,7 +203,7 @@ describe('drawCheque', () => {
   // In three weights, exactly as the card prints it: the part somebody has to read off the
   // paper and type is the part that stands out.
   it('prints the address at the bottom, the user name in bold', async () => {
-    await drawCheque(CHEQUE)
+    await drawCheque(cheque())
 
     const drawn = texts()
     expect(drawn).toContain('ki-playground.gradido.net')
@@ -217,13 +220,18 @@ describe('drawCheque', () => {
 
   // A starting bonus has no member behind it, so there is no personal address to print.
   it('keeps the web address on a cheque without a sender', async () => {
-    await drawCheque({ ...CHEQUE, kind: 'startingBonus', community: 'KI Playground', alias: null })
+    await drawCheque({
+      ...cheque(),
+      kind: 'startingBonus',
+      community: 'KI Playground',
+      alias: null,
+    })
 
     expect(texts()).toContain('www.gradido.net')
   })
 
   it('letters the disc from the alias and colours it from the initials seed', async () => {
-    await drawCheque(CHEQUE)
+    await drawCheque(cheque())
 
     const letters = recorded.calls.find((c) => c.name === 'fillText' && c.args[0] === 'BE')
     expect(letters?.fillStyle).toBe(avatarPaletteEntry('BH').text)
@@ -238,7 +246,7 @@ describe('drawCheque', () => {
   // Callers that never learned the split -- the admin's starting bonus passes none --
   // keep colouring from what the circle shows.
   it('falls back to colouring from the shown initials without a seed', async () => {
-    await drawCheque({ ...CHEQUE, colorSeed: undefined })
+    await drawCheque({ ...cheque(), colorSeed: undefined })
 
     const disc = recorded.calls.find((c) => c.name === 'fill')
     expect(disc?.fillStyle).toBe(avatarPaletteEntry('BE').bg)
@@ -248,7 +256,7 @@ describe('drawCheque', () => {
   // a rect. What has to hold is that the PICTURE is clipped to a circle -- arc, then clip,
   // then the drawing, in that order and next to each other.
   it('draws the picture instead of the initials, clipped to a circle', async () => {
-    await drawCheque({ ...CHEQUE, portrait: 'data:image/jpeg;base64,portrait' })
+    await drawCheque({ ...cheque(), portrait: 'data:image/jpeg;base64,portrait' })
 
     expect(texts()).not.toContain('BE')
     const arc = recorded.calls.findIndex((c) => c.name === 'arc')

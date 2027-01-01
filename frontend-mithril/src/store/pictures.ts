@@ -163,13 +163,13 @@ export function faceOf(pictured: Pictured): { source?: string; kept: boolean } {
   return { source: keptFaces.wasAnswered() ? own : undefined, kept: false }
 }
 
-// a photo never changes: asked for once a page, shared by all that show it
+// one question for all that show the same photo
 const photos = new Map<string, Resource<string | null, undefined>>()
 
 function photoOf(key: string, ask: () => Promise<Result<string | null>>) {
   let photo = photos.get(key)
   if (!photo) {
-    photo = new Resource(ask, { maxAge: Infinity })
+    photo = new Resource(ask)
     photos.set(key, photo)
   }
   return photo

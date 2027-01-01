@@ -11,6 +11,7 @@ import {
 } from '@frontend/utils/thankYouMotifs'
 import m from 'mithril'
 import { BASE_PATH } from '@/browser/basePath'
+import { failedWithRetry } from '@/components/ui/Placeholder'
 import { greetingParts } from '@/data/Redeem.logic'
 import { locale, n, t, tSlots } from '@/i18n'
 import type { MemberLink } from '@/schema'
@@ -19,6 +20,8 @@ export type GreetingSheetAttrs = {
   link: Pick<MemberLink, 'amount' | 'memo' | 'greeting' | 'senderUser' | 'senderAvatar'>
   /** the photo of a greeting that carries one, as an address; null until it has come */
   picture: string | null
+  /** the photo did not come: its room offers to ask again */
+  onretry?: () => unknown
 }
 
 /**
@@ -27,7 +30,7 @@ export type GreetingSheetAttrs = {
  * handwriting. The sender stands under their user name, never under their real name (NU-021).
  */
 export class GreetingSheet implements m.ClassComponent<GreetingSheetAttrs> {
-  view({ attrs: { link, picture } }: m.Vnode<GreetingSheetAttrs>) {
+  view({ attrs: { link, picture, onretry } }: m.Vnode<GreetingSheetAttrs>) {
     const { greeting } = link
     // a JavaScript file of the old wallet: typed as nothing in particular
     const sender = String(memberAlias(link.senderUser.alias, link.senderUser.gradidoID))
@@ -35,7 +38,7 @@ export class GreetingSheet implements m.ClassComponent<GreetingSheetAttrs> {
     return m(
       '.greeting-sheet',
       { 'data-test': 'redeem-thanks-paper' },
-      this.#picture(link, sender, picture),
+      this.#picture(link, sender, picture, onretry),
       m(
         '.greeting-sheet-text',
         { class: greeting ? 'is-greeting' : undefined },
@@ -100,7 +103,12 @@ export class GreetingSheet implements m.ClassComponent<GreetingSheetAttrs> {
   }
 
   // the room is 36 : 25 and stands before the picture has come, so nothing under it moves
-  #picture(link: GreetingSheetAttrs['link'], sender: string, picture: string | null) {
+  #picture(
+    link: GreetingSheetAttrs['link'],
+    sender: string,
+    picture: string | null,
+    onretry?: () => unknown,
+  ) {
     const size = { width: THANK_YOU_MOTIF_WIDTH, height: THANK_YOU_MOTIF_HEIGHT }
     if (link.greeting?.hasPicture) {
       return m(
@@ -112,7 +120,7 @@ export class GreetingSheet implements m.ClassComponent<GreetingSheetAttrs> {
               ...size,
               'data-test': 'redeem-thanks-paper-photo',
             })
-          : undefined,
+          : onretry && failedWithRetry(onretry),
       )
     }
     const motif = thankYouMotif(link.greeting?.motif, t)

@@ -373,3 +373,80 @@ test('says so where the link cannot be asked for', async ({ page, graphql }) => 
 
   await expect(toast(page)).toHaveText(text('gdd_per_link.redeemlink-error'))
 })
+
+test('asks again for the link, and opens as it would have: with its photo', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet leaves the page empty')
+  await page.clock.install()
+  let failed = false
+  graphql.answer({
+    queryTransactionLink: () => {
+      if (failed) {
+        return memberLink({ greeting: { ...GREETING, hasPicture: true } })
+      }
+      failed = true
+      return new Failure('database on fire')
+    },
+  })
+  await page.route(`**/api/thank-you-greeting-picture/${CODE}`, (route) =>
+    route.fulfill({ body: Buffer.from(FACE, 'base64'), contentType: 'image/jpeg' }),
+  )
+  await page.goto(`redeem/${CODE}`)
+
+  const again = page.getByRole('button', { name: text('wait.retry') })
+  await expect(again).toBeVisible()
+  // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
+  await page.clock.fastForward(1000)
+  await again.click()
+  await expect(sheet(page).getByTestId('redeem-thanks-paper-photo')).toHaveJSProperty(
+    'complete',
+    true,
+  )
+})
+
+test('asks again for a greeting photo that did not come', async ({ page, graphql }, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet leaves the frame empty')
+  graphql.answer({
+    queryTransactionLink: memberLink({ greeting: { ...GREETING, hasPicture: true } }),
+  })
+  let refused = false
+  await page.route(`**/api/thank-you-greeting-picture/${CODE}`, (route) => {
+    if (refused) {
+      return route.fulfill({ body: Buffer.from(FACE, 'base64'), contentType: 'image/jpeg' })
+    }
+    refused = true
+    return route.abort()
+  })
+  await page.goto(`redeem/${CODE}`)
+
+  await sheet(page)
+    .getByRole('button', { name: text('wait.retry') })
+    .click()
+  await expect(sheet(page).getByTestId('redeem-thanks-paper-photo')).toHaveJSProperty(
+    'complete',
+    true,
+  )
+})
+
+test('opens another link as a page of its own, also without a reload', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet asks for every link anew')
+  const OTHER = 'f6e5d4c3b2a1f6e5d4c3b2a1'
+  graphql.answer({
+    queryTransactionLink: ({ code }: { code: string }) =>
+      code === CODE ? memberLink({ deletedAt: '2026-12-02T10:00:00.000Z' }) : memberLink(),
+  })
+  await page.goto(`redeem/${CODE}`)
+  await expect(page.getByTestId('redeem-thanks-deleted')).toBeVisible()
+
+  await page.evaluate((code) => {
+    history.pushState(null, '', code)
+    dispatchEvent(new PopStateEvent('popstate'))
+  }, OTHER)
+  await expect(sheet(page)).toBeVisible()
+  await expect(page.getByTestId('redeem-thanks-deleted')).toHaveCount(0)
+})

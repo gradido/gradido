@@ -156,6 +156,48 @@ test.describe('a scanned thank-you card', () => {
     expect(graphql.sentFor('thankYouCardPaymentTarget')[0].variables).toEqual({ code: SCANNED })
   })
 
+  test('asks again where the card could not be asked for', async ({ page, graphql }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet calls the card unknown')
+    await page.clock.install()
+    let failed = false
+    await enterWallet(page, graphql, `dk/${SCANNED}`, {
+      thankYouCardPaymentTarget: () => {
+        if (failed) {
+          return TARGET
+        }
+        failed = true
+        return new Failure('down')
+      },
+    })
+    const again = page.getByRole('button', { name: text('wait.retry') })
+    await expect(again).toBeVisible()
+    await expect(page.getByText(text('thank-you-card.status.CARD_UNKNOWN'))).toHaveCount(0)
+    // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
+    await page.clock.fastForward(1000)
+    await again.click()
+    await expect(byTest(page, 'thank-you-card-label')).toHaveText('Monas Karte')
+  })
+
+  test('opens another card as a payment of its own, also without a reload', async ({
+    page,
+    graphql,
+  }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet asks for every card anew')
+    const OTHER = 'cafe00cafe00cafe00cafe00'
+    await enterWallet(page, graphql, `dk/${SCANNED}`, {
+      thankYouCardPaymentTarget: ({ code }: { code: string }) =>
+        code === SCANNED ? { status: 'CARD_BLOCKED', cardLabel: null } : TARGET,
+    })
+    await expect(page.getByText(text('thank-you-card.status.CARD_BLOCKED'))).toBeVisible()
+
+    await page.evaluate((code) => {
+      history.pushState(null, '', code)
+      dispatchEvent(new PopStateEvent('popstate'))
+    }, OTHER)
+    await expect(byTest(page, 'thank-you-card-label')).toHaveText('Monas Karte')
+    await expect(page.getByText(text('thank-you-card.status.CARD_BLOCKED'))).toHaveCount(0)
+  })
+
   test('leads back to the calculator where an amount is parked', async ({ page, graphql }) => {
     await park(page, parked(12.5))
     await enterWallet(page, graphql, `dk/${SCANNED}`, {

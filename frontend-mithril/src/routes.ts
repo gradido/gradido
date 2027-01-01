@@ -367,7 +367,9 @@ export const routes: m.RouteDefs = {
   // no heading: the step below it says what the page is, on the device it is used on
   '/dk/:code': {
     onmatch: authGuard,
-    render: ({ attrs: { code } }) => m(DashboardLayout, m(ThankYouCardPayment, { code })),
+    // keyed: another card is another payment, not this one's state under its address
+    render: ({ attrs: { code } }) =>
+      m(DashboardLayout, m(ThankYouCardPayment, { code, key: code })),
   },
   '/settings': {
     onmatch: settingsGuard,
@@ -433,7 +435,9 @@ export const routes: m.RouteDefs = {
   },
   '/redeem/:code': {
     onmatch: projectBanner,
-    render: ({ attrs }) => m(AuthLayout, { hideGreeting: true }, m(Redeem, attrs)),
+    // keyed as the card's page: another link is another page
+    render: ({ attrs }) =>
+      m(AuthLayout, { hideGreeting: true }, m(Redeem, { ...attrs, key: attrs.code })),
   },
   '/:path...': {
     onmatch: projectBanner,

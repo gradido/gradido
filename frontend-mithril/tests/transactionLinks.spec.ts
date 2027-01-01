@@ -385,6 +385,34 @@ test.describe('a greeting among the links', () => {
     await sameElementPicture(photoGone, info, 'transaction-links-greeting-photo-gone')
   })
 
+  test('asks again for a photo that did not come', async ({ page, graphql }, info) => {
+    test.skip(info.project.name.startsWith('old'), 'the old wallet leaves the room empty')
+    let failed = false
+    await enterWallet(page, graphql, 'transactions', {
+      transactionList: list(1),
+      listTransactionLinks: links(WITH_PHOTO),
+      thankYouGreetingPicture: () => {
+        if (failed) {
+          return FACE
+        }
+        failed = true
+        return new Failure('down')
+      },
+    })
+    await summary(page).click()
+    const again = linkRows(page).getByRole('button', {
+      name: `${text('wait.failed')} ${text('wait.retry')}`,
+    })
+    await expect(again).toBeVisible()
+    // past the wait after a failure (Resource.getMinAgeMs), or the click asks nothing
+    await page.clock.fastForward(1000)
+    await again.click()
+    await expect(linkRows(page).getByTestId('thank-you-greeting-photo')).toHaveAttribute(
+      'src',
+      `data:image/jpeg;base64,${FACE}`,
+    )
+  })
+
   test('is handed on by mail with its picture, on paper and as a cheque', async ({
     page,
     graphql,

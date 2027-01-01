@@ -136,7 +136,7 @@ export class TransactionLinkRow implements m.ClassComponent<TransactionLinkRowAt
     }
     toastSuccess(t('gdd_per_link.deleted'))
     // what the link held back is the member's again
-    balance.ensureLoaded(undefined, 0)
+    balance.askAnew()
     ondeleted()
   }
 
