@@ -111,11 +111,11 @@ beforeEach(() => {
   usersByIds.mockImplementation(async (ids: number[]) =>
     Object.entries(IDS)
       .filter(([, id]) => ids.includes(id))
-      .map(([gradidoID, id]) => ({
+      .map(([gradidoId, id]) => ({
         id,
         communityUuid: HOME,
-        gradidoID: Uuid.parse(gradidoID),
-        alias: ALIASES[gradidoID],
+        gradidoId: Uuid.parse(gradidoId),
+        alias: ALIASES[gradidoId],
         foreign: false,
       })),
   )

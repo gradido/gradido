@@ -9,14 +9,14 @@ import {
   countOpenPendingTransactions,
   DBInsertFailed,
   DBNotFoundError,
-  User as DbUser,
+  DbUser,
   dbDeleteTransactionPictureWithoutBooking,
+  dbFindLocalUserWithContactByIdentifier,
   dbInsertEvent,
   dbInsertTransactionPicture,
   dbSelectTransactionPictureImageForMember,
-  findUserByIdentifier,
   TransactionPictureNotFiled,
-  typeOrmUserToDbUserCommunity,
+  withCommunity,
 } from 'database'
 import { CHAT_IMAGE_MAX_BYTES, GradidoUnit } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -40,15 +40,13 @@ jest.mock('database', () => {
   return {
     __esModule: true,
     ...original,
-    findUserByIdentifier: jest.fn(),
+    dbFindLocalUserWithContactByIdentifier: jest.fn(),
     countOpenPendingTransactions: jest.fn(),
     dbInsertEvent: jest.fn(),
     dbInsertTransactionPicture: jest.fn(),
     dbDeleteTransactionPictureWithoutBooking: jest.fn(),
     dbSelectTransactionPictureImageForMember: jest.fn(),
-    // the member here is a stub, not an entity; the translation has its own test in database
-    typeOrmUserToDbLoginUser: jest.fn((user) => user),
-    typeOrmUserToDbUserCommunity: jest.fn(async (user) => user),
+    withCommunity: jest.fn(async (user) => user),
   }
 })
 jest.mock('core', () => {
@@ -80,7 +78,9 @@ jest.mock('@/util/validate', () => {
   return { __esModule: true, ...original, calculateBalance: jest.fn() }
 })
 
-const findRecipient = findUserByIdentifier as jest.MockedFunction<typeof findUserByIdentifier>
+const findRecipient = dbFindLocalUserWithContactByIdentifier as jest.MockedFunction<
+  typeof dbFindLocalUserWithContactByIdentifier
+>
 const openPending = countOpenPendingTransactions as jest.MockedFunction<
   typeof countOpenPendingTransactions
 >
@@ -94,9 +94,7 @@ const removePicture = dbDeleteTransactionPictureWithoutBooking as jest.MockedFun
 const photoFor = dbSelectTransactionPictureImageForMember as jest.MockedFunction<
   typeof dbSelectTransactionPictureImageForMember
 >
-const toUserCommunity = typeOrmUserToDbUserCommunity as jest.MockedFunction<
-  typeof typeOrmUserToDbUserCommunity
->
+const toUserCommunity = withCommunity as jest.MockedFunction<typeof withCommunity>
 const dlt = transferTransaction as jest.MockedFunction<typeof transferTransaction>
 const acrossTheBorder = processXComCompleteTransaction as jest.MockedFunction<
   typeof processXComCompleteTransaction
@@ -119,7 +117,7 @@ const member = (id: number, alias: string): DbUser =>
   ({
     id,
     alias,
-    gradidoID: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
+    gradidoId: `00000000-0000-4000-8000-${String(id).padStart(12, '0')}`,
     communityUuid: HOME,
     firstName: alias,
     lastName: 'Test',
@@ -140,7 +138,7 @@ const requestOf = (user: DbUser | undefined = emma): Context => ({
     user &&
     fullUser({
       id: user.id,
-      gradidoId: user.gradidoID,
+      gradidoId: user.gradidoId,
       communityUuid: user.communityUuid,
       alias: user.alias,
       firstName: user.firstName,

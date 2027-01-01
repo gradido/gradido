@@ -8,13 +8,13 @@ import {
   ChatMemberRef,
   ChatMessageNotify,
   ChatMessageSelect,
-  User as DbUser,
+  DbUser,
   dbFindDirectChatConversation,
+  dbFindLocalUserWithContactByIdentifier,
   dbSelectChatMessageForMember,
   dbSelectChatMessageImageForMember,
   dbSelectChatMessageImageInfos,
   dbSelectUsersByUuids,
-  findUserByUuids,
 } from 'database'
 import { getLogger } from 'log4js'
 import { Uuid } from 'shared'
@@ -22,7 +22,7 @@ import { Args, Authorized, Ctx, Mutation, Resolver } from 'type-graphql'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { CHAT_FORWARD_MAX_TARGETS, isSameChatMember } from '@/data/ChatConversation.logic'
-import { Context, getUserLegacy } from '@/server/context'
+import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { storeChatGroupMessage } from './util/chatGroupDelivery'
 import { groupOfCaller } from './util/chatGroupOfCaller'
@@ -128,7 +128,7 @@ export class ChatForwardResolver {
     @Args() { messageUuid, groupUuids, members, words, alsoByEmail }: ForwardChatMessageArgs,
     @Ctx() context: Context,
   ): Promise<ChatMessage[]> {
-    const senderUser = getUserLegacy(context)
+    const senderUser = getUser(context)
     const caller = callerOf(context)
     const groupKeys = [...new Set(groupUuids.map((groupUuid) => groupUuid.toLowerCase()))]
     const others = await membersOf(members)
@@ -159,7 +159,7 @@ export class ChatForwardResolver {
       if (!(await isHomeCommunity(other.communityUuid))) {
         throw new LogError('CHAT_MESSAGE_NOT_FORWARDED: OTHER_COMMUNITY', other.communityUuid)
       }
-      const user = await findUserByUuids(other.communityUuid, other.gradidoId)
+      const user = await dbFindLocalUserWithContactByIdentifier(other.gradidoId)
       if (!user) {
         throw new LogError('CHAT_MESSAGE_NOT_FORWARDED: UNKNOWN_RECIPIENT', other.gradidoId)
       }

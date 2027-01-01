@@ -23,8 +23,10 @@ import {
   ChatMessageNotify,
   countOpenPendingTransactions,
   DltTransaction as DbDltTransaction,
+  DbUser,
   dbDeleteTransactionPictureWithoutBooking,
   dbFindAuthenticatedForeignCommunityByIdentifier,
+  dbFindLocalUserWithContactByIdentifier,
   dbHasRegisterRedeemEvent,
   dbInsertEvent,
   dbInsertTransactionPassOn,
@@ -32,12 +34,9 @@ import {
   dbSelectTransactionPictureImageForMember,
   Transaction as dbTransaction,
   TransactionLink as dbTransactionLink,
-  User as dbUser,
   driverCodeOfFailedQuery,
   EventType,
-  findUserByIdentifier,
-  typeOrmUserToDbUserCommunity,
-  UserLoggingView,
+  withCommunity,
 } from 'database'
 import { getLogger, Logger } from 'log4js'
 import { Mutex } from 'redis-semaphore'
@@ -103,8 +102,8 @@ const removeUnbookedTransactionPicture = async (
 export const executeTransaction = async (
   amount: GradidoUnit,
   memo: string,
-  sender: dbUser,
-  recipient: dbUser,
+  sender: DbUser,
+  recipient: DbUser,
   logger: Logger,
   transactionLink?: dbTransactionLink | null,
   /**
@@ -129,12 +128,11 @@ export const executeTransaction = async (
    */
   passOnOf?: number | null,
 ): Promise<boolean> => {
-  // Temporary, a step of the TypeORM refactoring: the DLT connector takes Drizzle rows, the
-  // members here are still entities. Also read with the DLT off, which costs little: the home
+  // Also read with the DLT off, which costs little: the home
   // community comes from the cache, only a member of another community costs a read. Before
   // the lock on purpose, so that a community that cannot be found leaves no lock behind.
-  const dltSender = transactionLink ? null : await typeOrmUserToDbUserCommunity(sender)
-  const dltRecipient = await typeOrmUserToDbUserCommunity(recipient)
+  const dltSender = transactionLink ? null : await withCommunity(sender)
+  const dltRecipient = await withCommunity(recipient)
 
   // acquire lock
   // const releaseLock = await TRANSACTIONS_LOCK.acquire()
@@ -155,19 +153,17 @@ export const executeTransaction = async (
     : transferTransaction(dltSender!, dltRecipient, amount.toString(), memo, receivedCallDate)
 
   try {
-    // Through the log views, as other log lines name a member: not the two rows as they were
-    // loaded, and of the message only its length.
-    logger.info(
-      'executeTransaction',
-      amount,
-      { memoLength: memo.length },
-      new UserLoggingView(sender),
-      new UserLoggingView(recipient),
-    )
+    // The two members by their ids, not the rows as they were loaded, and of the message only its
+    // length.
+    logger.info('executeTransaction', amount, {
+      memoLength: memo.length,
+      sender: { id: sender.id, gradidoId: sender.gradidoId.toString() },
+      recipient: { id: recipient.id, gradidoId: recipient.gradidoId.toString() },
+    })
 
     if (
       (await countOpenPendingTransactions(
-        [sender.gradidoID, recipient.gradidoID],
+        [sender.gradidoId, recipient.gradidoId],
         PendingTransactionState.NEW,
       )) > 0
     ) {
@@ -202,11 +198,11 @@ export const executeTransaction = async (
       transactionSend.typeId = TransactionTypeId.SEND
       transactionSend.memo = memo
       transactionSend.userId = sender.id
-      transactionSend.userGradidoID = sender.gradidoID
+      transactionSend.userGradidoID = sender.gradidoId
       transactionSend.userName = sender.alias
       transactionSend.userCommunityUuid = sender.communityUuid
       transactionSend.linkedUserId = recipient.id
-      transactionSend.linkedUserGradidoID = recipient.gradidoID
+      transactionSend.linkedUserGradidoID = recipient.gradidoId
       transactionSend.linkedUserName = recipient.alias
       transactionSend.linkedUserCommunityUuid = recipient.communityUuid
       transactionSend.amount = negativeAmount
@@ -227,11 +223,11 @@ export const executeTransaction = async (
       transactionReceive.typeId = TransactionTypeId.RECEIVE
       transactionReceive.memo = memo
       transactionReceive.userId = recipient.id
-      transactionReceive.userGradidoID = recipient.gradidoID
+      transactionReceive.userGradidoID = recipient.gradidoId
       transactionReceive.userName = recipient.alias
       transactionReceive.userCommunityUuid = recipient.communityUuid
       transactionReceive.linkedUserId = sender.id
-      transactionReceive.linkedUserGradidoID = sender.gradidoID
+      transactionReceive.linkedUserGradidoID = sender.gradidoId
       transactionReceive.linkedUserName = sender.alias
       transactionReceive.linkedUserCommunityUuid = sender.communityUuid
       transactionReceive.amount = amount
@@ -322,15 +318,15 @@ export const executeTransaction = async (
     // no holds it back.
     if (recipient.transfersInChat !== false) {
       await sendTransactionReceivedEmail({
-        firstName: recipient.firstName,
-        lastName: recipient.lastName,
+        firstName: recipient.firstName ?? '',
+        lastName: recipient.lastName ?? '',
         email: recipient.emailContact.email,
         language: recipient.language,
         memo,
         senderAlias: sender.alias,
         // The reply button in the mail opens the conversation with the sender, so the mail
         // carries these instead of the sender's e-mail address.
-        senderUuid: sender.gradidoID,
+        senderUuid: sender.gradidoId,
         senderCommunityUuid: sender.communityUuid,
         transactionAmount: amount,
       })
@@ -342,8 +338,8 @@ export const executeTransaction = async (
       // later link between the same two people, so it would call somebody new for years.
       const newMember = await dbHasRegisterRedeemEvent(recipient.id, transactionLink.id)
       await sendTransactionLinkRedeemedEmail({
-        firstName: sender.firstName,
-        lastName: sender.lastName,
+        firstName: sender.firstName ?? '',
+        lastName: sender.lastName ?? '',
         email: sender.emailContact.email,
         language: sender.language,
         senderAlias: recipient.alias,
@@ -354,7 +350,7 @@ export const executeTransaction = async (
         senderCommunity: recipientCom,
         // The button in the mail opens the conversation with whoever accepted, so the mail
         // carries their pair -- as the mail above carries the sender's.
-        senderUuid: recipient.gradidoID,
+        senderUuid: recipient.gradidoId,
         senderCommunityUuid: recipient.communityUuid,
         transactionAmount: amount,
         transactionMemo: memo,
@@ -524,21 +520,16 @@ export class TransactionResolver {
     const communityIdentifier =
       recipientCommunityIdentifier &&
       parseOrThrowFirstIssue(communityIdentifierSchema, recipientCommunityIdentifier)
-    const senderUser = getUserLegacy(context)
+    const senderUser = getUser(context)
     if (!communityIdentifier || (await isHomeCommunity(communityIdentifier))) {
       // processing sendCoins within sender and recipient are both in home community
-      const recipientUser = await findUserByIdentifier(recipientIdentifier, communityIdentifier)
+      const recipientUser = await dbFindLocalUserWithContactByIdentifier(recipientIdentifier)
       if (!recipientUser) {
         const errmsg = `${RECIPIENT_NOT_FOUND}: ${recipientIdentifier}`
         logger.error(errmsg)
         throw new Error(errmsg)
       }
-      logger.addContext('to', recipientUser?.id)
-      if (recipientUser.foreign) {
-        const errmsg = 'Found foreign recipient user for a local transaction: ' + recipientUser
-        logger.error(errmsg)
-        throw new Error(errmsg)
-      }
+      logger.addContext('to', recipientUser.id)
       // The received thank-you this transfer passes on, where the wallet names one: read as the
       // sender's own before the booking, and dropped where it is not -- never a refusal.
       const passOnOrigin = await acceptedPassOnOrigin(passOnOf, senderUser.id, logger)
@@ -635,10 +626,10 @@ export class TransactionResolver {
     const communityIdentifier =
       recipientCommunityIdentifier &&
       parseOrThrowFirstIssue(communityIdentifierSchema, recipientCommunityIdentifier)
-    const senderUser = getUserLegacy(context)
+    const senderUser = getUser(context)
     if (!communityIdentifier || (await isHomeCommunity(communityIdentifier))) {
       // processing sendEmail within sender and recipient are both in home community
-      const recipientUser = await findUserByIdentifier(recipientIdentifier, communityIdentifier)
+      const recipientUser = await dbFindLocalUserWithContactByIdentifier(recipientIdentifier)
       if (!recipientUser) {
         const errmsg = `${RECIPIENT_NOT_FOUND}: ${recipientIdentifier}`
         logger.error(errmsg)
@@ -649,17 +640,7 @@ export class TransactionResolver {
         logger.error(errmsg)
         throw new Error(errmsg)
       }
-      logger.addContext('to', recipientUser?.id)
-      if (recipientUser.foreign) {
-        const errmsg = 'Found foreign recipient user for a local action: ' + recipientUser
-        logger.error(errmsg)
-        throw new Error(errmsg)
-      }
-      if (!recipientUser.emailContact) {
-        const errmsg = 'Recipient user has no email contact: ' + recipientUser
-        logger.error(errmsg)
-        throw new Error(errmsg)
-      }
+      logger.addContext('to', recipientUser.id)
       // The chat keeps the message as well: one row, which both members read. Filed before
       // the mail goes out, and never instead of it -- the form's mail goes out whether the row
       // could be filed or not. The form writes a letter: it is mailed whatever the recipient's

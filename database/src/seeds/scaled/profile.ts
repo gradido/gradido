@@ -114,11 +114,24 @@ export const REACTION_SHARE = 0.25
 export const LINK_REDEEMED_SHARE = 0.42
 export const LINK_DELETED_SHARE = 0.132
 
+/**
+ * The local members.
+ * shortcut: PARTLY_ACTIVATED_GUARANTOR is assumed, it fills up what the measured ones leave open;
+ * take the production ratio once it is read.
+ */
 export const ACCOUNT_STATES = [
   ['REGISTERED', 11.7],
   ['ACTIVATED', 85.6],
   ['DELETED', 2.2],
+  ['PARTLY_ACTIVATED_GUARANTOR', 0.5],
 ] as const
+/** How long after the registration a member confirms their address and is activated. */
+export const ACTIVATION_DELAY_MS = 600_000
+/**
+ * Members of another community, on top of the local ones and per local member.
+ * shortcut: assumed, take the production ratio once it is read.
+ */
+export const FOREIGN_MEMBER_SHARE = 0.01
 export const LANGUAGES = [
   ['de', 96.6],
   ['en', 2.8],

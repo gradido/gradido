@@ -1,4 +1,4 @@
-import { User as DbUser, dbRemoveUserRoles, dbUpsertUserRole } from 'database'
+import { dbRemoveUserRoles, dbUpsertUserRole } from 'database'
 
 import { LogError } from '@/server/LogError'
 
@@ -7,13 +7,14 @@ import { LogError } from '@/server/LogError'
 // an empty relation, and the member got two rows. Answers the member's role after the call,
 // so the resolver does not have to read the member back.
 export async function setUserRole(
-  user: DbUser,
+  userId: number,
+  currentRole: string | null,
   role: string | null | undefined,
 ): Promise<string | null> {
   if (!role) {
-    return user.userRole?.role ?? null
+    return currentRole
   }
-  await dbUpsertUserRole(user.id, role)
+  await dbUpsertUserRole(userId, role)
   return role
 }
 
@@ -21,10 +22,9 @@ export async function setUserRole(
 // goes with it. Granting the role again starts from an unset scope, which by the rule in
 // describeModeratorCreationGroups means "sees every group" — a re-appointed moderator has to be
 // given their groups again.
-export async function deleteUserRole(user: DbUser): Promise<void> {
-  if (!user.userRole) {
+export async function deleteUserRole(userId: number, currentRole: string | null): Promise<void> {
+  if (!currentRole) {
     throw new LogError('User is already an usual user')
   }
-  await dbRemoveUserRoles([user.id])
-  user.userRole = null
+  await dbRemoveUserRoles([userId])
 }

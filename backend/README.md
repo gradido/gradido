@@ -25,8 +25,9 @@ bookings, 2 GB, in roughly a quarter of an hour. The ratios come from production
 - `SEED_MEMBERS=20000 turbo seed:s` makes a smaller S; everything else scales with it.
 - `SEED_DLT=true turbo seed:s` writes `dlt_transactions` as well, unverified and without a Hiero
   transaction id.
-- Only the admins, the moderators and every 50th member can sign in, with `Aa12345_`: a
-  password derivation takes about 200 ms. Their addresses:
+- On top come members of one other community, which does not exist and answers nobody.
+- Only the admins, the moderators, every 50th member and those a guarantor vouches for can sign
+  in, with `Aa12345_`: a password derivation takes about 200 ms. Their addresses:
   `SELECT c.email FROM users u JOIN user_contacts c ON c.id = u.email_id WHERE u.password <> 0`.
 
 ## Load test

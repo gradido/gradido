@@ -7,7 +7,7 @@ import {
   Event as DbEvent,
   DbUser,
   UserContact as DbUserContact,
-  dbFindUserByAlias,
+  dbFindUserByIdentifier,
   dbFindUserContactWithUserByEmail,
   dbUserUpdateField,
   dbUserUpdateFields,
@@ -56,7 +56,7 @@ const openTableAccount = async (
   guest: { email: string; firstName: string; lastName: string; alias: string },
   referrerAlias: string,
 ): Promise<DbUser> => {
-  const referrer = await dbFindUserByAlias(referrerAlias, communityUuid)
+  const referrer = await dbFindUserByIdentifier(referrerAlias, communityUuid)
   // const dbUser = await userFactory(null, { ...guest, emailChecked: false, language: 'de' })
   const dbUser = await userFactoryDrizzle({
     ...guest,
@@ -153,7 +153,7 @@ describe('GuarantorCodeResolver', () => {
   // behind the token any more. A code of theirs would open accounts with nobody recorded as
   // having vouched - the registration does not find a deleted member.
   it('refuses a member deleted while still signed in', async () => {
-    const bibi = await dbFindUserByAlias('BBB', communityUuid)
+    const bibi = await dbFindUserByIdentifier('BBB', communityUuid)
     if (!bibi) {
       throw new Error('Missing user with alias: BBB in test db')
     }
@@ -296,7 +296,7 @@ describe('GuarantorCodeResolver', () => {
 
     // The way back through support: a dead guest account deleted in the admin.
     it('leaves out a guest account that was deleted', async () => {
-      const guest = await dbFindUserByAlias('tischgast2', communityUuid)
+      const guest = await dbFindUserByIdentifier('tischgast2', communityUuid)
       if (!guest) {
         throw new Error('Missing user with alias tischgast2 in test db')
       }
@@ -340,7 +340,7 @@ describe('GuarantorCodeResolver', () => {
     // answer down: the null travels up through [UnconfirmedGuest!]! to guarantorCode, and the
     // member sees no code at all until somebody repairs that other account.
     it('still answers when a guest has no name', async () => {
-      const guest = await dbFindUserByAlias('tischgast3', communityUuid)
+      const guest = await dbFindUserByIdentifier('tischgast3', communityUuid)
       if (!guest) {
         throw new Error('Missing user with alias tischgast3 in testdb')
       }

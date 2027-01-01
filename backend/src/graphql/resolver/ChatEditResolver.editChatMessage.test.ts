@@ -5,7 +5,6 @@ import { fullUser } from 'core/test/fullUser'
 import {
   ChatConversationMemberSelect,
   ChatMessageSelect,
-  User as DbUser,
   dbFindUsersByIds,
   dbSelectChatConversationMembers,
   dbSelectChatGroupUuids,
@@ -13,6 +12,7 @@ import {
   dbSelectChatMessageImageInfos,
   dbSelectUsersByUuids,
   dbUpdateChatMessageBody,
+  UserSelect,
 } from 'database'
 import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -67,13 +67,13 @@ const EDITED_AT = new Date('2026-10-01T09:00:00.000Z')
 const lenaUser = {
   id: 1,
   communityUuid: HOME,
-  gradidoID: LENA,
+  gradidoId: LENA,
   alias: 'lena',
   firstName: 'Lena',
   lastName: 'Near',
   language: 'de',
   foreign: false,
-} as unknown as DbUser
+} as unknown as UserSelect
 
 /** A request of Lena's, with a budget of its own. */
 const lenasRequest = (): Context => ({

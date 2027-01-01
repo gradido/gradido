@@ -12,6 +12,7 @@ import {
   getHomeCommunityDrizzle,
   MatchingEntrySelect,
 } from 'database'
+import { Uuid } from 'shared'
 import {
   deleteGmsMatchingEntry,
   deleteGmsUser,
@@ -70,7 +71,7 @@ const accountNowMock = dbFindUserById as jest.Mock
 
 const API_KEY = 'gms-test-key'
 const HOME_COM = { gmsApiKey: API_KEY }
-const MEMBER_UUID = '3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01'
+const MEMBER_UUID = Uuid.parse('3a2f6f1e-6c1a-4e1a-9d3e-2f1b7c8d9e01')
 const ENTRY_UUID = 'b6f0c1d2-3e4a-4b5c-8d9e-0f1a2b3c4d5e'
 
 /** A member of this community who takes part, has a place pinned and stands in the GMS. */
@@ -146,44 +147,19 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
   })
 
   describe('removeDeletedUserFromGms', () => {
-    it('takes a member who takes part off the GMS, and notes that it holds them no longer', async () => {
-      const deleted = member({ deletedAt: new Date() })
-      await removeDeletedUserFromGms(deleted)
+    it('takes the member off the GMS, and notes that it holds them no longer', async () => {
+      await removeDeletedUserFromGms(7, MEMBER_UUID)
 
       expect(deleteMock).toHaveBeenCalledTimes(1)
       expect(deleteMock).toHaveBeenCalledWith(API_KEY, MEMBER_UUID)
       expect(clearRegistrationMock).toHaveBeenCalledTimes(1)
       expect(clearRegistrationMock).toHaveBeenCalledWith(7)
-      expect(deleted.gmsRegistered).toBe(false)
       expect(upsertMock).not.toHaveBeenCalled()
-    })
-
-    // Their publish may have landed over there without being noted here.
-    it('takes a member off who takes part and is not noted as held', async () => {
-      await removeDeletedUserFromGms(member({ gmsRegistered: false }))
-      expect(deleteMock).toHaveBeenCalledWith(API_KEY, MEMBER_UUID)
-    })
-
-    // A copy that never should have been made.
-    it('takes a member off who is noted as held and does not take part', async () => {
-      await removeDeletedUserFromGms(member({ gmsAllowed: false }))
-      expect(deleteMock).toHaveBeenCalledWith(API_KEY, MEMBER_UUID)
-    })
-
-    // ⛔ The row can say "does not take part, not held" for a member who stands over there
-    // all the same: a delete after a withdrawn consent that failed for good clears the note
-    // here and leaves the copy there. So every deleted account is asked for, whatever its row
-    // says -- the GMS answers for one it does not know as for one it took off.
-    it('takes a member off whose row says they never were there', async () => {
-      await removeDeletedUserFromGms(member({ gmsAllowed: false, gmsRegistered: false }))
-
-      expect(deleteMock).toHaveBeenCalledTimes(1)
-      expect(deleteMock).toHaveBeenCalledWith(API_KEY, MEMBER_UUID)
     })
 
     it('tells the GMS nothing on a server that does not use it', async () => {
       CONFIG.GMS_ACTIVE = false
-      await removeDeletedUserFromGms(member())
+      await removeDeletedUserFromGms(7, MEMBER_UUID)
 
       expect(homeCommunityMock).not.toHaveBeenCalled()
       expect(deleteMock).not.toHaveBeenCalled()
@@ -191,7 +167,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
 
     it('tells the GMS nothing where the community holds no key for it', async () => {
       homeCommunityMock.mockResolvedValue({ gmsApiKey: null })
-      await removeDeletedUserFromGms(member())
+      await removeDeletedUserFromGms(7, MEMBER_UUID)
       expect(deleteMock).not.toHaveBeenCalled()
     })
 
@@ -200,12 +176,11 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
     it('does not fail where the GMS cannot be reached, and tries again later', async () => {
       useFakeTimersForDrizzle()
       deleteMock.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
-      const deleted = member()
 
-      await expect(removeDeletedUserFromGms(deleted)).resolves.toBeUndefined()
+      await expect(removeDeletedUserFromGms(7, MEMBER_UUID)).resolves.toBeUndefined()
       expect(deleteMock).toHaveBeenCalledTimes(1)
       // From here on they count as gone: a later publish registers them anew.
-      expect(deleted.gmsRegistered).toBe(false)
+      expect(clearRegistrationMock).toHaveBeenCalledWith(7)
 
       jest.advanceTimersByTime(2000)
       await Promise.resolve()
@@ -219,9 +194,8 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
     it('gives the tries up where the member is handed over again meanwhile', async () => {
       useFakeTimersForDrizzle()
       deleteMock.mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
-      const account = member()
 
-      await removeDeletedUserFromGms(account)
+      await removeDeletedUserFromGms(7, MEMBER_UUID)
       await returnRestoredUserToGms(member())
       expect(upsertMock).toHaveBeenCalledTimes(1)
 
@@ -243,9 +217,9 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
         .mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
         .mockRejectedValueOnce(new Error('connect ECONNREFUSED'))
 
-      await removeDeletedUserFromGms(member())
+      await removeDeletedUserFromGms(7, MEMBER_UUID)
       await returnRestoredUserToGms(member())
-      await removeDeletedUserFromGms(member())
+      await removeDeletedUserFromGms(7, MEMBER_UUID)
       expect(deleteMock).toHaveBeenCalledTimes(2)
 
       jest.advanceTimersByTime(2000)
@@ -259,7 +233,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
       useFakeTimersForDrizzle()
       deleteMock.mockRejectedValue(new Error('connect ECONNREFUSED'))
 
-      await removeDeletedUserFromGms(member())
+      await removeDeletedUserFromGms(7, MEMBER_UUID)
       for (const wait of [2000, 8000, 30000]) {
         jest.advanceTimersByTime(wait)
         await letItGoOn()
@@ -273,7 +247,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
 
     it('does not fail where the community cannot be read', async () => {
       homeCommunityMock.mockRejectedValue(new Error('Connection lost'))
-      await expect(removeDeletedUserFromGms(member())).resolves.toBeUndefined()
+      await expect(removeDeletedUserFromGms(7, MEMBER_UUID)).resolves.toBeUndefined()
       expect(deleteMock).not.toHaveBeenCalled()
     })
   })
@@ -288,14 +262,14 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
       const [key, gmsUsers] = upsertMock.mock.calls[0]
       expect(key).toBe(API_KEY)
       expect(gmsUsers).toHaveLength(1)
-      expect(gmsUsers[0].uuid).toBe(MEMBER_UUID)
+      expect(gmsUsers[0].uuid).toBe(MEMBER_UUID.toString())
 
       expect(selectEntriesMock).toHaveBeenCalledWith([7])
       expect(snapshotMock).toHaveBeenCalledTimes(1)
       const [snapshotKey, snapshots] = snapshotMock.mock.calls[0]
       expect(snapshotKey).toBe(API_KEY)
       expect(snapshots).toHaveLength(1)
-      expect(snapshots[0].userUuid).toBe(MEMBER_UUID)
+      expect(snapshots[0].userUuid).toBe(MEMBER_UUID.toString())
       expect(snapshots[0].entries.map((entry: { uuid: string }) => entry.uuid)).toEqual([
         ENTRY_UUID,
       ])
@@ -512,7 +486,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
       expect(restoredMock).toHaveBeenCalledWith([7])
       expect(upsertMock).toHaveBeenCalledTimes(1)
       const [, gmsUsers] = upsertMock.mock.calls[0]
-      expect(gmsUsers[0].uuid).toBe(MEMBER_UUID)
+      expect(gmsUsers[0].uuid).toBe(MEMBER_UUID.toString())
       expect(gmsUsers[0].alias).toBe('bibi-now')
     })
 

@@ -32,7 +32,7 @@ export async function chatMemberUsers(pairs: ChatMemberRef[]): Promise<Map<strin
   }
   const ids = (await dbSelectUsersByUuids([...unique.values()])).map((row) => row.id)
   const [rows, avatarDates, home] = await Promise.all([
-    dbFindUsersByIds(ids, { withDeleted: true }),
+    dbFindUsersByIds(ids, true),
     dbFindMemberAvatarTimestamps(ids),
     getHomeCommunityDrizzle(),
   ])
@@ -43,7 +43,7 @@ export async function chatMemberUsers(pairs: ChatMemberRef[]): Promise<Map<strin
     // A group lives within this community in P5, and so do its members. A row the federation
     // filed for a member of another one (P6) is left without a name rather than given ours.
     model.communityName = row.foreign ? null : home.name
-    users.set(chatMemberKey({ communityUuid: row.communityUuid, gradidoId: row.gradidoID }), model)
+    users.set(chatMemberKey(row), model)
   }
   return users
 }

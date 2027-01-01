@@ -157,26 +157,26 @@ export async function removeMatchingEntryFromGms(uuid: Uuid): Promise<void> {
  * Until now nothing was sent in that case at all: switching GMS off left the copy
  * over there untouched, for good. This is the path that honours the withdrawal.
  */
-export async function removeUserFromGms(user: DbUser): Promise<void> {
+export async function removeUserFromGms(userId: number, gradidoId: Uuid): Promise<void> {
   const gms = await findGmsApiKey()
   if (!gms) {
     return
   }
 
   try {
-    await deleteGmsUser(gms.apiKey, user.gradidoID)
+    await deleteGmsUser(gms.apiKey, gradidoId)
   } catch (e) {
-    logger.warn(`could not delete user ${user.id} from the GMS: ${e}`)
+    logger.warn(`could not delete user ${userId} from the GMS: ${e}`)
     // Named by id: where every retry fails too, the last line says whose copy may remain.
     // And noted as under way: handing the member over again ends these tries
     // (gmsUserDeletesUnderWay.ts).
     retryInBackground(
-      `deleting user ${user.id} from the GMS`,
-      () => deleteGmsUser(gms.apiKey, user.gradidoID),
-      noteUserDeleteUnderWay(user.id),
+      `deleting user ${userId} from the GMS`,
+      () => deleteGmsUser(gms.apiKey, gradidoId),
+      noteUserDeleteUnderWay(userId),
     )
   }
-  await forgetGmsRegistration(user)
+  await forgetGmsRegistration(userId)
 }
 
 /**
@@ -197,11 +197,11 @@ export async function removeUserFromGms(user: DbUser): Promise<void> {
  * turn the moderator's deletion into an error; `removeUserFromGms` retries a failed delete
  * by itself, three times within a minute, and says so where that fails as well.
  */
-export async function removeDeletedUserFromGms(user: DbUser): Promise<void> {
+export async function removeDeletedUserFromGms(userId: number, gradidoId: Uuid): Promise<void> {
   try {
-    await removeUserFromGms(user)
+    await removeUserFromGms(userId, gradidoId)
   } catch (e) {
-    logger.error(`could not take the deleted user ${user.id} off the GMS: ${e}`)
+    logger.error(`could not take the deleted user ${userId} off the GMS: ${e}`)
   }
 }
 
@@ -302,7 +302,7 @@ async function takeOffAgainIfDeletedMeanwhile(user: DbUser): Promise<void> {
       logger.warn(
         `user ${user.id} was deleted again while the GMS was asked to take them back, taken off once more`,
       )
-      await removeUserFromGms(user)
+      await removeUserFromGms(user.id, user.gradidoID)
     }
   } catch (e) {
     logger.error(`could not look at user ${user.id} after the hand-over to the GMS: ${e}`)
@@ -315,15 +315,9 @@ async function takeOffAgainIfDeletedMeanwhile(user: DbUser): Promise<void> {
  * registers them again first, and getting that wrong is one-sided: a needless upsert
  * costs one request, while a skipped one writes an entry that belongs to nobody.
  */
-async function forgetGmsRegistration(user: DbUser): Promise<void> {
-  const cleared = await dbClearGmsRegistration(user.id)
+async function forgetGmsRegistration(userId: number): Promise<void> {
+  const cleared = await dbClearGmsRegistration(userId)
   if (!cleared.success) {
-    logger.error(
-      `could not clear the gms registration of user ${user.id}: ${cleared.error.message}`,
-    )
-    return
+    logger.error(`could not clear the gms registration of user ${userId}: ${cleared.error.message}`)
   }
-  // The caller goes on working with this object, so it must not keep saying "registered".
-  user.gmsRegistered = false
-  user.gmsRegisteredAt = null
 }

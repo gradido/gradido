@@ -13,9 +13,10 @@ import {
   ChatConversationMemberSelect,
   ChatConversationSelect,
   ChatMessageSelect,
-  User as DbUser,
+  DbUser,
   dbFindChatGroupByUuid,
   dbFindDirectChatConversation,
+  dbFindLocalUserWithContactByIdentifier,
   dbFindUsersByIds,
   dbInsertChatMessage,
   dbSelectChatConversationMember,
@@ -24,7 +25,6 @@ import {
   dbSelectChatMessageImageForMember,
   dbSelectChatMessageImageInfos,
   dbSelectUsersByUuids,
-  findUserByUuids,
 } from 'database'
 import { Uuid } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -55,7 +55,7 @@ jest.mock('database', () => {
     dbSelectChatMessageForMember: jest.fn(),
     dbFindChatGroupByUuid: jest.fn(),
     dbSelectChatConversationMember: jest.fn(),
-    findUserByUuids: jest.fn(),
+    dbFindLocalUserWithContactByIdentifier: jest.fn(),
     dbFindDirectChatConversation: jest.fn(),
     dbSelectChatMessageImageInfos: jest.fn(),
     dbSelectChatMessageImageForMember: jest.fn(),
@@ -105,17 +105,17 @@ const IDS: Record<string, number> = {
   [OTTO.toString()]: 5,
 }
 
-const user = (gradidoID: Uuid): DbUser =>
+const user = (gradidoId: Uuid): DbUser =>
   ({
-    id: IDS[gradidoID.toString()],
+    id: IDS[gradidoId.toString()],
     communityUuid: HOME,
-    gradidoID,
-    alias: ALIASES[gradidoID.toString()],
-    firstName: ALIASES[gradidoID.toString()],
+    gradidoId,
+    alias: ALIASES[gradidoId.toString()],
+    firstName: ALIASES[gradidoId.toString()],
     lastName: 'Near',
     language: 'de',
     foreign: false,
-    emailContact: { email: `${ALIASES[gradidoID.toString()]}@example.org` },
+    emailContact: { email: `${ALIASES[gradidoId.toString()]}@example.org` },
   }) as unknown as DbUser
 
 /** A request of Lena's, with a budget of its own. */
@@ -182,7 +182,7 @@ const row = (rest: Partial<ChatMessageSelect> = {}): ChatMessageSelect => ({
 const source = dbSelectChatMessageForMember as jest.Mock
 const findGroup = dbFindChatGroupByUuid as jest.Mock
 const myRow = dbSelectChatConversationMember as jest.Mock
-const recipientUser = findUserByUuids as jest.Mock
+const recipientUser = dbFindLocalUserWithContactByIdentifier as jest.Mock
 const pairConversation = dbFindDirectChatConversation as jest.Mock
 const pictureInfos = dbSelectChatMessageImageInfos as jest.Mock
 const pictureBytes = dbSelectChatMessageImageForMember as jest.Mock
@@ -231,7 +231,7 @@ beforeEach(() => {
   source.mockResolvedValue({ success: true, value: row() })
   findGroup.mockImplementation(async (uuid: Uuid) => (GROUP.equals(uuid) ? group : null))
   myRow.mockResolvedValue(lenasRow)
-  recipientUser.mockImplementation(async (_community: string, gradidoId: Uuid) =>
+  recipientUser.mockImplementation(async (gradidoId: Uuid) =>
     ALIASES[gradidoId.toString()] ? user(gradidoId) : null,
   )
   pairConversation.mockResolvedValue({ id: 30 })

@@ -51,6 +51,7 @@ import {
   dbFindMemberAvatarsSmall,
   dbFindTransactionLinkByCodeWithUser,
   dbFindUserById,
+  dbFindUserWithContactById,
   dbInsertEvent,
   dbInsertThankYouGreeting,
   dbInsertThankYouGreetingPicture,
@@ -61,8 +62,8 @@ import {
   findModeratorCreatingContributionLink,
   getHomeCommunityDrizzle,
   getLastTransaction,
-  typeOrmUserToDbUserCommunity,
   typeOrmUserToUserSelect,
+  withCommunity,
 } from 'database'
 import { getLogger } from 'log4js'
 import { Mutex } from 'redis-semaphore'
@@ -183,8 +184,7 @@ export class TransactionLinkResolver {
     @Args() { amount, memo, greeting: greetingInput }: TransactionLinkArgs,
     @Ctx() context: Context,
   ): Promise<TransactionLink> {
-    const userLegacy = getUserLegacy(context)
-    const user = await typeOrmUserToDbUserCommunity(userLegacy)
+    const user = await withCommunity(getUser(context))
 
     // A thank-you greeting is this link with a motif, a first line and a name. Checked before
     // anything is read or written: the line has to be the beginning of the memo.
@@ -213,18 +213,14 @@ export class TransactionLinkResolver {
     const holdAvailableAmount = amount.requiredBeforeDecay(Duration.days(CODE_VALID_DAYS_DURATION))
 
     // validate amount
-    const sendBalance = await calculateBalance(
-      userLegacy.id,
-      holdAvailableAmount.negated(),
-      createdDate,
-    )
+    const sendBalance = await calculateBalance(user.id, holdAvailableAmount.negated(), createdDate)
 
     if (!sendBalance) {
-      throw new LogError('User has not enough GDD', userLegacy.id)
+      throw new LogError('User has not enough GDD', user.id)
     }
 
     const transactionLink = DbTransactionLink.create()
-    transactionLink.userId = userLegacy.id
+    transactionLink.userId = user.id
     transactionLink.amount = amount
     transactionLink.memo = memo
     transactionLink.holdAvailableAmount = holdAvailableAmount
@@ -279,8 +275,8 @@ export class TransactionLinkResolver {
     })
     await dbInsertEvent({
       type: EventType.TRANSACTION_LINK_CREATE,
-      affectedUserId: userLegacy.id,
-      actingUserId: userLegacy.id,
+      affectedUserId: user.id,
+      actingUserId: user.id,
       involvedTransactionLinkId: transactionLink.id,
       amountGdd4: amount,
     })
@@ -468,7 +464,7 @@ export class TransactionLinkResolver {
     methodLogger.addContext('code', code.substring(0, 6))
     const clientTimezoneOffset = getClientTimezoneOffset(context)
     // const homeCom = await DbCommunity.findOneOrFail({ where: { foreign: false } })
-    const user = getUserLegacy(context)
+    const user = getUser(context)
     if (code.match(/^CL-/)) {
       // ES-021: a contribution link files a CREATION in the redeemer's name, and a project
       // account does not create. Guarded here, in this branch only, and not by putting
@@ -601,7 +597,7 @@ export class TransactionLinkResolver {
             transaction.userCommunityUuid = homeCom.communityUuid
           }
           */
-          transaction.userGradidoID = user.gradidoID
+          transaction.userGradidoID = user.gradidoId
           // The alias, not the real name (NU-021): a booking is permanent. Same
           // convention as the send/receive path in TransactionResolver, and through the
           // shared rule so a member without a usable alias stores their gradidoID rather
@@ -665,14 +661,15 @@ export class TransactionLinkResolver {
       try {
         const transactionLink = await DbTransactionLink.findOne({
           where: { code },
-          relations: { user: { emailContact: true } },
+          // the DLT connector reads the sender off the link
+          relations: { user: true },
         })
         if (!transactionLink) {
           throw new LogError('Transaction link not found', code)
         }
 
-        // null where the member's account is deleted: the relation leaves those out
-        const linkedUser = transactionLink.user
+        // null where the member's account is deleted
+        const linkedUser = await dbFindUserWithContactById(transactionLink.userId)
         if (!linkedUser) {
           throw new LogError('Linked user not found for given link', transactionLink.userId)
         }
