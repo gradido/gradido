@@ -1848,9 +1848,11 @@ describe('user.queries', () => {
         gradidoId: Uuid.parse('11111111-2222-4333-8444-000000000001'),
         alias: 'wanderer',
       })
-      const awayId = away.success ? away.value : 0
+      if (!away.success) {
+        throw away.error
+      }
 
-      const users = await dbFindUsersWithEmailContactByIds([bibi.id, bob.id, awayId])
+      const users = await dbFindUsersWithEmailContactByIds([bibi.id, bob.id, away.value])
       expect(users.map(({ id, emailContact }) => [id, emailContact.email])).toEqual([
         [bibi.id, bibiBloxberg.email!],
       ])
