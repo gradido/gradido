@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
-import { communityFactsResultSchema, supportTicketsResultSchema } from 'shared/browser'
+import { communityFactsResultSchema, dateSchema, supportTicketsResultSchema } from 'shared/browser'
 import * as v from 'valibot'
-import { dateSchema, messageImageSchema, threadMessageSchema } from './Contribution'
+import { messageImageSchema, threadMessageSchema } from './Contribution'
 
 export const supportTicketStatusSchema = v.picklist(['OPEN', 'IN_PROGRESS', 'CLOSED', 'DELETED'])
 

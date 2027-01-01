@@ -14,6 +14,7 @@ import { ConfirmEmail } from '@/pages/ConfirmEmail'
 import { Contributions } from '@/pages/Contributions'
 import { ContributionsInfo } from '@/pages/ContributionsInfo'
 import { EmailChange } from '@/pages/EmailChange'
+import { Gdt } from '@/pages/Gdt'
 import { MatchingInfo } from '@/pages/MatchingInfo'
 import { MyGradidoCard } from '@/pages/MyGradidoCard'
 import { NotFound } from '@/pages/NotFound'
@@ -30,6 +31,7 @@ import { Notifications } from '@/pages/settings/Notifications'
 import { SettingsList } from '@/pages/settings/SettingsList'
 import { ThankYouCard } from '@/pages/settings/ThankYouCard'
 import { Visibility } from '@/pages/settings/Visibility'
+import { Transactions } from '@/pages/Transactions'
 import { restClient, restRequest } from '@/rest/client'
 import { authWayAttrsSchema, optInSchema } from '@/schema'
 import { passwordConfirmation } from '@/store/passwordConfirmation'
@@ -72,7 +74,7 @@ async function projectBanner({ project }: { project?: unknown }) {
   // a project's name, not what else Mithril reads a query as (`?project[]=` an array)
   const alias = v.safeParse(projectAliasSchema, project)
   if (alias.success) {
-    await projectBranding.ensureLoaded(undefined, { project: alias.output })
+    await projectBranding.ensureLoaded({ project: alias.output })
   }
 }
 
@@ -172,6 +174,22 @@ const supportResolver: m.RouteResolver<TabAttrs> = {
     ),
 }
 
+// TODO: use same type here and in Transactions
+/** `?with=<gradidoID>&community=<uuid>` narrows the list to one member. */
+const transactionsResolver: m.RouteResolver<{ with?: string; community?: string }> = {
+  onmatch: authGuard,
+  render: ({ attrs }) =>
+    m(
+      DashboardLayout,
+      { title: t('pageTitle.transactions') },
+      m(Transactions, {
+        counterparty: attrs.with
+          ? { gradidoID: attrs.with, communityUuid: attrs.community }
+          : undefined,
+      }),
+    ),
+}
+
 /**
  * The settings take the session of the hour: the device's long-lived sign-in is asked for the
  * password first. Without it the wallet stays where it was.
@@ -265,13 +283,10 @@ export const routes: m.RouteDefs = {
     onmatch: authGuard,
     render: () => m(DashboardLayout, { title: t('pageTitle.send') }, m(notPortedYet)),
   },
-  '/transactions': {
-    onmatch: authGuard,
-    render: () => m(DashboardLayout, { title: t('pageTitle.transactions') }, m(notPortedYet)),
-  },
+  '/transactions': transactionsResolver,
   '/gdt': {
     onmatch: authGuard,
-    render: () => m(DashboardLayout, { title: t('pageTitle.gdt') }, m(notPortedYet)),
+    render: () => m(DashboardLayout, { title: t('pageTitle.gdt') }, m(Gdt)),
   },
   '/contributions': {
     onmatch: () => redirect('/contributions/contribute'),

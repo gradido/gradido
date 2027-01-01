@@ -1,5 +1,8 @@
 import m from 'mithril'
+import arrowDownCircle from '~icons/bi/arrow-down-circle'
+import arrowUpCircle from '~icons/bi/arrow-up-circle'
 import classes from './Collapse.module.css'
+import { icon } from './icon'
 
 export interface CollapseAttrs {
   open: boolean
@@ -28,4 +31,14 @@ export class Collapse implements m.ClassComponent<CollapseAttrs> {
       ),
     )
   }
+}
+
+/** The arrow of a row that opens: down while it is shut, up while it is open. */
+export function collapseArrow(open: boolean) {
+  return m(
+    '.collapse-icon.text-end',
+    open
+      ? icon(arrowUpCircle, { class: 'text-black h1' })
+      : icon(arrowDownCircle, { class: 'text-muted h1' }),
+  )
 }

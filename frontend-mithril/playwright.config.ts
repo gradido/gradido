@@ -31,6 +31,7 @@ const PORTED_TO_MITHRIL: string[] = [
   'settingsCards.spec.ts',
   'shell.spec.ts',
   'support.spec.ts',
+  'transactions.spec.ts',
 ]
 
 // Ports of their own, so that a dev server on 3000 is neither reused nor in the way, and apart

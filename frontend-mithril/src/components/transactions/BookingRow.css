@@ -1,0 +1,94 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The memo: italic and muted say that somebody wrote it. `contain` keeps a long one from
+   counting as the least width of every column up to the layout's: closed it is one line. */
+.gdd-transaction .transaction-memo {
+  font-style: italic;
+  color: var(--bs-secondary-color, #6c757d);
+  overflow-wrap: anywhere;
+  contain: inline-size;
+}
+
+/* closed, the first line and an ellipsis */
+.gdd-transaction .transaction-memo-clamped {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The face's column is the face and a gutter; the amount on a phone and the memo stand under
+   the name by as much. */
+.gdd-transaction .gdd-transaction-row {
+  --transaction-arrow-col: 4.5rem;
+  --transaction-face-col: calc(var(--transaction-face) + var(--bs-gutter-x, 1.5rem));
+}
+
+@media (width <= 767.98px) {
+  .gdd-transaction .transaction-amount-col {
+    margin-left: var(--transaction-face-col);
+  }
+}
+
+.gdd-transaction .transaction-memo-col {
+  margin-left: var(--transaction-face-col);
+  width: calc(100% - var(--transaction-face-col));
+}
+
+.gdd-transaction .transaction-arrow-col {
+  width: var(--transaction-arrow-col);
+}
+
+/* from `md` on the memo ends where the amount begins */
+@media (width >= 768px) {
+  .gdd-transaction .transaction-memo-col {
+    width: calc(100% * 9 / 12 - var(--transaction-face-col) - var(--transaction-arrow-col));
+  }
+}
+
+.gdd-transaction .b-avatar-custom > svg {
+  height: 2em;
+  width: 2em;
+}
+
+/* a Bootstrap `.col` is at least as wide as the name, one unbreakable run */
+.gdd-transaction .min-w-0 {
+  min-width: 0;
+}
+
+/* A Gradido ID in place of a name is cut with an ellipsis, and stays whole in the text. */
+.gdd-transaction-name .gdd-transaction-list-item-name,
+.gdd-transaction-name .gdd-transaction-list-item-open {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the name is a button that looks like the link it was */
+.gdd-transaction-name .gdd-transaction-list-item-open {
+  display: block;
+  max-width: 100%;
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  font: inherit;
+  text-align: inherit;
+  color: var(--bs-link-color, #0d6efd);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.gdd-transaction-name .gdd-transaction-list-item-open:hover,
+.gdd-transaction-name .gdd-transaction-list-item-open:focus-visible {
+  color: var(--bs-link-hover-color, #0a58ca);
+}
+
+.decayinformation-decay svg.me-2 {
+  width: 1rem;
+  height: 1rem;
+}
+
+.transaction-slot-decay .col-1 > svg.icon-variant {
+  width: 1.5rem;
+  height: 1.5rem;
+}

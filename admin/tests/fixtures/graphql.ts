@@ -114,6 +114,17 @@ function contributionsVariables(query: URLSearchParams): Variables {
 }
 
 type ContributionList = { contributionCount: number; contributionList: unknown[] }
+type TransactionList = {
+  balance: { balance: string; count: number; linkCount: number; openLinkCount: number }
+  transactions: { id: number; typeId: string; amount: string; balance: string; decay: object }[]
+}
+
+const TYPE_IDS: Record<string, number> = { CREATION: 1, SEND: 2, RECEIVE: 3 }
+
+// as JSON leaves out what is undefined: a REST answer has no null where GraphQL has one
+function withoutNull(value: unknown) {
+  return JSON.parse(JSON.stringify(value, (_key, field) => (field === null ? undefined : field)))
+}
 
 /**
  * The backend's REST routes the Mithril wallet asks (shared/src/api), each answered from the
@@ -243,6 +254,43 @@ const REST_ROUTES: {
       pendingEmailChange,
       aliasStatus,
     }),
+  },
+  {
+    path: /\/api\/transactions$/,
+    // the variables the old wallet's query has: `counterparty` the member it is narrowed to
+    fields: (_match, query) => [
+      {
+        field: 'transactionList',
+        variables: {
+          currentPage: Number(query.get('currentPage')),
+          pageSize: Number(query.get('pageSize')),
+          counterparty: query.has('counterpartyGradidoId')
+            ? {
+                gradidoID: query.get('counterpartyGradidoId'),
+                communityUuid: query.get('counterpartyCommunityUuid'),
+              }
+            : null,
+        },
+      },
+    ],
+    // the virtual rows of the GraphQL list are fields of their own; the wire leaves out what is null
+    body: ({ transactionList }) => {
+      const { balance, transactions } = transactionList as TransactionList
+      const decay = transactions.find(({ typeId }) => typeId === 'DECAY')
+      const links = transactions.find(({ typeId }) => typeId === 'LINK_SUMMARY')
+      return withoutNull({
+        balance: balance.balance,
+        count: balance.count,
+        linkCount: balance.linkCount,
+        openLinkCount: balance.openLinkCount,
+        decayToNow: decay && { ...decay.decay, duration: undefined, balance: decay.balance },
+        openLinksAmount: links?.amount,
+        // the route names a kind by its number (TransactionTypeId)
+        transactions: transactions
+          .filter(({ id }) => id > 0)
+          .map((row) => ({ ...row, typeId: TYPE_IDS[row.typeId] })),
+      })
+    },
   },
   {
     path: /\/api\/support-tickets$/,

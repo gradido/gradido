@@ -3,7 +3,7 @@ import { creationGroupLabels } from '@frontend/utils/creationGroupLabel'
 import m from 'mithril'
 import { icon } from '@/components/ui/icon'
 import type { Sign } from '@/components/ui/Legend'
-import { VariantIcon } from '@/components/ui/VariantIcon'
+import { IconType, iconBadge, VariantIcon } from '@/components/ui/VariantIcon'
 import { formatGddForView } from '@/components/ui/viewHelper'
 import { CONTRIBUTION_SIGNS, hoursOf } from '@/data/Contribution.logic'
 import { d, locale, t } from '@/i18n'
@@ -40,11 +40,7 @@ export type ContributionRowAttrs = {
 
 /** A list's round sign of a state: `badge` its colour, named whole (`text-bg-primary`). */
 export function statusBadge(sign: Sign, badge: string) {
-  return m(
-    'span.b-avatar.rounded-5.badge',
-    { class: badge, style: { width: '4.55em', height: '4.55em' } },
-    m('span.b-avatar-custom', m(VariantIcon, { icon: sign.icon, variant: 'white' })),
-  )
+  return iconBadge(sign.icon, { variant: 'white', badge: `rounded-5 ${badge}`, size: '4.55em' })
 }
 
 /** The groups a row is filed in, or that it is in none. */
@@ -142,7 +138,7 @@ export class ContributionRow implements m.ClassComponent<ContributionRowAttrs> {
               status === 'DENIED' &&
               m(
                 '.fw-bold',
-                m(VariantIcon, { icon: 'x-circle', variant: 'danger' }),
+                m(VariantIcon, { icon: IconType.xCircle, variant: 'danger' }),
                 ` ${t('contribution.alert.denied')}`,
               ),
             !community && status === 'DELETED'
