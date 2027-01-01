@@ -15,7 +15,7 @@ import {
 import { EntityManager, In, IsNull, Like, Not, ObjectLiteral } from 'typeorm'
 import * as v from 'valibot'
 import { Community as DbCommunity, User as DbUser } from '../entity'
-import { AccountState, ASSIGNABLE_ROLE_NAMES } from '../enum'
+import { ASSIGNABLE_ROLE_NAMES } from '../enum'
 import { DBNotFoundError } from '../errorTypes'
 import { LOG4JS_QUERIES_CATEGORY_NAME } from './index'
 import { dbFindUserIdsWithEveryWord } from './user'
@@ -31,23 +31,6 @@ import { dbFindAliasOwner } from './userAliases'
  * step one of the query migration AGENTS.md describes, and step one only: moved, still
  * TypeORM, same options, same result.
  */
-
-/**
- * One member by id, or null. `withDeleted` finds a soft-deleted account too; the two
- * relations are loaded only when asked for.
- * Moved from the resolvers (UserResolver, TransactionLinkResolver, ContributionResolver).
- * `Legacy`: `dbFindUserById` in `./user` is its Drizzle counterpart.
- */
-export async function dbFindUserByIdLegacy(
-  id: number,
-  options: { withDeleted?: boolean; withEmailContact?: boolean; withUserRole?: boolean } = {},
-): Promise<DbUser | null> {
-  return DbUser.findOne({
-    where: { id },
-    withDeleted: options.withDeleted ?? false,
-    relations: { emailContact: options.withEmailContact, userRole: options.withUserRole },
-  })
-}
 
 /**
  * One query: the member the condition names, with their address, in the community the
@@ -192,29 +175,6 @@ export async function dbSetCreationAllowed(
 /** Persist a member - inside the caller's transaction when given. */
 export async function dbSaveUser(user: DbUser, manager?: EntityManager): Promise<DbUser> {
   return manager ? manager.save(user) : DbUser.save(user)
-}
-
-/**
- * Soft deletes the member and marks them DELETED, as one write. `softRemove` alone writes
- * `deleted_at` and nothing else, so the state goes beside it in the same transaction.
- */
-export async function dbSoftRemoveUser(user: DbUser): Promise<void> {
-  await DbUser.getRepository().manager.transaction(async (manager) => {
-    await manager.update(DbUser, { id: user.id }, { accountState: AccountState.DELETED })
-    await manager.softRemove(user)
-  })
-}
-
-/**
- * Brings a soft deleted member back, in `accountState` - the state DELETED replaced, which the
- * column no longer holds, so the caller works it out. Same reason for the transaction as in
- * `dbSoftRemoveUser`.
- */
-export async function dbRecoverUser(user: DbUser, accountState: AccountState): Promise<void> {
-  await DbUser.getRepository().manager.transaction(async (manager) => {
-    await manager.update(DbUser, { id: user.id }, { accountState })
-    await manager.recover(user)
-  })
 }
 
 /** Moved from `backend/src/apis/gms/ExportUsers.ts`. */

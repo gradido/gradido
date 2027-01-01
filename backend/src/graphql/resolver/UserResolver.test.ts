@@ -34,6 +34,7 @@ import {
   Event as DbEvent,
   dbDeleteForeignCommunity,
   dbFindOldestChosenAliasSince,
+  dbFindUserById,
   dbInsertMatchingEntry,
   dbInsertUserAlias,
   transactionLinkFactory as dbTransactionLinkFactory,
@@ -3689,6 +3690,29 @@ describe('UserResolver', () => {
                 }),
               )
             })
+          })
+        })
+
+        // Their row has no address the state could be worked out from.
+        it('brings a member of another community back as FOREIGN', async () => {
+          const stored = await dbUpsertForeignUser({
+            communityUuid: Uuid.v4(),
+            gradidoId: Uuid.v4(),
+            alias: 'from-elsewhere',
+          })
+          if (!stored.success) {
+            throw stored.error
+          }
+          await mutate({ mutation: deleteUser, variables: { userId: stored.value } })
+          await expect(dbFindUserById(stored.value, true)).resolves.toMatchObject({
+            deletedAt: expect.any(Date),
+            accountState: AccountState.DELETED,
+          })
+
+          await mutate({ mutation: unDeleteUser, variables: { userId: stored.value } })
+          await expect(dbFindUserById(stored.value)).resolves.toMatchObject({
+            deletedAt: null,
+            accountState: AccountState.FOREIGN,
           })
         })
       })
