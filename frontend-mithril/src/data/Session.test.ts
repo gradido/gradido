@@ -25,9 +25,18 @@ const keptToken = () => JSON.parse(localStorage.getItem(AUTH_TOKEN_KEY) ?? 'null
 // What the wallet finds at its start: a member kept from a session whose token is gone -- the
 // admin interface signed out, and knows nothing of the wallet's entry.
 localStorage.setItem(STATE_KEY, JSON.stringify({ member: member(BIBI), language: 'de' }))
-// the sign-out of a session that runs tells the server first
-const request = mock(async (): Promise<unknown> => ({ success: true, value: { logout: true } }))
+const request = mock()
 mock.module('@/graphql/client', () => ({ request }))
+// the sign-out of a session that runs tells the server first
+const restRequest = mock(async (call: (headers: object) => unknown): Promise<unknown> => {
+  call({})
+  return { success: true, value: { signedOut: true } }
+})
+const logoutPost = mock()
+mock.module('@/rest/client', () => ({
+  restRequest,
+  restClient: { api: { logout: { post: logoutPost } } },
+}))
 const { AuthToken, authTokenSchema, SessionStateType, session } = await import('./Session')
 // after the stub: Mithril takes the browser's frame timer as it loads
 const { default: m } = await import('mithril')
@@ -54,6 +63,7 @@ beforeEach(() => {
   // nothing kept: the token store is the session's own, so it is emptied as another tab would
   otherTabStores(null, null)
   request.mockClear()
+  restRequest.mockClear()
   location.reload.mockClear()
   location.assign.mockClear()
   setSystemTime(new Date(NOW))
@@ -76,7 +86,7 @@ describe('the session', () => {
     signIn()
     session.set({ ...session.state, language: 'de' })
     await session.logout()
-    expect(request).toHaveBeenCalledTimes(1)
+    expect(restRequest).toHaveBeenCalledTimes(1)
     expect(session.authToken).toBeNull()
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
     // the member kept goes with the token: the wallet loaded anew drops it at its start
@@ -90,16 +100,16 @@ describe('the session', () => {
     session.updateToken(tokenOf(BIBI))
     session.set({ ...session.state, language: 'fr', preLoginLanguage: 'fr' })
     await session.logout()
-    expect(request).not.toHaveBeenCalled()
+    expect(restRequest).not.toHaveBeenCalled()
     expect(session.state).toMatchObject({ member: null, language: 'fr', preLoginLanguage: 'fr' })
   })
 
   it('logout leaves the session alone that another tab signed in while the server answered', async () => {
     signIn()
-    request.mockImplementationOnce(async () => {
+    restRequest.mockImplementationOnce(async () => {
       session.updateToken(tokenOf(BOB))
       session.set({ ...session.state, member: member(BOB) })
-      return { success: true, value: { logout: true } }
+      return { success: true, value: { signedOut: true } }
     })
     await session.logout()
     expect(session.authToken?.token).toBe(tokenOf(BOB))
@@ -110,9 +120,9 @@ describe('the session', () => {
   // the other tab writes the token first, the member after it: here the member is still Bibi
   it("logout leaves another member's token alone that came before their member", async () => {
     signIn()
-    request.mockImplementationOnce(async () => {
+    restRequest.mockImplementationOnce(async () => {
       otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BOB)))
-      return { success: true, value: { logout: true } }
+      return { success: true, value: { signedOut: true } }
     })
     await session.logout()
     expect(keptToken()?.token).toBe(tokenOf(BOB))
@@ -122,9 +132,9 @@ describe('the session', () => {
   // written there, and this tab not told yet: the storage event comes as a task of its own
   it("logout leaves another member's token alone that this tab has not heard of yet", async () => {
     signIn()
-    request.mockImplementationOnce(async () => {
+    restRequest.mockImplementationOnce(async () => {
       localStorage.setItem(AUTH_TOKEN_KEY, kept(tokenOf(BOB)))
-      return { success: true, value: { logout: true } }
+      return { success: true, value: { signedOut: true } }
     })
     await session.logout()
     expect(keptToken()?.token).toBe(tokenOf(BOB))
@@ -138,7 +148,7 @@ describe('the session', () => {
     otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BOB)))
     otherTabStores('gradido-lite-token', liteOfBob)
     await session.logout()
-    expect(request).not.toHaveBeenCalled()
+    expect(restRequest).not.toHaveBeenCalled()
     expect(keptToken()?.token).toBe(tokenOf(BOB))
     expect(localStorage.getItem('gradido-lite-token')).toBe(liteOfBob)
     expect(location.assign).toHaveBeenCalledWith('/login')
@@ -146,9 +156,9 @@ describe('the session', () => {
 
   it('logout ends the session where the token was only renewed meanwhile', async () => {
     signIn()
-    request.mockImplementationOnce(async () => {
+    restRequest.mockImplementationOnce(async () => {
       otherTabStores(AUTH_TOKEN_KEY, kept(tokenOf(BIBI, { iat: 2 })))
-      return { success: true, value: { logout: true } }
+      return { success: true, value: { signedOut: true } }
     })
     await session.logout()
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
@@ -158,9 +168,9 @@ describe('the session', () => {
   it('logout ends the session where the token came into its last seconds while the server answered', async () => {
     signIn()
     setSystemTime(new Date(NOW + 590_000))
-    request.mockImplementationOnce(async () => {
+    restRequest.mockImplementationOnce(async () => {
       setSystemTime(new Date(NOW + 596_000))
-      return { success: true, value: { logout: true } }
+      return { success: true, value: { signedOut: true } }
     })
     await session.logout()
     expect(localStorage.getItem(AUTH_TOKEN_KEY)).toBeNull()
@@ -170,7 +180,7 @@ describe('the session', () => {
   // a page for members opened without a token (routes.ts, `authGuard`)
   it('logout opens the sign-in, unasked, where no token is kept', async () => {
     await session.logout()
-    expect(request).not.toHaveBeenCalled()
+    expect(restRequest).not.toHaveBeenCalled()
     expect(location.assign).toHaveBeenCalledWith('/login')
   })
 })
@@ -178,20 +188,17 @@ describe('the session', () => {
 describe('signInWithKeptToken', () => {
   it("signs in the member the server names, the kept token's own, and keeps the token", async () => {
     session.updateToken(tokenOf(BOB))
-    request.mockImplementationOnce(async () => ({
-      success: true,
-      value: { verifyLogin: member(BOB) },
-    }))
+    restRequest.mockImplementationOnce(async () => ({ success: true, value: member(BOB) }))
     expect(await session.signInWithKeptToken()).toBe(true)
     // asked with the kept token: no member here it belongs to
-    expect((request.mock.calls[0] as unknown[])[3]).toEqual({ token: tokenOf(BOB) })
+    expect((restRequest.mock.calls[0] as unknown[])[2]).toEqual({ token: tokenOf(BOB) })
     expect(session.state.member?.gradidoID).toBe(BOB)
     expect(session.authToken?.token).toBe(tokenOf(BOB))
   })
 
   it('signs in nobody, and asks nothing, without a token', async () => {
     expect(await session.signInWithKeptToken()).toBe(false)
-    expect(request).not.toHaveBeenCalled()
+    expect(restRequest).not.toHaveBeenCalled()
   })
 })
 
@@ -199,9 +206,9 @@ describe('loginFromAdmin', () => {
   // the way on is Mithril's router, which has no window here
   spyOn(m.route, 'set').mockImplementation(() => undefined)
   const answering = (gradidoID: string, meanwhile?: () => void) =>
-    request.mockImplementationOnce(async () => {
+    restRequest.mockImplementationOnce(async () => {
       meanwhile?.()
-      return { success: true, value: { verifyLogin: member(gradidoID) } }
+      return { success: true, value: member(gradidoID) }
     })
 
   it('signs in the member the server names for the token kept', async () => {
@@ -214,7 +221,7 @@ describe('loginFromAdmin', () => {
   it('ends the session at the sign-in where the token handed over cannot be read', async () => {
     session.updateToken(tokenOf(BOB))
     await session.loginFromAdmin({ token: 'no-dots' })
-    expect(request).not.toHaveBeenCalled()
+    expect(restRequest).not.toHaveBeenCalled()
     expect(keptToken()).toBeNull()
     expect(session.state.member).toBeNull()
     expect(location.assign).toHaveBeenCalledWith('/login')
@@ -473,7 +480,7 @@ describe('the end of the token', () => {
   it('signs out, unasked, without the long-lived sign-in', () => {
     signIn()
     end()
-    expect(request).not.toHaveBeenCalled()
+    expect(restRequest).not.toHaveBeenCalled()
     expect(keptToken()).toBeNull()
     expect(location.assign).toHaveBeenCalledWith('/login')
   })
@@ -602,12 +609,11 @@ describe('the long-lived sign-in', () => {
   it('ends with the sign-out, at the server as well', async () => {
     hourOver('lite_bibi')
     await session.logout()
-    expect(request).toHaveBeenCalledWith(
-      expect.anything(),
-      { liteToken: 'lite_bibi' },
-      expect.anything(),
-      { signingOut: true },
-    )
+    expect(logoutPost).toHaveBeenCalledWith({ liteToken: 'lite_bibi' }, { headers: {} })
+    expect((restRequest.mock.calls[0] as unknown[])[2]).toEqual({
+      token: 'lite_bibi',
+      background: true,
+    })
     expect(localStorage.getItem(LITE_TOKEN_KEY)).toBeNull()
     expect(location.assign).toHaveBeenCalledWith('/login')
   })

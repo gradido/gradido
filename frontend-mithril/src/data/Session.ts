@@ -1,17 +1,17 @@
 import { LITE_TOKEN_KEY } from '@frontend/utils/liteToken'
 import { nonEmptyStringSchema } from 'config-schema/schema'
 import m from 'mithril'
-import { isLiteToken, Uuidv4String, uuidv4StringSchema } from 'shared/browser'
+import { isLiteToken, logoutResultSchema, Uuidv4String, uuidv4StringSchema } from 'shared/browser'
 import * as v from 'valibot'
 import { isAdminShareOrigin } from '@/browser/admin'
 import { BASE_PATH } from '@/browser/basePath'
 import { toastError, toastErrorAfterReload, toastSuccess } from '@/components/ui/Toasts'
 import { updateUserInfos } from '@/graphql/account'
 import { request } from '@/graphql/client'
-import { logout as logoutDocument, verifyLogin } from '@/graphql/member'
 import { Language, setLocale, t } from '@/i18n'
+import { restClient, restRequest } from '@/rest/client'
 import { booleanAnswer } from '@/schema/Answer'
-import { BackendMember, Member, memberSchema, verifyLoginSchema } from '@/schema/Member'
+import { BackendMember, Member, memberSchema } from '@/schema/Member'
 import { ownPathSchema } from '../schema/Path'
 import { DeviceStore, DeviceStoreBasicType } from '../store/DeviceStore'
 import { FULL_AUTH_TOKEN_VALID_BUFFER_MS } from './const'
@@ -497,15 +497,16 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
     const kept = this.#authToken.validToken()
     if (kept) {
       // with the kept token itself: `validToken()` names none without its member here
-      const answer = await request(verifyLogin, {}, verifyLoginSchema, { token: kept.token })
+      const answer = await restRequest(
+        (headers) => restClient.api['verify-login'].post(undefined, { headers }),
+        memberSchema,
+        { token: kept.token },
+      )
       // Only with a token of that member still kept: another tab (the admin's as well) may have
-      // put another one meanwhile, which `request` then did not replace. The answer's own
+      // put another one meanwhile, which `restRequest` then did not replace. The answer's own
       // renewal is of the same member.
-      if (
-        answer.success &&
-        answer.value.verifyLogin.gradidoID === this.#authToken.state?.tokenMemberId
-      ) {
-        await this.login(answer.value.verifyLogin)
+      if (answer.success && answer.value.gradidoID === this.#authToken.state?.tokenMemberId) {
+        await this.login(answer.value)
       }
     }
     return this.getSessionStateType() !== SessionStateType.None
@@ -520,16 +521,16 @@ export class Session extends DeviceStore<typeof sessionStateSchema> {
   async logout() {
     const askingMemberId = this.getMember({ untilExpiry: true })?.gradidoID
     // Signs out: the server first, then the wallet is loaded anew at the sign-in, whatever it said.
-    if (this.validToken()) {
-      // a revoked certificate is the sign-out's to end, at `leaveTo`, not the client's
+    const token = this.validToken()
+    if (token) {
       // the device's long-lived sign-in ends with it, at the server as well
-      await request(
-        logoutDocument,
-        { liteToken: this.authTokenLite?.token },
-        booleanAnswer('logout'),
-        {
-          signingOut: true,
-        },
+      await restRequest(
+        (headers) =>
+          restClient.api.logout.post({ liteToken: this.authTokenLite?.token }, { headers }),
+        logoutResultSchema,
+        // `token`: a token refused is the sign-out's to end, not the client's. `background`: no
+        // successor is taken for a session that ends
+        { token, background: true },
       )
     }
     // somebody else signed in meanwhile, in another tab: their session stays (and this tab

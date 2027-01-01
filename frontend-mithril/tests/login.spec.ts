@@ -157,7 +157,10 @@ test('signs in as nobody, whatever token of a session before lies on the device'
     localStorage.setItem('auth-token', JSON.stringify({ token, at: 0 }))
   }, left)
   await page.goto('login')
-  const sent = page.waitForRequest((request) => request.postData()?.includes('login(') ?? false)
+  const sent = page.waitForRequest(
+    (request) =>
+      request.url().endsWith('/api/login') || (request.postData()?.includes('login(') ?? false),
+  )
   await signInAndLandAt(page, graphql, /\/overview$/)
   expect((await sent).headers().authorization ?? '').toBe('')
 })
@@ -235,7 +238,7 @@ test('says what the server said where it is none of the sentences known', async 
   await expect(page.locator(toast)).toHaveText(`${text('error.unknown-error')} database on fire`)
 })
 
-// The two sentences are the backend's (`login` in UserResolver): one half of a contract.
+// The two sentences are the backend's (`signIn`, backend/src/server/api/login.ts): one half of a contract.
 for (const [sentence, subtitle] of [
   ['The Users email is not validate yet', 'message.activateEmail'],
   ['The User has not set a password yet', 'message.unsetPassword'],

@@ -3,7 +3,7 @@ import { nonEmptyStringSchema } from 'config-schema/schema'
 import { FirstCreationStatus, locationSchema, uuidv4StringSchema } from 'shared/browser'
 import * as v from 'valibot'
 
-/** The member signed in, as `login` and `verifyLogin` answer. */
+/** The member signed in, as POST /api/verify-login answers, and as the device keeps them. */
 export const memberSchema = v.object({
   gradidoID: uuidv4StringSchema,
   communityUuid: v.string(),
@@ -36,17 +36,10 @@ export const memberSchema = v.object({
 
 export type Member = v.InferOutput<typeof memberSchema>
 
+/** The answer of POST /api/login: with the device's long-lived sign-in where it was asked for. */
 export const backendMemberSchema = v.object({
   ...memberSchema.entries,
   liteToken: v.nullish(nonEmptyStringSchema),
 })
 
 export type BackendMember = v.InferOutput<typeof backendMemberSchema>
-
-/** The answer of `ownEmail`. */
-export const ownEmailSchema = v.object({
-  verifyLogin: v.object({ emailContact: v.object({ email: v.string() }) }),
-})
-
-/** The answer of `verifyLogin`: the member the token is of. */
-export const verifyLoginSchema = v.object({ verifyLogin: memberSchema })

@@ -15,8 +15,8 @@ import { projectBranding } from '@/data/Resource'
 import { session } from '@/data/Session'
 import { authenticateHumhubAutoLogin } from '@/graphql/account'
 import { request } from '@/graphql/client'
-import { login as loginDocument } from '@/graphql/member'
 import { t } from '@/i18n'
+import { restClient, restRequest } from '@/rest/client'
 import {
   type AuthWayAttrs,
   backendMemberSchema,
@@ -25,8 +25,8 @@ import {
 } from '@/schema'
 import { redirectPath } from '@/store/TabStore'
 
-// ⛔ One half of a contract with the backend, which cannot be imported here: what `login`
-// (UserResolver) throws for an account that cannot sign in yet. Held on this side by
+// ⛔ One half of a contract with the backend, which cannot be imported here: with what
+// text POST /api/login (signIn) refuses an account that cannot sign in yet. Held on this side by
 // tests/login.spec.ts, on the other by UserResolver.test.ts; the pair moves together.
 const NO_PASSWORD_YET = {
   'The Users email is not validate yet': () => t('message.activateEmail'),
@@ -48,12 +48,13 @@ export class Login implements m.ClassComponent<LoginAttrs> {
     // `projectBanner`) -- with its banner, or with null where it has none. One it does not know
     // has no answer: no project, and the way goes on into the wallet.
     const project = projectBranding.value ? attrs.project : undefined
-    const answer = await request(
-      loginDocument,
-      { email, password, project, keepSignedIn: this.#keepSignedIn },
-      v.object({
-        login: backendMemberSchema,
-      }),
+    const answer = await restRequest(
+      (headers) =>
+        restClient.api.login.post(
+          { email, password, project, keepSignedIn: this.#keepSignedIn },
+          { headers },
+        ),
+      backendMemberSchema,
       { anonymous: true },
     )
     if (!answer.success) {
@@ -69,7 +70,7 @@ export class Login implements m.ClassComponent<LoginAttrs> {
       }
       return
     }
-    await session.login(answer.value.login)
+    await session.login(answer.value)
     // Released before the page changes under it: the home-screen app of an iPhone kept
     // offering the saved password after every later tap.
     if (document.activeElement instanceof HTMLElement) {

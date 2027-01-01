@@ -21,7 +21,9 @@ test('takes the session the admin interface left, and goes on to the overview', 
   graphql.renewToken(BIBI_TOKEN)
   await page.addInitScript(handedOver, BIBI_TOKEN)
   const asked = page.waitForRequest(
-    (request) => request.postData()?.includes('verifyLogin') ?? false,
+    (request) =>
+      request.url().endsWith('/api/verify-login') ||
+      (request.postData()?.includes('verifyLogin') ?? false),
   )
   await landAt(page, graphql, /\/overview$/, () => page.goto('authenticate'))
   expect(graphql.sentFor('verifyLogin')).toHaveLength(1)

@@ -37,24 +37,14 @@ const REVOKED = '403.13 - Client certificate revoked'
  *
  * `background`: asked by the wallet on its own, not by the member (a poll): no redraw, and the
  * token's successor is not taken, so that an open tab does not keep the session alive.
- * `anonymous`: asked as nobody, whatever token lies on the device (the sign-in, a new account, a
- * forgotten password): with another member's token the server would judge the answer by their role.
- * `signingOut`: the sign-out's own question. A revoked certificate does not end the session here:
- * the sign-out ends it, and goes where it was told to (Session.logout).
- * `token`: the token to ask with in place of `session.validToken()`, which names only a token of
- * the member signed in here: the kept token whose member the server is to name
- * (Session.signInWithKeptToken).
+ * `anonymous`: asked as nobody, whatever token lies on the device (a new account, a forgotten
+ * password): with another member's token the server would judge the answer by their role.
  */
 export async function request<const TSchema extends v.GenericSchema>(
   document: DocumentNode,
   variables: Record<string, unknown>,
   schema: TSchema,
-  {
-    background = false,
-    anonymous = false,
-    signingOut = false,
-    token: askWith,
-  }: { background?: boolean; anonymous?: boolean; signingOut?: boolean; token?: string } = {},
+  { background = false, anonymous = false }: { background?: boolean; anonymous?: boolean } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
   const declared = document.definitions.flatMap((definition) =>
     definition.kind === 'OperationDefinition'
@@ -67,7 +57,7 @@ export async function request<const TSchema extends v.GenericSchema>(
   }
   // who asks: the session the answer belongs to
   const askingMemberId = session.getMember({ untilExpiry: true })?.gradidoID
-  const bearer = anonymous ? undefined : (askWith ?? session.validToken())
+  const bearer = anonymous ? undefined : session.validToken()
   let answer: v.InferOutput<typeof answerSchema>
   let token: string | null
   try {
@@ -89,9 +79,6 @@ export async function request<const TSchema extends v.GenericSchema>(
   } catch (error) {
     // no answer, none that is JSON, or JSON that is no GraphQL answer
     return { success: false, error: new Error(String(error)) }
-  }
-  if (signingOut) {
-    return { success: true, value: null }
   }
   // The documents no longer fit the server's schema, in a tab open across a deploy:
   // AppOutdatedBar offers the reload.

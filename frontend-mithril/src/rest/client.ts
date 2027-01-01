@@ -38,15 +38,25 @@ type RestHeaders = { authorization?: string }
  * token's successor a POST is answered with is taken. Where the server wants the password first,
  * the member is asked for it, and the call goes again. Fetch draws nothing by itself: the answer
  * redraws, unless `background`.
+ *
+ * `anonymous`: asked as nobody, whatever token lies on the device (the sign-in).
+ * `token`: the token to ask with in place of `session.validToken()`, which names only a token of
+ * the member signed in here: the kept token whose member the server is to name
+ * (Session.signInWithKeptToken), or the one a sign-out ends. A refusal ends no session: what comes
+ * after it is the caller's to say.
  */
 export async function restRequest<const TSchema extends v.GenericSchema>(
   call: (headers: RestHeaders) => Promise<RestAnswer>,
   schema: TSchema,
-  { background = false } = {},
+  {
+    background = false,
+    anonymous = false,
+    token,
+  }: { background?: boolean; anonymous?: boolean; token?: string } = {},
 ): Promise<Result<v.InferOutput<TSchema>>> {
   try {
     const askingMemberId = session.getMember({ untilExpiry: true })?.gradidoID
-    const bearer = session.validToken()
+    const bearer = anonymous ? undefined : (token ?? session.validToken())
     let answer: RestAnswer
     try {
       answer = await call(bearer ? { authorization: `Bearer ${bearer}` } : {})
@@ -58,7 +68,12 @@ export async function restRequest<const TSchema extends v.GenericSchema>(
       return { success: false, error: new Error('logged in user changed or logged out') }
     }
     // a token renewed meanwhile, in another tab, is not the one rejected
-    if (bearer && (answer.status === 401 || answer.status === 440) && session.isKeptToken(bearer)) {
+    if (
+      bearer &&
+      !token &&
+      (answer.status === 401 || answer.status === 440) &&
+      session.isKeptToken(bearer)
+    ) {
       // revoke loads the page anew, at the sign-in: said there
       toastErrorAfterReload(t('error.session-expired'))
       session.revoke(bearer)

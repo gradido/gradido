@@ -13,7 +13,6 @@ import {
 import * as v from 'valibot'
 import {
   avatarFullSchema,
-  backendMemberSchema,
   blockThankYouCardSchema,
   confirmEmailChangeSchema,
   createContributionMessageSchema,
@@ -22,14 +21,12 @@ import {
   createSupportTicketSchema,
   createThankYouCardSchema,
   firstCreationStatusSchema,
-  ownEmailSchema,
   requestEmailChangeSchema,
   resendEmailChangeSchema,
   submitFirstCreationSchema,
   thankYouCardSchema,
   unblockThankYouCardSchema,
   updateContributionSchema,
-  verifyLoginSchema,
 } from '@/schema'
 import { booleanAnswer, pictureAnswer } from '@/schema/Answer'
 import {
@@ -71,7 +68,7 @@ import {
   submitFirstCreation,
 } from './firstCreation'
 import { settleEventMatchingArrival } from './matching'
-import { avatarFull, login, logout, ownEmail, verifyLogin } from './member'
+import { avatarFull } from './member'
 import {
   keptPictureFull,
   keptPictures,
@@ -128,9 +125,6 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
     settleEventMatchingArrival,
     booleanAnswer('settleEventMatchingArrival'),
   ],
-  verifyLogin: [verifyLogin, verifyLoginSchema],
-  login: [login, v.object({ login: backendMemberSchema })],
-  logout: [logout, booleanAnswer('logout')],
   resendConfirmationEmail: [resendConfirmationEmail, booleanAnswer('resendConfirmationEmail')],
   createUser: [createUser, booleanAnswer('createUser')],
   forgotPassword: [forgotPassword, booleanAnswer('forgotPassword')],
@@ -146,7 +140,6 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   unsubscribeNewsletter: [unsubscribeNewsletter, booleanAnswer('unsubscribeNewsletter')],
   requestCreationRight: [requestCreationRight, booleanAnswer('requestCreationRight')],
   startFirstCreationTest: [startFirstCreationTest, booleanAnswer('startFirstCreationTest')],
-  ownEmail: [ownEmail, ownEmailSchema],
   avatarFull: [avatarFull, avatarFullSchema],
   memberAvatars: [memberAvatars, memberAvatarsSchema],
   memberAvatarFull: [memberAvatarFull, memberAvatarFullSchema],

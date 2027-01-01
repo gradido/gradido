@@ -13,8 +13,8 @@ mock.module('@frontend/config', () => ({
   default: { ADMIN_AUTH_URL: 'https://admin.example/admin/authenticate?token=' },
 }))
 // the sign-out tells the server first
-const request = mock(() => Promise.resolve({ success: true, value: { logout: true } }))
-mock.module('@/graphql/client', () => ({ request }))
+const restRequest = mock(() => Promise.resolve({ success: true, value: { signedOut: true } }))
+mock.module('@/rest/client', () => ({ restRequest, restClient: {} }))
 const close = mock()
 Object.assign(window, { close })
 const { adminAddress, isAdminShareOrigin, isMapWindowOfAdmin, toAdmin } = await import('./admin')
@@ -38,7 +38,7 @@ const openedBy = (pathname: string | null, origin = 'https://admin.example') =>
 beforeEach(() => {
   location.assign.mockClear()
   close.mockClear()
-  request.mockClear()
+  restRequest.mockClear()
   openedBy(null)
 })
 
@@ -61,7 +61,7 @@ describe('the admin interface on another origin', () => {
     moderatorFrom('/creation-confirm')
     toAdmin()
     await new Promise((resolve) => setTimeout(resolve))
-    expect(request).not.toHaveBeenCalled()
+    expect(restRequest).not.toHaveBeenCalled()
     expect(location.assign).toHaveBeenCalledWith(
       `https://admin.example/admin/authenticate?token=${tokenOf(BIBI)}&redirect=%2Fcreation-confirm`,
     )
@@ -91,7 +91,7 @@ describe('the window the admin interface opened for the map', () => {
     openedBy('/admin/creation-confirm')
     toAdmin()
     expect(close).toHaveBeenCalledTimes(1)
-    expect(request).not.toHaveBeenCalled()
+    expect(restRequest).not.toHaveBeenCalled()
     expect(location.assign).not.toHaveBeenCalled()
   })
 })

@@ -310,7 +310,7 @@ same in both wallets; the wait itself has pictures of its own, checked in, for t
 
 **Before it ends, the member is asked.** 75 seconds before the token runs out a window opens
 that cannot be closed by a click beside it: the warning, the seconds counting down, "extend" and
-"sign out" (`SessionLogoutTimeout`, as today). Extending asks `verifyLogin`, whose answer carries
+"sign out" (`SessionLogoutTimeout`, as today). Extending asks `POST /api/verify-login`, whose answer carries
 a fresh token; if that fails, the session ends with a toast saying so.
 
 **When it ends** — the countdown ran out, "sign out", a revoked session, a sign-out in another

@@ -6,15 +6,14 @@ import { Form } from '@/components/ui/form/Form'
 import { PasswordField } from '@/components/ui/form/PasswordField'
 import { Modal } from '@/components/ui/Modal'
 import { toastError } from '@/components/ui/Toasts'
-import { request } from '@/graphql/client'
-import { login, ownEmail } from '@/graphql/member'
 import { t } from '@/i18n'
-import { backendMemberSchema, ownEmailSchema, requiredFieldSchema } from '@/schema'
+import { restClient, restRequest } from '@/rest/client'
+import { backendMemberSchema, requiredFieldSchema } from '@/schema'
 import { passwordConfirmation } from '@/store/passwordConfirmation'
 
 /**
  * "Bitte bestätige mit Deinem Passwort" (`passwordConfirmation`): the password signs the member in
- * again, and `request` takes the token of the new hour from the answer. Mounted once, by main.ts:
+ * again, and `restRequest` takes the token of the new hour from the answer. Mounted once, by main.ts:
  * it opens over any page, and before the first one is drawn.
  */
 export class PasswordConfirmation implements m.ClassComponent {
@@ -22,15 +21,17 @@ export class PasswordConfirmation implements m.ClassComponent {
 
   async #confirm(password: string) {
     this.#refused = false
-    const own = await request(ownEmail, {}, ownEmailSchema)
+    const own = await restRequest(
+      (headers) => restClient.api['verify-login'].post(undefined, { headers }),
+      v.object({ email: v.string() }),
+    )
     if (!own.success) {
       return toastError(own.error.message)
     }
-    const { email } = own.value.verifyLogin.emailContact
-    const signedIn = await request(
-      login,
-      { email, password },
-      v.object({ login: backendMemberSchema }),
+    const { email } = own.value
+    const signedIn = await restRequest(
+      (headers) => restClient.api.login.post({ email, password }, { headers }),
+      backendMemberSchema,
       { anonymous: true },
     )
     if (signedIn.success) {
