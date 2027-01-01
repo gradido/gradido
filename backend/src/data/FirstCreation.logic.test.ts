@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { GradidoUnit, MEMO_MIN_CHARS } from 'shared'
+import { FIRST_CREATION_MAX_ENTRIES, GradidoUnit, MEMO_MIN_CHARS } from 'shared'
 import {
   buildFirstCreationMemo,
   composeFirstCreationCheckConflictNote,
@@ -13,7 +13,6 @@ import {
   FIRST_CREATION_CATALOG_KEYS,
   FIRST_CREATION_CHECK_KEYS,
   FIRST_CREATION_EXCLUSIVE_CHECKS,
-  FIRST_CREATION_MAX_ENTRIES,
   FIRST_CREATION_TOTAL,
   firstCreationContributionDate,
   hasFirstCreationCatalog,
