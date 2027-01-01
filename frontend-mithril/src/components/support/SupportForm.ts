@@ -105,18 +105,20 @@ export class SupportForm implements m.ClassComponent {
         m(
           'fieldset#support-creation-group-group.b-form-group.mb-4',
           m('legend.form-label.col-form-label.pt-0', t('contribution.creationGroup.label')),
-          m(
-            Placeholder,
-            { type: PlaceholderType.Block, height: '2.5rem', waitFor: this.#groupChoice },
-            m(ThemedSelect<number | null>, {
-              value: group.chosen,
-              options: group.options,
-              onchange: (id) => {
-                group.chosen = id
-              },
-              'data-test': 'support-creation-group',
-            }),
-          ),
+          m(Placeholder, {
+            type: PlaceholderType.Block,
+            height: '2.5rem',
+            waitFor: this.#groupChoice,
+            content: () =>
+              m(ThemedSelect<number | null>, {
+                value: group.chosen,
+                options: group.options,
+                onchange: (id) => {
+                  group.chosen = id
+                },
+                'data-test': 'support-creation-group',
+              }),
+          }),
           !loading &&
             m(
               'small.text-body-secondary.form-text',

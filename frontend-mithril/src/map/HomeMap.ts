@@ -70,22 +70,24 @@ export class HomeMap implements m.ClassComponent<HomeMapAttrs> {
 
   view({ attrs: { defaultPosition, height, onchange } }: m.Vnode<HomeMapAttrs>) {
     this.#onchange = onchange
-    return m(
-      Placeholder,
-      { type: PlaceholderType.Block, height, waitFor: maplibre },
-      m('.home-map', [
-        m('.map-container', {
-          style: { height },
-          oncreate: ({ dom }) => this.#createMap(dom as HTMLElement, defaultPosition),
-          onremove: () => this.#map?.remove(),
-        }),
-        m(AddressSearch, {
-          id: 'home-address',
-          label: t('settings.GMS.map.search'),
-          near: () => this.#map?.getCenter() ?? defaultPosition,
-          onpick: (address) => this.#moveHome(address, ZOOM_ADDRESS),
-        }),
-      ]),
-    )
+    return m(Placeholder, {
+      type: PlaceholderType.Block,
+      height,
+      waitFor: maplibre,
+      content: () =>
+        m('.home-map', [
+          m('.map-container', {
+            style: { height },
+            oncreate: ({ dom }) => this.#createMap(dom as HTMLElement, defaultPosition),
+            onremove: () => this.#map?.remove(),
+          }),
+          m(AddressSearch, {
+            id: 'home-address',
+            label: t('settings.GMS.map.search'),
+            near: () => this.#map?.getCenter() ?? defaultPosition,
+            onpick: (address) => this.#moveHome(address, ZOOM_ADDRESS),
+          }),
+        ]),
+    })
   }
 }

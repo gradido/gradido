@@ -5,6 +5,7 @@ import { printThankYouCardSheet } from '@frontend/utils/thankYouCard'
 import m from 'mithril'
 import {
   type Result,
+  THANK_YOU_CARD_LABEL_MAX_CHARS,
   type ThankYouCardSettingsBody,
   type ThankYouCardSettingsResult,
   thankYouCardSettingsResultSchema,
@@ -36,12 +37,10 @@ import {
   createThankYouCardSchema,
   type OwnThankYouCard,
   requiredFieldSchema,
+  type ThankYouCards,
   unblockThankYouCardSchema,
 } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
-
-// as the server takes it (ThankYouCardArgs)
-const LABEL_MAX_CHARS = 64
 
 /** Changes what is given and nothing else: a new PIN leaves limits saved meanwhile alone. */
 function saveSettings(body: ThankYouCardSettingsBody) {
@@ -67,7 +66,7 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
   #toBlock?: number
 
   oninit({ attrs: { block } }: m.CVnode<ThankYouCardAttrs>) {
-    thankYouCard.ensureLoaded(0)
+    thankYouCard.ensureLoaded(undefined, 0)
     const id = v.safeParse(cardIdInAddressSchema, block)
     this.#toBlock = id.success ? id.output : undefined
   }
@@ -295,7 +294,7 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
         label,
         name: 'label',
         id: 'tyc-new-label',
-        maxlength: LABEL_MAX_CHARS,
+        maxlength: THANK_YOU_CARD_LABEL_MAX_CHARS,
         schema: schema.entries.label,
         placeholder: t('thank-you-card.settings.label-placeholder'),
       }),
@@ -375,11 +374,7 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
     )
   }
 
-  #loaded() {
-    if (!thankYouCard.value) {
-      return undefined
-    }
-    const { thankYouCardSettings: limits, thankYouCards: cards } = thankYouCard.value
+  #loaded({ thankYouCardSettings: limits, thankYouCards: cards }: ThankYouCards) {
     return [
       limits ? this.#on(limits, cards) : this.#off(),
       this.#settingPin && this.#pinWindow(),
@@ -394,11 +389,12 @@ export class ThankYouCard implements m.ClassComponent<ThankYouCardAttrs> {
       m(
         '.mb-5',
         m('.fw-bold.mb-1', t('thank-you-card.settings.title')),
-        m(
-          Placeholder,
-          { type: PlaceholderType.Block, height: '12rem', waitFor: thankYouCard },
-          this.#loaded(),
-        ),
+        m(Placeholder<ThankYouCards>, {
+          type: PlaceholderType.Block,
+          height: '12rem',
+          waitFor: thankYouCard,
+          content: (cards) => this.#loaded(cards),
+        }),
       ),
     )
   }

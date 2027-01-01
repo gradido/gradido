@@ -3,9 +3,14 @@ import CONFIG from '@frontend/config'
 import { creationGroupLabel, sortedByCreationGroupLabel } from '@frontend/utils/creationGroupLabel'
 import { type PictureInput, pictureFailure } from '@frontend/utils/messagePicture'
 import m from 'mithril'
-import { CONTRIBUTION_MESSAGE_MAX_CHARS, withFileLink } from 'shared/browser'
+import {
+  CONTRIBUTION_MESSAGE_MAX_CHARS,
+  type ContributionsParameter,
+  DEFAULT_PAGINATION_PAGE_SIZE,
+  type Result,
+  withFileLink,
+} from 'shared/browser'
 import { repeatWhileVisible } from '@/browser/timer'
-import { isPhone } from '@/browser/viewport'
 import { contributionPicture } from '@/components/thread/pictureQueries'
 import { Thread } from '@/components/thread/Thread'
 import { WordsWithPicture } from '@/components/thread/WordsWithPicture'
@@ -36,7 +41,6 @@ import pencil from '~icons/bi/pencil'
 import trash from '~icons/bi/trash'
 import { ContributionRow } from './ContributionRow'
 
-export const PAGE_SIZE = 25
 // how long typing may pause before the list is asked for what was typed
 const SEARCH_PAUSE_MS = 400
 const SETTLED: ContributionStatus[] = ['CONFIRMED', 'DELETED']
@@ -71,7 +75,7 @@ type Answer = {
 export class ContributionList implements m.ClassComponent<ContributionListAttrs> {
   #community = false
   // the page shown, with its search and its group: other ones ask anew
-  #list = new Resource<Answer>(() => this.#ask())
+  #list = new Resource((query: ContributionsParameter) => this.#ask(query))
   #page = 1
   // the groups of the filter, asked with the list until they are here
   #groups?: CreationGroup[]
@@ -97,10 +101,10 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
     clearTimeout(this.#searchTimer)
   }
 
-  get #variables() {
+  get #variables(): ContributionsParameter {
     return {
       currentPage: this.#page,
-      pageSize: PAGE_SIZE,
+      pageSize: DEFAULT_PAGINATION_PAGE_SIZE,
       ...(this.#query && { query: this.#query }),
       // a token ('*grouped', '*untagged') as `creationGroup`, a group by its id
       ...(typeof this.#group === 'string' && { creationGroup: this.#group }),
@@ -108,10 +112,9 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
     }
   }
 
-  // asked by `#list` at once with the variables it is given, which are `#variables`; the groups
-  // of the filter go along until they are here
-  async #ask() {
-    const query = { ...this.#variables, ...(!this.#groups && { withGroups: true }) }
+  // the groups of the filter go along until they are here
+  async #ask(page: ContributionsParameter): Promise<Result<Answer>> {
+    const query = { ...page, ...(!this.#groups && { withGroups: true }) }
     const answer = this.#community
       ? await restRequest(
           (headers) => restClient.api.contributions.community.get({ headers, query }),
@@ -128,7 +131,7 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
 
   // the current list now, not an answer of minutes ago
   #load() {
-    return this.#list.ensureLoaded(0, this.#variables)
+    return this.#list.ensureLoaded(this.#variables, 0)
   }
 
   #localOf(contribution: OwnContribution) {
@@ -257,10 +260,10 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
 
   view({ attrs: { page, onedit } }: m.Vnode<ContributionListAttrs>) {
     this.#page = page
-    this.#list.ensureLoaded(undefined, this.#variables)
+    this.#list.ensureLoaded(this.#variables)
     const answer = this.#list.value
     const filtered = Boolean(this.#query || this.#group)
-    const pages = Math.ceil((answer?.count ?? 0) / PAGE_SIZE)
+    const pages = Math.ceil((answer?.count ?? 0) / DEFAULT_PAGINATION_PAGE_SIZE)
     return [
       this.#community &&
         answer?.windowMonths &&
@@ -305,46 +308,45 @@ export class ContributionList implements m.ClassComponent<ContributionListAttrs>
         }),
       ),
       // a turn of the poll that failed leaves the list as it stands
-      !answer
-        ? m(Placeholder, { type: PlaceholderType.Row, waitFor: this.#list })
-        : answer.contributions.length === 0
-          ? m(
-              '.page-text',
-              m(
-                'div',
-                filtered
-                  ? t('contribution.filter.noResults')
-                  : page > 1
-                    ? t('contribution.noContributions.emptyPage')
-                    : this.#community
-                      ? t('contribution.noContributions.allContributions')
-                      : t('contribution.noContributions.myContributions'),
-              ),
-            )
-          : m(
-              this.#community ? '.contribution-list-all' : '.contribution-list',
-              answer.contributions.map((contribution) =>
+      m(Placeholder<Answer>, {
+        type: PlaceholderType.Row,
+        waitFor: this.#list,
+        content: (list) =>
+          list.contributions.length === 0
+            ? m(
+                '.page-text',
                 m(
-                  '.mb-3',
-                  { key: contribution.id },
+                  'div',
+                  filtered
+                    ? t('contribution.filter.noResults')
+                    : page > 1
+                      ? t('contribution.noContributions.emptyPage')
+                      : this.#community
+                        ? t('contribution.noContributions.allContributions')
+                        : t('contribution.noContributions.myContributions'),
+                ),
+              )
+            : m(
+                this.#community ? '.contribution-list-all' : '.contribution-list',
+                list.contributions.map((contribution) =>
                   m(
-                    `#contributionListItem-${contribution.id}`,
-                    this.#community
-                      ? m(ContributionRow, { contribution, community: true })
-                      : this.#ownRow(contribution as OwnContribution, page, onedit),
+                    '.mb-3',
+                    { key: contribution.id },
+                    m(
+                      `#contributionListItem-${contribution.id}`,
+                      this.#community
+                        ? m(ContributionRow, { contribution, community: true })
+                        : this.#ownRow(contribution as OwnContribution, page, onedit),
+                    ),
                   ),
                 ),
               ),
-            ),
-      answer &&
-        (pages > 1 || page > 1) &&
-        m(Pagination, {
-          class: 'mt-3 flex-wrap',
-          page,
-          pages: Math.max(pages, page),
-          limit: isPhone() ? 3 : 5,
-          onpage: (to: number) => this.#toPage(to),
-        }),
+      }),
+      m(Pagination, {
+        page,
+        pages,
+        onpage: (to: number) => this.#toPage(to),
+      }),
     ]
   }
 }

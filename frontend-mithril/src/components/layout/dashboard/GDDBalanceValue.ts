@@ -16,17 +16,12 @@ export class GDDBalanceValue implements m.ClassComponent<GDDBalanceValueAttrs> {
     if (hidden) {
       return m('span.fw-bold.gradido-global-color-accent', t('asterisks'))
     }
-    return m(
-      Placeholder,
-      {
-        type: PlaceholderType.Line,
-        width: '8rem',
-        waitFor: balance,
-      },
-      m(
-        'span.fw-bold.gradido-global-color-accent',
-        balance.value ? formatGddForView(Number(balance.value.balance)) : 'unexpected error',
-      ),
-    )
+    return m(Placeholder<BalanceResult>, {
+      type: PlaceholderType.Line,
+      width: '8rem',
+      waitFor: balance,
+      content: (value) =>
+        m('span.fw-bold.gradido-global-color-accent', formatGddForView(Number(value.balance))),
+    })
   }
 }

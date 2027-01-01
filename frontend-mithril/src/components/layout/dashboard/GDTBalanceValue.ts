@@ -19,16 +19,14 @@ export class GDTBalanceValue implements m.ClassComponent<GDTBalanceValueAttrs> {
       return m('span.fw-bold.gradido-global-color-accent', t('asterisks'))
     }
 
-    return m(
-      Placeholder,
-      {
-        type: PlaceholderType.Line,
-        width: '8rem',
-        waitFor: balance,
-      },
-      balance.value?.balanceGDT == null
-        ? m('span.text-muted', t('gdt.not-reachable'))
-        : m('span.fw-bold.gradido-global-color-accent', formatGdtForView(balance.value.balanceGDT)),
-    )
+    return m(Placeholder<GdtBalanceResult>, {
+      type: PlaceholderType.Line,
+      width: '8rem',
+      waitFor: balance,
+      content: ({ balanceGDT }) =>
+        balanceGDT == null
+          ? m('span.text-muted', t('gdt.not-reachable'))
+          : m('span.fw-bold.gradido-global-color-accent', formatGdtForView(balanceGDT)),
+    })
   }
 }

@@ -151,38 +151,40 @@ export class EmailChange implements m.ClassComponent {
   }
 
   view() {
-    const account = accountSettings.value
     return m(
       '#user-email',
-      m(
-        Placeholder,
-        { type: PlaceholderType.Block, height: '9rem', waitFor: accountSettings },
-        m('label.form-label.d-block', { for: 'email-current' }, t('form.email')),
-        m('input.form-control#email-current', {
-          value: account?.email,
-          readonly: true,
-          'data-test': 'email-current',
-        }),
-        m('small.form-text.text-body-secondary', t('settings.emailInfo')),
-        account?.pendingEmailChange
-          ? this.#pending(account.pendingEmailChange)
-          : this.#editing
-            ? this.#form()
-            : m(
-                'div',
-                m(
-                  'button.btn.btn-sm.btn-outline-secondary',
-                  {
-                    type: 'button',
-                    'data-test': 'email-change-open',
-                    onclick: () => {
-                      this.#editing = true
+      m(Placeholder<AccountSettings>, {
+        type: PlaceholderType.Block,
+        height: '9rem',
+        waitFor: accountSettings,
+        content: (account) => [
+          m('label.form-label.d-block', { for: 'email-current' }, t('form.email')),
+          m('input.form-control#email-current', {
+            value: account.email,
+            readonly: true,
+            'data-test': 'email-current',
+          }),
+          m('small.form-text.text-body-secondary', t('settings.emailInfo')),
+          account.pendingEmailChange
+            ? this.#pending(account.pendingEmailChange)
+            : this.#editing
+              ? this.#form()
+              : m(
+                  'div',
+                  m(
+                    'button.btn.btn-sm.btn-outline-secondary',
+                    {
+                      type: 'button',
+                      'data-test': 'email-change-open',
+                      onclick: () => {
+                        this.#editing = true
+                      },
                     },
-                  },
-                  t('settings.email.change'),
+                    t('settings.email.change'),
+                  ),
                 ),
-              ),
-      ),
+        ],
+      }),
     )
   }
 }

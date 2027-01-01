@@ -51,7 +51,6 @@ export class Information implements m.ClassComponent {
 
   view() {
     const mail = CONFIG.COMMUNITY_SUPPORT_MAIL
-    const facts = this.#facts.value
     return m(
       '.info-statistic',
       m(
@@ -60,13 +59,12 @@ export class Information implements m.ClassComponent {
         m('.h3', CONFIG.COMMUNITY_DESCRIPTION),
         m('div', m('a', { href: CONFIG.COMMUNITY_URL }, CONFIG.COMMUNITY_URL)),
         m('hr'),
-        facts
-          ? this.#staffSections(facts)
-          : m(Placeholder, {
-              type: PlaceholderType.Block,
-              height: '12rem',
-              waitFor: this.#facts,
-            }),
+        m(Placeholder<CommunityFacts>, {
+          type: PlaceholderType.Block,
+          height: '12rem',
+          waitFor: this.#facts,
+          content: (facts) => this.#staffSections(facts),
+        }),
         m('hr'),
         m('.h3', t('contact')),
         m('a', { href: `mailto:${mail}` }, mail),
