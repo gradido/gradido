@@ -18,7 +18,8 @@ import {
   UserContact as DbUserContact,
 } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
-import { AccountState, EventType, RoleNames } from '../enum'
+import { AccountState, RoleNames } from '../enum'
+import { EventType } from '../enum/EventType'
 import { DBDuplicateEntryError, DBNotFoundError } from '../errorTypes'
 import { userContactsTable, userRolesTable } from '../schemas'
 import { createCommunity } from '../seeds/community'
@@ -32,7 +33,7 @@ import { peterLustig } from '../seeds/users/peter-lustig'
 import { raeuberHotzenplotz } from '../seeds/users/raeuber-hotzenplotz'
 import { stephenHawking } from '../seeds/users/stephen-hawking'
 import { LOG4JS_QUERIES_CATEGORY_NAME } from '.'
-import { dbInsertEvent } from './events'
+import { dbFindLatestEventForAffectedUser, dbInsertEvent } from './events'
 import {
   dbDeleteAllRowsExceptMigrations,
   dbWaitUntilRowLockAwaited,
@@ -394,6 +395,29 @@ describe('user.queries', () => {
       expect(stored.firstName).toBe(before.firstName)
       expect(stored.alias).toBe(before.alias)
       expect(stored.password.toString()).toBe(before.password.toString())
+    })
+
+    // declareProjectAccount writes the column and its event together or not at all.
+    it('goes back with the transaction it was written in, and the event with it', async () => {
+      await expect(
+        drizzleDb().transaction(async (tx) => {
+          expect(await dbUserUpdateField(bibi.id, 'creationAllowed', false, tx)).toBe(1)
+          await dbInsertEvent(
+            {
+              type: EventType.PROJECT_ACCOUNT_DECLARE,
+              affectedUserId: bibi.id,
+              actingUserId: bibi.id,
+            },
+            tx,
+          )
+          throw new Error('roll it back')
+        }),
+      ).rejects.toThrow('roll it back')
+
+      expect((await DbUser.findOneByOrFail({ id: bibi.id })).creationAllowed).toBe(true)
+      expect(
+        await dbFindLatestEventForAffectedUser(EventType.PROJECT_ACCOUNT_DECLARE, bibi.id),
+      ).toBeNull()
     })
 
     // ⛔ The write half of customGeometry. A geometry column refuses a plain WKT string

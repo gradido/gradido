@@ -121,20 +121,6 @@ export async function dbInsertEvent(
   await tx.insert(eventsTable).values(event)
 }
 
-/**
- * `dbInsertEvent` inside the caller's TypeORM transaction. Drizzle writes over a pool of its
- * own, so an event that has to commit or roll back together with TypeORM writes - or that is
- * read and written under the same lock - cannot go through `dbInsertEvent` yet.
- * TODO: remove once those transactions have moved to Drizzle.
- */
-export async function dbInsertEventInTransaction(
-  manager: EntityManager,
-  event: Omit<EventInsert, 'amountLegacy'>,
-): Promise<void> {
-  const { amountGdd4, ...columns } = event
-  await manager.insert(DbEvent, { ...columns, amount: amountGdd4 ?? null })
-}
-
 // The figures of the admin's start page (CommunityFiguresResolver): sums, never who. How a count
 // answers for several moments at once: figureCounts.ts.
 

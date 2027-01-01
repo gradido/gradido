@@ -65,8 +65,7 @@ import { countFields, countsOfRow, rowsFrom, WeeklyCount, weekStartOf } from './
 import { LOG4JS_QUERIES_CATEGORY_NAME } from './index'
 import { dbFindAliasOwner } from './userAliases'
 
-// Drizzle only. The `users` queries still on TypeORM live in `./user.typeorm` until they
-// are translated.
+// Drizzle only.
 //
 // Wherever TypeORM read `users` as its main table it added `deleted_at IS NULL` on its own
 // (the entity has a `@DeleteDateColumn`); Drizzle adds nothing, so the translations below

@@ -2,13 +2,14 @@
 import { sendCreationRightRequestSupportEmail } from 'core'
 import {
   AppDatabase,
+  DbFullUser,
   User as DbUser,
+  DrizzleTransaction,
   dbCountOpenContributionsByUserId,
   dbFindLatestEventForAffectedUserLegacy,
   dbInsertEvent,
-  dbInsertEventInTransaction,
-  dbSetCreationAllowed,
   dbUserUpdateField,
+  drizzleDb,
   EventType,
 } from 'database'
 import { getLogger } from 'log4js'
@@ -51,7 +52,7 @@ export class ProjectAccountResolver {
   @Mutation(() => Boolean)
   async declareProjectAccount(@Ctx() context: Context): Promise<boolean> {
     const logger = createLogger('declareProjectAccount')
-    const user = getUserLegacy(context)
+    const user = getUser(context)
     const result = await declareProjectAccount(user)
     if (!result.success) {
       throw new LogError(result.error.message)
@@ -105,7 +106,7 @@ export class ProjectAccountResolver {
   }
 }
 
-async function declareProjectAccount(user: DbUser): Promise<VoidResult<ProjectAccountRefused>> {
+async function declareProjectAccount(user: DbFullUser): Promise<VoidResult<ProjectAccountRefused>> {
   if (!user.creationAllowed) {
     // Already a project account: nothing to move, nothing to record twice.
     return { success: true }
@@ -115,24 +116,22 @@ async function declareProjectAccount(user: DbUser): Promise<VoidResult<ProjectAc
   }
   // Column and event together or not at all: the event's timestamp is what the support
   // mail later names as "declared at", and a project account without one would read as
-  // "switched off by an administrator". One TypeORM transaction covers both (the column
-  // write joined the event's ORM for exactly this, see dbSetCreationAllowed).
-  await db.getDataSource().transaction(async (manager) => {
-    const written = await dbSetCreationAllowed(user.id, false, manager)
-    if (!written.success) {
+  // "switched off by an administrator".
+  await drizzleDb().transaction(async (tx: DrizzleTransaction) => {
+    if ((await dbUserUpdateField(user.id, 'creationAllowed', false, tx)) !== 1) {
       // The caller is the row that was just loaded for this request; a miss here is a
       // programmer error, not a runtime condition.
       throw new LogError('Could not find user with given ID', user.id)
     }
-    // Its timestamp is the "declared at" of the support mail, so it commits with the column.
-    await dbInsertEventInTransaction(manager, {
-      type: EventType.PROJECT_ACCOUNT_DECLARE,
-      affectedUserId: user.id,
-      actingUserId: user.id,
-    })
+    await dbInsertEvent(
+      {
+        type: EventType.PROJECT_ACCOUNT_DECLARE,
+        affectedUserId: user.id,
+        actingUserId: user.id,
+      },
+      tx,
+    )
   })
-  // The caller keeps acting on the snapshot in this request; keep it true to the row.
-  user.creationAllowed = false
   return { success: true }
 }
 
