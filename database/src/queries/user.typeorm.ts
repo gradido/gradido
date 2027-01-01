@@ -7,7 +7,6 @@ import {
   CommunityIdentifier,
   emailSchema,
   Order,
-  Result,
   searchWords,
   Uuid,
   urlSchema,
@@ -34,26 +33,6 @@ import { dbFindAliasOwner } from './userAliases'
  */
 
 /**
- * A user together with the role row that isAuthorized reads for the logged-in person -
- * for somebody who is NOT logged in but acts through a stored id, the first-creation
- * signer. Deleted accounts come back too (`withDeleted`): the caller decides what a
- * deleted signer means, and "not found" would hide that it was ever somebody.
- *
- * Not found IS an expected outcome here: the stored id may point at an account that has
- * since been removed for good.
- */
-export async function dbGetUserWithRoleById(id: number): Promise<Result<DbUser, DBNotFoundError>> {
-  const user = await DbUser.findOne({
-    where: { id },
-    withDeleted: true,
-    relations: { userRole: true, emailContact: true },
-  })
-  return user
-    ? { success: true, value: user }
-    : { success: false, error: new DBNotFoundError('users', `id = ${id}`) }
-}
-
-/**
  * One member by id, or null. `withDeleted` finds a soft-deleted account too; the two
  * relations are loaded only when asked for.
  * Moved from the resolvers (UserResolver, TransactionLinkResolver, ContributionResolver).
@@ -68,14 +47,6 @@ export async function dbFindUserByIdLegacy(
     withDeleted: options.withDeleted ?? false,
     relations: { emailContact: options.withEmailContact, userRole: options.withUserRole },
   })
-}
-
-/**
- * Every member that is not deleted, with their address.
- * Moved from `backend/src/util/klicktipp.ts`.
- */
-export async function dbFindUsersWithEmailContact(): Promise<DbUser[]> {
-  return DbUser.find({ relations: ['emailContact'] })
 }
 
 /**
@@ -199,8 +170,8 @@ export async function findUserByUuids(
  *
  * TypeORM rather than Drizzle, on purpose: the declaration writes this column AND an event
  * row, and the two must land together or not at all. The events live in TypeORM, one
- * transaction covers one ORM only (AGENTS.md), so this write joins the event's side. Pass
- * `manager` from inside that transaction.
+ * transaction covers one ORM only (AGENTS.md), so this write joins the event's side through
+ * the `manager` of that transaction. Without a transaction: `dbUserUpdateField`.
  *
  * Writing the value the row already holds is a success: mysql2 connects with FOUND_ROWS,
  * so `affected` counts the matched row, not a changed one — dbClearGmsRegistration
@@ -209,11 +180,9 @@ export async function findUserByUuids(
 export async function dbSetCreationAllowed(
   userId: number,
   allowed: boolean,
-  manager?: EntityManager,
+  manager: EntityManager,
 ): Promise<VoidResult<DBNotFoundError>> {
-  const result = manager
-    ? await manager.update(DbUser, { id: userId }, { creationAllowed: allowed })
-    : await DbUser.update({ id: userId }, { creationAllowed: allowed })
+  const result = await manager.update(DbUser, { id: userId }, { creationAllowed: allowed })
   if (result.affected === 1) {
     return { success: true }
   }
@@ -246,49 +215,6 @@ export async function dbRecoverUser(user: DbUser, accountState: AccountState): P
     await manager.update(DbUser, { id: user.id }, { accountState })
     await manager.recover(user)
   })
-}
-
-/**
- * Holds the member's row under a write lock for the rest of the caller's transaction -
- * the plain way to run "look, then change" for one member without a second request
- * slipping in between (the e-mail change: one pending change, one mail per window).
- * Returns nothing; the caller already holds the member.
- */
-export async function dbLockUserRow(userId: number, manager: EntityManager): Promise<void> {
-  await manager.findOne(DbUser, { where: { id: userId }, lock: { mode: 'pessimistic_write' } })
-}
-
-/** One unconfirmed account a member vouches for, as the member sees it (E-020). */
-export type UnconfirmedVouchedAccount = Pick<
-  DbUser,
-  'id' | 'firstName' | 'lastName' | 'alias' | 'createdAt'
->
-
-/**
- * The accounts a member vouches for that can act without a mailbox (E-018, E-019): the member
- * is their referrer and they are PARTLY_ACTIVATED_GUARANTOR - opened at a table, address not
- * confirmed, not deleted. No time window - an account from months ago counts until it
- * confirms or support deletes it. Oldest first.
- *
- * One query for both uses: the list on the member's "show it to your friends" page (E-020),
- * and the count before one more guarantor-code account is opened. A caller inside a transaction
- * passes its manager, so that the count reads through that transaction.
- */
-export async function dbFindUnconfirmedVouchedAccounts(
-  referrerId: number,
-  manager?: EntityManager,
-): Promise<UnconfirmedVouchedAccount[]> {
-  const repository = manager ? manager.getRepository(DbUser) : DbUser.getRepository()
-  return repository
-    .createQueryBuilder('user')
-    .select(['user.id', 'user.firstName', 'user.lastName', 'user.alias', 'user.createdAt'])
-    .where('user.referrerId = :referrerId', { referrerId })
-    .andWhere('user.accountState = :accountState', {
-      accountState: AccountState.PARTLY_ACTIVATED_GUARANTOR,
-    })
-    .orderBy('user.createdAt', 'ASC')
-    .addOrderBy('user.id', 'ASC')
-    .getMany()
 }
 
 /** Moved from `backend/src/apis/gms/ExportUsers.ts`. */

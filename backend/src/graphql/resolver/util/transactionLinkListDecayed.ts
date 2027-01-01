@@ -6,15 +6,15 @@ import { TransactionLink, TransactionLinkResult } from '@model/TransactionLink'
 import { UserPublicIdentifier } from '@model/UserPublicIdentifier'
 import {
   TransactionLink as DbTransactionLink,
-  User as DbUser,
   dbSelectThankYouGreetingsByLinkCodes,
+  UserSelect,
 } from 'database'
 import { IsNull, MoreThan } from 'typeorm'
 
 export async function transactionLinkListDecayed(
   { currentPage = 1, pageSize = 5, order = Order.DESC }: Paginated,
   filters: TransactionLinkFilters | null,
-  user: DbUser,
+  user: UserSelect,
 ): Promise<TransactionLinkResult> {
   const { withDeleted, withExpired, withRedeemed } = filters ?? {
     withDeleted: false,
@@ -56,7 +56,7 @@ export async function transactionLinkListDecayed(
       }
       return new TransactionLink(
         tl,
-        new UserPublicIdentifier({ gradidoId: user.gradidoID, alias: user.alias }),
+        new UserPublicIdentifier({ gradidoId: user.gradidoId, alias: user.alias }),
         undefined,
         tl.deletedAt ? null : greetings.get(tl.code),
       )

@@ -6,7 +6,7 @@ import { CreaEvaluation } from '@model/CreaEvaluation'
 import { CreaRewriteResult } from '@model/CreaRewriteResult'
 import { CreaModelTestResult, CreaSettings, FirstCreationSigner } from '@model/CreaSettings'
 import {
-  User as DbUser,
+  DbFullUser,
   dbGetFirstCreationSignerUserId,
   dbInsertCreaRecords,
   dbInsertEvent,
@@ -342,13 +342,13 @@ async function readFirstCreationSigner(): Promise<FirstCreationSigner | null> {
 }
 
 /** The one check's verdict, as the page shows it: empty reason means eligible. */
-function describeSigner(user: DbUser, reason: string): FirstCreationSigner {
+function describeSigner(user: DbFullUser, reason: string): FirstCreationSigner {
   return {
     userId: user.id,
     firstName: user.firstName ?? null,
     lastName: user.lastName ?? null,
     alias: user.alias ?? null,
-    role: user.userRole?.role ?? null,
+    role: user.role?.role ?? null,
     eligible: reason === '',
     reason,
   }

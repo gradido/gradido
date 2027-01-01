@@ -393,6 +393,38 @@ export async function dbFindFullUserByGradidoId(
   return row ?? null
 }
 
+/**
+ * The full profile of a home member by id, for somebody who is not signed in but acts through a
+ * stored id (the first-creation signer). Null for a foreign member. `withDeleted` finds a deleted
+ * account too: the caller decides what that means.
+ */
+export async function dbFindFullUserById(
+  userId: number,
+  withDeleted = false,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<DbFullUser | null> {
+  const [row] = await tx
+    .select({
+      ...getColumns(usersTable),
+      emailContact: userContactsTable,
+      role: userRolesTable,
+    })
+    .from(usersTable)
+    .innerJoin(userContactsTable, eq(usersTable.emailId, userContactsTable.id))
+    // 0..1 by shape: user_roles.user_id is UNIQUE (migration 0135).
+    .leftJoin(userRolesTable, eq(userRolesTable.userId, usersTable.id))
+    .where(
+      and(
+        eq(usersTable.id, userId),
+        eq(usersTable.foreign, false),
+        withDeleted
+          ? undefined
+          : and(isNull(usersTable.deletedAt), isNull(userContactsTable.deletedAt)),
+      ),
+    )
+  return row ?? null
+}
+
 // if searched by alias, there is a high probability for collision with other communities, so we need also the community uuid here
 export async function dbFindUserByAlias(
   alias: Alias,
@@ -452,8 +484,7 @@ export async function dbIsHomeCommunityUserExistByUuid(gradidoId: Uuid): Promise
 
 /**
  * Holds the member's row under a write lock until the caller's transaction ends: the next
- * registration this member vouches for waits here until the one before it is stored. The
- * Drizzle twin of `dbLockUserRow`; moved from RegisterUserGuarantorRole.
+ * registration this member vouches for waits here until the one before it is stored.
  *
  * ⛔ Has to be the first statement of its transaction. Under REPEATABLE READ the first plain
  * read fixes what the transaction sees: read before the lock, a request that waited would go
@@ -486,6 +517,41 @@ export async function dbCountUnconfirmedVouchedAccounts(
       ),
     )
   return rows[0]?.count ?? 0
+}
+
+/** One unconfirmed account a member vouches for, as the member sees it (E-020). */
+export type UnconfirmedVouchedAccount = Pick<
+  UserSelect,
+  'id' | 'firstName' | 'lastName' | 'alias' | 'createdAt'
+>
+
+/**
+ * The accounts a member vouches for that can act without a mailbox (E-018, E-019): the member
+ * is their referrer and they are PARTLY_ACTIVATED_GUARANTOR - opened at a table, address not
+ * confirmed, not deleted. No time window - an account from months ago counts until it
+ * confirms or support deletes it. Oldest first. The list on the member's "show it to your
+ * friends" page (E-020).
+ */
+export async function dbFindUnconfirmedVouchedAccounts(
+  referrerId: number,
+): Promise<UnconfirmedVouchedAccount[]> {
+  return drizzleDb()
+    .select({
+      id: usersTable.id,
+      firstName: usersTable.firstName,
+      lastName: usersTable.lastName,
+      alias: usersTable.alias,
+      createdAt: usersTable.createdAt,
+    })
+    .from(usersTable)
+    .where(
+      and(
+        eq(usersTable.referrerId, referrerId),
+        eq(usersTable.accountState, AccountState.PARTLY_ACTIVATED_GUARANTOR),
+        isNull(usersTable.deletedAt),
+      ),
+    )
+    .orderBy(asc(usersTable.createdAt), asc(usersTable.id))
 }
 
 /**

@@ -15,8 +15,8 @@ jest.mock('database', () => ({
   ...jest.requireActual('database'),
   dbIsMatchingKeyingActive: jest.fn(),
   dbUpdateHomeCommunity: jest.fn(),
+  dbFindFullUserById: jest.fn(),
   dbGetFirstCreationSignerUserId: jest.fn(),
-  dbGetUserWithRoleById: jest.fn(),
   dbSetFirstCreationSignerUserId: jest.fn(),
 }))
 jest.mock('@/apis/anthropic/crea/settings', () => ({

@@ -691,7 +691,7 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     await assertContributionInModeratorScope(id, getUser(context).role)
-    const moderatorUser = getUserLegacy(context)
+    const moderatorUser = getUser(context)
     const clientTimezoneOffset = getClientTimezoneOffset(context)
     await confirmContributionAs(id, moderatorUser, clientTimezoneOffset)
     return true

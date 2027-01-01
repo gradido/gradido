@@ -3,6 +3,7 @@ import {
   CommunitiesSelect,
   User as DbUser,
   dbClearGmsRegistration,
+  dbFindUserById,
   dbFindUsersWithEmailContactByIds,
   getHomeCommunityDrizzle,
   MatchingEntrySelect,
@@ -297,8 +298,7 @@ async function handOverRestoredUser(user: DbUser): Promise<void> {
  */
 async function takeOffAgainIfDeletedMeanwhile(user: DbUser): Promise<void> {
   try {
-    const [standing] = await dbFindUsersWithEmailContactByIds([user.id])
-    if (!standing) {
+    if (!(await dbFindUserById(user.id))) {
       logger.warn(
         `user ${user.id} was deleted again while the GMS was asked to take them back, taken off once more`,
       )

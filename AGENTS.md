@@ -28,12 +28,13 @@ Reference implementation for the target style: `dlt-connector`.
 
 ## Order of work
 
-Migrating queries proceeds in four separate steps, never merged into one:
+One commit per translated query. That commit may contain all of this:
 
-1. **Move** the existing TypeORM query into `database/src/queries/[tableName].typeorm.ts` unchanged.
-2. **Translate** it to Drizzle in `database/src/queries/[tableName].ts`; the TypeORM version stays in place beside it.
-3. **Adjust** the caller's types.
-4. **Remove** the TypeORM version from `[tableName].typeorm.ts` once no callers remain.
+1. **Move** the TypeORM query into `database/src/queries/[tableName].typeorm.ts`, if it is not there yet.
+2. **Translate** it to Drizzle in `database/src/queries/[tableName].ts`.
+3. **Switch** every caller that is easy to switch, including its types. The others stay on the TypeORM version.
+4. **Switch the tests** along with it: the query's tests cover the Drizzle version in `[tableName].test.ts`, and mocks in the callers' tests name the new query. Tests of the TypeORM version stay as long as it does.
+5. **Remove** the TypeORM version and its tests if no callers remain.
 
 Transaction safety while both ORMs coexist: `AppDatabase` holds a TypeORM `DataSource` and a separate Drizzle pool — two connection pools, so **a TypeORM transaction does not cover Drizzle writes**. Anything that must be atomic has to sit on one ORM. Migrate along transaction boundaries, not table by table.
 
