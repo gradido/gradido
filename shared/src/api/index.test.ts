@@ -4,6 +4,34 @@ import { Uuid } from '../data/Uuid'
 import { AuthError, AuthErrorType } from '../errorTypes'
 import { apiRoutes } from '.'
 
+const MEMBER = {
+  gradidoID: '6f1c4ad5-4e5b-4c2a-9a0e-3f3c6f6b8e11',
+  communityUuid: 'f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
+  alias: 'BBB',
+  firstName: 'Bibi',
+  lastName: 'Bloxberg',
+  language: 'de',
+  role: null,
+  createdAt: '2026-12-31T00:00:00.000Z',
+  email: 'bibi@bloxberg.de',
+  emailChecked: true,
+  klickTipp: { newsletterState: false },
+  avatar: null,
+  avatarVisibleToMembers: true,
+  creationAllowed: true,
+  firstCreationStatus: null,
+  aliasSettled: true,
+  eventMatchingArrival: null,
+  firstCreationEligible: false,
+  transfersInChat: true,
+  gmsAllowed: false,
+  gmsPublishLocation: 'GMS_LOCATION_TYPE_APPROXIMATE',
+  humhubAllowed: false,
+  userLocation: null,
+  hideAmountGDD: false,
+  hideAmountGDT: false,
+}
+
 // the routes with calls of their own: what the macro of `rights` makes of the answer of authGuard
 const routes = (
   passed: { member: number; renewedToken?: string },
@@ -25,6 +53,19 @@ const routes = (
           ? { success: true, value: passed }
           : { success: false, error: new AuthError(refusal) }
       }
+    },
+    login: async (...called) => {
+      callArguments.push(called)
+      return called[0].password === 'Aa12345_'
+        ? { success: true, value: { token: 'session', member: { ...MEMBER, liteToken: null } } }
+        : { success: false, error: new Error('No user with this credentials') }
+    },
+    verifyLogin: async (...called) => {
+      callArguments.push(called)
+      return MEMBER
+    },
+    logout: async (...called) => {
+      callArguments.push(called)
     },
     balance: async (member) => ({ balance: String(member) }),
     gdtBalance: async () => ({ balanceGDT: null }),
@@ -97,6 +138,8 @@ const routes = (
 describe('rights', () => {
   it('asks authGuard once per route, at definition, with its rights', () => {
     expect(routes({ member: 42 }).authGuardCalls).toEqual([
+      ['VERIFY_LOGIN'],
+      ['LOGOUT'],
       ['BALANCE'],
       ['GDT_BALANCE'],
       ['LIST_CONTRIBUTIONS', 'LIST_CREATION_GROUPS'],
@@ -206,6 +249,51 @@ describe('the routes the wallet only reads', () => {
     const answer = await routes({ member: 42 }).get('/contributions/in-progress-count')
     expect(await answer.json()).toEqual({ count: 1 })
     expect(answer.headers.get('cache-control')).toBe('no-store')
+  })
+})
+
+describe('the sign-in', () => {
+  const BIBI = { email: ' Bibi@Bloxberg.de', password: 'Aa12345_' }
+
+  it('asks for no token, and answers the member with the session token in the header', async () => {
+    const { callArguments, checkCalls, post } = routes({ member: 42 })
+    const answer = await post('/login', BIBI)
+    expect(answer.status).toBe(200)
+    expect(await answer.json()).toEqual({ ...MEMBER, liteToken: null })
+    expect(answer.headers.get('token')).toBe('session')
+    expect(answer.headers.get('cache-control')).toBe('no-store')
+    expect(checkCalls).toEqual([])
+    expect(callArguments).toEqual([[{ email: 'bibi@bloxberg.de', password: 'Aa12345_' }]])
+  })
+
+  it('refuses it with the text and without a token', async () => {
+    const refused = await routes({ member: 42 }).post('/login', { ...BIBI, password: 'wrong' })
+    expect(refused.status).toBe(400)
+    expect(await refused.text()).toBe('No user with this credentials')
+    expect(refused.headers.get('token')).toBeNull()
+  })
+
+  it('is verified as a POST, which renews the token', async () => {
+    const { callArguments, checkCalls, post } = routes({ member: 42, renewedToken: 'next' })
+    const answer = await post('/verify-login', undefined)
+    expect(answer.status).toBe(200)
+    expect(await answer.json()).toEqual(MEMBER)
+    expect(answer.headers.get('token')).toBe('next')
+    expect(checkCalls).toEqual([['good', true]])
+    expect(callArguments).toEqual([[42]])
+  })
+})
+
+describe('the sign-out', () => {
+  it('hands on the member and the long-lived sign-in to end', async () => {
+    const { callArguments, post } = routes({ member: 42 })
+    const answer = await post('/logout', { liteToken: 'lite_bibi' })
+    expect(await answer.json()).toEqual({ signedOut: true })
+    expect((await post('/logout', {})).status).toBe(200)
+    expect(callArguments).toEqual([
+      [42, { liteToken: 'lite_bibi' }],
+      [42, {}],
+    ])
   })
 })
 

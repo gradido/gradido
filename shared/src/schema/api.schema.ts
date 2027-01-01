@@ -1,10 +1,13 @@
 import * as v from 'valibot'
+import { FirstCreationStatus } from '../enum'
 import {
   decimalStringSchema,
+  emailSchema,
   jsonTextSchema,
   positiveIntegerTextSchema,
   uuidSchema,
 } from './base.schema'
+import { locationSchema } from './location.schema'
 import { projectBrandingSchema } from './projectBranding.schema'
 import { passwordSchema } from './user.schema'
 
@@ -29,6 +32,61 @@ export const projectBrandingBannerResultSchema = v.object({
   logoUrl: projectBrandingSchema.entries.logoUrl,
 })
 export type ProjectBrandingBannerResult = v.InferOutput<typeof projectBrandingBannerResultSchema>
+
+/**
+ * The sign-in. `project`: the project whose sign-in page it is. `keepSignedIn`: the device keeps
+ * the member signed in ("Angemeldet bleiben").
+ */
+export const loginBodySchema = v.object({
+  email: emailSchema,
+  password: v.pipe(v.string(), v.nonEmpty()),
+  project: v.optional(projectBrandingSchema.entries.alias),
+  keepSignedIn: v.optional(v.boolean()),
+})
+export type LoginBody = v.InferOutput<typeof loginBodySchema>
+
+/** The member signed in, as only they themselves are told. */
+export const memberResultSchema = v.object({
+  gradidoID: jsonTextSchema,
+  communityUuid: jsonTextSchema,
+  alias: v.nullable(v.string()),
+  firstName: v.nullable(v.string()),
+  lastName: v.nullable(v.string()),
+  language: v.string(),
+  role: v.nullable(v.string()),
+  createdAt: jsonTextSchema,
+  email: v.string(),
+  emailChecked: v.boolean(),
+  klickTipp: v.object({ newsletterState: v.boolean() }),
+  // the small picture as base64, without a data URI prefix
+  avatar: v.nullable(v.string()),
+  avatarVisibleToMembers: v.boolean(),
+  creationAllowed: v.boolean(),
+  firstCreationStatus: v.nullable(v.enum(FirstCreationStatus)),
+  aliasSettled: v.boolean(),
+  eventMatchingArrival: v.nullable(v.string()),
+  firstCreationEligible: v.boolean(),
+  transfersInChat: v.boolean(),
+  gmsAllowed: v.boolean(),
+  gmsPublishLocation: v.string(),
+  humhubAllowed: v.boolean(),
+  userLocation: v.nullable(locationSchema),
+  hideAmountGDD: v.boolean(),
+  hideAmountGDT: v.boolean(),
+})
+export type MemberResult = v.InferOutput<typeof memberResultSchema>
+
+/** As `memberResultSchema`, with the device's long-lived sign-in where it was asked for. */
+export const loginResultSchema = v.object({
+  ...memberResultSchema.entries,
+  liteToken: v.nullable(v.string()),
+})
+export type LoginResult = v.InferOutput<typeof loginResultSchema>
+
+/** The sign-out. `liteToken`: the device's long-lived sign-in, which ends with it. */
+export const logoutBodySchema = v.object({ liteToken: v.optional(v.string()) })
+export type LogoutBody = v.InferOutput<typeof logoutBodySchema>
+export const logoutResultSchema = v.object({ signedOut: v.literal(true) })
 
 export const balanceResultSchema = v.object({ balance: decimalStringSchema })
 export type BalanceResult = v.InferOutput<typeof balanceResultSchema>

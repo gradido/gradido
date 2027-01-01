@@ -35,15 +35,12 @@ import {
   aliasOriginIsSettled,
   CommunitiesSelect,
   contributionsRepro,
-  DBNotFoundError,
-  DbLoginUser,
   User as DbUserLegacy,
   DrizzleTransaction,
   dbCountChosenAliasesSince,
   dbCountSearchedUsers,
   dbDeleteUserAvatar,
   dbEmailTaken,
-  dbEndLiteSession,
   dbEndLiteSessionsOf,
   dbFindAdminUsersPage,
   dbFindAliasesByUser,
@@ -54,12 +51,10 @@ import {
   dbFindOldestChosenAliasSince,
   dbFindOwnAlias,
   dbFindProjectBrandingByAlias,
-  dbFindProjectSpaceId,
   dbFindUserAvatarFull,
   dbFindUserAvatarSmall,
   dbFindUserByIdLegacy,
   dbFindUserContactByCodeAndTypes,
-  dbFindUserLoginByEmail,
   dbFindUsers,
   dbFindUserWithContactByEmail,
   dbInsertEvent,
@@ -94,7 +89,6 @@ import {
   languageSchema,
   MEMBER_AVATARS_MAX_REFS,
   OptInType,
-  PasswordHashPriority,
   parseOrThrowFirstIssue,
   passwordSchema,
   Result,
@@ -117,22 +111,19 @@ import {
   Resolver,
   Root,
 } from 'type-graphql'
-import { IRestResponse } from 'typed-rest-client'
 import { EntityNotFoundError, Point } from 'typeorm'
 import * as v from 'valibot'
 import { matchingKeyingRun } from '@/apis/anthropic/matching/keyingRun'
 import { mapMemberCount } from '@/apis/gms/mapMemberCount'
 import { HumHubClient } from '@/apis/humhub/HumHubClient'
 import { Account as HumhubAccount } from '@/apis/humhub/model/Account'
-import { GetUser } from '@/apis/humhub/model/GetUser'
-import { PostUser } from '@/apis/humhub/model/PostUser'
 import { subscribe } from '@/apis/KlicktippController'
-import { encode } from '@/auth/JWT'
-import { liteTokenHash, PASSWORD_CONFIRMATION_REQUIRED } from '@/auth/LiteSession'
+import { PASSWORD_CONFIRMATION_REQUIRED } from '@/auth/LiteSession'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { accountStateFromFields } from '@/data/AccountState.logic'
+import { holdsSettledAlias } from '@/data/Alias.logic'
 import { canEmailResend, isEmailVerificationCodeValid } from '@/data/EmailVerificationCode.logic'
 import {
   MEMBER_AVATARS_FULL_MAX_PER_REQUEST,
@@ -145,10 +136,10 @@ import { isEligible } from '@/interactions/firstCreation/FirstCreation.context'
 import { createUserSchema } from '@/interactions/registerUser'
 import { registerUser } from '@/interactions/registerUser/registerUser.context'
 import { encryptPassword, fakeVerifyPassword, verifyPassword } from '@/password/PasswordEncryptor'
+import { logout, signIn } from '@/server/api/login'
 import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { durationInMinutesFromDates, getTimeDurationObject, printTimeDuration } from '@/util/time'
-import { startLiteSession } from './LiteSessionResolver'
 import { acceptAvatarRenditions } from './util/acceptAvatarRenditions'
 import { authenticateGmsUserPlayground } from './util/authenticateGmsUserPlayground'
 import { communityNameOf, resolveCommunityUuid } from './util/communities'
@@ -208,24 +199,6 @@ const relayMemberAvatars = async <T>(
     return null
   }
   return answer.value
-}
-
-/**
- * Whether the member's current name is one of their own, not one the system built. Compared
- * without regard to case, because the column is utf8mb4_unicode_ci and so is every lookup that
- * writes it. A member who only changes the capitalisation of their own name keeps the very same
- * row - a `===` here would stop finding it and put them back in front of the first-login window
- * with no way out: keeping the name reports "already settled" without changing anything, so the
- * window would return on every sign-in until they spent one of their four picks.
- */
-const holdsSettledAlias = (
-  owned: { alias: string; origin: Parameters<typeof aliasOriginIsSettled>[0] }[],
-  alias: string | null | undefined,
-) => {
-  const current = alias?.toLowerCase()
-  return owned.some(
-    (row) => row.alias.toLowerCase() === current && aliasOriginIsSettled(row.origin),
-  )
 }
 
 /** What `aliasStatus` and GET /api/account-settings answer (AliasStatus). */
@@ -358,100 +331,16 @@ export class UserResolver {
     @Args() { email, password, project, keepSignedIn }: UnsecureLoginArgs,
     @Ctx() context: Context,
   ): Promise<User> {
-    const logger = createLogger('login')
-    logger.info(`login with ${email.substring(0, 3)}..., project=${project} ...`)
-    email = email.trim().toLowerCase()
-    // Everything about the member in one read -- row, role, address and picture. The
-    // four separate reads this replaces are described at dbFindUserLoginByEmail.
-    let loginUserResult: Result<DbLoginUser, DBNotFoundError>
-    try {
-      loginUserResult = await dbFindUserLoginByEmail(email)
-    } catch (e) {
-      // Not "no such address": the read itself went wrong (a broken row, the database
-      // away). Logged as the error it is, and answered like an unknown address, because
-      // an error message is not something an unauthenticated caller gets to see.
-      await fakeVerifyPassword()
-      logger.error(`login failed, reading the account raised: ${e}`)
-      throw new Error('No user with this credentials')
+    const signedIn = await signIn({
+      email: email.trim().toLowerCase(),
+      password,
+      project: project ?? undefined,
+      keepSignedIn: keepSignedIn ?? undefined,
+    })
+    if (!signedIn.success) {
+      throw signedIn.error
     }
-    if (!loginUserResult.success) {
-      await fakeVerifyPassword()
-      // don't log email any longer because of CWE-532
-      logger.warn(`login failed, user not found`)
-      throw new Error('No user with this credentials')
-    }
-    const dbUser: DbLoginUser = loginUserResult.value
-    // add technical user identifier in logger-context for layout-pattern X{user} to print it in each logging message
-    logger.addContext('user', dbUser.id)
-
-    if (dbUser.deletedAt) {
-      await fakeVerifyPassword()
-      logger.warn('login failed, user was deleted')
-      // the same answer as for an unknown address, against CWE-203
-      throw new Error('No user with this credentials')
-    }
-
-    // An unconfirmed address only bars the login while the account has no password —
-    // that is every classic registration before its mail link was clicked. An account
-    // that IS unconfirmed but holds a password came through the assisted registration
-    // (EM-013): the guest typed their password at the table and may sign in right away;
-    // the wallet shows the confirm reminder, and after the grace period the auth checker
-    // narrows their rights until the address is confirmed. No existing account changes
-    // behaviour here: unconfirmed always meant no password before EM-013.
-    // "No password" is the encryption type, NOT `password === 0n`: the bigint column
-    // arrives as a string at runtime (bigNumberStrings), so that comparison never
-    // matches — the old TODO on the guard below said so for years.
-    if (
-      !dbUser.emailContact.emailChecked &&
-      dbUser.passwordEncryptionType === PasswordEncryptionType.NO_PASSWORD
-    ) {
-      logger.warn('login failed, user email not checked')
-      throw new Error('The Users email is not validate yet')
-    }
-    if (dbUser.passwordEncryptionType === PasswordEncryptionType.NO_PASSWORD) {
-      // TODO we want to catch this on the frontend and ask the user to check his emails or resend code
-      logger.warn('login failed, user has not set a password yet')
-      throw new Error('The User has not set a password yet')
-    }
-    if (!(await verifyPassword(dbUser, password, PasswordHashPriority.HIGH))) {
-      logger.warn('login failed, wrong password')
-      throw new Error('No user with this credentials')
-    }
-
-    // request to humhub and klicktipp run in parallel
-    let humhubUserPromise: Promise<IRestResponse<GetUser>> | undefined
-    let projectBrandingSpaceIdPromise: Promise<number | null | undefined> | undefined
-    const klicktippStatePromise = getKlicktippState(dbUser.emailContact.email)
-    if (CONFIG.HUMHUB_ACTIVE && dbUser.humhubAllowed) {
-      const getHumhubUser = new PostUser(dbUser)
-      humhubUserPromise = HumHubClient.getInstance()?.userByUsernameAsync(
-        getHumhubUser.account.username,
-      )
-    }
-    if (project) {
-      projectBrandingSpaceIdPromise = dbFindProjectSpaceId(project)
-    }
-
-    if (
-      (dbUser.passwordEncryptionType as PasswordEncryptionType) !==
-      PasswordEncryptionType.GRADIDO_ID
-    ) {
-      // ⛔ The SCHEME on the row first, the hash second, and in that order. The salt is
-      // not a parameter of encryptPassword -- getUserCryptographicSalt reads the scheme
-      // off the row it is handed -- so encrypting before this line derives the hash from
-      // the e-mail address and then stores it as GRADIDO_ID. That row cannot be signed in
-      // to again, by anybody, ever: the next login derives from the gradido id and
-      // compares it against a hash of an address. Written by the very sign-in that was
-      // meant to bring the account up to date, and silent -- the login it happens on
-      // succeeds.
-      dbUser.passwordEncryptionType = PasswordEncryptionType.GRADIDO_ID
-      await dbUserUpdatePassword(
-        dbUser.id,
-        PasswordEncryptionType.GRADIDO_ID,
-        await encryptPassword(dbUser, password, PasswordHashPriority.HIGH),
-      )
-    }
-    logger.debug('validation of login credentials successful...')
+    const { user: dbUser, token, liteToken, humhubAllowed, klickTipp } = signedIn.value
 
     // Login runs on an inalienable right, so no authenticated caller exists while this
     // answer is serialised -- but the member HAS just proven who they are, and from here
@@ -461,57 +350,25 @@ export class UserResolver {
     // fields: the picture and its visibility switch travel with the login answer because
     // this line is what lets their guards recognise the owner.
     context.user = dbUser
-
-    const user = new User(dbUser, keepSignedIn ? await startLiteSession(context) : undefined)
-
-    context.setHeaders.push({
-      key: 'token',
-      value: encode(dbUser.gradidoId),
-    })
-
-    await dbInsertEvent({
-      type: EventType.USER_LOGIN,
-      affectedUserId: dbUser.id,
-      actingUserId: dbUser.id,
-    })
-    const projectBrandingSpaceId = await projectBrandingSpaceIdPromise
-    logger.debug('project branding: ', projectBrandingSpaceId)
-    // load humhub state
-    if (humhubUserPromise) {
-      try {
-        const result = await humhubUserPromise
-        user.humhubAllowed = result?.result?.account.status === 1
-        if (user.humhubAllowed && result?.result?.account?.username) {
-          await syncHumhub(null, dbUser, result.result.account.username, projectBrandingSpaceId)
-        }
-      } catch (e) {
-        logger.error("couldn't reach out to humhub, disable for now", e)
-        user.humhubAllowed = false
-      }
+    if (liteToken) {
+      // the answer carries the token: it stays out of the request log (plugins.ts)
+      context.requestBudget.liteTokensServed += 1
     }
-    user.klickTipp = await klicktippStatePromise
-    logger.info('successful Login')
+    context.setHeaders.push({ key: 'token', value: token })
+
+    const user = new User(dbUser, liteToken)
+    user.humhubAllowed = humhubAllowed
+    user.klickTipp = klickTipp
     return user
   }
 
-  /**
-   * `liteToken`: the device's long-lived sign-in ("Angemeldet bleiben"), which ends with it. The
-   * wallet hands it over also where the request comes with the session of the hour.
-   */
   @Authorized([RIGHTS.LOGOUT])
   @Mutation(() => Boolean)
   async logout(
     @Ctx() context: Context,
     @Arg('liteToken', () => String, { nullable: true }) liteToken?: string | null,
   ): Promise<boolean> {
-    if (liteToken) {
-      await dbEndLiteSession(getUser(context).id, liteTokenHash(liteToken))
-    }
-    await dbInsertEvent({
-      type: EventType.USER_LOGOUT,
-      affectedUserId: getUser(context).id,
-      actingUserId: getUser(context).id,
-    })
+    await logout(getUser(context), { liteToken: liteToken ?? undefined })
     return true
   }
 
