@@ -1,11 +1,18 @@
 import { DbUser, User } from 'database'
-import { AppContext, delay, PasswordHashPriority, ResourceExhausted, Result } from 'shared'
+import {
+  AppContext,
+  DomainError,
+  delay,
+  PasswordHashPriority,
+  ResourceExhausted,
+  Result,
+} from 'shared'
 
 import { getUserCryptographicSalt } from './EncryptorUtils'
 import { PasswordDataInput } from './passwordData.schema'
 
 /** The queue of the hashing threads is full: the message is the client's to read. */
-export class PasswordHashingRefused extends Error {}
+export class PasswordHashingRefused extends DomainError {}
 
 /**
  * Hands the derivation to the hashing threads of the app context. Whether it took a place in
