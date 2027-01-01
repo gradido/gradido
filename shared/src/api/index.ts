@@ -26,6 +26,15 @@ import {
   creationGroupChoiceResultSchema,
   GdtBalanceResult,
   gdtBalanceResultSchema,
+  LoginBody,
+  LoginResult,
+  LogoutBody,
+  loginBodySchema,
+  loginResultSchema,
+  logoutBodySchema,
+  logoutResultSchema,
+  MemberResult,
+  memberResultSchema,
   OpenCreationsResult,
   OptInParameter,
   OwnContributionsResult,
@@ -76,11 +85,16 @@ type ApiCalls<Member> = {
   ) => Promise<ProjectBrandingBannerResult | null>
   /** Whether the code of a mailed link still sets a password; refused with the text to show. */
   optIn: (params: OptInParameter) => Promise<VoidResult>
+  /** The member signed in, and their session token; refused with the text to show. */
+  login: (body: LoginBody) => Promise<Result<{ token: string; member: LoginResult }>>
   /**
    * The check of a route that needs `rights`, made once where the route is defined: it throws for
    * a right it cannot check. It passes a member whose role holds every right.
    */
   authGuard: (rights: string[]) => Check<Member>
+  /** The member the token is of. */
+  verifyLogin: (member: Member) => Promise<MemberResult>
+  logout: (member: Member, body: LogoutBody) => Promise<void>
   /** The member's balance as it stands now. */
   balance: (member: Member) => Promise<BalanceResult>
   /** The member's GDT sum, asked of the GDT server. */
@@ -164,6 +178,23 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
           response: { 200: optInResultSchema, 404: v.string() },
         },
       )
+      // The sign-in: public, the answer carries the session token in the `token` header.
+      .post(
+        '/login',
+        async ({ body, set }) => {
+          noStore(set)
+          const signedIn = await call.login(body)
+          if (!signedIn.success) {
+            return status(400, signedIn.error.message)
+          }
+          set.headers.token = signedIn.value.token
+          return signedIn.value.member
+        },
+        {
+          body: loginBodySchema,
+          response: { 200: loginResultSchema, 400: v.string() },
+        },
+      )
       // The rights of a route, as `@Authorized([...])` gives them to a resolver: `{ rights: [...] }`.
       // As isAuthorized, the answer carries the token's successor in the `token` header. A route
       // the wallet asks on its own opts out with `{ rights: { rights: [...], renew: false } }`:
@@ -191,6 +222,31 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
           }
         },
       })
+      // The member the token is of. A POST: the answer carries the token's successor.
+      .post(
+        '/verify-login',
+        ({ member, set }) => {
+          noStore(set)
+          return call.verifyLogin(member)
+        },
+        {
+          rights: ['VERIFY_LOGIN'],
+          response: { 200: memberResultSchema, 401: v.string() },
+        },
+      )
+      .post(
+        '/logout',
+        async ({ member, body, set }) => {
+          noStore(set)
+          await call.logout(member, body)
+          return { signedOut: true as const }
+        },
+        {
+          rights: ['LOGOUT'],
+          body: logoutBodySchema,
+          response: { 200: logoutResultSchema, 401: v.string() },
+        },
+      )
       // The member's balance, cheap enough to be asked for often: the token is checked, not
       // renewed. No GraphQL, no GDT, no counts.
       .get(

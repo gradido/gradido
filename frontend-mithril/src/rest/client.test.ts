@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, mock, setSystemTime } from 'bun:test'
+import { beforeEach, describe, expect, it, mock, setSystemTime, spyOn } from 'bun:test'
 import * as v from 'valibot'
 import { location, otherTabStores } from '../../test/browserStub'
 import { BIBI, BOB, member, tokenOf } from '../../test/member'
@@ -13,6 +13,7 @@ mock.module('@frontend/config', () => ({
 }))
 
 const { restRequest } = await import('./client')
+const { TokenRefused } = await import('./TokenRefused')
 const { session } = await import('@/data/Session')
 const { passwordConfirmation } = await import('@/store/passwordConfirmation')
 
@@ -89,6 +90,47 @@ describe('restRequest', () => {
     signIn(BIBI)
     await restRequest(call, schema)
     expect(call.mock.calls).toEqual([[{}], [{ authorization: `Bearer ${tokenOf(BIBI)}` }]])
+  })
+
+  it('asks as nobody where told to, and takes the token the answer brings', async () => {
+    signIn(BIBI)
+    const renewed = tokenOf(BIBI, { iat: 2 })
+    const call = mock((_headers: unknown) =>
+      Promise.resolve({
+        data: { balance: '1' },
+        error: null,
+        status: 200,
+        response: new Response(null, { headers: { token: renewed } }),
+      }),
+    )
+    await restRequest(call, schema, { anonymous: true })
+    expect(call.mock.calls).toEqual([[{}]])
+    expect(session.validToken()).toBe(renewed)
+  })
+
+  it('asks with the token given, and opens no sign-in where the server refuses it', async () => {
+    session.updateToken(tokenOf(BOB))
+    const call = mock((_headers: unknown) => answered(null, 401, { value: 'Unauthorized' }))
+    const answer = await restRequest(call, schema, { token: tokenOf(BOB) })
+    expect(call.mock.calls).toEqual([[{ authorization: `Bearer ${tokenOf(BOB)}` }]])
+    expect(!answer.success && answer.error).toBeInstanceOf(TokenRefused)
+    expect(location.assign).not.toHaveBeenCalled()
+  })
+
+  it('leaves the end to the sign-out where its own question is refused', async () => {
+    signIn(BIBI)
+    const fetched = spyOn(globalThis, 'fetch').mockImplementation(
+      Object.assign(async () => new Response('Unauthorized', { status: 401 }), {
+        preconnect: () => undefined,
+      }),
+    )
+    await session.logout()
+    expect(fetched).toHaveBeenCalledTimes(1)
+    expect(String(fetched.mock.calls[0][0])).toBe('http://backend/api/logout')
+    fetched.mockRestore()
+    expect(localStorage.getItem('auth-token')).toBeNull()
+    expect(location.assign.mock.calls).toEqual([['/login']])
+    expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()
   })
 
   it('keeps the session where the token was renewed in another tab before the answer came', async () => {

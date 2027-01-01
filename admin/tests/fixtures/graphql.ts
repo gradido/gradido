@@ -140,6 +140,28 @@ const REST_ROUTES: {
   refusal?: number
 }[] = [
   {
+    path: /\/api\/login$/,
+    fields: (_match, _query, body) => [{ field: 'login', variables: body }],
+    body: ({ login }) => login,
+    refusal: 400,
+  },
+  {
+    path: /\/api\/verify-login$/,
+    fields: () => [{ field: 'verifyLogin' }],
+    // the address is a field of its own there
+    body: ({ verifyLogin }) => {
+      const member = verifyLogin as { emailContact: { email: string } | null }
+      return { ...member, email: member.emailContact?.email }
+    },
+    refusal: 401,
+  },
+  {
+    path: /\/api\/logout$/,
+    fields: (_match, _query, body) => [{ field: 'logout', variables: body }],
+    body: () => ({ signedOut: true }),
+    refusal: 401,
+  },
+  {
     path: /\/api\/opt-in\/([^/]+)$/,
     fields: (match) => [
       { field: 'queryOptIn', variables: { optIn: decodeURIComponent(match[1]) } },
@@ -433,10 +455,18 @@ const mockGraphql = async (page: Page) => {
         }
         values[field] = value
       }
+      // as the server: a token only for a sign-in or a POST asked with one
+      const renews =
+        route.request().method() === 'POST' &&
+        (Boolean(route.request().headers().authorization) || 'login' in values)
       const body = rest.body(values)
       return body === null
         ? route.fulfill({ status: 404, body: 'Not Found' })
-        : route.fulfill({ json: body })
+        : route.fulfill({
+            json: body,
+            headers:
+              token && renews ? { token, 'access-control-expose-headers': 'token' } : undefined,
+          })
     },
   )
 

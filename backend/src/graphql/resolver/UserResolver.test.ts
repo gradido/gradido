@@ -190,7 +190,7 @@ jest.mock('@/apis/KlicktippController', () => {
 // assertion has to reach for the logger of the method that actually writes the message.
 const resolverLogger = (method: string) =>
   getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.UserResolver.${method}`)
-const loginLogger = resolverLogger('login')
+const loginLogger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.server.api.login`)
 const forgotPasswordLogger = resolverLogger('forgotPassword')
 const updateUserInfosLogger = resolverLogger('updateUserInfos')
 const sendActivationEmailLogger = resolverLogger('sendActivationEmail')
