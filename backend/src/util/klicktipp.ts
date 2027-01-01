@@ -1,19 +1,6 @@
-import { dbFindLastEventDatesWithEmail, dbFindUsersWithEmailContact, EventType } from 'database'
+import { dbFindLastEventDatesWithEmail, EventType } from 'database'
 
-import { addFieldsToSubscriber, getKlickTippUser } from '@/apis/KlicktippController'
-
-export async function retrieveNotRegisteredEmails(): Promise<string[]> {
-  const users = await dbFindUsersWithEmailContact()
-  const notRegisteredUser: string[] = []
-  for (const user of users) {
-    try {
-      await getKlickTippUser(user.emailContact.email)
-    } catch (_err) {
-      notRegisteredUser.push(user.emailContact.email)
-    }
-  }
-  return notRegisteredUser
-}
+import { addFieldsToSubscriber } from '@/apis/KlicktippController'
 
 async function klickTippSendFieldToUser(
   events: { email: string; value: Date }[],

@@ -45,9 +45,11 @@ import {
   dbCountUsersDeletedByWeek,
   dbCountUsersFindable,
   dbCountUsersWithHome,
+  dbFindFullUserById,
   dbFindGmsAllowedLocalUserIds,
   dbFindLatestArrival,
   dbFindReferrerAlias,
+  dbFindUnconfirmedVouchedAccounts,
   dbFindUserByEmail,
   dbFindUserById,
   dbFindUserByIdentifier,
@@ -1566,6 +1568,154 @@ describe('user.queries', () => {
         await expect(dbSelectReferralContactsByUserId(newer.id)).resolves.toEqual([])
         await DbUser.update(host.id, { deletedAt: null })
       })
+    })
+  })
+
+  describe('dbFindUnconfirmedVouchedAccounts', () => {
+    let bob: DbUser
+    let peter: DbUser
+    const guests: DbUser[] = []
+
+    // A guest who opened an account at bob's table: bob is the referrer, a password is set,
+    // the address is not confirmed - PARTLY_ACTIVATED_GUARANTOR.
+    const tableGuest = async (n: number, referrer: DbUser): Promise<DbUser> => {
+      const guest = await userFactory({
+        email: `guest${n}@table.example`,
+        firstName: `First${n}`,
+        lastName: `Last${n}`,
+        alias: `guest${n}`,
+        emailChecked: false,
+        createdAt: new Date(Date.UTC(2026, 8, n, 12)),
+      })
+      await DbUser.update(guest.id, {
+        referrerId: referrer.id,
+        passwordEncryptionType: PasswordEncryptionType.GRADIDO_ID,
+        accountState: AccountState.PARTLY_ACTIVATED_GUARANTOR,
+      })
+      return guest
+    }
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+
+      await createCommunity(false)
+      bob = await userFactory(bobBaumeister)
+      peter = await userFactory(peterLustig)
+    })
+
+    it('finds nobody for a member who vouches for nobody', async () => {
+      await expect(dbFindUnconfirmedVouchedAccounts(bob.id)).resolves.toEqual([])
+    })
+
+    describe('with five unconfirmed guests at the table', () => {
+      beforeAll(async () => {
+        for (const n of [1, 2, 3, 4, 5]) {
+          guests.push(await tableGuest(n, bob))
+        }
+      })
+
+      it('finds all five, oldest first, with their names', async () => {
+        const found = await dbFindUnconfirmedVouchedAccounts(bob.id)
+
+        expect(found.map((guest) => guest.id)).toEqual(guests.map((guest) => guest.id))
+        expect(found[0]).toEqual(
+          expect.objectContaining({
+            firstName: 'First1',
+            lastName: 'Last1',
+            alias: 'guest1',
+            createdAt: new Date(Date.UTC(2026, 8, 1, 12)),
+          }),
+        )
+      })
+
+      // No time window: an account from months ago counts until it confirms (E-019).
+      it('keeps counting a guest who has not confirmed for months', async () => {
+        await DbUser.update(guests[0].id, { createdAt: new Date(Date.UTC(2026, 0, 1)) })
+
+        expect((await dbFindUnconfirmedVouchedAccounts(bob.id)).map((guest) => guest.id)).toContain(
+          guests[0].id,
+        )
+      })
+
+      // A referred account from the classic registration is REGISTERED, not
+      // PARTLY_ACTIVATED_GUARANTOR: it holds no password and cannot act before confirming.
+      it('counts neither a classic registration nor the guests of another member', async () => {
+        const classic = await userFactory({
+          alias: 'ClassicG',
+          email: 'classic@table.example',
+          firstName: 'Classic',
+          lastName: 'Guest',
+          emailChecked: false,
+        })
+        await DbUser.update(classic.id, { referrerId: bob.id })
+        const petersGuest = await tableGuest(6, peter)
+
+        const found = (await dbFindUnconfirmedVouchedAccounts(bob.id)).map((guest) => guest.id)
+        expect(found).toHaveLength(5)
+        expect(found).not.toContain(classic.id)
+        expect(found).not.toContain(petersGuest.id)
+        expect((await dbFindUnconfirmedVouchedAccounts(peter.id)).map((g) => g.id)).toEqual([
+          petersGuest.id,
+        ])
+      })
+
+      it('lets a guest go who confirms, and one who is deleted', async () => {
+        await DbUserContact.update(guests[1].emailId!, { emailChecked: true })
+        await DbUser.update(guests[1].id, { accountState: AccountState.ACTIVATED })
+        expect(await dbFindUnconfirmedVouchedAccounts(bob.id)).toHaveLength(4)
+
+        await DbUser.update(guests[2].id, {
+          deletedAt: new Date(),
+          accountState: AccountState.DELETED,
+        })
+        const found = (await dbFindUnconfirmedVouchedAccounts(bob.id)).map((guest) => guest.id)
+        expect(found).toHaveLength(3)
+        expect(found).not.toContain(guests[1].id)
+        expect(found).not.toContain(guests[2].id)
+      })
+    })
+  })
+
+  describe('dbFindFullUserById', () => {
+    let peter: DbUser
+    let bibi: DbUser
+
+    beforeAll(async () => {
+      await dbDeleteAllRowsExceptMigrations()
+      await createCommunity(false)
+      peter = await userFactory(peterLustig)
+      bibi = await userFactory(bibiBloxberg)
+    })
+
+    it('brings the role row and the address along', async () => {
+      const found = await dbFindFullUserById(peter.id)
+      expect(found?.id).toBe(peter.id)
+      expect(found?.role?.role).toBe('ADMIN')
+      expect(found?.emailContact.email).toBe(peterLustig.email)
+    })
+
+    it('answers no role for a plain member', async () => {
+      const found = await dbFindFullUserById(bibi.id)
+      expect(found?.id).toBe(bibi.id)
+      expect(found?.role).toBeNull()
+    })
+
+    it('answers null for an id nobody has', async () => {
+      expect(await dbFindFullUserById(999999, true)).toBeNull()
+    })
+
+    it('finds a deleted member only when asked for', async () => {
+      await DbUser.update(bibi.id, { deletedAt: new Date() })
+      expect(await dbFindFullUserById(bibi.id)).toBeNull()
+      expect((await dbFindFullUserById(bibi.id, true))?.deletedAt).toBeInstanceOf(Date)
+      await DbUser.update(bibi.id, { deletedAt: null })
+    })
+
+    it('answers null for a foreign member, deleted ones included or not', async () => {
+      await DbUser.update(bibi.id, { foreign: true })
+      expect(await dbFindFullUserById(bibi.id)).toBeNull()
+      expect(await dbFindFullUserById(bibi.id, true)).toBeNull()
+      await DbUser.update(bibi.id, { foreign: false })
     })
   })
 

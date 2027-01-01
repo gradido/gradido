@@ -3,6 +3,10 @@ import './MemberAvatar.css'
 import { AVATAR_COLOR_PALETTE, avatarPaletteEntry } from '@frontend/utils/avatarColor'
 import m from 'mithril'
 
+// the face beside a person in every list of people: one size, so nobody changes size from one
+// list to the next; 48, not less, since a face with a picture is tapped to open it (44 at least)
+export const LIST_AVATAR_SIZE = 48
+
 export type MemberAvatarAttrs = m.Attributes & {
   /** in pixels */
   size: number
@@ -37,7 +41,13 @@ export class MemberAvatar implements m.ClassComponent<MemberAvatarAttrs> {
         type: zoom && 'button',
         title: zoom?.label,
         'aria-label': zoom?.label,
-        onclick: zoom?.open,
+        // a face in a row that opens on a click opens itself, not the row
+        onclick:
+          zoom &&
+          ((event: MouseEvent) => {
+            event.stopPropagation()
+            zoom.open()
+          }),
         style: {
           width: `${size}px`,
           height: `${size}px`,

@@ -18,7 +18,7 @@ import { Arg, Args, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type
 import { EntityManager } from 'typeorm'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { UpdateUnconfirmedContributionContext } from '@/interactions/updateUnconfirmedContribution/UpdateUnconfirmedContribution.context'
-import { Context, getClientTimezoneOffset, getRole, getUser, getUserLegacy } from '@/server/context'
+import { Context, getClientTimezoneOffset, getRole, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 import { addModeratorMessageAs } from './util/addModeratorMessageAs'
@@ -229,7 +229,7 @@ export class ContributionMessageResolver {
       getUser(context).role,
     )
     const picture = await receivedPicture(image, context)
-    const moderator = getUserLegacy(context)
+    const moderator = getUser(context)
     const moderatorRole = getRole(context)
     const contributionMessage = await addModeratorMessageAs(
       contributionMessageArgs,

@@ -944,6 +944,7 @@
     "gdtKonto": "GDT Hesabı",
     "no-transactions": "Henüz Gradido Transform (GDT)'un yok.",
     "not-reachable": "GDT sürücüsüne ulaşılamıyor.",
+    "perEuro": "€ başına {factor} GDT",
     "publisher": "Yönlendirdiğin bir üye katkı payını ödedi",
     "raise": "Artış",
     "recruited-member": "Davetli üye"

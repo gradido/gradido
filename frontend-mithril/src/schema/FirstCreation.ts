@@ -1,11 +1,7 @@
 // AI-GENERATED — not an architecture reference
-import { FirstCreationStatus, uuidv4StringSchema } from 'shared/browser'
+import { FIRST_CREATION_MAX_ENTRIES, FirstCreationStatus, uuidv4StringSchema } from 'shared/browser'
 import * as v from 'valibot'
-import {
-  FIRST_CREATION_CATEGORIES,
-  FIRST_CREATION_CHECKS,
-  FIRST_CREATION_MAX_ENTRIES,
-} from '@/data/FirstCreation.logic'
+import { FIRST_CREATION_CATEGORIES, FIRST_CREATION_CHECKS } from '@/data/FirstCreation.logic'
 
 /** Where the member stands with the first creation, and what its window shows of it. */
 export const firstCreationSchema = v.object({

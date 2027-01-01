@@ -26,7 +26,12 @@ export const ChatFileHint = defineComponent({
     /** Where the link goes once it is copied: the last of the three steps. */
     lastStep: { type: String, required: true },
   },
-  emits: ['update:modelValue'],
+  /**
+   * `hidden` once it is gone: whoever opened it takes the focus back. The dialog's own return of
+   * the focus is not to be relied on: its trap notes what had the focus only frames after the
+   * dialog shows, and on a slow device the dialog itself has it by then -- the focus goes nowhere.
+   */
+  emits: ['update:modelValue', 'hidden'],
   setup(props, { emit }) {
     const { t } = useI18n()
 
@@ -48,6 +53,7 @@ export const ChatFileHint = defineComponent({
         aria-label={t('chatThread.fileTitle')}
         data-test='chat-compose-file-hint'
         onUpdate:modelValue={(open: boolean) => emit('update:modelValue', open)}
+        onHidden={() => emit('hidden')}
       >
         {{
           default: () => (

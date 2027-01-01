@@ -7,11 +7,16 @@ import {
   dbUpdateUserFirstCreationStatus,
 } from 'database'
 import { getLogger } from 'log4js'
-import { FirstCreationStatus, GradidoUnit, Result, VoidResult } from 'shared'
+import {
+  FIRST_CREATION_MAX_ENTRIES,
+  FirstCreationStatus,
+  GradidoUnit,
+  Result,
+  VoidResult,
+} from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import {
   buildFirstCreationMemo,
-  FIRST_CREATION_MAX_ENTRIES,
   FIRST_CREATION_TOTAL,
   FirstCreationCheckKey,
   FirstCreationEntryDraft,

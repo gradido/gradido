@@ -169,24 +169,26 @@ tab, an observer) calls `m.redraw()`.
 **A shared fact** is the one new primitive, in the cache's place:
 
 ```ts
-export const firstCreation = new Resource((variables) =>
-  request(firstCreationStatus, variables, firstCreationStatusSchema),
+export const firstCreation = new Resource(() =>
+  request(firstCreationStatus, {}, firstCreationStatusSchema),
 )
 // a REST route alike
 export const balance = new Resource(() => restRequest(() => rest.api.balance.get(), balanceSchema))
 
 firstCreation.value            // the last answer, or undefined
-firstCreation.ensureLoaded()   // asks if nobody asked within the resource's limit; a second caller gets the same request
-firstCreation.ensureLoaded(0)  // asks for the current one; value stays on screen meanwhile
+firstCreation.ensureLoaded()              // asks if nobody asked within the resource's limit; a second caller gets the same request
+firstCreation.ensureLoaded(undefined, 0)  // asks for the current one; value stays on screen meanwhile
 
 // a fact that changes faster names its own limit
 export const reachableCommunities = new Resource(
-  (variables) => request(reachableCommunitiesQuery, variables, communitiesSchema),
-  60_000,
+  () => request(reachableCommunitiesQuery, {}, communitiesSchema),
+  { maxAge: 60_000 },
 )
 
-// a question with variables: other ones are another fact, and `value` is none until it is answered
-projectBranding.ensureLoaded(undefined, { project })
+// a question with variables, typed by `ask`'s parameter: other ones are another fact, and
+// `value` is none until it is answered
+export const projectBranding = new Resource(({ project }: { project: string }) => …)
+projectBranding.ensureLoaded({ project })
 projectBranding.loading         // a question is on its way
 ```
 
@@ -200,7 +202,7 @@ the choice the old wallet made with its fetch policy:
 - `ensureLoaded()` where an answer of some minutes ago is good enough (the default policy of today: the
   reachable communities, the lists of creation groups). It asks only if nobody has asked yet
   or the last question is older than the hard timeout.
-- `ensureLoaded(0)` where the reader shows the last value at once and wants the current one
+- `ensureLoaded(variables, 0)` where the reader shows the last value at once and wants the current one
   (`cache-and-network` of today: first-creation status, alias status, the balance).
 
 A question of the last 100 ms counts as current, whatever age was asked for: an answer takes
@@ -291,8 +293,10 @@ alike:
 - The shimmer stands still under `prefers-reduced-motion`, and the placeholder says
   `aria-busy` while it waits: nothing around it has to.
 
-`m(Placeholder, { type: PlaceholderType.Row, width?, height?, waitFor })` (`components/ui/Placeholder.ts`) draws the shape,
-and its content once `waitFor` holds a value. `waitFor` is a `Waitable`: a `Resource` for a question to the server, an
+`m(Placeholder<T>, { type: PlaceholderType.Row, width?, height?, waitFor, content })` (`components/ui/Placeholder.ts`) draws the shape,
+and once `waitFor` holds a value `content(value)`: drawn only then, so it reads the value without asking whether it is
+there. `T` is named, as with `ThemedSelect`: Mithril's `m` does not carry it from `waitFor` to `content`; where `content`
+does not read the value it may stay unnamed. `waitFor` is a `Waitable`: a `Resource` for a question to the server, an
 `Attempt` (`data/Attempt.ts`) for anything else that is awaited — a drawing (the Gradido card), a module loaded when first
 needed (the map). An `Attempt` keeps its last value while a new run is on its way, and the newest run wins.
 A question asked of what is typed into a field (whether a user name is free, the addresses that begin so) is a
@@ -310,7 +314,7 @@ same in both wallets; the wait itself has pictures of its own, checked in, for t
 
 **Before it ends, the member is asked.** 75 seconds before the token runs out a window opens
 that cannot be closed by a click beside it: the warning, the seconds counting down, "extend" and
-"sign out" (`SessionLogoutTimeout`, as today). Extending asks `verifyLogin`, whose answer carries
+"sign out" (`SessionLogoutTimeout`, as today). Extending asks `POST /api/verify-login`, whose answer carries
 a fresh token; if that fails, the session ends with a toast saying so.
 
 **When it ends** — the countdown ran out, "sign out", a revoked session, a sign-out in another
@@ -425,8 +429,8 @@ m(Form<typeof sendSchema>, { schema: sendSchema, submitBusyButton, onsubmit: sen
   markup bootstrap-vue-next drew (`.b-form-group`, `.form-control.is-valid`,
   `.invalid-feedback`). A page that reckons while the member types hears it by `oninput`.
 - `Form` (`components/form/Form.ts`) is the `<form>` around the fields, with the button that
-  sends it, which the page hands it (`submitBusyButton`). After each draw it looks for its fields among what was drawn (a component is one by `extends FormField`), also those another component drew, and locks the
-  button until each `isValid()`. A pointer over the locked button, or a finger on it, lets
+  sends it, which the page hands it (`submitBusyButton`). It draws the button after the fields and, in the same draw, looks for them among what was drawn (a component is one by `extends FormField`), also those another component drew: the
+  button is locked until each `isValid()`, never one frame late. A pointer over the locked button, or a finger on it, lets
   every field say what is wrong with it (`setTouched()`). Sent by the button or by Enter —
   by Enter only while the button is not locked, as a browser does it: a form with a field
   that does not fit is not sent. The values of the inputs, by their `name`, go through the form's schema to `onsubmit`; the

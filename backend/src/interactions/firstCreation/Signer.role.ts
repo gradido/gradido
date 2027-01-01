@@ -3,9 +3,9 @@ import { ContributionMessageType } from '@enum/ContributionMessageType'
 import { RoleNames } from '@enum/RoleNames'
 import {
   ContributionMessage as DbContributionMessage,
-  User as DbUser,
+  DbFullUser,
+  dbFindFullUserById,
   dbGetFirstCreationSignerUserId,
-  dbGetUserWithRoleById,
 } from 'database'
 import { DomainError, Result } from 'shared'
 import { roleByName } from '@/auth/ROLES'
@@ -20,7 +20,7 @@ import { describeModeratorCreationGroups } from '@/graphql/resolver/util/moderat
 // letter. A role in the DCI sense: a plain user with the two actions the process needs.
 
 export interface Signer {
-  user: DbUser
+  user: DbFullUser
   role: Role
 }
 
@@ -40,7 +40,7 @@ export class SignerUnavailable extends DomainError {
   constructor(
     public readonly reason: SignerUnavailableReason,
     /** The account that was looked at, when there was one - the admin page names it. */
-    public readonly user: DbUser | null = null,
+    public readonly user: DbFullUser | null = null,
   ) {
     super(`FIRST_CREATION_SIGNER_UNAVAILABLE: ${reason}`)
   }
@@ -52,12 +52,11 @@ export class SignerUnavailable extends DomainError {
  * (assertContributionInModeratorScope) — so they are refused here, up front, rather than
  * in the middle of a member's process. G §11 leaves the scoped case to a later decision.
  */
-export function checkSignerAccount(user: DbUser): Result<Signer, SignerUnavailable> {
+export function checkSignerAccount(user: DbFullUser): Result<Signer, SignerUnavailable> {
   if (user.deletedAt) {
     return { success: false, error: new SignerUnavailable('DELETED', user) }
   }
-  const userRole = user.userRole ?? null
-  const roleName = userRole?.role ?? null
+  const roleName = user.role?.role ?? null
   const isModeration =
     roleName === RoleNames.ADMIN ||
     roleName === RoleNames.MODERATOR ||
@@ -65,7 +64,7 @@ export function checkSignerAccount(user: DbUser): Result<Signer, SignerUnavailab
   if (!isModeration) {
     return { success: false, error: new SignerUnavailable('NOT_MODERATION', user) }
   }
-  const scope = describeModeratorCreationGroups(userRole)
+  const scope = describeModeratorCreationGroups(user.role)
   if (!scope.seesAllCreationGroups || !scope.seesUntagged) {
     return { success: false, error: new SignerUnavailable('SCOPED', user) }
   }
@@ -76,11 +75,11 @@ export function checkSignerAccount(user: DbUser): Result<Signer, SignerUnavailab
 export async function resolveSigner(
   signerUserId: number,
 ): Promise<Result<Signer, SignerUnavailable>> {
-  const found = await dbGetUserWithRoleById(signerUserId)
-  if (!found.success) {
+  const user = await dbFindFullUserById(signerUserId, true)
+  if (!user) {
     return { success: false, error: new SignerUnavailable('NOT_FOUND') }
   }
-  return checkSignerAccount(found.value)
+  return checkSignerAccount(user)
 }
 
 /**

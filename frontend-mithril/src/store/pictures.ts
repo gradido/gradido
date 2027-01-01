@@ -148,7 +148,7 @@ const keptFaces = new Resource(
  */
 export function faceOf(pictured: Pictured): { source?: string; kept: boolean } {
   // after a failure again, as soon as its wait (`getMinAgeMs`) is over
-  keptFaces.ensureLoaded(keptFaces.hasErrors() ? 0 : undefined)
+  keptFaces.ensureLoaded(undefined, keptFaces.hasErrors() ? 0 : undefined)
   const own = memberFaces.source(pictured)
   const kept = keptFaces.value?.get(keyOf(pictured))
   if (kept) {

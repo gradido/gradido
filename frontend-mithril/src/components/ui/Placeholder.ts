@@ -14,20 +14,22 @@ export enum PlaceholderType {
 }
 
 /** What a placeholder waits for: a `Resource` for a question to the server, else an `Attempt`. */
-export interface Waitable {
+export interface Waitable<T = unknown> {
   /** the last result: drawn also while a new one is on its way */
-  value?: unknown
+  value?: T
   isLoading(): boolean
   hasErrors(): boolean
   retry(): unknown
 }
 
-export type PlaceholderAttrs = {
+export type PlaceholderAttrs<T> = {
   type: PlaceholderType
   width?: string
   height?: string
   /** What is waited for: where its question failed, the placeholder says so and offers to ask again. */
-  waitFor: Waitable
+  waitFor: Waitable<T>
+  /** What stands in its place once `waitFor` holds a value: drawn only then, with that value. */
+  content: (value: T) => m.Children
 }
 
 /**
@@ -36,7 +38,7 @@ export type PlaceholderAttrs = {
  * for it failed, a line saying so and "try again" stand instead: a failure is not a wait. For
  * content only: what the member started locks its button (`BusyButton`).
  */
-export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
+export class Placeholder<T> implements m.ClassComponent<PlaceholderAttrs<T>> {
   #shape({ width, height }: { width?: string; height?: string } = {}, more = '') {
     // nothing to read: what is around it says `aria-busy`
     return m('div', {
@@ -46,13 +48,15 @@ export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
     })
   }
 
-  view({ attrs, children }: m.CVnode<PlaceholderAttrs>) {
+  view({ attrs }: m.CVnode<PlaceholderAttrs<T>>) {
     const { waitFor } = attrs
+    // a last value is drawn, also while a new one is on its way or after its question failed;
+    // as a fragment, so that it is created anew and not patched over the shape's div (its
+    // `oncreate` runs: the map is made there)
+    if (waitFor.value !== undefined) {
+      return [attrs.content(waitFor.value)]
+    }
     if (waitFor.isLoading()) {
-      // early exit if a value already exists
-      if (waitFor.value) {
-        return children
-      }
       const busy = { 'aria-busy': 'true' }
       // TODO: does Line work correctly?
       if (attrs.type === PlaceholderType.Line || attrs.type === PlaceholderType.Block) {
@@ -65,7 +69,8 @@ export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
             m('div', { class: classes.lines }, lines),
           ])
         : m('div', busy, lines)
-    } else if (waitFor.hasErrors()) {
+    }
+    if (waitFor.hasErrors()) {
       return m(
         'span.small.text-muted',
         { role: 'status' },
@@ -84,8 +89,7 @@ export class Placeholder implements m.ClassComponent<PlaceholderAttrs> {
           t('wait.retry'),
         ),
       )
-    } else {
-      return children
     }
+    return null
   }
 }

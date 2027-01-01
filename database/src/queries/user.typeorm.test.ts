@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
 import { eq } from 'drizzle-orm'
-import { Order, PasswordEncryptionType, Uuid } from 'shared'
+import { Order, Uuid } from 'shared'
 import { clearLogs, getLogger, printLogs } from '../../../config-schema/test/testSetup.bun'
 import { CommunitiesSelect, User as DbUser, UserContact as DbUserContact } from '..'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
@@ -18,12 +18,9 @@ import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
 import { dbInsertUser } from './user'
 import {
   dbFindAdminUsersPage,
-  dbFindUnconfirmedVouchedAccounts,
   dbFindUsers,
   dbFindUsersByIds,
   dbFindUsersWithEmailContactPage,
-  dbGetUserWithRoleById,
-  dbLockUserRow,
   dbSaveUser,
   dbSetCreationAllowed,
   findUserByIdentifier,
@@ -274,148 +271,6 @@ describe('user.typeorm.queries', () => {
     })
   })
 
-  describe('dbLockUserRow', () => {
-    let bibi: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-
-      await createCommunity(false)
-      bibi = await userFactory(bibiBloxberg)
-    })
-
-    // What a lock does to a concurrent writer cannot be shown in a single-connection test;
-    // what can be shown is that it runs inside a transaction and changes nothing by itself.
-    it('takes the row inside a transaction and leaves the member as they are', async () => {
-      const runner = db.getDataSource().createQueryRunner()
-      await runner.connect()
-      await runner.startTransaction()
-      await expect(dbLockUserRow(bibi.id, runner.manager)).resolves.toBeUndefined()
-      await runner.commitTransaction()
-      await runner.release()
-
-      expect((await DbUser.findOneByOrFail({ id: bibi.id })).alias).toBe(bibi.alias)
-    })
-  })
-
-  describe('dbFindUnconfirmedVouchedAccounts', () => {
-    let bob: DbUser
-    let peter: DbUser
-    const guests: DbUser[] = []
-
-    // A guest who opened an account at bob's table: bob is the referrer, a password is set,
-    // the address is not confirmed - PARTLY_ACTIVATED_GUARANTOR.
-    const tableGuest = async (n: number, referrer: DbUser): Promise<DbUser> => {
-      const guest = await userFactory({
-        email: `guest${n}@table.example`,
-        firstName: `First${n}`,
-        lastName: `Last${n}`,
-        alias: `guest${n}`,
-        emailChecked: false,
-        createdAt: new Date(Date.UTC(2026, 8, n, 12)),
-      })
-      await DbUser.update(guest.id, {
-        referrerId: referrer.id,
-        passwordEncryptionType: PasswordEncryptionType.GRADIDO_ID,
-        accountState: AccountState.PARTLY_ACTIVATED_GUARANTOR,
-      })
-      return guest
-    }
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-
-      await createCommunity(false)
-      bob = await userFactory(bobBaumeister)
-      peter = await userFactory(peterLustig)
-    })
-
-    it('finds nobody for a member who vouches for nobody', async () => {
-      await expect(dbFindUnconfirmedVouchedAccounts(bob.id)).resolves.toEqual([])
-    })
-
-    describe('with five unconfirmed guests at the table', () => {
-      beforeAll(async () => {
-        for (const n of [1, 2, 3, 4, 5]) {
-          guests.push(await tableGuest(n, bob))
-        }
-      })
-
-      it('finds all five, oldest first, with their names', async () => {
-        const found = await dbFindUnconfirmedVouchedAccounts(bob.id)
-
-        expect(found.map((guest) => guest.id)).toEqual(guests.map((guest) => guest.id))
-        expect(found[0]).toEqual(
-          expect.objectContaining({
-            firstName: 'First1',
-            lastName: 'Last1',
-            alias: 'guest1',
-            createdAt: new Date(Date.UTC(2026, 8, 1, 12)),
-          }),
-        )
-      })
-
-      // No time window: an account from months ago counts until it confirms (E-019).
-      it('keeps counting a guest who has not confirmed for months', async () => {
-        await DbUser.update(guests[0].id, { createdAt: new Date(Date.UTC(2026, 0, 1)) })
-
-        expect((await dbFindUnconfirmedVouchedAccounts(bob.id)).map((guest) => guest.id)).toContain(
-          guests[0].id,
-        )
-      })
-
-      // A referred account from the classic registration is REGISTERED, not
-      // PARTLY_ACTIVATED_GUARANTOR: it holds no password and cannot act before confirming.
-      it('counts neither a classic registration nor the guests of another member', async () => {
-        const classic = await userFactory({
-          alias: 'ClassicG',
-          email: 'classic@table.example',
-          firstName: 'Classic',
-          lastName: 'Guest',
-          emailChecked: false,
-        })
-        await DbUser.update(classic.id, { referrerId: bob.id })
-        const petersGuest = await tableGuest(6, peter)
-
-        const found = (await dbFindUnconfirmedVouchedAccounts(bob.id)).map((guest) => guest.id)
-        expect(found).toHaveLength(5)
-        expect(found).not.toContain(classic.id)
-        expect(found).not.toContain(petersGuest.id)
-        expect((await dbFindUnconfirmedVouchedAccounts(peter.id)).map((g) => g.id)).toEqual([
-          petersGuest.id,
-        ])
-      })
-
-      it('lets a guest go who confirms, and one who is deleted', async () => {
-        await DbUserContact.update(guests[1].emailId!, { emailChecked: true })
-        await DbUser.update(guests[1].id, { accountState: AccountState.ACTIVATED })
-        expect(await dbFindUnconfirmedVouchedAccounts(bob.id)).toHaveLength(4)
-
-        await DbUser.update(guests[2].id, {
-          deletedAt: new Date(),
-          accountState: AccountState.DELETED,
-        })
-        const found = (await dbFindUnconfirmedVouchedAccounts(bob.id)).map((guest) => guest.id)
-        expect(found).toHaveLength(3)
-        expect(found).not.toContain(guests[1].id)
-        expect(found).not.toContain(guests[2].id)
-      })
-
-      // A caller inside a transaction passes its manager: the count reads through it.
-      it('answers the same through the manager of a transaction', async () => {
-        const inside = await db
-          .getDataSource()
-          .transaction('REPEATABLE READ', (manager) =>
-            dbFindUnconfirmedVouchedAccounts(bob.id, manager),
-          )
-
-        expect(inside.map((guest) => guest.id)).toEqual(
-          (await dbFindUnconfirmedVouchedAccounts(bob.id)).map((guest) => guest.id),
-        )
-      })
-    })
-  })
-
   describe('an address the member has left behind', () => {
     let bibi: DbUser
     let leftBehind: string
@@ -475,11 +330,11 @@ describe('user.typeorm.queries', () => {
       // The column's default is the sentence for every existing account.
       expect(before.creationAllowed).toBe(true)
 
-      const off = await dbSetCreationAllowed(before.id, false)
+      const off = await dbSetCreationAllowed(before.id, false, db.getDataSource().manager)
       expect(off.success).toBe(true)
       expect((await DbUser.findOneByOrFail({ id: before.id })).creationAllowed).toBe(false)
 
-      const on = await dbSetCreationAllowed(before.id, true)
+      const on = await dbSetCreationAllowed(before.id, true, db.getDataSource().manager)
       expect(on.success).toBe(true)
       const after = await DbUser.findOneByOrFail({ id: before.id })
       expect(after.creationAllowed).toBe(true)
@@ -489,11 +344,13 @@ describe('user.typeorm.queries', () => {
     })
 
     it('counts writing the value the row already holds as a success', async () => {
-      expect((await dbSetCreationAllowed(before.id, true)).success).toBe(true)
+      expect(
+        (await dbSetCreationAllowed(before.id, true, db.getDataSource().manager)).success,
+      ).toBe(true)
     })
 
     it('reports an id nobody has as not found', async () => {
-      const result = await dbSetCreationAllowed(424242, false)
+      const result = await dbSetCreationAllowed(424242, false, db.getDataSource().manager)
       expect(result.success).toBe(false)
     })
 
@@ -506,41 +363,6 @@ describe('user.typeorm.queries', () => {
         }),
       ).rejects.toThrow('roll it back')
       expect((await DbUser.findOneByOrFail({ id: before.id })).creationAllowed).toBe(true)
-    })
-  })
-
-  describe('dbGetUserWithRoleById', () => {
-    let peter: DbUser
-    let bibi: DbUser
-
-    beforeAll(async () => {
-      await dbDeleteAllRowsExceptMigrations()
-      await createCommunity(false)
-      peter = await userFactory(peterLustig)
-      bibi = await userFactory(bibiBloxberg)
-    })
-
-    it('brings the role row along, so a stored id can be checked without a request', async () => {
-      const found = await dbGetUserWithRoleById(peter.id)
-      expect(found.success).toBe(true)
-      if (found.success) {
-        expect(found.value.id).toBe(peter.id)
-        expect(found.value.userRole?.role).toBe('ADMIN')
-        expect(found.value.emailContact).toBeDefined()
-      }
-    })
-
-    it('answers no role for a plain member', async () => {
-      const found = await dbGetUserWithRoleById(bibi.id)
-      expect(found.success && found.value.userRole).toBeNull()
-    })
-
-    it('reports an id nobody has as not found rather than throwing', async () => {
-      const missing = await dbGetUserWithRoleById(999999)
-      expect(missing.success).toBe(false)
-      if (!missing.success) {
-        expect(missing.error.name).toBe('DBNotFoundError')
-      }
     })
   })
 

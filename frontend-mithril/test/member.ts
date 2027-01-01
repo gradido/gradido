@@ -13,12 +13,12 @@ export function tokenOf(sub: string | undefined, more = {}) {
     .replace(/=+$/, '')}.signature`
 }
 
-/** A member as `login` answers, with `gradidoID`. */
+/** A member as `login` answers, in their own view (every setting of theirs given), with `gradidoID`. */
 export function member(gradidoID: string) {
   return {
     gradidoID,
     communityUuid: 'f1e2d3c4-b5a6-4978-8695-a4b3c2d1e0f9',
-    alias: null,
+    alias: 'bibi',
     firstName: 'Bibi',
     lastName: 'Bloxberg',
     language: 'de',
@@ -28,16 +28,16 @@ export function member(gradidoID: string) {
     emailContact: null,
     klickTipp: null,
     avatar: null,
-    avatarVisibleToMembers: null,
+    avatarVisibleToMembers: false,
     creationAllowed: true,
     firstCreationStatus: null,
     aliasSettled: true,
     eventMatchingArrival: null as string | null,
     firstCreationEligible: false,
-    transfersInChat: null,
-    gmsAllowed: null,
-    gmsPublishLocation: null,
-    humhubAllowed: null,
+    transfersInChat: true,
+    gmsAllowed: false,
+    gmsPublishLocation: 'GMS_LOCATION_TYPE_APPROXIMATE',
+    humhubAllowed: false,
     userLocation: null,
     hideAmountGDD: false,
     hideAmountGDT: false,

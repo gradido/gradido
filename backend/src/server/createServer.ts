@@ -6,6 +6,7 @@ import { getLogger, Logger } from 'log4js'
 import { CONFIG } from '@/config'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { openIdConnectRoutes } from '@/openIDConnect'
+import { PasswordHashingRefused } from '@/password/PasswordEncryptor'
 import { apiRoutes } from './api'
 import { context as serverContext } from './context'
 import { cors } from './cors'
@@ -62,8 +63,12 @@ export async function createServer(apolloLogger: Logger): Promise<ServerDef> {
 
     // What a route throws is written to the log and answered without its message: Elysia on
     // its own would send the message to whoever asked. A request that fits no route or no
-    // schema keeps Elysia's answer.
+    // schema keeps Elysia's answer. Passwords refused under load (sign-in, change of the password)
+    // are an expected refusal: answered as the routes answer theirs, with the text.
     .onError(({ code, error }) => {
+      if (error instanceof PasswordHashingRefused) {
+        return status(400, error.message)
+      }
       if (code === 'UNKNOWN' || code === 'INTERNAL_SERVER_ERROR') {
         logger.error('request failed', error)
         return status(500, 'Internal Server Error')

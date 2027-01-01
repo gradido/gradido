@@ -1,6 +1,7 @@
 import * as v from 'valibot'
 import { Duration } from '../data'
 import { avatarColorIndex } from '../data/AvatarColor.logic'
+import { transactionListParameterSchema } from './api.schema'
 import {
   dateSchema,
   dateStringSchema,
@@ -25,6 +26,20 @@ function nullAsUndefined<TSchema extends v.GenericSchema>(schema: TSchema) {
 const uuidWireSchema = v.pipe(
   uuidSchema,
   v.transform((uuid) => uuid.toString()),
+)
+
+/**
+ * The parameters of GET /api/transactions as the address carries them: the ids as text. A client
+ * types a query by the schema's output, and a `Uuid` would travel as JSON, in quotes.
+ */
+export const transactionListParameterWireSchema = v.pipe(
+  transactionListParameterSchema,
+  v.transform(({ counterpartyGradidoId, counterpartyCommunityUuid, ...page }) => ({
+    ...page,
+    counterpartyGradidoId: counterpartyGradidoId && v.parse(uuidWireSchema, counterpartyGradidoId),
+    counterpartyCommunityUuid:
+      counterpartyCommunityUuid && v.parse(uuidWireSchema, counterpartyCommunityUuid),
+  })),
 )
 
 export const durationSchema = v.pipe(

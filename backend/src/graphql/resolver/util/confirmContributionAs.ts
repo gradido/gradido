@@ -5,13 +5,12 @@ import {
   AppDatabase,
   contributionsRepro,
   Contribution as DbContribution,
+  DbFullUser,
   Transaction as DbTransaction,
-  User as DbUser,
   dbInsertEvent,
   dbLockContributionWithUser,
   EventType,
   getLastTransaction,
-  typeOrmUserToUserSelect,
 } from 'database'
 import { getLogger } from 'log4js'
 import { Mutex } from 'redis-semaphore'
@@ -45,7 +44,7 @@ const createLogger = () =>
  */
 export const confirmContributionAs = async (
   id: number,
-  signer: DbUser,
+  signer: DbFullUser,
   clientTimezoneOffset: number,
 ): Promise<void> => {
   const logger = createLogger()
@@ -78,11 +77,7 @@ export const confirmContributionAs = async (
         throw new LogError('Can not confirm contribution since the user was deleted')
       }
       const receivedCallDate = new Date()
-      const dltTransactionPromise = contributionTransaction(
-        contribution,
-        typeOrmUserToUserSelect(signer),
-        receivedCallDate,
-      )
+      const dltTransactionPromise = contributionTransaction(contribution, signer, receivedCallDate)
       const creations = await contributionsRepro().openCreationSums(
         contribution.userId,
         clientTimezoneOffset,
@@ -125,7 +120,7 @@ export const confirmContributionAs = async (
         transaction.userName = user.alias
         transaction.userCommunityUuid = user.communityUuid
         transaction.linkedUserId = signer.id
-        transaction.linkedUserGradidoID = signer.gradidoID
+        transaction.linkedUserGradidoID = signer.gradidoId
         transaction.linkedUserName = signer.alias
         transaction.linkedUserCommunityUuid = signer.communityUuid
         transaction.previous = lastTransaction ? lastTransaction.id : null

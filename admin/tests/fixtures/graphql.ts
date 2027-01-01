@@ -114,6 +114,17 @@ function contributionsVariables(query: URLSearchParams): Variables {
 }
 
 type ContributionList = { contributionCount: number; contributionList: unknown[] }
+type TransactionList = {
+  balance: { balance: string; count: number; linkCount: number; openLinkCount: number }
+  transactions: { id: number; typeId: string; amount: string; balance: string; decay: object }[]
+}
+
+const TYPE_IDS: Record<string, number> = { CREATION: 1, SEND: 2, RECEIVE: 3 }
+
+// as JSON leaves out what is undefined: a REST answer has no null where GraphQL has one
+function withoutNull(value: unknown) {
+  return JSON.parse(JSON.stringify(value, (_key, field) => (field === null ? undefined : field)))
+}
 
 /**
  * The backend's REST routes the Mithril wallet asks (shared/src/api), each answered from the
@@ -128,6 +139,28 @@ const REST_ROUTES: {
   // the status a Failure answers with, its message the text: 500 where the route refuses nothing
   refusal?: number
 }[] = [
+  {
+    path: /\/api\/login$/,
+    fields: (_match, _query, body) => [{ field: 'login', variables: body }],
+    body: ({ login }) => login,
+    refusal: 400,
+  },
+  {
+    path: /\/api\/verify-login$/,
+    fields: () => [{ field: 'verifyLogin' }],
+    // the address is a field of its own there
+    body: ({ verifyLogin }) => {
+      const member = verifyLogin as { emailContact: { email: string } | null }
+      return { ...member, email: member.emailContact?.email }
+    },
+    refusal: 401,
+  },
+  {
+    path: /\/api\/logout$/,
+    fields: (_match, _query, body) => [{ field: 'logout', variables: body }],
+    body: () => ({ signedOut: true }),
+    refusal: 401,
+  },
   {
     path: /\/api\/opt-in\/([^/]+)$/,
     fields: (match) => [
@@ -243,6 +276,43 @@ const REST_ROUTES: {
       pendingEmailChange,
       aliasStatus,
     }),
+  },
+  {
+    path: /\/api\/transactions$/,
+    // the variables the old wallet's query has: `counterparty` the member it is narrowed to
+    fields: (_match, query) => [
+      {
+        field: 'transactionList',
+        variables: {
+          currentPage: Number(query.get('currentPage')),
+          pageSize: Number(query.get('pageSize')),
+          counterparty: query.has('counterpartyGradidoId')
+            ? {
+                gradidoID: query.get('counterpartyGradidoId'),
+                communityUuid: query.get('counterpartyCommunityUuid'),
+              }
+            : null,
+        },
+      },
+    ],
+    // the virtual rows of the GraphQL list are fields of their own; the wire leaves out what is null
+    body: ({ transactionList }) => {
+      const { balance, transactions } = transactionList as TransactionList
+      const decay = transactions.find(({ typeId }) => typeId === 'DECAY')
+      const links = transactions.find(({ typeId }) => typeId === 'LINK_SUMMARY')
+      return withoutNull({
+        balance: balance.balance,
+        count: balance.count,
+        linkCount: balance.linkCount,
+        openLinkCount: balance.openLinkCount,
+        decayToNow: decay && { ...decay.decay, duration: undefined, balance: decay.balance },
+        openLinksAmount: links?.amount,
+        // the route names a kind by its number (TransactionTypeId)
+        transactions: transactions
+          .filter(({ id }) => id > 0)
+          .map((row) => ({ ...row, typeId: TYPE_IDS[row.typeId] })),
+      })
+    },
   },
   {
     path: /\/api\/support-tickets$/,
@@ -385,10 +455,18 @@ const mockGraphql = async (page: Page) => {
         }
         values[field] = value
       }
+      // as the server: a token only for a sign-in or a POST asked with one
+      const renews =
+        route.request().method() === 'POST' &&
+        (Boolean(route.request().headers().authorization) || 'login' in values)
       const body = rest.body(values)
       return body === null
         ? route.fulfill({ status: 404, body: 'Not Found' })
-        : route.fulfill({ json: body })
+        : route.fulfill({
+            json: body,
+            headers:
+              token && renews ? { token, 'access-control-expose-headers': 'token' } : undefined,
+          })
     },
   )
 

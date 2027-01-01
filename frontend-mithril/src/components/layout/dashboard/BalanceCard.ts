@@ -47,10 +47,10 @@ const balanceCardVariants = {
 /** One account, GDD or GDT, with the eye that hides its amount (on this device and the next). */
 export class BalanceCard<T> implements m.ClassComponent<BalanceCardAttrs<T>> {
   oninit({ attrs: { resource } }: m.CVnode<BalanceCardAttrs<T>>) {
-    resource.ensureLoaded(0)
+    resource.ensureLoaded(undefined, 0)
   }
   onupdate({ attrs: { resource } }: m.CVnode<BalanceCardAttrs<T>>) {
-    resource.ensureLoaded(RESOURCE_VOLATILE_AGE_MS)
+    resource.ensureLoaded(undefined, RESOURCE_VOLATILE_AGE_MS)
   }
 
   async #updateHideFieldState(hideField: 'hideAmountGDD' | 'hideAmountGDT', hidden: boolean) {

@@ -1,10 +1,9 @@
 // AI-GENERATED — not an architecture reference
 import { MaxLength, MinLength } from 'class-validator'
-import { GradidoUnit } from 'shared'
+import { GradidoUnit, THANK_YOU_CARD_LABEL_MAX_CHARS } from 'shared'
 import { ArgsType, Field } from 'type-graphql'
 import {
   THANK_YOU_CARD_CODE_MAX_CHARS,
-  THANK_YOU_CARD_LABEL_MAX_CHARS,
   THANK_YOU_CARD_MEMO_MAX_CHARS,
 } from '@/data/ThankYouCard.logic'
 import { IsPositiveGradidoUnit } from '../validator/GradidoUnit'

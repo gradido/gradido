@@ -1,6 +1,8 @@
 // AI-GENERATED — not an architecture reference
+
 import CONFIG from '@frontend/config'
 import m from 'mithril'
+import { RoleNames } from 'shared/browser'
 import { icon } from '@/components/ui/icon'
 import { firstCreation, thankYouCard } from '@/data/Resource'
 import { session } from '@/data/Session'
@@ -52,7 +54,7 @@ export class SettingsMenu implements m.ClassComponent<SettingsMenuAttrs> {
   oninit() {
     thankYouCard.ensureLoaded()
     // the function tests are an admin's
-    if (session.state.member?.role === 'ADMIN') {
+    if (session.state.member?.role === RoleNames.ADMIN) {
       firstCreation.ensureLoaded()
     }
   }
@@ -90,7 +92,7 @@ export class SettingsMenu implements m.ClassComponent<SettingsMenuAttrs> {
       entries.push({ page: 'communities', label: t('settings.community'), glyph: accountGroup })
     }
     if (
-      member?.role === 'ADMIN' &&
+      member?.role === RoleNames.ADMIN &&
       firstCreation.value?.firstCreationStatus.functionTestsEnabled === true
     ) {
       entries.push({

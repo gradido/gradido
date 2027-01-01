@@ -3,18 +3,14 @@ import { creationGroupLabel } from '@frontend/utils/creationGroupLabel'
 import type { PictureInput } from '@frontend/utils/messagePicture'
 import m from 'mithril'
 import { MESSAGE_MAX_CHARS } from 'shared/browser'
-import {
-  clickable,
-  groupLine,
-  statusBadge,
-  threadArrow,
-} from '@/components/contributions/ContributionRow'
+import { groupLine, statusBadge } from '@/components/contributions/ContributionRow'
 import rowClasses from '@/components/contributions/ContributionRow.module.css'
 import { supportPicture } from '@/components/thread/pictureQueries'
 import { Thread } from '@/components/thread/Thread'
 import { WordsWithPicture } from '@/components/thread/WordsWithPicture'
 import { BusyButton } from '@/components/ui/BusyButton'
-import { Collapse } from '@/components/ui/Collapse'
+import { Collapse, collapseArrow } from '@/components/ui/Collapse'
+import { clickable } from '@/components/ui/clickable'
 import { icon } from '@/components/ui/icon'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
 import { SUPPORT_TICKET_SIGNS } from '@/data/Contribution.logic'
@@ -239,7 +235,7 @@ export class SupportTicketRow implements m.ClassComponent<SupportTicketRowAttrs>
         ),
         m(
           '.col-md-1.col-lg-1.col-12.text-end.align-items-center',
-          hasThread && threadArrow(open, ontoggle),
+          hasThread && collapseArrow(open, ontoggle, t('Chat')),
         ),
       ),
       hasThread &&

@@ -75,8 +75,9 @@ export const WALLET = {
   // the information
   listContributionLinks: { links: [], count: 0 },
   searchAdminUsers: { userCount: 0, userList: [] },
-  // the settings
+  // the settings; the old wallet checks the user name its field holds
   thankYouCardSettings: null,
+  checkUsername: true,
   thankYouCards: [],
   pendingEmailChange: null,
   // creating, the support and matching

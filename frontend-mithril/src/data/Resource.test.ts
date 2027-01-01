@@ -6,7 +6,7 @@ import '../../test/browserStub'
 // the answers the question gives, in the order they are asked for; each resolves when told to
 let answers: ((value: unknown) => void)[] = []
 const ask = mock(
-  (_variables: Record<string, unknown>) =>
+  (_variables?: { of: string }) =>
     new Promise<Result<{ balance: number }>>((resolve) =>
       answers.push(resolve as (value: unknown) => void),
     ),
@@ -28,7 +28,7 @@ beforeEach(() => {
 
 describe('Resource', () => {
   it('asks once for two readers and keeps the answer', async () => {
-    const fact = new Resource(ask)
+    const fact = new Resource(() => ask())
     const both = Promise.all([fact.ensureLoaded(), fact.ensureLoaded()])
     answers[0](answer(5))
     await both
@@ -37,7 +37,7 @@ describe('Resource', () => {
   })
 
   it('asks anew after a write, over a question on its way and right after an answer', async () => {
-    const fact = new Resource(ask)
+    const fact = new Resource(() => ask())
     const before = fact.ensureLoaded()
     const after = fact.askAnew()
     expect(ask).toHaveBeenCalledTimes(2)
@@ -63,7 +63,7 @@ describe('Resource', () => {
   })
 
   it('asks again only once the answer is older than its limit, whatever was read', async () => {
-    const fact = new Resource(ask, { maxAge: 60_000 })
+    const fact = new Resource(() => ask(), { maxAge: 60_000 })
     const first = fact.ensureLoaded()
     answers[0](answer(5))
     await first
@@ -81,10 +81,10 @@ describe('Resource', () => {
   })
 
   it('asks no new question while one is on its way, however current it is to be', async () => {
-    const fact = new Resource(ask)
-    const first = fact.ensureLoaded(0)
+    const fact = new Resource(() => ask())
+    const first = fact.ensureLoaded(undefined, 0)
     setSystemTime(new Date('2026-11-21T10:00:01Z'))
-    const second = fact.ensureLoaded(0)
+    const second = fact.ensureLoaded(undefined, 0)
     expect(second).toBe(first)
     expect(ask).toHaveBeenCalledTimes(1)
     expect(fact.isLoading()).toBe(true)
@@ -95,12 +95,12 @@ describe('Resource', () => {
   })
 
   it('keeps the value and says why where a question fails', async () => {
-    const fact = new Resource(ask)
+    const fact = new Resource(() => ask())
     const first = fact.ensureLoaded()
     answers[0](answer(5))
     await first
     setSystemTime(new Date('2026-11-21T10:00:01Z'))
-    const failed = fact.ensureLoaded(0)
+    const failed = fact.ensureLoaded(undefined, 0)
     answers[1]({ success: false, error: new Error('no network') })
     await failed
     expect(fact.value).toEqual({ balance: 5 })
@@ -109,10 +109,10 @@ describe('Resource', () => {
 
   // a struggling server is not asked again too soon: 2^(6+n) ms after n failures in a row
   it('waits longer after each failure in a row, counted from the last answer, at most its limit', async () => {
-    const fact = new Resource(ask, { maxAge: 300 })
+    const fact = new Resource(() => ask(), { maxAge: 300 })
     let now = new Date('2026-11-21T10:00:00Z').getTime()
     const fail = async () => {
-      const failed = fact.ensureLoaded(0)
+      const failed = fact.ensureLoaded(undefined, 0)
       answers[ask.mock.calls.length - 1]({ success: false, error: new Error('no network') })
       await failed
     }
@@ -120,7 +120,7 @@ describe('Resource', () => {
     const failAfter = async (waitMs: number) => {
       const asked = ask.mock.calls.length
       setSystemTime(new Date(now + waitMs - 1))
-      await fact.ensureLoaded(0)
+      await fact.ensureLoaded(undefined, 0)
       expect(ask).toHaveBeenCalledTimes(asked)
       now += waitMs + 1
       setSystemTime(new Date(now))
@@ -136,7 +136,7 @@ describe('Resource', () => {
     // an answer ends the wait
     now += 301
     setSystemTime(new Date(now))
-    const answered = fact.ensureLoaded(0)
+    const answered = fact.ensureLoaded(undefined, 0)
     answers[3](answer(5))
     await answered
     expect(fact.getMinAgeMs()).toBe(100)
@@ -144,33 +144,33 @@ describe('Resource', () => {
 
   // `request` throws for a mistake in the code, or a token the wallet cannot read
   it('hands on what the question throws, and asks again for the next reader after the wait', async () => {
-    const fact = new Resource(ask)
+    const fact = new Resource(() => ask())
     ask.mockImplementationOnce(() => Promise.reject(new Error('Invalid Login Response')))
     await expect(fact.ensureLoaded()).rejects.toThrow('Invalid Login Response')
     setSystemTime(new Date('2026-11-21T10:00:00.101Z'))
-    const second = fact.ensureLoaded(0)
+    const second = fact.ensureLoaded(undefined, 0)
     answers[0](answer(5))
     await second
     expect(fact.value).toEqual({ balance: 5 })
   })
 
   it('counts an answer of up to 100 ms as current', async () => {
-    const fact = new Resource(ask)
-    const first = fact.ensureLoaded(0)
+    const fact = new Resource(() => ask())
+    const first = fact.ensureLoaded(undefined, 0)
     answers[0](answer(5))
     await first
     setSystemTime(new Date('2026-11-21T10:00:00.100Z'))
-    await fact.ensureLoaded(0)
+    await fact.ensureLoaded(undefined, 0)
     expect(ask).toHaveBeenCalledTimes(1)
     setSystemTime(new Date('2026-11-21T10:00:00.101Z'))
-    fact.ensureLoaded(0)
+    fact.ensureLoaded(undefined, 0)
     expect(ask).toHaveBeenCalledTimes(2)
   })
 
   it('asks anew with other variables, and drops the answer to the last ones', async () => {
-    const fact = new Resource(ask)
-    const first = fact.ensureLoaded(undefined, { of: 'a' })
-    const second = fact.ensureLoaded(undefined, { of: 'b' })
+    const fact = new Resource((variables: { of: string }) => ask(variables))
+    const first = fact.ensureLoaded({ of: 'a' })
+    const second = fact.ensureLoaded({ of: 'b' })
     expect(ask).toHaveBeenCalledTimes(2)
     answers[0](answer(1))
     await first
@@ -180,17 +180,17 @@ describe('Resource', () => {
     expect(fact.value).toEqual({ balance: 2 })
     expect(fact.isLoading()).toBe(false)
     // the same again counts as asked
-    await fact.ensureLoaded(undefined, { of: 'b' })
+    await fact.ensureLoaded({ of: 'b' })
     expect(ask).toHaveBeenCalledTimes(2)
-    fact.ensureLoaded(undefined, { of: 'a' })
+    fact.ensureLoaded({ of: 'a' })
     expect(fact.value).toBeUndefined()
     expect(fact.isLoading()).toBe(true)
   })
 
   // the placeholder asks again without knowing the question
   it('says it failed until asked again, and asks again with the last variables', async () => {
-    const fact = new Resource(ask)
-    const first = fact.ensureLoaded(undefined, { of: 'b' })
+    const fact = new Resource((variables: { of: string }) => ask(variables))
+    const first = fact.ensureLoaded({ of: 'b' })
     answers[0]({ success: false, error: new Error('no network') })
     await first
     expect(fact.hasErrors()).toBe(true)
@@ -212,20 +212,20 @@ describe('Resource', () => {
     it("is not asked for while only that holds, and again once the hour's token is back", async () => {
       let state = SessionStateType.Full
       const sessionState = spyOn(session, 'getSessionStateType').mockImplementation(() => state)
-      const fact = new Resource(ask, { updatableInLiteMode: false })
+      const fact = new Resource(() => ask(), { updatableInLiteMode: false })
       const first = fact.ensureLoaded()
       answers[0](answer(5))
       await first
 
       state = SessionStateType.Lite
       setSystemTime(new Date('2026-11-21T10:00:01Z'))
-      await fact.ensureLoaded(0)
+      await fact.ensureLoaded(undefined, 0)
       expect(ask).toHaveBeenCalledTimes(1)
       // what was kept stays, the page shows it hidden
       expect(fact.value).toEqual({ balance: 5 })
 
       state = SessionStateType.Full
-      const second = fact.ensureLoaded(0)
+      const second = fact.ensureLoaded(undefined, 0)
       expect(ask).toHaveBeenCalledTimes(2)
       answers[1](answer(7))
       await second

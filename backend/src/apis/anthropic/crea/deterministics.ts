@@ -6,10 +6,10 @@
 // the authoritative discrepancy flag. Kept pure and side-effect-free so it is
 // unit-testable without the Anthropic API.
 
+import { GDD_PER_HOUR } from 'shared'
 import { guessGender } from './nameGender'
 
 // Gradido time-value calibration: 1 hour = 20 GDD; monthly cap 50 h / 1000 GDD.
-export const GDD_PER_HOUR = 20
 export const MONTHLY_CAP_HOURS = 50
 export const MONTHLY_CAP_GDD = MONTHLY_CAP_HOURS * GDD_PER_HOUR // 1000
 

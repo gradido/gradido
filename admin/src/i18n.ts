@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
-import { timeAgo } from '@/data/RelativeTime.logic'
+import { largestTimeUnit } from 'shared/browser'
 import en from '@/locales/en.json'
 
 type Messages = { [key: string]: string | Messages }
@@ -116,5 +116,7 @@ export const n = (value: number, format?: 'decimal') =>
  * languages; date-fns, which the old admin took, only five, and it said "etwa" and "fast" around
  * the number.
  */
-export const distanceToNow = (date: Date) =>
-  new Intl.RelativeTimeFormat(locale, { numeric: 'always' }).format(...timeAgo(date, new Date()))
+export const distanceToNow = (date: Date) => {
+  const [count, unit] = largestTimeUnit(date, new Date())
+  return new Intl.RelativeTimeFormat(locale, { numeric: 'always' }).format(-count, unit)
+}

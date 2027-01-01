@@ -5,6 +5,7 @@ import { getLogger } from 'config-schema/test/testSetup'
 import {
   User as DbUser,
   dbClearGmsRegistration,
+  dbFindUserById,
   dbFindUsersWithEmailContactByIds,
   dbMarkUsersGmsRegistered,
   dbSelectActiveMatchingEntriesByUserIds,
@@ -43,6 +44,7 @@ jest.mock('database', () => {
     ...actual,
     getHomeCommunityDrizzle: jest.fn(),
     dbClearGmsRegistration: jest.fn(),
+    dbFindUserById: jest.fn(),
     dbFindUsersWithEmailContactByIds: jest.fn(),
     dbSelectActiveMatchingEntriesByUserIds: jest.fn(),
     dbMarkUsersGmsRegistered: jest.fn(),
@@ -61,8 +63,10 @@ const homeCommunityMock = getHomeCommunityDrizzle as jest.Mock
 const clearRegistrationMock = dbClearGmsRegistration as jest.Mock
 const markRegisteredMock = dbMarkUsersGmsRegistered as jest.Mock
 const selectEntriesMock = dbSelectActiveMatchingEntriesByUserIds as jest.Mock
-// How the account stands when a hand-over ends: there (one row) or deleted (none).
-const accountNowMock = dbFindUsersWithEmailContactByIds as jest.Mock
+// The restored account as it is read anew for the hand-over: one row, or none.
+const restoredMock = dbFindUsersWithEmailContactByIds as jest.Mock
+// How the account stands when a hand-over ends: there (the row) or deleted (null).
+const accountNowMock = dbFindUserById as jest.Mock
 
 const API_KEY = 'gms-test-key'
 const HOME_COM = { gmsApiKey: API_KEY }
@@ -129,7 +133,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
     clearRegistrationMock.mockResolvedValue({ success: true })
     markRegisteredMock.mockResolvedValue(undefined)
     selectEntriesMock.mockResolvedValue([liveEntry])
-    accountNowMock.mockResolvedValue([member()])
+    accountNowMock.mockResolvedValue(member())
   })
 
   afterEach(() => {
@@ -336,7 +340,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
         await returnRestoredUserToGms(member())
 
         expect(accountNowMock).toHaveBeenCalledTimes(1)
-        expect(accountNowMock).toHaveBeenCalledWith([7])
+        expect(accountNowMock).toHaveBeenCalledWith(7)
         expect(upsertMock.mock.invocationCallOrder[0]).toBeLessThan(
           accountNowMock.mock.invocationCallOrder[0],
         )
@@ -344,7 +348,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
       })
 
       it('takes the member off once more where the account was deleted meanwhile', async () => {
-        accountNowMock.mockResolvedValue([])
+        accountNowMock.mockResolvedValue(null)
         await returnRestoredUserToGms(member())
 
         expect(deleteMock).toHaveBeenCalledTimes(1)
@@ -354,7 +358,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
       // Whether the GMS took them or not is not known for sure where the call failed.
       it('looks at the account as well where the hand-over did not get through', async () => {
         upsertMock.mockRejectedValue(new Error('timeout'))
-        accountNowMock.mockResolvedValue([])
+        accountNowMock.mockResolvedValue(null)
         await returnRestoredUserToGms(member())
 
         expect(deleteMock).toHaveBeenCalledWith(API_KEY, MEMBER_UUID)
@@ -460,11 +464,11 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
         await comesLate()
         expect(deleteMock).not.toHaveBeenCalled()
 
-        accountNowMock.mockResolvedValue([])
+        accountNowMock.mockResolvedValue(null)
         arrives(true)
         await letItGoOn()
 
-        expect(accountNowMock).toHaveBeenCalledWith([7])
+        expect(accountNowMock).toHaveBeenCalledWith(7)
         expect(deleteMock).toHaveBeenCalledTimes(1)
         expect(deleteMock).toHaveBeenCalledWith(API_KEY, MEMBER_UUID)
       })
@@ -472,11 +476,11 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
       it('leaves the member where the account still stands', async () => {
         await comesLate()
 
-        accountNowMock.mockResolvedValue([member()])
+        accountNowMock.mockResolvedValue(member())
         arrives(true)
         await letItGoOn()
 
-        expect(accountNowMock).toHaveBeenCalledWith([7])
+        expect(accountNowMock).toHaveBeenCalledWith(7)
         expect(deleteMock).not.toHaveBeenCalled()
       })
 
@@ -501,11 +505,11 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
   describe('returnRestoredAccountToGms', () => {
     it('reads the row anew and hands that member over', async () => {
       const asItStandsNow = member({ alias: 'bibi-now' })
-      accountNowMock.mockResolvedValueOnce([asItStandsNow])
+      restoredMock.mockResolvedValueOnce([asItStandsNow])
 
       await returnRestoredAccountToGms(7)
 
-      expect(accountNowMock).toHaveBeenNthCalledWith(1, [7])
+      expect(restoredMock).toHaveBeenCalledWith([7])
       expect(upsertMock).toHaveBeenCalledTimes(1)
       const [, gmsUsers] = upsertMock.mock.calls[0]
       expect(gmsUsers[0].uuid).toBe(MEMBER_UUID)
@@ -514,7 +518,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
 
     // Deleted again between the restore and this read: there is no row, and nobody to hand over.
     it('hands nobody over where the account is deleted again by then', async () => {
-      accountNowMock.mockResolvedValueOnce([])
+      restoredMock.mockResolvedValueOnce([])
 
       await returnRestoredAccountToGms(7)
 
@@ -527,7 +531,7 @@ describe('the GMS and an account the moderation deletes or brings back', () => {
     // ⛔ The account is restored by now. A row that cannot be read for the GMS is no reason
     // to tell the moderator that restoring failed.
     it('does not fail where the row cannot be read, and says whose', async () => {
-      accountNowMock.mockRejectedValueOnce(new Error('Connection lost'))
+      restoredMock.mockRejectedValueOnce(new Error('Connection lost'))
 
       await expect(returnRestoredAccountToGms(7)).resolves.toBeUndefined()
 

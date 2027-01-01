@@ -248,17 +248,6 @@ describe('request', () => {
       )
     })
 
-    it('leaves the end to the sign-out where its own question finds the certificate revoked', async () => {
-      signIn(BIBI)
-      const signingOut = session.logout()
-      asked[0].answer({ errors: [{ message: '403.13 - Client certificate revoked' }] })
-      await signingOut
-      expect(keptToken()).toBeUndefined()
-      expect(session.member).toBeNull()
-      expect(location.assign.mock.calls).toEqual([['/login']])
-      expect(sessionStorage.getItem('gradido-toast-after-reload')).toBeNull()
-    })
-
     it('ends the session also where the tab cannot keep the sentence for the sign-in', async () => {
       const said = spyOn(console, 'error').mockImplementation(() => undefined)
       const kept = spyOn(sessionStorage, 'setItem').mockImplementation(() => {

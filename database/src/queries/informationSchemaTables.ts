@@ -1,6 +1,15 @@
 import { sql } from 'drizzle-orm'
 import { drizzleDb } from '../AppDatabase'
 import { MIGRATIONS_TABLE } from '../config/const'
+import { invalidateCommunities } from './communities'
+import { invalidateCreationGroups } from './creationGroups'
+
+// what the tables held is gone, and with it every copy a cache keeps: a test file that empties
+// them starts without what an earlier one left in the caches of this process
+function invalidateCaches(): void {
+  invalidateCommunities()
+  invalidateCreationGroups()
+}
 
 /**
  * Empties every table of the current database except `migrations`, in one round trip: the
@@ -30,6 +39,7 @@ export async function dbDeleteAllRowsExceptMigrations(): Promise<void> {
       END
     `),
   )
+  invalidateCaches()
 }
 
 /**
@@ -72,6 +82,7 @@ export async function dbTruncateAllRowsExceptMigrations(): Promise<void> {
       END
     `),
   )
+  invalidateCaches()
 }
 
 // InnoDB answers from a cache that it renews only after 100 ms without a read: asked more often,

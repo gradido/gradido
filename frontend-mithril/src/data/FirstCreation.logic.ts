@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { FIRST_CREATION_MAX_ENTRIES } from 'shared/browser'
 
 /**
  * The beginnings of a sentence the window offers, by category. The keys are the server's catalog
@@ -52,8 +53,6 @@ export type FirstCreationCheck = (typeof FIRST_CREATION_CHECKS)[number]
 
 /** The beginnings a folded category shows. */
 export const FIRST_CREATION_STEMS_VISIBLE = 3
-/** What the server takes at most (`TOO_MANY`). */
-export const FIRST_CREATION_MAX_ENTRIES = 10
 /** The member's own words an entry needs. */
 export const FIRST_CREATION_MIN_WORDS = 3
 

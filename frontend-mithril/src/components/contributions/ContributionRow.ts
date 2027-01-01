@@ -1,15 +1,15 @@
 // AI-GENERATED — not an architecture reference
 import { creationGroupLabels } from '@frontend/utils/creationGroupLabel'
 import m from 'mithril'
+import { collapseArrow } from '@/components/ui/Collapse'
+import { clickable } from '@/components/ui/clickable'
 import { icon } from '@/components/ui/icon'
 import type { Sign } from '@/components/ui/Legend'
-import { VariantIcon } from '@/components/ui/VariantIcon'
+import { IconType, iconBadge, VariantIcon } from '@/components/ui/VariantIcon'
 import { formatGddForView } from '@/components/ui/viewHelper'
 import { CONTRIBUTION_SIGNS, hoursOf } from '@/data/Contribution.logic'
 import { d, locale, t } from '@/i18n'
 import type { CommunityContribution, ContributionStatus } from '@/schema'
-import arrowDownCircle from '~icons/bi/arrow-down-circle'
-import arrowUpCircle from '~icons/bi/arrow-up-circle'
 import classes from './ContributionRow.module.css'
 
 // whole names: PurgeCSS keeps only names it finds
@@ -40,11 +40,7 @@ export type ContributionRowAttrs = {
 
 /** A list's round sign of a state: `badge` its colour, named whole (`text-bg-primary`). */
 export function statusBadge(sign: Sign, badge: string) {
-  return m(
-    'span.b-avatar.rounded-5.badge',
-    { class: badge, style: { width: '4.55em', height: '4.55em' } },
-    m('span.b-avatar-custom', m(VariantIcon, { icon: sign.icon, variant: 'white' })),
-  )
+  return iconBadge(sign.icon, { variant: 'white', badge: `rounded-5 ${badge}`, size: '4.55em' })
 }
 
 /** The groups a row is filed in, or that it is in none. */
@@ -54,36 +50,6 @@ export function groupLine(label: string) {
     label
       ? m('span', label)
       : m('span.fw-normal.fst-italic.text-muted', t('contribution.creationGroup.none')),
-  )
-}
-
-/** What makes a row's action a button to the keys as well: Enter and Space click it. */
-export function clickable(onclick: () => void) {
-  return {
-    role: 'button',
-    tabindex: 0,
-    onclick,
-    onkeydown: (event: KeyboardEvent) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault()
-        onclick()
-      }
-    },
-  }
-}
-
-/** The arrow that opens and shuts a row's thread. */
-export function threadArrow(open: boolean, onclick: () => void) {
-  return m(
-    'div',
-    // the icon is hidden from screen readers: the name and the state are said here
-    { ...clickable(onclick), 'aria-label': t('Chat'), 'aria-expanded': String(open) },
-    m(
-      '.collapse-icon.text-end',
-      open
-        ? icon(arrowUpCircle, { class: 'text-black h1' })
-        : icon(arrowDownCircle, { class: 'text-muted h1' }),
-    ),
   )
 }
 
@@ -142,7 +108,7 @@ export class ContributionRow implements m.ClassComponent<ContributionRowAttrs> {
               status === 'DENIED' &&
               m(
                 '.fw-bold',
-                m(VariantIcon, { icon: 'x-circle', variant: 'danger' }),
+                m(VariantIcon, { icon: IconType.xCircle, variant: 'danger' }),
                 ` ${t('contribution.alert.denied')}`,
               ),
             !community && status === 'DELETED'
@@ -151,7 +117,7 @@ export class ContributionRow implements m.ClassComponent<ContributionRowAttrs> {
           ),
           m(
             '.col-md-1.col-lg-1.col-12.text-end.align-items-center',
-            threadOpen !== undefined && onthread && threadArrow(threadOpen, onthread),
+            threadOpen !== undefined && onthread && collapseArrow(threadOpen, onthread, t('Chat')),
           ),
         ),
         actions &&
