@@ -37,6 +37,10 @@ export type FieldAttrs<TSchema extends v.GenericSchema<string, unknown>> = m.Att
   keptLines?: number
   /** a button at its end that empties it */
   clearable?: boolean
+  /** says what is wrong also where the field was never left: the page was asked to go on */
+  touched?: boolean
+  /** the label's classes instead of the form's: `small`, where the numbers are the big thing */
+  labelClass?: string
   /** what stands around the input, under its label: the paperclip beside it (`withClip`) */
   around?: (control: m.Vnode) => m.Children
 }
@@ -155,12 +159,17 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
       keptLines,
       clearable,
       around,
+      labelClass = 'form-label d-block',
+      touched,
       'data-test': dataTest,
       ...input
     },
   }: m.Vnode<FieldAttrs<TSchema>>) {
     this.#refusal = refusal
     this.#pending = pending
+    if (touched) {
+      this.setTouched()
+    }
     const parsed = this.check(schema)
     const state = this.state
     const id = input.id ?? `${input.name}-input-field`
@@ -179,7 +188,7 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
       m(
         '.b-form-group',
         { role: 'group', 'data-test': dataTest },
-        m('label.form-label.d-block', { for: id }, label),
+        m('label', { for: id, class: labelClass }, label),
         clearable
           ? m(
               '.input-group',

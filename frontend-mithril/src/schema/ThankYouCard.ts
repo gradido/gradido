@@ -30,3 +30,37 @@ const changedCardSchema = v.object({ id: v.number() })
 export const createThankYouCardSchema = v.object({ createThankYouCard: changedCardSchema })
 export const blockThankYouCardSchema = v.object({ blockThankYouCard: changedCardSchema })
 export const unblockThankYouCardSchema = v.object({ unblockThankYouCard: changedCardSchema })
+
+const paymentStatusSchema = v.picklist([
+  'SUCCESS',
+  'CARD_UNKNOWN',
+  'CARD_BLOCKED',
+  'CARD_NOT_SET_UP',
+  'OWN_CARD',
+  'WRONG_PIN',
+  'BLOCKED_NOW',
+  'LIMIT_PER_PAYMENT_EXCEEDED',
+  'LIMIT_PER_DAY_EXCEEDED',
+  'NOT_ENOUGH_GDD',
+  'REQUEST_GONE',
+])
+export type PaymentStatus = v.InferOutput<typeof paymentStatusSchema>
+
+export const paymentTargetSchema = v.object({
+  thankYouCardPaymentTarget: v.object({
+    status: paymentStatusSchema,
+    cardLabel: v.nullable(v.string()),
+  }),
+})
+
+export const createPaymentSchema = v.object({
+  createThankYouCardPayment: v.object({ id: v.number() }),
+})
+
+export const confirmPaymentSchema = v.object({
+  confirmThankYouCardPayment: v.object({
+    status: paymentStatusSchema,
+    attemptsLeft: v.nullable(v.number()),
+    payerName: v.nullable(v.string()),
+  }),
+})

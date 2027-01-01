@@ -49,3 +49,31 @@ export const unblockThankYouCard = gql`
     }
   }
 `
+
+/** The card a till scanned: whether it pays, and the label printed on it (on SUCCESS only). */
+export const thankYouCardPaymentTarget = gql`
+  query ($code: String!) {
+    thankYouCardPaymentTarget(code: $code) {
+      status
+      cardLabel
+    }
+  }
+`
+
+export const createThankYouCardPayment = gql`
+  mutation ($code: String!, $amount: GradidoUnit!, $memo: String!) {
+    createThankYouCardPayment(code: $code, amount: $amount, memo: $memo) {
+      id
+    }
+  }
+`
+
+export const confirmThankYouCardPayment = gql`
+  mutation ($paymentId: Int!, $pin: String!) {
+    confirmThankYouCardPayment(paymentId: $paymentId, pin: $pin) {
+      status
+      attemptsLeft
+      payerName
+    }
+  }
+`

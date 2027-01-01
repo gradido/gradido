@@ -159,10 +159,13 @@ export const balance = new Resource(() =>
   restRequest((headers) => restClient.api.balance.get({ headers }), balanceResultSchema),
 )
 
-/** The thank-you card's limits and the cards: read by the settings menu and the card's page. */
-export const thankYouCard = new Resource(
-  () => request(thankYouCardDocument, {}, thankYouCardSchema),
-  { updatableInLiteMode: false },
+/**
+ * The thank-you card's limits and the cards: read by the settings menu and the card's page. Asked
+ * under the long-lived sign-in as well, where `request` asks for the password first: the card's
+ * page is behind no settings guard.
+ */
+export const thankYouCard = new Resource(() =>
+  request(thankYouCardDocument, {}, thankYouCardSchema),
 )
 
 /** What the account's page shows that is not the member's own: the address, the names left. */
