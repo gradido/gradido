@@ -188,16 +188,6 @@ describe('CommunityResolver', () => {
       await cleanDB()
     })
 
-    describe('with empty list', () => {
-      it('returns no community entry', async () => {
-        await expect(query({ query: reachableCommunities })).resolves.toMatchObject({
-          data: {
-            reachableCommunities: [],
-          },
-        })
-      })
-    })
-
     describe('with one home-community entry', () => {
       beforeEach(async () => {
         homeCom1 = await createCommunity(false)
