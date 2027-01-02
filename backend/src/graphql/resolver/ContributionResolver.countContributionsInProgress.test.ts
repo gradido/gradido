@@ -9,13 +9,14 @@ import {
   ContributionType,
   contributionsTable,
   DbUser,
-  dbCountContributionsInProgressByUserId,
+  dbCountContributions,
   drizzleDb,
   userContactsTable,
   usersTable,
 } from 'database'
 import { eq } from 'drizzle-orm'
 import { gql } from 'graphql-tag'
+import { GradidoUnit } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import { login } from '@/seeds/graphql/mutations'
@@ -36,9 +37,7 @@ jest.mock('database', () => {
   return {
     __esModule: true,
     ...original,
-    dbCountContributionsInProgressByUserId: jest.fn(
-      original.dbCountContributionsInProgressByUserId,
-    ),
+    dbCountContributions: jest.fn(original.dbCountContributions),
   }
 })
 
@@ -95,14 +94,17 @@ const loginAs = async (email: string): Promise<void> => {
 }
 
 const contribution = (userId: number, status: ContributionStatus, deletedAt: Date | null = null) =>
-  drizzleDb().insert(contributionsTable).values({
-    userId,
-    memo: 'Ich habe im Garten geholfen',
-    type: ContributionType.USER,
-    status,
-    contributionDate: new Date(),
-    deletedAt,
-  })
+  drizzleDb()
+    .insert(contributionsTable)
+    .values({
+      userId,
+      memo: 'Ich habe im Garten geholfen',
+      amount: GradidoUnit.fromNumber(100),
+      type: ContributionType.USER,
+      status,
+      contributionDate: new Date(),
+      deletedAt,
+    })
 
 beforeAll(async () => {
   const testEnv = await testEnvironment(getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.server.LogError`))
@@ -145,7 +147,7 @@ describe('countContributionsInProgress', () => {
 
   it('answers null where it cannot count, and the chat beside it goes on', async () => {
     await loginAs('bibi@bloxberg.de')
-    ;(dbCountContributionsInProgressByUserId as jest.Mock).mockRejectedValueOnce(
+    ;(dbCountContributions as jest.Mock).mockRejectedValueOnce(
       Object.assign(new Error('the database is gone'), { code: 'ECONNRESET' }),
     )
     const res: any = await query({ query: chatBeat })

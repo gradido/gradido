@@ -7,6 +7,7 @@ import {
   contributionsRepro,
   contributionsTable,
   DbUser,
+  DRIZZLE_CONNECTION_LIMIT,
   dbWaitUntilRowLockAwaited,
   drizzleDb,
   transactionsTable,
@@ -20,6 +21,7 @@ import {
   adminCreateContributionMessage,
   adminDeleteContribution,
   adminUpdateContribution,
+  assignContributionCreationGroups,
   confirmContribution,
   createContribution,
   createContributionMessage,
@@ -160,6 +162,13 @@ const requests: [string, string, DocumentNode, () => object, string][] = [
   ['its deletion by the member', BIBI, deleteContribution, () => ({ id }), NOT_DELETED],
   ['its deletion by the moderation', PETER, adminDeleteContribution, () => ({ id }), NOT_DELETED],
   ['its denial', PETER, denyContribution, () => ({ id }), 'Contribution not found'],
+  [
+    'a change of its groups',
+    PETER,
+    assignContributionCreationGroups,
+    () => ({ contributionId: id, creationGroupIds: [] }),
+    'Cannot change the group of a closed contribution',
+  ],
 ]
 
 describe('a contribution that is confirmed while another request for it comes in', () => {
@@ -204,7 +213,8 @@ describe('a contribution another request writes to after a change has read it', 
   })
 })
 
-// Whoever waits for the row holds a connection of the pool. Had the one they wait for to take a
+// Whoever waits for the row holds a connection of the pool: TypeORM's for a confirmation, Drizzle's
+// for everything else. Had the one they wait for to take a
 // second one, it would wait for them in turn, once they are as many as the pool has.
 describe('with one connection left in the pool', () => {
   it.each([
@@ -216,6 +226,20 @@ describe('with one connection left in the pool', () => {
     const { connectionLimit } = (dataSource.driver as MysqlDriver).pool.config
     const others = Array.from({ length: connectionLimit - 1 }, () => dataSource.createQueryRunner())
     await Promise.all(others.map((other) => other.connect()))
+    const { promise: held, resolve: releaseDrizzleOthers } = Promise.withResolvers<void>()
+    let drizzleOthers: Promise<void>[] = []
+    await new Promise<void>((allOpen) => {
+      let open = 0
+      drizzleOthers = Array.from({ length: DRIZZLE_CONNECTION_LIMIT - 1 }, () =>
+        drizzleDb().transaction(async () => {
+          open += 1
+          if (open === DRIZZLE_CONNECTION_LIMIT - 1) {
+            allOpen()
+          }
+          await held
+        }),
+      )
+    })
 
     const request = mutate({ mutation, variables: variables() })
     let bound: NodeJS.Timeout | undefined
@@ -227,6 +251,8 @@ describe('with one connection left in the pool', () => {
     } finally {
       clearTimeout(bound)
       await Promise.all(others.map((other) => other.release()))
+      releaseDrizzleOthers()
+      await Promise.all(drizzleOthers)
       await request
     }
   })

@@ -1,15 +1,40 @@
 // AI-GENERATED — not an architecture reference
-import { and, count, eq, inArray, isNull } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  exists,
+  getColumns,
+  gt,
+  inArray,
+  isNull,
+  like,
+  lte,
+  notExists,
+  or,
+  SQL,
+  sql,
+} from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
+import { creationGroupTagKey, Order } from 'shared'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
-import { ContributionStatus } from '../enum/ContributionStatus'
+import { DbContribution, DbContributionMessage } from '../data'
 import { ContributionType } from '../enum/ContributionType'
 import {
   ContributionsInsert,
+  ContributionsSelect,
+  contributionCreationGroupsTable,
   contributionImagesTable,
+  contributionMessagesTable,
   contributionsTable,
+  creationGroupsTable,
   NO_MESSAGE,
+  userContactsTable,
+  usersTable,
 } from '../schemas/drizzle.schema'
+import { SupportTicketHandledGroups, SupportTicketScope } from './supportTickets'
 
 /**
  * The link to files of these contributions, and what their pictures and those of these messages of
@@ -64,51 +89,6 @@ export async function dbCountUserTypedContributionsByUserId(userId: number): Pro
       and(
         eq(contributionsTable.userId, userId),
         eq(contributionsTable.type, ContributionType.USER),
-      ),
-    )
-  return rows[0]?.n ?? 0
-}
-
-/**
- * How many of this member's contributions are still OPEN — waiting for the moderation
- * (PENDING or IN_PROGRESS) and not deleted. Whoever filed them counts: an ADMIN-filed one
- * is as open as a USER-filed one.
- *
- * Its caller is the switch to a project account (ES-021): an account that may not create
- * must not leave the moderation with open contributions to judge, so the switch is refused
- * while any is standing.
- */
-export async function dbCountOpenContributionsByUserId(userId: number): Promise<number> {
-  const rows = await drizzleDb()
-    .select({ n: count() })
-    .from(contributionsTable)
-    .where(
-      and(
-        eq(contributionsTable.userId, userId),
-        inArray(contributionsTable.status, [
-          ContributionStatus.PENDING,
-          ContributionStatus.IN_PROGRESS,
-        ]),
-        isNull(contributionsTable.deletedAt),
-      ),
-    )
-  return rows[0]?.n ?? 0
-}
-
-/**
- * How many of this member's contributions wait for their answer: a moderator asked back
- * (IN_PROGRESS) and nothing deleted them. The mark at "Schöpfen" in the wallet, asked with the
- * chat's beat, and a part of the number at the moderator's face in the admin.
- */
-export async function dbCountContributionsInProgressByUserId(userId: number): Promise<number> {
-  const rows = await drizzleDb()
-    .select({ n: count() })
-    .from(contributionsTable)
-    .where(
-      and(
-        eq(contributionsTable.userId, userId),
-        eq(contributionsTable.status, ContributionStatus.IN_PROGRESS),
-        isNull(contributionsTable.deletedAt),
       ),
     )
   return rows[0]?.n ?? 0
@@ -189,4 +169,404 @@ export async function dbInsertContributions(
   }
   const inserted = await tx.insert(contributionsTable).values(contributions).$returningId()
   return inserted.map(({ id }) => id)
+}
+
+/** Null where there is none, or it is deleted. */
+export async function dbFindContributionById(id: number): Promise<ContributionsSelect | null> {
+  const [row] = await drizzleDb()
+    .select()
+    .from(contributionsTable)
+    .where(and(eq(contributionsTable.id, id), isNull(contributionsTable.deletedAt)))
+  return row ?? null
+}
+
+/**
+ * The contribution as it stands, its row held under a write lock for the rest of the caller's
+ * transaction: what is decided on it still holds when the change is written. `null` where there is
+ * none, or it is deleted.
+ *
+ * The FIRST statement of its transaction: a plain read before it would fix the transaction's view
+ * (REPEATABLE READ), and what the wait for the lock let through would stay unseen.
+ */
+export async function dbLockContribution(
+  id: number,
+  tx: DrizzleTransaction,
+): Promise<ContributionsSelect | null> {
+  const [row] = await tx
+    .select()
+    .from(contributionsTable)
+    .where(and(eq(contributionsTable.id, id), isNull(contributionsTable.deletedAt)))
+    .for('update')
+  return row ?? null
+}
+
+/** Writes these columns of one contribution. */
+export async function dbUpdateContribution(
+  id: number,
+  values: Partial<ContributionsInsert>,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<void> {
+  await tx.update(contributionsTable).set(values).where(eq(contributionsTable.id, id))
+}
+
+/** What a list of contributions is narrowed to. What is left out narrows nothing. */
+export interface ContributionFilter {
+  id?: number
+  userId?: number | null
+  /** in one of these states; an empty list narrows nothing */
+  statuses?: string[] | null
+  /** the memo contains this */
+  memo?: string
+  /** each of them in the memo, or in the name, username or address of a member not deleted */
+  words?: string[]
+  /** of this group by its id, of some group, of none, or of those a moderator handles */
+  group?: number | 'GROUPED' | 'UNGROUPED' | SupportTicketHandledGroups | null
+  /** the groups a moderator sees; one of no tag and no "untagged" narrows nothing */
+  scope?: SupportTicketScope
+  /** none that waits for a resubmission after this moment */
+  hideResubmissionsAfter?: Date | null
+  /** only those that wait for a resubmission after this moment */
+  onlyResubmissionsAfter?: Date | null
+  /** filed or decided since then, whichever is later */
+  filedOrDecidedSince?: Date
+  withDeleted?: boolean
+}
+
+/** The links of a contribution to groups, a subquery for `exists`. */
+const creationGroupLinks = (condition?: SQL) =>
+  drizzleDb()
+    .select({ id: contributionCreationGroupsTable.id })
+    .from(contributionCreationGroupsTable)
+    .where(
+      and(eq(contributionCreationGroupsTable.contributionId, contributionsTable.id), condition),
+    )
+
+function inFilterGroup(group: ContributionFilter['group']): SQL | undefined {
+  if (!group) {
+    return undefined
+  }
+  if (group === 'GROUPED') {
+    return exists(creationGroupLinks())
+  }
+  if (group === 'UNGROUPED') {
+    return notExists(creationGroupLinks())
+  }
+  if (typeof group === 'number') {
+    return exists(creationGroupLinks(eq(contributionCreationGroupsTable.creationGroupId, group)))
+  }
+  if (group.off) {
+    return sql`false`
+  }
+  return or(
+    group.groupIds.length > 0
+      ? exists(
+          creationGroupLinks(
+            inArray(contributionCreationGroupsTable.creationGroupId, group.groupIds),
+          ),
+        )
+      : undefined,
+    group.untagged ? notExists(creationGroupLinks()) : undefined,
+  )
+}
+
+function inScope({ tags, seesAllCreationGroups, seesUntagged }: SupportTicketScope) {
+  if (seesAllCreationGroups) {
+    return undefined
+  }
+  return or(
+    tags.length > 0
+      ? exists(
+          creationGroupLinks(
+            inArray(
+              contributionCreationGroupsTable.creationGroupId,
+              drizzleDb()
+                .select({ id: creationGroupsTable.id })
+                .from(creationGroupsTable)
+                .where(inArray(creationGroupsTable.tagKey, tags.map(creationGroupTagKey))),
+            ),
+          ),
+        )
+      : undefined,
+    seesUntagged ? notExists(creationGroupLinks()) : undefined,
+  )
+}
+
+function contributionHasWord(word: string) {
+  const pattern = `%${word}%`
+  return or(
+    like(contributionsTable.memo, pattern),
+    exists(
+      drizzleDb()
+        .select({ id: usersTable.id })
+        .from(usersTable)
+        .leftJoin(
+          userContactsTable,
+          and(eq(userContactsTable.id, usersTable.emailId), isNull(userContactsTable.deletedAt)),
+        )
+        .where(
+          and(
+            eq(usersTable.id, contributionsTable.userId),
+            isNull(usersTable.deletedAt),
+            or(
+              like(usersTable.firstName, pattern),
+              like(usersTable.lastName, pattern),
+              like(usersTable.alias, pattern),
+              like(userContactsTable.email, pattern),
+            ),
+          ),
+        ),
+    ),
+  )
+}
+
+// One condition for the lists, their counts and the check of a single contribution: what somebody
+// sees and what they reach cannot differ.
+function contributionsWhere(filter: ContributionFilter): SQL | undefined {
+  const { createdAt, confirmedAt, deniedAt, resubmissionAt } = contributionsTable
+  return and(
+    filter.withDeleted ? undefined : isNull(contributionsTable.deletedAt),
+    filter.id === undefined ? undefined : eq(contributionsTable.id, filter.id),
+    filter.userId ? eq(contributionsTable.userId, filter.userId) : undefined,
+    filter.statuses?.length ? inArray(contributionsTable.status, filter.statuses) : undefined,
+    filter.memo ? like(contributionsTable.memo, `%${filter.memo}%`) : undefined,
+    ...(filter.words ?? []).map(contributionHasWord),
+    inFilterGroup(filter.group),
+    filter.scope ? inScope(filter.scope) : undefined,
+    filter.hideResubmissionsAfter
+      ? or(isNull(resubmissionAt), lte(resubmissionAt, filter.hideResubmissionsAfter))
+      : undefined,
+    filter.onlyResubmissionsAfter ? gt(resubmissionAt, filter.onlyResubmissionsAfter) : undefined,
+    // GREATEST: a decision can be dated before the row was created, by a wrong clock or a migration
+    filter.filedOrDecidedSince
+      ? sql`greatest(${createdAt}, coalesce(${confirmedAt}, ${deniedAt}, ${createdAt})) >= ${sql.param(filter.filedOrDecidedSince, createdAt)}`
+      : undefined,
+  )
+}
+
+export async function dbCountContributions(
+  filter: ContributionFilter,
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<number> {
+  const [row] = await tx
+    .select({ count: count() })
+    .from(contributionsTable)
+    .where(contributionsWhere(filter))
+  return row.count
+}
+
+const pageOrder = (order: Order) => {
+  const direction = order === Order.ASC ? asc : desc
+  return [direction(contributionsTable.createdAt), direction(contributionsTable.id)]
+}
+
+// A page and its count from one view of the data: what is filed or deleted in between is in both or
+// in neither.
+const pageWithCount = <Row>(
+  filter: ContributionFilter,
+  selectPage: (tx: DrizzleTransaction) => Promise<Row[]>,
+): Promise<[Row[], number]> =>
+  drizzleDb().transaction(
+    async (tx) => [await selectPage(tx), await dbCountContributions(filter, tx)],
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  )
+
+/**
+ * A page of the contributions the filter leaves, by the time they were filed, and how many there
+ * are in all.
+ */
+export async function dbSelectContributionsPage(
+  filter: ContributionFilter,
+  currentPage: number,
+  pageSize: number,
+  order: Order,
+): Promise<[ContributionsSelect[], number]> {
+  return pageWithCount(filter, (tx) =>
+    tx
+      .select()
+      .from(contributionsTable)
+      .where(contributionsWhere(filter))
+      .orderBy(...pageOrder(order))
+      .limit(pageSize)
+      .offset((currentPage - 1) * pageSize),
+  )
+}
+
+/**
+ * dbSelectContributionsPage, each with its member and the address in force; `user` is null where
+ * the member's account is deleted.
+ */
+export async function dbSelectContributionsPageWithUser(
+  filter: ContributionFilter,
+  currentPage: number,
+  pageSize: number,
+  order: Order,
+): Promise<[DbContribution[], number]> {
+  const [rows, total] = await pageWithCount(filter, (tx) =>
+    tx
+      .select({
+        contribution: getColumns(contributionsTable),
+        user: usersTable,
+        emailContact: userContactsTable,
+      })
+      .from(contributionsTable)
+      .leftJoin(
+        usersTable,
+        and(eq(usersTable.id, contributionsTable.userId), isNull(usersTable.deletedAt)),
+      )
+      .leftJoin(
+        userContactsTable,
+        and(eq(userContactsTable.id, usersTable.emailId), isNull(userContactsTable.deletedAt)),
+      )
+      .where(contributionsWhere(filter))
+      .orderBy(...pageOrder(order))
+      .limit(pageSize)
+      .offset((currentPage - 1) * pageSize),
+  )
+  const contributions = rows.map(({ contribution, user, emailContact }) => ({
+    ...contribution,
+    user: user && { ...user, emailContact: emailContact ?? undefined },
+  }))
+  return [contributions, total]
+}
+
+// The rows of the page alone, for the joins with their messages: a limit behind those joins would
+// count messages.
+const pageOfIds = (
+  tx: DrizzleTransaction,
+  filter: ContributionFilter,
+  currentPage: number,
+  pageSize: number,
+  order: Order,
+) =>
+  tx
+    .select({ id: contributionsTable.id })
+    .from(contributionsTable)
+    .where(contributionsWhere(filter))
+    .orderBy(...pageOrder(order))
+    .limit(pageSize)
+    .offset((currentPage - 1) * pageSize)
+    .as('page')
+
+// One contribution for the rows the join made of it, one for each message, in the order of the rows.
+function withMessages(
+  rows: { contribution: DbContribution; message: DbContributionMessage | null }[],
+): DbContribution[] {
+  const contributions = new Map<number, DbContribution & { messages: DbContributionMessage[] }>()
+  for (const { contribution, message } of rows) {
+    const known = contributions.get(contribution.id) ?? { ...contribution, messages: [] }
+    contributions.set(contribution.id, known)
+    if (message) {
+      known.messages.push(message)
+    }
+  }
+  return [...contributions.values()]
+}
+
+/**
+ * dbSelectContributionsPage, each with its messages and their authors, oldest first, for the
+ * member's own list: deleted messages and deleted authors are among them.
+ */
+export async function dbSelectContributionsPageWithMessages(
+  filter: ContributionFilter,
+  currentPage: number,
+  pageSize: number,
+  order: Order,
+): Promise<[DbContribution[], number]> {
+  const [rows, total] = await pageWithCount(filter, (tx) => {
+    const page = pageOfIds(tx, filter, currentPage, pageSize, order)
+    return tx
+      .select({
+        contribution: getColumns(contributionsTable),
+        message: contributionMessagesTable,
+        author: usersTable,
+      })
+      .from(contributionsTable)
+      .innerJoin(page, eq(page.id, contributionsTable.id))
+      .leftJoin(
+        contributionMessagesTable,
+        eq(contributionMessagesTable.contributionId, contributionsTable.id),
+      )
+      .leftJoin(usersTable, eq(usersTable.id, contributionMessagesTable.userId))
+      .orderBy(
+        ...pageOrder(order),
+        asc(contributionMessagesTable.createdAt),
+        asc(contributionMessagesTable.id),
+      )
+  })
+  const contributions = withMessages(
+    rows.map(({ contribution, message, author }) => ({
+      contribution,
+      message: message && { ...message, user: author },
+    })),
+  )
+  return [contributions, total]
+}
+
+/**
+ * dbSelectContributionsPageWithUser, each with its messages too, oldest first, without their
+ * authors and without deleted ones.
+ */
+export async function dbSelectContributionsPageWithUserAndMessages(
+  filter: ContributionFilter,
+  currentPage: number,
+  pageSize: number,
+  order: Order,
+): Promise<[DbContribution[], number]> {
+  const [rows, total] = await pageWithCount(filter, (tx) => {
+    const page = pageOfIds(tx, filter, currentPage, pageSize, order)
+    return tx
+      .select({
+        contribution: getColumns(contributionsTable),
+        user: usersTable,
+        emailContact: userContactsTable,
+        message: contributionMessagesTable,
+      })
+      .from(contributionsTable)
+      .innerJoin(page, eq(page.id, contributionsTable.id))
+      .leftJoin(
+        usersTable,
+        and(eq(usersTable.id, contributionsTable.userId), isNull(usersTable.deletedAt)),
+      )
+      .leftJoin(
+        userContactsTable,
+        and(eq(userContactsTable.id, usersTable.emailId), isNull(userContactsTable.deletedAt)),
+      )
+      .leftJoin(
+        contributionMessagesTable,
+        and(
+          eq(contributionMessagesTable.contributionId, contributionsTable.id),
+          isNull(contributionMessagesTable.deletedAt),
+        ),
+      )
+      .orderBy(
+        ...pageOrder(order),
+        asc(contributionMessagesTable.createdAt),
+        asc(contributionMessagesTable.id),
+      )
+  })
+  const contributions = withMessages(
+    rows.map(({ contribution, user, emailContact, message }) => ({
+      contribution: {
+        ...contribution,
+        user: user && { ...user, emailContact: emailContact ?? undefined },
+      },
+      message,
+    })),
+  )
+  return [contributions, total]
+}
+
+/** The ids of the groups that occur among the contributions the filter leaves. */
+export async function dbSelectCreationGroupIdsOfContributions(
+  filter: ContributionFilter,
+): Promise<number[]> {
+  const rows = await drizzleDb()
+    .selectDistinct({ id: contributionCreationGroupsTable.creationGroupId })
+    .from(contributionsTable)
+    .innerJoin(
+      contributionCreationGroupsTable,
+      eq(contributionCreationGroupsTable.contributionId, contributionsTable.id),
+    )
+    .where(contributionsWhere(filter))
+  return rows.map(({ id }) => id)
 }

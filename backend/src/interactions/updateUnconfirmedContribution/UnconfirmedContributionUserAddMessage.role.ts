@@ -1,4 +1,4 @@
-import { Contribution, User } from 'database'
+import { ContributionsSelect, DbFullUser } from 'database'
 import { ContributionMessageBuilder } from '@/data/ContributionMessage.builder'
 import { ContributionMessageArgs } from '@/graphql/arg/ContributionMessageArgs'
 import { ContributionMessageType } from '@/graphql/enum/ContributionMessageType'
@@ -13,7 +13,7 @@ import { AbstractUnconfirmedContributionRole } from './AbstractUnconfirmedContri
  */
 export class UnconfirmedContributionUserAddMessageRole extends AbstractUnconfirmedContributionRole {
   public constructor(
-    contribution: Contribution,
+    contribution: ContributionsSelect,
     private updateData: ContributionMessageArgs,
   ) {
     super(contribution, contribution.amount, contribution.contributionDate)
@@ -22,31 +22,28 @@ export class UnconfirmedContributionUserAddMessageRole extends AbstractUnconfirm
 
   protected update(): void {
     if (
-      (this.self.contributionStatus as ContributionStatus) === ContributionStatus.IN_PROGRESS ||
+      (this.self.status as ContributionStatus) === ContributionStatus.IN_PROGRESS ||
       this.self.resubmissionAt !== null
     ) {
-      this.self.contributionStatus = ContributionStatus.PENDING
+      this.self.status = ContributionStatus.PENDING
       this.self.resubmissionAt = null
     } else {
       this.changed = false
     }
   }
 
-  protected checkAuthorization(user: User): AbstractUnconfirmedContributionRole {
+  protected checkAuthorization(user: DbFullUser): AbstractUnconfirmedContributionRole {
     if (this.self.userId !== user.id) {
       throw new LogError('Can not update contribution of another user', this.self.id, user.id)
     }
     // only admins and moderators can update it when status is other than progress or pending
     // but we are in the user add message role.. we are currently not admin or moderator
-    const contributionStatus = this.self.contributionStatus as ContributionStatus
+    const contributionStatus = this.self.status as ContributionStatus
     if (
       contributionStatus !== ContributionStatus.IN_PROGRESS &&
       contributionStatus !== ContributionStatus.PENDING
     ) {
-      throw new LogError(
-        'Contribution can not be updated due to status',
-        this.self.contributionStatus,
-      )
+      throw new LogError('Contribution can not be updated due to status', this.self.status)
     }
     if (this.updateData.messageType !== ContributionMessageType.DIALOG) {
       throw new LogError('unexpected contribution message type, only dialog is allowed for user')
@@ -57,7 +54,9 @@ export class UnconfirmedContributionUserAddMessageRole extends AbstractUnconfirm
   public createContributionMessage(): ContributionMessageBuilder | undefined {
     const builder = super.createContributionMessage()
     if (builder) {
-      return builder.setIsModerator(false).setDialogType(this.updateData.message)
+      return builder
+        .setIsModerator(false)
+        .setMessageAndType(this.updateData.message, ContributionMessageType.DIALOG)
     }
   }
 }

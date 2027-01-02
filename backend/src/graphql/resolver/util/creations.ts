@@ -1,5 +1,5 @@
 import { OpenCreation } from '@model/OpenCreation'
-import { Contribution, contributionsRepro } from 'database'
+import { ContributionsSelect, contributionsRepro } from 'database'
 import { getLogger } from 'log4js'
 import { GradidoUnit, getCreationDates } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -58,7 +58,7 @@ export const isStartEndDateValid = (
 
 export const updateCreations = (
   creations: GradidoUnit[],
-  contribution: Contribution,
+  contribution: Pick<ContributionsSelect, 'amount' | 'contributionDate'>,
   timezoneOffset: number,
 ): GradidoUnit[] => {
   const index = getCreationIndex(contribution.contributionDate, timezoneOffset)

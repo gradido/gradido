@@ -1,10 +1,14 @@
 // AI-GENERATED — not an architecture reference
-import { and, eq, isNull } from 'drizzle-orm'
-import { drizzleDb } from '../AppDatabase'
+import { and, asc, count, desc, eq, getColumns, inArray, isNull } from 'drizzle-orm'
+import { MySql2Database } from 'drizzle-orm/mysql2'
+import { Order } from 'shared'
+import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
+import { DbContributionMessage } from '../data'
 import {
   ContributionMessageInsert,
   contributionMessagesTable,
   contributionsTable,
+  usersTable,
 } from '../schemas/drizzle.schema'
 
 /**
@@ -36,12 +40,57 @@ export async function dbSelectFirstCreationMessage(userId: number): Promise<stri
   return rows[0]?.message ?? null
 }
 
-/** Many messages in one statement, for the seed. */
+/** One statement for all the rows it is given. Returns their ids, in the order of the rows. */
 export async function dbInsertContributionMessages(
   rows: ContributionMessageInsert[],
-): Promise<void> {
+  tx: DrizzleTransaction | MySql2Database = drizzleDb(),
+): Promise<number[]> {
   if (rows.length === 0) {
-    return
+    return []
   }
-  await drizzleDb().insert(contributionMessagesTable).values(rows)
+  const inserted = await tx.insert(contributionMessagesTable).values(rows).$returningId()
+  return inserted.map(({ id }) => id)
+}
+
+/**
+ * A page of one contribution's messages of these types, and how many there are in all. Without
+ * deleted ones; `user` is null where the author's account is deleted.
+ */
+export async function dbSelectContributionMessagesPage(
+  contributionId: number,
+  types: string[],
+  currentPage: number,
+  pageSize: number,
+  order: Order,
+): Promise<[DbContributionMessage[], number]> {
+  const where = and(
+    eq(contributionMessagesTable.contributionId, contributionId),
+    inArray(contributionMessagesTable.type, types),
+    isNull(contributionMessagesTable.deletedAt),
+  )
+  const direction = order === Order.ASC ? asc : desc
+  return drizzleDb().transaction(
+    async (tx) => {
+      const messages = await tx
+        .select({ ...getColumns(contributionMessagesTable), user: usersTable })
+        .from(contributionMessagesTable)
+        .leftJoin(
+          usersTable,
+          and(eq(usersTable.id, contributionMessagesTable.userId), isNull(usersTable.deletedAt)),
+        )
+        .where(where)
+        .orderBy(
+          direction(contributionMessagesTable.createdAt),
+          direction(contributionMessagesTable.id),
+        )
+        .limit(pageSize)
+        .offset((currentPage - 1) * pageSize)
+      const [total] = await tx
+        .select({ count: count() })
+        .from(contributionMessagesTable)
+        .where(where)
+      return [messages, total.count]
+    },
+    { isolationLevel: 'repeatable read', accessMode: 'read only' },
+  )
 }

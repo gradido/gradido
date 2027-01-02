@@ -23,17 +23,21 @@ import {
   sendContributionDeniedEmail,
 } from 'core'
 import {
-  AppDatabase,
+  ContributionsInsert,
   contributionsRepro,
-  Contribution as DbContribution,
-  dbCountContributionsInProgressByUserId,
+  dbCountContributions,
   dbDeleteContributionImage,
+  dbFindContributionById,
   dbFindMemberAvatarTimestamps,
   dbFindUserContactWithUserByEmail,
   dbFindUserWithContactById,
+  dbInsertContributionMessages,
+  dbInsertContributions,
   dbInsertEvent,
   dbLockContribution,
-  dbLockContributionWithUser,
+  dbSelectContributionsPageWithMessages,
+  dbUpdateContribution,
+  drizzleDb,
   EventType,
   findUserNamesByIds,
 } from 'database'
@@ -46,7 +50,7 @@ import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { colleagueNoteOnQuestion } from '@/data/ContributionConversation.logic'
 import { CREATION_NOT_ALLOWED } from '@/data/ProjectAccount.logic'
 import { UpdateUnconfirmedContributionContext } from '@/interactions/updateUnconfirmedContribution/UpdateUnconfirmedContribution.context'
-import { Context, getClientTimezoneOffset, getUser, getUserLegacy } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 import { attachContributionAttachments } from './util/attachContributionAttachments'
 import { attachContributionCreationGroups } from './util/attachContributionCreationGroups'
@@ -54,27 +58,27 @@ import { attachMessageAvatarDates } from './util/attachMessageAvatarDates'
 import { confirmContributionAs } from './util/confirmContributionAs'
 import {
   replaceContributionCreationGroups,
-  setContributionCreationGroups,
+  resolveContributionCreationGroups,
 } from './util/contributionCreationGroups'
 import {
   COMMUNITY_WINDOW_MONTHS,
   contributionFrontendLink,
   loadAllContributions,
-  loadUserContributions,
+  walletFilter,
 } from './util/contributions'
 import { createUserContribution } from './util/createUserContribution'
 import { getOpenCreations, validateContribution } from './util/creations'
 import { extractGraphQLFieldPaths, extractGraphQLFields } from './util/extractGraphQLFields'
 import { findContributions, HANDLED_FILTER } from './util/findContributions'
+import { fromDatabase } from './util/fromDatabase'
 import { receivedPicture } from './util/messagePicture'
 import {
   assertContributionInModeratorScope,
+  describeModeratorCreationGroups,
   handledCreationGroupsOfRole,
-  moderatorScopeOfRole,
 } from './util/moderatorCreationGroupScope'
 import { storeContributionPicture } from './util/storeContributionPicture'
 
-const db = AppDatabase.getInstance()
 const createLogger = () =>
   getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.graphql.resolver.ContributionResolver`)
 
@@ -93,17 +97,22 @@ export const CREATION_GROUPS_EDITABLE_STATUS: string[] = [
  */
 export async function ownContributionsPage(
   userId: number,
-  pagination: Paginated,
+  { order, currentPage, pageSize }: Paginated,
   filter?: ContributionFilterArgs | null,
 ): Promise<ContributionListResult> {
-  const [dbContributions, count] = await loadUserContributions(userId, pagination, filter)
+  const [dbContributions, count] = await dbSelectContributionsPageWithMessages(
+    { ...walletFilter(filter), userId, withDeleted: true },
+    currentPage,
+    pageSize,
+    order,
+  )
 
   // show contributions in progress first
   const inProgressContributions = dbContributions.filter(
-    (contribution) => contribution.contributionStatus === ContributionStatus.IN_PROGRESS,
+    (contribution) => contribution.status === ContributionStatus.IN_PROGRESS,
   )
   const notInProgressContributions = dbContributions.filter(
-    (contribution) => contribution.contributionStatus !== ContributionStatus.IN_PROGRESS,
+    (contribution) => contribution.status !== ContributionStatus.IN_PROGRESS,
   )
 
   const result = new ContributionListResult(
@@ -160,17 +169,16 @@ export class ContributionResolver {
     // scope as the list and as every action taken by id.
     await assertContributionInModeratorScope(id, getUser(context).role)
     // The member comes along, with the address in force: the admin replaces a list row with
-    // this answer, and without the relation the row came back with `user: null`. Deleted
-    // members stay out, as they do in the list - its joins are built before its
-    // `withDeleted()`, so they keep their `deleted_at IS NULL`.
-    const dbContribution = await DbContribution.findOne({
-      where: { id },
-      relations: { user: { emailContact: true } },
-    })
+    // this answer, and without them the row came back with `user: null`. Deleted
+    // members stay out, as they do in the list.
+    const dbContribution = await dbFindContributionById(id)
     if (!dbContribution) {
       throw new LogError('Contribution not found', id)
     }
-    const contribution = new Contribution(dbContribution)
+    const contribution = new Contribution({
+      ...dbContribution,
+      user: await dbFindUserWithContactById(dbContribution.userId),
+    })
     // The admin replaces a whole row with this answer, so it has to carry the group and what is
     // attached too - otherwise the reloaded row claims the contribution has none.
     await Promise.all([
@@ -190,7 +198,7 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<UnconfirmedContribution> {
     const contribution = await createUserContribution(
-      getUserLegacy(context),
+      getUser(context),
       contributionArgs,
       getClientTimezoneOffset(context),
       false,
@@ -209,22 +217,24 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     await assertContributionInModeratorScope(contributionId, getUser(context).role)
-    const contribution = await DbContribution.findOne({ where: { id: contributionId } })
-    if (!contribution) {
-      throw new LogError('Contribution not found', contributionId)
-    }
-    // Only while the contribution is still being worked on. Once it is confirmed, denied or
-    // deleted it is closed, and its group is part of the record — moving it afterwards would
-    // reshuffle what has already been decided and reported on.
-    if (!CREATION_GROUPS_EDITABLE_STATUS.includes(contribution.contributionStatus)) {
-      throw new LogError(
-        'Cannot change the group of a closed contribution',
-        contribution.contributionStatus,
-      )
-    }
     // strict: a moderator moving a contribution onto a group that does not exist would
     // otherwise empty its group and still report success.
-    await setContributionCreationGroups(contribution.id, creationGroupIds, { strict: true })
+    const creationGroups = await resolveContributionCreationGroups(creationGroupIds, {
+      strict: true,
+    })
+    await drizzleDb().transaction(async (tx) => {
+      const contribution = await dbLockContribution(contributionId, tx)
+      if (!contribution) {
+        throw new LogError('Contribution not found', contributionId)
+      }
+      // Only while the contribution is still being worked on. Once it is confirmed, denied or
+      // deleted it is closed, and its group is part of the record — moving it afterwards would
+      // reshuffle what has already been decided and reported on.
+      if (!CREATION_GROUPS_EDITABLE_STATUS.includes(contribution.status)) {
+        throw new LogError('Cannot change the group of a closed contribution', contribution.status)
+      }
+      await replaceContributionCreationGroups(contributionId, creationGroups, tx)
+    })
     return true
   }
 
@@ -235,8 +245,8 @@ export class ContributionResolver {
     @Ctx() context: Context,
   ): Promise<boolean> {
     const user = getUser(context)
-    const contribution = await db.getDataSource().transaction(async (manager) => {
-      const contribution = await dbLockContribution(id, manager)
+    const contribution = await drizzleDb().transaction(async (tx) => {
+      const contribution = await dbLockContribution(id, tx)
       if (!contribution) {
         throw new LogError('Contribution not found', id)
       }
@@ -247,11 +257,12 @@ export class ContributionResolver {
         throw new LogError('A confirmed contribution can not be deleted', id)
       }
 
-      contribution.contributionStatus = ContributionStatus.DELETED
-      contribution.deletedBy = user.id
-      contribution.deletedAt = new Date()
-      await manager.save(contribution)
-      return manager.softRemove(contribution)
+      await dbUpdateContribution(
+        id,
+        { status: ContributionStatus.DELETED, deletedBy: user.id, deletedAt: new Date() },
+        tx,
+      )
+      return contribution
     })
     await dbInsertEvent({
       type: EventType.CONTRIBUTION_DELETE,
@@ -287,7 +298,10 @@ export class ContributionResolver {
   @Query(() => Int, { nullable: true })
   async countContributionsInProgress(@Ctx() context: Context): Promise<number | null> {
     try {
-      return await dbCountContributionsInProgressByUserId(getUser(context).id)
+      return await dbCountContributions({
+        userId: getUser(context).id,
+        statuses: [ContributionStatus.IN_PROGRESS],
+      })
     } catch (error) {
       createLogger().error(`contributions in progress not counted (${databaseErrorCode(error)})`)
       return null
@@ -317,36 +331,37 @@ export class ContributionResolver {
   ): Promise<UnconfirmedContribution> {
     const imageChanges = image !== undefined
     const picture = await receivedPicture(image ?? null, context)
+    const { creationGroupIds } = contributionArgs
+    const creationGroups = creationGroupIds
+      ? await resolveContributionCreationGroups(creationGroupIds)
+      : null
     const updateUnconfirmedContributionContext = new UpdateUnconfirmedContributionContext(
       contributionId,
       contributionArgs,
       context,
+      creationGroups,
       imageChanges,
     )
-    const contribution = await db
-      .getDataSource()
-      .transaction(async (transactionalEntityManager) => {
-        const { contribution, contributionMessage, creationGroups } =
-          await updateUnconfirmedContributionContext.run(transactionalEntityManager)
-        await transactionalEntityManager.save(contribution)
+    const contribution = await drizzleDb().transaction(async (tx) => {
+      const { contribution, contributionMessage } =
+        await updateUnconfirmedContributionContext.run(tx)
+      await fromDatabase('CONTRIBUTION_NOT_STORED', async () => {
+        await dbUpdateContribution(contributionId, contribution, tx)
         if (contributionMessage) {
-          await transactionalEntityManager.save(contributionMessage)
+          await dbInsertContributionMessages([contributionMessage], tx)
         }
-        if (creationGroups) {
-          await replaceContributionCreationGroups(
-            contribution.id,
-            creationGroups,
-            transactionalEntityManager,
-          )
-        }
-        if (imageChanges) {
-          await dbDeleteContributionImage(contributionId, transactionalEntityManager)
-        }
-        if (picture) {
-          await storeContributionPicture(picture, { contributionId }, transactionalEntityManager)
-        }
-        return contribution
       })
+      if (creationGroups) {
+        await replaceContributionCreationGroups(contributionId, creationGroups, tx)
+      }
+      if (imageChanges) {
+        await dbDeleteContributionImage(contributionId, tx)
+      }
+      if (picture) {
+        await storeContributionPicture(picture, { contributionId }, tx)
+      }
+      return contribution
+    })
     const user = getUser(context)
     await dbInsertEvent({
       type: EventType.CONTRIBUTION_UPDATE,
@@ -402,29 +417,32 @@ export class ContributionResolver {
     const creationDateObj = new Date(creationDate)
     logger.trace('creationDateObj:', creationDateObj)
     validateContribution(creations, amount, creationDateObj, clientTimezoneOffset)
-    const contribution = DbContribution.create()
-    contribution.userId = emailContact.userId
-    contribution.amount = amount
-    contribution.createdAt = new Date()
-    contribution.contributionDate = creationDateObj
-    contribution.memo = memo
-    contribution.moderatorId = moderator.id
-    contribution.contributionType = ContributionType.ADMIN
-    contribution.contributionStatus = ContributionStatus.PENDING
-    // Group functions: this text was written by a moderator, not by the member, and there is
-    // no group field on this form. Stamping it as "no group" keeps a "#word" in that text
-    // from pulling the contribution into a group nobody chose — and into that group's
-    // moderator scope. The group can still be set afterwards; the contribution is open.
-    // Stamped on the entity rather than through setContributionCreationGroups: there are no tags
-    // to write, so it folds into the insert instead of costing two more statements.
-    contribution.creationGroupsSetAt = new Date()
+    const contribution: ContributionsInsert = {
+      userId: emailContact.userId,
+      amount,
+      createdAt: new Date(),
+      contributionDate: creationDateObj,
+      memo,
+      moderatorId: moderator.id,
+      type: ContributionType.ADMIN,
+      status: ContributionStatus.PENDING,
+      // Group functions: this text was written by a moderator, not by the member, and there is
+      // no group field on this form. Stamping it as "no group" keeps a "#word" in that text
+      // from pulling the contribution into a group nobody chose — and into that group's
+      // moderator scope. The group can still be set afterwards; the contribution is open.
+      // Stamped on the row rather than through replaceContributionCreationGroups: there are no tags
+      // to write, so it folds into the insert instead of costing two more statements.
+      creationGroupsSetAt: new Date(),
+    }
     logger.trace('contribution to save', contribution)
-    await DbContribution.save(contribution)
+    const [contributionId] = await fromDatabase('CONTRIBUTION_NOT_STORED', () =>
+      dbInsertContributions([contribution]),
+    )
     await dbInsertEvent({
       type: EventType.ADMIN_CONTRIBUTION_CREATE,
       affectedUserId: emailContact.user.id,
       actingUserId: moderator.id,
-      involvedContributionId: contribution.id,
+      involvedContributionId: contributionId,
       amountGdd4: amount,
     })
 
@@ -445,22 +463,25 @@ export class ContributionResolver {
       adminUpdateContributionArgs,
       context,
     )
-    const { contribution, createdByUserChangedByModerator } = await db
-      .getDataSource()
-      .transaction(async (transactionalEntityManager) => {
-        const changed = await updateUnconfirmedContributionContext.run(transactionalEntityManager)
+    const { contribution, createdByUserChangedByModerator } = await drizzleDb().transaction(
+      async (tx) => {
+        const changed = await updateUnconfirmedContributionContext.run(tx)
         const { contribution, contributionMessage } = changed
-        await transactionalEntityManager.save(contribution)
+        await fromDatabase('CONTRIBUTION_NOT_STORED', async () => {
+          await dbUpdateContribution(contribution.id, contribution, tx)
+          if (contributionMessage) {
+            await dbInsertContributionMessages([contributionMessage], tx)
+          }
+        })
         // TODO: move into specialized view or formatting for logging class
         logger.debug('saved changed contribution', {
           amount: contribution.amount.toString(),
           memo: contribution.memo,
           contributionDate: contribution.contributionDate.toString(),
           resubmissionAt: contribution.resubmissionAt?.toString(),
-          status: contribution.contributionStatus.toString(),
+          status: contribution.status,
         })
         if (contributionMessage) {
-          await transactionalEntityManager.save(contributionMessage)
           // TODO: move into specialized view or formatting for logging class
           logger.debug('save new contributionMessage', {
             type: contributionMessage.type,
@@ -469,7 +490,8 @@ export class ContributionResolver {
           })
         }
         return changed
-      })
+      },
+    )
     const moderator = getUser(context)
 
     const result = new AdminUpdateContribution()
@@ -485,8 +507,6 @@ export class ContributionResolver {
       amountGdd4: contribution.amount,
     })
     if (createdByUserChangedByModerator && adminUpdateContributionArgs.memo) {
-      // Not joined with the contribution above: for a deleted member the relation is null, and
-      // saving the contribution would then write that null into user_id.
       const user = await dbFindUserWithContactById(contribution.userId)
 
       if (user?.emailContact) {
@@ -524,17 +544,10 @@ export class ContributionResolver {
     const fields = Object.keys(extractGraphQLFields(info))
     const countOnly: boolean = fields.includes('contributionCount') && fields.length === 1
     // The relations below are asked for one level down, inside contributionList - the list
-    // of the first level alone never contains them. It used to be read for them anyway, so
-    // the address was never joined and the `emailContact` field resolver ran once per row.
+    // of the first level alone never contains them.
     const fieldPaths = extractGraphQLFieldPaths(info)
-    // check if related user was requested
-    const userRequested =
-      fieldPaths.has('contributionList.user') ||
-      filter.userId !== undefined ||
-      filter.query !== undefined
-    // check if related emailContact was requested
-    const emailContactRequested =
-      fieldPaths.has('contributionList.user.emailContact') || filter.query !== undefined
+    // the member, with the address in force
+    const userRequested = fieldPaths.has('contributionList.user')
     // check if related messages were requested
     const messagesRequested = [
       'messagesCount',
@@ -546,26 +559,17 @@ export class ContributionResolver {
     // Group functions: a group moderator only sees the contributions of their tags. This
     // covers BOTH moderator kinds — a MODERATOR_AI is a moderator who may additionally use
     // Crea, so the same visibility scope applies (see isScopedModeratorRole).
-    // Admins (and other roles) are unrestricted -> scope null.
+    // Admins (and other roles) are unrestricted.
     const activeRole = getUser(context).role
-    const moderatorScope = moderatorScopeOfRole(activeRole)
     // "Meine Gruppen" (MG1), from the role row loaded with the request: no query of its own.
     const handled =
       filter.creationGroup === HANDLED_FILTER ? handledCreationGroupsOfRole(activeRole) : null
     const [dbContributions, count] = await findContributions(
       paginated,
       filter,
-      true,
-      {
-        user: userRequested
-          ? {
-              emailContact: emailContactRequested,
-            }
-          : false,
-        messages: messagesRequested,
-      },
+      { user: userRequested, messages: messagesRequested },
       countOnly,
-      moderatorScope,
+      describeModeratorCreationGroups(activeRole),
       handled,
     )
     const result = new ContributionListResult(count, dbContributions)
@@ -638,8 +642,8 @@ export class ContributionResolver {
   ): Promise<boolean> {
     await assertContributionInModeratorScope(id, getUser(context).role)
     const moderator = getUser(context)
-    const contribution = await db.getDataSource().transaction(async (manager) => {
-      const contribution = await dbLockContributionWithUser(id, manager)
+    const { contribution, user } = await drizzleDb().transaction(async (tx) => {
+      const contribution = await dbLockContribution(id, tx)
       if (!contribution) {
         throw new LogError('Contribution not found', id)
       }
@@ -647,20 +651,22 @@ export class ContributionResolver {
         throw new LogError('A confirmed contribution can not be deleted')
       }
       if (
-        (contribution.contributionType as ContributionType) === ContributionType.USER &&
+        (contribution.type as ContributionType) === ContributionType.USER &&
         contribution.userId === moderator.id
       ) {
         throw new LogError('Own contribution can not be deleted as admin')
       }
-      if (!contribution.user) {
+      const user = await dbFindUserWithContactById(contribution.userId, false, tx)
+      if (!user) {
         throw new LogError('User of contribution not found', contribution.userId)
       }
-      contribution.contributionStatus = ContributionStatus.DELETED
-      contribution.deletedBy = moderator.id
-      await manager.save(contribution)
-      return manager.softRemove(contribution)
+      await dbUpdateContribution(
+        id,
+        { status: ContributionStatus.DELETED, deletedBy: moderator.id, deletedAt: new Date() },
+        tx,
+      )
+      return { contribution, user }
     })
-    const { user } = contribution
     await dbInsertEvent({
       type: EventType.ADMIN_CONTRIBUTION_DELETE,
       affectedUserId: contribution.userId,
@@ -669,8 +675,8 @@ export class ContributionResolver {
       amountGdd4: contribution.amount,
     })
     await sendContributionDeletedEmail({
-      firstName: user.firstName,
-      lastName: user.lastName,
+      firstName: user.firstName ?? '',
+      lastName: user.lastName ?? '',
       email: user.emailContact.email,
       language: user.language,
       senderAlias: moderator.alias,
@@ -720,43 +726,44 @@ export class ContributionResolver {
   ): Promise<boolean> {
     await assertContributionInModeratorScope(id, getUser(context).role)
     const moderator = getUser(context)
-    const contributionToUpdate = await db.getDataSource().transaction(async (manager) => {
-      const contribution = await dbLockContributionWithUser(id, manager)
+    const { contribution, user } = await drizzleDb().transaction(async (tx) => {
+      const contribution = await dbLockContribution(id, tx)
       if (!contribution || contribution.confirmedAt || contribution.deniedBy !== null) {
         throw new LogError('Contribution not found', id)
       }
-      const status = contribution.contributionStatus as ContributionStatus
+      const status = contribution.status as ContributionStatus
       if (status !== ContributionStatus.IN_PROGRESS && status !== ContributionStatus.PENDING) {
         throw new LogError('Status of the contribution is not allowed', status)
       }
-      if (!contribution.user) {
+      const user = await dbFindUserWithContactById(contribution.userId, false, tx)
+      if (!user) {
         throw new LogError('Could not find User of the Contribution', contribution.userId)
       }
-
-      contribution.contributionStatus = ContributionStatus.DENIED
-      contribution.deniedBy = moderator.id
-      contribution.deniedAt = new Date()
-      return manager.save(contribution)
+      await dbUpdateContribution(
+        id,
+        { status: ContributionStatus.DENIED, deniedBy: moderator.id, deniedAt: new Date() },
+        tx,
+      )
+      return { contribution, user }
     })
-    const { user } = contributionToUpdate
     await dbInsertEvent({
       type: EventType.ADMIN_CONTRIBUTION_DENY,
       affectedUserId: user.id,
       actingUserId: moderator.id,
-      involvedContributionId: contributionToUpdate.id,
-      amountGdd4: contributionToUpdate.amount,
+      involvedContributionId: contribution.id,
+      amountGdd4: contribution.amount,
     })
 
     await sendContributionDeniedEmail({
-      firstName: user.firstName,
-      lastName: user.lastName,
+      firstName: user.firstName ?? '',
+      lastName: user.lastName ?? '',
       email: user.emailContact.email,
       language: user.language,
       senderAlias: moderator.alias,
-      contributionMemo: contributionToUpdate.memo,
+      contributionMemo: contribution.memo,
       contributionFrontendLink: await contributionFrontendLink(
-        contributionToUpdate.id,
-        contributionToUpdate.createdAt,
+        contribution.id,
+        contribution.createdAt,
       ),
     })
 

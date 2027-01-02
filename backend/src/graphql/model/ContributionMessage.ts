@@ -1,4 +1,4 @@
-import { ContributionMessage as DbContributionMessage } from 'database'
+import { DbContributionMessage } from 'database'
 import { avatarColorIndex, Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { ChatMessageImage } from './ChatMessageImage'
@@ -19,7 +19,7 @@ export class ContributionMessage {
     this.userId = user?.id ?? null
     // The pair that names a member everywhere else in the wallet, so the thread can ask for
     // the author's picture the way every list of people does (see useMemberAvatars).
-    this.userGradidoID = user?.gradidoID ?? null
+    this.userGradidoID = user?.gradidoId ?? null
     this.userCommunityUuid = user?.communityUuid ?? null
     // Not on the user row -- it lives in the avatar table. Whoever builds a list of messages
     // fills it in ONE batch (attachMessageAvatarDates), exactly as User.avatarUpdatedAt is

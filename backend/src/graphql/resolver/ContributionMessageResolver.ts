@@ -1,21 +1,23 @@
 import { ContributionMessageArgs } from '@arg/ContributionMessageArgs'
 import { Paginated } from '@arg/Paginated'
+import { ContributionMessageType } from '@enum/ContributionMessageType'
 import { Order } from '@enum/Order'
 import { ChatImageInput } from '@input/ChatImageInput'
 import { ChatMessageImage } from '@model/ChatMessageImage'
 import { ContributionMessage, ContributionMessageListResult } from '@model/ContributionMessage'
 import {
-  AppDatabase,
-  Contribution as DbContribution,
-  ContributionMessage as DbContributionMessage,
+  DbContributionMessage,
+  dbInsertContributionMessages,
   dbInsertEvent,
   dbSelectContributionImage,
   dbSelectContributionImageOfOwner,
+  dbSelectContributionMessagesPage,
   dbSelectContributionUserId,
+  dbUpdateContribution,
+  drizzleDb,
   EventType,
 } from 'database'
 import { Arg, Args, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
-import { EntityManager } from 'typeorm'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { UpdateUnconfirmedContributionContext } from '@/interactions/updateUnconfirmedContribution/UpdateUnconfirmedContribution.context'
 import { Context, getClientTimezoneOffset, getRole, getUser } from '@/server/context'
@@ -24,7 +26,6 @@ import { LogError } from '@/server/LogError'
 import { addModeratorMessageAs } from './util/addModeratorMessageAs'
 import { attachContributionAttachments } from './util/attachContributionAttachments'
 import { attachMessageAvatarDates } from './util/attachMessageAvatarDates'
-import { findContributionMessages } from './util/findContributionMessages'
 import { fromDatabase } from './util/fromDatabase'
 import { pictureAnswer, receivedPicture } from './util/messagePicture'
 import {
@@ -32,8 +33,6 @@ import {
   isContributionInModeratorScope,
 } from './util/moderatorCreationGroupScope'
 import { storeContributionPicture } from './util/storeContributionPicture'
-
-const db = AppDatabase.getInstance()
 
 @Resolver()
 export class ContributionMessageResolver {
@@ -47,52 +46,47 @@ export class ContributionMessageResolver {
     @Ctx() context: Context,
   ): Promise<ContributionMessage> {
     const { contributionId } = contributionMessageArgs
+    const user = getUser(context)
     const picture = await receivedPicture(image, context)
     const updateUnconfirmedContributionContext = new UpdateUnconfirmedContributionContext(
       contributionId,
       contributionMessageArgs,
       context,
     )
-    let finalContribution: DbContribution | undefined
     let finalContributionMessage: DbContributionMessage | undefined
 
     try {
-      await db
-        .getDataSource()
-        .transaction('REPEATABLE READ', async (transactionalEntityManager: EntityManager) => {
+      await drizzleDb().transaction(
+        async (tx) => {
           const { contribution, contributionMessage, contributionChanged } =
-            await updateUnconfirmedContributionContext.run(transactionalEntityManager)
+            await updateUnconfirmedContributionContext.run(tx)
 
           if (contributionChanged) {
-            const { contributionStatus, resubmissionAt } = contribution
-            await transactionalEntityManager.update(
-              DbContribution,
-              { id: contributionId },
-              { contributionStatus, resubmissionAt },
-            )
+            const { status, resubmissionAt } = contribution
+            await dbUpdateContribution(contributionId, { status, resubmissionAt }, tx)
           }
           if (contributionMessage) {
-            await transactionalEntityManager.insert(DbContributionMessage, contributionMessage)
+            const [id] = await fromDatabase('CONTRIBUTION_MESSAGE_NOT_STORED', () =>
+              dbInsertContributionMessages([contributionMessage], tx),
+            )
             if (picture) {
               await storeContributionPicture(
                 picture,
-                { contributionId, contributionMessageId: contributionMessage.id },
-                transactionalEntityManager,
+                { contributionId, contributionMessageId: id },
+                tx,
               )
             }
+            finalContributionMessage = { ...contributionMessage, id, user }
           }
-
-          finalContribution = contribution
-          finalContributionMessage = contributionMessage
-        })
+        },
+        { isolationLevel: 'repeatable read' },
+      )
     } catch (e) {
       throw new LogError(`ContributionMessage was not sent successfully: ${e}`, e)
     }
-    if (!finalContribution || !finalContributionMessage) {
+    if (!finalContributionMessage) {
       throw new LogError('ContributionMessage was not sent successfully')
     }
-    const user = getUser(context)
-
     await dbInsertEvent({
       type: EventType.CONTRIBUTION_MESSAGE_CREATE,
       affectedUserId: user.id,
@@ -152,8 +146,8 @@ export class ContributionMessageResolver {
    * the contribution id and nothing else, and the right is a member right -- so before this,
    * any signed-in member could read any contribution's dialogue by counting ids up from one:
    * what somebody wrote about their own doing, what the moderation asked back, and under
-   * which alias. The internal MODERATOR notes were never part of it (see
-   * findContributionMessages), and that stays as it is.
+   * which alias. The internal MODERATOR notes were never part of it,
+   * and that stays as it is.
    *
    * ⚠️ ONE answer for "there is no such contribution" and "it is not yours". Telling those
    * apart would hand back whether a given id exists, which is the same enumeration by a
@@ -173,10 +167,13 @@ export class ContributionMessageResolver {
       throw new LogError('Can not list the messages of another user', contributionId, user.id)
     }
 
-    const [contributionMessages, count] = await findContributionMessages({
+    const [contributionMessages, count] = await dbSelectContributionMessagesPage(
       contributionId,
-      pagination: { currentPage, pageSize, order },
-    })
+      [ContributionMessageType.DIALOG, ContributionMessageType.HISTORY],
+      currentPage,
+      pageSize,
+      order,
+    )
 
     const messages = contributionMessages.map((message) => new ContributionMessage(message))
     // The same field, filled the same way, wherever a list of messages is built -- so that
@@ -198,11 +195,17 @@ export class ContributionMessageResolver {
     @Ctx() context: Context,
   ): Promise<ContributionMessageListResult> {
     await assertContributionInModeratorScope(contributionId, getUser(context).role)
-    const [contributionMessages, count] = await findContributionMessages({
+    const [contributionMessages, count] = await dbSelectContributionMessagesPage(
       contributionId,
-      pagination: { currentPage, pageSize, order },
-      showModeratorType: true,
-    })
+      [
+        ContributionMessageType.DIALOG,
+        ContributionMessageType.HISTORY,
+        ContributionMessageType.MODERATOR,
+      ],
+      currentPage,
+      pageSize,
+      order,
+    )
 
     const messages = contributionMessages.map((message) => new ContributionMessage(message))
     await Promise.all([
