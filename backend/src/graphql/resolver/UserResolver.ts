@@ -1823,7 +1823,7 @@ export class UserResolver {
     if (!context.user || context.user.id !== user.id) {
       return null
     }
-    return isEligible(getUserLegacy(context))
+    return isEligible(getUser(context))
   }
 
   /**
