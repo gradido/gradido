@@ -13,7 +13,7 @@ export class ContributionFilterArgs {
   @IsString()
   query?: string | null
 
-  // A single creation group: by its id, or one of the tokens (buildCreationGroupPredicate).
+  // A single creation group: by its id, or one of the tokens (creationGroupFilter).
   // Separate from `query`, so text search and group filter can be used at the same time.
   @Field(() => String, { nullable: true, defaultValue: null })
   @IsString()

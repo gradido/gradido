@@ -1,8 +1,7 @@
-import { Contribution, CreationGroupSelect, User } from 'database'
+import { ContributionsSelect, CreationGroupSelect, DbFullUser, DrizzleTransaction } from 'database'
 import { ContributionMessageBuilder } from '@/data/ContributionMessage.builder'
 import { ContributionArgs } from '@/graphql/arg/ContributionArgs'
 import { ContributionStatus } from '@/graphql/enum/ContributionStatus'
-import { resolveContributionCreationGroups } from '@/graphql/resolver/util/contributionCreationGroups'
 import { LogError } from '@/server/LogError'
 import { AbstractUnconfirmedContributionRole } from './AbstractUnconfirmedContribution.role'
 
@@ -11,14 +10,15 @@ import { AbstractUnconfirmedContributionRole } from './AbstractUnconfirmedContri
  * independent from there role, because the own contribution can only be edited in user role
  */
 export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContributionRole {
-  // the groups sent, as they resolve; null where none were sent: they stay
-  private groupsAfter: CreationGroupSelect[] | null = null
-
-  /** @param groupsBefore the contribution's groups before the change, for its record */
+  /**
+   * @param groupsBefore the contribution's groups before the change, for its record
+   * @param groupsAfter the groups sent, as they resolve; null where none were sent: they stay
+   */
   public constructor(
-    contribution: Contribution,
+    contribution: ContributionsSelect,
     private updateData: ContributionArgs,
-    private groupsBefore: { id: number; tag: string }[],
+    private groupsBefore: CreationGroupSelect[],
+    private groupsAfter: CreationGroupSelect[] | null,
     private imageChanges: boolean,
   ) {
     super(contribution, updateData.amount, new Date(updateData.contributionDate))
@@ -30,27 +30,24 @@ export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContribu
     this.self.memo = this.updateData.memo
     this.self.fileLink = this.fileLinkAfter()
     this.self.contributionDate = new Date(this.updateData.contributionDate)
-    this.self.contributionStatus = ContributionStatus.PENDING
+    this.self.status = ContributionStatus.PENDING
     this.self.updatedAt = new Date()
     // null because updated by user them self
     this.self.updatedBy = null
     this.self.resubmissionAt = null
   }
 
-  protected checkAuthorization(user: User): AbstractUnconfirmedContributionRole {
+  protected checkAuthorization(user: DbFullUser): AbstractUnconfirmedContributionRole {
     if (this.self.userId !== user.id) {
       throw new LogError('Can not update contribution of another user', this.self.id, user.id)
     }
     // only admins and moderators can update it when status is other than progress or pending
-    const contributionStatus = this.self.contributionStatus as ContributionStatus
+    const contributionStatus = this.self.status as ContributionStatus
     if (
       contributionStatus !== ContributionStatus.IN_PROGRESS &&
       contributionStatus !== ContributionStatus.PENDING
     ) {
-      throw new LogError(
-        'Contribution can not be updated due to status',
-        this.self.contributionStatus,
-      )
+      throw new LogError('Contribution can not be updated due to status', this.self.status)
     }
     // if a contribution was created from a moderator, user cannot edit it
     // TODO: rethink
@@ -60,10 +57,8 @@ export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContribu
     return this
   }
 
-  protected async validate(clientTimezoneOffset: number): Promise<void> {
-    await super.validate(clientTimezoneOffset)
-    const sent = this.updateData.creationGroupIds
-    this.groupsAfter = sent ? await resolveContributionCreationGroups(sent) : null
+  protected async validate(clientTimezoneOffset: number, tx: DrizzleTransaction): Promise<void> {
+    await super.validate(clientTimezoneOffset, tx)
     // creation date is currently not changeable
     if (
       this.self.memo === this.updateData.memo &&
@@ -91,11 +86,6 @@ export class UnconfirmedContributionUserRole extends AbstractUnconfirmedContribu
     return (
       this.groupsAfter.length !== before.size || this.groupsAfter.some(({ id }) => !before.has(id))
     )
-  }
-
-  /** The groups the contribution is to belong to after the change; null: they stay. */
-  public getGroupsAfter(): CreationGroupSelect[] | null {
-    return this.groupsAfter
   }
 
   // the record of the change holds the groups before it as well, a change of them alone too

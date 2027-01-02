@@ -1,4 +1,4 @@
-import { Contribution, User } from 'database'
+import { ContributionsSelect, DbFullUser } from 'database'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { Role } from '@/auth/Role'
 import { ContributionMessageBuilder } from '@/data/ContributionMessage.builder'
@@ -14,7 +14,7 @@ import { AbstractUnconfirmedContributionRole } from './AbstractUnconfirmedContri
  */
 export class UnconfirmedContributionAdminAddMessageRole extends AbstractUnconfirmedContributionRole {
   public constructor(
-    contribution: Contribution,
+    contribution: ContributionsSelect,
     private updateData: ContributionMessageArgs,
   ) {
     super(contribution, contribution.amount, contribution.contributionDate)
@@ -22,7 +22,7 @@ export class UnconfirmedContributionAdminAddMessageRole extends AbstractUnconfir
   }
 
   protected update(): void {
-    let newStatus = this.self.contributionStatus
+    let newStatus = this.self.status
     // change status (does not apply to moderator messages)
     if (this.updateData.messageType !== ContributionMessageType.MODERATOR) {
       newStatus = ContributionStatus.IN_PROGRESS
@@ -30,18 +30,15 @@ export class UnconfirmedContributionAdminAddMessageRole extends AbstractUnconfir
     const resubmissionDate: Date | null = this.updateData.resubmissionAt
       ? new Date(this.updateData.resubmissionAt)
       : null
-    if (
-      this.self.contributionStatus !== newStatus ||
-      this.self.resubmissionAt !== resubmissionDate
-    ) {
-      this.self.contributionStatus = newStatus
+    if (this.self.status !== newStatus || this.self.resubmissionAt !== resubmissionDate) {
+      this.self.status = newStatus
       this.self.resubmissionAt = resubmissionDate
     } else {
       this.changed = false
     }
   }
 
-  protected checkAuthorization(user: User, role: Role): AbstractUnconfirmedContributionRole {
+  protected checkAuthorization(user: DbFullUser, role: Role): AbstractUnconfirmedContributionRole {
     if (!role.hasRight(RIGHTS.ADMIN_CREATE_CONTRIBUTION_MESSAGE)) {
       throw new LogError('missing right ADMIN_CREATE_CONTRIBUTION_MESSAGE for user', user.id)
     }
@@ -57,10 +54,6 @@ export class UnconfirmedContributionAdminAddMessageRole extends AbstractUnconfir
       )
     }
     return this
-  }
-
-  protected async validate(clientTimezoneOffset: number): Promise<void> {
-    await super.validate(clientTimezoneOffset)
   }
 
   public createContributionMessage(): ContributionMessageBuilder | undefined {

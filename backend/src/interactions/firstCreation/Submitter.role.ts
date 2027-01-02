@@ -1,7 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import {
   contributionsRepro,
-  Contribution as DbContribution,
   User as DbUser,
   dbCountUserTypedContributionsByUserId,
   dbUpdateUserFirstCreationStatus,
@@ -179,7 +178,7 @@ export async function fileContributions(
   user: DbUser,
   entries: PreparedEntry[],
   clientTimezoneOffset: number,
-  filed: DbContribution[],
+  filed: { id: number }[],
 ): Promise<void> {
   const contributionDate = firstCreationContributionDate(clientTimezoneOffset)
   for (const entry of entries) {

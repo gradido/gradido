@@ -2,7 +2,7 @@
 import { ContributionMessageType } from '@enum/ContributionMessageType'
 import { RoleNames } from '@enum/RoleNames'
 import {
-  ContributionMessage as DbContributionMessage,
+  DbContributionMessage,
   DbFullUser,
   dbFindFullUserById,
   dbGetFirstCreationSignerUserId,

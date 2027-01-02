@@ -2,24 +2,17 @@
 import { eq } from 'drizzle-orm'
 import { GradidoUnit } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
-import { ContributionStatus } from '../enum/ContributionStatus'
 import { contributionsTable, usersTable } from '../schemas'
 import { createCommunity } from '../seeds/community'
 import { userFactory } from '../seeds/factory/user'
 import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
 import { dbInsertContributions } from './contributions'
-import { dbLockContribution, dbLockContributionWithUser } from './contributions.typeorm'
-import {
-  dbDeleteAllRowsExceptMigrations,
-  dbWaitUntilRowLockAwaited,
-} from './informationSchemaTables'
+import { dbLockContributionWithUser } from './contributions.typeorm'
+import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
 
 const db = AppDatabase.getInstance()
 const MEMO = 'Beete im Gemeinschaftsgarten gejätet'
 let id: number
-
-const locked = (contributionId: number) =>
-  db.getDataSource().transaction((manager) => dbLockContribution(contributionId, manager))
 
 beforeAll(async () => {
   await db.init()
@@ -34,31 +27,6 @@ beforeEach(async () => {
 afterAll(async () => {
   await drizzleDb().delete(contributionsTable)
   await db.destroy()
-})
-
-describe('dbLockContribution', () => {
-  it('returns the contribution, and null for one that is deleted or was never there', async () => {
-    expect(await locked(id)).toMatchObject({ id, memo: MEMO })
-    expect(await locked(id + 1)).toBeNull()
-    await drizzleDb()
-      .update(contributionsTable)
-      .set({ deletedAt: new Date() })
-      .where(eq(contributionsTable.id, id))
-    expect(await locked(id)).toBeNull()
-  })
-
-  it('waits for the one who holds the row, and returns what that one wrote', async () => {
-    const { waiting } = await drizzleDb().transaction(async (tx) => {
-      const row = eq(contributionsTable.id, id)
-      await tx.select().from(contributionsTable).where(row).for('update')
-      const waiting = locked(id)
-      await dbWaitUntilRowLockAwaited('contributions')
-      await tx.update(contributionsTable).set({ status: ContributionStatus.CONFIRMED }).where(row)
-      // wrapped: returned bare it would be awaited in here, before the commit it waits for
-      return { waiting }
-    })
-    expect(await waiting).toMatchObject({ id, contributionStatus: ContributionStatus.CONFIRMED })
-  })
 })
 
 describe('dbLockContributionWithUser', () => {

@@ -1,7 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { databaseErrorCode } from 'core'
-import { dbInsertContributionImage } from 'database'
-import { EntityManager } from 'typeorm'
+import { DrizzleTransaction, dbInsertContributionImage } from 'database'
 import type { MessagePicture } from './messagePicture'
 
 /**
@@ -12,10 +11,10 @@ import type { MessagePicture } from './messagePicture'
 export async function storeContributionPicture(
   picture: MessagePicture,
   of: { contributionId: number; contributionMessageId?: number },
-  manager: EntityManager,
+  tx: DrizzleTransaction,
 ): Promise<void> {
   try {
-    await dbInsertContributionImage({ ...picture, ...of, mimeType: 'image/jpeg' }, manager)
+    await dbInsertContributionImage({ ...picture, ...of, mimeType: 'image/jpeg' }, tx)
   } catch (error) {
     throw new Error(`picture not stored (${databaseErrorCode(error)})`)
   }

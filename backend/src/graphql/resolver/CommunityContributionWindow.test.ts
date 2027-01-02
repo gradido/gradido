@@ -18,12 +18,12 @@ import { Order } from '@/graphql/enum/Order'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import { createContribution, login } from '@/seeds/graphql/mutations'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
+import { ownContributionsPage } from './ContributionResolver'
 import {
   COMMUNITY_WINDOW_MONTHS,
   creationGroupIdsInCommunityWindow,
   creationGroupIdsInUserContributions,
   loadAllContributions,
-  loadUserContributions,
 } from './util/contributions'
 
 // Data protection: the community list forgets. It shows a recent stretch and nothing older,
@@ -177,8 +177,8 @@ describe('the submitter keeps everything', () => {
   it('does not window the contributions of their own list', async () => {
     // This is what makes the number usable: whatever the community list has forgotten, the
     // person can still look up and quote it.
-    const [contributions] = await loadUserContributions(member.id, PAGINATED)
-    const memos = contributions.map((contribution) => contribution.memo)
+    const { contributionList } = await ownContributionsPage(member.id, PAGINATED)
+    const memos = contributionList.map((contribution) => contribution.memo)
     expect(memos).toEqual(
       expect.arrayContaining([RECENT, OLD, OLD_BUT_DECIDED, OLD_DENIED, BACKDATED_DECISION]),
     )

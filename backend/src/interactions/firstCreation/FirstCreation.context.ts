@@ -2,7 +2,6 @@
 import { ContributionMessageType } from '@enum/ContributionMessageType'
 import {
   AppDatabase,
-  Contribution as DbContribution,
   User as DbUser,
   dbFindLatestEventForAffectedUser,
   dbFindReferrerAlias,
@@ -593,7 +592,7 @@ async function runProcess(
 ): Promise<FirstCreationView> {
   // Filing writes into `filed` as it goes, so a throw halfway leaves the entries that exist
   // rather than nothing — each of them marked as it was written.
-  const filed: DbContribution[] = []
+  const filed: { id: number }[] = []
   try {
     await fileContributions(user, entries, clientTimezoneOffset, filed)
   } catch (error) {
@@ -669,7 +668,7 @@ async function settleAsThanked(
   user: DbUser,
   signer: Signer,
   withoutBooking: boolean,
-  contributions: DbContribution[],
+  contributions: { id: number }[],
   entries: PreparedEntry[],
   step: Extract<ModelStep, { kind: 'answer' }>,
   clientTimezoneOffset: number,

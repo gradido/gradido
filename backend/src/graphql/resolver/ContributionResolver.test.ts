@@ -2887,9 +2887,9 @@ describe('ContributionResolver', () => {
       // once for every row. And a relation that was not requested used to be joined anyway.
       it('asks its query for exactly the relations the page asks for', async () => {
         const spy = findContributions as jest.MockedFunction<typeof findContributions>
-        const lastRelations = () => spy.mock.calls[spy.mock.calls.length - 1][3]
+        const lastRelations = () => spy.mock.calls[spy.mock.calls.length - 1][2]
         await query({ query: adminListContributions, variables: { paginated: { pageSize: 20 } } })
-        expect(lastRelations()).toEqual({ user: { emailContact: true }, messages: true })
+        expect(lastRelations()).toEqual({ user: true, messages: true })
 
         await query({ query: adminListContributionIds })
         expect(lastRelations()).toEqual({ user: false, messages: false })

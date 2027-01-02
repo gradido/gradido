@@ -1,5 +1,5 @@
 import { ContributionStatus } from '@enum/ContributionStatus'
-import { Contribution as DbContribution } from 'database'
+import { DbContribution } from 'database'
 import { Field, Int, ObjectType } from 'type-graphql'
 import { ChatMessageImage } from './ChatMessageImage'
 import { CreationGroup } from './CreationGroup'
@@ -22,13 +22,13 @@ export class Contribution extends UnconfirmedContribution {
     this.updatedAt = dbContribution.updatedAt
     this.updatedBy = dbContribution.updatedBy
     this.resubmissionAt = dbContribution.resubmissionAt
-    if (ContributionStatus.CONFIRMED === dbContribution.contributionStatus) {
+    if (ContributionStatus.CONFIRMED === dbContribution.status) {
       this.closedAt = dbContribution.confirmedAt
       this.closedBy = dbContribution.confirmedBy
-    } else if (ContributionStatus.DELETED === dbContribution.contributionStatus) {
+    } else if (ContributionStatus.DELETED === dbContribution.status) {
       this.closedAt = dbContribution.deletedAt
       this.closedBy = dbContribution.deletedBy
-    } else if (ContributionStatus.DENIED === dbContribution.contributionStatus) {
+    } else if (ContributionStatus.DENIED === dbContribution.status) {
       this.closedAt = dbContribution.deniedAt
       this.closedBy = dbContribution.deniedBy
     }

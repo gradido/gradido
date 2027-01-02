@@ -37,6 +37,9 @@ import {
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.AppDatabase`)
 
+/** How many connections the Drizzle pool opens at most. */
+export const DRIZZLE_CONNECTION_LIMIT = 20
+
 export class AppDatabase {
   private static instance: AppDatabase
   private dataSource: DBDataSource | undefined
@@ -232,7 +235,7 @@ export class AppDatabase {
         database: CONFIG.DB_DATABASE,
         port: CONFIG.DB_PORT,
         waitForConnections: true,
-        connectionLimit: 20,
+        connectionLimit: DRIZZLE_CONNECTION_LIMIT,
         queueLimit: 100,
         enableKeepAlive: true,
         keepAliveInitialDelay: 10000,
