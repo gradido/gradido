@@ -1,20 +1,52 @@
 // AI-GENERATED — not an architecture reference
 import { eq } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
-import { Uuid } from 'shared'
+import { GradidoUnit, Order, Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
+import { DbContribution } from '../data'
 import { ContributionStatus } from '../enum/ContributionStatus'
 import { ContributionType } from '../enum/ContributionType'
-import { contributionImagesTable, contributionsTable, NO_MESSAGE } from '../schemas'
 import {
-  dbCountContributionsInProgressByUserId,
-  dbCountOpenContributionsByUserId,
+  contributionCreationGroupsTable,
+  contributionImagesTable,
+  contributionMessagesTable,
+  contributionsTable,
+  creationGroupsTable,
+  NO_MESSAGE,
+  userContactsTable,
+  usersTable,
+} from '../schemas'
+import { createCommunity } from '../seeds/community'
+import { userFactory } from '../seeds/factory/user'
+import { bibiBloxberg } from '../seeds/users/bibi-bloxberg'
+import {
+  dbDeleteContributionCreationGroups,
+  dbInsertContributionCreationGroups,
+  dbSelectContributionCreationGroups,
+} from './contributionCreationGroups'
+import { dbInsertContributionMessages } from './contributionMessages'
+import {
+  ContributionFilter,
+  dbCountContributions,
   dbCountUserTypedContributionsByUserId,
+  dbFindContributionById,
+  dbLockContribution,
   dbSelectContributionAttachments,
+  dbSelectContributionsPage,
+  dbSelectContributionsPageWithMessages,
+  dbSelectContributionsPageWithUser,
+  dbSelectContributionsPageWithUserAndMessages,
   dbSelectContributionUserId,
+  dbSelectCreationGroupIdsOfContributions,
   dbSelectFirstCreationEntriesByUserId,
   dbUnmarkFirstCreationContributions,
+  dbUpdateContribution,
 } from './contributions'
+import { dbInsertCreationGroup } from './creationGroups'
+import {
+  dbDeleteAllRowsExceptMigrations,
+  dbWaitUntilRowLockAwaited,
+} from './informationSchemaTables'
 
 const appDB = AppDatabase.getInstance()
 let db: MySql2Database
@@ -31,7 +63,9 @@ const insert = async (
   memo: string,
   type: ContributionType,
   extra: {
+    createdAt?: Date
     confirmedAt?: Date
+    resubmissionAt?: Date
     deletedAt?: Date
     status?: ContributionStatus
     firstCreation?: boolean
@@ -42,8 +76,10 @@ const insert = async (
     memo,
     type,
     status: extra.status ?? ContributionStatus.PENDING,
-    createdAt: new Date(),
+    createdAt: extra.createdAt ?? new Date(),
     contributionDate: new Date(),
+    amount: new GradidoUnit(1000000n),
+    resubmissionAt: extra.resubmissionAt ?? null,
     confirmedAt: extra.confirmedAt ?? null,
     deletedAt: extra.deletedAt ?? null,
     firstCreation: extra.firstCreation ?? false,
@@ -51,10 +87,18 @@ const insert = async (
   return result[0].insertId
 }
 
+const countOpen = (userId: number) =>
+  dbCountContributions({
+    userId,
+    statuses: [ContributionStatus.PENDING, ContributionStatus.IN_PROGRESS],
+  })
+const countInProgress = (userId: number) =>
+  dbCountContributions({ userId, statuses: [ContributionStatus.IN_PROGRESS] })
+
 beforeAll(async () => {
   await appDB.init()
   db = drizzleDb()
-  await db.delete(contributionsTable)
+  await dbDeleteAllRowsExceptMigrations()
   // Alice's first creation: three entries, filed in this order; the first one booked, the
   // last one removed by the moderation.
   ids = [
@@ -100,17 +144,17 @@ describe('contributions query test', () => {
 
   it('counts the open contributions of a member, whoever filed them, deleted ones excluded', async () => {
     // Alice: one confirmed (settled), one PENDING, one deleted, one ADMIN PENDING -> 2.
-    expect(await dbCountOpenContributionsByUserId(ALICE)).toBe(2)
+    expect(await countOpen(ALICE)).toBe(2)
     // Bob: one PENDING, one IN_PROGRESS, one DENIED -> 2.
-    expect(await dbCountOpenContributionsByUserId(BOB)).toBe(2)
-    expect(await dbCountOpenContributionsByUserId(999)).toBe(0)
+    expect(await countOpen(BOB)).toBe(2)
+    expect(await countOpen(999)).toBe(0)
   })
 
   it('counts the contributions of a member that wait for their answer, of no other member', async () => {
     // Bob: one IN_PROGRESS among a PENDING and a DENIED one -> 1. Alice has none in progress.
-    expect(await dbCountContributionsInProgressByUserId(BOB)).toBe(1)
-    expect(await dbCountContributionsInProgressByUserId(ALICE)).toBe(0)
-    expect(await dbCountContributionsInProgressByUserId(999)).toBe(0)
+    expect(await countInProgress(BOB)).toBe(1)
+    expect(await countInProgress(ALICE)).toBe(0)
+    expect(await countInProgress(999)).toBe(0)
   })
 
   it('leaves a deleted contribution out of those that wait for an answer', async () => {
@@ -119,7 +163,7 @@ describe('contributions query test', () => {
       deletedAt: new Date(),
     })
     try {
-      expect(await dbCountContributionsInProgressByUserId(BOB)).toBe(1)
+      expect(await countInProgress(BOB)).toBe(1)
     } finally {
       await db.delete(contributionsTable).where(eq(contributionsTable.id, asked))
     }
@@ -205,5 +249,250 @@ describe('contributions query test', () => {
   // whose it is, not whether it still stands.
   it('names the owner of a deleted contribution too', async () => {
     expect(await dbSelectContributionUserId(ids[2])).toBe(ALICE)
+  })
+})
+
+describe('dbLockContribution', () => {
+  const MEMO = 'Beete im Gemeinschaftsgarten gejätet'
+  const locked = (id: number) => db.transaction((tx) => dbLockContribution(id, tx))
+  let id: number
+
+  beforeEach(async () => {
+    id = await insert(203, MEMO, ContributionType.USER)
+  })
+  afterEach(async () => {
+    await db.delete(contributionsTable).where(eq(contributionsTable.userId, 203))
+  })
+
+  it('returns the contribution, and null for one that is deleted or was never there', async () => {
+    expect(await locked(id)).toMatchObject({ id, memo: MEMO })
+    expect(await dbFindContributionById(id)).toMatchObject({ id, memo: MEMO })
+    expect(await locked(id + 1)).toBeNull()
+    expect(await dbFindContributionById(id + 1)).toBeNull()
+    await dbUpdateContribution(id, { deletedAt: new Date() })
+    expect(await locked(id)).toBeNull()
+    expect(await dbFindContributionById(id)).toBeNull()
+  })
+
+  it('waits for the one who holds the row, and returns what that one wrote', async () => {
+    const { waiting } = await db.transaction(async (tx) => {
+      await dbLockContribution(id, tx)
+      const waiting = locked(id)
+      await dbWaitUntilRowLockAwaited('contributions')
+      await dbUpdateContribution(id, { status: ContributionStatus.CONFIRMED }, tx)
+      // wrapped: returned bare it would be awaited in here, before the commit it waits for
+      return { waiting }
+    })
+    expect(await waiting).toMatchObject({ id, status: ContributionStatus.CONFIRMED })
+  })
+})
+
+describe('the lists of contributions', () => {
+  const STRANGER = 204
+  const now = new Date()
+  const days = (count: number) => new Date(now.getTime() + count * 24 * 60 * 60 * 1000)
+  let bibiId: number
+  let choir: number
+  let garden: number
+  let inChoir: number
+  let inBoth: number
+  let ungrouped: number
+  let deleted: number
+
+  // the ids a filter leaves, among the rows of this block, the oldest first
+  const found = async (filter: ContributionFilter) => {
+    const [rows, count] = await dbSelectContributionsPage(filter, 1, 100, Order.ASC)
+    expect(count).toBe(rows.length)
+    expect(await dbCountContributions(filter)).toBe(rows.length)
+    return rows.map(({ id }) => id).filter((id) => id >= inChoir)
+  }
+
+  beforeAll(async () => {
+    await createCommunity(false)
+    bibiId = (await userFactory(bibiBloxberg)).id
+    const group = async (tag: string) => {
+      await dbInsertCreationGroup({ tag, name: tag })
+      const [{ id }] = await db
+        .select({ id: creationGroupsTable.id })
+        .from(creationGroupsTable)
+        .where(eq(creationGroupsTable.tag, tag))
+      return id
+    }
+    choir = await group('Chor')
+    garden = await group('Garten')
+    inChoir = await insert(bibiId, 'Lieder geprobt', ContributionType.USER, {
+      createdAt: days(-400),
+      confirmedAt: days(-1),
+      status: ContributionStatus.CONFIRMED,
+    })
+    inBoth = await insert(STRANGER, 'Beim Gartenfest gesungen', ContributionType.USER, {
+      createdAt: days(-300),
+      resubmissionAt: days(3),
+    })
+    ungrouped = await insert(bibiId, '#Chor nur im Text', ContributionType.USER, {
+      createdAt: days(-200),
+      resubmissionAt: days(-3),
+    })
+    deleted = await insert(bibiId, 'Zurückgezogen', ContributionType.USER, {
+      createdAt: days(-2),
+      deletedAt: now,
+      status: ContributionStatus.DELETED,
+    })
+    await dbInsertContributionCreationGroups(inChoir, [choir])
+    await dbInsertContributionCreationGroups(inBoth, [garden, choir])
+    await dbInsertContributionCreationGroups(deleted, [garden])
+  })
+  afterAll(async () => {
+    await db.delete(contributionMessagesTable)
+    await db.delete(contributionCreationGroupsTable)
+    await db.delete(creationGroupsTable)
+    await db.delete(usersTable)
+    await db.delete(userContactsTable)
+  })
+
+  it('leaves deleted ones out unless they are asked for', async () => {
+    expect(await found({})).toEqual([inChoir, inBoth, ungrouped])
+    expect(await found({ withDeleted: true })).toEqual([inChoir, inBoth, ungrouped, deleted])
+    expect(await found({ id: deleted })).toEqual([])
+    expect(await found({ id: deleted, withDeleted: true })).toEqual([deleted])
+  })
+
+  it('narrows to a member, to states and to words of the memo', async () => {
+    expect(await found({ userId: bibiId })).toEqual([inChoir, ungrouped])
+    expect(await found({ statuses: [ContributionStatus.CONFIRMED] })).toEqual([inChoir])
+    expect(await found({ statuses: [] })).toEqual([inChoir, inBoth, ungrouped])
+    expect(await found({ memo: 'garten' })).toEqual([inBoth])
+  })
+
+  it('finds each word in the memo or at the member, who must not be deleted', async () => {
+    expect(await found({ words: ['bloxberg', 'lieder'] })).toEqual([inChoir])
+    expect(await found({ words: [bibiBloxberg.email] })).toEqual([inChoir, ungrouped])
+    expect(await found({ words: ['bloxberg', 'gartenfest'] })).toEqual([])
+    await db.update(usersTable).set({ deletedAt: now }).where(eq(usersTable.id, bibiId))
+    try {
+      expect(await found({ words: ['bloxberg'] })).toEqual([])
+      expect(await found({ words: ['lieder'] })).toEqual([inChoir])
+    } finally {
+      await db.update(usersTable).set({ deletedAt: null }).where(eq(usersTable.id, bibiId))
+    }
+  })
+
+  it('narrows to a group, to some, to none and to the handled ones, never by the memo', async () => {
+    expect(await found({ group: choir })).toEqual([inChoir, inBoth])
+    expect(await found({ group: 'GROUPED' })).toEqual([inChoir, inBoth])
+    expect(await found({ group: 'UNGROUPED' })).toEqual([ungrouped])
+    const handled = (groupIds: number[], untagged: boolean, off = false) =>
+      found({ group: { groupIds, untagged, off } })
+    expect(await handled([garden], false)).toEqual([inBoth])
+    expect(await handled([garden], true)).toEqual([inBoth, ungrouped])
+    expect(await handled([], true)).toEqual([ungrouped])
+    expect(await handled([garden], true, true)).toEqual([])
+  })
+
+  it('holds a moderator to the groups of their scope', async () => {
+    const scoped = (tags: string[], seesUntagged: boolean, seesAllCreationGroups = false) =>
+      found({ scope: { tags, seesUntagged, seesAllCreationGroups } })
+    expect(await scoped(['GARTEN'], false)).toEqual([inBoth])
+    expect(await scoped(['Garten'], true)).toEqual([inBoth, ungrouped])
+    expect(await scoped(['gibtesnicht'], false)).toEqual([])
+    expect(await scoped(['Garten'], false, true)).toEqual([inChoir, inBoth, ungrouped])
+  })
+
+  it('tells a resubmission to come from one that is due', async () => {
+    expect(await found({ hideResubmissionsAfter: now })).toEqual([inChoir, ungrouped])
+    expect(await found({ onlyResubmissionsAfter: now })).toEqual([inBoth])
+  })
+
+  it('keeps one decided lately, however long ago it was filed', async () => {
+    expect(await found({ filedOrDecidedSince: days(-30) })).toEqual([inChoir])
+    expect(await found({ filedOrDecidedSince: days(-250) })).toEqual([inChoir, ungrouped])
+  })
+
+  it('turns the pages in either order, with the member and the address in force', async () => {
+    const own = { userId: bibiId, withDeleted: true }
+    const page = (currentPage: number) =>
+      dbSelectContributionsPageWithUser(own, currentPage, 2, Order.DESC)
+    const [first, count] = await page(1)
+    expect(first.map(({ id }) => id)).toEqual([deleted, ungrouped])
+    expect(count).toBe(3)
+    const [[last, ...none]] = await page(2)
+    expect(none).toEqual([])
+    expect(last).toMatchObject({
+      id: inChoir,
+      user: { id: bibiId, emailContact: { email: bibiBloxberg.email } },
+    })
+    const [[ofStranger]] = await dbSelectContributionsPageWithUser({ id: inBoth }, 1, 2, Order.DESC)
+    expect(ofStranger).toMatchObject({ id: inBoth, user: null })
+  })
+
+  it('brings the messages along, and the page still counts contributions', async () => {
+    const message = { userId: bibiId, message: 'Hallo', type: 'DIALOG', createdAt: now }
+    const ids = await dbInsertContributionMessages([
+      { ...message, contributionId: deleted },
+      { ...message, contributionId: deleted, deletedAt: now },
+      { ...message, contributionId: deleted },
+      { ...message, contributionId: inChoir },
+    ])
+    const [first, removed, last, ofChoir] = ids
+    const own = { userId: bibiId, withDeleted: true }
+    const shape = ([rows, count]: [DbContribution[], number]) => [
+      rows.map(({ id, messages }) => [id, messages?.map((row) => row.id)]),
+      count,
+    ]
+    await db.update(usersTable).set({ deletedAt: now }).where(eq(usersTable.id, bibiId))
+    try {
+      const ofMember = await dbSelectContributionsPageWithMessages(own, 1, 2, Order.DESC)
+      expect(shape(ofMember)).toEqual([
+        [
+          [deleted, [first, removed, last]],
+          [ungrouped, []],
+        ],
+        3,
+      ])
+      expect(ofMember[0][0].messages?.[0].user).toMatchObject({ id: bibiId })
+    } finally {
+      await db.update(usersTable).set({ deletedAt: null }).where(eq(usersTable.id, bibiId))
+    }
+    const page = (currentPage: number) =>
+      dbSelectContributionsPageWithUserAndMessages(own, currentPage, 2, Order.DESC)
+    const ofModeration = await page(1)
+    expect(shape(ofModeration)).toEqual([
+      [
+        [deleted, [first, last]],
+        [ungrouped, []],
+      ],
+      3,
+    ])
+    expect(ofModeration[0][0]).toMatchObject({
+      user: { id: bibiId, emailContact: { email: bibiBloxberg.email } },
+    })
+    expect(shape(await page(2))).toEqual([[[inChoir, [ofChoir]]], 3])
+  })
+
+  it('names the groups that occur, and the groups of each contribution as they were linked', async () => {
+    expect(await dbSelectCreationGroupIdsOfContributions({ userId: bibiId })).toEqual([choir])
+    const withDeleted = await dbSelectCreationGroupIdsOfContributions({
+      userId: bibiId,
+      withDeleted: true,
+    })
+    expect(withDeleted.sort((a, b) => a - b)).toEqual([choir, garden])
+
+    const links = async () =>
+      (await dbSelectContributionCreationGroups([inBoth, ungrouped])).map((link) => [
+        link.contributionId,
+        link.creationGroup.tag,
+      ])
+    expect(await links()).toEqual([
+      [inBoth, 'Garten'],
+      [inBoth, 'Chor'],
+    ])
+    await expect(
+      db.transaction(async (tx) => {
+        await dbDeleteContributionCreationGroups(inBoth, tx)
+        expect(await dbSelectContributionCreationGroups([inBoth], tx)).toEqual([])
+        throw new Error('rolled back')
+      }),
+    ).rejects.toThrow('rolled back')
+    expect(await links()).toHaveLength(2)
   })
 })

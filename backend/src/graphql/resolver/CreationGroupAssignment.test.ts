@@ -10,6 +10,7 @@ import {
   AppDatabase,
   Contribution as DbContribution,
   DbUser,
+  dbInsertContributionCreationGroups,
   dbInsertCreationGroup,
   dbUpdateUserRoleVisibleCreationGroups,
   dbUpsertUserRole,
@@ -40,6 +41,16 @@ jest.mock('core', () => {
     sendContributionDeniedEmail: jest.fn(),
     sendContributionDeletedEmail: jest.fn(),
     sendEmailTranslated: jest.fn(),
+  }
+})
+
+// The links of a contribution go to the database and can be made to fail once.
+jest.mock('database', () => {
+  const original = jest.requireActual('database')
+  return {
+    __esModule: true,
+    ...original,
+    dbInsertContributionCreationGroups: jest.fn(original.dbInsertContributionCreationGroups),
   }
 })
 
@@ -213,6 +224,15 @@ describe('only the group field puts a contribution into a group', () => {
   it('does not let a hashtag choose the group of a contribution filed by a moderator', async () => {
     expect(await listMemos('music')).not.toContain(WRITTEN_BY_MODERATOR)
     expect(await groupsShownFor(WRITTEN_BY_MODERATOR)).toEqual([])
+  })
+
+  it('files nothing where the groups of a contribution cannot be stored', async () => {
+    const memo = 'assignment test whose groups are refused'
+    await loginAs('bibi@bloxberg.de')
+    jest.mocked(dbInsertContributionCreationGroups).mockRejectedValueOnce(new Error('refused'))
+    await expect(submit(memo, ['music'])).rejects.toThrow('CONTRIBUTION_NOT_STORED')
+    await expect(DbContribution.findOneBy({ memo })).resolves.toBeNull()
+    await loginAs('peter@lustig.de')
   })
 
   // A move onto a group that does not exist is refused, and the contribution keeps the group it

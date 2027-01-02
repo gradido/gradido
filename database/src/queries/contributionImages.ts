@@ -1,8 +1,9 @@
 // AI-GENERATED — not an architecture reference
 import { and, eq, isNull, ne, or } from 'drizzle-orm'
 import { Uuid } from 'shared'
-import { drizzleDb } from '../AppDatabase'
+import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import {
+  ContributionImageInsert,
   contributionImagesTable,
   contributionMessagesTable,
   contributionsTable,
@@ -74,4 +75,30 @@ export async function dbSelectContributionImage(
       ),
     )
   return row ?? null
+}
+
+/**
+ * Files the picture of a contribution, or with `contributionMessageId` that of a message, in the
+ * transaction that files its words: they are there together or not at all.
+ */
+export async function dbInsertContributionImage(
+  row: ContributionImageInsert,
+  tx: DrizzleTransaction,
+): Promise<void> {
+  await tx.insert(contributionImagesTable).values(row)
+}
+
+/** Takes the picture of the contribution itself away, where it has one; those of its thread stay. */
+export async function dbDeleteContributionImage(
+  contributionId: number,
+  tx: DrizzleTransaction,
+): Promise<void> {
+  await tx
+    .delete(contributionImagesTable)
+    .where(
+      and(
+        eq(contributionImagesTable.contributionId, contributionId),
+        eq(contributionImagesTable.contributionMessageId, NO_MESSAGE),
+      ),
+    )
 }

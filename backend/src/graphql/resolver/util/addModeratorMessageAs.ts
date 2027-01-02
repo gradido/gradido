@@ -2,16 +2,17 @@
 import { ContributionMessageType } from '@enum/ContributionMessageType'
 import { sendAddedContributionMessageEmail } from 'core'
 import {
-  AppDatabase,
-  Contribution as DbContribution,
-  ContributionMessage as DbContributionMessage,
+  ContributionsSelect,
+  DbContributionMessage,
   DbFullUser,
   dbFindUserWithContactById,
+  dbInsertContributionMessages,
   dbInsertEvent,
+  dbUpdateContribution,
+  drizzleDb,
   EventType,
 } from 'database'
 import { getLogger } from 'log4js'
-import { EntityManager } from 'typeorm'
 
 import { Role } from '@/auth/Role'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
@@ -21,10 +22,9 @@ import { Context, newRequestBudget } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 import { contributionFrontendLink } from './contributions'
+import { fromDatabase } from './fromDatabase'
 import type { MessagePicture } from './messagePicture'
 import { storeContributionPicture } from './storeContributionPicture'
-
-const db = AppDatabase.getInstance()
 
 // Same log4js category as the resolver this was lifted out of, so the same lines keep
 // arriving under the same name.
@@ -85,41 +85,40 @@ export const addModeratorMessageAs = async (
     contributionMessageArgs,
     signerContext,
   )
-  let finalContribution: DbContribution | undefined
+  let finalContribution: ContributionsSelect | undefined
   let finalContributionMessage: DbContributionMessage | undefined
 
   try {
-    await db
-      .getDataSource()
-      .transaction('REPEATABLE READ', async (transactionalEntityManager: EntityManager) => {
+    await drizzleDb().transaction(
+      async (tx) => {
         const { contribution, contributionMessage, contributionChanged } =
-          await updateUnconfirmedContributionContext.run(transactionalEntityManager)
+          await updateUnconfirmedContributionContext.run(tx)
         if (contributionChanged) {
-          const { contributionStatus, resubmissionAt } = contribution
-          await transactionalEntityManager.update(
-            DbContribution,
-            { id: contributionId },
-            { contributionStatus, resubmissionAt },
-          )
+          const { status, resubmissionAt } = contribution
+          await dbUpdateContribution(contributionId, { status, resubmissionAt }, tx)
           logger.debug(
             'contribution changed, resubmission at: %s, status: %s',
-            contribution.resubmissionAt,
-            contribution.contributionStatus,
+            resubmissionAt,
+            status,
           )
         }
         if (contributionMessage) {
-          await transactionalEntityManager.insert(DbContributionMessage, contributionMessage)
+          const [id] = await fromDatabase('CONTRIBUTION_MESSAGE_NOT_STORED', () =>
+            dbInsertContributionMessages([contributionMessage], tx),
+          )
           if (picture) {
             await storeContributionPicture(
               picture,
-              { contributionId, contributionMessageId: contributionMessage.id },
-              transactionalEntityManager,
+              { contributionId, contributionMessageId: id },
+              tx,
             )
           }
+          finalContributionMessage = { ...contributionMessage, id, user: signer }
         }
         finalContribution = contribution
-        finalContributionMessage = contributionMessage
-      })
+      },
+      { isolationLevel: 'repeatable read' },
+    )
   } catch (e) {
     throw new LogError(`ContributionMessage was not sent successfully: ${e}`, e)
   }

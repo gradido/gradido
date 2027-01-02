@@ -297,20 +297,14 @@ describe('util/creation', () => {
     })
 
     it.each([-1, 1])('gives nothing back to the open month (%i year)', (years) => {
-      const contribution = Contribution.create({
-        amount: GradidoUnit.fromNumber(500),
-        contributionDate: inYear(years),
-      })
+      const contribution = { amount: GradidoUnit.fromNumber(500), contributionDate: inYear(years) }
       expect(() => updateCreations(open(), contribution, 0)).toThrow(
         'You cannot create GDD for a month older than the last three months',
       )
     })
 
     it('is neither refused nor held back in the open month itself', () => {
-      const contribution = Contribution.create({
-        amount: GradidoUnit.fromNumber(500),
-        contributionDate: inYear(0),
-      })
+      const contribution = { amount: GradidoUnit.fromNumber(500), contributionDate: inYear(0) }
       expect(updateCreations(open(), contribution, 0)[2]).toEqual(GradidoUnit.fromNumber(1500))
       expect(() =>
         validateContribution(open(), GradidoUnit.fromNumber(1000), inYear(0), 0),

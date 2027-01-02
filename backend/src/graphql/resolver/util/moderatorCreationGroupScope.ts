@@ -3,8 +3,8 @@ import { SearchContributionsFilterArgs } from '@arg/SearchContributionsFilterArg
 import { ContributionStatus } from '@enum/ContributionStatus'
 import { RoleNames } from '@enum/RoleNames'
 import {
-  Contribution as DbContribution,
   UserRoleSelect as DbUserRole,
+  dbCountContributions,
   dbSelectUserRole,
   dbUpdateUserRoleVisibleCreationGroups,
 } from 'database'
@@ -12,7 +12,6 @@ import { handledCreationGroupsOf } from '@/data/HandledCreationGroups.logic'
 import type { HandledCreationGroups } from '@/data/HandledCreationGroups.schema'
 import { LogError } from '@/server/LogError'
 import {
-  buildModeratorScopePredicate,
   findContributions,
   HANDLED_FILTER,
   parseModeratorScope,
@@ -35,26 +34,14 @@ export const isContributionInModeratorScope = async (
   contributionId: number,
   role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups'> | null,
 ): Promise<boolean> => {
-  if (!role || !isScopedModeratorRole(role.role)) {
+  const scope = describeModeratorCreationGroups(role)
+  if (scope.seesAllCreationGroups) {
     return true
   }
-  const scope = parseModeratorScope(role.visibleCreationGroups)
-  if (!scope) {
-    return true
-  }
-  const predicate = buildModeratorScopePredicate(scope)
-  if (!predicate) {
-    return true
-  }
-  const inScope = await DbContribution.createQueryBuilder('Contribution')
-    // A deleted contribution still belongs to its group. Without this the guard would
-    // refuse every soft-deleted row, and a scoped moderator could not open the history of
-    // one of their own group's deleted contributions.
-    .withDeleted()
-    .where('Contribution.id = :contributionId', { contributionId })
-    .andWhere(predicate.sql, predicate.params)
-    .getCount()
-  return inScope > 0
+  // A deleted contribution still belongs to its group. Without `withDeleted` the guard would
+  // refuse every soft-deleted row, and a scoped moderator could not open the history of
+  // one of their own group's deleted contributions.
+  return (await dbCountContributions({ id: contributionId, scope, withDeleted: true })) > 0
 }
 
 export const assertContributionInModeratorScope = async (
@@ -127,22 +114,13 @@ export const handledSupportGroupsOfRole = (
 ): HandledCreationGroups | null =>
   handledCreationGroupsOf(role?.handledSupportGroups, seesAllCreationGroups(role))
 
-// The groups a role's contribution lists are held to: a scoped moderator's scope, else null --
-// what adminListContributions hands findContributions.
-export const moderatorScopeOfRole = (
-  role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups'> | null,
-): string[] | null =>
-  role && isScopedModeratorRole(role.role) ? parseModeratorScope(role.visibleCreationGroups) : null
-
 // What is open in "Meine Gruppen" of the role (MG3), waiting for the moderation or for the member,
 // without what waits for a resubmission still to come: the number at "Schöpfung" in the admin's
 // menu and "Heute: n offene Schöpfungen" on its start page, the two lines of `waitingForModeration`
 // and `waitingForMember` of adminOpenCreationCounts together (Bernd's choice, 01.12.2026: the
 // number of the admin's menu, for a question back whose resubmission came due needs the moderation
 // too) -- the filter, the scope and the choice
-// adminListContributions hands findContributions for it, in one place. Not its relations: it joins
-// the member and the address because its empty search word counts as one, and a left join changes
-// no COUNT(DISTINCT id).
+// adminListContributions hands findContributions for it, in one place.
 export const countOpenContributions = async (
   role?: Pick<DbUserRole, 'role' | 'visibleCreationGroups' | 'handledCreationGroups'> | null,
 ): Promise<number> => {
@@ -154,10 +132,9 @@ export const countOpenContributions = async (
   const [, count] = await findContributions(
     new Paginated(),
     filter,
+    { user: false, messages: false },
     true,
-    undefined,
-    true,
-    moderatorScopeOfRole(role),
+    describeModeratorCreationGroups(role),
     handledCreationGroupsOfRole(role),
   )
   return count
