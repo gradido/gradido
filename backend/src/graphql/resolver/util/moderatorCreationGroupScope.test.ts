@@ -1,8 +1,7 @@
 // AI-GENERATED — not an architecture reference
 // Unit test: the arguments the wallet's number of waiting creations (MG3) hands findContributions
 // -- the filter, the scope and the choice adminListContributions hands it for `waitingForModeration`
-// of the start page. Not its relations: the start page joins the member and the address for its
-// empty search word, which changes no count. That they count the same rows runs with a database
+// of the start page. That they count the same rows runs with a database
 // (ModerationWaitingResolver.test.ts).
 //
 // Written to run under jest and `bun test --isolate` alike (AGENTS.md): the fakes are declared
@@ -14,7 +13,6 @@ const mockParseModeratorScope = jest.fn()
 jest.mock('./findContributions', () => ({
   findContributions: mockFindContributions,
   parseModeratorScope: mockParseModeratorScope,
-  buildModeratorScopePredicate: jest.fn(),
   HANDLED_FILTER: '*handled',
   UNTAGGED_FILTER: '*untagged',
 }))
@@ -37,8 +35,7 @@ beforeEach(() => {
 
 const CHOICE = JSON.stringify({ groupIds: [3], untagged: true })
 
-// the arguments after the page: the filter, deleted ones taken along, no relations, the count
-// alone, the moderator's scope, and what '*handled' stands for
+// the arguments after the page: the filter, no relations, the count alone, the moderator's scope, and what '*handled' stands for
 const handedOn = () => mockFindContributions.mock.calls[0].slice(1)
 
 describe('countOpenContributions', () => {
@@ -56,10 +53,9 @@ describe('countOpenContributions', () => {
         hideResubmission: true,
         creationGroup: '*handled',
       }),
+      { user: false, messages: false },
       true,
-      undefined,
-      true,
-      null,
+      { tags: [], seesAllCreationGroups: true, seesUntagged: true },
       null,
     ])
   })
@@ -70,7 +66,10 @@ describe('countOpenContributions', () => {
       visibleCreationGroups: null,
       handledCreationGroups: CHOICE,
     })
-    expect(handedOn().slice(4)).toEqual([null, { groupIds: [3], untagged: true, off: false }])
+    expect(handedOn().slice(3)).toEqual([
+      { tags: [], seesAllCreationGroups: true, seesUntagged: true },
+      { groupIds: [3], untagged: true, off: false },
+    ])
   })
 
   it('holds a moderator with an assigned scope to it, and the choice in the row does not count', async () => {
@@ -81,7 +80,10 @@ describe('countOpenContributions', () => {
       handledCreationGroups: CHOICE,
     })
     expect(mockParseModeratorScope).toHaveBeenCalledWith('["choir"]')
-    expect(handedOn().slice(4)).toEqual([['choir'], null])
+    expect(handedOn().slice(3)).toEqual([
+      { tags: ['choir'], seesAllCreationGroups: false, seesUntagged: false },
+      null,
+    ])
   })
 })
 

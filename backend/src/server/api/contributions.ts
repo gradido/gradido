@@ -1,5 +1,5 @@
 // AI-GENERATED — not an architecture reference
-import { dbCountContributionsInProgressByUserId } from 'database'
+import { ContributionStatus, dbCountContributions } from 'database'
 import {
   CommunityContributionsResult,
   ContributionsParameter,
@@ -72,5 +72,7 @@ export async function communityContributions(
 
 /** GET /api/contributions/in-progress-count: as the GraphQL query `countContributionsInProgress`. */
 export async function contributionsInProgress({ id }: { id: number }) {
-  return { count: await dbCountContributionsInProgressByUserId(id) }
+  return {
+    count: await dbCountContributions({ userId: id, statuses: [ContributionStatus.IN_PROGRESS] }),
+  }
 }

@@ -1,12 +1,16 @@
 // AI-GENERATED — not an architecture reference
 import { eq } from 'drizzle-orm'
-import { Uuid } from 'shared'
+import { GradidoUnit, Uuid } from 'shared'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { ContributionStatus } from '../enum/ContributionStatus'
 import { ContributionType } from '../enum/ContributionType'
 import { contributionImagesTable, contributionMessagesTable, contributionsTable } from '../schemas'
-import { dbSelectContributionImage, dbSelectContributionImageOfOwner } from './contributionImages'
-import { dbDeleteContributionImage, dbInsertContributionImage } from './contributionImages.typeorm'
+import {
+  dbDeleteContributionImage,
+  dbInsertContributionImage,
+  dbSelectContributionImage,
+  dbSelectContributionImageOfOwner,
+} from './contributionImages'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
 
 const appDB = AppDatabase.getInstance()
@@ -51,7 +55,7 @@ const writes = async (
 
 // without a message: of the contribution itself
 const picture = (imageUuid: Uuid, mark: number, contributionMessageId?: number) =>
-  appDB.getDataSource().transaction((manager) =>
+  drizzleDb().transaction((tx) =>
     dbInsertContributionImage(
       {
         imageUuid,
@@ -62,21 +66,24 @@ const picture = (imageUuid: Uuid, mark: number, contributionMessageId?: number) 
         image: jpeg(mark),
         mimeType: 'image/jpeg',
       },
-      manager,
+      tx,
     ),
   )
 
 beforeAll(async () => {
   await appDB.init()
   await dbDeleteAllRowsExceptMigrations()
-  const [{ insertId }] = await drizzleDb().insert(contributionsTable).values({
-    userId: BIBI,
-    memo: 'Beete gejätet',
-    type: ContributionType.USER,
-    status: ContributionStatus.PENDING,
-    createdAt: new Date(),
-    contributionDate: new Date(),
-  })
+  const [{ insertId }] = await drizzleDb()
+    .insert(contributionsTable)
+    .values({
+      userId: BIBI,
+      memo: 'Beete gejätet',
+      type: ContributionType.USER,
+      status: ContributionStatus.PENDING,
+      createdAt: new Date(),
+      contributionDate: new Date(),
+      amount: new GradidoUnit(1000000n),
+    })
   contributionId = insertId
   replyId = await writes(BIBI, 'DIALOG')
   answerId = await writes(PETER, 'DIALOG')
@@ -102,9 +109,7 @@ describe('contributionImages query test', () => {
 
   it('takes the picture of the contribution away and leaves those of its thread', async () => {
     const left = (uuid: Uuid) => dbSelectContributionImageOfOwner(uuid, BIBI)
-    await appDB
-      .getDataSource()
-      .transaction((manager) => dbDeleteContributionImage(contributionId, manager))
+    await drizzleDb().transaction((tx) => dbDeleteContributionImage(contributionId, tx))
     expect(await left(OF_CONTRIBUTION)).toBeNull()
     expect(await left(OF_REPLY)).toEqual(jpeg(1))
     await picture(OF_CONTRIBUTION, 6)
@@ -112,7 +117,7 @@ describe('contributionImages query test', () => {
 
   it('is gone with the transaction that files the words', async () => {
     await expect(
-      appDB.getDataSource().transaction(async (manager) => {
+      drizzleDb().transaction(async (tx) => {
         await dbInsertContributionImage(
           {
             imageUuid: NOWHERE,
@@ -123,7 +128,7 @@ describe('contributionImages query test', () => {
             image: jpeg(9),
             mimeType: 'image/jpeg',
           },
-          manager,
+          tx,
         )
         throw new Error('the words were not filed')
       }),

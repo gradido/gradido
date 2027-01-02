@@ -1,4 +1,4 @@
-import { Contribution, User } from 'database'
+import { ContributionsSelect, DbFullUser, DrizzleTransaction } from 'database'
 import { getLogger, Logger } from 'log4js'
 import { GradidoUnit } from 'shared'
 import { Role } from '@/auth/Role'
@@ -6,17 +6,16 @@ import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { ContributionLogic } from '@/data/Contribution.logic'
 import { ContributionMessageBuilder } from '@/data/ContributionMessage.builder'
 import { ContributionStatus } from '@/graphql/enum/ContributionStatus'
-import { Context, getClientTimezoneOffset, getUserLegacy } from '@/server/context'
+import { Context, getClientTimezoneOffset, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 export abstract class AbstractUnconfirmedContributionRole {
-  private availableCreationSums?: GradidoUnit[]
   protected changed = true
   private currentStep = 0
   protected logger: Logger
 
   public constructor(
-    protected self: Contribution,
+    protected self: ContributionsSelect,
     protected updatedAmount: GradidoUnit,
     protected updatedCreationDate: Date,
   ) {
@@ -35,23 +34,20 @@ export abstract class AbstractUnconfirmedContributionRole {
 
   // steps which return void throw on each error
   // first, check if it can be updated
-  protected abstract checkAuthorization(user: User, role: Role): void
+  protected abstract checkAuthorization(user: DbFullUser, role: Role): void
   // second, check if contribution is still valid after update
-  protected async validate(clientTimezoneOffset: number): Promise<void> {
+  protected async validate(clientTimezoneOffset: number, tx: DrizzleTransaction): Promise<void> {
     // TODO: refactor frontend and remove this restriction
     if (this.self.contributionDate.getMonth() !== this.updatedCreationDate.getMonth()) {
       throw new LogError('Month of contribution can not be changed')
     }
 
-    if ((this.self.contributionStatus as ContributionStatus) === ContributionStatus.CONFIRMED) {
+    if ((this.self.status as ContributionStatus) === ContributionStatus.CONFIRMED) {
       throw new LogError('the contribution is already confirmed, cannot be changed anymore')
     }
 
     const contributionLogic = new ContributionLogic(this.self)
-    this.availableCreationSums = await contributionLogic.getAvailableCreationSums(
-      clientTimezoneOffset,
-      true,
-    )
+    await contributionLogic.getAvailableCreationSums(clientTimezoneOffset, true, tx)
     contributionLogic.checkAvailableCreationSumsNotExceeded(
       this.updatedAmount,
       this.updatedCreationDate,
@@ -67,14 +63,14 @@ export abstract class AbstractUnconfirmedContributionRole {
   }
 
   // call all steps in order
-  public async checkAndUpdate(context: Context): Promise<void> {
+  public async checkAndUpdate(context: Context, tx: DrizzleTransaction): Promise<void> {
     if (!context.role) {
       throw new LogError('missing role on context')
     }
     this.currentStep = 1
-    this.checkAuthorization(getUserLegacy(context), context.role)
+    this.checkAuthorization(getUser(context), context.role)
     this.currentStep = 2
-    await this.validate(getClientTimezoneOffset(context))
+    await this.validate(getClientTimezoneOffset(context), tx)
     this.currentStep = 3
     this.update()
     this.currentStep = 4
@@ -85,15 +81,7 @@ export abstract class AbstractUnconfirmedContributionRole {
     if (this.wasUpdateAlreadyCalled()) {
       throw new LogError('please call before call of checkAndUpdate')
     }
-    const contributionMessageBuilder = new ContributionMessageBuilder()
-    return contributionMessageBuilder.setParentContribution(this.self).setHistoryType(this.self)
-  }
-
-  public getAvailableCreationSums(): GradidoUnit[] {
-    if (!this.availableCreationSums) {
-      throw new LogError('availableCreationSums is empty, please call validate before!')
-    }
-    return this.availableCreationSums
+    return new ContributionMessageBuilder(this.self)
   }
 
   public isCreatedFromUser(): boolean {

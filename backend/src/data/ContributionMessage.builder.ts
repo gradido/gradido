@@ -1,47 +1,36 @@
-import { Contribution, ContributionMessage, User } from 'database'
+import { ContributionMessageSelect, ContributionsSelect } from 'database'
 
 import { ContributionMessageType } from '@/graphql/enum/ContributionMessageType'
 
+/** A message of a contribution's thread before it is stored: all but the id the database gives it. */
+export type NewContributionMessage = Omit<ContributionMessageSelect, 'id'>
+
+/** Builds a message on a contribution: the record of its change, until another type is set. */
 export class ContributionMessageBuilder {
-  private contributionMessage: ContributionMessage
+  private contributionId: number
+  private message: string
+  private type: ContributionMessageType
+  private isModerator = false
+  private aiModel: string | null = null
 
-  // https://refactoring.guru/design-patterns/builder/typescript/example
-  /**
-   * A fresh builder instance should contain a blank product object, which is
-   * used in further assembly.
-   */
-  constructor() {
-    this.reset()
+  constructor(contribution: ContributionsSelect) {
+    this.contributionId = contribution.id
+    this.setHistoryType(contribution)
   }
 
-  public reset(): void {
-    this.contributionMessage = ContributionMessage.create()
-  }
-
-  /**
-   * Concrete Builders are supposed to provide their own methods for
-   * retrieving results. That's because various types of builders may create
-   * entirely different products that don't follow the same interface.
-   * Therefore, such methods cannot be declared in the base Builder interface
-   * (at least in a statically typed programming language).
-   *
-   * Usually, after returning the end result to the client, a builder instance
-   * is expected to be ready to start producing another product. That's why
-   * it's a usual practice to call the reset method at the end of the
-   * `getProduct` method body. However, this behavior is not mandatory, and
-   * you can make your builders wait for an explicit reset call from the
-   * client code before disposing of the previous result.
-   */
-  public build(): ContributionMessage {
-    const result = this.contributionMessage
-    this.reset()
-    return result
-  }
-
-  public setParentContribution(contribution: Contribution): this {
-    this.contributionMessage.contributionId = contribution.id
-    this.contributionMessage.contribution = contribution
-    return this
+  public build(userId: number): NewContributionMessage {
+    return {
+      contributionId: this.contributionId,
+      userId,
+      message: this.message,
+      type: this.type,
+      isModerator: this.isModerator,
+      aiModel: this.aiModel,
+      createdAt: new Date(),
+      updatedAt: null,
+      deletedAt: null,
+      deletedBy: null,
+    }
   }
 
   /**
@@ -50,62 +39,34 @@ export class ContributionMessageBuilder {
    * `#tag`, empty for none (messageParts in shared reads both forms)
    * @returns ContributionMessageBuilder for chaining function calls
    */
-  public setHistoryType(contribution: Contribution, groups?: { tag: string }[]): this {
+  public setHistoryType(contribution: ContributionsSelect, groups?: { tag: string }[]): this {
     const changeMessage = `${contribution.contributionDate.toString()}
     ---
     ${contribution.memo}
     ---
     ${contribution.amount.toString()}`
-    this.contributionMessage.message = groups
+    this.message = groups
       ? `${changeMessage}
     ---
     ${groups.map(({ tag }) => `#${tag}`).join(' ')}`
       : changeMessage
-    this.contributionMessage.type = ContributionMessageType.HISTORY
-    return this
-  }
-
-  /**
-   * set contribution message type dialog and copy message
-   * @param contribution
-   * @param message
-   * @returns
-   */
-  public setDialogType(message: string): this {
-    this.contributionMessage.message = message
-    this.contributionMessage.type = ContributionMessageType.DIALOG
+    this.type = ContributionMessageType.HISTORY
     return this
   }
 
   public setMessageAndType(message: string, type: ContributionMessageType): this {
-    this.contributionMessage.message = message
-    this.contributionMessage.type = type
-    return this
-  }
-
-  public setUser(user: User): this {
-    this.contributionMessage.user = user
-    this.contributionMessage.userId = user.id
-    return this
-  }
-
-  public setUserId(userId: number): this {
-    this.contributionMessage.userId = userId
-    return this
-  }
-
-  public setType(type: ContributionMessageType): this {
-    this.contributionMessage.type = type
+    this.message = message
+    this.type = type
     return this
   }
 
   public setIsModerator(value: boolean): this {
-    this.contributionMessage.isModerator = value
+    this.isModerator = value
     return this
   }
 
   public setAiModel(aiModel: string | null): this {
-    this.contributionMessage.aiModel = aiModel
+    this.aiModel = aiModel
     return this
   }
 }
