@@ -197,11 +197,22 @@ export const contributionsTable = mysqlTable(
     index('idx_contributions_user_created').on(table.userId, table.createdAt),
     index('idx_contributions_user_contribution_date').on(table.userId, table.contributionDate),
     index('idx_contributions_transaction_id').on(table.transactionId),
+    // Only the DLT migration needs it (dlt-connector, `migrate`): it can go once that has run
+    // everywhere.
     index('idx_contributions_feed').on(
       table.status,
       table.contributionLinkId,
       table.confirmedAt,
       table.transactionId,
+    ),
+    index('idx_contributions_status_created').on(table.status, table.createdAt),
+    index('idx_contributions_created_at').on(table.createdAt),
+    // Covers the count of the community's list (filedOrDecidedSince).
+    index('idx_contributions_community_count').on(
+      table.deletedAt,
+      table.createdAt,
+      table.confirmedAt,
+      table.deniedAt,
     ),
   ],
 )
@@ -248,7 +259,6 @@ export const contributionCreationGroupsTable = mysqlTable(
   },
   (table) => [
     unique('uniq_contribution_creation_group').on(table.contributionId, table.creationGroupId),
-    index('idx_ccg_contribution_id').on(table.contributionId),
     index('idx_ccg_creation_group_id').on(table.creationGroupId),
   ],
 )
@@ -722,7 +732,7 @@ export const transactionsTable = mysqlTable(
     seen: boolean().default(false).notNull(),
   },
   (table) => [
-    index('user_id').on(table.userId),
+    index('idx_transactions_user_balance_date').on(table.userId, table.balanceDate),
     unique('previous').on(table.previous),
     index('idx_transactions_balance_date_id').on(table.balanceDate, table.id),
     index('idx_transaction_link_id').on(table.transactionLinkId),
@@ -802,8 +812,8 @@ export const transactionLinksTable = mysqlTable(
     redeemedBy: int({ unsigned: true }).default(sql`NULL`),
   },
   (table) => [
-    index('idx_userId').on(table.userId),
     index('idx_user_id_valid_until').on(table.userId, table.validUntil, table.id),
+    index('idx_transaction_links_code').on(table.code),
   ],
 )
 
@@ -1176,7 +1186,6 @@ export const userCreationGroupsTable = mysqlTable(
   },
   (table) => [
     unique('uniq_user_creation_group').on(table.userId, table.creationGroupId),
-    index('idx_ucg_user_id').on(table.userId),
     index('idx_ucg_creation_group_id').on(table.creationGroupId),
   ],
 )
