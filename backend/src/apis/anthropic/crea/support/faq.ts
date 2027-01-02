@@ -1,6 +1,9 @@
 // AI-GENERATED — not an architecture reference
 
-/** The questions and answers of https://gradido.net/faq/, as they stood on 02.01.2027. */
+/**
+ * The questions and answers of https://gradido.net/faq/, as they stood on 02.01.2027. The addresses
+ * behind its links are written out, and so are the figures of the one table, a picture there.
+ */
 export const FAQ = `Fragen und Antworten
 
 Das Gradido-Modell ist um ein Vielfaches einfacher als das derzeitige Geld- und Wirtschaftssystem. Trotz – oder vielleicht gerade wegen – seiner Einfachheit wirft es eine Reihe von Fragen auf. Die am häufigsten gestellten Fragen wollen wir hier beantworten.
@@ -41,7 +44,7 @@ Wofür bekomme ich Gradido?
 
 Gradido erhält man unter anderem für gemeinwohlorientierte Tätigkeit — für freiwillige Beiträge zum Wohl der Gemeinschaft. Pro Stunde sind das 20 Gradido, bis zu 1.000 Gradido im Monat als aktives Grundeinkommen. Was alles als Gemeinwohlbeitrag zählen kann, ist bewusst weit gefasst — von Nachbarschaftshilfe über Pflege und Bildung bis zu Kunst und Umweltschutz.
 
-Blogartikel:  Gemeinwohl – was ist das?
+Blogartikel: Gemeinwohl – was ist das? https://gradido.net/gemeinwohl-was-ist-das/
 
 Wer hat Gradido entwickelt?
 
@@ -89,9 +92,7 @@ Die ergibt wiederum ein Gesamt-Guthaben, das etwa den Verhältnissen in Deutschl
 
 Wie kommt der Wert von 5,61% zustande?
 
-Wenn man 50 % durch 12 teilt, bekommt man 4,17 heraus. Doch der Prozentsatz muss höher sein, weil der vergängliche Betrag immer kleiner wird. Die folgende Tabelle zeigt, wie sich ein Kontostand von 100 GDD bei einer Vergänglichkeit von 5,61% in 12 Monaten auf 50 GDD reduziert:
-
-[]
+Wenn man 50 % durch 12 teilt, bekommt man 4,17 heraus. Doch der Prozentsatz muss höher sein, weil der vergängliche Betrag immer kleiner wird. So reduziert sich ein Kontostand von 100 GDD bei einer Vergänglichkeit von 5,61% in 12 Monaten auf 50 GDD, Monat für Monat: 94,39 – 89,09 – 84,09 – 79,37 – 74,92 – 70,71 – 66,74 – 63,00 – 59,46 – 56,12 – 52,97 – 50,00.
 
 Warum ist Gradido ein selbstregulierendes System?
 
@@ -113,7 +114,7 @@ Ist Gradido als Bargeld möglich?
 
 Ja! Gradido ist mit allen Bezahlmöglichkeiten kompatibel, sowohl elektronisch als auch Bargeld.
 
-Näheres in diesem Artikel
+Näheres in diesem Artikel: https://gradido.net/der-dankbar-kommt-gradido-in-scheinen/
 
 Wie kann man sparen, wie funktionieren Investitionen, Kredite und Geldanlagen?
 

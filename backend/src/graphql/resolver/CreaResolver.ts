@@ -333,6 +333,14 @@ export class CreaResolver {
     @Ctx() context: Context,
   ): Promise<CreaSupportRules> {
     const rules = v.parse(creaSupportRulesSchema, { text, basedOn })
+    const before = await dbSelectNewestCreaSupportRules()
+    // The same words are in force: sent once more after the first answer got lost.
+    if (before?.text === rules.text) {
+      return before
+    }
+    if (rules.basedOn !== (before?.id ?? 0)) {
+      throw new LogError('CREA_SUPPORT_RULES_CHANGED', basedOn)
+    }
     const saved = await dbInsertCreaSupportRules({
       ...rules,
       createdBy: getUser(context).id,
@@ -341,8 +349,9 @@ export class CreaResolver {
       throw new LogError("Unable to save Crea's rules", driverCodeOfFailedQuery(error))
     })
     const newest = await dbSelectNewestCreaSupportRules()
-    // Refused, and yet the same words are in force: sent once more after the first answer got lost.
-    if (!newest || (!saved.success && newest.text !== rules.text)) {
+    // Somebody else saved at the same moment, or right after: their rules are never answered as the
+    // ones just saved, or the next save would replace them unseen.
+    if (!newest || !saved.success || newest.text !== rules.text) {
       throw new LogError('CREA_SUPPORT_RULES_CHANGED', basedOn)
     }
     return newest

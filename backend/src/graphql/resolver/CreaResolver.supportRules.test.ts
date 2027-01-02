@@ -42,38 +42,68 @@ describe("the community's rules for Crea's support letters", () => {
   })
 
   it('saves them in the name of the administrator, and answers what is in force', async () => {
-    expect(await resolver.setCreaSupportRules('Ours', 3, context)).toBe(NEWEST)
-    expect(mockInsert).toHaveBeenCalledWith({ text: 'Ours', basedOn: 3, createdBy: 7 })
+    const saved = { ...NEWEST, id: 5, text: 'Ours, and short' }
+    mockSelectNewest.mockResolvedValueOnce(NEWEST).mockResolvedValueOnce(saved)
+    expect(await resolver.setCreaSupportRules('Ours, and short', 4, context)).toBe(saved)
+    expect(mockInsert).toHaveBeenCalledWith({ text: 'Ours, and short', basedOn: 4, createdBy: 7 })
   })
 
-  it('says so where somebody else saved in between', async () => {
+  it('begins with none', async () => {
+    mockSelectNewest.mockResolvedValueOnce(undefined)
+    expect(await resolver.setCreaSupportRules('Ours', 0, context)).toBe(NEWEST)
+    expect(mockInsert).toHaveBeenCalledWith({ text: 'Ours', basedOn: 0, createdBy: 7 })
+  })
+
+  it('writes nothing upon rules that are not the ones in force', async () => {
+    for (const basedOn of [0, 3, 5, 999999]) {
+      await expect(resolver.setCreaSupportRules('Mine', basedOn, context)).rejects.toThrow(
+        'CREA_SUPPORT_RULES_CHANGED',
+      )
+    }
+    expect(mockInsert).not.toHaveBeenCalled()
+  })
+
+  it('says so where somebody else saves at the same moment', async () => {
     mockInsert.mockResolvedValue({ success: false })
-    await expect(resolver.setCreaSupportRules('Mine', 2, context)).rejects.toThrow(
+    await expect(resolver.setCreaSupportRules('Mine', 4, context)).rejects.toThrow(
       'CREA_SUPPORT_RULES_CHANGED',
     )
   })
 
+  it("never answers somebody else's rules as the ones just saved", async () => {
+    mockSelectNewest
+      .mockResolvedValueOnce(NEWEST)
+      .mockResolvedValueOnce({ ...NEWEST, id: 6, text: 'Theirs' })
+    await expect(resolver.setCreaSupportRules('Mine', 4, context)).rejects.toThrow(
+      'CREA_SUPPORT_RULES_CHANGED',
+    )
+    expect(mockInsert).toHaveBeenCalledTimes(1)
+  })
+
   it('takes the same words once more, after the first answer got lost', async () => {
-    mockInsert.mockResolvedValue({ success: false })
     expect(await resolver.setCreaSupportRules('Ours', 3, context)).toBe(NEWEST)
+    expect(mockInsert).not.toHaveBeenCalled()
   })
 
   it('tells of a failed query without the rules in it', async () => {
-    mockInsert.mockRejectedValue(new Error('Failed query … params: Ours'))
-    await expect(resolver.setCreaSupportRules('Ours', 3, context)).rejects.toThrow(
+    mockInsert.mockRejectedValue(new Error('Failed query … params: Mine'))
+    await expect(resolver.setCreaSupportRules('Mine', 4, context)).rejects.toThrow(
       /^Unable to save Crea's rules$/,
     )
   })
 
   it('takes an empty text, and none that is too long', async () => {
-    await resolver.setCreaSupportRules('', 4, context)
-    expect(mockInsert).toHaveBeenCalledTimes(1)
+    mockInsert.mockImplementation(({ text, basedOn }) => {
+      mockSelectNewest.mockResolvedValue({ ...NEWEST, id: basedOn + 1, text })
+      return Promise.resolve({ success: true })
+    })
+    expect(await resolver.setCreaSupportRules('', 4, context)).toMatchObject({ id: 5, text: '' })
 
-    await resolver.setCreaSupportRules('x'.repeat(CREA_SUPPORT_RULES_MAX_CHARS), 4, context)
-    expect(mockInsert).toHaveBeenCalledTimes(2)
-    await expect(
-      resolver.setCreaSupportRules('x'.repeat(CREA_SUPPORT_RULES_MAX_CHARS + 1), 4, context),
-    ).rejects.toThrow('CREA_SUPPORT_RULES_TOO_LONG')
+    const longest = 'x'.repeat(CREA_SUPPORT_RULES_MAX_CHARS)
+    expect(await resolver.setCreaSupportRules(longest, 5, context)).toMatchObject({ id: 6 })
+    await expect(resolver.setCreaSupportRules(`${longest}x`, 6, context)).rejects.toThrow(
+      'CREA_SUPPORT_RULES_TOO_LONG',
+    )
     expect(mockInsert).toHaveBeenCalledTimes(2)
   })
 })

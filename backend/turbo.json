@@ -32,7 +32,8 @@
         "$TURBO_DEFAULT$",
         ".env*",
         "$TURBO_ROOT$/admin/src/graphql/**",
-        "$TURBO_ROOT$/frontend/src/graphql/**"
+        "$TURBO_ROOT$/frontend/src/graphql/**",
+        "$TURBO_ROOT$/frontend/src/locales/de.json"
       ],
       "env": [
         "NODE_ENV", "DB_*", "TYPEORM_*", "REDIS_URL", "DEFAULT_LANGUAGE", "COMMUNITY_*",
