@@ -85,6 +85,29 @@
   font-size: 11px;
 }
 
+.signatureField {
+  font-size: 12px;
+  resize: none;
+}
+
+/* Crea's hints to the person who answers, under the letter and apart from it: on the stream's own
+   ground with a line at the side, so that they do not read as part of what is sent. */
+.hints {
+  max-width: 80%;
+  margin-top: 6px;
+  padding: 2px 8px;
+  border-left: 3px solid var(--bs-border-color);
+}
+
+.hints ul {
+  padding-left: 16px;
+}
+
+.cost {
+  padding-left: 8px;
+  font-size: 11px;
+}
+
 .message:global(.user) {
   text-align: right;
 }

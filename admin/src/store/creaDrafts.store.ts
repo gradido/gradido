@@ -10,6 +10,7 @@ const KEYS = {
   model: 'crea.lastResponseModel',
   note: 'crea.lastSupplement',
   signature: 'crea.moderatorSignature',
+  supportSignature: 'crea.supportSignature',
 }
 
 const read = (key: string) => {
@@ -46,3 +47,13 @@ export const keepCreaNote = (note: string) => write(KEYS.note, note)
 export const creaSignature = () => read(KEYS.signature)
 
 export const keepCreaSignature = (signature: string) => write(KEYS.signature, signature)
+
+// The support's signature is longer than the moderation's, and each who signs in on this device has
+// one of their own.
+const supportKey = (moderator: string | undefined) => `${KEYS.supportSignature}.${moderator}`
+
+/** The closing words of this moderator under a support letter; '' for none. */
+export const supportSignature = (moderator: string | undefined) => read(supportKey(moderator))
+
+export const keepSupportSignature = (moderator: string | undefined, signature: string) =>
+  write(supportKey(moderator), signature)

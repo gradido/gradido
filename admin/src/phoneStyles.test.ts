@@ -109,7 +109,7 @@ const LOADED_BY = {
   [STYLES.walletLink]: join(here, 'components', 'MemberWalletLink.ts'),
   [ROLE_FORM]: join(here, 'components', 'userSearch', 'ChangeUserRoleFormular.ts'),
   [STYLES.creaWindow]: join(here, 'components', 'creationConfirm', 'CreaEvaluationModal.ts'),
-  [STYLES.creaChat]: join(here, 'components', 'creationConfirm', 'AiChat.ts'),
+  [STYLES.creaChat]: join(here, 'components', 'AiChat.ts'),
   [STYLES.creationGroups]: join(here, 'pages', 'CreationGroups.ts'),
   [NO_PHONE.spaces]: join(here, 'components', 'projectBranding', 'ListHumhubSpaces.ts'),
   [NO_PHONE.themedSelect]: join(here, 'components', 'ThemedSelect.ts'),
@@ -545,7 +545,7 @@ describe('the phone rules of the contribution page and the member search', () =>
 
     const lastCell = ruleFor(
       rules(outsideMedia(read(STYLES.table))),
-      '.open-creations-table.beside-crea-chat > table > tbody > tr > td:last-child:not([colspan])',
+      '.open-creations-table.beside-crea-chat > table > tbody > tr > td:last-child',
     )
     // The page's own edge counts: `p-3`, Bootstrap's 16px.
     const layout = readFileSync(join(here, 'components', 'Layout.ts'), 'utf8')

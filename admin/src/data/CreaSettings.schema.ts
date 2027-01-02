@@ -34,6 +34,16 @@ export const savedCreaSettingsSchema = v.pick(creaSettingsSchema, [
   'fastMode',
 ])
 
+/** The community's rules for Crea's support letters, with who saved them last and when. */
+export const creaSupportRulesSchema = v.object({
+  id: v.number(),
+  text: v.string(),
+  createdAt: v.string(),
+  createdByAlias: v.nullable(v.string()),
+})
+
+export type CreaSupportRules = v.InferOutput<typeof creaSupportRulesSchema>
+
 /** A test of the model: codes and the model's words, worded here. */
 export const creaModelTestSchema = v.object({
   ok: v.boolean(),

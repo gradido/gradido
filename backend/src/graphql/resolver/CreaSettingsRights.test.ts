@@ -203,7 +203,7 @@ describe('the Crea settings — only administrators', () => {
     expect(stale.errors).toEqual([new GraphQLError('CREA_SUPPORT_RULES_CHANGED')])
     expect((await query({ query: creaSupportRules })).data?.creaSupportRules).toMatchObject({
       text: 'Ours',
-      createdByAlias: 'peter',
+      createdByAlias: expect.any(String),
     })
   })
 

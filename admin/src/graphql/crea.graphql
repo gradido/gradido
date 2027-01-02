@@ -117,6 +117,26 @@ mutation setCreaMatchingKeying ($active: Boolean!) {
   setCreaMatchingKeying(active: $active)
 }
 
+# The community's own rules for Crea's support letters. Saving names the rules it is based on: where
+# somebody else saved in between, the server refuses with CREA_SUPPORT_RULES_CHANGED.
+query creaSupportRules {
+  creaSupportRules {
+    id
+    text
+    createdAt
+    createdByAlias
+  }
+}
+
+mutation setCreaSupportRules($text: String!, $basedOn: Int!) {
+  setCreaSupportRules(text: $text, basedOn: $basedOn) {
+    id
+    text
+    createdAt
+    createdByAlias
+  }
+}
+
 mutation testCreaModel($input: CreaSettingsInput!) {
   testCreaModel(input: $input) {
     ok

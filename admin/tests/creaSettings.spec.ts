@@ -27,6 +27,14 @@ const settings = (more: Record<string, unknown> = {}) => ({
   firstCreationSigner: signer(),
   ...more,
 })
+const supportRules = (more: Record<string, unknown> = {}) => ({
+  __typename: 'CreaSupportRules',
+  id: 4,
+  text: 'No exchange rate.',
+  createdAt: '2027-01-02T12:00:00.000Z',
+  createdByAlias: 'peter',
+  ...more,
+})
 // members 1 to 4; only an administrator or a moderator may sign
 const FOUND = [
   member(1, { role: 'ADMIN' }),
@@ -38,6 +46,7 @@ const FOUND = [
 const answers = (more: Record<string, Answer> = {}): Record<string, Answer> => ({
   ...signedInAnswers(),
   creaSettings: settings(),
+  creaSupportRules: supportRules(),
   searchUsers: ({ query }: Variables) =>
     searchUsers(
       FOUND.filter((found) => `${found.firstName} ${found.alias}`.includes(query as string)),
@@ -57,6 +66,8 @@ const fastMode = (page: Page) => page.getByRole('checkbox', { name: words.fastMo
 const keying = (page: Page) => page.getByRole('checkbox', { name: words.matchingKeying })
 const saveModeration = (page: Page) => form(page).getByRole('button', { name: de.save }).first()
 const testButton = (page: Page) => page.getByRole('button', { name: words.testModel })
+const rulesField = (page: Page) => page.getByRole('textbox', { name: words.supportRules })
+const rulesSave = (page: Page) => page.getByTestId('support-rules-save')
 const keyingWarning = (page: Page) => page.getByTestId('matching-keying-off')
 const asked = (
   graphql: { sentFor: (field: string) => { variables: Variables }[] },
@@ -91,10 +102,13 @@ test('shows what the server holds', async ({ page }) => {
 })
 
 test('sends nothing before the settings are read', async ({ page, graphql }) => {
-  graphql.answer({ creaSettings: new Failure('no database') })
+  graphql.answer({
+    creaSettings: new Failure('no database'),
+    creaSupportRules: new Failure('no database'),
+  })
   await signIn(page, '/creaSettings')
 
-  await expect(page.getByRole('alert')).toContainText('no database')
+  await expect(page.getByRole('alert').first()).toContainText('no database')
   await expect(page.getByText(words.unavailable)).toBeVisible()
   for (const button of [
     saveModeration(page),
@@ -102,6 +116,7 @@ test('sends nothing before the settings are read', async ({ page, graphql }) => 
     page.getByTestId('signer-save'),
     page.getByTestId('signer-remove'),
     page.getByTestId('matching-keying-save'),
+    rulesSave(page),
   ]) {
     await expect(button).toBeDisabled()
   }
@@ -239,6 +254,66 @@ test.describe('the support of the moderation', () => {
       ])
     })
   }
+})
+
+test.describe("the rules for Crea's support letters", () => {
+  test('are shown with who saved them, and saved upon the text they came from', async ({
+    page,
+    graphql,
+  }) => {
+    graphql.answer({
+      setCreaSupportRules: ({ text }: Variables) =>
+        supportRules({ id: 5, text, createdByAlias: 'bibi' }),
+    })
+    await open(page)
+    await expect(rulesField(page)).toHaveValue('No exchange rate.')
+    await expect(form(page)).toContainText('17 von 30000 Zeichen')
+    await expect(form(page)).toContainText('2.1.2027, 13:00 von peter')
+    // nothing to save yet
+    await expect(rulesSave(page)).toBeDisabled()
+
+    await rulesField(page).fill('No exchange rate. Be short.')
+    await rulesSave(page).click()
+    await expect(page.getByRole('alert')).toContainText(words.supportRulesSaved)
+    await expect(form(page)).toContainText('von bibi')
+    await expect(rulesSave(page)).toBeDisabled()
+
+    await rulesField(page).fill('Be short.')
+    await rulesSave(page).click()
+    await settled(page)
+    expect(asked(graphql, 'setCreaSupportRules')).toEqual([
+      { text: 'No exchange rate. Be short.', basedOn: 4 },
+      { text: 'Be short.', basedOn: 5 },
+    ])
+  })
+
+  test('begin with none', async ({ page, graphql }) => {
+    graphql.answer({
+      creaSupportRules: null,
+      setCreaSupportRules: ({ text }: Variables) => supportRules({ id: 1, text }),
+    })
+    await open(page)
+    await expect(rulesField(page)).toHaveValue('')
+
+    await rulesField(page).fill('Ours')
+    await rulesSave(page).click()
+    await settled(page)
+    expect(asked(graphql, 'setCreaSupportRules')).toEqual([{ text: 'Ours', basedOn: 0 }])
+  })
+
+  test('keep the words in the field where somebody else saved in between', async ({
+    page,
+    graphql,
+  }) => {
+    graphql.answer({ setCreaSupportRules: new Failure('CREA_SUPPORT_RULES_CHANGED') })
+    await open(page)
+
+    await rulesField(page).fill('Mine')
+    await rulesSave(page).click()
+    await expect(page.getByRole('alert')).toContainText(words.supportRulesChanged)
+    await expect(rulesField(page)).toHaveValue('Mine')
+    await expect(rulesSave(page)).toBeEnabled()
+  })
 })
 
 test.describe('the signer of first creations', () => {

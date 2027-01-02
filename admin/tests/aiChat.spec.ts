@@ -70,7 +70,10 @@ test('lets Crea greet where there is no conversation', async ({ page, graphql })
   await openChat(page)
 
   await expect(messages(page)).toHaveText(['Hello, I am Crea.'])
-  expect(asked(graphql, 'sendMessage')).toEqual([{ input: { message: '/start', threadId: '' } }])
+  expect(asked(graphql, 'resumeChat')).toEqual([{ kind: 'moderation' }])
+  expect(asked(graphql, 'sendMessage')).toEqual([
+    { input: { message: '/start', threadId: '', kind: 'moderation' } },
+  ])
 })
 
 test('says where the conversation could not be read, and starts none', async ({
@@ -113,7 +116,7 @@ test('sends with Ctrl+Enter, not with Enter, and goes on in the conversation', a
   await expect(chatField(page)).toHaveValue('')
   await expect(sendButton(page)).toHaveText(`${de.send}...`)
   expect(asked(graphql, 'sendMessage')).toEqual([
-    { input: { message: 'Please judge\n', threadId: 'thread-1' } },
+    { input: { message: 'Please judge\n', threadId: 'thread-1', kind: 'moderation' } },
   ])
 
   answer(chatMessage({ content: 'Reply' }))
@@ -144,8 +147,8 @@ test('sends with the button and Cmd+Enter, and stays in the conversation an erro
   await chatField(page).press('Meta+Enter')
   await expect(messages(page)).toHaveCount(5)
   expect(asked(graphql, 'sendMessage')).toEqual([
-    { input: { message: 'A long paste', threadId: 'thread-1' } },
-    { input: { message: 'Shorter', threadId: 'thread-1' } },
+    { input: { message: 'A long paste', threadId: 'thread-1', kind: 'moderation' } },
+    { input: { message: 'Shorter', threadId: 'thread-1', kind: 'moderation' } },
   ])
 })
 
@@ -175,7 +178,9 @@ test.describe('clearing the conversation', () => {
     await expect(messages(page)).toHaveText(['Fresh'])
     await expect(page.getByRole('alert')).toContainText(de.ai['chat-thread-deleted'])
     expect(asked(graphql, 'deleteThread')).toEqual([{ threadId: 'thread-1' }])
-    expect(asked(graphql, 'sendMessage')).toEqual([{ input: { message: '/start', threadId: '' } }])
+    expect(asked(graphql, 'sendMessage')).toEqual([
+      { input: { message: '/start', threadId: '', kind: 'moderation' } },
+    ])
   })
 
   test('starts anew without a word where it was gone already', async ({ page, graphql }) => {

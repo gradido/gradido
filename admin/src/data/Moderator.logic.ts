@@ -13,6 +13,10 @@ import type { Moderator } from './Moderator.schema'
 export const supportIsTheirs = (moderator: Moderator | null): boolean =>
   moderator?.role === 'ADMIN' || moderator?.handlesSupportTickets === true
 
+/** Whether Crea is there for the signed-in moderator. Only a guide: the server checks the right. */
+export const hasCrea = (moderator: Moderator | null): boolean =>
+  moderator?.role === 'ADMIN' || moderator?.role === 'MODERATOR_AI'
+
 /**
  * Whether the signed-in moderator chooses "Meine Gruppen" (MG1): one with a role who sees every
  * creation group. For a moderator with an assigned scope the scope is their list. The server

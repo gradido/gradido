@@ -26,6 +26,33 @@ export const chatErrorKey = (code: string) => ERROR_KEYS[code] ?? 'ai.error-unkn
 export const withSignature = ({ content, role }: ChatMessage, signature: string) =>
   signature && role === 'assistant' ? content.split(SIGNATURE).join(signature) : content
 
+/**
+ * Crea's answer in the support, parted by the two lines her prompt names
+ * (backend/src/apis/anthropic/crea/support/prompt.ts): the letter to be sent, and the hints to the
+ * person who sends it, one each. Null where she wrote no letter: an answer to a question.
+ */
+export const letterParts = (content: string) => {
+  const parts = /^\s*=== ANTWORT ===\s*\n([\s\S]*?)\n\s*=== FÜR DICH ===\s*(?:\n([\s\S]*))?$/.exec(
+    content,
+  )
+  return parts
+    ? {
+        letter: parts[1].trim(),
+        hints: (parts[2] ?? '')
+          .split('\n')
+          .map((line) => line.replace(/^\s*(?:-|\d+\.)\s+/, '').trim())
+          .filter((line) => line !== ''),
+      }
+    : null
+}
+
+/** The words of a letter, with the places in square brackets apart: they are still to be settled. */
+export const openPlaces = (letter: string) =>
+  letter
+    .split(/(\[[^\]]+\])/)
+    .filter((text) => text !== '')
+    .map((text) => ({ text, open: /^\[[^\]]+\]$/.test(text) }))
+
 /** Whether Crea left a place for a signature there is none for. */
 export const signatureMissing = (messages: ChatMessage[], signature: string) =>
   !signature &&

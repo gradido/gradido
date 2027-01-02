@@ -2,6 +2,7 @@
 
 import m, { type Children, type ClassComponent } from 'mithril'
 import * as v from 'valibot'
+import { CreaSupportRules } from '@/components/CreaSupportRules'
 import { toastError, toastSuccess } from '@/components/Toasts'
 import {
   fastModeNoteKey,
@@ -77,8 +78,8 @@ const checkbox = (
 
 /**
  * Crea's settings, for administrators: the model of the moderation's support, who signs first
- * creations, and whether Crea keys matching entries -- each saved on its own, so that saving one
- * cannot carry a stale value of another. Nothing is sent before the server's values are read: the
+ * creations, whether Crea keys matching entries, and the rules for her support letters -- each
+ * saved on its own, so that saving one cannot carry a stale value of another. Nothing is sent before the server's values are read: the
  * form holds display defaults until then, and saving them would clear what is set.
  */
 export class CreaSettings implements ClassComponent {
@@ -320,6 +321,8 @@ export class CreaSettings implements ClassComponent {
           },
           t('crea.settings.testModel'),
         ),
+        m('hr.my-4'),
+        m(CreaSupportRules),
         m('hr.my-4'),
         this.signerSection(),
         m('hr.my-4'),

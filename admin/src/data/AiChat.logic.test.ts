@@ -1,6 +1,13 @@
 // AI-GENERATED — not an architecture reference
 import { describe, expect, it } from 'bun:test'
-import { chatErrorKey, resumed, signatureMissing, withSignature } from './AiChat.logic'
+import {
+  chatErrorKey,
+  letterParts,
+  openPlaces,
+  resumed,
+  signatureMissing,
+  withSignature,
+} from './AiChat.logic'
 import type { ChatMessage } from './AiChat.schema'
 
 const message = (more: Partial<ChatMessage> = {}): ChatMessage => ({
@@ -8,6 +15,7 @@ const message = (more: Partial<ChatMessage> = {}): ChatMessage => ({
   role: 'assistant',
   threadId: 't1',
   errorCode: null,
+  costUsd: null,
   ...more,
 })
 
@@ -32,6 +40,48 @@ describe('withSignature', () => {
 
   it('leaves the place without a signature', () => {
     expect(withSignature(message(), '')).toBe('Hi\n[SIGNATUR]')
+  })
+})
+
+describe('letterParts', () => {
+  it('parts the letter from the hints, one for each line, without their marks', () => {
+    expect(
+      letterParts(
+        '=== ANTWORT ===\n\nLiebe Ramona,\n\ngern.\n\n[SIGNATUR]\n\n=== FÜR DICH ===\n- Sieh nach.\n\n2. Frag - vorher.\nUnd das.',
+      ),
+    ).toEqual({
+      letter: 'Liebe Ramona,\n\ngern.\n\n[SIGNATUR]',
+      hints: ['Sieh nach.', 'Frag - vorher.', 'Und das.'],
+    })
+  })
+
+  it('takes a letter without a hint', () => {
+    expect(letterParts('=== ANTWORT ===\nGern.\n=== FÜR DICH ===')).toEqual({
+      letter: 'Gern.',
+      hints: [],
+    })
+  })
+
+  it('finds no letter in an answer to a question, or where one of the lines is missing', () => {
+    expect(letterParts('Das steht unter „Chat“.')).toBeNull()
+    expect(letterParts('=== ANTWORT ===\nGern.')).toBeNull()
+    expect(letterParts('Vorweg: === ANTWORT === und === FÜR DICH ===')).toBeNull()
+  })
+})
+
+describe('openPlaces', () => {
+  it('sets apart what stands in square brackets, and loses nothing', () => {
+    const letter = '[ANREDE]\n\ngern. [Wenn erledigt: Es ist gelöscht.] Bis bald'
+    const words = openPlaces(letter)
+    expect(words.filter(({ open }) => open).map(({ text }) => text)).toEqual([
+      '[ANREDE]',
+      '[Wenn erledigt: Es ist gelöscht.]',
+    ])
+    expect(words.map(({ text }) => text).join('')).toBe(letter)
+  })
+
+  it('leaves a letter without one whole', () => {
+    expect(openPlaces('Gern.')).toEqual([{ text: 'Gern.', open: false }])
   })
 })
 
