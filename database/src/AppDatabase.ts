@@ -6,6 +6,7 @@ import { getLogger } from 'log4js'
 import { createPool, Pool } from 'mysql2/promise'
 import {
   hasNativeMysql,
+  NativeCommunityQueries,
   NativeContributionQueries,
   NativeCreationGroupsQueries,
   NativeDatabase,
@@ -20,8 +21,10 @@ import { LOG4JS_BASE_CATEGORY_NAME } from './config/const'
 import { entities } from './entity'
 import { dbSelectLatestMigrationFileName } from './queries/migrations'
 import {
+  CommunityRepository,
   ContributionRepository,
   CreationGroupsRepository,
+  NativeCommunityRepository,
   NativeContributionRepository,
   NativeCreationGroupsRepository,
   NativeProjectBrandingRepository,
@@ -47,6 +50,7 @@ export class AppDatabase {
   private nativeDatabase: NativeDatabase | undefined
   private repositories:
     | {
+        communities: CommunityRepository
         contributions: ContributionRepository
         creationGroups: CreationGroupsRepository
         projectBrandings: ProjectBrandingRepository
@@ -287,6 +291,9 @@ export class AppDatabase {
           : undefined
       this.repositories = this.nativeDatabase
         ? {
+            communities: new NativeCommunityRepository(
+              new NativeCommunityQueries(this.nativeDatabase),
+            ),
             contributions: new NativeContributionRepository(
               new NativeContributionQueries(this.nativeDatabase),
             ),
@@ -302,6 +309,7 @@ export class AppDatabase {
             ),
           }
         : {
+            communities: new CommunityRepository(),
             contributions: new ContributionRepository(),
             creationGroups: new CreationGroupsRepository(),
             projectBrandings: new ProjectBrandingRepository(),
@@ -433,6 +441,7 @@ export const prepared: AppDatabase['getPreparedQuery'] = (build, tx) =>
 export type DrizzleTransaction = MySql2Transaction<EmptyRelations>
 
 // Repositories
+export const communitiesRepro = () => AppDatabase.getInstance().repros.communities
 export const contributionsRepro = () => AppDatabase.getInstance().repros.contributions
 export const creationGroupsRepro = () => AppDatabase.getInstance().repros.creationGroups
 export const projectBrandingsRepro = () => AppDatabase.getInstance().repros.projectBrandings

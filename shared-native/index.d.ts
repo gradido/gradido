@@ -984,6 +984,30 @@ export class NativeTransactionQueries {
   ): Promise<NativeTransactionRow[]>
 }
 
+/** A row of CommunityRepository's reachableForeignCommunities, the uuid as its 16 bytes. */
+export type NativeCommunityRow = {
+  id: number
+  foreign: boolean
+  name: string | null
+  description: string | null
+  url: string
+  creationDate: Date | null
+  communityUuid: Buffer
+  authenticatedAt: Date | null
+  hieroTopicId: string | null
+  verifiedAt: Date | null
+}
+
+/** The reads of database's NativeCommunityRepository. */
+export class NativeCommunityQueries {
+  constructor(db: NativeDatabase)
+  /**
+   * The foreign communities through the handshake that answered their community infos correctly at
+   * `verifiedSinceMs` or later, by name
+   */
+  reachableForeign(verifiedSinceMs: number): Promise<NativeCommunityRow[]>
+}
+
 /** The reads of database's NativeContributionRepository. */
 export class NativeContributionQueries {
   constructor(db: NativeDatabase)

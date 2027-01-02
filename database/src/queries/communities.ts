@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, getColumns, gte, isNotNull, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getColumns, isNotNull, or } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   CachedValue,
@@ -13,10 +13,11 @@ import {
   VoidResult,
 } from 'shared'
 import * as v from 'valibot'
-import { AppDatabase, DrizzleTransaction, drizzleDb } from '../AppDatabase'
+import { AppDatabase, communitiesRepro, DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { eqCommunityIdentifier } from '../data'
 import { CommunityUniqueKey } from '../enum'
 import { DBInsertFailed, DBUniqueKeyViolation, duplicateEntryKey } from '../errorTypes'
+import type { CommunityView } from '../repositories'
 import { CommunitiesInsert, CommunitiesSelect, communitiesTable } from '../schemas'
 
 /** Announces a change of the home community row, see `AppDatabase.publish()`. */
@@ -79,21 +80,10 @@ export const REACHABLE_COMMUNITIES_CACHE_TIMEOUT_MS = 60 * 1000
 // verifiedAt, whose writes are not announced, therefore the short timeout. On the same channel as
 // foreignCommunitiesCache: what invalidates that one everywhere invalidates this one too.
 const reachableForeignCommunitiesCache = new CachedValue(
-  async () =>
-    await drizzleDb()
-      .select()
-      .from(communitiesTable)
-      .where(
-        and(
-          eq(communitiesTable.foreign, true),
-          isNotNull(communitiesTable.authenticatedAt),
-          gte(
-            communitiesTable.verifiedAt,
-            new Date(Date.now() - FEDERATION_AUTHENTICATION_TIMEOUT_MS),
-          ),
-        ),
-      )
-      .orderBy(asc(communitiesTable.name)),
+  () =>
+    communitiesRepro().reachableForeignCommunities(
+      new Date(Date.now() - FEDERATION_AUTHENTICATION_TIMEOUT_MS),
+    ),
   {
     timeoutMs: REACHABLE_COMMUNITIES_CACHE_TIMEOUT_MS,
     shared: {
@@ -295,7 +285,7 @@ export async function dbSelectAuthenticatedForeignCommunities(): Promise<Communi
  * change them.
  * @throws MissingHomeCommunityError if there is no home community
  */
-export async function dbSelectReachableCommunities(): Promise<CommunitiesSelect[]> {
+export async function dbSelectReachableCommunities(): Promise<CommunityView[]> {
   const [homeCommunity, foreignCommunities] = await Promise.all([
     getHomeCommunityDrizzle(),
     reachableForeignCommunitiesCache.get(),

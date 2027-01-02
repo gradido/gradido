@@ -1,11 +1,10 @@
-import { CommunitiesSelect } from 'database'
+import { CommunityView } from 'database'
 import { Uuid } from 'shared'
 import { Field, Int, ObjectType } from 'type-graphql'
 
 @ObjectType()
 export class Community {
-  // what it reads: a TypeORM row and a Drizzle one alike
-  constructor(dbCom: CommunitiesSelect) {
+  constructor(dbCom: CommunityView) {
     this.id = dbCom.id
     this.foreign = dbCom.foreign
     this.name = dbCom.name
