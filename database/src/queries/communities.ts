@@ -80,10 +80,7 @@ export const REACHABLE_COMMUNITIES_CACHE_TIMEOUT_MS = 60 * 1000
 // verifiedAt, whose writes are not announced, therefore the short timeout. On the same channel as
 // foreignCommunitiesCache: what invalidates that one everywhere invalidates this one too.
 const reachableForeignCommunitiesCache = new CachedValue(
-  () =>
-    communitiesRepro().reachableForeignCommunities(
-      new Date(Date.now() - FEDERATION_AUTHENTICATION_TIMEOUT_MS),
-    ),
+  () => communitiesRepro().reachableForeignCommunities(),
   {
     timeoutMs: REACHABLE_COMMUNITIES_CACHE_TIMEOUT_MS,
     shared: {

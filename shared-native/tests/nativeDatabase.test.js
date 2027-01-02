@@ -128,11 +128,15 @@ describe('NativeDatabase', () => {
     }
   })
 
-  it('takes only a time for reachableForeign', { skip: !native.hasNativeMysql }, () => {
+  it('takes only a positive integer as authenticationTimeoutMs', {
+    skip: !native.hasNativeMysql,
+  }, () => {
     const db = new native.NativeDatabase({ ...options, user: 'x' })
-    const communities = new native.NativeCommunityQueries(db)
-    for (const verifiedSinceMs of [undefined, null, '0']) {
-      assert.throws(() => communities.reachableForeign(verifiedSinceMs), /verifiedSinceMs/)
+    for (const timeoutMs of [undefined, 0, -1, 1.5, 2 ** 32, '600000']) {
+      assert.throws(
+        () => new native.NativeCommunityQueries(db, timeoutMs),
+        /authenticationTimeoutMs/,
+      )
     }
   })
 

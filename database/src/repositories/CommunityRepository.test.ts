@@ -1,4 +1,5 @@
 // AI-GENERATED — not an architecture reference
+import { FEDERATION_AUTHENTICATION_TIMEOUT_MS } from 'shared'
 import { hasNativeMysql, NativeCommunityQueries, NativeDatabase } from 'shared-native'
 import { AppDatabase } from '../AppDatabase'
 import { CONFIG } from '../config'
@@ -10,8 +11,10 @@ import { CommunityRepository, NativeCommunityRepository } from './CommunityRepos
 const db = AppDatabase.getInstance()
 let native: NativeDatabase | undefined
 
-const VERIFIED_SINCE = new Date('2026-01-02T12:00:00.500Z')
-const LATER = new Date('2026-01-02T12:00:01.250Z')
+// far enough from the limit for a slow machine
+const justReachable = new Date(Date.now() - FEDERATION_AUTHENTICATION_TIMEOUT_MS + 60_000)
+const justUnreachable = new Date(Date.now() - FEDERATION_AUTHENTICATION_TIMEOUT_MS - 1)
+const now = new Date()
 
 let full: CommunitiesSelect
 let sparse: CommunitiesSelect
@@ -23,22 +26,19 @@ beforeAll(async () => {
   full = await createCommunity(true, {
     name: 'Österreich 🌱',
     hieroTopicId: '0.0.4711',
-    verifiedAt: LATER,
+    verifiedAt: now,
   })
-  // verified in the very millisecond asked for, and NULL wherever a column allows it
+  // NULL wherever a column allows it
   sparse = await createCommunity(true, {
     name: 'Aachen',
     description: null,
     creationDate: null,
-    verifiedAt: VERIFIED_SINCE,
+    verifiedAt: justReachable,
   })
-  await createCommunity(true, {
-    name: 'a millisecond too early',
-    verifiedAt: new Date(VERIFIED_SINCE.getTime() - 1),
-  })
+  await createCommunity(true, { name: 'too long ago', verifiedAt: justUnreachable })
   await createCommunity(true, { name: 'never verified' })
-  await createCommunity(true, { name: 'no handshake', authenticatedAt: null, verifiedAt: LATER })
-  await createCommunity(false, { authenticatedAt: LATER, verifiedAt: LATER })
+  await createCommunity(true, { name: 'no handshake', authenticatedAt: null, verifiedAt: now })
+  await createCommunity(false, { authenticatedAt: now, verifiedAt: now })
   native = hasNativeMysql
     ? new NativeDatabase({
         host: CONFIG.DB_HOST,
@@ -61,13 +61,16 @@ describe.each([
     ? [
         [
           'native',
-          () => new NativeCommunityRepository(new NativeCommunityQueries(native!)),
+          () =>
+            new NativeCommunityRepository(
+              new NativeCommunityQueries(native!, FEDERATION_AUTHENTICATION_TIMEOUT_MS),
+            ),
         ] as const,
       ]
     : []),
 ] as const)('CommunityRepository, %s', (_, make) => {
   it('answers the reachable foreign communities by name, with the fields shown only', async () => {
-    expect(await make().reachableForeignCommunities(VERIFIED_SINCE)).toStrictEqual(
+    expect(await make().reachableForeignCommunities()).toStrictEqual(
       [sparse, full].map((community) => ({
         id: community.id,
         foreign: true,
@@ -81,10 +84,5 @@ describe.each([
         verifiedAt: community.verifiedAt,
       })),
     )
-  })
-
-  it('answers an empty list where none was verified since', async () => {
-    const afterAllOfThem = new Date(LATER.getTime() + 1)
-    expect(await make().reachableForeignCommunities(afterAllOfThem)).toEqual([])
   })
 })

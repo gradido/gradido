@@ -1000,12 +1000,16 @@ export type NativeCommunityRow = {
 
 /** The reads of database's NativeCommunityRepository. */
 export class NativeCommunityQueries {
-  constructor(db: NativeDatabase)
   /**
-   * The foreign communities through the handshake that answered their community infos correctly at
-   * `verifiedSinceMs` or later, by name
+   * @param authenticationTimeoutMs - how long a community counts as reachable after it last
+   *   answered; written into the prepared statement
    */
-  reachableForeign(verifiedSinceMs: number): Promise<NativeCommunityRow[]>
+  constructor(db: NativeDatabase, authenticationTimeoutMs: number)
+  /**
+   * The foreign communities through the handshake that answered their community infos correctly
+   * within authenticationTimeoutMs, by name
+   */
+  reachableForeign(): Promise<NativeCommunityRow[]>
 }
 
 /** The reads of database's NativeContributionRepository. */

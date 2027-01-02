@@ -66,10 +66,16 @@ namespace gradido::community {
     };
 
     /**
-     * The foreign communities through the handshake that answered their community infos correctly
-     * at @p verifiedSinceMs or later, by name. Throws db::Error.
+     * The statement of reachableForeign with @p authenticationTimeoutMs written into it. Made once
+     * per value and kept until the process ends: every connection holds it prepared.
      */
-    void reachableForeign(db::Connection& connection, int64_t verifiedSinceMs, CommunityList& out);
+    const db::Statement& reachableForeignStatement(uint32_t authenticationTimeoutMs);
+
+    /**
+     * The foreign communities through the handshake that answered their community infos correctly
+     * within the timeout of @p statement (reachableForeignStatement), by name. Throws db::Error.
+     */
+    void reachableForeign(db::Connection& connection, const db::Statement& statement, CommunityList& out);
 
 } // namespace gradido::community
 

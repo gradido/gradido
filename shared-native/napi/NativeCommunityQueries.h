@@ -5,6 +5,8 @@
 
 #include <napi.h>
 
+#include "db/Connection.h"
+
 namespace gradido {
 
     /** src/community/CommunityQueries over a NativeDatabase, for database's NativeCommunityRepository. */
@@ -17,6 +19,8 @@ namespace gradido {
         Napi::Value ReachableForeign(const Napi::CallbackInfo& info);
 
         Napi::ObjectReference mDatabase;
+        // in static storage, so it outlives a read under way
+        const db::Statement* mReachableForeign = nullptr;
     };
 
 } // namespace gradido

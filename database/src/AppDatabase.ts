@@ -4,6 +4,7 @@ import { drizzle, MySql2Database, MySql2Transaction } from 'drizzle-orm/mysql2'
 import Redis from 'ioredis'
 import { getLogger } from 'log4js'
 import { createPool, Pool } from 'mysql2/promise'
+import { FEDERATION_AUTHENTICATION_TIMEOUT_MS } from 'shared'
 import {
   hasNativeMysql,
   NativeCommunityQueries,
@@ -295,7 +296,7 @@ export class AppDatabase {
       this.repositories = this.nativeDatabase
         ? {
             communities: new NativeCommunityRepository(
-              new NativeCommunityQueries(this.nativeDatabase),
+              new NativeCommunityQueries(this.nativeDatabase, FEDERATION_AUTHENTICATION_TIMEOUT_MS),
             ),
             contributions: new NativeContributionRepository(
               new NativeContributionQueries(this.nativeDatabase),

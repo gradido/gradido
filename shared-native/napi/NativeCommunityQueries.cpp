@@ -14,15 +14,15 @@ namespace gradido {
     namespace {
         class ReachableForeignRead : public DatabaseRead {
         public:
-            ReachableForeignRead(Napi::Env env, NativeDatabase& database, const char* where, int64_t verifiedSinceMs)
-                : DatabaseRead(env, database, where), mVerifiedSinceMs(verifiedSinceMs)
+            ReachableForeignRead(Napi::Env env, NativeDatabase& database, const db::Statement& statement)
+                : DatabaseRead(env, database, "NativeCommunityQueries.reachableForeign"), mStatement(statement)
             {
             }
 
         private:
             void read(db::Connection& connection) override
             {
-                community::reachableForeign(connection, mVerifiedSinceMs, mCommunities);
+                community::reachableForeign(connection, mStatement, mCommunities);
             }
 
             Napi::Value answer(Napi::Env env) override
@@ -36,7 +36,7 @@ namespace gradido {
                 return rows;
             }
 
-            int64_t mVerifiedSinceMs;
+            const db::Statement& mStatement;
             community::CommunityList mCommunities;
         };
     }
@@ -52,20 +52,18 @@ namespace gradido {
     NativeCommunityQueries::NativeCommunityQueries(const Napi::CallbackInfo& info)
         : Napi::ObjectWrap<NativeCommunityQueries>(info)
     {
-        if (NativeDatabase::From(info.Env(), info[0], "NativeCommunityQueries")) {
+        constexpr const char* where = "NativeCommunityQueries";
+        uint32_t authenticationTimeoutMs = 0;
+        if (NativeDatabase::From(info.Env(), info[0], where)
+            && readPositiveUint32(info.Env(), info[1], where, "authenticationTimeoutMs", authenticationTimeoutMs)) {
             mDatabase = Napi::Persistent(info[0].As<Napi::Object>());
+            mReachableForeign = &community::reachableForeignStatement(authenticationTimeoutMs);
         }
     }
 
     Napi::Value NativeCommunityQueries::ReachableForeign(const Napi::CallbackInfo& info)
     {
-        constexpr const char* where = "NativeCommunityQueries.reachableForeign";
-        Napi::Env env = info.Env();
-        int64_t verifiedSinceMs = 0;
-        if (!readMillis(env, info[0], where, "verifiedSinceMs", verifiedSinceMs)) {
-            return env.Undefined();
-        }
-        return (new ReachableForeignRead(env, *NativeDatabase::Unwrap(mDatabase.Value()), where, verifiedSinceMs))->start();
+        return (new ReachableForeignRead(info.Env(), *NativeDatabase::Unwrap(mDatabase.Value()), *mReachableForeign))->start();
     }
 
 } // namespace gradido

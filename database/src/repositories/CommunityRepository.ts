@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { and, asc, eq, gte, isNotNull, sql } from 'drizzle-orm'
-import { Uuid } from 'shared'
+import { FEDERATION_AUTHENTICATION_TIMEOUT_MS, Uuid } from 'shared'
 import { NativeCommunityQueries } from 'shared-native'
 import { prepared } from '..'
 import { CommunitiesSelect, communitiesTable } from '../schemas/drizzle.schema'
@@ -27,13 +27,13 @@ export type VerifiedCommunityView = CommunityView & Pick<CommunitiesSelect, 'ver
  */
 export class CommunityRepository {
   /**
-   * Every foreign community through the handshake that answered its community infos correctly at
-   * `verifiedSince` or later, by name. Uncached, see dbSelectReachableCommunities.
+   * Every foreign community through the handshake that answered its community infos correctly
+   * within FEDERATION_AUTHENTICATION_TIMEOUT_MS, by name. Uncached, see
+   * dbSelectReachableCommunities.
    */
-  async reachableForeignCommunities(verifiedSince: Date): Promise<VerifiedCommunityView[]> {
-    return await prepared((tx) => {
-      const verifiedSince = sql.placeholder('verifiedSince')
-      return tx
+  async reachableForeignCommunities(): Promise<VerifiedCommunityView[]> {
+    return await prepared((tx) =>
+      tx
         .select({
           id: communitiesTable.id,
           foreign: communitiesTable.foreign,
@@ -51,11 +51,15 @@ export class CommunityRepository {
           and(
             eq(communitiesTable.foreign, true),
             isNotNull(communitiesTable.authenticatedAt),
-            gte(communitiesTable.verifiedAt, verifiedSince),
+            // the database's clock, in UTC as the column: the query takes no argument
+            gte(
+              communitiesTable.verifiedAt,
+              sql`utc_timestamp(3) - interval ${FEDERATION_AUTHENTICATION_TIMEOUT_MS / 1000} second`,
+            ),
           ),
         )
-        .orderBy(asc(communitiesTable.name))
-    }).execute({ verifiedSince })
+        .orderBy(asc(communitiesTable.name)),
+    ).execute()
   }
 }
 
@@ -65,10 +69,8 @@ export class NativeCommunityRepository extends CommunityRepository {
     super()
   }
 
-  override async reachableForeignCommunities(
-    verifiedSince: Date,
-  ): Promise<VerifiedCommunityView[]> {
-    const rows = await this.native.reachableForeign(verifiedSince.getTime())
+  override async reachableForeignCommunities(): Promise<VerifiedCommunityView[]> {
+    const rows = await this.native.reachableForeign()
     return rows.map((row) => ({ ...row, communityUuid: Uuid.fromBytes(row.communityUuid) }))
   }
 }

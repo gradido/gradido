@@ -3,18 +3,40 @@
 
 #ifdef HAVE_TRILOGY
 
+#include <map>
+#include <mutex>
 #include <new>
+#include <string>
 #include <type_traits>
 
 namespace gradido::community {
 
     namespace {
-        // the columns in the order Community::read takes them
-        const db::Statement REACHABLE_FOREIGN(
-            "SELECT id, `foreign`, name, description, url, creation_date, community_uuid, authenticated_at,"
-            " hiero_topic_id, verified_at"
-            " FROM communities WHERE `foreign` = 1 AND authenticated_at IS NOT NULL AND verified_at >= ?"
-            " ORDER BY name");
+        std::string decimal(uint64_t value)
+        {
+            // the 20 digits of the largest uint64_t and the terminator
+            char digits[21];
+            return std::string(digits, arnm_uint64_to_string(digits, sizeof(digits), value));
+        }
+
+        // a statement and the text it points to
+        struct ReachableForeign {
+            explicit ReachableForeign(uint32_t authenticationTimeoutMs)
+                // the columns in the order Community::read takes them
+                : sql("SELECT id, `foreign`, name, description, url, creation_date, community_uuid, authenticated_at,"
+                      " hiero_topic_id, verified_at"
+                      " FROM communities WHERE `foreign` = 1 AND authenticated_at IS NOT NULL"
+                      " AND verified_at >= UTC_TIMESTAMP(3) - INTERVAL "
+                      + decimal(uint64_t(authenticationTimeoutMs) * 1000) + " MICROSECOND ORDER BY name"),
+                  statement(sql.c_str())
+            {
+            }
+            ReachableForeign(const ReachableForeign&) = delete;
+            ReachableForeign& operator=(const ReachableForeign&) = delete;
+
+            const std::string sql;
+            const db::Statement statement;
+        };
 
         static_assert(std::is_trivially_destructible_v<Community>, "the arena goes without destroying its rows");
     }
@@ -69,13 +91,19 @@ namespace gradido::community {
         ++mSize;
     }
 
-    void reachableForeign(db::Connection& connection, int64_t verifiedSinceMs, CommunityList& out)
+    const db::Statement& reachableForeignStatement(uint32_t authenticationTimeoutMs)
+    {
+        static std::mutex mutex;
+        static std::map<uint32_t, ReachableForeign> statements;
+        const std::lock_guard<std::mutex> lock(mutex);
+        return statements.try_emplace(authenticationTimeoutMs, authenticationTimeoutMs).first->second.statement;
+    }
+
+    void reachableForeign(db::Connection& connection, const db::Statement& statement, CommunityList& out)
     {
         // withConnection may run a read a second time
         out.clear();
-        trilogy_binary_value_t bind;
-        db::bindMillis(bind, verifiedSinceMs);
-        connection.execute(REACHABLE_FOREIGN, &bind);
+        connection.execute(statement, nullptr);
         db::Row row;
         while (connection.next(row)) {
             out.add(row);
