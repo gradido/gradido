@@ -1,6 +1,8 @@
 import * as v from 'valibot'
 import {
   CommunitiesSelect,
+  ContributionMessageSelect,
+  ContributionsSelect,
   UserContactSelect,
   UserSelect,
   userContactSelectSchema,
@@ -41,6 +43,15 @@ export type DbFullUser = v.InferOutput<typeof fullUserSchema>
  * Null where there is none. */
 export type DbLoginUser = DbFullUser & {
   avatar: Buffer | null
+}
+
+/** A message of a contribution's thread; `user`, its author, only where the query joins it. */
+export type DbContributionMessage = ContributionMessageSelect & { user?: UserSelect | null }
+
+/** A contribution, with its member and its thread where the query loads them. */
+export type DbContribution = ContributionsSelect & {
+  user?: (UserSelect & { emailContact?: UserContactSelect }) | null
+  messages?: DbContributionMessage[]
 }
 
 export type DbUserCommunity = UserSelect & {

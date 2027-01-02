@@ -1,7 +1,7 @@
 import { and, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { GradidoUnit, getCreationDates, MAX_CREATION_AMOUNT } from 'shared'
 import { NativeContributionQueries } from 'shared-native'
-import { contributionsTable, prepared } from '..'
+import { contributionsTable, DrizzleTransaction, prepared } from '..'
 
 /**
  * What the services read about contributions, at `AppDatabase.getInstance().contributions`. With
@@ -16,8 +16,9 @@ export class ContributionRepository {
     userId: number,
     timezoneOffset: number,
     includePending = true,
+    tx?: DrizzleTransaction,
   ): Promise<GradidoUnit[]> {
-    const sums = await this.openCreationSumPerUser([userId], timezoneOffset, includePending)
+    const sums = await this.openCreationSumPerUser([userId], timezoneOffset, includePending, tx)
     return sums.get(userId)!
   }
 
@@ -26,6 +27,7 @@ export class ContributionRepository {
     ids: number[],
     timezoneOffset: number,
     includePending = true,
+    tx?: DrizzleTransaction,
   ): Promise<Map<number, GradidoUnit[]>> {
     const result = new Map<number, GradidoUnit[]>()
     if (ids.length === 0) {
@@ -62,7 +64,7 @@ export class ContributionRepository {
           ),
         )
         .groupBy(sql`monthIndex`, contributionsTable.userId)
-    }).execute({ ids, start, includePending })
+    }, tx).execute({ ids, start, includePending })
     const maxCreationGdd = GradidoUnit.fromGradidoCent(MAX_CREATION_AMOUNT)
     for (const userId of ids) {
       result.set(userId, new Array(3).fill(maxCreationGdd))
@@ -94,7 +96,11 @@ export class NativeContributionRepository extends ContributionRepository {
     userId: number,
     timezoneOffset: number,
     includePending = true,
+    tx?: DrizzleTransaction,
   ): Promise<GradidoUnit[]> {
+    if (tx) {
+      return super.openCreationSums(userId, timezoneOffset, includePending, tx)
+    }
     const [start] = getCreationDates(timezoneOffset)
     const open = await this.native.openCreationSums(
       userId,

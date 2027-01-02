@@ -1,17 +1,15 @@
 import { AdminUpdateContributionArgs } from '@arg/AdminUpdateContributionArgs'
 import { ContributionArgs } from '@arg/ContributionArgs'
 import {
-  Contribution,
-  ContributionMessage,
+  ContributionsSelect,
   CreationGroupSelect,
+  DrizzleTransaction,
   dbLockContribution,
+  dbSelectContributionCreationGroups,
 } from 'database'
-import { GradidoUnit } from 'shared'
-import { EntityManager } from 'typeorm'
+import { NewContributionMessage } from '@/data/ContributionMessage.builder'
 import { ContributionMessageArgs } from '@/graphql/arg/ContributionMessageArgs'
-import { CreationGroup } from '@/graphql/model/CreationGroup'
-import { attachContributionCreationGroups } from '@/graphql/resolver/util/attachContributionCreationGroups'
-import { Context, getUserLegacy } from '@/server/context'
+import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
 
 import { AbstractUnconfirmedContributionRole } from './AbstractUnconfirmedContribution.role'
@@ -27,12 +25,15 @@ export class UpdateUnconfirmedContributionContext {
    * @param id contribution id for update
    * @param input ContributionArgs or AdminUpdateContributionArgs depending on calling resolver function
    * @param context
+   * @param creationGroups the groups the member chose in the change; null where they stay. Resolved
+   * by the caller: inside the transaction that could take a second connection of the pool
    * @param imageChanges the member brings another picture of the contribution, or takes it away
    */
   public constructor(
     private id: number,
     private input: ContributionArgs | AdminUpdateContributionArgs | ContributionMessageArgs,
     private context: Context,
+    private creationGroups: CreationGroupSelect[] | null = null,
     private imageChanges = false,
   ) {
     if (!context.role || !context.user) {
@@ -41,24 +42,21 @@ export class UpdateUnconfirmedContributionContext {
   }
 
   /**
-   * Locks the contribution, so it is the first call in the transaction of `transactionEntityManager`,
-   * and the caller writes the change in the same one.
+   * Locks the contribution, so it is the first call in the transaction `tx`, and the
+   * caller writes the change in the same one.
    */
-  public async run(transactionEntityManager: EntityManager): Promise<{
-    contribution: Contribution
-    contributionMessage: ContributionMessage | undefined
-    availableCreationSums: GradidoUnit[]
+  public async run(tx: DrizzleTransaction): Promise<{
+    contribution: ContributionsSelect
+    contributionMessage: NewContributionMessage | undefined
     createdByUserChangedByModerator: boolean
     contributionChanged: boolean
-    /** the groups the member chose in the change; null where they stay */
-    creationGroups: CreationGroupSelect[] | null
   }> {
     let createdByUserChangedByModerator = false
     if (!this.context.role) {
       throw new LogError("context didn't contain role")
     }
-    const user = getUserLegacy(this.context)
-    const contributionToUpdate = await dbLockContribution(this.id, transactionEntityManager)
+    const user = getUser(this.context)
+    const contributionToUpdate = await dbLockContribution(this.id, tx)
     if (!contributionToUpdate) {
       throw new LogError('Contribution not found', this.id)
     }
@@ -66,20 +64,15 @@ export class UpdateUnconfirmedContributionContext {
 
     // choose correct role
     let unconfirmedContributionRole: AbstractUnconfirmedContributionRole | null = null
-    let userRole: UnconfirmedContributionUserRole | null = null
     if (this.input instanceof ContributionArgs) {
-      const before: { id: number; creationGroups: CreationGroup[] } = {
-        id: contributionToUpdate.id,
-        creationGroups: [],
-      }
-      await attachContributionCreationGroups([before], transactionEntityManager)
-      userRole = new UnconfirmedContributionUserRole(
+      const before = await dbSelectContributionCreationGroups([contributionToUpdate.id], tx)
+      unconfirmedContributionRole = new UnconfirmedContributionUserRole(
         contributionToUpdate,
         this.input,
-        before.creationGroups,
+        before.map(({ creationGroup }) => creationGroup),
+        this.creationGroups,
         this.imageChanges,
       )
-      unconfirmedContributionRole = userRole
     } else if (this.input instanceof AdminUpdateContributionArgs) {
       unconfirmedContributionRole = new UnconfirmedContributionAdminRole(
         contributionToUpdate,
@@ -108,22 +101,15 @@ export class UpdateUnconfirmedContributionContext {
     }
 
     const contributionMessageBuilder = unconfirmedContributionRole.createContributionMessage()
-    if (contributionMessageBuilder) {
-      contributionMessageBuilder.setUser(user)
-    }
     // run steps
     // all possible cases not to be true are thrown in the next function
-    await unconfirmedContributionRole.checkAndUpdate(this.context)
+    await unconfirmedContributionRole.checkAndUpdate(this.context, tx)
 
     return {
       contribution: contributionToUpdate,
-      contributionMessage: contributionMessageBuilder
-        ? contributionMessageBuilder.build()
-        : undefined,
-      availableCreationSums: unconfirmedContributionRole.getAvailableCreationSums(),
+      contributionMessage: contributionMessageBuilder?.build(user.id),
       createdByUserChangedByModerator,
       contributionChanged: unconfirmedContributionRole.isChanged(),
-      creationGroups: userRole?.getGroupsAfter() ?? null,
     }
   }
 

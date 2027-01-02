@@ -1,4 +1,4 @@
-import { Contribution, User } from 'database'
+import { ContributionsSelect, DbFullUser, DrizzleTransaction } from 'database'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { Role } from '@/auth/Role'
 import { ContributionMessageBuilder } from '@/data/ContributionMessage.builder'
@@ -13,9 +13,9 @@ import { AbstractUnconfirmedContributionRole } from './AbstractUnconfirmedContri
  */
 export class UnconfirmedContributionAdminRole extends AbstractUnconfirmedContributionRole {
   public constructor(
-    contribution: Contribution,
+    contribution: ContributionsSelect,
     private updateData: AdminUpdateContributionArgs,
-    private moderator: User,
+    private moderator: DbFullUser,
   ) {
     super(
       contribution,
@@ -45,7 +45,7 @@ export class UnconfirmedContributionAdminRole extends AbstractUnconfirmedContrib
       // set update fields only if actual contribution was changed, not only the status or resubmission date
       this.self.updatedAt = new Date()
       this.self.updatedBy = this.moderator.id
-      this.self.contributionStatus = ContributionStatus.PENDING
+      this.self.status = ContributionStatus.PENDING
     }
     this.self.amount = this.updatedAmount
     this.self.memo = this.updateData.memo ?? this.self.memo
@@ -57,7 +57,7 @@ export class UnconfirmedContributionAdminRole extends AbstractUnconfirmedContrib
     }
   }
 
-  protected checkAuthorization(_user: User, role: Role): AbstractUnconfirmedContributionRole {
+  protected checkAuthorization(_user: DbFullUser, role: Role): AbstractUnconfirmedContributionRole {
     if (
       !role.hasRight(RIGHTS.MODERATOR_UPDATE_CONTRIBUTION_MEMO) &&
       this.self.moderatorId === null
@@ -67,8 +67,8 @@ export class UnconfirmedContributionAdminRole extends AbstractUnconfirmedContrib
     return this
   }
 
-  protected async validate(clientTimezoneOffset: number): Promise<void> {
-    await super.validate(clientTimezoneOffset)
+  protected async validate(clientTimezoneOffset: number, tx: DrizzleTransaction): Promise<void> {
+    await super.validate(clientTimezoneOffset, tx)
 
     const newResubmissionDate = this.updateData.resubmissionAt
       ? new Date(this.updateData.resubmissionAt)

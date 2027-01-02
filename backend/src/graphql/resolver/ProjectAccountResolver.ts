@@ -2,9 +2,10 @@
 import { sendCreationRightRequestSupportEmail } from 'core'
 import {
   AppDatabase,
+  ContributionStatus,
   DbFullUser,
   DrizzleTransaction,
-  dbCountOpenContributionsByUserId,
+  dbCountContributions,
   dbFindLatestEventForAffectedUser,
   dbInsertEvent,
   dbUserUpdateField,
@@ -110,7 +111,12 @@ async function declareProjectAccount(user: DbFullUser): Promise<VoidResult<Proje
     // Already a project account: nothing to move, nothing to record twice.
     return { success: true }
   }
-  if ((await dbCountOpenContributionsByUserId(user.id)) > 0) {
+  // An account that may not create must not leave the moderation with open contributions to judge.
+  const openContributions = await dbCountContributions({
+    userId: user.id,
+    statuses: [ContributionStatus.PENDING, ContributionStatus.IN_PROGRESS],
+  })
+  if (openContributions > 0) {
     return { success: false, error: new ProjectAccountRefused('OPEN_CONTRIBUTIONS') }
   }
   // Column and event together or not at all: the event's timestamp is what the support

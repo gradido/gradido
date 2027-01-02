@@ -25,6 +25,7 @@ import {
 import { eq } from 'drizzle-orm'
 import { DocumentNode, Kind, parse } from 'graphql'
 import { gql } from 'graphql-tag'
+import { GradidoUnit } from 'shared'
 import { LOG4JS_BASE_CATEGORY_NAME } from '@/config/const'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import { login } from '@/seeds/graphql/mutations'
@@ -134,6 +135,7 @@ const contribution = async (
     .values({
       userId: bob.id,
       memo: 'Ich habe im Garten geholfen',
+      amount: GradidoUnit.fromNumber(100),
       type: ContributionType.USER,
       status,
       contributionDate: new Date('2026-11-02T10:00:00.000Z'),
@@ -400,6 +402,7 @@ describe('the line of the resubmissions, opened', () => {
       .values({
         userId: bob.id,
         memo: 'Ich habe die Hecke geschnitten',
+        amount: GradidoUnit.fromNumber(100),
         type: ContributionType.USER,
         status: ContributionStatus.IN_PROGRESS,
         contributionDate: new Date('2026-11-02T10:00:00.000Z'),
