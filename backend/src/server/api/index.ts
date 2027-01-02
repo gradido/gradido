@@ -5,7 +5,7 @@ import { getOpenCreations } from '@/graphql/resolver/util/creations'
 import { accountSettings } from './accountSettings'
 import { authGuard } from './authGuard'
 import { balance } from './balance'
-import { communityFacts } from './community'
+import { communityFacts, reachableCommunities } from './community'
 import { communityContributions, contributionsInProgress, ownContributions } from './contributions'
 import { contributionForm, creationGroupChoice } from './creations'
 import { gdtBalance } from './gdtBalance'
@@ -35,6 +35,7 @@ export const apiRoutes = apiRoutesConstruct({
   creationGroupChoice,
   communityFacts,
   communityStatistics: async () => ({ totalUsers: await usersRepro().countUsers() }),
+  reachableCommunities,
   accountSettings,
   supportTickets,
   supportTicketMessages,
