@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import type { Page } from '@playwright/test'
 import de from '../src/locales/de.json' with { type: 'json' }
+import { resumedChat } from './fixtures/aiChat'
 import { groups } from './fixtures/contributions'
 import { attachLink, chooseFile, FILE, linkField, OTHER_FILE } from './fixtures/fileLinks'
 import { type Answer, expect, Failure, settled, test } from './fixtures/graphql'
@@ -85,6 +86,7 @@ const OPEN = {
 test.beforeEach(async ({ graphql }) => {
   graphql.answer({
     ...signedInAnswers(),
+    ...resumedChat,
     adminListSupportTickets: byTab,
     adminCountOpenSupportTickets: OPEN,
     // the member line asks which members are the moderator's contacts (the bubble)

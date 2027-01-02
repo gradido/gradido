@@ -22,7 +22,8 @@
 // per contribution) and CreaChat (a running exchange in the chat window). The
 // manners differ, the knowledge does not -- so the shared parts below are held
 // once and embedded by both prompts. Editing a shared part changes both prompts
-// on purpose; that is what it is for.
+// on purpose; that is what it is for. The chat of the support page has a prompt
+// of its own (support/prompt.ts) and takes only the spelling rule from here.
 //
 // Each prompt is sent as its own cached system prefix (`cache_control:
 // ephemeral`), so keep them stable -- any edit invalidates the prompt cache for
@@ -50,9 +51,10 @@ const VOICE = `- Wertschätzend, motivierend, empathisch, dankbar — wie eine g
 
 /**
  * The umlaut rule. This one is load-bearing: with an ASCII-folded ruleset Crea
- * wrote "fuer" instead of "für" in real replies, so it has to reach every surface.
+ * wrote "fuer" instead of "für" in real replies, so it has to reach every surface,
+ * the support's chat as well.
  */
-const SPELLING = `- Rechtschreibung: Schreibe ALLE Textfelder in korrektem Deutsch mit echten Umlauten (ä, ö, ü) und dem scharfen ß. Verwende NIEMALS die Ersatzschreibweise ae/oe/ue/ss — also "für" statt "fuer", "über" statt "ueber", "Beiträge" statt "Beitraege", "schön" statt "schoen", "grüßen" statt "gruessen".`
+export const SPELLING = `- Rechtschreibung: Schreibe ALLE Textfelder in korrektem Deutsch mit echten Umlauten (ä, ö, ü) und dem scharfen ß. Verwende NIEMALS die Ersatzschreibweise ae/oe/ue/ss — also "für" statt "fuer", "über" statt "ueber", "Beiträge" statt "Beitraege", "schön" statt "schoen", "grüßen" statt "gruessen".`
 
 /**
  * Chapters 5-7: the hours rule, what counts as Gemeinwohl, and the special roles.

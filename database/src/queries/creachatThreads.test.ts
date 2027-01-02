@@ -52,7 +52,26 @@ describe('creachatThreads query test', () => {
     expect(result.success).toBe(true)
     const rows = await db.select().from(creachatThreadsTable)
     expect(rows).toHaveLength(1)
-    expect(rows).toMatchObject([{ id: uuidOf('thread-a'), userId: 1, messages: '[]' }])
+    expect(rows).toMatchObject([
+      { id: uuidOf('thread-a'), userId: 1, kind: 'moderation', messages: '[]' },
+    ])
+  })
+
+  // The support page and the contributions page each take up their own conversation.
+  it('should return only a thread of the chat asked for', async () => {
+    const usedSince = new Date('2020-01-01T00:00:00.000Z')
+    expect((await dbSelectNewestLiveCreachatThread(1, 'support', usedSince)).success).toBe(false)
+
+    await dbInsertCreachatThread({
+      id: uuidOf('thread-support-of-1'),
+      userId: 1,
+      kind: 'support',
+      messages: '[]',
+    })
+    const support = await dbSelectNewestLiveCreachatThread(1, 'support', usedSince)
+    expect(support.success && support.value.id).toEqual(uuidOf('thread-support-of-1'))
+    const moderation = await dbSelectNewestLiveCreachatThread(1, 'moderation', usedSince)
+    expect(moderation.success && moderation.value.id).toEqual(uuidOf('thread-a'))
   })
 
   // The one that matters: the moderator works in the thread he last wrote to, not in the
@@ -76,18 +95,30 @@ describe('creachatThreads query test', () => {
       },
     ])
 
-    const result = await dbSelectNewestLiveCreachatThread(2, new Date('2026-01-01T00:00:00.000Z'))
+    const result = await dbSelectNewestLiveCreachatThread(
+      2,
+      'moderation',
+      new Date('2026-01-01T00:00:00.000Z'),
+    )
     expect(result.success).toBe(true)
     expect(result.success && result.value.id).toEqual(uuidOf('thread-worked-in'))
   })
 
   it('should not return a thread that fell behind the cutoff', async () => {
-    const result = await dbSelectNewestLiveCreachatThread(2, new Date('2026-07-01T00:00:00.000Z'))
+    const result = await dbSelectNewestLiveCreachatThread(
+      2,
+      'moderation',
+      new Date('2026-07-01T00:00:00.000Z'),
+    )
     expect(result.success).toBe(false)
   })
 
   it('should report no live thread for a moderator without threads', async () => {
-    const result = await dbSelectNewestLiveCreachatThread(999, new Date('2020-01-01T00:00:00.000Z'))
+    const result = await dbSelectNewestLiveCreachatThread(
+      999,
+      'moderation',
+      new Date('2020-01-01T00:00:00.000Z'),
+    )
     expect(result.success).toBe(false)
   })
 

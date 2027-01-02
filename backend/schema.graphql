@@ -40,8 +40,9 @@ type Query {
   adminListContributions(paginated: Paginated! = {currentPage: 1, pageSize: 3, order: DESC}, filter: SearchContributionsFilterArgs! = {}): ContributionListResult!
   openCreations: [OpenCreation!]!
   adminOpenCreations(userId: Int!): [OpenCreation!]!
-  resumeChat: [CreaChatMessage!]!
+  resumeChat(kind: String): [CreaChatMessage!]!
   creaSettings: CreaSettings!
+  creaSupportRules: CreaSupportRules
   creationGroups: [CreationGroup!]!
   communityCreationGroups: [CreationGroup!]!
   myContributionCreationGroups: [CreationGroup!]!
@@ -751,6 +752,7 @@ type CreaChatMessage {
   role: String!
   threadId: String
   errorCode: String
+  costUsd: Float
 }
 
 type CreaSettings {
@@ -770,6 +772,13 @@ type FirstCreationSigner {
   role: String
   eligible: Boolean!
   reason: String!
+}
+
+type CreaSupportRules {
+  id: Int!
+  text: String!
+  createdAt: DateTime!
+  createdByAlias: String
 }
 
 type PendingEmailChange {
@@ -1236,6 +1245,7 @@ type Mutation {
   setCreaSettings(input: CreaSettingsInput!): CreaSettings!
   setFirstCreationSigner(userId: Int): FirstCreationSigner
   setCreaMatchingKeying(active: Boolean!): Boolean!
+  setCreaSupportRules(basedOn: Int!, text: String!): CreaSupportRules!
   testCreaModel(input: CreaSettingsInput!): CreaModelTestResult!
   addCreationGroup(name: String, tag: String!): CreationGroup!
   editCreationGroup(name: String, tag: String, id: Int!): CreationGroup!
@@ -1367,6 +1377,7 @@ type AdminUpdateContribution {
 input CreaChatInput {
   message: String!
   threadId: String
+  kind: String
 }
 
 type CreaEvaluation {

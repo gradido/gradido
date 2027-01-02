@@ -26,6 +26,45 @@ export const chatErrorKey = (code: string) => ERROR_KEYS[code] ?? 'ai.error-unkn
 export const withSignature = ({ content, role }: ChatMessage, signature: string) =>
   signature && role === 'assistant' ? content.split(SIGNATURE).join(signature) : content
 
+// The two lines Crea's prompt in the support names
+// (backend/src/apis/anthropic/crea/support/prompt.ts), bold or as a heading as well.
+const LETTER_LINE = /^[ \t*#]*===[ \t]*ANTWORT[ \t]*===[ \t*:]*$/m
+const HINTS_LINE = /^[ \t*#]*===[ \t]*FÜR DICH[ \t]*===[ \t*:]*/m
+
+/**
+ * Crea's answer in the support, parted by those lines: the letter to be sent, and the hints to the
+ * person who sends it, one each. What she wrote before the letter is a hint too, not part of what
+ * is copied. Null where neither line is there: an answer to a question.
+ */
+export const letterParts = (content: string) => {
+  const text = content.normalize('NFC')
+  if (!LETTER_LINE.test(text) && !HINTS_LINE.test(text)) {
+    return null
+  }
+  const begun = text.split(LETTER_LINE)
+  const before = begun.length > 1 ? begun[0] : ''
+  const [letter, ...hints] = begun
+    .slice(begun.length > 1 ? 1 : 0)
+    .join('\n')
+    .split(HINTS_LINE)
+  return {
+    letter: letter.trim(),
+    hints: [before, ...hints]
+      .join('\n')
+      .split('\n')
+      .map((line) => line.replace(/^\s*(?:-|\d+\.)\s+/, '').trim())
+      // a line of marks alone says nothing
+      .filter((line) => /[\p{L}\p{N}]/u.test(line)),
+  }
+}
+
+/** The words of a letter, with the places in square brackets apart: they are still to be settled. */
+export const openPlaces = (letter: string) =>
+  letter
+    .split(/(\[[^\]]+\])/)
+    .filter((text) => text !== '')
+    .map((text) => ({ text, open: /^\[[^\]]+\]$/.test(text) }))
+
 /** Whether Crea left a place for a signature there is none for. */
 export const signatureMissing = (messages: ChatMessage[], signature: string) =>
   !signature &&

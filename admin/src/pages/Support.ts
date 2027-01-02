@@ -14,6 +14,7 @@ import '@/pages/CreationConfirm.css'
 import BootstrapTooltip from 'bootstrap/js/dist/tooltip'
 import m, { type ClassComponent } from 'mithril'
 import * as v from 'valibot'
+import { AiChat } from '@/components/AiChat'
 import { ConfirmModal } from '@/components/bootstrap/ConfirmModal'
 import { Pagination } from '@/components/bootstrap/Pagination'
 import { Tabs } from '@/components/bootstrap/Tabs'
@@ -26,6 +27,7 @@ import { ThemedSelect } from '@/components/ThemedSelect'
 import { toastError, toastSuccess } from '@/components/Toasts'
 import { UserQuery } from '@/components/UserQuery'
 import { WaitingNote } from '@/components/WaitingNote'
+import { CONFIG } from '@/config'
 import {
   creationGroupFilterArguments,
   creationGroupFilterOptions,
@@ -35,7 +37,7 @@ import {
   creationGroupsAndHandledSupportSchema,
   type NumberedCreationGroup,
 } from '@/data/CreationGroup.schema'
-import { chosenGroupsOf, isSwitchedOff, mayChooseGroups } from '@/data/Moderator.logic'
+import { chosenGroupsOf, hasCrea, isSwitchedOff, mayChooseGroups } from '@/data/Moderator.logic'
 import { refusalWords } from '@/data/SupportTicket.logic'
 import {
   type ListedSupportTicket,
@@ -143,7 +145,7 @@ const DECISIONS = {
  * kept for each moderator on this device (lastSearch.ts); the group filter opens on "Meine Gruppen"
  * (MG2) -- for a moderator with a scope on all they see -- and is not kept. A line of the start
  * page (`?waiting=…`) opens the open tab on just what it counts, under a note with ✕ (Bernd,
- * 01.12.2026).
+ * 01.12.2026). Who has Crea has her chat in the corner, for the answers (C1).
  *
  * Above the list the switch of new requests (K5, SUA-019): an administrator ticks it on and off --
  * off only after a question that names the requests still open --, a moderator reads a line while
@@ -429,6 +431,7 @@ export class Support implements ClassComponent {
 
   view() {
     const phone = isPhone()
+    const showChat = CONFIG.ANTHROPIC_ACTIVE && hasCrea(this.moderator)
     const pending = this.decision
     const asked = pending ? DECISIONS[pending.decision] : null
     const chosen = chosenGroupsOf(this.moderator, adminStore.handledSupportGroups)
@@ -549,8 +552,9 @@ export class Support implements ClassComponent {
           })),
         }),
       ),
+      // at the desk the table keeps clear of the chat's button, as on the creation page
       m(SupportTicketsTable, {
-        class: 'mt-4',
+        class: showChat && !phone ? 'mt-4 beside-crea-chat' : 'mt-4',
         tickets: this.tickets,
         kind: TABS[this.tab].kind,
         phone,
@@ -587,6 +591,7 @@ export class Support implements ClassComponent {
             },
           })
         : null,
+      showChat ? m(AiChat, { kind: 'support' }) : null,
     ])
   }
 }

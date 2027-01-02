@@ -28,21 +28,26 @@ export async function dbInsertCreachatThread(
 }
 
 /**
- * The moderator's most recently used thread, provided it was used at or after
- * `usedSince`. Ordered and filtered by `updated_at`, because that is what "the chat he
+ * The moderator's most recently used thread of one chat (`kind`), provided it was used at or
+ * after `usedSince`. Ordered and filtered by `updated_at`, because that is what "the chat he
  * is in" means — ordering by `created_at` would let a thread he opened later but never
  * used win over the one he actually works in. Not finding one is an expected outcome:
  * a moderator who has never opened the chat has none.
  */
 export async function dbSelectNewestLiveCreachatThread(
   userId: number,
+  kind: CreachatThreadSelect['kind'],
   usedSince: Date,
 ): Promise<Result<CreachatThreadSelect, DBNotFoundError>> {
   const result = await drizzleDb()
     .select()
     .from(creachatThreadsTable)
     .where(
-      and(eq(creachatThreadsTable.userId, userId), gte(creachatThreadsTable.updatedAt, usedSince)),
+      and(
+        eq(creachatThreadsTable.userId, userId),
+        eq(creachatThreadsTable.kind, kind),
+        gte(creachatThreadsTable.updatedAt, usedSince),
+      ),
     )
     .orderBy(desc(creachatThreadsTable.updatedAt))
     .limit(1)
@@ -53,7 +58,7 @@ export async function dbSelectNewestLiveCreachatThread(
     : {
         success: false,
         error: CreachatThreadNotFound(
-          `userId = ${userId} and updatedAt >= ${usedSince.toISOString()}`,
+          `userId = ${userId} and kind = ${kind} and updatedAt >= ${usedSince.toISOString()}`,
         ),
       }
 }

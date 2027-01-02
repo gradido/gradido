@@ -16,10 +16,10 @@ import BootstrapTooltip from 'bootstrap/js/dist/tooltip'
 import type { DocumentNode } from 'graphql'
 import m, { type ClassComponent } from 'mithril'
 import * as v from 'valibot'
+import { AiChat } from '@/components/AiChat'
 import { Modal } from '@/components/bootstrap/Modal'
 import { Pagination } from '@/components/bootstrap/Pagination'
 import { Tabs } from '@/components/bootstrap/Tabs'
-import { AiChat } from '@/components/creationConfirm/AiChat'
 import {
   CreaEvaluationModal,
   type SavedSalutations,
@@ -49,7 +49,7 @@ import {
   creationGroupsAndHandledSchema,
   type NumberedCreationGroup,
 } from '@/data/CreationGroup.schema'
-import { chosenGroupsOf, isSwitchedOff, mayChooseGroups } from '@/data/Moderator.logic'
+import { chosenGroupsOf, hasCrea, isSwitchedOff, mayChooseGroups } from '@/data/Moderator.logic'
 import { type WaitingLine, waitingLineOf } from '@/data/WaitingLine.logic'
 import { graphqlRequest } from '@/graphql/client'
 import { t } from '@/i18n'
@@ -459,7 +459,7 @@ export class CreationConfirm implements ClassComponent {
   view() {
     const phone = isPhone()
     const role = this.moderator?.role
-    const aiUser = role === 'ADMIN' || role === 'MODERATOR_AI'
+    const aiUser = hasCrea(this.moderator)
     // Crea for AI moderators on the open tab and on "all"; administrators besides on the closed
     // tabs, to test it against the whole pool. Only a guide: the server checks the right.
     const showCrea = this.tab === 0 || this.tab === 4 ? aiUser : role === 'ADMIN'
@@ -641,7 +641,7 @@ export class CreationConfirm implements ClassComponent {
           })
         : null,
       this.bulk ? this.bulkModal(this.bulk) : null,
-      showChat ? m(AiChat) : null,
+      showChat ? m(AiChat, { kind: 'moderation' }) : null,
       // a window of its own for each contribution, in a list of its own for the key: nothing of
       // the last one carries over
       this.crea

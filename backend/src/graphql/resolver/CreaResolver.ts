@@ -4,20 +4,29 @@ import { CreaSettingsInput } from '@input/CreaSettingsInput'
 import { CreaBatchEvaluation } from '@model/CreaBatchEvaluation'
 import { CreaEvaluation } from '@model/CreaEvaluation'
 import { CreaRewriteResult } from '@model/CreaRewriteResult'
-import { CreaModelTestResult, CreaSettings, FirstCreationSigner } from '@model/CreaSettings'
+import {
+  CreaModelTestResult,
+  CreaSettings,
+  CreaSupportRules,
+  FirstCreationSigner,
+} from '@model/CreaSettings'
 import {
   DbFullUser,
   dbGetFirstCreationSignerUserId,
   dbInsertCreaRecords,
+  dbInsertCreaSupportRules,
   dbInsertEvent,
   dbIsMatchingKeyingActive,
+  dbSelectNewestCreaSupportRules,
   dbSetFirstCreationSignerUserId,
   dbUpdateHomeCommunity,
   dbUserUpdateField,
+  driverCodeOfFailedQuery,
   EventType,
 } from 'database'
 import { SALUTATION_MAX_LENGTH, Uuid } from 'shared'
 import { Arg, Authorized, Ctx, Int, Mutation, Query, Resolver } from 'type-graphql'
+import * as v from 'valibot'
 import { AnthropicClient } from '@/apis/anthropic/AnthropicClient'
 import { buildCreaRecordRows } from '@/apis/anthropic/crea/records'
 import {
@@ -34,6 +43,7 @@ import {
 } from '@/apis/anthropic/crea/stub'
 import { RIGHTS } from '@/auth/RIGHTS'
 import { CONFIG } from '@/config'
+import { creaSupportRulesSchema } from '@/data/CreaSupportRules.schema'
 import { resolveSigner } from '@/interactions/firstCreation/Signer.role'
 import { Context, getUser } from '@/server/context'
 import { LogError } from '@/server/LogError'
@@ -298,6 +308,53 @@ export class CreaResolver {
   async setCreaMatchingKeying(@Arg('active') active: boolean): Promise<boolean> {
     await dbUpdateHomeCommunity({ matchingKeyingActive: active })
     return active
+  }
+
+  /**
+   * The community's own rules for Crea's support letters, which an administrator writes; null
+   * while there are none.
+   */
+  @Authorized([RIGHTS.AI_SETTINGS])
+  @Query(() => CreaSupportRules, { nullable: true })
+  async creaSupportRules(): Promise<CreaSupportRules | null> {
+    return (await dbSelectNewestCreaSupportRules()) ?? null
+  }
+
+  /**
+   * Saves the rules. `basedOn` is the id of the rules the administrator had before them, 0 for
+   * none: where somebody else saved in between, nothing is written and the answer is the code
+   * CREA_SUPPORT_RULES_CHANGED.
+   */
+  @Authorized([RIGHTS.AI_SETTINGS])
+  @Mutation(() => CreaSupportRules)
+  async setCreaSupportRules(
+    @Arg('text') text: string,
+    @Arg('basedOn', () => Int) basedOn: number,
+    @Ctx() context: Context,
+  ): Promise<CreaSupportRules> {
+    const rules = v.parse(creaSupportRulesSchema, { text, basedOn })
+    const before = await dbSelectNewestCreaSupportRules()
+    // The same words are in force: sent once more after the first answer got lost.
+    if (before?.text === rules.text) {
+      return before
+    }
+    if (rules.basedOn !== (before?.id ?? 0)) {
+      throw new LogError('CREA_SUPPORT_RULES_CHANGED', basedOn)
+    }
+    const saved = await dbInsertCreaSupportRules({
+      ...rules,
+      createdBy: getUser(context).id,
+    }).catch((error: unknown) => {
+      // only the code: the message of a failed query holds the rules
+      throw new LogError("Unable to save Crea's rules", driverCodeOfFailedQuery(error))
+    })
+    const newest = await dbSelectNewestCreaSupportRules()
+    // Somebody else saved at the same moment, or right after: their rules are never answered as the
+    // ones just saved, or the next save would replace them unseen.
+    if (!newest || !saved.success || newest.text !== rules.text) {
+      throw new LogError('CREA_SUPPORT_RULES_CHANGED', basedOn)
+    }
+    return newest
   }
 
   /**

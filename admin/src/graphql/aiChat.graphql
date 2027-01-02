@@ -10,8 +10,8 @@ mutation deleteThread($threadId: String!) {
   deleteThread(threadId: $threadId)
 }
 
-query resumeChat {
-  resumeChat {
+query resumeChat($kind: String) {
+  resumeChat(kind: $kind) {
     ...AiChatMessageFields
   }
 }

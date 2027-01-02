@@ -27,6 +27,7 @@ fragment AiChatMessageFields on CreaChatMessage {
   role
   threadId
   errorCode
+  costUsd
 }
 
 fragment UserCommonFields on User {

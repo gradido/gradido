@@ -7,6 +7,8 @@ export const chatMessageSchema = v.object({
   role: v.picklist(['user', 'assistant']),
   threadId: v.nullable(v.string()),
   errorCode: v.nullable(v.string()),
+  // what an answer of Crea's cost in US dollars; null where the price of her model is not known
+  costUsd: v.nullable(v.number()),
 })
 
 export type ChatMessage = v.InferOutput<typeof chatMessageSchema>
