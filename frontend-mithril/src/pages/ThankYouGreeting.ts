@@ -242,7 +242,11 @@ export class ThankYouGreeting implements m.ClassComponent {
   // only as the address changes: a draw between a change here and the address that follows it
   // would see the one without the other
   onbeforeupdate() {
-    if (m.route.get() !== this.#checkedRoute) {
+    // and where the words no longer fit on the card: a balance asked anew may carry less
+    if (
+      m.route.get() !== this.#checkedRoute ||
+      (this.#step() === 'preview' && !this.#created && !this.#fitWords().success)
+    ) {
       this.#guard()
     }
   }
@@ -260,7 +264,7 @@ export class ThankYouGreeting implements m.ClassComponent {
       right = step === 'done' ? undefined : '/transactions'
     } else if (step === 'done' || !this.#reached.has(step)) {
       right = this.#here()
-    } else if (step === 'preview' && !v.is(this.#wordsSchema(), this.#values())) {
+    } else if (step === 'preview' && !this.#fitWords().success) {
       this.#tried = true
       right = this.#here('words')
     }
@@ -302,13 +306,14 @@ export class ThankYouGreeting implements m.ClassComponent {
     return wordsSchema(this.#line(), Number(balance.value?.balance ?? 0))
   }
 
-  #values() {
-    return {
+  // what was written, through the rule of the words step as the balance stands now
+  #fitWords() {
+    return v.safeParse(this.#wordsSchema(), {
       recipientName: this.#recipientName,
       line: this.#line(),
       words: this.#words,
       amount: this.#amount,
-    }
+    })
   }
 
   #greeting() {
@@ -321,10 +326,16 @@ export class ThankYouGreeting implements m.ClassComponent {
   }
 
   async #create() {
-    const amount = v.parse(this.#wordsSchema().entries.amount, this.#amount)
     if (this.#pending || this.#created) {
       return
     }
+    const words = this.#fitWords()
+    if (!words.success) {
+      // back to the words, which say what no longer fits
+      this.#guard()
+      return
+    }
+    const { amount } = words.output
     this.#pending = true
     this.#createError = ''
     const written: Written = {
@@ -634,6 +645,11 @@ export class ThankYouGreeting implements m.ClassComponent {
   }
 
   #previewStep() {
+    // the guard leads back to the words before a draw: nothing to show for the moment between
+    const words = this.#fitWords()
+    if (!words.success) {
+      return undefined
+    }
     const member = session.getMember()
     const name = this.#recipientName.trim()
     const photo = this.#photoChosen()
@@ -651,7 +667,7 @@ export class ThankYouGreeting implements m.ClassComponent {
         '.tyg-paper',
         m(GreetingSheet, {
           link: {
-            amount: Number(v.parse(this.#wordsSchema().entries.amount, this.#amount)),
+            amount: Number(words.output.amount),
             memo: this.#memo(),
             greeting: { ...this.#greeting(), hasPicture: photo !== null },
             senderUser: { alias: member?.alias ?? '', gradidoID: member?.gradidoID ?? '' },

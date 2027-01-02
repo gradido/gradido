@@ -2,8 +2,10 @@
 // Writing a thank-you greeting: a picture, the words and the Gradido, a look at the card as the
 // other person will see it, then the link to hand on.
 import type { Page, TestInfo } from '@playwright/test'
+import { BIBI } from '../test/member'
 import { expect, Failure, test } from './fixtures/graphql'
 import { CHOSEN_PICTURE, SENT_PICTURE, sameElementPicture } from './fixtures/picture'
+import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
 import { enterWallet } from './fixtures/wallet'
 
@@ -177,6 +179,39 @@ test('takes no more than the balance can carry for the days the link waits', asy
   await fillWords(page)
   await amountField(page).fill('100')
   await nextDespite(page, info)
+  await expect(page).toHaveURL(/step=words$/)
+  const [tooMuch] = text('form.validation.amount.max', { max: '§' }).split('§')
+  await expect(page.getByText(tooMuch, { exact: false })).toBeVisible()
+  expect(graphql.sentFor('createTransactionLink')).toHaveLength(0)
+})
+
+test('goes back to the words where the balance comes in lower once the card is shown', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet reckons with the balance it had')
+  await page.clock.install()
+  await enterWallet(page, graphql, 'overview', {}, bibi({ liteToken: 'lite_bibi' }))
+  // the balance of the overview is older than an answer may be: the page asks anew, and shows the
+  // old one until the answer is here. So old only under the long-lived sign-in: the hour of the
+  // token (ten minutes in the specs) is as long as an answer lasts
+  await page.evaluate(
+    (lite) => localStorage.setItem('gradido-lite-token', lite),
+    JSON.stringify({ token: 'lite_bibi', member: BIBI }),
+  )
+  const lower = Promise.withResolvers<unknown>()
+  graphql.answer({ balance: () => lower.promise })
+  await page.clock.fastForward('11:00')
+  await page.evaluate(() => {
+    history.pushState(null, '', 'thank-you-greeting')
+    dispatchEvent(new PopStateEvent('popstate'))
+  })
+  await next(page).click()
+  await fillWords(page)
+  await next(page).click()
+  await expect(byTest(page, 'thank-you-greeting-preview')).toBeVisible()
+
+  lower.resolve({ __typename: 'Balance', balance: '5', balanceGDT: 12.5 })
   await expect(page).toHaveURL(/step=words$/)
   const [tooMuch] = text('form.validation.amount.max', { max: '§' }).split('§')
   await expect(page.getByText(tooMuch, { exact: false })).toBeVisible()
