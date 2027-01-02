@@ -1,0 +1,80 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The gap between an icon and its word: 5px beside the coin, 3px beside the letter. On a phone
+   the word stands under the icon, without it. */
+.send-tabs > :first-child .svg-icon {
+  margin-right: 5px;
+}
+
+.send-tabs > :last-child .svg-icon {
+  margin-right: 3px;
+}
+
+@media (width <= 575.98px) {
+  .send-tabs .svg-icon {
+    margin-right: 0 !important;
+  }
+}
+
+/* What the smiley of the message is placed in: its upper right corner is the end of the
+   label's line. */
+.transaction-form .memo-with-emoji {
+  position: relative;
+}
+
+/* The field that leads to the thank-you greeting: a small motif, two lines and a link, in a
+   fine frame of the house's gold. No ground of its own, so it reads in both themes. */
+.transaction-form .greeting-entry {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  border: 1.5px solid #c58d38;
+  border-radius: 18px;
+}
+
+.transaction-form .greeting-entry-motif {
+  flex-shrink: 0;
+  width: 104px;
+  height: auto;
+  aspect-ratio: 36 / 25;
+  border-radius: 10px;
+  background: #fbf3de;
+}
+
+.transaction-form .greeting-entry-text {
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.transaction-form .greeting-entry-title {
+  font-weight: 700;
+}
+
+.transaction-form .greeting-entry-lead {
+  color: var(--bs-secondary-color, #6c757d);
+  line-height: 1.4;
+}
+
+.transaction-form .greeting-entry-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 700;
+}
+
+/* "Zurück" and the button that sends (the form's row, a flex box): one under the other on a
+   phone, as the old grid's two columns put them, at either end from a tablet on */
+.transaction-form .send-form-buttons {
+  flex-direction: column;
+  align-items: flex-start;
+  row-gap: 1rem;
+}
+
+@media (width >= 768px) {
+  .transaction-form .send-form-buttons {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+}

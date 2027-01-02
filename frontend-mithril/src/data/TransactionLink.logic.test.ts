@@ -61,6 +61,13 @@ describe('the mail of a link', () => {
     expect(decodeURIComponent(href)).toContain('\r\nhttp://localhost/redeem/CODE1\r\n')
   })
 
+  it('goes to the address where one is known, its signs of an address escaped', () => {
+    expect(linkMailHref(LINK, 'bibi', 'mona+blumen@example.org')).toStartWith(
+      'mailto:mona+blumen@example.org?subject=',
+    )
+    expect(linkMailHref(LINK, 'bibi', 'a&b@example.org')).toStartWith('mailto:a%26b@example.org?')
+  })
+
   it('writes every line break of the memo as one CRLF', () => {
     const href = decodeURIComponent(linkMailHref({ ...LINK, memo: 'a\r\nb\rc\nd' }, 'bibi'))
     expect(href).toContain('a\r\nb\r\nc\r\nd')

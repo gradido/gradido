@@ -1,6 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import './GreetingDone.css'
 import { saveChatImageFile } from '@frontend/utils/chatImageSave'
+import { focusStepHeading } from '@frontend/utils/focusStepHeading'
 import { memberAlias } from '@frontend/utils/gradidoAddress'
 import {
   THANK_YOU_MOTIF_HEIGHT,
@@ -19,13 +20,20 @@ import {
 import { BusyButton } from '@/components/ui/BusyButton'
 import { toastError } from '@/components/ui/Toasts'
 import { session } from '@/data/Session'
-import { linkMailHref, linkText } from '@/data/TransactionLink.logic'
+import { type HandedLink, linkMailHref, linkText } from '@/data/TransactionLink.logic'
 import { d, t } from '@/i18n'
+import type { Greeting } from '@/schema'
 
 export type GreetingDoneAttrs = {
-  link: GreetingLink
+  /** a greeting, or a plain link where it was made for a mail without a picture */
+  link: HandedLink & { greeting: Greeting | null }
   /** the photo as it was cut, where the greeting carries one */
   photo: string | null
+  /**
+   * the address the link was made for (the send form): the card holds the mail to it and nothing
+   * else -- the member came for that; sharing, copying and paper stay in the link's menu
+   */
+  address?: string
   onanother: () => void
 }
 
@@ -43,7 +51,7 @@ export class GreetingDone implements m.ClassComponent<GreetingDoneAttrs> {
   #waitingFile?: File
 
   oninit({ attrs: { link, photo } }: m.Vnode<GreetingDoneAttrs>) {
-    const picture = greetingPictureOf(link.greeting, photo)
+    const picture = link.greeting && greetingPictureOf(link.greeting, photo)
     if (picture && takesPicture()) {
       this.#mailPicture = greetingMailPicture(picture)
       // a picture that could not be made is no picture in the mail, and no error
@@ -76,13 +84,33 @@ export class GreetingDone implements m.ClassComponent<GreetingDoneAttrs> {
     })
   }
 
-  view({ attrs: { link, photo, onanother } }: m.Vnode<GreetingDoneAttrs>) {
+  // from the send form this is a step of that page, the button that led here gone: the title
+  // says what happened
+  oncreate({ dom, attrs: { address } }: m.VnodeDOM<GreetingDoneAttrs>) {
+    const title = dom.querySelector('h2')
+    if (address && title) {
+      focusStepHeading(title)
+    }
+  }
+
+  #title(greeting: Greeting | null, address?: string) {
+    if (address) {
+      return t('thank-you-greeting.done.title-for-address', { address })
+    }
+    if (!greeting) {
+      return t('thank-you-greeting.done.title-plain')
+    }
+    return greeting.recipientName
+      ? t('thank-you-greeting.done.title-for', { name: greeting.recipientName })
+      : t('thank-you-greeting.done.title')
+  }
+
+  view({ attrs: { link, photo, address, onanother } }: m.Vnode<GreetingDoneAttrs>) {
     const member = session.getMember()
     const sender = String(memberAlias(member?.alias, member?.gradidoID))
     const { greeting } = link
     const text = linkText(link, sender)
-    const picture = greetingPictureOf(greeting, photo)
-    const name = greeting.recipientName
+    const picture = greeting && greetingPictureOf(greeting, photo)
     return m(
       '.thank-you-greeting-done',
       { 'data-test': 'thank-you-greeting-done' },
@@ -91,12 +119,12 @@ export class GreetingDone implements m.ClassComponent<GreetingDoneAttrs> {
         picture
           ? m('img.tyg-done-motif', {
               src: picture,
-              alt: greeting.hasPicture
+              alt: greeting?.hasPicture
                 ? t('thank-you-greeting.photo-of', { name: sender })
-                : thankYouMotif(greeting.motif, t)?.name,
+                : thankYouMotif(greeting?.motif, t)?.name,
               width: THANK_YOU_MOTIF_WIDTH,
               height: THANK_YOU_MOTIF_HEIGHT,
-              'data-test': greeting.hasPicture
+              'data-test': greeting?.hasPicture
                 ? 'thank-you-greeting-done-photo'
                 : 'thank-you-greeting-done-motif',
             })
@@ -106,9 +134,7 @@ export class GreetingDone implements m.ClassComponent<GreetingDoneAttrs> {
           m(
             'h2.h4.mb-1.tyg-done-title',
             { tabindex: -1, 'data-test': 'thank-you-greeting-done-title' },
-            name
-              ? t('thank-you-greeting.done.title-for', { name })
-              : t('thank-you-greeting.done.title'),
+            this.#title(greeting, address),
           ),
           m(
             '.tyg-done-muted.small',
@@ -119,20 +145,22 @@ export class GreetingDone implements m.ClassComponent<GreetingDoneAttrs> {
       ),
       m(
         '.tyg-done-card.bg-white.app-box-shadow.gradido-border-radius',
+        !address &&
+          m(
+            'button.btn.btn-md.btn-gradido.tyg-done-button',
+            {
+              type: 'button',
+              'data-test': 'thank-you-greeting-share',
+              onclick: () =>
+                shareText(text, () => copyText(text, t('thank-you-greeting.share.copied'))),
+            },
+            t('gdd_per_link.share'),
+          ),
         m(
-          'button.btn.btn-md.btn-gradido.tyg-done-button',
+          'a.btn.btn-md.tyg-done-button',
           {
-            type: 'button',
-            'data-test': 'thank-you-greeting-share',
-            onclick: () =>
-              shareText(text, () => copyText(text, t('thank-you-greeting.share.copied'))),
-          },
-          t('gdd_per_link.share'),
-        ),
-        m(
-          'a.btn.btn-md.btn-outline-secondary.tyg-done-button',
-          {
-            href: linkMailHref(link, sender),
+            class: address ? 'btn-gradido' : 'btn-outline-secondary',
+            href: linkMailHref(link, sender, address),
             role: 'link',
             'aria-describedby': 'tyg-done-email-hint',
             'data-test': 'thank-you-greeting-email',
@@ -141,7 +169,7 @@ export class GreetingDone implements m.ClassComponent<GreetingDoneAttrs> {
               this.#mailPicture && copyPicture(this.#mailPicture).catch(() => undefined)
             },
           },
-          t('gdd_per_link.by-email'),
+          address ? t('gdd_per_link.by-email-to', { address }) : t('gdd_per_link.by-email'),
         ),
         m(
           'p#tyg-done-email-hint.tyg-done-email-hint.tyg-done-muted.mb-0',
@@ -153,63 +181,77 @@ export class GreetingDone implements m.ClassComponent<GreetingDoneAttrs> {
             .filter(Boolean)
             .join(' '),
         ),
-        m(
-          'button.btn.btn-md.btn-outline-secondary.tyg-done-button',
-          {
-            type: 'button',
-            disabled: this.#copyRefused,
-            'data-test': 'thank-you-greeting-copy',
-            onclick: async () => {
-              this.#copyRefused = !(await copyText(link.link, t('gdd_per_link.link-copied')))
-              m.redraw()
-            },
-          },
-          t('gdd_per_link.copy-link'),
-        ),
-        m(
-          '.tyg-done-paper',
-          { role: 'group', 'aria-labelledby': 'tyg-done-paper-title' },
+        !address &&
           m(
-            '#tyg-done-paper-title.tyg-done-paper-title',
-            { 'data-test': 'thank-you-greeting-paper-title' },
-            t('thank-you-greeting.paper.title'),
-          ),
-          // one sheet at a time: the other button waits, the pressed one spins
-          m(
-            BusyButton,
+            'button.btn.btn-md.btn-outline-secondary.tyg-done-button',
             {
-              class: 'btn-md btn-outline-secondary tyg-done-button',
-              disabled: this.#paperBusy,
-              'data-test': 'thank-you-greeting-print',
-              onclick: () => this.#paper(() => printGreetingSheet(link, photo)),
+              type: 'button',
+              disabled: this.#copyRefused,
+              'data-test': 'thank-you-greeting-copy',
+              onclick: async () => {
+                this.#copyRefused = !(await copyText(link.link, t('gdd_per_link.link-copied')))
+                m.redraw()
+              },
             },
-            t('thank-you-greeting.paper.print'),
+            t('gdd_per_link.copy-link'),
           ),
+        greeting &&
+          !address &&
           m(
-            BusyButton,
-            {
-              class: 'btn-md btn-link tyg-done-save',
-              disabled: this.#paperBusy,
-              'data-test': 'thank-you-greeting-save',
-              onclick: () => this.#save(link, photo),
-            },
-            this.#waitingFile ? t('chatThread.imageSaveAgain') : t('thank-you-greeting.paper.save'),
+            '.tyg-done-paper',
+            { role: 'group', 'aria-labelledby': 'tyg-done-paper-title' },
+            m(
+              '#tyg-done-paper-title.tyg-done-paper-title',
+              { 'data-test': 'thank-you-greeting-paper-title' },
+              t('thank-you-greeting.paper.title'),
+            ),
+            // one sheet at a time: the other button waits, the pressed one spins
+            m(
+              BusyButton,
+              {
+                class: 'btn-md btn-outline-secondary tyg-done-button',
+                disabled: this.#paperBusy,
+                'data-test': 'thank-you-greeting-print',
+                onclick: () => this.#paper(() => printGreetingSheet({ ...link, greeting }, photo)),
+              },
+              t('thank-you-greeting.paper.print'),
+            ),
+            m(
+              BusyButton,
+              {
+                class: 'btn-md btn-link tyg-done-save',
+                disabled: this.#paperBusy,
+                'data-test': 'thank-you-greeting-save',
+                onclick: () => this.#save({ ...link, greeting }, photo),
+              },
+              this.#waitingFile
+                ? t('chatThread.imageSaveAgain')
+                : t('thank-you-greeting.paper.save'),
+            ),
+            m(
+              'p.tyg-done-paper-hint.tyg-done-muted.mb-0',
+              { 'data-test': 'thank-you-greeting-paper-hint' },
+              t('thank-you-greeting.paper.hint'),
+            ),
           ),
-          m(
-            'p.tyg-done-paper-hint.tyg-done-muted.mb-0',
-            { 'data-test': 'thank-you-greeting-paper-hint' },
-            t('thank-you-greeting.paper.hint'),
-          ),
-        ),
       ),
       m(
         '.tyg-done-sentence.page-text',
-        m('.tyg-done-label', t('thank-you-greeting.done.sentence-lead')),
+        m(
+          '.tyg-done-label',
+          greeting
+            ? t('thank-you-greeting.done.sentence-lead')
+            : t('thank-you-greeting.done.sentence-lead-plain'),
+        ),
         m('blockquote.tyg-done-quote', { 'data-test': 'thank-you-greeting-share-text' }, text),
         m(
           'p.tyg-done-muted.small.mb-0',
           { 'data-test': 'thank-you-greeting-edit-hint' },
-          t('thank-you-greeting.done.edit-hint'),
+          address
+            ? t('thank-you-greeting.done.edit-hint-email')
+            : greeting
+              ? t('thank-you-greeting.done.edit-hint')
+              : t('thank-you-greeting.done.edit-hint-plain'),
         ),
       ),
       m(
@@ -217,7 +259,7 @@ export class GreetingDone implements m.ClassComponent<GreetingDoneAttrs> {
         m(
           'p',
           { 'data-test': 'thank-you-greeting-link-hint' },
-          greeting.hasPicture
+          greeting?.hasPicture
             ? t('thank-you-greeting.done.link-hint-photo')
             : t('thank-you-greeting.done.link-hint'),
         ),

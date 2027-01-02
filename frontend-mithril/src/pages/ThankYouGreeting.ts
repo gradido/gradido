@@ -13,6 +13,7 @@ import m from 'mithril'
 import { THANK_YOU_RECIPIENT_NAME_MAX_CHARS } from 'shared/browser'
 import * as v from 'valibot'
 import { backOrOverview } from '@/browser/back'
+import { chatImageProblem } from '@/browser/chatImage'
 import { GreetingDone } from '@/components/greeting/GreetingDone'
 import {
   LINES,
@@ -396,10 +397,7 @@ export class ThankYouGreeting implements m.ClassComponent {
       }
     } catch (error) {
       // the photo could not be made small enough, or not read at all
-      this.#createError = chatImageProblemWords(
-        error instanceof Object && 'problem' in error ? String(error.problem) : 'FORMAT',
-        t,
-      )
+      this.#createError = chatImageProblemWords(chatImageProblem(error), t)
     } finally {
       this.#pending = false
       m.redraw()

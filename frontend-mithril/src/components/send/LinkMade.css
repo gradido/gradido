@@ -1,0 +1,46 @@
+/* AI-GENERATED — not an architecture reference */
+
+.transaction-result-link .copy-link-card {
+  background-color: #f7fafc !important;
+
+  /* a link is one word: it breaks anywhere, or a phone cut it off */
+  overflow-wrap: anywhere;
+}
+
+.transaction-result-link .copy-link-text {
+  white-space: pre-line;
+}
+
+.transaction-result-link .share-hint {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  color: var(--bs-secondary-color, #6c757d);
+}
+
+.transaction-result-link .share-hint-icon {
+  flex-shrink: 0;
+  margin-top: 0.15rem;
+}
+
+.transaction-result-link .copy-label,
+.transaction-result-link .cheque-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 700;
+  margin-bottom: 0.5rem;
+}
+
+.transaction-result-link .copy-icon,
+.transaction-result-link .cheque-icon {
+  padding: 0.15rem 0.45rem;
+  line-height: 1;
+}
+
+.transaction-result-link .cheque-preview {
+  width: 100%;
+  max-width: 340px;
+  border-radius: 4px;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 18%);
+}

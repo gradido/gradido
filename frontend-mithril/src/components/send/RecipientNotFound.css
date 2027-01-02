@@ -1,0 +1,27 @@
+/* AI-GENERATED — not an architecture reference */
+
+.recipient-not-found .recipient-not-found-title {
+  outline: none;
+}
+
+.recipient-not-found .recipient-not-found-identifier {
+  margin-bottom: 1.5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.recipient-not-found .recipient-not-found-door {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 1.5rem;
+}
+
+/* a button of its own width in the middle, not across the card */
+.recipient-not-found .recipient-not-found-button {
+  align-self: center;
+  width: min(24rem, 100%);
+}
+
+.recipient-not-found .recipient-not-found-back {
+  text-align: center;
+}

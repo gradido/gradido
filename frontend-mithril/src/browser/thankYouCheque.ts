@@ -7,8 +7,8 @@ import { session } from '@/data/Session'
 import type { HandedLink } from '@/data/TransactionLink.logic'
 import { d, n, t } from '@/i18n'
 
-/** The link as a cheque from the member, to hand over on paper: downloaded as a picture. */
-export async function downloadThankYouCheque(link: HandedLink) {
+/** The link as a cheque from the member, to hand over on paper: a picture's address. */
+export async function thankYouCheque(link: HandedLink) {
   const member = session.getMember()
   const alias = String(memberAlias(member?.alias, member?.gradidoID))
   const { letters, colorSeed } = avatarLettering({
@@ -16,8 +16,7 @@ export async function downloadThankYouCheque(link: HandedLink) {
     firstName: member?.firstName,
     lastName: member?.lastName,
   })
-  const anchor = document.createElement('a')
-  anchor.href = await drawCheque({
+  return drawCheque({
     kind: 'thankYou',
     name: CONFIG.COMMUNITY_NAME,
     host: gradidoAddress(alias).host,
@@ -31,6 +30,12 @@ export async function downloadThankYouCheque(link: HandedLink) {
     validLine: t('thank-you-cheque.valid-until', { date: d(link.validUntil, 'short') }),
     qrCanvas: await renderQrCodeCanvas(link.link),
   })
+}
+
+/** The cheque downloaded as a picture; drawn where it is not drawn yet. */
+export async function downloadThankYouCheque(link: HandedLink, drawn?: string) {
+  const anchor = document.createElement('a')
+  anchor.href = drawn ?? (await thankYouCheque(link))
   anchor.download = chequeFileName(link.memo, link.amount)
   anchor.click()
 }
