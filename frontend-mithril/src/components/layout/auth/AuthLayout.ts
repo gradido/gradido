@@ -36,7 +36,12 @@ if (!TYPE_SIGN) {
  * ways in, the pictures on the desk, the greeting, the card with the language and the size
  * of its letters, the footer. It stays while the page inside it changes.
  */
-export class AuthLayout implements m.ClassComponent {
+export type AuthLayoutAttrs = {
+  /** a page that says enough of its own: the card stands where the greeting would */
+  hideGreeting?: boolean
+}
+
+export class AuthLayout implements m.ClassComponent<AuthLayoutAttrs> {
   #textSizeRem?: number
   #sizesOpen = false
   #sizes?: Element
@@ -382,11 +387,11 @@ export class AuthLayout implements m.ClassComponent {
     )
   }
 
-  oncreate({ dom }: m.VnodeDOM) {
+  oncreate({ dom }: m.VnodeDOM<AuthLayoutAttrs>) {
     this.#sizes = dom.querySelector('.auth-card .col-2') ?? undefined
   }
 
-  view({ children }: m.Vnode) {
+  view({ attrs: { hideGreeting }, children }: m.Vnode<AuthLayoutAttrs>) {
     const projectBanner = projectBranding.value?.logoUrl
     return m(
       App,
@@ -444,11 +449,17 @@ export class AuthLayout implements m.ClassComponent {
                         }),
                       ),
                     )
-                  : this.#greeting(),
+                  : hideGreeting
+                    ? undefined
+                    : this.#greeting(),
                 m(
                   '.card.auth-card.border-0.gradido-custom-background.page-font-size',
                   {
-                    class: `${classes.authCard} ${classes.pageFontSize}`,
+                    class: [
+                      classes.authCard,
+                      classes.pageFontSize,
+                      hideGreeting && !projectBanner ? classes.authCardWithoutGreeting : '',
+                    ].join(' '),
                     style: this.#textSizeRem ? { fontSize: `${this.#textSizeRem}rem` } : undefined,
                   },
                   m(

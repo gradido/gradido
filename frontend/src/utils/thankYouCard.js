@@ -1,8 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
-import { printFontReady } from './printFont'
+import { printFontReady, renderQrCodeCanvas } from 'shared/browser'
 import { printSheet } from './printSheet'
-import { renderQrCodeCanvas } from './qrCode'
 
 /**
  * The printed thank you card: portrait, 54 x 85.6 mm at 300 dpi.
@@ -80,7 +79,7 @@ const SLOGAN_ASCENT = 0.76
 const SLOGAN_RULE_GAP = mm(3.5)
 
 // Open Sans ships with the wallet (public/fonts/open-sans/) and is waited for before the first
-// word is measured -- see printFont.js. The families behind it only draw if the font cannot
+// word is measured -- see shared/src/print/printFont.ts. The families behind it only draw if the font cannot
 // be loaded at all.
 const FONT = '"Open Sans", Helvetica, Arial, sans-serif'
 const COLOR_TEXT = 'rgb(56, 56, 56)'
@@ -134,7 +133,7 @@ export const drawThankYouCard = async ({ url, label, community, title, slogan })
   // ⛔ The font is waited for here, with the pictures, BEFORE anything is measured: slogan and
   // title are sized by measuring them, and a canvas that does not have the font yet measures
   // the fallback. Every text the card sets goes in, as it is set (the title in capitals) --
-  // the text decides which subsets of the font are fetched (printFont.js).
+  // the text decides which subsets of the font are fetched (shared/src/print/printFont.ts).
   const [logo, qr] = await Promise.all([
     loadImage(LOGO_PATH),
     renderQrCodeCanvas(url, COIN_PATH),

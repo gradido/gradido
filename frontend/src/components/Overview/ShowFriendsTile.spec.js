@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { AVATAR_COLOR_PALETTE } from 'shared/browser'
 import { mount } from '@vue/test-utils'
 import { ref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -14,7 +15,6 @@ import {
   forgetAllMemberAvatars,
   rememberMemberAvatars,
 } from '@/composables/useMemberAvatars'
-import { AVATAR_COLOR_PALETTE } from '@/utils/avatarColor'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

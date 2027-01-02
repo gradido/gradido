@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
+import { AVATAR_COLOR_PALETTE, avatarPaletteEntry } from 'shared/browser'
 import { computed, defineComponent, type PropType, ref } from 'vue'
-import { AVATAR_COLOR_PALETTE, avatarPaletteEntry } from '@/utils/avatarColor'
 import './AppAvatar.css'
 
 // Parse any color format to RGB

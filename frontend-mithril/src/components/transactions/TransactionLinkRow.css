@@ -17,6 +17,41 @@
   overflow-wrap: anywhere;
 }
 
+/* The mark of a greeting above its memo: its picture small, and whom it is for. It names no
+   colour, so it takes the row's, an expired row's grey included. */
+.transaction-link .transaction-link-greeting {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 4px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* at the motifs' own proportions; their ground is light in both themes */
+.transaction-link .transaction-link-greeting-motif {
+  flex-shrink: 0;
+  width: 46px;
+  height: auto;
+  aspect-ratio: 36 / 25;
+  border-radius: 6px;
+  background: #fbf3de;
+}
+
+.transaction-link .light-gray-text .transaction-link-greeting-motif {
+  opacity: 0.55;
+}
+
+.transaction-link .transaction-link-greeting-label {
+  min-width: 0;
+}
+
+.transaction-link .transaction-link-greeting-missing {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
 .transaction-link .light-gray-text .transaction-link-memo {
   color: inherit;
 }

@@ -15,13 +15,19 @@ import {
   avatarFullSchema,
   blockThankYouCardSchema,
   confirmEmailChangeSchema,
+  confirmPaymentSchema,
   createContributionMessageSchema,
   createContributionSchema,
+  createdLinkSchema,
+  createPaymentSchema,
   createSupportTicketMessageSchema,
   createSupportTicketSchema,
   createThankYouCardSchema,
   firstCreationStatusSchema,
   gdtListSchema,
+  greetingRenditionsSchema,
+  paymentTargetSchema,
+  redeemLinkSchema,
   requestEmailChangeSchema,
   resendEmailChangeSchema,
   submitFirstCreationSchema,
@@ -79,7 +85,11 @@ import {
   memberAvatars,
   removeUserAvatar,
   setUserAvatar,
+  thankYouGreetingPicture,
+  thankYouGreetingPictureRenditions,
+  transactionPicture,
 } from './pictures'
+import { disburseTransactionLink, queryTransactionLink, redeemTransactionLink } from './redeem'
 import {
   closeSupportTicket,
   createSupportTicket,
@@ -88,12 +98,20 @@ import {
 } from './supportTickets'
 import {
   blockThankYouCard,
+  confirmThankYouCardPayment,
   createThankYouCard,
+  createThankYouCardPayment,
   deleteThankYouCardSettings,
   thankYouCard,
+  thankYouCardPaymentTarget,
   unblockThankYouCard,
 } from './thankYouCard'
-import { deleteTransactionLink, listTransactionLinks } from './transactionLinks'
+import {
+  addThankYouGreetingPicture,
+  createTransactionLink,
+  deleteTransactionLink,
+  listTransactionLinks,
+} from './transactionLinks'
 
 const server = buildSchema(
   readFileSync(new URL('../../../backend/schema.graphql', import.meta.url), 'utf8'),
@@ -109,6 +127,9 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   createSupportTicket: [createSupportTicket, createSupportTicketSchema],
   createSupportTicketMessage: [createSupportTicketMessage, createSupportTicketMessageSchema],
   supportTicketImage: [supportTicketImage, pictureAnswer('supportTicketImage')],
+  thankYouGreetingPicture: [thankYouGreetingPicture, pictureAnswer('thankYouGreetingPicture')],
+  thankYouGreetingPictureRenditions: [thankYouGreetingPictureRenditions, greetingRenditionsSchema],
+  transactionPicture: [transactionPicture, pictureAnswer('transactionPicture')],
   closeSupportTicket: [closeSupportTicket, booleanAnswer('closeSupportTicket')],
   thankYouCard: [thankYouCard, thankYouCardSchema],
   deleteThankYouCardSettings: [
@@ -118,6 +139,17 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   createThankYouCard: [createThankYouCard, createThankYouCardSchema],
   blockThankYouCard: [blockThankYouCard, blockThankYouCardSchema],
   unblockThankYouCard: [unblockThankYouCard, unblockThankYouCardSchema],
+  thankYouCardPaymentTarget: [thankYouCardPaymentTarget, paymentTargetSchema],
+  createThankYouCardPayment: [createThankYouCardPayment, createPaymentSchema],
+  confirmThankYouCardPayment: [confirmThankYouCardPayment, confirmPaymentSchema],
+  queryTransactionLink: [queryTransactionLink, redeemLinkSchema],
+  createTransactionLink: [createTransactionLink, createdLinkSchema],
+  addThankYouGreetingPicture: [
+    addThankYouGreetingPicture,
+    booleanAnswer('addThankYouGreetingPicture'),
+  ],
+  redeemTransactionLink: [redeemTransactionLink, booleanAnswer('redeemTransactionLink')],
+  disburseTransactionLink: [disburseTransactionLink, booleanAnswer('disburseTransactionLink')],
   firstCreationStatus: [firstCreationStatus, firstCreationStatusSchema],
   submitFirstCreation: [submitFirstCreation, submitFirstCreationSchema],
   skipFirstCreation: [skipFirstCreation, booleanAnswer('skipFirstCreation')],
@@ -189,8 +221,10 @@ function notAsked(
       : [selection],
   )
   return Object.entries(schema.entries ?? {}).flatMap(([name, entry]) => {
+    // an answer comes under the alias a field is asked by
     const field = fields.find(
-      (selection) => selection.kind === Kind.FIELD && selection.name.value === name,
+      (selection) =>
+        selection.kind === Kind.FIELD && (selection.alias ?? selection.name).value === name,
     )
     if (field?.kind !== Kind.FIELD) {
       return [name]

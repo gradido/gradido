@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { renderQrCodeCanvas } from 'shared/browser'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,9 +9,8 @@ import { createI18n } from 'vue-i18n'
 import { createRouter, createWebHistory } from 'vue-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { OwnCodeView } from './OwnCodeView'
-import { renderQrCodeCanvas } from '@/utils/qrCode'
 
-vi.mock('@/utils/qrCode', () => ({ renderQrCodeCanvas: vi.fn() }))
+vi.mock('../../../../shared/src/print/qrCode', () => ({ renderQrCodeCanvas: vi.fn() }))
 
 const canvasFor = (link) => ({ toDataURL: () => `drawn:${link}` })
 

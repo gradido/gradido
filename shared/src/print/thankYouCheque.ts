@@ -19,17 +19,11 @@
  *
  * The QR is not built here. It arrives as a finished canvas: the wallet hands in the
  * one that is already on screen, and the admin renders one off screen, because its
- * button sits in a table row where no code is showing. Both keep the settings in a
- * single place of their own, so what gets printed is the code the screen shows.
- *
- * This file exists twice, once in the wallet and once in the admin, because the
- * two applications share no code. The copies are byte-identical and a test keeps
- * them that way: admin/src/utils/thankYouCheque.test.ts fails as soon as they
- * drift apart. Change the cheque here and copy the file over, or the printed
- * starting bonus stops looking like the printed thank-you cheque.
+ * button sits in a table row where no code is showing. Both take the settings from
+ * qrCode.ts, so what gets printed is the code the screen shows.
  */
 
-import { avatarPaletteEntry } from './avatarColor'
+import { avatarPaletteEntry } from '../data/AvatarColor.logic'
 import { printFontReady } from './printFont'
 
 const WIDTH = 1783
@@ -82,7 +76,7 @@ const loadImage = (source: string) =>
  * Canvas does not wrap on its own, so every line has to be drawn separately.
  */
 export const wrapText = (
-  ctx: CanvasRenderingContext2D,
+  ctx: { measureText(text: string): Pick<TextMetrics, 'width'> },
   text: unknown,
   maxWidth: number,
   maxLines = Infinity,

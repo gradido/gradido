@@ -1,19 +1,19 @@
 // AI-GENERATED — not an architecture reference
 
+import { renderQrCodeCanvas } from 'shared/browser'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createI18n } from 'vue-i18n'
 import { createRouter, createWebHistory } from 'vue-router'
 import { walletStore } from '@test/walletStore'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { MyGradidoCard } from './MyGradidoCard'
-import { renderQrCodeCanvas } from '@/utils/qrCode'
 
 /**
  * The real `OwnCodeView` is mounted underneath, on purpose. What has to be right is the
  * LINK -- and only a test that follows it all the way to the generator can say that the
  * page hands over the address it shows.
  */
-vi.mock('@/utils/qrCode', () => ({ renderQrCodeCanvas: vi.fn() }))
+vi.mock('../../../shared/src/print/qrCode', () => ({ renderQrCodeCanvas: vi.fn() }))
 
 vi.mock('@/config', () => ({
   default: { COMMUNITY_URL: 'https://ki-playground.gradido.net' },

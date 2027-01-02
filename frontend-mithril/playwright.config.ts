@@ -23,6 +23,7 @@ const PORTED_TO_MITHRIL: string[] = [
   'map.spec.ts',
   'password.spec.ts',
   'publicPages.spec.ts',
+  'redeem.spec.ts',
   'register.spec.ts',
   'scanner.spec.ts',
   'session.spec.ts',
@@ -31,6 +32,8 @@ const PORTED_TO_MITHRIL: string[] = [
   'settingsCards.spec.ts',
   'shell.spec.ts',
   'support.spec.ts',
+  'thankYouCard.spec.ts',
+  'thankYouGreeting.spec.ts',
   'transactionLinks.spec.ts',
   'transactions.spec.ts',
 ]

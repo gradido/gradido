@@ -49,3 +49,28 @@ export const removeUserAvatar = gql`
     removeUserAvatar
   }
 `
+
+/** The small photo of a greeting of the member's own, by the id of its link. */
+export const thankYouGreetingPicture = gql`
+  query ($linkId: Int!) {
+    thankYouGreetingPicture(linkId: $linkId)
+  }
+`
+
+/**
+ * Both renditions of that photo, for a duplicate of the greeting: the large one is the member's,
+ * the small one where no large one is filed.
+ */
+export const thankYouGreetingPictureRenditions = gql`
+  query ($linkId: Int!) {
+    small: thankYouGreetingPicture(linkId: $linkId)
+    large: thankYouGreetingPicture(linkId: $linkId, large: true)
+  }
+`
+
+/** The photo sent with a transfer, by the id of the member's own row of it. */
+export const transactionPicture = gql`
+  query ($transactionId: Int!) {
+    transactionPicture(transactionId: $transactionId)
+  }
+`

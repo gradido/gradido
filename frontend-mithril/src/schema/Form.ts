@@ -212,3 +212,14 @@ export function newPasswordSchema() {
     noWhitespace: t('site.signup.no-whitespace'),
   })
 }
+
+/** The fields an account is opened with; the password only where the guest chooses it at once. */
+export function accountFieldsSchema() {
+  return v.object({
+    firstname: firstNameFieldSchema(),
+    lastname: lastNameFieldSchema(),
+    email: emailFieldSchema(),
+    newPassword: v.optional(newPasswordSchema()),
+  })
+}
+export type AccountFieldsSchema = ReturnType<typeof accountFieldsSchema>

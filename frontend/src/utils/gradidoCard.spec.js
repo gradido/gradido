@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 
+import { avatarPaletteEntry, qrCodeOptions } from 'shared/browser'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { avatarPaletteEntry } from './avatarColor'
 import {
   CONTACT_MAX_LINES,
   QR_SOURCE_CELL,
@@ -11,7 +11,6 @@ import {
   drawGradidoCard,
   qrSizeFor,
 } from './gradidoCard'
-import { qrCodeOptions } from './qrCode'
 
 // There is no canvas in the test environment, so one is recorded instead of drawn. Every
 // call keeps the fill colour and the font that were set when it happened -- otherwise a

@@ -1,12 +1,12 @@
 // AI-GENERATED — not an architecture reference
 
+import { AVATAR_COLOR_PALETTE, avatarPaletteEntry } from 'shared/browser'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { mount } from '@vue/test-utils'
 import { describe, it, expect, vi } from 'vitest'
 import { AppAvatar } from './AppAvatar'
-import { AVATAR_COLOR_PALETTE, avatarPaletteEntry } from '@/utils/avatarColor'
 
 const here = dirname(fileURLToPath(import.meta.url))
 

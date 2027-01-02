@@ -11,7 +11,7 @@ vi.mock('@/utils/gradidoCard', () => ({
 
 const mockQrCanvas = { width: 296 }
 const mockRenderQrCodeCanvas = vi.fn().mockResolvedValue(mockQrCanvas)
-vi.mock('@/utils/qrCode', () => ({
+vi.mock('../../../shared/src/print/qrCode', () => ({
   renderQrCodeCanvas: (...args) => mockRenderQrCodeCanvas(...args),
 }))
 

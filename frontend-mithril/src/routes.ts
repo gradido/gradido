@@ -17,8 +17,10 @@ import { EmailChange } from '@/pages/EmailChange'
 import { Gdt } from '@/pages/Gdt'
 import { MatchingInfo } from '@/pages/MatchingInfo'
 import { MyGradidoCard } from '@/pages/MyGradidoCard'
+import { MyThankYouCard } from '@/pages/MyThankYouCard'
 import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
+import { Redeem } from '@/pages/Redeem'
 import { Scanner } from '@/pages/Scanner'
 import { Support } from '@/pages/Support'
 import { SupportInfo } from '@/pages/SupportInfo'
@@ -31,6 +33,8 @@ import { Notifications } from '@/pages/settings/Notifications'
 import { SettingsList } from '@/pages/settings/SettingsList'
 import { ThankYouCard } from '@/pages/settings/ThankYouCard'
 import { Visibility } from '@/pages/settings/Visibility'
+import { ThankYouCardPayment } from '@/pages/ThankYouCardPayment'
+import { ThankYouGreeting } from '@/pages/ThankYouGreeting'
 import { counterpartyAddressSchema, Transactions } from '@/pages/Transactions'
 import { restClient, restRequest } from '@/rest/client'
 import { authWayAttrsSchema, optInSchema } from '@/schema'
@@ -330,7 +334,8 @@ export const routes: m.RouteDefs = {
   },
   '/thank-you-greeting': {
     onmatch: authGuard,
-    render: () => m(DashboardLayout, { title: t('pageTitle.thank-you-greeting') }, m(notPortedYet)),
+    render: () =>
+      m(DashboardLayout, { title: t('pageTitle.thank-you-greeting') }, m(ThankYouGreeting)),
   },
   // the tools held out to somebody else: on a phone the page needs the whole width
   '/calculator': {
@@ -356,8 +361,15 @@ export const routes: m.RouteDefs = {
       m(
         DashboardLayout,
         { title: t('pageTitle.my-thank-you-card'), bare: 'phone' },
-        m(notPortedYet),
+        m(MyThankYouCard),
       ),
+  },
+  // no heading: the step below it says what the page is, on the device it is used on
+  '/dk/:code': {
+    onmatch: authGuard,
+    // keyed: another card is another payment, not this one's state under its address
+    render: ({ attrs: { code } }) =>
+      m(DashboardLayout, m(ThankYouCardPayment, { code, key: code })),
   },
   '/settings': {
     onmatch: settingsGuard,
@@ -423,7 +435,9 @@ export const routes: m.RouteDefs = {
   },
   '/redeem/:code': {
     onmatch: projectBanner,
-    render: () => m(AuthLayout, m(notPortedYet)),
+    // keyed as the card's page: another link is another page
+    render: ({ attrs }) =>
+      m(AuthLayout, { hideGreeting: true }, m(Redeem, { ...attrs, key: attrs.code })),
   },
   '/:path...': {
     onmatch: projectBanner,

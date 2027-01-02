@@ -104,7 +104,7 @@ export const HANDWRITING_WEIGHT = 600
 /**
  * Resolves when the handwriting can draw the given texts on a canvas.
  *
- * A canvas does not wait for a web font -- printFont.js says it of Open Sans, and it holds for
+ * A canvas does not wait for a web font -- shared/src/print/printFont.ts says it of Open Sans, and it holds for
  * this face as well: a face is fetched when a text uses it, and a canvas that draws before the
  * file has come draws, and MEASURES, in the fallback. `printFontReady` knows Open Sans only, so
  * the handwriting has a waiting of its own, with the texts that are set in it.

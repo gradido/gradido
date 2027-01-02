@@ -74,6 +74,58 @@ test('moves the picture with the arrow keys as well', async ({ page, graphql }, 
   await expect.poll(shown).not.toBe(before)
 })
 
+test('shows the next picture chosen, also before the first one moved', async ({
+  page,
+  graphql,
+}) => {
+  await enterWallet(page, graphql, 'overview')
+  await face(page).click()
+  const cropper = window_(page, text('avatar.set'))
+  const file = cropper.locator('input[type="file"]:not([capture])')
+  await file.setInputFiles(CHOSEN_PICTURE)
+  await expect(cropper.locator('.avatar-measure')).not.toBeEmpty()
+  const preview = cropper.locator('canvas').first()
+  const shown = () => preview.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  const first = await shown()
+  await file.setInputFiles({
+    name: 'face.jpg',
+    mimeType: 'image/jpeg',
+    buffer: Buffer.from(FACE, 'base64'),
+  })
+  await expect.poll(shown).not.toBe(first)
+})
+
+test('keeps a zoom made while the picture is held', async ({ page, graphql }, info) => {
+  test.skip(info.project.name.endsWith('-phone'), 'a phone has no wheel')
+  await enterWallet(page, graphql, 'overview')
+  await face(page).click()
+  const cropper = window_(page, text('avatar.set'))
+  await cropper.locator('input[type="file"]:not([capture])').setInputFiles(CHOSEN_PICTURE)
+  // by its place: the old wallet's slider has no name
+  const size = cropper.locator('.avatar-size input[type="range"]')
+  await expect(size).toBeEnabled()
+  const unzoomed = await size.inputValue()
+  const preview = cropper.locator('canvas').first()
+  const shown = () => preview.evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL())
+  const box = await cropper.locator('.avatar-frame').boundingBox()
+  if (!box) {
+    throw new Error('the frame is not in sight')
+  }
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 5, y)
+  await page.mouse.wheel(0, -200)
+  await expect(size).not.toHaveValue(unzoomed)
+  const zoomed = await size.inputValue()
+  const beforeMove = await shown()
+  await page.mouse.move(x + 20, y + 10)
+  // the move is drawn: the slider has been drawn with it
+  await expect.poll(shown).not.toBe(beforeMove)
+  await expect(size).toHaveValue(zoomed)
+  await page.mouse.up()
+})
+
 test('sends the section shown, also the moment after it moved', async ({ page, graphql }, info) => {
   test.skip(info.project.name.startsWith('old'), 'the old wallet moves it by dragging only')
   await page.clock.install()

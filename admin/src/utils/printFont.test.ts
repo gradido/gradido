@@ -1,10 +1,11 @@
 // AI-GENERATED — not an architecture reference
 
-import { afterAll, afterEach, describe, expect, it, mock } from 'bun:test'
+import { afterAll, afterEach, describe, expect, it } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { printFontReady } from './printFont'
+import { drawCheque } from 'shared/browser'
+import { declarePrintFont } from './printFont'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const read = (relativePath: string) => readFileSync(resolve(here, relativePath), 'utf8')
@@ -50,28 +51,9 @@ describe('the declaration of Open Sans', () => {
   })
 })
 
-describe('printFontReady', () => {
-  // ⛔ For a family that is not declared, load() answers with an empty list and no error:
-  // the cheque would be drawn in the fallback and nobody would notice. So the style has to
-  // be in the page at the moment the font is asked for.
-  it('declares the family before it waits for it', async () => {
-    const seen: (number | null)[] = []
-    withFonts(async () => {
-      const [style] = declared()
-      seen.push(style ? (style.textContent.match(/@font-face/g) ?? []).length : null)
-      return []
-    })
-    expect(declared()).toHaveLength(0)
-
-    await printFontReady(['Startguthaben'])
-
-    expect(seen).toEqual([10, 10, 10])
-  })
-
-  it('declares what the wallet declares, with the addresses of the wallet root', async () => {
-    withFonts(async () => [])
-
-    await printFontReady(['Startguthaben'])
+describe('declarePrintFont', () => {
+  it('declares what the wallet declares, with the addresses of the wallet root', () => {
+    declarePrintFont()
 
     const { textContent } = declared()[0]
     expect(textContent).toBe(read('../assets/fonts/open-sans/open-sans.css'))
@@ -80,84 +62,20 @@ describe('printFontReady', () => {
   })
 
   // Two declarations of one family in a page fetch every file twice.
-  it('declares it once, however many cheques are drawn', async () => {
-    withFonts(async () => [])
-
-    await printFontReady(['one'])
-    await printFontReady(['two'])
-    await Promise.all([printFontReady(['three']), printFontReady(['four'])])
+  it('declares it once, however many cheques are drawn', () => {
+    declarePrintFont()
+    declarePrintFont()
 
     expect(declared()).toHaveLength(1)
   })
-
-  // ⛔ The text decides which subsets of the font are fetched.
-  it('asks for the three weights with every text', async () => {
-    const load = mock<Load>(async () => [])
-    withFonts(load)
-
-    await printFontReady(['Сообщество', null, '', 'www.gradido.net'])
-
-    expect(load.mock.calls.map(([font]) => font)).toEqual([
-      '400 16px "Open Sans"',
-      '600 16px "Open Sans"',
-      '700 16px "Open Sans"',
-    ])
-    for (const [, text] of load.mock.calls) {
-      expect(text).toBe('Сообщество www.gradido.net')
-    }
-  })
-
-  // ⛔ One weight failing must not end the wait for the others. `Promise.all` gives up at the
-  // first rejection; the drawer would then measure while another weight is still on its way,
-  // and the first drawing would again differ from the next.
-  it('still waits for the other weights when one cannot be loaded', async () => {
-    const { promise: slow, resolve: arrive } = Promise.withResolvers<unknown>()
-    withFonts((font) => (font.startsWith('400') ? slow : Promise.reject(new Error('NetworkError'))))
-
-    let ready = false
-    const waiting = printFontReady(['Startguthaben']).then(() => {
-      ready = true
-    })
-    await new Promise((resolve) => setTimeout(resolve, 5))
-    expect(ready).toBe(false)
-
-    arrive([])
-    await expect(waiting).resolves.toBeUndefined()
-    expect(ready).toBe(true)
-  })
-
-  // A missing file makes load() reject. A cheque in the fallback is better than no cheque.
-  it('does not fail when the font cannot be loaded', async () => {
-    const load = mock<Load>(() => Promise.reject(new Error('NetworkError')))
-    withFonts(load)
-
-    await expect(printFontReady(['Startguthaben'])).resolves.toBeUndefined()
-    expect(load).toHaveBeenCalled()
-  })
-
-  it('does not fail when load() itself throws', async () => {
-    withFonts(() => {
-      throw new Error('SyntaxError')
-    })
-
-    await expect(printFontReady(['Startguthaben'])).resolves.toBeUndefined()
-  })
-
-  it('does not fail, and declares nothing, where there is no document.fonts at all', async () => {
-    expect(page.fonts).toBeUndefined()
-
-    await expect(printFontReady(['Startguthaben'])).resolves.toBeUndefined()
-    expect(declared()).toHaveLength(0)
-  })
 })
 
-// The cheque's drawer is the wallet's, byte for byte, and what it does about the font is
-// tested there (frontend/src/utils/printedPiecesFont.spec.js). What only the admin can show
-// is that ITS drawer reaches THIS file: the family is declared, and asked for with the
-// cheque's own words, before the first word is measured.
+// ⛔ For a family that is not declared, load() answers with an empty list and no error: the
+// cheque would be drawn in the fallback and nobody would notice. So the declaration has to be
+// in the page when the cheque asks for the font with its own words, before the first word is
+// measured.
 describe('the starting-bonus cheque', () => {
   it('is measured only after the family is declared and the font was asked for', async () => {
-    const { drawCheque } = await import('./thankYouCheque')
     const order: { step: string; declared?: boolean; text?: string }[] = []
     withFonts(async (_font, text) => {
       order.push({ step: 'load', declared: declared().length > 0, text })
@@ -210,6 +128,7 @@ describe('the starting-bonus cheque', () => {
       },
     })
 
+    declarePrintFont()
     await expect(
       drawCheque({
         qrCanvas: { width: 296, height: 296 } as HTMLCanvasElement,

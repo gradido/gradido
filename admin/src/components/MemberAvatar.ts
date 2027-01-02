@@ -1,9 +1,9 @@
 // AI-GENERATED — not an architecture reference
 
 import m, { type ClassComponent, type Vnode } from 'mithril'
+import { AVATAR_COLOR_PALETTE, avatarPaletteEntry } from 'shared/browser'
 import classes from '@/components/MemberAvatar.module.css'
 import { t } from '@/i18n'
-import { AVATAR_COLOR_PALETTE, avatarPaletteEntry } from '@/utils/avatarColor'
 
 interface Attrs {
   size: number

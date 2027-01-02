@@ -32,6 +32,11 @@
   .authCard {
     margin-top: 2.5rem;
   }
+
+  /* without the greeting there is nothing to give the 40px of air to */
+  .authCard.authCardWithoutGreeting {
+    margin-top: 1.5rem;
+  }
 }
 
 /* The card body already keeps the fields 24px off the card's edge, as every box in the

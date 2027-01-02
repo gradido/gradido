@@ -1,0 +1,10 @@
+/* AI-GENERATED — not an architecture reference */
+
+/* The picture as drawn, over the whole room: the frame lies over it where it is measured to. */
+.image-cutter-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

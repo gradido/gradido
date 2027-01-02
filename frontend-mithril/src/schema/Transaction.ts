@@ -10,6 +10,12 @@ const decaySchema = v.object({
   end: v.optional(dateSchema),
 })
 
+const bookingPictureSchema = v.object({
+  motif: v.optional(v.string()),
+  hasPicture: v.optional(v.boolean()),
+})
+export type BookingPicture = v.InferOutput<typeof bookingPictureSchema>
+
 /** A booking of the member's list, as the page shows it. */
 export const bookingSchema = v.object({
   id: v.number(),
@@ -36,7 +42,9 @@ export const bookingSchema = v.object({
   linkId: v.optional(v.number()),
   viaThankYouCard: v.optional(v.boolean()),
   thankYouCardLabel: v.optional(v.string()),
-  greeting: v.optional(v.object({})),
+  // the picture of the greeting the booking was made from, or of the transfer: a motif or a photo
+  greeting: v.optional(bookingPictureSchema),
+  picture: v.optional(bookingPictureSchema),
 })
 export type Booking = v.InferOutput<typeof bookingSchema>
 
@@ -56,6 +64,37 @@ export const bookingListSchema = v.object({
 export type BookingList = v.InferOutput<typeof bookingListSchema>
 
 /** A page of the member's own links not redeemed, expired ones included (`listTransactionLinks`). */
+/** The greeting a link carries: a motif or a photo, its first line, for whom. */
+export const greetingSchema = v.object({
+  motif: v.nullable(v.string()),
+  line: v.nullable(v.string()),
+  recipientName: v.nullable(v.string()),
+  hasPicture: v.boolean(),
+})
+export type Greeting = v.InferOutput<typeof greetingSchema>
+
+/** Both renditions of a greeting's photo as base64, the large one null where none is filed. */
+export const greetingRenditionsSchema = v.object({
+  small: v.nullable(v.string()),
+  large: v.nullable(v.string()),
+})
+
+/** A link the member just made, with what it is handed on. */
+export const createdLinkSchema = v.pipe(
+  v.object({
+    createTransactionLink: v.object({
+      id: v.number(),
+      amount: gddSchema,
+      memo: v.string(),
+      link: v.string(),
+      validUntil: dateSchema,
+      greeting: v.nullable(greetingSchema),
+    }),
+  }),
+  v.transform(({ createTransactionLink }) => createTransactionLink),
+)
+export type CreatedLink = v.InferOutput<typeof createdLinkSchema>
+
 export const transactionLinkListSchema = v.pipe(
   v.object({
     listTransactionLinks: v.object({
@@ -68,6 +107,7 @@ export const transactionLinkListSchema = v.pipe(
           memo: v.string(),
           link: v.string(),
           validUntil: dateSchema,
+          greeting: v.nullable(greetingSchema),
         }),
       ),
     }),

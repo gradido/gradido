@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { renderQrCodeCanvas } from 'shared/browser'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,13 +9,12 @@ import { createI18n } from 'vue-i18n'
 import { parseQuery } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EventMatchingBuilder } from './EventMatchingBuilder'
-import { renderQrCodeCanvas } from '@/utils/qrCode'
 import de from '@/locales/de.json'
 import en from '@/locales/en.json'
 
 // The generator itself is replaced, its settings are not: the margin around the code is
 // measured in the generator's own cells, and a made-up cell size would prove nothing.
-vi.mock('@/utils/qrCode', async (importOriginal) => ({
+vi.mock('../../../shared/src/print/qrCode', async (importOriginal) => ({
   ...(await importOriginal()),
   renderQrCodeCanvas: vi.fn(),
 }))
@@ -807,7 +807,7 @@ describe('EventMatchingBuilder', () => {
       // The number is the generator's, not ours: this holds it against the real one, with the
       // wallet's own settings. jsdom has no canvas, so drawing is let through unseen.
       it('is the limit of the generator the wallet uses', async () => {
-        const { qrCodeOptions } = await vi.importActual('@/utils/qrCode')
+        const { qrCodeOptions } = await vi.importActual('../../../shared/src/print/qrCode')
         const { qrcanvas } = await vi.importActual('qrcanvas')
         HTMLCanvasElement.prototype.getContext.mockImplementation(
           () => new Proxy({}, { get: (target, name) => target[name] ?? (() => ({})) }),

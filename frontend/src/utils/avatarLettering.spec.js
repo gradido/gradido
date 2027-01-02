@@ -1,8 +1,8 @@
 // AI-GENERATED — not an architecture reference
 
+import { avatarPaletteEntry } from 'shared/browser'
 import { describe, it, expect } from 'vitest'
 import { avatarLettering } from './avatarLettering'
-import { avatarPaletteEntry } from './avatarColor'
 
 const BERND = { alias: 'berndh', firstName: 'Bernd', lastName: 'Hueckstaedt' }
 

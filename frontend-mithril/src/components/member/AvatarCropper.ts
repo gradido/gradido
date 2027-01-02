@@ -1,12 +1,5 @@
 // AI-GENERATED — not an architecture reference
 import {
-  applyCrop,
-  avatarCrop,
-  centeredOffsets,
-  mirroredOffsetX,
-  nextRotation,
-} from '@frontend/utils/avatarGeometry'
-import {
   AVATAR_FULL_SIZE,
   AVATAR_FULL_TARGET_BYTES,
   AVATAR_SMALL_SIZE,
@@ -16,9 +9,17 @@ import {
   encodeUnderTarget,
   isHeicFileName,
 } from '@frontend/utils/avatarImage'
+import { CHAT_IMAGE_UNEDITED, mirrorChatImage, turnChatImage } from '@frontend/utils/chatImageEdit'
 import { pastedImage } from '@frontend/utils/pastedImage'
 import m from 'mithril'
 import { BusyButton } from '@/components/ui/BusyButton'
+import {
+  drawCut,
+  ImageCutter,
+  ImageZoomSlider,
+  type PictureEdit,
+  type PictureSource,
+} from '@/components/ui/ImageCutter'
 import { icon } from '@/components/ui/icon'
 import { Modal } from '@/components/ui/Modal'
 import { t } from '@/i18n'
@@ -27,21 +28,9 @@ import imageIcon from '~icons/bi/image'
 import mirrorIcon from '~icons/bi/symmetry-vertical'
 import classes from './AvatarCropper.module.css'
 
-// the square the picture is chosen in, in CSS pixels
-const FRAME = 280
-// the preview in device pixels, at most two to one: sharp, and quick enough to draw while it moves
-const PREVIEW_SIZE = Math.round(FRAME * Math.min(2, window.devicePixelRatio || 1))
-// how long the picture rests before the two to send are made of it
-const SETTLE_MS = 90
-const MAX_ZOOM = 4
-// how far an arrow key moves the picture, in CSS pixels
-const KEY_STEP = 10
-const KEY_MOVES: Record<string, [number, number]> = {
-  ArrowLeft: [-KEY_STEP, 0],
-  ArrowRight: [KEY_STEP, 0],
-  ArrowUp: [0, -KEY_STEP],
-  ArrowDown: [0, KEY_STEP],
-}
+// a square without a frame of its own: at its smallest it fills the square, no ground shows; white
+// under a JPEG all the same
+const AVATAR_EDIT: PictureEdit = { ...CHAT_IMAGE_UNEDITED, shape: 'square', ground: '#ffffff' }
 
 export type CroppedPicture = { small: string; full: string }
 
@@ -59,18 +48,9 @@ export type AvatarCropperAttrs = {
  * picture itself, not of the preview: one square in two sizes, each under its limit.
  */
 export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
-  #image?: HTMLImageElement
-  // a smaller copy to draw from while the picture moves, where it is larger than the preview
-  #working?: HTMLCanvasElement
-  #preview?: HTMLCanvasElement
+  #source?: PictureSource
+  #edit = AVATAR_EDIT
   #fileBytes = 0
-  #rotation = 0
-  #mirrored = false
-  #zoom = 1
-  #offsetX = 0
-  #offsetY = 0
-  #drag?: { x: number; y: number; offsetX: number; offsetY: number }
-  #settleTimer?: ReturnType<typeof setTimeout>
   #error = ''
   #measure = ''
   #askingRemove = false
@@ -95,14 +75,11 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
 
   onremove() {
     document.removeEventListener('paste', this.#onpaste)
-    clearTimeout(this.#settleTimer)
   }
 
   #fail(message: string) {
     this.#reading++
-    clearTimeout(this.#settleTimer)
-    this.#image = undefined
-    this.#working = undefined
+    this.#source = undefined
     this.#measure = ''
     this.#error = message
   }
@@ -130,79 +107,27 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
         if (chosenLater()) {
           return
         }
-        this.#image = image
-        this.#working = workingCopy(image)
+        this.#source = { image, width: image.naturalWidth, height: image.naturalHeight }
+        this.#edit = AVATAR_EDIT
         this.#fileBytes = file.size
         this.#error = ''
-        this.#rotation = 0
-        this.#mirrored = false
-        this.#zoom = 1
-        this.#recenter()
         this.#settle()
+        m.redraw()
       }
       image.src = String(reader.result)
     }
     reader.readAsDataURL(file)
   }
 
-  #geometry(outputSize: number) {
-    const image = this.#image
-    return avatarCrop({
-      sourceWidth: image?.naturalWidth,
-      sourceHeight: image?.naturalHeight,
-      rotation: this.#rotation,
-      mirrored: this.#mirrored,
-      zoom: this.#zoom,
-      offsetX: this.#offsetX,
-      offsetY: this.#offsetY,
-      frame: FRAME,
-      outputSize,
-    })
-  }
-
-  #recenter() {
-    ;({ offsetX: this.#offsetX, offsetY: this.#offsetY } = centeredOffsets({
-      sourceWidth: this.#image?.naturalWidth,
-      sourceHeight: this.#image?.naturalHeight,
-      rotation: this.#rotation,
-      zoom: this.#zoom,
-      frame: FRAME,
-    }))
-  }
-
-  // `fast` from the smaller copy, while the picture moves
-  #paint(fast = false) {
-    if (!this.#image || !this.#preview) {
-      return
-    }
-    const geometry = this.#geometry(PREVIEW_SIZE)
-    // kept inside the frame: the picture covers it whatever was dragged
-    this.#offsetX = geometry.offsetX
-    this.#offsetY = geometry.offsetY
-    const from = fast && this.#working ? this.#working : this.#image
-    applyCrop(this.#preview.getContext('2d'), from, geometry, PREVIEW_SIZE, false)
-  }
-
-  #moved() {
-    this.#paint(true)
-    clearTimeout(this.#settleTimer)
-    this.#settleTimer = setTimeout(() => this.#settle(), SETTLE_MS)
-  }
-
-  // the preview at its best, and how much would be sent
+  // as the picture stands now, the moment after a move as well
   #settle() {
-    if (!this.#image) {
-      return
-    }
-    this.#paint()
     this.#measure = t('avatar.measure', {
       source: Math.round(this.#fileBytes / 1024),
       result: Math.round(this.#encode().bytes / 1024),
     })
-    m.redraw()
   }
 
-  // the two pictures to send, made of the picture itself as it stands now
+  // the two pictures to send, made of the picture itself: the preview is drawn the same way
   #encode() {
     const full = encodeUnderTarget(this.#square(AVATAR_FULL_SIZE), AVATAR_FULL_TARGET_BYTES)
     const small = encodeUnderTarget(this.#square(AVATAR_SMALL_SIZE), AVATAR_SMALL_TARGET_BYTES)
@@ -216,58 +141,19 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
     const canvas = document.createElement('canvas')
     canvas.width = size
     canvas.height = size
-    applyCrop(canvas.getContext('2d'), this.#image, this.#geometry(size), size)
+    const context = canvas.getContext('2d')
+    if (context && this.#source) {
+      context.imageSmoothingQuality = 'high'
+      drawCut(context, this.#source, this.#edit, { x: 0, y: 0, width: size, height: size })
+    }
     return canvas
   }
 
-  // zoomed around the middle of the frame
-  #zoomTo(zoom: number) {
-    const factor = zoom / this.#zoom
-    this.#offsetX = FRAME / 2 - (FRAME / 2 - this.#offsetX) * factor
-    this.#offsetY = FRAME / 2 - (FRAME / 2 - this.#offsetY) * factor
-    this.#zoom = zoom
-    this.#moved()
-  }
-
-  #rotate() {
-    this.#rotation = nextRotation(this.#rotation)
-    this.#zoom = 1
-    this.#recenter()
-    this.#moved()
-  }
-
-  #mirror() {
-    this.#offsetX = mirroredOffsetX({
-      sourceWidth: this.#image?.naturalWidth,
-      sourceHeight: this.#image?.naturalHeight,
-      rotation: this.#rotation,
-      zoom: this.#zoom,
-      offsetX: this.#offsetX,
-      frame: FRAME,
-    })
-    this.#mirrored = !this.#mirrored
-    this.#moved()
-  }
-
   #frame() {
-    const image = this.#image
+    const source = this.#source
     return m(
-      '.avatar-frame',
+      'div',
       {
-        class: this.#drag ? 'is-dragging' : '',
-        style: { '--frame-size': `${FRAME}px` },
-        // moved with the arrow keys as well: not everybody can drag
-        ...(image && { tabindex: 0, role: 'group', 'aria-label': t('avatar.frame') }),
-        onkeydown: (event: KeyboardEvent & { redraw?: boolean }) => {
-          event.redraw = false
-          const move = KEY_MOVES[event.key]
-          if (image && move) {
-            event.preventDefault()
-            this.#offsetX += move[0]
-            this.#offsetY += move[1]
-            this.#moved()
-          }
-        },
         ondragover: (event: DragEvent) => event.preventDefault(),
         ondrop: (event: DragEvent) => {
           event.preventDefault()
@@ -278,60 +164,31 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
             this.#fail(t('avatar.error-format'))
           }
         },
-        onpointerdown: (event: PointerEvent & { currentTarget: HTMLElement }) => {
-          if (!image) {
-            return
-          }
-          event.currentTarget.setPointerCapture(event.pointerId)
-          this.#drag = {
-            x: event.clientX,
-            y: event.clientY,
-            offsetX: this.#offsetX,
-            offsetY: this.#offsetY,
-          }
-        },
-        onpointermove: (event: PointerEvent & { redraw?: boolean }) => {
-          // drawn on the canvas, nothing else changes
-          event.redraw = false
-          if (this.#drag) {
-            this.#offsetX = this.#drag.offsetX + event.clientX - this.#drag.x
-            this.#offsetY = this.#drag.offsetY + event.clientY - this.#drag.y
-            this.#moved()
-          }
-        },
-        onpointerup: () => {
-          this.#drag = undefined
-        },
-        onpointercancel: () => {
-          this.#drag = undefined
-        },
-        onwheel: (event: WheelEvent) => {
-          event.preventDefault()
-          if (image) {
-            this.#zoomTo(Math.min(MAX_ZOOM, Math.max(1, this.#zoom - event.deltaY * 0.002)))
-          }
-        },
       },
-      // drawn, not placed by CSS: by the same function as the two pictures sent, so the three
-      // show one square
-      m('canvas.avatar-preview', {
-        width: PREVIEW_SIZE,
-        height: PREVIEW_SIZE,
-        style: { display: image ? undefined : 'none' },
-        oncreate: ({ dom }: m.VnodeDOM) => {
-          if (dom instanceof HTMLCanvasElement) {
-            this.#preview = dom
-          }
-        },
-      }),
-      image
-        ? m('.avatar-mask')
+      source
+        ? m(ImageCutter, {
+            source,
+            edit: this.#edit,
+            onedit: (edit) => {
+              this.#edit = edit
+            },
+            onsettle: () => {
+              this.#settle()
+              m.redraw()
+            },
+            class: 'avatar-frame',
+            frameClass: 'avatar-mask',
+            label: t('avatar.frame'),
+          })
         : m(
-            '.avatar-placeholder',
-            icon(imageIcon, { class: 'avatar-placeholder-icon' }),
-            t('avatar.pick-hint'),
+            '.avatar-frame',
+            m(
+              '.avatar-placeholder',
+              icon(imageIcon, { class: 'avatar-placeholder-icon' }),
+              t('avatar.pick-hint'),
+            ),
+            this.#error && m('.avatar-error', this.#error),
           ),
-      this.#error && m('.avatar-error', this.#error),
     )
   }
 
@@ -414,7 +271,7 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
                 BusyButton,
                 {
                   class: 'btn-success',
-                  disabled: !this.#image,
+                  disabled: !this.#source,
                   onclick: () => this.#waitFor(save(this.#encode().picture)),
                 },
                 t('avatar.apply'),
@@ -425,21 +282,15 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
         ? m('p.text-center', t('avatar.remove-question'))
         : m('div', { class: classes.avatarCropper }, [
             this.#frame(),
-            m(
-              // a label around both: the word names the slider
-              'label.avatar-size',
-              m('span', t('avatar.size')),
-              m('input', {
-                type: 'range',
-                min: 1,
-                max: MAX_ZOOM,
-                step: 0.01,
-                value: this.#zoom,
-                disabled: !this.#image,
-                oninput: (event: Event & { target: HTMLInputElement }) =>
-                  this.#zoomTo(Number(event.target.value)),
-              }),
-            ),
+            m(ImageZoomSlider, {
+              source: this.#source,
+              edit: this.#edit,
+              onedit: (edit) => {
+                this.#edit = edit
+              },
+              label: t('avatar.size'),
+              class: 'avatar-size',
+            }),
             m(
               '.avatar-actions',
               this.#fileButton(t('avatar.choose-image')),
@@ -447,12 +298,17 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
               // would open the same dialog as the button before
               m('span.avatar-camera', this.#fileButton(t('avatar.take-photo'), 'user')),
             ),
-            this.#image &&
+            this.#source &&
               m(
                 '.avatar-actions',
                 m(
                   'button.btn.btn-outline-secondary',
-                  { type: 'button', onclick: () => this.#rotate() },
+                  {
+                    type: 'button',
+                    onclick: () => {
+                      this.#edit = turnChatImage(this.#edit)
+                    },
+                  },
                   icon(rotateIcon, { class: 'avatar-action-icon' }),
                   ` ${t('avatar.rotate')}`,
                 ),
@@ -460,9 +316,11 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
                   'button.btn',
                   {
                     type: 'button',
-                    class: this.#mirrored ? 'btn-secondary' : 'btn-outline-secondary',
-                    'aria-pressed': String(this.#mirrored),
-                    onclick: () => this.#mirror(),
+                    class: this.#edit.mirrored ? 'btn-secondary' : 'btn-outline-secondary',
+                    'aria-pressed': String(this.#edit.mirrored),
+                    onclick: () => {
+                      this.#edit = mirrorChatImage(this.#edit)
+                    },
                   },
                   icon(mirrorIcon, { class: 'avatar-action-icon' }),
                   ` ${t('avatar.mirror')}`,
@@ -472,23 +330,4 @@ export class AvatarCropper implements m.ClassComponent<AvatarCropperAttrs> {
           ]),
     )
   }
-}
-
-// A copy the length of the preview on its shorter side, where the picture is larger: a photo of
-// a phone drawn whole at every move of a finger is what makes the dragging stutter.
-function workingCopy(image: HTMLImageElement) {
-  const shorter = Math.min(image.naturalWidth, image.naturalHeight)
-  if (shorter <= PREVIEW_SIZE) {
-    return undefined
-  }
-  const scale = PREVIEW_SIZE / shorter
-  const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-  const context = canvas.getContext('2d')
-  if (context) {
-    context.imageSmoothingQuality = 'high'
-    context.drawImage(image, 0, 0, canvas.width, canvas.height)
-  }
-  return canvas
 }

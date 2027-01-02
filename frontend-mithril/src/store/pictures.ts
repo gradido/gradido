@@ -5,7 +5,13 @@ import * as v from 'valibot'
 import { Resource } from '@/data/Resource'
 import { session } from '@/data/Session'
 import { request } from '@/graphql/client'
-import { keptPictures, memberAvatars } from '@/graphql/pictures'
+import {
+  keptPictures,
+  memberAvatars,
+  thankYouGreetingPicture,
+  transactionPicture,
+} from '@/graphql/pictures'
+import { pictureAnswer } from '@/schema/Answer'
 import { keptPicturesSchema, memberAvatarsSchema } from '@/schema/Picture'
 import { DeviceStoreBasicType } from './DeviceStore'
 import { MemberStore } from './MemberStore'
@@ -155,4 +161,30 @@ export function faceOf(pictured: Pictured): { source?: string; kept: boolean } {
     return { source: kept, kept: true }
   }
   return { source: keptFaces.wasAnswered() ? own : undefined, kept: false }
+}
+
+// one question for all that show the same photo
+const photos = new Map<string, Resource<string | null, undefined>>()
+
+function photoOf(key: string, ask: () => Promise<Result<string | null>>) {
+  let photo = photos.get(key)
+  if (!photo) {
+    photo = new Resource(ask)
+    photos.set(key, photo)
+  }
+  return photo
+}
+
+/** The small photo of a greeting of the member's own, by the id of its link; null: there is none. */
+export function greetingPhoto(linkId: number) {
+  return photoOf(`link/${linkId}`, () =>
+    request(thankYouGreetingPicture, { linkId }, pictureAnswer('thankYouGreetingPicture')),
+  )
+}
+
+/** The photo sent with a transfer, by the id of the member's own row of it; null: there is none. */
+export function transferPhoto(transactionId: number) {
+  return photoOf(`transaction/${transactionId}`, () =>
+    request(transactionPicture, { transactionId }, pictureAnswer('transactionPicture')),
+  )
 }

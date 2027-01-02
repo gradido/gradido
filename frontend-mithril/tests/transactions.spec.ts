@@ -4,7 +4,7 @@
 // entries on `/gdt`. The summary of the open links: transactionLinks.spec.ts.
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { expect, Failure, test } from './fixtures/graphql'
-import { sameElementPicture } from './fixtures/picture'
+import { FACE, KEPT_FACE, sameElementPicture } from './fixtures/picture'
 import { bibi } from './fixtures/session'
 import { text } from './fixtures/texts'
 import { enterWallet } from './fixtures/wallet'
@@ -214,6 +214,58 @@ test('opens a booking on its decay, in each of its three forms', async ({
   await expect(opened(page, 1)).toContainText(text('decay.before_startblock_transaction'))
   await card(page, 7).click()
   await expect(memo).toHaveCSS('white-space', 'nowrap')
+})
+
+test('shows the picture of a greeting or a transfer above the memo, once opened', async ({
+  page,
+  graphql,
+}, info) => {
+  const WITH_MOTIF = booking(11, {
+    linkId: 21,
+    greeting: { motif: 'bouquet', line: 'Danke!', hasPicture: false },
+  })
+  const GREETING_PHOTO = booking(12, {
+    linkId: 22,
+    greeting: { motif: null, line: 'Danke!', hasPicture: true },
+  })
+  const TRANSFER_PHOTO = booking(13, {
+    typeId: 'SEND',
+    amount: '-10',
+    picture: { motif: null, hasPicture: true },
+  })
+  await enterWallet(page, graphql, 'transactions', {
+    transactionList: list([WITH_MOTIF, GREETING_PHOTO, TRANSFER_PHOTO]),
+    thankYouGreetingPicture: FACE,
+    transactionPicture: KEPT_FACE,
+    // the old wallet says that a transfer received was seen; the Mithril wallet will with the chat (step 15)
+    markTransferSeen: true,
+  })
+  const picture = (id: number) => card(page, id).getByTestId('transaction-picture')
+  await expect(card(page, 11)).toBeVisible()
+  await expect(page.getByTestId('transaction-picture')).toHaveCount(0)
+
+  await card(page, 11).click()
+  await expect(
+    picture(11).getByRole('img', { name: text('thank-you-greeting.motif.bouquet') }),
+  ).toBeVisible()
+  await listPicture(
+    page,
+    card(page, 11).getByTestId('transaction-memo'),
+    info,
+    'transactions-greeting-motif',
+  )
+
+  // a greeting's photo by the id of its link, a transfer's by the id of the booking
+  await card(page, 12).click()
+  await expect(
+    picture(12).getByRole('img', { name: text('thank-you-greeting.photo-of', { name: 'mona' }) }),
+  ).toHaveAttribute('src', `data:image/jpeg;base64,${FACE}`)
+  expect(graphql.sentFor('thankYouGreetingPicture')[0].variables).toEqual({ linkId: 22 })
+  await card(page, 13).click()
+  await expect(
+    picture(13).getByRole('img', { name: text('thank-you-greeting.photo-of', { name: 'bibi' }) }),
+  ).toHaveAttribute('src', `data:image/jpeg;base64,${KEPT_FACE}`)
+  expect(graphql.sentFor('transactionPicture')[0].variables).toEqual({ transactionId: 13 })
 })
 
 test('opens and shuts a booking from the keys', async ({ page, graphql }, info) => {

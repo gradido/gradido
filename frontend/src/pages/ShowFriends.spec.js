@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { renderQrCodeCanvas } from 'shared/browser'
 import { flushPromises, mount } from '@vue/test-utils'
 import { ref, unref } from 'vue'
 import { createI18n } from 'vue-i18n'
@@ -12,7 +13,6 @@ import { OwnCodeView } from '@/components/QrCode/OwnCodeView'
 import { logout } from '@/graphql/mutations'
 import { guarantorCode as guarantorCodeQuery } from '@/graphql/guarantorCode.graphql'
 import en from '@/locales/en.json'
-import { renderQrCodeCanvas } from '@/utils/qrCode'
 
 /**
  * The real `OwnCodeView` and the real English texts, on purpose. The first door is right
@@ -20,7 +20,7 @@ import { renderQrCodeCanvas } from '@/utils/qrCode'
  * shared sentence is right when the page's placeholder and the text's placeholder are the
  * same word -- a message written for this test would agree with the page by construction.
  */
-vi.mock('@/utils/qrCode', () => ({ renderQrCodeCanvas: vi.fn() }))
+vi.mock('../../../shared/src/print/qrCode', () => ({ renderQrCodeCanvas: vi.fn() }))
 
 const config = vi.hoisted(() => ({
   COMMUNITY_URL: 'https://ki-playground.gradido.net',
