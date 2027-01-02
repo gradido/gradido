@@ -110,6 +110,8 @@ export class Send implements m.ClassComponent<SendAttrs> {
   // beside the draft: a decoded photo is no text, and goes through no schema
   #picture: SendPictureValue | null = null
   // the recipient the address names: who the server says it is
+  // gone elsewhere: what a question answers later says nothing more
+  #left = false
   #addressed = new Resource((asked: { identifier: string; communityIdentifier: string }) =>
     request(recipient, asked, recipientSchema),
   )
@@ -125,35 +127,61 @@ export class Send implements m.ClassComponent<SendAttrs> {
       }
     }
     balance.ensureLoaded()
-    if (communityIdentifier && userIdentifier) {
-      this.#addressed.ensureLoaded({ identifier: userIdentifier, communityIdentifier })
-    }
+    const addressed =
+      communityIdentifier && userIdentifier
+        ? this.#addressed.ensureLoaded({ identifier: userIdentifier, communityIdentifier })
+        : undefined
     await communities.ensureLoaded()
+    if (this.#left) {
+      return
+    }
     if (communityIdentifier && communities.value) {
       this.#community = findCommunity(communities.value, communityIdentifier)
       if (!this.#community) {
-        toastError(t('form.community-not-reachable'))
+        // a recipient fixed by the address: the page says it, and nothing is sent
+        if (!userIdentifier) {
+          toastError(t('form.community-not-reachable'))
+        }
+        return
       }
     }
-    if (this.#addressed.error) {
+    await addressed
+    if (this.#addressed.error && !this.#left) {
       toastError(this.#addressed.error.message)
     }
   }
 
-  view({ attrs: { userIdentifier } }: m.Vnode<SendAttrs>) {
+  onremove() {
+    this.#left = true
+  }
+
+  view({ attrs: { communityIdentifier, userIdentifier } }: m.Vnode<SendAttrs>) {
     return m(Placeholder<Community[]>, {
       type: PlaceholderType.Block,
       height: '480px',
       waitFor: communities,
       content: (list) => {
+        // the recipient of the address stays fixed: never to one of the same name elsewhere
+        if (userIdentifier && communityIdentifier && !findCommunity(list, communityIdentifier)) {
+          return m(SendResult, {
+            failure: { title: t('form.community-not-reachable') },
+            onback: () => m.route.set('/send'),
+          })
+        }
         const community = this.#community ?? list.find(({ foreign }) => !foreign) ?? list[0]
-        return this.#content(list, community, userIdentifier)
+        // an empty account is a balance of 0, not one that did not come
+        return m(Placeholder<{ balance: string }>, {
+          type: PlaceholderType.Block,
+          height: '480px',
+          waitFor: balance,
+          content: ({ balance: gdd }) =>
+            this.#content(list, community, Number(gdd), userIdentifier),
+        })
       },
     })
   }
 
-  #content(list: Community[], community: Community, userIdentifier?: string) {
-    const gdd = Number(balance.value?.balance ?? 0)
+  #content(list: Community[], community: Community, gdd: number, userIdentifier?: string) {
     const pressed = this.#pressed
     const made = this.#made
     switch (this.#step) {
@@ -242,7 +270,12 @@ export class Send implements m.ClassComponent<SendAttrs> {
     const typed = 'identifier' in values ? values.identifier : undefined
     const community = typed?.community ?? chosen
     if ('subject' in values) {
-      await this.#sendEmail(community, typed?.user ?? '', values.subject, values.memo)
+      await this.#sendEmail(
+        community,
+        typed?.user ?? userIdentifier ?? '',
+        values.subject,
+        values.memo,
+      )
       return
     }
     const pressed: Pressed = {
@@ -260,6 +293,9 @@ export class Send implements m.ClassComponent<SendAttrs> {
     } else if (this.#tab === 'send' && !community.foreign) {
       // the server knows the members of this community: who it is, before anything is sent
       const found = await askRecipient(pressed.identifier, community)
+      if (this.#left) {
+        return
+      }
       if (!found) {
         toastError(t('form.recipient-not-found.no-answer'))
         return

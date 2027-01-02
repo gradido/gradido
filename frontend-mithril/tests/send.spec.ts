@@ -136,6 +136,19 @@ test('names the recipient of the address, who stays fixed', async ({ page, graph
   await expect(label(page, 'form.recipient')).toHaveCount(0)
 })
 
+test('sends nothing where the community of the address cannot be reached', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet takes its own community instead')
+  await openSend(page, graphql, { user: MONA })
+  await page.goto(`send/${OTHER.uuid}/mona`)
+  await expect(page.getByText(text('form.community-not-reachable'))).toBeVisible()
+  await expect(check(page)).toHaveCount(0)
+  await page.getByRole('button', { name: text('form.close') }).click()
+  await expect(label(page, 'form.recipient')).toBeVisible()
+})
+
 test('offers the communities to choose where there are several', async ({ page, graphql }) => {
   await openSend(page, graphql, { reachableCommunities: [HOME, OTHER] })
   await page.getByRole('button', { name: HOME.name }).click()
@@ -145,6 +158,25 @@ test('offers the communities to choose where there are several', async ({ page, 
   await label(page, 'form.recipient').fill(`${HOME.uuid}/mona`)
   await expect(page.getByRole('button', { name: OTHER.name })).toHaveCount(0)
   await expect(page.locator('.community-switch').getByText(HOME.name)).toBeVisible()
+})
+
+test('keeps the community named with the recipient after the check', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the old wallet writes back the user alone')
+  await openSend(page, graphql, { reachableCommunities: [HOME, OTHER], user: MONA })
+  await label(page, 'form.recipient').fill(`${HOME.uuid}/mona`)
+  await label(page, 'form.amount').fill('10')
+  await label(page, 'form.message').fill('Für die Blumen.')
+  await check(page).click()
+  await page
+    .locator('.transaction-confirm-send')
+    .getByRole('button', { name: text('back') })
+    .click()
+  await expect(label(page, 'form.recipient')).toHaveValue(`${HOME.uuid}/mona`)
+  await expect(page.locator('.community-switch').getByText(HOME.name)).toBeVisible()
+  await expect(page.getByRole('button', { name: HOME.name })).toHaveCount(0)
 })
 
 const LINK = {
@@ -215,6 +247,24 @@ test.describe('a letter', () => {
   test('goes out to a member', async ({ page, graphql }) => {
     await openSend(page, graphql, { sendEmail: true })
     await fillLetter(page)
+    await expect(page.getByText(text('form.send_email_success'))).toBeVisible()
+    expect(graphql.sentFor('sendEmail').map((sent) => sent.variables)).toEqual([
+      {
+        recipientCommunityIdentifier: HOME.uuid,
+        recipientIdentifier: 'mona',
+        subject: 'Die Blumen',
+        memo: 'Danke für die Blumen.',
+      },
+    ])
+  })
+
+  test('goes out to the member the address names', async ({ page, graphql }) => {
+    await openSend(page, graphql, { user: MONA, sendEmail: true })
+    await page.goto(`send/${HOME.uuid}/mona`)
+    await page.getByRole('button', { name: text('send_email') }).click()
+    await label(page, 'form.subject').fill('Die Blumen')
+    await label(page, 'form.message').fill('Danke für die Blumen.')
+    await page.getByRole('button', { name: text('form.sendEmail') }).click()
     await expect(page.getByText(text('form.send_email_success'))).toBeVisible()
     expect(graphql.sentFor('sendEmail').map((sent) => sent.variables)).toEqual([
       {
@@ -337,6 +387,25 @@ test.describe('the question who it is', () => {
     await expect(check(page)).toBeEnabled()
   })
 
+  test('says nothing more once the page was left', async ({ page, graphql }, info) => {
+    test.skip(info.project.name.endsWith('-phone'), 'the way away is the side menu at a desk')
+    const held = Promise.withResolvers<unknown>()
+    await openSend(page, graphql, { user: () => held.promise })
+    await label(page, 'form.recipient').fill('mona')
+    await label(page, 'form.amount').fill('10')
+    await label(page, 'form.message').fill('Für die Blumen.')
+    await check(page).click()
+    await page
+      .getByRole('link', { name: text('navigation.transactions') })
+      .first()
+      .click()
+    // left is what is no longer drawn: until then the answer is told on the page it is for
+    await expect(page.getByRole('heading', { name: text('pageTitle.transactions') })).toBeVisible()
+    held.resolve(new Failure('the line broke'))
+    await settled(page)
+    await expect(page.getByText('the line broke')).toHaveCount(0)
+  })
+
   test('is not asked of a member of another community', async ({ page, graphql }) => {
     await openSend(page, graphql, { reachableCommunities: [HOME, OTHER] })
     await label(page, 'form.recipient').fill(`${OTHER.uuid}/mona`)
@@ -397,6 +466,14 @@ test.describe('the smiley at the message', () => {
     await expect(label(page, 'form.message')).toBeFocused()
   })
 
+  test('opened by the keyboard, gives the focus to an emoji', async ({ page, graphql }, info) => {
+    test.skip(info.project.name.endsWith('-phone'), 'a phone has its own emoji')
+    await openSend(page, graphql)
+    await byTest(page, 'emoji-picker-toggle').focus()
+    await page.keyboard.press('Enter')
+    await expect(byTest(page, 'emoji-picker-emoji').first()).toBeFocused()
+  })
+
   test('is not at a phone', async ({ page, graphql }, info) => {
     test.skip(!info.project.name.endsWith('-phone'), 'at a computer it stands there')
     await openSend(page, graphql)
@@ -435,6 +512,21 @@ test('offers nothing to send from an empty account', async ({ page, graphql }) =
   })
   await expect(page.getByText(text('form.no_gdd_available'))).toBeVisible()
   await expect(check(page)).toBeHidden()
+})
+
+test('says where the balance did not come, rather than that there is none', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(
+    info.project.name.startsWith('old'),
+    'the old wallet takes a balance that did not come for 0',
+  )
+  await openSend(page, graphql, { balance: new Failure('no network') })
+  await expect(
+    page.locator('.main-content > :last-child').getByText(text('wait.failed')),
+  ).toBeVisible()
+  await expect(page.getByText(text('form.no_gdd_available'))).toHaveCount(0)
 })
 
 // the long-lived sign-in does not reach a transfer: the password first, then it goes

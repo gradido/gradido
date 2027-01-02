@@ -471,7 +471,7 @@ test.describe('a guest with an account', () => {
   test('is asked where it is, and led to the sign-in here or to the other community', async ({
     page,
     graphql,
-  }) => {
+  }, info) => {
     graphql.answer({
       // the old wallet takes the link's community from the link
       queryTransactionLink: memberLink({ communities: [HOME, WIEN] }),
@@ -490,12 +490,14 @@ test.describe('a guest with an account', () => {
       'href',
       new RegExp(`/login/${CODE}$`),
     )
+    await samePicture(page, info, 'redeem-where-account')
     await page.getByRole('button', { name: HOME.name }).click()
     await page.getByRole('menuitem', { name: WIEN.name }).click()
     await expect(page.getByTestId('redeem-thanks-forward')).toHaveAttribute(
       'href',
       `https://wien.example/redeem/${CODE}?codeCommunityUuid=${HOME.uuid}`,
     )
+    await samePicture(page, info, 'redeem-other-community')
   })
 
   test('of a link of another community is led to the sign-in at once', async ({

@@ -6,24 +6,32 @@ import { findCommunity, sendEmailRefusal, sendTabSchema } from './Send.logic'
 
 const HOME = {
   foreign: false,
-  uuid: 'u-1',
+  uuid: '11111111-1111-4111-8111-111111111111',
   name: 'Heimat',
   description: '',
   url: 'https://heimat.gradido.net/api/',
 }
 const OTHER = {
   foreign: true,
-  uuid: 'u-2',
+  uuid: '22222222-2222-4222-8222-222222222222',
   name: 'Akademie',
   description: '',
   url: 'https://akademie.gradido.net/api/',
 }
 
 describe('findCommunity', () => {
-  it('finds a community by its uuid, its name and the host of its url', () => {
-    expect(findCommunity([HOME, OTHER], 'u-2')).toBe(OTHER)
-    expect(findCommunity([HOME, OTHER], 'Heimat')).toBe(HOME)
+  it('finds a community by its uuid, its url or host, and its name', () => {
+    expect(findCommunity([HOME, OTHER], OTHER.uuid.toUpperCase())).toBe(OTHER)
+    expect(findCommunity([HOME, OTHER], 'https://akademie.gradido.net/')).toBe(OTHER)
     expect(findCommunity([HOME, OTHER], 'akademie.gradido.net')).toBe(OTHER)
+    expect(findCommunity([HOME, OTHER], 'Heimat')).toBe(HOME)
+  })
+
+  it('reads a uuid as a uuid and a url as a url, never as a name', () => {
+    expect(findCommunity([{ ...HOME, name: OTHER.uuid }], OTHER.uuid)).toBeUndefined()
+    expect(
+      findCommunity([{ ...HOME, name: 'akademie.gradido.net' }], 'akademie.gradido.net'),
+    ).toBeUndefined()
   })
 
   it('finds none that is not reachable', () => {

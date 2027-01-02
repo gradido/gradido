@@ -37,11 +37,13 @@ export function sendFormSchema(
   fixedRecipient: boolean,
 ) {
   const identifier = recipientFieldSchema(communities)
+  const asked = tab !== 'link' && !fixedRecipient
   if (tab === 'email') {
-    return v.object({ identifier, subject: subjectSchema(), memo: messageSchema() })
+    const letter = { subject: subjectSchema(), memo: messageSchema() }
+    return asked ? v.object({ identifier, ...letter }) : v.object(letter)
   }
   const amount = amountSchema(tab === 'link' ? linkAmountMax(balance) : balance)
-  return tab === 'send' && !fixedRecipient
+  return asked
     ? v.object({ identifier, amount, memo: memoSchema() })
     : v.object({ amount, memo: memoSchema() })
 }
@@ -67,7 +69,8 @@ const TABS: { tab: SendTab; label: () => string; icon: () => m.Children }[] = [
   {
     tab: 'send',
     label: () => t('send_gdd'),
-    icon: () => m('img.svg-icon', { src: `${BASE_PATH}/img/svg/gdd_coin_sw.svg`, height: 20 }),
+    icon: () =>
+      m('img.svg-icon', { src: `${BASE_PATH}/img/svg/gdd_coin_sw.svg`, height: 20, alt: '' }),
   },
   {
     tab: 'link',
@@ -83,9 +86,6 @@ const TABS: { tab: SendTab; label: () => string; icon: () => m.Children }[] = [
 
 /** The form of the three ways: Gradido to a member, a link to hand on, a letter. */
 export class SendForm implements m.ClassComponent<SendFormAttrs> {
-  // the community named in the recipient field settles it
-  #named = false
-
   // a link into the wallet may end on the form (the admin's): the router scrolls only to what
   // stands already, and where the navbar stays at the top the form comes to its lower edge
   oncreate({ dom }: m.VnodeDOM<SendFormAttrs>) {
@@ -102,6 +102,10 @@ export class SendForm implements m.ClassComponent<SendFormAttrs> {
     const { tab, draft, communities, community, fixedRecipient, balance } = attrs
     const schema = sendFormSchema(tab, communities, balance, fixedRecipient !== undefined)
     const empty = tab === 'send' && balance <= 0
+    const recipientField = recipientFieldSchema(communities)
+    // the community named in the recipient field settles it, also in what the check gave back
+    const typed = v.safeParse(recipientField, draft.identifier)
+    const named = typed.success && typed.output.community !== undefined
     return m(
       '#send-form.transaction-form',
       m(
@@ -148,7 +152,7 @@ export class SendForm implements m.ClassComponent<SendFormAttrs> {
                               m(CommunitySwitch, {
                                 communities,
                                 chosen: community,
-                                fixed: this.#named || fixedRecipient !== undefined,
+                                fixed: named || fixedRecipient !== undefined,
                                 onchoose: attrs.onchoose,
                               }),
                             ),
@@ -157,16 +161,15 @@ export class SendForm implements m.ClassComponent<SendFormAttrs> {
                         m(
                           '.col-12',
                           fixedRecipient === undefined
-                            ? m(Field<ReturnType<typeof recipientFieldSchema>>, {
+                            ? m(Field<typeof recipientField>, {
                                 label: t('form.recipient'),
                                 name: 'identifier',
                                 placeholder: t('form.identifier'),
-                                schema: recipientFieldSchema(communities),
+                                schema: recipientField,
                                 defaultValue: draft.identifier,
                                 disabled: empty,
                                 oninput: (recipient, typed) => {
                                   draft.identifier = typed
-                                  this.#named = recipient?.community !== undefined
                                   if (recipient?.community) {
                                     attrs.onchoose(recipient.community)
                                   }

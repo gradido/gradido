@@ -180,11 +180,14 @@ export const accountSettings = new Resource(
 )
 
 /** The communities Gradido can be sent to: the send form's and the redeem page's choice. */
-export const communities = new Resource(() =>
-  restRequest(
-    (headers) => restClient.api['reachable-communities'].get({ headers }),
-    reachableCommunitiesSchema,
-  ),
+export const communities = new Resource(
+  () =>
+    restRequest(
+      (headers) => restClient.api['reachable-communities'].get({ headers }),
+      reachableCommunitiesSchema,
+    ),
+  // a community that went away makes a transfer fail
+  { maxAge: 60_000 },
 )
 
 /** Where the member stands with the first creation: read by its window and the settings menu. */

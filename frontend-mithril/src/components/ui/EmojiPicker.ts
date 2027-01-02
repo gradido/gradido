@@ -185,15 +185,19 @@ export class EmojiPicker implements m.ClassComponent<EmojiPickerAttrs> {
     }
   }
 
+  // placed first: an emoji takes the focus only once its panel is seen, a draw later
   onupdate() {
-    const next = this.#afterDraw
-    this.#afterDraw = undefined
-    if (next) {
-      this.#place()
+    if (!this.#afterDraw) {
+      return
     }
-    if (next === 'focus') {
+    if (!this.#spot) {
+      this.#place()
+      return
+    }
+    if (this.#afterDraw === 'focus') {
       this.#focusEmoji(this.#at)
     }
+    this.#afterDraw = undefined
   }
 
   onremove() {
