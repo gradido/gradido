@@ -75,18 +75,20 @@ export async function createUserContribution(
 
   logger.trace('contribution to save', { ...contribution, memo: `${memo.length} characters` })
   const id = await drizzleDb().transaction(async (tx) => {
-    const [contributionId] = await fromDatabase('CONTRIBUTION_NOT_STORED', () =>
-      dbInsertContributions([contribution], tx),
-    )
+    const contributionId = await fromDatabase('CONTRIBUTION_NOT_STORED', async () => {
+      const [insertedId] = await dbInsertContributions([contribution], tx)
+      await dbInsertContributionCreationGroups(
+        insertedId,
+        groups.map((group) => group.id),
+        tx,
+      )
+      return insertedId
+    })
     if (picture) {
       await storeContributionPicture(picture, { contributionId }, tx)
     }
     return contributionId
   })
-  await dbInsertContributionCreationGroups(
-    id,
-    groups.map((group) => group.id),
-  )
   await dbInsertEvent({
     type: EventType.CONTRIBUTION_CREATE,
     affectedUserId: user.id,
