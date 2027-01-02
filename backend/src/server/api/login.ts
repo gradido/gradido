@@ -13,7 +13,6 @@ import {
   dbInsertEvent,
   dbUserUpdatePassword,
   EventType,
-  fullUserToTypeOrmUser,
   usersRepro,
 } from 'database'
 import { getLogger } from 'log4js'
@@ -184,7 +183,8 @@ async function memberResultOf(
   const [aliases, eventMatchingArrival, firstCreationEligible] = await Promise.all([
     dbFindAliasesByUser(user.id),
     readEventMatchingArrival(user.id),
-    isEligible(fullUserToTypeOrmUser(user)),
+    // a copy: it writes HAS_CREATED onto the member, and the answer carries the status as read
+    isEligible({ ...user }),
   ])
   return v.parse(memberResultSchema, {
     ...new User(user),
