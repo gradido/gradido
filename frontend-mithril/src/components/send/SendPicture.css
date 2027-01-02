@@ -1,0 +1,102 @@
+/* AI-GENERATED — not an architecture reference */
+
+.send-picture {
+  margin-top: 1rem;
+}
+
+.send-picture .send-picture-label {
+  margin-bottom: 0.5rem;
+}
+
+.send-picture .send-picture-choose {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 46px;
+  margin: 0;
+  padding: 0.5em 1em;
+  border: 1px solid var(--bs-border-color, #dee2e6);
+  border-radius: 14px;
+  background: var(--bs-body-bg, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.send-picture .send-picture-chosen {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.send-picture .send-picture-thumb {
+  display: block;
+  flex: 0 0 auto;
+  width: 132px;
+  height: auto;
+  aspect-ratio: 36 / 25;
+  border-radius: 10px;
+  background: #fbf3de;
+  object-fit: cover;
+}
+
+/* "Anderes Bild" broke into two lines at 320 (it, nl, ru): the picture steps back a little. */
+@media (width <= 359.98px) {
+  .send-picture .send-picture-chosen {
+    gap: 12px;
+  }
+
+  .send-picture .send-picture-thumb {
+    width: 104px;
+  }
+}
+
+.send-picture .send-picture-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.send-picture .send-picture-link {
+  margin: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: rgba(var(--bs-link-color-rgb), 1);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: start;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.send-picture .send-picture-link:hover {
+  text-decoration: underline;
+}
+
+.send-picture .send-picture-none {
+  margin-top: 8px;
+}
+
+/* Two motifs side by side also on a narrow phone, where the greeting page's columns would
+   give one. */
+.send-picture .send-picture-open .tyg-motifs {
+  grid-template-columns: repeat(auto-fit, minmax(min(130px, calc(50% - 5px)), 1fr));
+}
+
+.send-picture .send-picture-choose:focus-visible,
+.send-picture .send-picture-link:focus-visible {
+  outline: 2px solid var(--bs-link-color, #047006);
+  outline-offset: 2px;
+}
+
+.send-picture-home-only {
+  margin: 1rem 0 0;
+  font-size: 0.875rem;
+}

@@ -588,9 +588,21 @@ test('makes a plain link once more on the page that sends', async ({ page, graph
   await enterWallet(page, graphql, 'transactions', {
     transactionList: list(1),
     listTransactionLinks: links(OPEN),
+    reachableCommunities: [
+      {
+        __typename: 'Community',
+        foreign: false,
+        uuid: '11111111-1111-4111-8111-111111111111',
+        name: 'Gradido Entwicklung',
+        description: '',
+        url: 'http://localhost/api/',
+      },
+    ],
   })
   await summary(page).click()
   await menu(page, 0).click()
   await entry(page, text('gdd_per_link.duplicate')).click()
   await expect(page).toHaveURL(/\/send\?art=link$/)
+  await expect(page.getByLabel(text('form.amount'), { exact: true })).toHaveValue('20')
+  await expect(page.getByLabel(text('form.message'), { exact: true })).toHaveValue(OPEN.memo)
 })

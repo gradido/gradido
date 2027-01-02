@@ -408,7 +408,10 @@ today; what must not stay for the next member on this device is removed in one p
 - **What starts in `oncreate` stops in `onremove`**: a timer, the camera, the map, a listener on
   `window`, `document` or `visualViewport`, an observer. One line each, next to each other. A
   request needs no stopping; an answer for a component that is gone assigns to an object nobody
-  draws.
+  draws. Where the answer to a question does more -- a toast, a route -- it asks `#left`, set in
+  `onremove` (`Contributions`, `ThankYouGreeting`, `Send`). Not the route: `m.route.get()` and the
+  drawing change only after the next route's `onmatch`, and until then the page is still seen.
+  What became of an action (sent, saved) is told wherever the member is.
 - Two pieces of the wallet draw outside the page (`AppModal`, `AvatarZoom`): `Modal` draws itself at
   the end of `body`; the zoom is drawn once, by the layout, and shown from its store (`avatarZoom`).
 

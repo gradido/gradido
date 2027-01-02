@@ -450,3 +450,72 @@ test('opens another link as a page of its own, also without a reload', async ({
   await expect(sheet(page)).toBeVisible()
   await expect(page.getByTestId('redeem-thanks-deleted')).toHaveCount(0)
 })
+
+test.describe('a guest with an account', () => {
+  const HOME = {
+    __typename: 'Community',
+    foreign: false,
+    uuid: '11111111-1111-4111-8111-111111111111',
+    name: 'Gradido Entwicklung',
+    description: '',
+    url: 'http://localhost/api/',
+  }
+  const WIEN = {
+    ...HOME,
+    foreign: true,
+    uuid: '22222222-2222-4222-8222-222222222222',
+    name: 'Gradido Wien',
+    url: 'https://wien.example/api/',
+  }
+
+  test('is asked where it is, and led to the sign-in here or to the other community', async ({
+    page,
+    graphql,
+  }, info) => {
+    graphql.answer({
+      // the old wallet takes the link's community from the link
+      queryTransactionLink: memberLink({ communities: [HOME, WIEN] }),
+      reachableCommunities: [HOME, WIEN],
+    })
+    await page.goto(`redeem/${CODE}`)
+    const toggle = page.getByTestId('redeem-thanks-have-account')
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await toggle.click()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    await expect(page.getByTestId('redeem-thanks-where-account')).toHaveText(
+      text('redeem-thanks.where-account'),
+    )
+    await expect(page.getByTestId('redeem-thanks-other-community')).toBeVisible()
+    await expect(page.getByTestId('redeem-thanks-sign-in')).toHaveAttribute(
+      'href',
+      new RegExp(`/login/${CODE}$`),
+    )
+    await samePicture(page, info, 'redeem-where-account')
+    await page.getByRole('button', { name: HOME.name }).click()
+    await page.getByRole('menuitem', { name: WIEN.name }).click()
+    await expect(page.getByTestId('redeem-thanks-forward')).toHaveAttribute(
+      'href',
+      `https://wien.example/redeem/${CODE}?codeCommunityUuid=${HOME.uuid}`,
+    )
+    await samePicture(page, info, 'redeem-other-community')
+  })
+
+  test('of a link of another community is led to the sign-in at once', async ({
+    page,
+    graphql,
+  }) => {
+    graphql.answer({
+      queryTransactionLink: memberLink({
+        __typename: 'ForeignTransactionLink',
+        code: CODE,
+        senderCommunity: { foreign: true, name: WIEN.name, url: WIEN.url, uuid: WIEN.uuid },
+        picture: null,
+      }),
+    })
+    await page.goto(`redeem/${CODE}?codeCommunityUuid=${WIEN.uuid}`)
+    await expect(page.getByTestId('redeem-thanks-have-account')).toHaveAttribute(
+      'href',
+      /\/login\//,
+    )
+  })
+})

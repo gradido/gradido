@@ -182,6 +182,8 @@ test('goes on to the page that was asked for before the sign-in, with its query'
   page,
   graphql,
 }) => {
+  // what the page itself asks is not this spec's
+  graphql.letGo(['reachableCommunities', 'user'])
   await page.goto('send/Gradido%20Entwicklung/bibi?amount=5')
   await expect(page).toHaveURL(/\/login$/)
   await signInAndLandAt(page, graphql, /\/send\/Gradido%20Entwicklung\/bibi\?amount=5$/)
@@ -214,6 +216,8 @@ test('goes on to the link whose code the address of the sign-in carries', async 
   page,
   graphql,
 }) => {
+  // what the page itself asks is not this spec's
+  graphql.letGo(['queryTransactionLink'])
   await page.goto('login/0123456789abcdef0123c0de')
   await signInAndLandAt(page, graphql, /\/redeem\/0123456789abcdef0123c0de$/)
 })

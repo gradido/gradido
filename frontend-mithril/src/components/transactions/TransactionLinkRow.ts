@@ -74,7 +74,9 @@ export class TransactionLinkRow implements m.ClassComponent<TransactionLinkRowAt
   #window?: 'qrCode' | 'delete'
   // made as the menu opens: the copy has to happen within the tap on the mail entry
   #mailPicture?: Promise<Blob>
-  #paperBusy = false
+  // a sheet or a cheque is drawn on a canvas: one at a time, a tap in the reopened menu meanwhile
+  // draws nothing
+  #drawing = false
 
   #prepareMailPicture(link: OwnGreetingLink) {
     if (this.#mailPicture || !takesPicture()) {
@@ -90,25 +92,37 @@ export class TransactionLinkRow implements m.ClassComponent<TransactionLinkRowAt
   }
 
   // the sheet with the large photo, where the server has one: the small one is for the screen
-  async #paper(link: OwnGreetingLink, work: (photo: string | null) => Promise<unknown>) {
-    if (this.#paperBusy) {
+  async #draw(work: () => Promise<unknown>, failed: (error: unknown) => string) {
+    if (this.#drawing) {
       return
     }
-    this.#paperBusy = true
-    let large: string | null = null
+    this.#drawing = true
     try {
-      if (link.greeting.hasPicture) {
-        large = await greetingPicture(new URL(link.link).pathname.split('/').pop() ?? '')
-      }
-      await work(large ?? (link.greeting.hasPicture ? await smallPhoto(link.id) : null))
-    } catch {
-      toastError(t('thank-you-greeting.paper.failed'))
+      await work()
+    } catch (error) {
+      toastError(failed(error))
     } finally {
-      if (large) {
-        URL.revokeObjectURL(large)
-      }
-      this.#paperBusy = false
+      this.#drawing = false
     }
+  }
+
+  #paper(link: OwnGreetingLink, work: (photo: string | null) => Promise<unknown>) {
+    return this.#draw(
+      async () => {
+        let large: string | null = null
+        try {
+          if (link.greeting.hasPicture) {
+            large = await greetingPicture(new URL(link.link).pathname.split('/').pop() ?? '')
+          }
+          await work(large ?? (link.greeting.hasPicture ? await smallPhoto(link.id) : null))
+        } finally {
+          if (large) {
+            URL.revokeObjectURL(large)
+          }
+        }
+      },
+      () => t('thank-you-greeting.paper.failed'),
+    )
   }
 
   async #saveSheet(link: GreetingLink, photo: string | null) {
@@ -121,7 +135,6 @@ export class TransactionLinkRow implements m.ClassComponent<TransactionLinkRowAt
 
   #duplicate({ id, amount, memo, greeting }: TransactionLink) {
     linkDraft.put({ id, amount, memo, greeting })
-    // the page that makes a plain link comes with step 13 (todo.md)
     m.route.set(greeting ? '/thank-you-greeting' : '/send', greeting ? undefined : { art: 'link' })
   }
 
@@ -286,7 +299,11 @@ export class TransactionLinkRow implements m.ClassComponent<TransactionLinkRowAt
           }),
         ],
         entry(download, t('thank-you-cheque.download'), {
-          onclick: () => downloadThankYouCheque(link).catch((error) => toastError(error.message)),
+          onclick: () =>
+            this.#draw(
+              () => downloadThankYouCheque(link),
+              (error) => (error instanceof Error ? error.message : String(error)),
+            ),
         }),
         entry(qrCode, t('qrCode'), { onclick: () => (this.#window = 'qrCode') }),
       ],

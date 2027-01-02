@@ -32,6 +32,14 @@ const MEMBER = {
   hideAmountGDT: false,
 }
 
+const HOME_COMMUNITY = {
+  foreign: false,
+  uuid: '11111111-1111-4111-8111-111111111111',
+  name: 'Gradido Entwicklung',
+  description: null,
+  url: 'http://localhost/api/',
+}
+
 // the routes with calls of their own: what the macro of `rights` makes of the answer of authGuard
 const routes = (
   passed: { member: number; renewedToken?: string },
@@ -87,6 +95,7 @@ const routes = (
     creationGroupChoice: async () => ({ creationGroups: [], suggestedCreationGroup: null }),
     communityFacts: async () => ({ creationGroups: [], staff: [] }),
     communityStatistics: async () => ({ totalUsers: 7 }),
+    reachableCommunities: async () => [HOME_COMMUNITY],
     accountSettings: async () => ({
       email: 'bibi@bloxberg.de',
       pendingEmailChange: null,
@@ -132,7 +141,7 @@ const routes = (
         body: JSON.stringify(body),
       }),
     )
-  return { authGuardCalls, checkCalls, callArguments, ask, get, post }
+  return { app, authGuardCalls, checkCalls, callArguments, ask, get, post }
 }
 
 describe('rights', () => {
@@ -249,6 +258,17 @@ describe('the routes the wallet only reads', () => {
     const answer = await routes({ member: 42 }).get('/contributions/in-progress-count')
     expect(await answer.json()).toEqual({ count: 1 })
     expect(answer.headers.get('cache-control')).toBe('no-store')
+  })
+})
+
+describe('the communities Gradido can be sent to', () => {
+  it('are answered to a guest, without a token and without a check', async () => {
+    const { app, checkCalls } = routes({ member: 42 })
+    const answer = await app.handle(new Request('http://localhost/api/reachable-communities'))
+    expect(answer.status).toBe(200)
+    expect(await answer.json()).toEqual([HOME_COMMUNITY])
+    expect(answer.headers.get('cache-control')).toBe('no-store')
+    expect(checkCalls).toEqual([])
   })
 })
 

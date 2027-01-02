@@ -22,6 +22,7 @@ import { NotFound } from '@/pages/NotFound'
 import { PublicProfile } from '@/pages/PublicProfile'
 import { Redeem } from '@/pages/Redeem'
 import { Scanner } from '@/pages/Scanner'
+import { Send, type SendAttrs } from '@/pages/Send'
 import { Support } from '@/pages/Support'
 import { SupportInfo } from '@/pages/SupportInfo'
 import { Account } from '@/pages/settings/Account'
@@ -47,6 +48,17 @@ import { Login, LoginAttrs } from './pages/Login'
 import { Register, RegisterAttrs } from './pages/Register'
 import { RegisterCommunity } from './pages/RegisterCommunity'
 import { ResetPassword, ResetPasswordAttrs } from './pages/ResetPassword'
+
+// keyed: another recipient in the address is another form
+const sendRoute: m.RouteResolver<SendAttrs> = {
+  onmatch: authGuard,
+  render: ({ attrs }) =>
+    m(
+      DashboardLayout,
+      { title: t('pageTitle.send') },
+      m(Send, { ...attrs, key: `${attrs.communityIdentifier}/${attrs.userIdentifier}` }),
+    ),
+}
 
 const notPortedYet = {
   view: () => m('main', `Gradido ${CONFIG.APP_VERSION} (Mithril)`),
@@ -269,18 +281,9 @@ export const routes: m.RouteDefs = {
         title: t('pageTitle.overview', { name: session.state.member?.firstName ?? '' }),
       }),
   },
-  '/send': {
-    onmatch: authGuard,
-    render: () => m(DashboardLayout, { title: t('pageTitle.send') }, m(notPortedYet)),
-  },
-  '/send/:communityIdentifier': {
-    onmatch: authGuard,
-    render: () => m(DashboardLayout, { title: t('pageTitle.send') }, m(notPortedYet)),
-  },
-  '/send/:communityIdentifier/:userIdentifier': {
-    onmatch: authGuard,
-    render: () => m(DashboardLayout, { title: t('pageTitle.send') }, m(notPortedYet)),
-  },
+  '/send': sendRoute,
+  '/send/:communityIdentifier': sendRoute,
+  '/send/:communityIdentifier/:userIdentifier': sendRoute,
   '/transactions': transactionsResolver,
   '/gdt': {
     onmatch: authGuard,

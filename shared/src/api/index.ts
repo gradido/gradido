@@ -46,6 +46,8 @@ import {
   ProjectBrandingBannerResult,
   projectBrandingBannerParameterSchema,
   projectBrandingBannerResultSchema,
+  ReachableCommunitiesResult,
+  reachableCommunitiesResultSchema,
   SupportTicketMessagesResult,
   SupportTicketParameter,
   SupportTicketsPage,
@@ -115,6 +117,8 @@ type ApiCalls<Member> = {
   creationGroupChoice: (member: Member) => Promise<CreationGroupChoiceResult>
   communityFacts: () => Promise<CommunityFactsResult>
   communityStatistics: () => Promise<CommunityStatisticsResult>
+  /** The communities Gradido can be sent to, asked by members and guests alike. */
+  reachableCommunities: () => Promise<ReachableCommunitiesResult>
   /** The address, its change under way and the changes of the user name left. */
   accountSettings: (member: Member) => Promise<AccountSettingsResult>
   supportTickets: (member: Member, query: SupportTicketsPage) => Promise<SupportTicketsResult>
@@ -177,6 +181,16 @@ export function apiRoutes<Member>(call: ApiCalls<Member>) {
           params: optInParameterSchema,
           response: { 200: optInResultSchema, 404: v.string() },
         },
+      )
+      // The communities Gradido can be sent to: public, as the GraphQL query (an inalienable
+      // right): the redeem page asks it of a guest who has an account elsewhere.
+      .get(
+        '/reachable-communities',
+        ({ set }) => {
+          noStore(set)
+          return call.reachableCommunities()
+        },
+        { response: reachableCommunitiesResultSchema },
       )
       // The sign-in: public, the answer carries the session token in the `token` header.
       .post(

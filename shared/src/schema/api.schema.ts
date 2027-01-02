@@ -308,6 +308,21 @@ export type OptInParameter = v.InferOutput<typeof optInParameterSchema>
 /** A code that still sets a password; any other is refused with a text, 404. */
 export const optInResultSchema = v.object({ valid: v.literal(true) })
 
+/**
+ * The communities Gradido can be sent to: this one first, then the others whose federation
+ * answered lately, by name.
+ */
+export const reachableCommunitiesResultSchema = v.array(
+  v.object({
+    foreign: v.boolean(),
+    uuid: jsonTextSchema,
+    name: v.nullable(v.string()),
+    description: v.nullable(v.string()),
+    url: v.string(),
+  }),
+)
+export type ReachableCommunitiesResult = v.InferOutput<typeof reachableCommunitiesResultSchema>
+
 /** How many accounts the community has: its own, not deleted. */
 export const communityStatisticsResultSchema = v.object({ totalUsers: v.number() })
 export type CommunityStatisticsResult = v.InferOutput<typeof communityStatisticsResultSchema>

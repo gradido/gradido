@@ -27,6 +27,7 @@ import {
   gdtListSchema,
   greetingRenditionsSchema,
   paymentTargetSchema,
+  recipientSchema,
   redeemLinkSchema,
   requestEmailChangeSchema,
   resendEmailChangeSchema,
@@ -90,6 +91,7 @@ import {
   transactionPicture,
 } from './pictures'
 import { disburseTransactionLink, queryTransactionLink, redeemTransactionLink } from './redeem'
+import { recipient, sendCoins, sendEmail } from './send'
 import {
   closeSupportTicket,
   createSupportTicket,
@@ -143,6 +145,9 @@ const DOCUMENTS: Record<string, [DocumentNode, v.GenericSchema]> = {
   createThankYouCardPayment: [createThankYouCardPayment, createPaymentSchema],
   confirmThankYouCardPayment: [confirmThankYouCardPayment, confirmPaymentSchema],
   queryTransactionLink: [queryTransactionLink, redeemLinkSchema],
+  user: [recipient, recipientSchema],
+  sendCoins: [sendCoins, booleanAnswer('sendCoins')],
+  sendEmail: [sendEmail, booleanAnswer('sendEmail')],
   createTransactionLink: [createTransactionLink, createdLinkSchema],
   addThankYouGreetingPicture: [
     addThankYouGreetingPicture,

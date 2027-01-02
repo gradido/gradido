@@ -1,0 +1,119 @@
+/* AI-GENERATED — not an architecture reference */
+
+.emoji-picker {
+  display: flex;
+  flex: 0 0 auto;
+}
+
+/* The smiley: a round button, a size smaller than the paperclip, with the menus' surface under
+   it where a mouse rests on it and while its choice is open. */
+.emoji-picker .emoji-picker-toggle {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--bs-secondary-color, #6c757d);
+  cursor: pointer;
+}
+
+.emoji-picker .emoji-picker-toggle.is-open {
+  background: var(--surface-muted, #f2f4f6);
+  color: var(--bs-body-color);
+}
+
+@media (hover: hover) {
+  .emoji-picker .emoji-picker-toggle:hover {
+    background: var(--surface-muted, #f2f4f6);
+    color: var(--bs-body-color);
+  }
+}
+
+.emoji-picker .emoji-picker-toggle:focus-visible {
+  outline: 2px solid var(--success, #047006);
+  outline-offset: 2px;
+}
+
+.emoji-picker .emoji-picker-toggle-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+}
+
+/* The choice, on the menus' own grey, over the page where `place` puts it. As wide as its emoji,
+   never wider than the screen: given "as wide as there is room", the columns gave way near the
+   screen's right edge. */
+.emoji-picker .emoji-picker-panel {
+  position: fixed;
+  z-index: 1040;
+  width: max-content;
+  max-width: calc(100vw - 1rem);
+  padding: 0.35rem;
+  border: 1px solid var(--menu-border, #b3bac2);
+  border-radius: 0.85rem;
+  background: var(--menu-surface, #dde1e6);
+  box-shadow: 0 8px 28px rgb(0 0 0 / 22%);
+}
+
+.emoji-picker .emoji-picker-row {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 2.25rem));
+}
+
+.emoji-picker .emoji-picker-cell {
+  display: block;
+}
+
+/* The fonts of colour emoji first: a letter of some font (the heart, the sun) came out flat. */
+.emoji-picker .emoji-picker-emoji {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Noto Color Emoji', sans-serif;
+  font-size: 1.35rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .emoji-picker .emoji-picker-emoji:hover {
+    background: var(--menu-hover, #eef0f3);
+  }
+}
+
+.emoji-picker .emoji-picker-emoji:focus-visible {
+  outline: 2px solid var(--success, #047006);
+  outline-offset: -2px;
+}
+
+/* The keys of the device's own emoji: no width of its own, it takes what the grid made the card. */
+.emoji-picker .emoji-picker-more {
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: 0.3rem 0.35rem 0.15rem;
+  color: var(--menu-text-muted, #4d555d);
+  font-size: 0.8rem;
+  line-height: 1.3;
+}
+
+/* At a form's field: in the corner of what wraps it, at the end of the label's line. */
+.emoji-picker.is-corner {
+  display: block;
+}
+
+.emoji-picker.is-corner .emoji-picker-toggle {
+  position: absolute;
+  top: -0.25rem;
+  right: 0;
+}

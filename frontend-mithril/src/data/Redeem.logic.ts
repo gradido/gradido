@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { memoBeginsWithLine } from 'shared/browser'
-import type { MemberLink } from '@/schema'
+import type { Community, MemberLink } from '@/schema'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -44,4 +44,13 @@ export function greetingParts(memo: string, line: string | null | undefined) {
  */
 export function waitedDays(link: MemberLink) {
   return Math.round((link.validUntil.getTime() - link.createdAt.getTime()) / DAY_MS)
+}
+
+/**
+ * The redeem page of the community where the guest's account is, for a link of this community
+ * (`codeCommunityUuid`): the federation endpoint (`https://host/api/`) without its api path.
+ */
+export function redeemAddressIn(community: Community, code: string, codeCommunityUuid: string) {
+  const base = community.url.replace(/\/api\/?$/, '')
+  return `${base}/redeem/${code}?${new URLSearchParams({ codeCommunityUuid })}`
 }

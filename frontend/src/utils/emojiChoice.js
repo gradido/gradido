@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { CHAT_REACTION_EMOJI_ROWS } from 'shared/browser'
-import { isComputer } from '@/utils/isComputer'
+import { isComputer } from './isComputer'
 
 /**
  * The emoji the wallet offers beside a text field (Bernd, 10.10.2026): forty-eight chosen ones,

@@ -15,6 +15,7 @@ import {
 } from '@frontend/utils/thankYouPicture'
 import m from 'mithril'
 import { BASE_PATH } from '@/browser/basePath'
+import { chatImageProblem } from '@/browser/chatImage'
 import type { PictureEdit, PictureSource } from '@/components/ui/ImageCutter'
 import { t } from '@/i18n'
 import { ImageEditor } from './ImageEditor'
@@ -59,6 +60,8 @@ function check() {
   )
 }
 
+// `#icon()` of send/SendPicture.ts draws it smaller: a third one makes one function of them,
+// with the size
 function room() {
   return m(
     'svg',
@@ -145,8 +148,7 @@ export class PictureChoice implements m.ClassComponent<PictureChoiceAttrs> {
       }
     } catch (error) {
       if (round === this.#round) {
-        this.#problem =
-          error instanceof Object && 'problem' in error ? String(error.problem) : 'FORMAT'
+        this.#problem = chatImageProblem(error)
       }
     } finally {
       if (round === this.#round) {

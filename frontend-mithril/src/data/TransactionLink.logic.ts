@@ -45,17 +45,18 @@ function encoded(text: string) {
 }
 
 /**
- * The link for the member's own mail program (RFC 6068, lines as CRLF), with a subject and the
- * text; without the memo where the whole would be too long, the memo stands on the link's page.
+ * The link for the member's own mail program (RFC 6068, lines as CRLF), to `address` where one is
+ * known, with a subject and the text; without the memo where the whole would be too long, the memo
+ * stands on the link's page.
  */
-export function linkMailHref(link: HandedLink, sender: string) {
+export function linkMailHref(link: HandedLink, sender: string, address = '') {
   const subject = encoded(
     link.greeting
       ? t('thank-you-greeting.share.email-subject', { name: sender })
       : t('gdd_per_link.email-subject', { name: sender }),
   )
   const href = (text: string) =>
-    `mailto:?subject=${subject}&body=${encoded(text.replace(/\r\n|\r|\n/g, '\r\n'))}`
+    `mailto:${address.replace(/[%&?# ]/g, encodeURIComponent)}?subject=${subject}&body=${encoded(text.replace(/\r\n|\r|\n/g, '\r\n'))}`
   const whole = href(linkText(link, sender))
   return whole.length > MAILTO_MAX_LENGTH
     ? href(linkText(link, sender, { withMemo: false }))

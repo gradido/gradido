@@ -8,6 +8,7 @@ import { thankYouCard as thankYouCardDocument } from '@/graphql/thankYouCard'
 import { restClient, restRequest } from '@/rest/client'
 import { accountSettingsSchema } from '@/schema/Account'
 import { firstCreationStatusSchema } from '@/schema/FirstCreation'
+import { reachableCommunitiesSchema } from '@/schema/Send'
 import { thankYouCardSchema } from '@/schema/ThankYouCard'
 
 /**
@@ -176,6 +177,17 @@ export const accountSettings = new Resource(
       accountSettingsSchema,
     ),
   { updatableInLiteMode: false },
+)
+
+/** The communities Gradido can be sent to: the send form's and the redeem page's choice. */
+export const communities = new Resource(
+  () =>
+    restRequest(
+      (headers) => restClient.api['reachable-communities'].get({ headers }),
+      reachableCommunitiesSchema,
+    ),
+  // a community that went away makes a transfer fail
+  { maxAge: 60_000 },
 )
 
 /** Where the member stands with the first creation: read by its window and the settings menu. */

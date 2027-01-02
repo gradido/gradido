@@ -245,6 +245,11 @@ const REST_ROUTES: {
     body: (values) => values,
   },
   {
+    path: /\/api\/reachable-communities$/,
+    fields: () => [{ field: 'reachableCommunities' }],
+    body: ({ reachableCommunities }) => reachableCommunities,
+  },
+  {
     path: /\/api\/community-statistics$/,
     fields: () => [{ field: 'communityStatistics' }],
     body: ({ communityStatistics }) => communityStatistics,

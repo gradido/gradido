@@ -21,6 +21,7 @@ import { gql } from 'graphql-tag'
 import { OptInType, Uuid } from 'shared'
 import { encode } from '@/auth/JWT'
 import { CONFIG } from '@/config'
+import { writeHomeCommunityEntry } from '@/seeds/community'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import {
   cancelEmailChange,
@@ -233,6 +234,17 @@ describe('the routes the wallet only reads answer as the GraphQL queries', () =>
       creationGroups,
       staff: searchAdminUsers.userList,
     })
+  })
+
+  it('the communities Gradido can be sent to, to a guest as well', async () => {
+    await writeHomeCommunityEntry()
+    const { reachableCommunities } = await graphql(
+      '{ reachableCommunities { foreign uuid name description url } }',
+    )
+    expect(reachableCommunities).toHaveLength(1)
+    const answer = await fetch(`${origin}/api/reachable-communities`)
+    expect(answer.status).toBe(200)
+    expect(await answer.json()).toEqual(reachableCommunities)
   })
 
   it("the community's accounts: its own, not deleted", async () => {
