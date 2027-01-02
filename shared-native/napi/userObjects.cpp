@@ -123,6 +123,22 @@ namespace gradido {
         return o;
     }
 
+    Napi::Object toJs(Napi::Env env, const community::Community& c)
+    {
+        Napi::Object o = Napi::Object::New(env);
+        o.Set("id", js(env, c.id));
+        o.Set("foreign", js(env, c.foreign));
+        o.Set("name", js(env, c.name));
+        o.Set("description", js(env, c.description));
+        o.Set("url", js(env, c.url));
+        o.Set("creationDate", date(env, c.creationDate));
+        o.Set("communityUuid", js(env, c.communityUuid));
+        o.Set("authenticatedAt", date(env, c.authenticatedAt));
+        o.Set("hieroTopicId", js(env, c.hieroTopicId));
+        o.Set("verifiedAt", date(env, c.verifiedAt));
+        return o;
+    }
+
 } // namespace gradido
 
 #endif // HAVE_TRILOGY

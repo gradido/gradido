@@ -9,6 +9,7 @@
 #include "image.h"
 #include "JwtSigner.h"
 #include "LedgerAnchor.h"
+#include "NativeCommunityQueries.h"
 #include "NativeContributionQueries.h"
 #include "NativeCreationGroupsQueries.h"
 #include "NativeDatabase.h"
@@ -78,6 +79,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
     gradido::NativeUserQueries::Init(env, exports);
     gradido::NativeTransactionQueries::Init(env, exports);
     gradido::NativeProjectBrandingQueries::Init(env, exports);
+    gradido::NativeCommunityQueries::Init(env, exports);
     gradido::NativeContributionQueries::Init(env, exports);
     gradido::NativeCreationGroupsQueries::Init(env, exports);
     exports.Set("hasNativeMysql", Napi::Boolean::New(env, true));

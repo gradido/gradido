@@ -1,8 +1,9 @@
-import { and, asc, count, desc, eq, getColumns, gte, isNotNull, or } from 'drizzle-orm'
+import { and, asc, count, desc, eq, getColumns, isNotNull, or } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import {
   CachedValue,
   CommunityIdentifier,
+  FEDERATION_AUTHENTICATION_TIMEOUT_MS,
   HomeCommunityInsertInput,
   HomeCommunityUpdateInput,
   homeCommunityInsertSchema,
@@ -12,10 +13,11 @@ import {
   VoidResult,
 } from 'shared'
 import * as v from 'valibot'
-import { AppDatabase, DrizzleTransaction, drizzleDb } from '../AppDatabase'
+import { AppDatabase, communitiesRepro, DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import { eqCommunityIdentifier } from '../data'
 import { CommunityUniqueKey } from '../enum'
 import { DBInsertFailed, DBUniqueKeyViolation, duplicateEntryKey } from '../errorTypes'
+import type { CommunityView } from '../repositories'
 import { CommunitiesInsert, CommunitiesSelect, communitiesTable } from '../schemas'
 
 /** Announces a change of the home community row, see `AppDatabase.publish()`. */
@@ -60,6 +62,27 @@ const foreignCommunitiesCache = new CachedValue(
     return new Map(communities.map((community) => [community.communityUuid.key, community]))
   },
   {
+    shared: {
+      channel: FOREIGN_COMMUNITIES_CHANGED_CHANNEL,
+      pubSub: () => AppDatabase.getInstance(),
+    },
+  },
+)
+
+/**
+ * How late a community that answers again shows up in dbSelectReachableCommunities. Together with
+ * the 2 to 4 minutes between two verifications it must stay below
+ * FEDERATION_AUTHENTICATION_TIMEOUT_MS, or a cached verifiedAt makes a living community unreachable.
+ */
+export const REACHABLE_COMMUNITIES_CACHE_TIMEOUT_MS = 60 * 1000
+
+// The reachable ones only: communities gone for good stay in the table, but are not loaded. With
+// verifiedAt, whose writes are not announced, therefore the short timeout. On the same channel as
+// foreignCommunitiesCache: what invalidates that one everywhere invalidates this one too.
+const reachableForeignCommunitiesCache = new CachedValue(
+  () => communitiesRepro().reachableForeignCommunities(),
+  {
+    timeoutMs: REACHABLE_COMMUNITIES_CACHE_TIMEOUT_MS,
     shared: {
       channel: FOREIGN_COMMUNITIES_CHANGED_CHANNEL,
       pubSub: () => AppDatabase.getInstance(),
@@ -253,24 +276,25 @@ export async function dbSelectAuthenticatedForeignCommunities(): Promise<Communi
 
 /**
  * The home community and every foreign one through the handshake that answered its community
- * infos correctly within the last `authenticationTimeoutMs`.
+ * infos correctly within FEDERATION_AUTHENTICATION_TIMEOUT_MS, by name.
+ * Cached: a community that answers again after that time is seen after
+ * REACHABLE_COMMUNITIES_CACHE_TIMEOUT_MS at the latest. All callers share the rows: do not
+ * change them.
+ * @throws MissingHomeCommunityError if there is no home community
  */
-export async function dbSelectReachableCommunities(
-  authenticationTimeoutMs: number,
-): Promise<CommunitiesSelect[]> {
-  return drizzleDb()
-    .select()
-    .from(communitiesTable)
-    .where(
-      or(
-        eq(communitiesTable.foreign, false),
-        and(
-          isNotNull(communitiesTable.authenticatedAt),
-          gte(communitiesTable.verifiedAt, new Date(Date.now() - authenticationTimeoutMs)),
-        ),
-      ),
-    )
-    .orderBy(asc(communitiesTable.foreign), asc(communitiesTable.name))
+export async function dbSelectReachableCommunities(): Promise<CommunityView[]> {
+  const [homeCommunity, foreignCommunities] = await Promise.all([
+    getHomeCommunityDrizzle(),
+    reachableForeignCommunitiesCache.get(),
+  ])
+  const verifiedSince = Date.now() - FEDERATION_AUTHENTICATION_TIMEOUT_MS
+  return [
+    homeCommunity,
+    // again: one may have run out of time since it was loaded
+    ...foreignCommunities.filter(
+      ({ verifiedAt }) => verifiedAt && verifiedAt.getTime() >= verifiedSince,
+    ),
+  ]
 }
 
 /**
@@ -369,7 +393,7 @@ export async function dbUpdateForeignCommunity(
     .update(communitiesTable)
     .set(foreignCommunity)
     .where(and(eq(communitiesTable.id, id), eq(communitiesTable.foreign, true)))
-  // verifiedAt is not in the cache
+  // verifiedAt is not announced: it is written every few minutes per community
   if (Object.keys(foreignCommunity).some((column) => column !== 'verifiedAt')) {
     foreignCommunitiesCache.invalidateEverywhere()
   }

@@ -113,6 +113,7 @@ describe('NativeDatabase', () => {
 
   it('takes queries only over a NativeDatabase', { skip: !native.hasNativeMysql }, () => {
     assert.throws(() => new native.NativeUserQueries({}), /Expected a NativeDatabase/)
+    assert.throws(() => new native.NativeCommunityQueries({}), /Expected a NativeDatabase/)
     assert.throws(() => new native.NativeContributionQueries({}), /Expected a NativeDatabase/)
     assert.throws(() => new native.NativeCreationGroupsQueries({}), /Expected a NativeDatabase/)
   })
@@ -124,6 +125,18 @@ describe('NativeDatabase', () => {
     for (const userId of [0, -1, 1.5, 2 ** 32, '1', undefined]) {
       assert.throws(() => contributions.openCreationSums(userId, 0, 1n, true), /userId/)
       assert.throws(() => creationGroups.newestCreationGroupIdForUser(userId), /userId/)
+    }
+  })
+
+  it('takes only a positive integer as authenticationTimeoutMs', {
+    skip: !native.hasNativeMysql,
+  }, () => {
+    const db = new native.NativeDatabase({ ...options, user: 'x' })
+    for (const timeoutMs of [undefined, 0, -1, 1.5, 2 ** 32, '600000']) {
+      assert.throws(
+        () => new native.NativeCommunityQueries(db, timeoutMs),
+        /authenticationTimeoutMs/,
+      )
     }
   })
 
