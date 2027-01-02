@@ -82,6 +82,10 @@ export interface RequestBudget {
   // together at SUPPORT_TICKET_WRITES_MAX_PER_REQUEST. The answer of a request that wrote stays
   // out of the log: it carries the words.
   supportTicketWritesServed: number
+  // Conversations with Crea read or gone on with (resumeChat, sendMessage), capped at
+  // CREA_CHATS_MAX_PER_REQUEST: every message is paid for. The answer of such a request stays out
+  // of the log: it holds what members wrote.
+  creaChatsServed: number
   // A member's own pictures of their contacts read (keptPictures, keptPictureFull), capped at
   // KEPT_PICTURES_MAX_PER_REQUEST; the list counts as KEPT_PICTURE_LIST_COUNTS. The answer of a
   // request that read one stays out of the log.
@@ -118,6 +122,7 @@ export const newRequestBudget = (): RequestBudget => ({
   userRemarksServed: 0,
   supportTicketReadsServed: 0,
   supportTicketWritesServed: 0,
+  creaChatsServed: 0,
   keptPicturesServed: 0,
   profilePicturesServed: 0,
   liteTokensServed: 0,

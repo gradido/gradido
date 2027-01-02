@@ -325,11 +325,17 @@ export type ContributionImageInsert = typeof contributionImagesTable.$inferInser
 // Anthropic Messages API is stateless, so the whole exchange lives here as a JSON array
 // in `messages` — that is the shape every access needs: read the complete thread, append
 // a user/assistant pair, save. Nothing ever reads or writes a single message.
+//
+// `kind`: the chat of the contributions page or that of the support page, each with its own
+// conversation.
 export const creachatThreadsTable = mysqlTable(
   'creachat_threads',
   {
     id: customUuid().primaryKey().notNull(),
     userId: int('user_id', { unsigned: true }).notNull(),
+    kind: varchar({ length: 16, enum: ['moderation', 'support'] })
+      .default('moderation')
+      .notNull(),
     messages: longtext().notNull(),
     createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
       .default(sql`current_timestamp(3)`)
@@ -394,6 +400,21 @@ export const creaRecordsTable = mysqlTable(
 
 export type CreaRecordSelect = typeof creaRecordsTable.$inferSelect
 export type CreaRecordInsert = typeof creaRecordsTable.$inferInsert
+
+// The community's own rules for Crea's support letters: one row for every save, the newest counts.
+// `basedOn` is the row the writer had before them, 0 for the first; unique, so that the second of
+// two saves from the same text is refused.
+export const creaSupportRulesTable = mysqlTable('crea_support_rules', {
+  id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
+  text: longtext().notNull(),
+  basedOn: int('based_on', { unsigned: true }).notNull().unique(),
+  createdBy: int('created_by', { unsigned: true }).notNull(),
+  createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
+    .default(sql`current_timestamp(3)`)
+    .notNull(),
+})
+
+export type CreaSupportRulesInsert = typeof creaSupportRulesTable.$inferInsert
 
 // A single-row singleton (id = 1), no autoincrement.
 export const creaSettingsTable = mysqlTable('crea_settings', {

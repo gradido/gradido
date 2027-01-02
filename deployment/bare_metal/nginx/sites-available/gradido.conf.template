@@ -95,6 +95,8 @@ server {
     location /graphql {
         limit_req zone=backend burst=40 nodelay;
         limit_conn addr 20;
+        # Crea writes a letter in up to a minute and more; nginx gives up after 60s by default
+        proxy_read_timeout 180s;
         proxy_http_version 1.1;
         proxy_set_header   Upgrade $http_upgrade;
         proxy_set_header   Connection 'upgrade';

@@ -58,6 +58,10 @@ export const MATCHING_ENTRY_SUMMARY_MAX_CHARS = 160
 // The name of the language model that wrote a message to a contribution: the length of its
 // column (`contribution_messages.ai_model`, varchar(64)). Model ids run some 25 characters today.
 export const AI_MODEL_MAX_CHARS = 64
+// A community's own rules for Crea's support letters (crea_support_rules): some ten pages. They go
+// with every question of the support's chat and are paid for with it, and they travel to the
+// server in one request, which takes 100 KB.
+export const CREA_SUPPORT_RULES_MAX_CHARS = 30_000
 
 // matching, the keying of an entry: a language model turns the one sentence a member
 // wrote into the words their entry can be found under, plus seven fields saying what

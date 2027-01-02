@@ -56,7 +56,11 @@ const MAX_HISTORY_CHARS = 200_000
 export interface CreaChatTurn {
   role: 'user' | 'assistant'
   content: string
+  /** What the answer cost in US dollars, null where its model has no known price (answerCost). */
+  costUsd?: number | null
 }
+
+export type CreaChatKind = CreachatThreadSelect['kind']
 
 export interface CreaChatThreadState {
   id: Uuid
@@ -87,7 +91,7 @@ function parseTurns(thread: CreachatThreadSelect): CreaChatTurn[] | undefined {
 }
 
 /**
- * The moderator's live thread, or undefined when there is none to resume.
+ * The moderator's live thread in the chat of `kind`, or undefined when there is none to resume.
  *
  * The sweep runs first and across every moderator, not only this one: scoped to the
  * caller it would never reach a moderator who stops opening the chat, and the retention
@@ -99,7 +103,10 @@ function parseTurns(thread: CreachatThreadSelect): CreaChatTurn[] | undefined {
  * than one row — two admin tabs both opening a chat, say — and the one he is working in
  * is the one he last wrote to.
  */
-export async function findActiveThread(userId: number): Promise<CreaChatThreadState | undefined> {
+export async function findActiveThread(
+  userId: number,
+  kind: CreaChatKind,
+): Promise<CreaChatThreadState | undefined> {
   const cutoff = idleCutoff()
 
   const deleted = await dbDeleteCreachatThreadsUnusedSince(cutoff)
@@ -109,34 +116,38 @@ export async function findActiveThread(userId: number): Promise<CreaChatThreadSt
     )
   }
 
-  const active = await dbSelectNewestLiveCreachatThread(userId, cutoff)
+  const active = await dbSelectNewestLiveCreachatThread(userId, kind, cutoff)
   if (!active.success) {
     return undefined
   }
   return { id: active.value.id, turns: parseTurns(active.value) ?? [] }
 }
 
-/** Loads one thread, scoped to its owner. Undefined when this moderator has no such thread. */
+/**
+ * Loads one thread, scoped to its owner and to the chat of `kind`. Undefined when this moderator
+ * has no such thread there: the rights of the support's chat are not those of the moderation's.
+ */
 export async function findOwnThread(
   threadId: Uuid,
   userId: number,
+  kind: CreaChatKind,
 ): Promise<CreaChatThreadState | undefined> {
   const result = await dbSelectCreachatThreadByIdAndUserId(threadId, userId)
-  if (!result.success) {
+  if (!result.success || result.value.kind !== kind) {
     return undefined
   }
   return { id: result.value.id, turns: parseTurns(result.value) ?? [] }
 }
 
 /**
- * Opens a thread for this moderator and returns its id, or undefined when the insert
+ * Opens a thread for this moderator in the chat of `kind` and returns its id, or undefined when the insert
  * was rejected. Returned rather than thrown: a rejected insert is an expected runtime
  * outcome, and the resolver has an error code for it that reaches the moderator in his
  * own language.
  */
-export async function createThread(userId: number): Promise<Uuid | undefined> {
+export async function createThread(userId: number, kind: CreaChatKind): Promise<Uuid | undefined> {
   const id = Uuid.v4()
-  const result = await dbInsertCreachatThread({ id, userId, messages: '[]' })
+  const result = await dbInsertCreachatThread({ id, userId, kind, messages: '[]' })
   if (!result.success) {
     logger.error(`could not open a creachat thread for user ${userId}`, result.error)
     return undefined

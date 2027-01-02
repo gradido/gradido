@@ -3,6 +3,7 @@ import { RoleNames } from '@enum/RoleNames'
 import { ApolloServerTestClient, cleanDB, resetToken, testEnvironment } from '@test/helpers'
 import { AppDatabase, DbUser, dbUpsertUserRole } from 'database'
 import { GraphQLError } from 'graphql'
+import { gql } from 'graphql-tag'
 import { getLogger as originalGetLogger } from 'log4js'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import {
@@ -78,6 +79,24 @@ const SETTINGS = { input: { model: 'claude-probe-value', effort: 'high', fastMod
 // defaultCreaModel()` - so anyone strengthening the save above by putting a real model
 // into it must not thereby arm a paid probe down here.
 const PROBE = { input: { model: null, effort: 'low', fastMode: false } }
+
+const creaSupportRules = gql`
+  query {
+    creaSupportRules {
+      id
+      text
+      createdByAlias
+    }
+  }
+`
+const setCreaSupportRules = gql`
+  mutation ($text: String!, $basedOn: Int!) {
+    setCreaSupportRules(text: $text, basedOn: $basedOn) {
+      id
+      text
+    }
+  }
+`
 
 describe('the Crea settings — only administrators', () => {
   let moderator: DbUser
@@ -159,6 +178,33 @@ describe('the Crea settings — only administrators', () => {
       // KI-moderator is the line that does not run.
       await setRole(moderator.id, RoleNames.MODERATOR)
     }
+  })
+
+  it("refuses to let a moderator read or write the rules for Crea's support letters", async () => {
+    await loginAs('bibi@bloxberg.de')
+    await expect(query({ query: creaSupportRules })).resolves.toEqual(unauthorized)
+    await expect(
+      mutate({ mutation: setCreaSupportRules, variables: { text: 'Mine', basedOn: 0 } }),
+    ).resolves.toEqual(unauthorized)
+  })
+
+  it('lets an administrator write them, and refuses a second save from the same text', async () => {
+    await loginAs('peter@lustig.de')
+    const first = await mutate({
+      mutation: setCreaSupportRules,
+      variables: { text: 'Ours', basedOn: 0 },
+    })
+    expect(first.errors).toBeUndefined()
+
+    const stale = await mutate({
+      mutation: setCreaSupportRules,
+      variables: { text: 'Theirs', basedOn: 0 },
+    })
+    expect(stale.errors).toEqual([new GraphQLError('CREA_SUPPORT_RULES_CHANGED')])
+    expect((await query({ query: creaSupportRules })).data?.creaSupportRules).toMatchObject({
+      text: 'Ours',
+      createdByAlias: 'peter',
+    })
   })
 
   it('lets an administrator read them', async () => {

@@ -73,6 +73,22 @@ export class FirstCreationSigner {
   reason: string
 }
 
+/** The community's own rules for Crea's support letters, with who saved them last and when. */
+@ObjectType()
+export class CreaSupportRules {
+  @Field(() => Int)
+  id: number
+
+  @Field()
+  text: string
+
+  @Field(() => Date)
+  createdAt: Date
+
+  @Field(() => String, { nullable: true })
+  createdByAlias: string | null
+}
+
 // Result of the admin "test model" probe: whether a tiny call to the chosen model
 // succeeded, plus a human-readable message (the model's reply, or the error).
 @ObjectType()

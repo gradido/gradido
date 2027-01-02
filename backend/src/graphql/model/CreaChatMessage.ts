@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { Uuid } from 'shared'
-import { Field, ObjectType } from 'type-graphql'
+import { Field, Float, ObjectType } from 'type-graphql'
 
 /**
  * One message in the moderator's chat with Crea (CreaChat).
@@ -26,11 +26,21 @@ export class CreaChatMessage {
   @Field(() => String, { nullable: true })
   errorCode?: string | null
 
-  public constructor(content: string, role: string, threadId?: Uuid | null) {
+  /** What an answer of Crea's cost in US dollars, null where her model has no known price. */
+  @Field(() => Float, { nullable: true })
+  costUsd?: number | null
+
+  public constructor(
+    content: string,
+    role: string,
+    threadId?: Uuid | null,
+    costUsd?: number | null,
+  ) {
     this.content = content
     this.role = role
     this.threadId = threadId ?? null
     this.errorCode = null
+    this.costUsd = costUsd ?? null
   }
 
   /** An empty assistant message that only names what went wrong. */

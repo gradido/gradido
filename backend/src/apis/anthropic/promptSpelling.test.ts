@@ -136,12 +136,24 @@ describe('the German Crea is shown', () => {
    * ⛔ The rule the fold was contradicting. It has to keep reaching the model, or the guard
    * above only holds the files somebody remembered to list.
    */
-  it('still tells Crea the rule, in both system prompts', () => {
+  it('still tells Crea the rule, in all three system prompts', () => {
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     const { buildCreaSystemPrompt, buildCreaChatSystemPrompt } = require('./crea/ruleset')
-    for (const prompt of [buildCreaSystemPrompt(), buildCreaChatSystemPrompt()]) {
+    const { supportPrompt } = require('./crea/support/prompt')
+    for (const prompt of [
+      buildCreaSystemPrompt(),
+      buildCreaChatSystemPrompt(),
+      supportPrompt('')[0],
+    ]) {
       expect(prompt).toContain('Verwende NIEMALS die Ersatzschreibweise')
       expect(prompt).toContain('"für" statt "fuer"')
     }
+  })
+
+  // One long template over many lines, which the scan above does not see.
+  it('writes no fold in the prompt of the support, but where the rule quotes it', () => {
+    const { SPELLING } = require('./crea/ruleset')
+    const { supportPrompt } = require('./crea/support/prompt')
+    expect(supportPrompt('')[0].replace(SPELLING, '')).not.toMatch(FOLDED_WORD)
   })
 })

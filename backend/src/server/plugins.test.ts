@@ -344,6 +344,15 @@ describe('the answer in the request log', () => {
     expect(traced).toBe('Response-Data: left out, it holds a support request')
   })
 
+  it('is left out where the request read or went on with a conversation with Crea', async () => {
+    const traced = await answerTraced(
+      { requestBudget: { ...newRequestBudget(), creaChatsServed: 1 } },
+      { sendMessage: { content: 'Liebe Ramona' } },
+    )
+    expect(traced).not.toContain('Ramona')
+    expect(traced).toBe('Response-Data: left out, it holds a conversation with Crea')
+  })
+
   it('is left out where the request wrote in the support', async () => {
     const traced = await answerTraced(
       { requestBudget: { ...newRequestBudget(), supportTicketWritesServed: 1 } },

@@ -43,6 +43,7 @@
       ]
     },
     "build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/frontend/src/locales/de.json"],
       "env": ["BUILD_COMMIT"]
     },
     "dev": {

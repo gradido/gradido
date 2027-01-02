@@ -99,6 +99,9 @@ export const logPlugin = {
             // A member's support request and its thread are between the member and the
             // moderation (SupportTicketResolver, SupportTicketModerationResolver).
             logger.trace('Response-Data: left out, it holds a support request')
+          } else if (requestContext.contextValue.requestBudget?.creaChatsServed) {
+            // What a moderator pastes into Crea's chat, a member wrote.
+            logger.trace('Response-Data: left out, it holds a conversation with Crea')
           } else if (
             requestContext.contextValue.requestBudget?.chatImagesServed ||
             requestContext.contextValue.requestBudget?.thankYouGreetingPicturesServed ||

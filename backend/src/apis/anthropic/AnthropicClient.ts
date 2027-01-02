@@ -30,11 +30,7 @@ import {
 import { memberRemarkSection } from './crea/memberRemark'
 import { CREA_BATCH_SCHEMA, CREA_OUTPUT_SCHEMA, CREA_REWRITE_SCHEMA } from './crea/outputSchema'
 import { applyCreaDeterministics } from './crea/postprocess'
-import {
-  buildCreaChatSystemPrompt,
-  buildCreaSystemPrompt,
-  moderatorDecisionLabel,
-} from './crea/ruleset'
+import { buildCreaSystemPrompt, moderatorDecisionLabel } from './crea/ruleset'
 import { type CreaEffort, resolveCreaModelParams } from './crea/settings'
 import {
   KEYING_INSTRUCTION,
@@ -45,6 +41,7 @@ import {
   keyingUserMessage,
   vocabularyAppendix,
 } from './matching/instruction'
+import { answerCost } from './price.logic'
 
 const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.apis.anthropic.AnthropicClient`)
 
@@ -404,29 +401,33 @@ export class AnthropicClient {
   }
 
   /**
-   * CreaChat: one turn of the moderator's running exchange in the admin chat window.
+   * CreaChat: one turn of the moderator's running exchange in the admin chat window, with the
+   * system prompt of the chat it is in, its parts cached each on its own, and what it cost in US
+   * dollars (answerCost).
    *
    * Unlike the evaluation calls this returns plain text, not JSON — the moderator
    * copies the answer straight into his reply to the participant. The Messages API is
    * stateless, so the caller passes the whole conversation so far and it travels with
-   * the request; only the rules prefix is cached, which is the part that repeats
+   * the request; only the system prompt is cached, which is the part that repeats
    * unchanged. Model, effort and fast mode come from the same admin settings as every
    * other Crea call.
    */
-  public async chatWithCrea(history: CreaChatTurn[], userMessage: string): Promise<string> {
+  public async chatWithCrea(
+    systemPrompt: string[],
+    history: CreaChatTurn[],
+    userMessage: string,
+  ): Promise<{ answer: string; costUsd: number | null }> {
     const params = await resolveCreaModelParams()
     const message = await this.createMessage(
       {
         model: params.model,
         max_tokens: params.maxTokens,
         thinking: params.thinking,
-        system: [
-          {
-            type: 'text',
-            text: buildCreaChatSystemPrompt(),
-            cache_control: { type: 'ephemeral' },
-          },
-        ],
+        system: systemPrompt.map((text) => ({
+          type: 'text' as const,
+          text,
+          cache_control: { type: 'ephemeral' as const },
+        })),
         messages: [
           ...history.map((turn) => ({ role: turn.role, content: turn.content })),
           { role: 'user' as const, content: userMessage },
@@ -444,7 +445,7 @@ export class AnthropicClient {
     // A cut-off answer would be copied into a mail to a participant mid-sentence, so
     // treat it as a failure rather than handing the moderator half a reply.
     this.assertNotTruncated(message, params.maxTokens)
-    return this.firstTextBlock(message)
+    return { answer: this.firstTextBlock(message), costUsd: answerCost(message) }
   }
 
   /**
