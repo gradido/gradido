@@ -404,15 +404,19 @@ export type CreaRecordInsert = typeof creaRecordsTable.$inferInsert
 // The community's own rules for Crea's support letters: one row for every save, the newest counts.
 // `basedOn` is the row the writer had before them, 0 for the first; unique, so that the second of
 // two saves from the same text is refused.
-export const creaSupportRulesTable = mysqlTable('crea_support_rules', {
-  id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
-  text: longtext().notNull(),
-  basedOn: int('based_on', { unsigned: true }).notNull().unique(),
-  createdBy: int('created_by', { unsigned: true }).notNull(),
-  createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
-    .default(sql`current_timestamp(3)`)
-    .notNull(),
-})
+export const creaSupportRulesTable = mysqlTable(
+  'crea_support_rules',
+  {
+    id: int({ unsigned: true }).autoincrement().primaryKey().notNull(),
+    text: longtext().notNull(),
+    basedOn: int('based_on', { unsigned: true }).notNull(),
+    createdBy: int('created_by', { unsigned: true }).notNull(),
+    createdAt: datetime('created_at', { mode: 'date', fsp: 3 })
+      .default(sql`current_timestamp(3)`)
+      .notNull(),
+  },
+  (table) => [uniqueIndex('crea_support_rules_based_on_unique').on(table.basedOn)],
+)
 
 export type CreaSupportRulesInsert = typeof creaSupportRulesTable.$inferInsert
 
