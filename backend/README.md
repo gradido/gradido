@@ -18,9 +18,10 @@ turbo seed:s
 ```
 
 XS, and on top of it 100 000 members over ten years with creations, transfers, transaction
-links, contribution messages, events and a year of chat: about 8 million rows, 1 million
-bookings, 2 GB, in roughly a quarter of an hour. The ratios come from production
-(`database/src/seeds/scaled/profile.ts`); the same run gives the same shape (seeded random).
+links, contribution messages, creation groups, events and a year of chat: about 8 million rows,
+1 million bookings, 2 GB, in roughly a quarter of an hour. The ratios come from production
+(`database/src/seeds/scaled/profile.ts`, which names the assumed ones); the same run gives the
+same shape (seeded random).
 
 - `SEED_MEMBERS=20000 turbo seed:s` makes a smaller S; everything else scales with it.
 - `SEED_DLT=true turbo seed:s` writes `dlt_transactions` as well, unverified and without a Hiero

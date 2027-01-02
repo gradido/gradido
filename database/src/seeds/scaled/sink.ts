@@ -2,6 +2,7 @@
 import { dbInsertChatConversationMemberRows } from '../../queries/chatConversationMembers'
 import { dbInsertChatConversations } from '../../queries/chatConversations'
 import { dbInsertChatMessages } from '../../queries/chatMessages'
+import { dbInsertContributionCreationGroupRows } from '../../queries/contributionCreationGroups'
 import { dbInsertContributionMessages } from '../../queries/contributionMessages'
 import { dbInsertContributions } from '../../queries/contributions'
 import { dbInsertDltTransactions } from '../../queries/dltTransactions'
@@ -45,6 +46,7 @@ class BatchedRows<T> {
 export function newScaledRowSink() {
   return {
     contributions: new BatchedRows(dbInsertContributions),
+    contributionCreationGroups: new BatchedRows(dbInsertContributionCreationGroupRows),
     contributionMessages: new BatchedRows(dbInsertContributionMessages),
     transactions: new BatchedRows(dbInsertTransactions),
     transactionReactions: new BatchedRows(dbInsertTransactionReactions),
