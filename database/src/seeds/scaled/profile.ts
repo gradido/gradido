@@ -82,6 +82,25 @@ export const CONTRIBUTION_OUTCOMES = [
 /** Contributions a moderator filed for the member, and contributions over a contribution link. */
 export const ADMIN_CONTRIBUTION_SHARE = 0.138
 export const LINK_CONTRIBUTION_SHARE = 0.024
+/**
+ * Creation groups, how many a creating member has on their list, and how many of those a
+ * contribution goes to. GROUP_SIZE_SPREAD: how unevenly the members are spread over the groups.
+ * shortcut: assumed, production-stats.sql counts them but the numbers were not read yet; take the
+ * production ratios once they are.
+ */
+export const CREATION_GROUP_COUNT = 50
+export const CREATION_GROUPS_PER_MEMBER = [
+  [0, 50],
+  [1, 35],
+  [2, 10],
+  [3, 5],
+] as const
+export const CREATION_GROUPS_PER_CONTRIBUTION = [
+  [0, 10],
+  [1, 80],
+  [2, 10],
+] as const
+export const GROUP_SIZE_SPREAD = 1
 /** Days a contribution is filed after the day it is for, at most (18 on average). */
 export const CONTRIBUTION_LATE_DAYS = 36
 

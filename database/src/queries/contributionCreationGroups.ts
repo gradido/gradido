@@ -3,6 +3,7 @@ import { asc, eq, inArray } from 'drizzle-orm'
 import { MySql2Database } from 'drizzle-orm/mysql2'
 import { DrizzleTransaction, drizzleDb } from '../AppDatabase'
 import {
+  ContributionCreationGroupInsert,
   CreationGroupSelect,
   contributionCreationGroupsTable,
   creationGroupsTable,
@@ -42,6 +43,16 @@ export async function dbInsertContributionCreationGroups(
   await tx
     .insert(contributionCreationGroupsTable)
     .values(creationGroupIds.map((creationGroupId) => ({ contributionId, creationGroupId })))
+}
+
+/** Many links in one statement, for the seed. */
+export async function dbInsertContributionCreationGroupRows(
+  rows: ContributionCreationGroupInsert[],
+): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(contributionCreationGroupsTable).values(rows)
 }
 
 /** Takes the contribution out of all its groups. */

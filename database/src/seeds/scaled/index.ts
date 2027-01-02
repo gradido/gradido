@@ -9,6 +9,7 @@ import { SEED_BATCH_SIZE } from '../factory/batchSize'
 import { SeedBookingState } from '../factory/creation'
 import { buildSeedUserRows, insertSeedUserRows, SeedUserRows } from '../factory/user'
 import { seedChat, seedFavorites } from './chat'
+import { CreationGroupChoice, seedCreationGroups } from './creationGroups'
 import { buildForeignMembers, buildScaledMembers, PopularityPicker, ScaledMember } from './members'
 import {
   ACTIVATION_DELAY_MS,
@@ -44,7 +45,7 @@ export interface ScaledSeedOptions {
 
 /**
  * Seed size S: 100 000 members over ten years, with creations, transfers, transaction links,
- * contribution messages, events and a year of chat, in the ratios production shows per active
+ * contribution messages, creation groups, events and a year of chat, in the ratios production shows per active
  * member (profile.ts). About 8 million rows, 2 GB.
  */
 export async function seedScaled(options: ScaledSeedOptions): Promise<Record<string, number>> {
@@ -60,11 +61,15 @@ export async function seedScaled(options: ScaledSeedOptions): Promise<Record<str
   )
   const foreignMembers = await seedForeignMembers(members.length, random, start, now)
   options.log(`S: ${members.length} members and ${foreignMembers} foreign ones written`)
+  // random numbers of their own: the rest of S stays as it was without groups
+  const creationGroups = new CreationGroupChoice(new SeedRandom(options.seed + 1), members)
+  const userCreationGroups = await seedCreationGroups(creationGroups)
   const context: SimulationContext = {
     random,
     members,
     moderators: members.slice(ADMIN_COUNT, ADMIN_COUNT + MODERATOR_COUNT),
     picker: new PopularityPicker(members),
+    creationGroups,
     booking: options.booking,
     ids: {
       contribution: options.firstContributionId,
@@ -83,7 +88,12 @@ export async function seedScaled(options: ScaledSeedOptions): Promise<Record<str
   await seedChat(context)
   await seedFavorites(context)
   await flushScaledRowSink(context.sink)
-  return { users: members.length, foreignUsers: foreignMembers, ...scaledRowCounts(context.sink) }
+  return {
+    users: members.length,
+    foreignUsers: foreignMembers,
+    userCreationGroups,
+    ...scaledRowCounts(context.sink),
+  }
 }
 
 async function seedScaledMembers(

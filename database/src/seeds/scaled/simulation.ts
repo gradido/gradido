@@ -18,6 +18,7 @@ import {
 import { SeedBookingState } from '../factory/creation'
 import { bookingRow } from '../factory/transaction'
 import { transactionLinkCode } from '../factory/transactionLink'
+import { CreationGroupChoice } from './creationGroups'
 import { PopularityPicker, ScaledMember, seedText } from './members'
 import {
   ADMIN_CONTRIBUTION_SHARE,
@@ -95,6 +96,7 @@ export interface SimulationContext {
   members: ScaledMember[]
   moderators: ScaledMember[]
   picker: PopularityPicker
+  creationGroups: CreationGroupChoice
   booking: SeedBookingState
   ids: { contribution: number; transactionLink: number }
   contributionLinkCount: number
@@ -221,6 +223,8 @@ async function fileContribution(
         : ContributionType.USER,
     status: ContributionStatus.PENDING,
     moderatorId: byModerator ? moderator.id : null,
+    // as the server stamps a contribution it is given groups for, also none
+    creationGroupsSetAt: overLink ? null : createdAt,
     contributionLinkId:
       overLink && context.contributionLinkCount > 0
         ? random.int(1, context.contributionLinkCount)
@@ -356,7 +360,15 @@ async function confirmContribution(
 }
 
 async function writeContribution(context: SimulationContext, contribution: OpenContribution) {
-  await context.sink.contributions.add(contribution.row)
+  const { row } = contribution
+  await context.sink.contributions.add(row)
+  for (const creationGroupId of context.creationGroups.forContribution(row.userId)) {
+    await context.sink.contributionCreationGroups.add({
+      contributionId: row.id,
+      creationGroupId,
+      createdAt: row.createdAt,
+    })
+  }
   for (const message of contribution.messages) {
     await context.sink.contributionMessages.add(message)
   }

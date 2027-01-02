@@ -7,6 +7,7 @@ import {
   CreationGroupInsert,
   CreationGroupSelect,
   creationGroupsTable,
+  UserCreationGroupInsert,
   userCreationGroupsTable,
 } from '../schemas/drizzle.schema'
 
@@ -183,4 +184,25 @@ export async function dbReplaceUserCreationGroups(
       )
     }
   })
+}
+
+/** Many groups in one statement, for the seed. */
+export async function dbInsertCreationGroups(
+  rows: Omit<CreationGroupInsert, 'tagKey'>[],
+): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb()
+    .insert(creationGroupsTable)
+    .values(rows.map((row) => ({ ...row, tagKey: creationGroupTagKey(row.tag) })))
+  creationGroupsCache.invalidateEverywhere()
+}
+
+/** Many entries of the members' personal lists in one statement, for the seed. */
+export async function dbInsertUserCreationGroups(rows: UserCreationGroupInsert[]): Promise<void> {
+  if (rows.length === 0) {
+    return
+  }
+  await drizzleDb().insert(userCreationGroupsTable).values(rows)
 }
