@@ -492,14 +492,21 @@ input.rounded-input {
    15px anyone had written.
 
    `--page-text-inset` is the 24px a box would have given what stands on the page rather
-   than in it (the top row of the sign-in pages). Nothing above this width, where the page
-   has no edge of its own to make up for. */
+   than in it (the top row of the sign-in pages). `page-text` takes it: a section label, an
+   empty list's sentence, the steps above a form -- in line with the text inside the boxes
+   instead of 6px from the bezel. Nothing above this width, where the page has no edge of its
+   own to make up for. */
 @media screen and (width <= 1024.98px) {
   #app > #app {
     --page-text-inset: 24px;
 
     padding-left: 6px;
     padding-right: 6px;
+  }
+
+  .page-text {
+    padding-left: var(--page-text-inset);
+    padding-right: var(--page-text-inset);
   }
 }
 

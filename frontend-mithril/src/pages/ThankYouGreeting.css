@@ -1,0 +1,275 @@
+/* AI-GENERATED — not an architecture reference */
+/* The three steps of a greeting, each with its own address. */
+.thank-you-greeting {
+  --tyg-accent: #8a6124;
+  --tyg-accent-line: #c58d38;
+  --tyg-on-accent: #fff;
+  --tyg-chosen-ground: #fdf6e3;
+}
+
+.dark-mode .thank-you-greeting {
+  --tyg-accent: #e6bd70;
+  --tyg-on-accent: #23262b;
+  --tyg-chosen-ground: #3a3424;
+}
+
+.thank-you-greeting .tyg-head {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin-bottom: 1rem;
+}
+
+.thank-you-greeting .tyg-back {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-block-start: -11px;
+  margin-inline-start: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+
+.thank-you-greeting .tyg-back:disabled {
+  opacity: 0.4;
+}
+
+.thank-you-greeting .tyg-steps {
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: 26rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.thank-you-greeting .tyg-step {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 4px;
+  align-items: center;
+  min-width: 0;
+  color: var(--bs-secondary-color, #6c757d);
+  text-align: center;
+}
+
+.thank-you-greeting .tyg-step + .tyg-step::before {
+  position: absolute;
+  top: 11px;
+  right: calc(50% + 15px);
+  width: calc(100% - 30px);
+  height: 1px;
+  background: var(--bs-border-color, #c9ced3);
+  content: '';
+}
+
+.thank-you-greeting .tyg-step.is-current,
+.thank-you-greeting .tyg-step.is-passed {
+  color: var(--tyg-accent);
+}
+
+.thank-you-greeting .tyg-step.is-current::before,
+.thank-you-greeting .tyg-step.is-passed::before {
+  background: var(--tyg-accent);
+}
+
+.thank-you-greeting .tyg-step-mark {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid currentcolor;
+  border-radius: 50%;
+  font-size: 0.75rem;
+}
+
+.thank-you-greeting .tyg-step.is-current .tyg-step-mark,
+.thank-you-greeting .tyg-step.is-passed .tyg-step-mark {
+  border-color: var(--tyg-accent);
+  background: var(--tyg-accent);
+  color: var(--tyg-on-accent);
+}
+
+.thank-you-greeting .tyg-step-name {
+  max-width: 100%;
+  padding: 0 2px;
+  overflow-wrap: anywhere;
+}
+
+.thank-you-greeting .tyg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+  padding: 1.25rem;
+}
+
+.thank-you-greeting .tyg-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.thank-you-greeting .tyg-label {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+/* a field of the form: label, input and hint as the fields around it, at the same gaps */
+.thank-you-greeting .tyg-field .b-form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* the size of `.small`, as the hints of the other fields: the template's 80 %, not Bootstrap's */
+.thank-you-greeting .tyg-field .form-text {
+  margin: 0;
+  font-size: 80%;
+}
+
+/* the form's button stands under the card, in the middle, as the other steps' buttons */
+.thank-you-greeting .tyg-words {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.thank-you-greeting .tyg-words > .tyg-card {
+  align-self: stretch;
+}
+
+.thank-you-greeting .tyg-submit {
+  margin-top: 1.25rem;
+}
+
+.thank-you-greeting .tyg-hint,
+.thank-you-greeting .tyg-line-group-title {
+  color: var(--bs-secondary-color, #6c757d);
+}
+
+.thank-you-greeting .tyg-line-group + .tyg-line-group {
+  margin-top: 6px;
+}
+
+.thank-you-greeting .tyg-line-group-title {
+  margin-bottom: 4px;
+}
+
+.thank-you-greeting .tyg-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.thank-you-greeting .tyg-chip {
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid var(--bs-border-color, #ced4da);
+  border-radius: 22px;
+  background: var(--bs-body-bg, #fff);
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.thank-you-greeting .tyg-chip.is-chosen {
+  border-color: var(--tyg-accent-line);
+  box-shadow: inset 0 0 0 1px var(--tyg-accent-line);
+  background: var(--tyg-chosen-ground);
+  color: var(--tyg-accent);
+  font-weight: 700;
+}
+
+.thank-you-greeting .tyg-line-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+
+.thank-you-greeting .tyg-link {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: rgba(var(--bs-link-color-rgb), 1);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-align: start;
+}
+
+.thank-you-greeting .tyg-link:hover,
+.thank-you-greeting .tyg-link[aria-pressed='true'] {
+  text-decoration: underline;
+}
+
+.thank-you-greeting .tyg-error {
+  color: #b02a37;
+}
+
+.dark-mode .thank-you-greeting .tyg-error {
+  color: var(--bs-form-invalid-color, #ea868f);
+}
+
+.thank-you-greeting .tyg-amount label {
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.thank-you-greeting .tyg-amount input {
+  max-width: 10rem;
+}
+
+.thank-you-greeting .tyg-amount fieldset,
+.thank-you-greeting .tyg-amount .form-group {
+  margin-bottom: 0;
+}
+
+.thank-you-greeting .tyg-paper {
+  width: min(24rem, calc(100% - 48px));
+  margin: 0 auto 1rem;
+  font-size: 16px;
+}
+
+.thank-you-greeting .tyg-note {
+  color: var(--bs-secondary-color, #6c757d);
+  line-height: 1.5;
+}
+
+.thank-you-greeting .tyg-notice {
+  margin-bottom: 1rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.thank-you-greeting .tyg-actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 1.25rem;
+}
+
+.thank-you-greeting .tyg-back:focus-visible,
+.thank-you-greeting .tyg-link:focus-visible,
+.thank-you-greeting .tyg-chip:focus-visible {
+  outline: 2px solid var(--tyg-accent);
+  outline-offset: 2px;
+}

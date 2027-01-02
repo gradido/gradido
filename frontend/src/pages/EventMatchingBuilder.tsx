@@ -1,10 +1,11 @@
 // AI-GENERATED — not an architecture reference
+
 import { BButton, BContainer, BFormCheckbox } from 'bootstrap-vue-next'
+import { qrCodeOptions, renderQrCodeCanvas } from 'shared/browser'
 import { computed, defineComponent, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppToast } from '@/composables/useToast'
 import CONFIG from '@/config'
-import { qrCodeOptions, renderQrCodeCanvas } from '@/utils/qrCode'
 import classes from './EventMatchingBuilder.module.scss'
 
 // The sentence becomes the `summary` of a matching entry, which holds 160 characters.

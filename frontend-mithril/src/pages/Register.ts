@@ -2,14 +2,10 @@
 
 import CONFIG from '@frontend/config'
 import m from 'mithril'
-import * as v from 'valibot'
+import { accountFields } from '@/components/fragments/accountFields'
 import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { BusyButton } from '@/components/ui/BusyButton'
-import { emailField } from '@/components/ui/form/emailField'
-import { Field } from '@/components/ui/form/Field'
 import { Form } from '@/components/ui/form/Form'
-import { NewPasswordFields } from '@/components/ui/form/NewPasswordFields'
-import { RequiredCheckbox } from '@/components/ui/form/RequiredCheckbox'
 import { Message } from '@/components/ui/Message'
 import { toastError } from '@/components/ui/Toasts'
 import { authWay } from '@/data/AuthWayAttrs'
@@ -18,13 +14,7 @@ import { projectBranding } from '@/data/Resource'
 import { createUser } from '@/graphql/account'
 import { request } from '@/graphql/client'
 import { locale, t } from '@/i18n'
-import {
-  type AuthWayAttrs,
-  emailFieldSchema,
-  firstNameFieldSchema,
-  lastNameFieldSchema,
-  newPasswordSchema,
-} from '@/schema'
+import { type AuthWayAttrs, accountFieldsSchema } from '@/schema'
 import { booleanAnswer } from '@/schema/Answer'
 
 export type RegisterAttrs = AuthWayAttrs
@@ -70,14 +60,7 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
     const notice = (text: string, test: string, role?: string) =>
       m('p.alert.gradido-border-radius', { role, 'data-test': test }, text)
     // built anew with every draw: the sentences name the field in the language shown
-    const newPassword = newPasswordSchema()
-    const schema = v.object({
-      firstname: firstNameFieldSchema(),
-      lastname: lastNameFieldSchema(),
-      email: emailFieldSchema(),
-      // asked for only where a member vouches
-      newPassword: v.optional(newPassword),
-    })
+    const schema = accountFieldsSchema()
     return m(
       '#registerform',
       m(
@@ -129,55 +112,13 @@ export class Register implements m.ClassComponent<RegisterAttrs> {
             },
             submitBusyButton: m(BusyButton, { class: 'btn-gradido' }, t('signup')),
           },
-          m(
-            '.row',
-            m(
-              '.col-sm-12.col-md-6.mb-3',
-              m(Field<typeof schema.entries.firstname>, {
-                label: t('form.firstname'),
-                name: 'firstname',
-                id: 'registerFirstname',
-                schema: schema.entries.firstname,
-                placeholder: t('form.firstname'),
-              }),
-            ),
-            m(
-              '.col-sm-12.col-md-6.mb-3',
-              m(Field<typeof schema.entries.lastname>, {
-                label: t('form.lastname'),
-                name: 'lastname',
-                id: 'registerLastname',
-                schema: schema.entries.lastname,
-                placeholder: t('form.lastname'),
-              }),
-            ),
-          ),
-          m('.row', m('.col', emailField(schema.entries.email))),
-          vouched
-            ? [
-                m(NewPasswordFields, { schema: newPassword }),
-                m(
-                  'p.text-muted.account-fields-hint',
-                  { 'data-test': 'register-guarantor-hint' },
-                  referrerAlias
-                    ? t('site.signup.guarantorHint', { name: referrerAlias })
-                    : t('site.signup.guarantorHintAnonymous'),
-                ),
-              ]
-            : undefined,
-          m(
-            '.row',
-            m(
-              '.col-12.my-4',
-              m(
-                RequiredCheckbox,
-                // balanced: in Open Sans "Ich stimme der Datenschutzerklärung zu." breaks after
-                // "Datenschutzerklärung" on the usual iPhones, and "zu." stood alone
-                { id: 'registerCheckbox', name: 'agree', class: 'gradido-global-text-balance' },
-                // a text of the wallet's own, with the link to the privacy policy in it
-                m('span.text-muted', m.trust(t('site.signup.agree'))),
-              ),
-            ),
+          accountFields(
+            schema,
+            vouched
+              ? referrerAlias
+                ? t('site.signup.guarantorHint', { name: referrerAlias })
+                : t('site.signup.guarantorHintAnonymous')
+              : undefined,
           ),
           this.#guarantorRefusal === 'failed'
             ? notice(t('site.signup.guarantorFailed'), 'register-guarantor-failed', 'alert')

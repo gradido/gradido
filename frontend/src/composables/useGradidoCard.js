@@ -1,5 +1,6 @@
 // AI-GENERATED — not an architecture reference
 
+import { renderQrCodeCanvas } from 'shared/browser'
 import { useApolloClient } from '@vue/apollo-composable'
 import { useI18n } from 'vue-i18n'
 import { useWalletStore } from '@/store/useWalletStore'
@@ -11,7 +12,6 @@ import { cardSlogan } from '@/utils/cardSlogan'
 import { gradidoAddress, memberAlias } from '@/utils/gradidoAddress'
 import { cardFileName, drawGradidoCard } from '@/utils/gradidoCard'
 import { printSheet } from '@/utils/printSheet'
-import { renderQrCodeCanvas } from '@/utils/qrCode'
 
 /**
  * The member's own printable Gradido card.

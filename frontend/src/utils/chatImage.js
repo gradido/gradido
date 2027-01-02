@@ -178,7 +178,7 @@ export const openChatImage = async (file, { read = readChatImageFile } = {}) => 
  * place the picture goes into, which stands where the picture does not fill the frame.
  *
  * @param {{ image: CanvasImageSource, width: number, height: number }} source
- * @param {typeof CHAT_IMAGE_UNEDITED} edit
+ * @param {import('./chatImageEdit').ChatImageEdit} edit
  */
 export const drawChatImage = (source, edit, width, height) => {
   const canvas = document.createElement('canvas')
@@ -215,7 +215,7 @@ export const drawChatImage = (source, edit, width, height) => {
  * one for the page its link opens as (utils/thankYouPicture).
  *
  * @param {{ image: CanvasImageSource, width: number, height: number }} source from openChatImage
- * @param {typeof CHAT_IMAGE_UNEDITED} edit what the member did in the editor
+ * @param {import('./chatImageEdit').ChatImageEdit} edit what the member did in the editor
  */
 export const encodeChatImage = async (
   source,

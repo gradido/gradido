@@ -69,14 +69,24 @@ export const sameElementPicture = async (
   // from the top: where the page stood decides which end of an element higher than the window is seen
   await page.evaluate(() => scrollTo(0, 0))
   await element.scrollIntoViewIfNeeded()
-  // a window still sliding in: the old wallet's picture would take the end of the slide in the
-  // place measured at its start
+  // Still at rest, and nothing sliding, both at once: a box that opens a frame after the click
+  // (the old wallet's collapse) slides only after a first look found nothing running, and a
+  // page that draws no frame under load holds a sliding box at one place for a while. A
+  // picture of it would take the end of the slide in a place measured halfway.
   let measured: string | undefined
   await expect
     .poll(
       async () => {
+        const sliding = await page.evaluate(() =>
+          document
+            .getAnimations()
+            .some(
+              (animation) =>
+                animation instanceof CSSTransition && animation.playState === 'running',
+            ),
+        )
         const now = JSON.stringify(await element.boundingBox())
-        const still = now === measured
+        const still = now === measured && !sliding
         measured = now
         return still
       },

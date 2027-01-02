@@ -4,14 +4,14 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { useThankYouCheque } from './useThankYouCheque'
 
 const mockDrawCheque = vi.fn().mockResolvedValue('data:image/png;base64,cheque')
-vi.mock('@/utils/thankYouCheque', () => ({
+vi.mock('../../../shared/src/print/thankYouCheque', () => ({
   drawCheque: (...args) => mockDrawCheque(...args),
   chequeFileName: (occasion, amount) => `${amount} GDD - ${occasion}.png`,
 }))
 
 const mockQrCanvas = { width: 360 }
 const mockRenderQrCodeCanvas = vi.fn().mockResolvedValue(mockQrCanvas)
-vi.mock('@/utils/qrCode', () => ({
+vi.mock('../../../shared/src/print/qrCode', () => ({
   renderQrCodeCanvas: (...args) => mockRenderQrCodeCanvas(...args),
 }))
 

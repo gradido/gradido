@@ -1,15 +1,11 @@
 // AI-GENERATED — not an architecture reference
 import { describe, expect, it } from 'bun:test'
-import { avatarColorIndex } from './AvatarColor.logic'
+import { AVATAR_COLOR_PALETTE, avatarColorIndex, avatarPaletteEntry } from './AvatarColor.logic'
 
-// The full backend-against-frontend comparison lives on the wallet side
-// (frontend/src/utils/avatarColorIndex.drift.spec.js), where both implementations can
-// be loaded. What is pinned here are known values, so a change to the hash fails in
-// this package too — next to the file that changed.
+// Pinned on purpose: a change to the palette or to the hash would repaint every circle,
+// printed ones included, so it has to fail here first.
 describe('avatarColorIndex', () => {
-  // The same three pairs frontend/src/utils/avatarColor.spec.js pins as colours:
-  // index 8 is #2B6CB0, 0 is #4A5568, 2 is #805AD5. A circle colour is printed on
-  // cards members hand out and cannot take back, so it has to fail here first.
+  // the three pairs avatarPaletteEntry pins below as colours
   it('keeps the indexes the wallet has always computed', () => {
     expect(avatarColorIndex('Bernd', 'Hueckstaedt')).toBe(8)
     expect(avatarColorIndex('Anna', 'Aal')).toBe(0)
@@ -46,6 +42,37 @@ describe('avatarColorIndex', () => {
         expect(index).toBeLessThan(10)
         expect(Number.isInteger(index)).toBe(true)
       }
+    }
+  })
+})
+
+describe('avatarPaletteEntry', () => {
+  it('gives the same seed the same colour every time', () => {
+    expect(avatarPaletteEntry('BH')).toEqual(avatarPaletteEntry('BH'))
+  })
+
+  it('keeps the colours it has handed out so far', () => {
+    expect(avatarPaletteEntry('BH').bg).toBe('#2B6CB0')
+    expect(avatarPaletteEntry('AA').bg).toBe('#4A5568')
+    expect(avatarPaletteEntry('MK').bg).toBe('#805AD5')
+  })
+
+  it('lands where avatarColorIndex does for the same initials', () => {
+    expect(avatarPaletteEntry('BH')).toBe(
+      AVATAR_COLOR_PALETTE[avatarColorIndex('Bernd', 'Hueckstaedt')],
+    )
+  })
+
+  it('always answers, even without a seed', () => {
+    expect(AVATAR_COLOR_PALETTE).toContainEqual(avatarPaletteEntry(''))
+    expect(AVATAR_COLOR_PALETTE).toContainEqual(avatarPaletteEntry(null))
+    expect(AVATAR_COLOR_PALETTE).toContainEqual(avatarPaletteEntry(undefined))
+  })
+
+  it('offers white text on every background', () => {
+    for (const entry of AVATAR_COLOR_PALETTE) {
+      expect(entry.bg).toMatch(/^#[0-9A-F]{6}$/i)
+      expect(entry.text).toBe('#FFFFFF')
     }
   })
 })

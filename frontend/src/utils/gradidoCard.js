@@ -23,7 +23,7 @@
  * No white margin here, unlike the thank-you cheque. That one gets pasted into letters and
  * text pages, where the margin keeps three of them on a page. A card is printed and cut.
  *
- * The QR is not built here. It arrives as a finished canvas from utils/qrCode.ts -- the
+ * The QR is not built here. It arrives as a finished canvas from shared/src/print/qrCode.ts -- the
  * same generator the modal uses, so what gets printed is the code the screen would show.
  *
  * ## The contact lines, and why they are free-form
@@ -94,11 +94,9 @@
  * the button instead: place it, print at original size, cut.
  */
 
-import { avatarPaletteEntry } from './avatarColor'
-import { printFontReady } from './printFont'
 // The cheque's file-name sanitiser knows which characters Windows rejects and which names
 // it reserves. Reused rather than copied: that knowledge should exist once.
-import { chequeFileName } from './thankYouCheque'
+import { avatarPaletteEntry, chequeFileName, printFontReady } from 'shared/browser'
 
 const DPI = 300
 const mm = (value) => Math.round((value * DPI) / 25.4)
@@ -177,7 +175,7 @@ const MIDDLE_ROW = mm(28)
 // P-018 in the project notes holds it there.
 const QR_MAX = mm(28)
 
-// utils/qrCode.ts draws one module as an 8 x 8 block (`cellSize: 8`), so the canvas that
+// shared/src/print/qrCode.ts draws one module as an 8 x 8 block (`cellSize: 8`), so the canvas that
 // arrives here is always `modules * 8` pixels wide -- and at 300 dpi those 8 pixels are
 // 0.677 mm, comfortably above what a phone camera needs off paper. That is what makes
 // "draw it at its own size" the right default rather than a coincidence.
@@ -218,7 +216,7 @@ const ADDRESS_MIN_SIZE = mm(2.0)
 const ADDRESS_WIDTH = WIDTH - 2 * PADDING
 
 // Open Sans ships with the wallet (public/fonts/open-sans/) and is waited for before the first
-// word is measured -- see printFont.js. The families behind it only draw if the font cannot
+// word is measured -- see shared/src/print/printFont.ts. The families behind it only draw if the font cannot
 // be loaded at all.
 const FONT = '"Open Sans", Helvetica, Arial, sans-serif'
 const NAMESPACE = '/u/'
@@ -599,7 +597,7 @@ export const drawGradidoCard = async (data) => {
   // ⛔ The font is waited for here, with the pictures, BEFORE anything is measured: every line
   // of the card is sized by measuring it, and a canvas that does not have the font yet
   // measures the fallback. Every text the card sets goes in, as it is set, the fixed ones
-  // too -- the text decides which subsets of the font are fetched (printFont.js).
+  // too -- the text decides which subsets of the font are fetched (shared/src/print/printFont.ts).
   const [logo, watermark, picture] = await Promise.all([
     loadImage(IMAGES.logo),
     loadImage(IMAGES.watermark),

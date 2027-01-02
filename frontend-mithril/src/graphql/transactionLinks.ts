@@ -11,6 +11,12 @@ export const listTransactionLinks = gql`
         memo
         link
         validUntil
+        greeting {
+          motif
+          line
+          recipientName
+          hasPicture
+        }
       }
     }
   }
@@ -19,5 +25,31 @@ export const listTransactionLinks = gql`
 export const deleteTransactionLink = gql`
   mutation ($id: Int!) {
     deleteTransactionLink(id: $id)
+  }
+`
+
+/** A link, a thank-you greeting where `greeting` is given: with its small photo, if any. */
+export const createTransactionLink = gql`
+  mutation ($amount: GradidoUnit!, $memo: String!, $greeting: ThankYouGreetingInput) {
+    createTransactionLink(amount: $amount, memo: $memo, greeting: $greeting) {
+      id
+      amount
+      memo
+      link
+      validUntil
+      greeting {
+        motif
+        line
+        recipientName
+        hasPicture
+      }
+    }
+  }
+`
+
+// the large photo, once the link is there: the two do not fit into one request
+export const addThankYouGreetingPicture = gql`
+  mutation ($linkId: Int!, $picture: ChatImageInput!) {
+    addThankYouGreetingPicture(linkId: $linkId, picture: $picture)
   }
 `

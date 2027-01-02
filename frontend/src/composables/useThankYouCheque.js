@@ -1,14 +1,13 @@
 // AI-GENERATED — not an architecture reference
 
+import { chequeFileName, drawCheque, renderQrCodeCanvas } from 'shared/browser'
 import { useI18n } from 'vue-i18n'
 import { useWalletStore } from '@/store/useWalletStore'
 import CONFIG from '@/config'
 import { useAmountInText } from '@/composables/useAmountInText'
 import { useAppToast } from '@/composables/useToast'
-import { renderQrCodeCanvas } from '@/utils/qrCode'
 import { avatarLettering } from '@/utils/avatarLettering'
 import { gradidoAddress, memberAlias } from '@/utils/gradidoAddress'
-import { chequeFileName, drawCheque } from '@/utils/thankYouCheque'
 
 /**
  * The printable cheque for one transaction link.

@@ -2,10 +2,6 @@
 
 import { qrcanvas } from 'qrcanvas'
 
-// This file exists twice, once in the wallet and once in the admin, because the two
-// applications share no code. The copies are byte-identical and a test keeps them that
-// way: frontend/src/utils/qrCode.spec.js fails as soon as they drift apart.
-
 // The coin that sits in the middle of the code. The path is absolute on purpose: the
 // wallet serves it from its public folder at the root of the site, and the admin picks
 // it up from there, because it has no public folder of its own and nginx puts the wallet

@@ -92,3 +92,18 @@
   width: 1.5rem;
   height: 1.5rem;
 }
+
+.gdd-transaction .transaction-picture {
+  margin-bottom: 0.5rem;
+}
+
+.gdd-transaction .transaction-picture-image {
+  display: block;
+  width: 132px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 36 / 25;
+  border-radius: 10px;
+  background: #fbf3de;
+  object-fit: cover;
+}

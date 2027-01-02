@@ -5,16 +5,25 @@ import { collapseArrow } from '@/components/fragments/collapseArrow'
 import { textWithLinks } from '@/components/fragments/textWithLinks'
 import './BookingRow.css'
 import { avatarLettering } from '@frontend/utils/avatarLettering'
+import { memberAlias } from '@frontend/utils/gradidoAddress'
+import {
+  THANK_YOU_MOTIF_HEIGHT,
+  THANK_YOU_MOTIF_WIDTH,
+  thankYouMotif,
+} from '@frontend/utils/thankYouMotifs'
 import m from 'mithril'
 import { TransactionTypeId } from 'shared/browser'
+import { BASE_PATH } from '@/browser/basePath'
+import { ThankYouPhoto } from '@/components/greeting/ThankYouPhoto'
 import { zoomOf } from '@/components/member/AvatarZoom'
 import { LIST_AVATAR_SIZE, MemberAvatar } from '@/components/member/MemberAvatar'
 import { Collapse } from '@/components/ui/Collapse'
 import { IconType, VariantIcon } from '@/components/ui/VariantIcon'
 import { formatGddForView } from '@/components/ui/viewHelper'
+import { session } from '@/data/Session'
 import { d, t } from '@/i18n'
 import type { Booking } from '@/schema'
-import { faceOf } from '@/store/pictures'
+import { faceOf, greetingPhoto, transferPhoto } from '@/store/pictures'
 import { bookingKind, DecayInformation } from './DecayInformation'
 
 export type BookingRowAttrs = { booking: Booking }
@@ -138,6 +147,7 @@ export class BookingRow implements m.ClassComponent<BookingRowAttrs> {
                   // opened, the memo is to be marked and copied, not to close the row
                   onclick: (event: MouseEvent) => this.#open && event.stopPropagation(),
                 },
+                this.#open && this.#picture(booking),
                 textWithLinks(memo),
               ),
             ),
@@ -149,6 +159,37 @@ export class BookingRow implements m.ClassComponent<BookingRowAttrs> {
           m(DecayInformation, { booking }),
         ),
       ),
+    )
+  }
+
+  // The picture of the greeting the booking was made from, or of the transfer, above the memo of
+  // the opened row: a greeting's photo by the id of its link, a transfer's by this booking's.
+  #picture({ id, typeId, linkId, linkedUser, greeting, picture }: Booking) {
+    const shown = greeting ?? picture
+    const motif = shown?.hasPicture ? null : thankYouMotif(shown?.motif, t)
+    if (!shown?.hasPicture && !motif) {
+      return undefined
+    }
+    const member = session.getMember()
+    const sender =
+      typeId === TransactionTypeId.SEND
+        ? memberAlias(member?.alias, member?.gradidoID)
+        : memberAlias(linkedUser.alias, linkedUser.gradidoID)
+    return m(
+      '.transaction-picture',
+      { 'data-test': 'transaction-picture' },
+      motif
+        ? m('img.transaction-picture-image', {
+            src: BASE_PATH + motif.src,
+            alt: motif.name,
+            width: THANK_YOU_MOTIF_WIDTH,
+            height: THANK_YOU_MOTIF_HEIGHT,
+          })
+        : m(ThankYouPhoto, {
+            photo: greeting && linkId ? greetingPhoto(linkId) : transferPhoto(id),
+            class: 'transaction-picture-image',
+            alt: t('thank-you-greeting.photo-of', { name: String(sender) }),
+          }),
     )
   }
 

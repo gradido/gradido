@@ -2,8 +2,8 @@
 
 .avatarCropper :global(.avatar-frame) {
   position: relative;
-  width: var(--frame-size);
-  height: var(--frame-size);
+  width: 280px;
+  height: 280px;
   margin: 0 auto 12px;
   border-radius: 14px;
   overflow: hidden;
@@ -15,17 +15,6 @@
 
 .avatarCropper :global(.avatar-frame.is-dragging) {
   cursor: grabbing;
-}
-
-/* Sized by the element, not by its attributes: the canvas is FRAME pixels wide in its own
-   coordinates, and the stylesheet must not stretch it to something else -- the crop is
-   computed against FRAME, so a different display size would quietly show a different
-   square than it stores. */
-.avatarCropper :global(.avatar-preview) {
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
 }
 
 .avatarCropper :global(.avatar-mask) {

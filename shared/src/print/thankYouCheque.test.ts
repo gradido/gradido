@@ -1,14 +1,14 @@
 // AI-GENERATED — not an architecture reference
 
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { avatarPaletteEntry } from './avatarColor'
-import { chequeFileName, drawCheque, wrapText } from './thankYouCheque'
+import { afterAll, beforeEach, describe, expect, it } from 'bun:test'
+import { avatarPaletteEntry } from '../data/AvatarColor.logic'
+import { type ChequeData, chequeFileName, drawCheque, wrapText } from './thankYouCheque'
 
 // There is no canvas in the test environment. `wrapText` only needs measureText,
 // mocked here with a fixed character width so the line breaks are predictable.
-const ctxWithCharWidth = (width) => ({
-  measureText: (text) => ({ width: text.length * width }),
-})
+function ctxWithCharWidth(width: number) {
+  return { measureText: (text: string) => ({ width: text.length * width }) }
+}
 
 describe('chequeFileName', () => {
   it('takes the occasion and puts the amount first', () => {
@@ -93,20 +93,22 @@ describe('wrapText', () => {
 // There is no canvas in the test environment, so one is recorded instead of drawn. Every
 // call keeps the fill colour that was set when it happened -- otherwise a test could only
 // see that something was painted, not what.
-const recordingContext = () => {
-  const calls = []
-  const ctx = {
+type Call = { name: string; args: unknown[]; fillStyle: unknown; font: unknown }
+
+function recordingContext() {
+  const calls: Call[] = []
+  const ctx: Record<string, unknown> = {
     fillStyle: '',
     strokeStyle: '',
     font: '',
     lineWidth: 0,
     textAlign: 'left',
     textBaseline: 'alphabetic',
-    measureText: (text) => ({ width: String(text).length * 10 }),
+    measureText: (text: unknown) => ({ width: String(text).length * 10 }),
   }
   const record =
-    (name) =>
-    (...args) => {
+    (name: string) =>
+    (...args: unknown[]) => {
       calls.push({ name, args, fillStyle: ctx.fillStyle, font: ctx.font })
     }
   for (const name of [
@@ -124,74 +126,75 @@ const recordingContext = () => {
   ]) {
     ctx[name] = record(name)
   }
-  ctx.calls = calls
-  return ctx
+  return { ctx, calls }
 }
 
-const CHEQUE = {
-  qrCanvas: { width: 360, isTheQr: true },
-  kind: 'thankYou',
-  // The shape the wallet really sends since Option B: the community up top, the circle
-  // lettered from the alias while its colour hashes from the real initials (AS-010).
-  name: 'KI Playground',
-  initials: 'BE',
-  colorSeed: 'BH',
-  headline: 'bernd sends you 20 Gradido.',
-  memo: 'Thank you for the evening',
-  hintLine: 'Scan the QR code!',
-  validLine: 'Valid until 26.08.2026.',
-  host: 'ki-playground.gradido.net',
-  alias: 'bernd',
+// made once the test's document is there
+function cheque(): ChequeData {
+  return {
+    qrCanvas: Object.assign(document.createElement('canvas'), { width: 360 }),
+    kind: 'thankYou',
+    // The shape the wallet really sends since Option B: the community up top, the circle
+    // lettered from the alias while its colour hashes from the real initials (AS-010).
+    name: 'KI Playground',
+    initials: 'BE',
+    colorSeed: 'BH',
+    headline: 'bernd sends you 20 Gradido.',
+    memo: 'Thank you for the evening',
+    hintLine: 'Scan the QR code!',
+    validLine: 'Valid until 26.08.2026.',
+    host: 'ki-playground.gradido.net',
+    alias: 'bernd',
+  }
 }
 
 describe('drawCheque', () => {
-  let ctx
-  let createElement
+  let recorded: ReturnType<typeof recordingContext>
 
+  // No browser here: a document whose only canvas is the recording one, and pictures that
+  // are there as soon as they are asked for.
   beforeEach(() => {
-    ctx = recordingContext()
-    const original = document.createElement.bind(document)
-    createElement = vi.spyOn(document, 'createElement').mockImplementation((tag) => {
-      if (tag !== 'canvas') return original(tag)
-      return {
-        width: 0,
-        height: 0,
-        getContext: () => ctx,
-        toDataURL: () => 'data:image/png;base64,cheque',
-      }
-    })
+    recorded = recordingContext()
+    Object.assign(globalThis, {
+      document: {
+        createElement: () => ({
+          width: 0,
+          height: 0,
+          getContext: () => recorded.ctx,
+          toDataURL: () => 'data:image/png;base64,cheque',
+        }),
+      },
+      Image: class {
+        width = 500
+        height = 147
+        onload?: () => void
+        #src = ''
 
-    vi.stubGlobal(
-      'Image',
-      class {
-        constructor() {
-          this.width = 500
-          this.height = 147
-        }
-
-        set src(value) {
-          this._src = value
+        set src(value: string) {
+          this.#src = value
           queueMicrotask(() => this.onload?.())
         }
 
         get src() {
-          return this._src
+          return this.#src
         }
       },
-    )
+    })
   })
 
-  afterEach(() => {
-    createElement.mockRestore()
-    vi.unstubAllGlobals()
+  afterAll(() => {
+    Reflect.deleteProperty(globalThis, 'document')
+    Reflect.deleteProperty(globalThis, 'Image')
   })
 
-  const texts = () => ctx.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0])
+  function texts() {
+    return recorded.calls.filter((c) => c.name === 'fillText').map((c) => c.args[0])
+  }
 
   // The address moved out of the header, because in its durable form it is half again as
   // long and would crowd it.
   it('keeps the header to the community and drops the address from it', async () => {
-    await drawCheque(CHEQUE)
+    await drawCheque(cheque())
 
     expect(texts()).toContain('KI Playground')
     expect(texts()).not.toContain('ki-playground.gradido.net/u/bernd')
@@ -200,60 +203,65 @@ describe('drawCheque', () => {
   // In three weights, exactly as the card prints it: the part somebody has to read off the
   // paper and type is the part that stands out.
   it('prints the address at the bottom, the user name in bold', async () => {
-    await drawCheque(CHEQUE)
+    await drawCheque(cheque())
 
     const drawn = texts()
     expect(drawn).toContain('ki-playground.gradido.net')
     expect(drawn).toContain('/u/')
     expect(drawn).not.toContain('www.gradido.net')
 
-    const alias = ctx.calls.find((c) => c.name === 'fillText' && c.args[0] === 'bernd')
-    expect(alias.font).toContain('700')
-    const host = ctx.calls.find(
+    const alias = recorded.calls.find((c) => c.name === 'fillText' && c.args[0] === 'bernd')
+    expect(alias?.font).toContain('700')
+    const host = recorded.calls.find(
       (c) => c.name === 'fillText' && c.args[0] === 'ki-playground.gradido.net',
     )
-    expect(host.font).toContain('400')
+    expect(host?.font).toContain('400')
   })
 
   // A starting bonus has no member behind it, so there is no personal address to print.
   it('keeps the web address on a cheque without a sender', async () => {
-    await drawCheque({ ...CHEQUE, kind: 'startingBonus', community: 'KI Playground', alias: null })
+    await drawCheque({
+      ...cheque(),
+      kind: 'startingBonus',
+      community: 'KI Playground',
+      alias: null,
+    })
 
     expect(texts()).toContain('www.gradido.net')
   })
 
   it('letters the disc from the alias and colours it from the initials seed', async () => {
-    await drawCheque(CHEQUE)
+    await drawCheque(cheque())
 
-    const letters = ctx.calls.find((c) => c.name === 'fillText' && c.args[0] === 'BE')
-    expect(letters.fillStyle).toBe(avatarPaletteEntry('BH').text)
-    const disc = ctx.calls.find((c) => c.name === 'fill')
-    expect(disc.fillStyle).toBe(avatarPaletteEntry('BH').bg)
+    const letters = recorded.calls.find((c) => c.name === 'fillText' && c.args[0] === 'BE')
+    expect(letters?.fillStyle).toBe(avatarPaletteEntry('BH').text)
+    const disc = recorded.calls.find((c) => c.name === 'fill')
+    expect(disc?.fillStyle).toBe(avatarPaletteEntry('BH').bg)
     // ...and demonstrably not the colour the letters alone would hash to, or the
     // assertion above could pass by coincidence (AS-010).
     expect(avatarPaletteEntry('BE').bg).not.toBe(avatarPaletteEntry('BH').bg)
-    expect(disc.fillStyle).not.toBe(avatarPaletteEntry('BE').bg)
+    expect(disc?.fillStyle).not.toBe(avatarPaletteEntry('BE').bg)
   })
 
   // Callers that never learned the split -- the admin's starting bonus passes none --
   // keep colouring from what the circle shows.
   it('falls back to colouring from the shown initials without a seed', async () => {
-    await drawCheque({ ...CHEQUE, colorSeed: undefined })
+    await drawCheque({ ...cheque(), colorSeed: undefined })
 
-    const disc = ctx.calls.find((c) => c.name === 'fill')
-    expect(disc.fillStyle).toBe(avatarPaletteEntry('BE').bg)
+    const disc = recorded.calls.find((c) => c.name === 'fill')
+    expect(disc?.fillStyle).toBe(avatarPaletteEntry('BE').bg)
   })
 
   // Asserting "some clip happened" would prove nothing: the watermark is clipped too, with
   // a rect. What has to hold is that the PICTURE is clipped to a circle -- arc, then clip,
   // then the drawing, in that order and next to each other.
   it('draws the picture instead of the initials, clipped to a circle', async () => {
-    await drawCheque({ ...CHEQUE, portrait: 'data:image/jpeg;base64,portrait' })
+    await drawCheque({ ...cheque(), portrait: 'data:image/jpeg;base64,portrait' })
 
     expect(texts()).not.toContain('BE')
-    const arc = ctx.calls.findIndex((c) => c.name === 'arc')
+    const arc = recorded.calls.findIndex((c) => c.name === 'arc')
     expect(arc).toBeGreaterThan(-1)
-    expect(ctx.calls[arc + 1].name).toBe('clip')
-    expect(ctx.calls[arc + 2].name).toBe('drawImage')
+    expect(recorded.calls[arc + 1].name).toBe('clip')
+    expect(recorded.calls[arc + 2].name).toBe('drawImage')
   })
 })

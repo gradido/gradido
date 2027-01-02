@@ -11,6 +11,7 @@ const LINK: TransactionLink = {
   memo: 'Für die Kirschen',
   link: 'http://localhost/redeem/CODE1',
   validUntil: new Date('2027-01-03T10:00:00Z'),
+  greeting: null,
 }
 
 beforeEach(() => setLocale('de'))
@@ -26,6 +27,29 @@ describe('the text of a link', () => {
         'http://localhost/redeem/CODE1',
         'Keine Eile. Er wartet bis zum 3.1.2027 auf Dich.',
       ].join('\n'),
+    )
+  })
+})
+
+describe('the text of a greeting', () => {
+  const GREETING = { motif: 'bouquet', line: 'Danke!', recipientName: 'Mona', hasPicture: false }
+
+  it('names whom it is for, leaves its words to the card', () => {
+    expect(linkText({ ...LINK, greeting: GREETING }, 'bibi')).toBe(
+      [
+        'Mona, ich habe einen Dank-Gruß für Dich:',
+        'http://localhost/redeem/CODE1',
+        'Keine Eile. Er wartet bis zum 3.1.2027 auf Dich.',
+      ].join('\n'),
+    )
+    expect(
+      linkText({ ...LINK, greeting: { ...GREETING, recipientName: null } }, 'bibi'),
+    ).toStartWith('Ich habe einen Dank-Gruß für Dich:\n')
+  })
+
+  it('goes out under its own subject', () => {
+    expect(linkMailHref({ ...LINK, greeting: GREETING }, 'bibi')).toStartWith(
+      `mailto:?subject=${encodeURIComponent('Ein Dank-Gruß von bibi')}&body=`,
     )
   })
 })

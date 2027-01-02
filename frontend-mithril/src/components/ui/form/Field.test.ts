@@ -18,7 +18,7 @@ function attrsIn(children: m.Children): [string, m.Attributes][] {
   return [[String(children.tag), children.attrs ?? {}], ...attrsIn(children.children)]
 }
 
-function drawn(attrs: { id?: string; 'data-test'?: string }) {
+function drawn(attrs: { id?: string; 'data-test'?: string; hint?: string }) {
   // Mithril's types lose what a class component keeps: said here, to hand the vnode to it
   const vnode = m<FieldAttrs, object>(Field<typeof schema>, {
     label: 'Memo',
@@ -52,4 +52,10 @@ it('takes an id of its own, for two fields of one name on a page', () => {
 it('marks one element for tests, not two', () => {
   const marked = drawn({ 'data-test': 'memo' }).filter(([, attrs]) => attrs['data-test'])
   expect(marked.length).toBe(1)
+})
+
+it('reads its hint with the input, after what is wrong', () => {
+  const all = drawn({ hint: 'Steht auf dem Gruß.' })
+  expect(of(all, 'input')[0]['aria-describedby']).toBe('memo-feedback memo-hint')
+  expect(all.some(([, attrs]) => attrs.id === 'memo-hint')).toBe(true)
 })

@@ -4,7 +4,7 @@ import { drawThankYouCard, printThankYouCardSheet } from './thankYouCard'
 import { printSheet } from './printSheet'
 
 vi.mock('./printSheet', () => ({ printSheet: vi.fn() }))
-vi.mock('./qrCode', () => ({
+vi.mock('../../../shared/src/print/qrCode', () => ({
   renderQrCodeCanvas: vi.fn(async () => ({ width: 10, height: 10 })),
 }))
 

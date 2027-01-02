@@ -37,6 +37,12 @@ export const CHAT_IMAGE_ZOOM_MAX = 4
  */
 export const CHAT_IMAGE_FULL_MAX_PIXELS = 4096 * 4096
 
+/**
+ * What the member did to a picture in the editor.
+ * @typedef {{ turn: number, mirrored: boolean, shape: string, zoom: number, panX: number,
+ *   panY: number, frame?: number | null, ground?: string }} ChatImageEdit
+ */
+
 /** The picture as it was chosen: not turned, not mirrored, the whole of it. */
 export const CHAT_IMAGE_UNEDITED = Object.freeze({
   turn: 0,
@@ -69,7 +75,7 @@ export const turnedSize = (width, height, turn) =>
  *
  * @param {number} width the picture's own width, as the browser decoded it
  * @param {number} height its own height
- * @param {typeof CHAT_IMAGE_UNEDITED} edit
+ * @param {ChatImageEdit} edit
  */
 export const chatImageCut = (width, height, edit) => {
   const turned = turnedSize(width, height, edit.turn)
@@ -276,7 +282,7 @@ export const panChatImage = (edit, width, height, dx, dy) => {
  * @param {CanvasImageSource} image the picture, or a smaller copy of it in the same proportions
  * @param {number} width the picture's own width -- the copy is drawn at this size
  * @param {number} height its own height
- * @param {typeof CHAT_IMAGE_UNEDITED} edit
+ * @param {ChatImageEdit} edit
  * @param {{ x: number, y: number, width: number, height: number }} target where the cutout goes
  */
 export const drawChatImageCut = (context, image, width, height, edit, target) => {

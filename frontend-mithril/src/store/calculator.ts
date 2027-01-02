@@ -57,3 +57,13 @@ export function freshParkedAmount() {
   // one from the future: the clock was put back
   return parked && age >= 0 && age <= PARKED_FOR_MS ? parked : undefined
 }
+
+/**
+ * The memo a till's card payments go out with: learned at the payment, where it is needed, by this
+ * device for this member -- whoever takes card payments does it at the same till every day.
+ */
+export const thankYouCardMemo = new MemberStore(
+  'thank-you-card-memo',
+  v.fallback(v.string(), ''),
+  DeviceStoreBasicType.String,
+)

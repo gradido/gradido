@@ -37,6 +37,12 @@ export type FieldAttrs<TSchema extends v.GenericSchema<string, unknown>> = m.Att
   keptLines?: number
   /** a button at its end that empties it */
   clearable?: boolean
+  /** says what is wrong also where the field was never left: the page was asked to go on */
+  touched?: boolean
+  /** a sentence under the input that tells what to enter, read with it */
+  hint?: m.Children
+  /** the label's classes instead of the form's: `small`, where the numbers are the big thing */
+  labelClass?: string
   /** what stands around the input, under its label: the paperclip beside it (`withClip`) */
   around?: (control: m.Vnode) => m.Children
 }
@@ -155,22 +161,30 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
       keptLines,
       clearable,
       around,
+      hint,
+      labelClass = 'form-label d-block',
+      touched,
       'data-test': dataTest,
       ...input
     },
   }: m.Vnode<FieldAttrs<TSchema>>) {
     this.#refusal = refusal
     this.#pending = pending
+    if (touched) {
+      this.setTouched()
+    }
     const parsed = this.check(schema)
     const state = this.state
     const id = input.id ?? `${input.name}-input-field`
     const feedbackId = `${input.id ?? input.name}-feedback`
+    const hintId = `${input.id ?? input.name}-hint`
     const typed = (now: v.SafeParseResult<TSchema>) =>
       oninput?.(now.success ? now.output : undefined, this.typed)
     const control = m(textarea ? 'textarea.form-control' : 'input.form-control', {
       ...input,
       ...this.inputAttrs(schema, id, feedbackId, typed, corrected),
       class: [this.stateClass, input.class].join(' '),
+      'aria-describedby': hint ? `${feedbackId} ${hintId}` : feedbackId,
       // the template's height of a field would override `rows`; as bootstrap-vue-next drew it
       style: textarea ? { height: 'auto', resize: 'none' } : undefined,
     })
@@ -179,7 +193,7 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
       m(
         '.b-form-group',
         { role: 'group', 'data-test': dataTest },
-        m('label.form-label.d-block', { for: id }, label),
+        m('label', { for: id, class: labelClass }, label),
         clearable
           ? m(
               '.input-group',
@@ -198,6 +212,7 @@ export class Field<TSchema extends v.GenericSchema<string, unknown>>
               ),
             )
           : (around?.(control) ?? control),
+        hint ? m('.form-text', { id: hintId }, hint) : undefined,
         m(
           '.invalid-feedback',
           {

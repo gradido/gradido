@@ -1,9 +1,9 @@
 // AI-GENERATED — not an architecture reference
+import { renderQrCodeCanvas } from 'shared/browser'
 import { defineComponent, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { backOrOverview } from '@/utils/backOrOverview'
-import { renderQrCodeCanvas } from '@/utils/qrCode'
 import IMdiArrowLeft from '~icons/mdi/arrow-left'
 import classes from './OwnCodeView.module.scss'
 
