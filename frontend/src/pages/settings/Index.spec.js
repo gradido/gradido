@@ -1,6 +1,6 @@
 // AI-GENERATED — not an architecture reference
 import { mount } from '@vue/test-utils'
-import { describe, it, expect, vi } from 'vitest'
+import { beforeAll, describe, it, expect, vi } from 'vitest'
 
 // The page translates through useI18n, where the template read $t. The rest of vue-i18n
 // stays: the store's language module builds its instance with it.
@@ -28,6 +28,12 @@ const mountIndex = async () => {
 }
 
 describe('the settings index', () => {
+  // the first import transforms and loads the page's whole graph (Babel, Sass, Vue, Apollo): under
+  // load more than a test's 5 s. Once here, a test's import after `resetModules` only evaluates it
+  beforeAll(async () => {
+    await import('./Index')
+  })
+
   /**
    * ⭐ Two breakpoints, no router trick. A redirect cannot know the screen width, and a width
    * check at navigation time is wrong again as soon as the device is turned. Below 992px the
