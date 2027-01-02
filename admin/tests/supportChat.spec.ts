@@ -149,26 +149,25 @@ test('takes up the letter and the words that were left with the page', async ({
   page,
   graphql,
 }) => {
-  let written = (_: unknown) => {}
-  const letter = new Promise((resolve) => {
-    written = resolve
-  })
-  graphql.answer({ sendMessage: () => letter })
+  const letter = Promise.withResolvers()
+  graphql.answer({ sendMessage: () => letter.promise })
   await openChat(page)
   await chatField(page).fill('Dear support')
   await chatField(page).press('Control+Enter')
 
-  // off to another page while Crea writes, and back before she is done
+  // Off to another page while Crea writes, and back before she is done. Each page opens with the
+  // window closed: the button is there once the page has changed.
+  const base = new URL(page.url()).pathname.replace(/\/support$/, '')
   const visit = async (path: string) => {
     await page.evaluate((to) => {
       history.pushState(null, '', to)
       dispatchEvent(new PopStateEvent('popstate'))
-    }, path)
+    }, base + path)
+    await expect(openButton(page)).toBeVisible()
   }
-  const base = new URL(page.url()).pathname.replace(/\/support$/, '')
-  await visit(`${base}/creation-confirm`)
-  await expect(page.locator('.open-creations-table')).toHaveCount(1)
-  await visit(`${base}/support`)
+  await visit('/creation-confirm')
+  await openButton(page).click()
+  await visit('/support')
   await openButton(page).click()
   await expect(chatField(page)).toBeDisabled()
 
@@ -176,7 +175,7 @@ test('takes up the letter and the words that were left with the page', async ({
     graphql.sentFor('resumeChat').filter(({ variables }) => variables.kind === 'support').length
   const before = asked()
   graphql.answer({ resumeChat: [chatMessage({ content: LETTER })] })
-  written(chatMessage({ content: LETTER }))
+  letter.resolve(chatMessage({ content: LETTER }))
   await expect(letters(page)).toContainText('Liebe Ramona')
   expect(asked()).toBe(before + 1)
   expect(
@@ -188,8 +187,9 @@ test('takes up the letter and the words that were left with the page', async ({
 
   // what is typed and not sent outlasts the page, and an emptied conversation
   await chatField(page).fill('The next request')
-  await visit(`${base}/creation-confirm`)
-  await visit(`${base}/support`)
+  await visit('/creation-confirm')
+  await openButton(page).click()
+  await visit('/support')
   await openButton(page).click()
   await expect(chatField(page)).toHaveValue('The next request')
   graphql.answer({ deleteThread: true })
