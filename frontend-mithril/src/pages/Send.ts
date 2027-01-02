@@ -101,6 +101,7 @@ type Pressed = {
 export class Send implements m.ClassComponent<SendAttrs> {
   #tab: SendTab = 'send'
   #draft: SendDraft = { ...EMPTY_DRAFT }
+  // the one chosen in the form; the one the address names comes from the list as it stands
   #community?: Community
   #step: Step = 'form'
   #pressed?: Pressed
@@ -135,15 +136,16 @@ export class Send implements m.ClassComponent<SendAttrs> {
     if (this.#left) {
       return
     }
-    if (communityIdentifier && communities.value) {
-      this.#community = findCommunity(communities.value, communityIdentifier)
-      if (!this.#community) {
-        // a recipient fixed by the address: the page says it, and nothing is sent
-        if (!userIdentifier) {
-          toastError(t('form.community-not-reachable'))
-        }
-        return
+    if (
+      communityIdentifier &&
+      communities.value &&
+      !findCommunity(communities.value, communityIdentifier)
+    ) {
+      // a recipient fixed by the address: the page says it, and nothing is sent
+      if (!userIdentifier) {
+        toastError(t('form.community-not-reachable'))
       }
+      return
     }
     await addressed
     if (this.#addressed.error && !this.#left) {
@@ -161,14 +163,17 @@ export class Send implements m.ClassComponent<SendAttrs> {
       height: '480px',
       waitFor: communities,
       content: (list) => {
+        // from the list as it stands: it may have come only on "try again", after oninit
+        const named = communityIdentifier ? findCommunity(list, communityIdentifier) : undefined
         // the recipient of the address stays fixed: never to one of the same name elsewhere
-        if (userIdentifier && communityIdentifier && !findCommunity(list, communityIdentifier)) {
+        if (userIdentifier && communityIdentifier && !named) {
           return m(SendResult, {
             failure: { title: t('form.community-not-reachable') },
             onback: () => m.route.set('/send'),
           })
         }
-        const community = this.#community ?? list.find(({ foreign }) => !foreign) ?? list[0]
+        const community =
+          this.#community ?? named ?? list.find(({ foreign }) => !foreign) ?? list[0]
         // an empty account is a balance of 0, not one that did not come
         return m(Placeholder<{ balance: string }>, {
           type: PlaceholderType.Block,

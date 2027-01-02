@@ -149,6 +149,35 @@ test('sends nothing where the community of the address cannot be reached', async
   await expect(label(page, 'form.recipient')).toBeVisible()
 })
 
+test('sends to the community of the address once its list came on a second try', async ({
+  page,
+  graphql,
+}, info) => {
+  test.skip(info.project.name.startsWith('old'), 'the wait is shown one way in the new wallet')
+  await page.clock.install()
+  await openSend(page, graphql, {
+    user: MONA,
+    sendCoins: true,
+    reachableCommunities: new Failure('no network'),
+  })
+  await page.goto(`send/${OTHER.uuid}/mona`)
+  const retry = page.getByRole('button', { name: text('wait.retry') })
+  await expect(retry).toBeVisible()
+  graphql.answer({ reachableCommunities: [HOME, OTHER] })
+  // a server that just failed is not asked again at once (Resource.getMinAgeMs)
+  await page.clock.fastForward(1_000)
+  await retry.click()
+  await label(page, 'form.amount').fill('10')
+  await label(page, 'form.message').fill('Für die Blumen.')
+  await check(page).click()
+  await page.getByRole('button', { name: text('form.send_now') }).click()
+  await expect(page.getByText(text('form.send_transaction_success'))).toBeVisible()
+  expect(graphql.sentFor('sendCoins')[0].variables).toMatchObject({
+    recipientCommunityIdentifier: OTHER.uuid,
+    recipientIdentifier: 'mona',
+  })
+})
+
 test('offers the communities to choose where there are several', async ({ page, graphql }) => {
   await openSend(page, graphql, { reachableCommunities: [HOME, OTHER] })
   await page.getByRole('button', { name: HOME.name }).click()
