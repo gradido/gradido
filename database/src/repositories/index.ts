@@ -1,3 +1,4 @@
+export * from './CommunityRepository'
 export * from './ContributionRepository'
 export * from './CreationGroupsRepository'
 export * from './ProjectBrandingRepository'

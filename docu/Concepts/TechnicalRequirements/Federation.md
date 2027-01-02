@@ -105,7 +105,7 @@ The uuid is an identifier, not a secret. It is part of every user address, of tr
    * a known community answering with another public key, another url or another encryption key is not changed and not verified, the difference is logged. How an admin confirms a legitimate change of url or key is not designed yet; until then such a community keeps its stored url and keys,
    * the unique keys of `communities` (`uuid_key`, `public_key_key`, `url_key`) refuse a new community that claims the uuid, key or url of another one; the refusal is logged.
 
-   A foreign community counts as reachable (`reachableCommunities`) while its `verified_at` is younger than `FEDERATION_AUTHENTICATION_TIMEOUT_MS` (10 minutes). A community that keeps announcing itself is verified again every 2 to 4 minutes.
+   A foreign community counts as reachable (`reachableCommunities`) while its `verified_at` is younger than `FEDERATION_AUTHENTICATION_TIMEOUT_MS` (10 minutes). A community that keeps announcing itself is verified again every 2 to 4 minutes. The backend caches the reachable communities for 1 minute, so one that answers again after a longer absence is listed up to 1 minute later; a new one is listed at once.
 
 ### Why the answer can be trusted
 

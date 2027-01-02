@@ -3,6 +3,7 @@
 
 #ifdef HAVE_TRILOGY
 
+#include <atomic>
 #include <cerrno>
 #include <chrono>
 #include <cstdio>
@@ -20,12 +21,14 @@ namespace gradido::db {
         {
             // in a function, not at namespace scope: statements of other files are made during
             // static initialization, in an order nobody chooses
-            static uint32_t next = 0;
-            if (next == MAX_STATEMENTS) {
+            // atomic: a statement may also be made later, on any thread
+            static std::atomic<uint32_t> next = 0;
+            const uint32_t id = next++;
+            if (id >= MAX_STATEMENTS) {
                 std::fprintf(stderr, "[db] more than %u statements: raise MAX_STATEMENTS\n", MAX_STATEMENTS);
                 std::abort();
             }
-            return next++;
+            return id;
         }
 
         timeval toTimeval(uint32_t ms)

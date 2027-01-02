@@ -11,7 +11,6 @@ import {
   getHomeCommunityDrizzle,
 } from 'database'
 import {
-  FEDERATION_AUTHENTICATION_TIMEOUT_MS,
   getChangedFields,
   HomeCommunityUpdateInput,
   isLocationPointsEqual,
@@ -35,7 +34,7 @@ export class CommunityResolver {
   @Authorized([RIGHTS.COMMUNITIES])
   @Query(() => [Community])
   async reachableCommunities(): Promise<Community[]> {
-    const dbCommunities = await dbSelectReachableCommunities(FEDERATION_AUTHENTICATION_TIMEOUT_MS)
+    const dbCommunities = await dbSelectReachableCommunities()
     return dbCommunities.map((dbCom) => new Community(dbCom))
   }
 
