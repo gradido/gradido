@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import {
   contributionsRepro,
-  User as DbUser,
+  DbFullUser,
   dbCountUserTypedContributionsByUserId,
   dbUpdateUserFirstCreationStatus,
 } from 'database'
@@ -50,7 +50,7 @@ const logger = getLogger(`${LOG4JS_BASE_CATEGORY_NAME}.interactions.firstCreatio
  * never again. The fact is monotone: a manual creation stays one, deleted or not.
  */
 export async function checkEligibility(
-  user: DbUser,
+  user: DbFullUser,
 ): Promise<VoidResult<FirstCreationNotEligible>> {
   const status = user.firstCreationStatus
   if (status === FirstCreationStatus.FORCED || status === FirstCreationStatus.FORCED_UNBOOKED) {
@@ -175,7 +175,7 @@ export async function countRemainingTestRuns(
  * which exist, carry the mark, and have to be settled.
  */
 export async function fileContributions(
-  user: DbUser,
+  user: DbFullUser,
   entries: PreparedEntry[],
   clientTimezoneOffset: number,
   filed: { id: number }[],

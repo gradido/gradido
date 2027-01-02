@@ -2,7 +2,7 @@
 import { ContributionMessageType } from '@enum/ContributionMessageType'
 import {
   AppDatabase,
-  User as DbUser,
+  DbFullUser,
   dbFindLatestEventForAffectedUser,
   dbFindReferrerAlias,
   dbGetFirstCreationSignerUserId,
@@ -95,8 +95,8 @@ export interface FirstCreationEntryView {
  * (suspicious); it never says yes and never says no. Raised hand, no answer in time, no
  * answer at all — every one of those means "a human looks first", never "refused".
  *
- * ⛔ Not atomic. The contributions are written through TypeORM, the state through Drizzle,
- * and one transaction does not cover both (AGENTS.md). So this is a state machine, and its
+ * ⛔ Not atomic. The process waits for the model in its middle, and the confirmation books
+ * through TypeORM, which a Drizzle transaction does not cover. So this is a state machine, and its
  * ORDER is the safety: the state is claimed FIRST (the conditional update on
  * `users.first_creation_status` is the arbiter, the Redis lock only keeps two tabs from
  * racing to the same refusal), then the contributions are filed with their mark, then the
@@ -115,7 +115,7 @@ export interface FirstCreationEntryView {
  * refuses the status query outright, and this is the same answer one layer in, for the
  * paths that reach the interaction without the resolver.
  */
-export async function isEligible(user: DbUser): Promise<boolean> {
+export async function isEligible(user: DbFullUser): Promise<boolean> {
   if (!user.creationAllowed) {
     return false
   }
@@ -157,7 +157,7 @@ const releaseQuietly = async (mutex: Mutex, userId: number): Promise<void> => {
  * expected state is the one just read off the object, so a writer who got there first
  * wins and this step reports it instead of overwriting them.
  */
-async function moveStatus(user: DbUser, next: FirstCreationStatus): Promise<VoidResult<Error>> {
+async function moveStatus(user: DbFullUser, next: FirstCreationStatus): Promise<VoidResult<Error>> {
   const expected = (user.firstCreationStatus as FirstCreationStatus | null) ?? null
   const moved = await dbUpdateUserFirstCreationStatus(user.id, expected, next)
   if (moved.success) {
@@ -186,7 +186,7 @@ const entryView = (entry: FirstCreationEntryRow): FirstCreationEntryView => ({
  * regular path costs the entries and the skip event and nothing else.
  */
 export async function readFirstCreationStatus(
-  user: DbUser,
+  user: DbFullUser,
   clientTimezoneOffset: number,
 ): Promise<FirstCreationView> {
   if (user.firstCreationStatus === FirstCreationStatus.SUBMITTED) {
@@ -221,7 +221,7 @@ export async function readFirstCreationStatus(
  * signer wrote it to, or the review notice, which is the same sentence for everybody in the
  * member's language and is composed rather than stored. Nothing while the process runs.
  */
-async function messageOf(user: DbUser, status: FirstCreationStatus): Promise<string | null> {
+async function messageOf(user: DbFullUser, status: FirstCreationStatus): Promise<string | null> {
   if (status === FirstCreationStatus.IN_REVIEW) {
     return composeFirstCreationReviewMessage(user.language)
   }
@@ -237,20 +237,18 @@ async function messageOf(user: DbUser, status: FirstCreationStatus): Promise<str
  * the signer question cost two more reads apiece, so they are asked only for an account
  * that actually holds the key — which is every reader of that area and nobody else.
  *
- * The role is read off the user's own `userRole`, the same relation isAuthorized loads
- * onto the context user (`relations: ['emailContact', 'userRole']`) and the same mapping
- * it applies. A user handed in without that relation falls to ROLE_USER through
- * roleByName's default branch, so the two extra reads are skipped and the fields say
- * nothing — the direction a mistake has to fail in.
+ * The role is read off the user's own role row. A member without one falls to ROLE_USER
+ * through roleByName's default branch, so the two extra reads are skipped and the fields
+ * say nothing.
  */
 async function functionTestView(
-  user: DbUser,
+  user: DbFullUser,
   clientTimezoneOffset: number,
 ): Promise<
   Pick<FirstCreationView, 'functionTestsEnabled' | 'testRunsLeft' | 'isFirstCreationSigner'>
 > {
   const enabled = CONFIG.FUNCTION_TESTS_ENABLED
-  const mayRunFunctionTests = roleByName(user.userRole?.role).hasRight(RIGHTS.FUNCTION_TESTS)
+  const mayRunFunctionTests = roleByName(user.role?.role).hasRight(RIGHTS.FUNCTION_TESTS)
   if (!enabled || !mayRunFunctionTests) {
     return { functionTestsEnabled: enabled, testRunsLeft: null, isFirstCreationSigner: null }
   }
@@ -268,7 +266,7 @@ async function functionTestView(
  * Contributions still open means nobody will come back for them: the review note goes
  * onto the thread and the process to IN_REVIEW.
  */
-async function healSubmitted(user: DbUser, clientTimezoneOffset: number): Promise<void> {
+async function healSubmitted(user: DbFullUser, clientTimezoneOffset: number): Promise<void> {
   const mutex = memberLock(user.id)
   if (!(await mutex.tryAcquire())) {
     // Somebody is still working on it.
@@ -314,7 +312,7 @@ async function healSubmitted(user: DbUser, clientTimezoneOffset: number): Promis
  * logged, and the healed state stands.
  */
 async function noteHealedDone(
-  user: DbUser,
+  user: DbFullUser,
   entries: FirstCreationEntryRow[],
   doneAt: Date,
 ): Promise<void> {
@@ -343,7 +341,7 @@ async function noteHealedDone(
  * The member closed the window with nothing entered (ES-011): an event, no state — and only
  * when the window was open, so the skipper count counts skippers.
  */
-export async function skipFirstCreation(user: DbUser): Promise<void> {
+export async function skipFirstCreation(user: DbFullUser): Promise<void> {
   if (await isEligible(user)) {
     await dbInsertEvent({
       type: EventType.FIRST_CREATION_SKIP,
@@ -367,7 +365,7 @@ export async function skipFirstCreation(user: DbUser): Promise<void> {
  * in flight must not have its state pulled back under it.
  */
 export async function startFirstCreationTest(
-  user: DbUser,
+  user: DbFullUser,
   withBooking: boolean,
   clientTimezoneOffset: number,
 ): Promise<VoidResult<FirstCreationTestRefused>> {
@@ -432,7 +430,7 @@ export async function startFirstCreationTest(
  * expected state is the one just read, so a writer who got there first wins this step.
  */
 async function forceProcess(
-  user: DbUser,
+  user: DbFullUser,
   withBooking: boolean,
 ): Promise<VoidResult<FirstCreationTestRefused>> {
   if (user.firstCreationStatus === FirstCreationStatus.SUBMITTED) {
@@ -506,7 +504,7 @@ async function askModel(entries: PreparedEntry[], language: string): Promise<Mod
  * anything is written.
  */
 export async function submitFirstCreation(
-  user: DbUser,
+  user: DbFullUser,
   drafts: FirstCreationEntryDraft[],
   clientTimezoneOffset: number,
 ): Promise<Result<FirstCreationView, FirstCreationError>> {
@@ -570,7 +568,7 @@ export async function submitFirstCreation(
  * function test left. The conditional update is the arbiter: a state that has moved in the
  * meantime means another process owns this member and is answered as "already running".
  */
-async function claimProcess(user: DbUser): Promise<VoidResult<FirstCreationAlreadyRunning>> {
+async function claimProcess(user: DbFullUser): Promise<VoidResult<FirstCreationAlreadyRunning>> {
   const moved = await moveStatus(user, FirstCreationStatus.SUBMITTED)
   if (!moved.success) {
     return { success: false, error: new FirstCreationAlreadyRunning() }
@@ -584,7 +582,7 @@ async function claimProcess(user: DbUser): Promise<VoidResult<FirstCreationAlrea
  * happened.
  */
 async function runProcess(
-  user: DbUser,
+  user: DbFullUser,
   signer: Signer,
   withoutBooking: boolean,
   entries: PreparedEntry[],
@@ -665,7 +663,7 @@ async function runProcess(
  * ones already booked no longer take a moderator message.
  */
 async function settleAsThanked(
-  user: DbUser,
+  user: DbFullUser,
   signer: Signer,
   withoutBooking: boolean,
   contributions: { id: number }[],
@@ -760,7 +758,7 @@ async function settleAsThanked(
 }
 
 interface ReviewSettlement {
-  user: DbUser
+  user: DbFullUser
   signer: Signer | null
   /** Why a human looks first -- for the log, where the review quota is measured against its causes. */
   reason: FirstCreationReviewReason

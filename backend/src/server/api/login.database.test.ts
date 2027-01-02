@@ -5,6 +5,7 @@ import { cleanDB, testEnvironmentWithApp } from '@test/helpers'
 import { listenOnFreePort } from '@test/listenOnFreePort'
 import {
   AppDatabase,
+  creationFactory,
   DbUser,
   dbFindLatestEventForAffectedUser,
   dbFindLiteSession,
@@ -16,6 +17,7 @@ import { liteSessionUsedSince, liteTokenHash } from '@/auth/LiteSession'
 import { CONFIG } from '@/config'
 import { userFactoryDrizzle } from '@/seeds/factory/user'
 import { bibiBloxberg } from '@/seeds/users/bibi-bloxberg'
+import { bobBaumeister } from '@/seeds/users/bob-baumeister'
 
 jest.mock('@/apis/KlicktippController', () => ({
   getKlickTippUser: jest.fn().mockResolvedValue({ status: 'Subscribed' }),
@@ -78,6 +80,28 @@ describe('POST /api/login, /api/verify-login and /api/logout', () => {
     expect(verified.status).toBe(200)
     expect(verified.headers.get('token')).toBeTruthy()
     expect(await verified.json()).toEqual(member)
+  })
+
+  it('answers the status of the first creation as read, and what it wrote down with the next sign-in', async () => {
+    const bob = await userFactoryDrizzle(bobBaumeister)
+    const { email } = bob.emailContact
+    await creationFactory({
+      email: email ?? '',
+      amount: 100,
+      memo: 'Im Garten der Nachbarin geholfen',
+      contributionDate: new Date().toISOString(),
+    })
+    const signIn = async () =>
+      (await post('/login', { body: { email, password: BIBI.password } })).json()
+
+    expect(await signIn()).toMatchObject({
+      firstCreationStatus: null,
+      firstCreationEligible: false,
+    })
+    expect(await signIn()).toMatchObject({
+      firstCreationStatus: 'HAS_CREATED',
+      firstCreationEligible: false,
+    })
   })
 
   it('starts the long-lived sign-in where the device asks for it', async () => {

@@ -27,8 +27,10 @@ jest.mock('@/apis/anthropic/crea/settings', () => ({
 }))
 
 import {
+  dbFindFullUserById,
   dbGetFirstCreationSignerUserId,
   dbIsMatchingKeyingActive,
+  dbSetFirstCreationSignerUserId,
   dbUpdateHomeCommunity,
 } from 'database'
 import { MissingHomeCommunityError } from 'shared'
@@ -36,6 +38,8 @@ import { readCreaSettings, writeCreaSettings } from '@/apis/anthropic/crea/setti
 
 const isActive = dbIsMatchingKeyingActive as jest.Mock
 const updateHomeCommunity = dbUpdateHomeCommunity as jest.Mock
+const findSigner = dbFindFullUserById as jest.Mock
+const setSignerId = dbSetFirstCreationSignerUserId as jest.Mock
 const signerId = dbGetFirstCreationSignerUserId as jest.Mock
 const readSettings = readCreaSettings as jest.Mock
 const writeSettings = writeCreaSettings as jest.Mock
@@ -186,5 +190,77 @@ describe('the two writes behind the Crea settings', () => {
       matchingKeyingActive: true,
       firstCreationSigner: null,
     })
+  })
+})
+
+describe('the signer of the first creation', () => {
+  const resolver = new CreaResolver()
+  const peter = {
+    id: 7,
+    firstName: 'Peter',
+    lastName: 'Lustig',
+    alias: 'PeterL',
+    deletedAt: null,
+    role: { role: 'ADMIN' },
+  }
+  const described = {
+    userId: 7,
+    firstName: 'Peter',
+    lastName: 'Lustig',
+    alias: 'PeterL',
+    role: 'ADMIN',
+    eligible: true,
+    reason: '',
+  }
+
+  beforeEach(() => {
+    jest.resetAllMocks()
+    readSettings.mockResolvedValue({ model: null, effort: 'high', fastMode: false })
+  })
+
+  it('stores an account that may sign and answers it', async () => {
+    findSigner.mockResolvedValue(peter)
+
+    expect(await resolver.setFirstCreationSigner(7)).toEqual(described)
+    expect(setSignerId).toHaveBeenCalledWith(7)
+  })
+
+  it.each([
+    ['NOT_FOUND', null],
+    ['NOT_MODERATION', { ...peter, role: null }],
+    ['SCOPED', { ...peter, role: { role: 'MODERATOR', visibleCreationGroups: '["feuerwehr"]' } }],
+  ])('refuses an account that may not, and stores nothing: %s', async (reason, user) => {
+    findSigner.mockResolvedValue(user)
+
+    await expect(resolver.setFirstCreationSigner(7)).rejects.toThrow(
+      `FIRST_CREATION_SIGNER_UNAVAILABLE: ${reason}`,
+    )
+    expect(setSignerId).not.toHaveBeenCalled()
+  })
+
+  it('clears on null', async () => {
+    expect(await resolver.setFirstCreationSigner(null)).toBeNull()
+    expect(setSignerId).toHaveBeenCalledWith(null)
+  })
+
+  it('refuses an omitted argument rather than reading it as null', async () => {
+    await expect(resolver.setFirstCreationSigner(undefined)).rejects.toThrow(
+      'FIRST_CREATION_SIGNER_ARGUMENT_MISSING',
+    )
+    expect(setSignerId).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['who signs', peter, described],
+    [
+      'who can no longer sign, and why',
+      { ...peter, deletedAt: new Date() },
+      { ...described, eligible: false, reason: 'DELETED' },
+    ],
+  ])('shows on the settings %s', async (_, user, firstCreationSigner) => {
+    signerId.mockResolvedValue(7)
+    findSigner.mockResolvedValue(user)
+
+    expect(await resolver.creaSettings()).toMatchObject({ firstCreationSigner })
   })
 })
