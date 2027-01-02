@@ -1,6 +1,21 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  setSystemTime,
+} from 'bun:test'
 import { randomBytes } from 'node:crypto'
 import { eq } from 'drizzle-orm'
-import { createKeyPair, MissingHomeCommunityError, Uuid } from 'shared'
+import {
+  createKeyPair,
+  FEDERATION_AUTHENTICATION_TIMEOUT_MS,
+  MissingHomeCommunityError,
+  Uuid,
+} from 'shared'
 import { X25519KeyPair } from 'shared-native'
 import { AppDatabase, drizzleDb } from '../AppDatabase'
 import { CommunityUniqueKey } from '../enum'
@@ -28,6 +43,7 @@ import {
   getForeignCommunities,
   getHomeCommunityDrizzle,
   HOME_COMMUNITY_CHANGED_CHANNEL,
+  REACHABLE_COMMUNITIES_CACHE_TIMEOUT_MS,
 } from './communities'
 import { dbDeleteAllRowsExceptMigrations } from './informationSchemaTables'
 
@@ -307,36 +323,65 @@ describe('community.queries', () => {
   })
 
   describe('dbSelectReachableCommunities', () => {
-    it('home community counts also to reachable communities', async () => {
-      await createCommunity(false)
-      expect(await dbSelectReachableCommunities(1000)).toHaveLength(1)
-    })
-    it('foreign communities verified within chosen range', async () => {
-      const com1 = await createCommunity(true, { verifiedAt: verifiedBefore(100) })
-      const com2 = await createCommunity(true, { verifiedAt: verifiedBefore(500) })
-      // outside of range
-      await createCommunity(true, { verifiedAt: verifiedBefore(1200) })
+    const justReachable = () => verifiedBefore(FEDERATION_AUTHENTICATION_TIMEOUT_MS - 30_000)
+    const justUnreachable = () => verifiedBefore(FEDERATION_AUTHENTICATION_TIMEOUT_MS + 1000)
+    const reachableNames = async () =>
+      (await dbSelectReachableCommunities()).map((community) => community.name)
 
-      const communities = await dbSelectReachableCommunities(1000)
-      // both carry the same name, so the order between them is open
-      expect(communities.map((com) => com.communityUuid).sort()).toEqual(
-        [com1.communityUuid, com2.communityUuid].sort(),
+    // the cache keeps the rows only once Redis has confirmed the subscription
+    beforeEach(async () => {
+      await createCommunity(false, { name: 'home' })
+      await dbSelectReachableCommunities()
+      await AppDatabase.getInstance().subscribe(
+        FOREIGN_COMMUNITIES_CHANGED_CHANNEL,
+        () => undefined,
       )
     })
-    it('foreign and home community', async () => {
-      // home community
-      await createCommunity(false)
-      await createCommunity(true, { verifiedAt: verifiedBefore(400) })
-      await createCommunity(true, { verifiedAt: verifiedBefore(1200) })
-      expect(await dbSelectReachableCommunities(1000)).toHaveLength(2)
+    afterEach(() => {
+      setSystemTime()
     })
-    it('not verified inside time frame', async () => {
-      await createCommunity(true, { verifiedAt: verifiedBefore(1200) })
-      expect(await dbSelectReachableCommunities(1000)).toHaveLength(0)
+
+    it('home community first, then the foreign ones verified in time, by name', async () => {
+      await createCommunity(true, { name: 'b', verifiedAt: new Date() })
+      await createCommunity(true, { name: 'a', verifiedAt: justReachable() })
+      await createCommunity(true, { name: 'too long ago', verifiedAt: justUnreachable() })
+      await createCommunity(true, { name: 'never verified' })
+      await createCommunity(true, {
+        name: 'no handshake',
+        authenticatedAt: null,
+        verifiedAt: new Date(),
+      })
+      expect(await reachableNames()).toEqual(['home', 'a', 'b'])
     })
-    it('never verified', async () => {
-      await createCommunity(true)
-      expect(await dbSelectReachableCommunities(1000)).toHaveLength(0)
+    it('throws without a home community', async () => {
+      await dbDeleteAllRowsExceptMigrations()
+      await createCommunity(true, { verifiedAt: new Date() })
+      await expect(dbSelectReachableCommunities()).rejects.toThrow(MissingHomeCommunityError)
+    })
+    it('drops a cached community once its time is over', async () => {
+      await createCommunity(true, { name: 'a', verifiedAt: justReachable() })
+      expect(await reachableNames()).toEqual(['home', 'a'])
+      // the cached rows are still valid then
+      setSystemTime(new Date(Date.now() + 31_000))
+      expect(await reachableNames()).toEqual(['home'])
+    })
+    it('sees a community that answers again once the cache has timed out', async () => {
+      const community = await createCommunity(true, { name: 'a', verifiedAt: justUnreachable() })
+      expect(await reachableNames()).toEqual(['home'])
+      await dbUpdateForeignCommunity(community.id, { verifiedAt: new Date() })
+      expect(await reachableNames()).toEqual(['home'])
+      setSystemTime(new Date(Date.now() + REACHABLE_COMMUNITIES_CACHE_TIMEOUT_MS + 1))
+      expect(await reachableNames()).toEqual(['home', 'a'])
+    })
+    it('sees an insert, a changed name and a delete at once', async () => {
+      const { id, ...values } = await createCommunity(true, { verifiedAt: new Date() })
+      expect(await reachableNames()).toHaveLength(2)
+      await dbUpdateForeignCommunity(id, { name: 'new name' })
+      expect(await reachableNames()).toEqual(['home', 'new name'])
+      await dbDeleteForeignCommunity(id)
+      expect(await reachableNames()).toEqual(['home'])
+      await dbInsertForeignCommunity(values)
+      expect(await reachableNames()).toHaveLength(2)
     })
   })
 
