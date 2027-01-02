@@ -7,6 +7,7 @@ import { greetingPicture } from '@/browser/greetingPicture'
 import { AuthTriads } from '@/components/layout/auth/AuthTriads'
 import { GreetingSheet } from '@/components/redeem/GreetingSheet'
 import { type AccountValues, RedeemAccount } from '@/components/redeem/RedeemAccount'
+import { RedeemHaveAccount } from '@/components/redeem/RedeemHaveAccount'
 import { BusyButton } from '@/components/ui/BusyButton'
 import { Placeholder, PlaceholderType } from '@/components/ui/Placeholder'
 import { toastError, toastSuccess } from '@/components/ui/Toasts'
@@ -258,7 +259,7 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
             picture: this.#picture,
             onsubmit: (values) => this.#openAccount(link, attrs, values),
           },
-          this.#haveAccount(attrs),
+          this.#haveAccount(link, attrs),
         ),
       )
     }
@@ -330,7 +331,7 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
           t('redeem-thanks.accept'),
         ),
       ),
-      this.#haveAccount(attrs),
+      this.#haveAccount(link, attrs),
       m(
         '.redeem-thanks-invite',
         m(
@@ -347,20 +348,13 @@ export class Redeem implements m.ClassComponent<RedeemAttrs> {
     ]
   }
 
-  // the way in for somebody who has an account: under the thank-you and under the form
-  #haveAccount(attrs: RedeemAttrs) {
-    return m(
-      '.redeem-thanks-have-account',
-      m(
-        m.route.Link,
-        {
-          ...authWay('/login', attrs),
-          class: 'redeem-thanks-link',
-          'data-test': 'redeem-thanks-have-account',
-        },
-        t('redeem-thanks.have-account'),
-      ),
-    )
+  // the way in for somebody who has an account: under the thank-you and under the form. Where
+  // a link of this community can be redeemed in another one, the account may be there
+  #haveAccount(link: MemberLink, attrs: RedeemAttrs) {
+    return m(RedeemHaveAccount, {
+      redeem: attrs,
+      asksWhere: CONFIG.CROSS_TX_REDEEM_LINK_ACTIVE && link.__typename === 'TransactionLink',
+    })
   }
 
   // the link opened later, or the account that could not be signed in to: a sign, a title, a sentence

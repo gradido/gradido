@@ -60,6 +60,7 @@ const environment = (port: number) => ({
   GMS_ACTIVE: 'true',
   MATCHING_ACTIVE: 'true',
   HUMHUB_ACTIVE: 'true',
+  CROSS_TX_REDEEM_LINK_ACTIVE: 'true',
   // answered by the spec of the map
   GMS_DASHBOARD_URL: `http://localhost:${port}/dashboard/`,
   MAP_TILES_URL: `http://localhost:${port}/tiles/planet.pmtiles`,
