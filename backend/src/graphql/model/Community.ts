@@ -35,8 +35,8 @@ export class Community {
   @Field(() => Date, { nullable: true })
   creationDate: Date | null
 
-  @Field(() => String, { nullable: true })
-  uuid: Uuid | null
+  @Field(() => String)
+  uuid: Uuid
 
   @Field(() => Date, { nullable: true })
   authenticatedAt: Date | null
