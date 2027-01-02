@@ -1,7 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { CreaChatInput } from '@input/CreaChatInput'
 import { CreaChatMessage } from '@model/CreaChatMessage'
-import { dbSelectNewestCreaSupportRules } from 'database'
+import { dbSelectNewestCreaSupportRules, driverCodeOfFailedQuery } from 'database'
 import { getLogger } from 'log4js'
 import { Uuid } from 'shared'
 import { Arg, Authorized, Ctx, Mutation, Query, Resolver } from 'type-graphql'
@@ -164,10 +164,16 @@ export class CreaChatResolver {
       return CreaChatMessage.error('send_failed')
     }
 
-    await appendTurns(activeThreadId, user.id, [
-      { role: 'user', content: message },
-      { role: 'assistant', content: answer, costUsd },
-    ])
+    try {
+      await appendTurns(activeThreadId, user.id, [
+        { role: 'user', content: message },
+        { role: 'assistant', content: answer, costUsd },
+      ])
+    } catch (error) {
+      // The answer is written and paid for: the moderator gets it all the same. Of the failure only
+      // its code is logged, because the message of a failed query holds the whole conversation.
+      logger.error('creachat: the exchange was not stored', driverCodeOfFailedQuery(error))
+    }
     return new CreaChatMessage(answer, 'assistant', activeThreadId, costUsd)
   }
 }

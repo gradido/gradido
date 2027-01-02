@@ -22,6 +22,7 @@ jest.mock('database', () => ({
   dbUpdateCreachatThreadMessages: mockUpdateMessages,
   dbDeleteCreachatThreadByIdAndUserId: jest.fn(),
   dbDeleteCreachatThreadsUnusedSince: () => 0,
+  driverCodeOfFailedQuery: () => 'ECONNRESET',
 }))
 jest.mock('@/server/context', () => ({ getUser: () => ({ id: 7 }) }))
 jest.mock('@/apis/anthropic/crea/ruleset', () => ({
@@ -108,6 +109,15 @@ describe('CreaChatResolver', () => {
       { role: 'user', content: 'Dear support' },
       { role: 'assistant', content: 'A letter', costUsd: 0.45 },
     ])
+  })
+
+  it('hands over the answer, which is paid for, where it cannot be stored', async () => {
+    mockUpdateMessages.mockRejectedValue(new Error('Failed query … params: Dear support'))
+    const answer = await resolver.sendMessage(
+      { message: 'Dear support', kind: 'support' },
+      asModerator(RIGHTS.MANAGE_SUPPORT_TICKETS),
+    )
+    expect(answer).toMatchObject({ content: 'A letter', costUsd: 0.45, errorCode: null })
   })
 
   it('asks the support without rules where the community has none', async () => {

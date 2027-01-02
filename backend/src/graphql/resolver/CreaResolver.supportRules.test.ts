@@ -7,6 +7,7 @@ const mockInsert = jest.fn()
 jest.mock('database', () => ({
   dbSelectNewestCreaSupportRules: mockSelectNewest,
   dbInsertCreaSupportRules: mockInsert,
+  driverCodeOfFailedQuery: () => 'ECONNRESET',
 }))
 jest.mock('@/server/context', () => ({ getUser: () => ({ id: 7 }) }))
 jest.mock('@/apis/anthropic/AnthropicClient', () => ({ AnthropicClient: {} }))
@@ -47,8 +48,20 @@ describe("the community's rules for Crea's support letters", () => {
 
   it('says so where somebody else saved in between', async () => {
     mockInsert.mockResolvedValue({ success: false })
-    await expect(resolver.setCreaSupportRules('Ours', 2, context)).rejects.toThrow(
+    await expect(resolver.setCreaSupportRules('Mine', 2, context)).rejects.toThrow(
       'CREA_SUPPORT_RULES_CHANGED',
+    )
+  })
+
+  it('takes the same words once more, after the first answer got lost', async () => {
+    mockInsert.mockResolvedValue({ success: false })
+    expect(await resolver.setCreaSupportRules('Ours', 3, context)).toBe(NEWEST)
+  })
+
+  it('tells of a failed query without the rules in it', async () => {
+    mockInsert.mockRejectedValue(new Error('Failed query … params: Ours'))
+    await expect(resolver.setCreaSupportRules('Ours', 3, context)).rejects.toThrow(
+      /^Unable to save Crea's rules$/,
     )
   })
 

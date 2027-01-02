@@ -269,7 +269,7 @@
       "sectionModeration": "Ondersteuning van de moderatie",
       "sectionModerationHint": "Model, inspanningsniveau en snelle modus zijn gemeenschappelijk voor alle moderatoren.",
       "sectionSupport": "Support",
-      "sectionSupportHint": "Waar Crea zich aan moet houden als ze supportbrieven opstelt: toon, vaste uitspraken, antwoorden op veelgestelde vragen. Ze leest deze tekst bij elke vraag mee. Hij is alleen hier te zien, voor beheerders.",
+      "sectionSupportHint": "Waar Crea zich aan moet houden als ze supportbrieven opstelt: toon, vaste uitspraken, antwoorden op veelgestelde vragen. Ze leest deze tekst bij elke vraag mee. Alleen beheerders kunnen hem wijzigen.",
       "signerCurrent": "Ondertekenaar: {name} ({role})",
       "signerNoMatch": "Geen admin of moderator gevonden.",
       "signerNotEligible": "Dit account kan niet meer ondertekenen: {reason}. Het venster blijft uit tot een ander account is gekozen.",

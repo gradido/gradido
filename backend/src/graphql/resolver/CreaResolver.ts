@@ -21,6 +21,7 @@ import {
   dbSetFirstCreationSignerUserId,
   dbUpdateHomeCommunity,
   dbUserUpdateField,
+  driverCodeOfFailedQuery,
   EventType,
 } from 'database'
 import { SALUTATION_MAX_LENGTH, Uuid } from 'shared'
@@ -332,9 +333,16 @@ export class CreaResolver {
     @Ctx() context: Context,
   ): Promise<CreaSupportRules> {
     const rules = v.parse(creaSupportRulesSchema, { text, basedOn })
-    const saved = await dbInsertCreaSupportRules({ ...rules, createdBy: getUser(context).id })
+    const saved = await dbInsertCreaSupportRules({
+      ...rules,
+      createdBy: getUser(context).id,
+    }).catch((error: unknown) => {
+      // only the code: the message of a failed query holds the rules
+      throw new LogError("Unable to save Crea's rules", driverCodeOfFailedQuery(error))
+    })
     const newest = await dbSelectNewestCreaSupportRules()
-    if (!saved.success || !newest) {
+    // Refused, and yet the same words are in force: sent once more after the first answer got lost.
+    if (!newest || (!saved.success && newest.text !== rules.text)) {
       throw new LogError('CREA_SUPPORT_RULES_CHANGED', basedOn)
     }
     return newest

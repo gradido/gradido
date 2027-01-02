@@ -269,7 +269,7 @@
       "sectionModeration": "Apoyo a la moderación",
       "sectionModerationHint": "El modelo, el nivel de esfuerzo y el modo rápido son comunes a todos los moderadores.",
       "sectionSupport": "Soporte",
-      "sectionSupportHint": "Lo que Crea debe tener en cuenta al redactar cartas de soporte: tono, afirmaciones fijas, respuestas a preguntas frecuentes. Lee este texto con cada pregunta. Solo se ve aquí, para los administradores.",
+      "sectionSupportHint": "Lo que Crea debe tener en cuenta al redactar cartas de soporte: tono, afirmaciones fijas, respuestas a preguntas frecuentes. Lee este texto con cada pregunta. Solo los administradores pueden cambiarlo.",
       "signerCurrent": "Firmante: {name} ({role})",
       "signerNoMatch": "No se encontró ningún admin ni moderador.",
       "signerNotEligible": "Esta cuenta ya no puede firmar: {reason}. La ventana permanece desactivada hasta que se elija otra.",

@@ -62,9 +62,32 @@ describe('letterParts', () => {
     })
   })
 
-  it('finds no letter in an answer to a question, or where one of the lines is missing', () => {
+  it('keeps everything but the letter out of it, however Crea writes the two lines', () => {
+    const parted = { letter: 'Liebe Ramona,\n\ngern.', hints: ['Sieh nach.'] }
+    for (const answer of [
+      '**=== ANTWORT ===**\nLiebe Ramona,\n\ngern.\n\n**=== FÜR DICH ===**\n- Sieh nach.',
+      '=== ANTWORT ===:\nLiebe Ramona,\n\ngern.\n## === FÜR DICH ===\n- Sieh nach.',
+      '=== ANTWORT ===\nLiebe Ramona,\n\ngern.\n=== FÜR DICH === Sieh nach.',
+      '```\n=== ANTWORT ===\nLiebe Ramona,\n\ngern.\n=== FÜR DICH ===\n- Sieh nach.\n```',
+      '=== ANTWORT ===\nLiebe Ramona,\n\ngern.\n=== FÜR DICH ===\n- Sieh nach.'.normalize('NFD'),
+    ]) {
+      expect(letterParts(answer)).toEqual(parted)
+    }
+    expect(
+      letterParts('Gern, hier kürzer:\n\n=== ANTWORT ===\nGern.\n=== FÜR DICH ===\n- Sieh nach.'),
+    ).toEqual({ letter: 'Gern.', hints: ['Gern, hier kürzer:', 'Sieh nach.'] })
+  })
+
+  it('parts at the one line there is, where the other is missing', () => {
+    expect(letterParts('=== ANTWORT ===\nGern.')).toEqual({ letter: 'Gern.', hints: [] })
+    expect(letterParts('Gern.\n=== FÜR DICH ===\n- Sieh nach.')).toEqual({
+      letter: 'Gern.',
+      hints: ['Sieh nach.'],
+    })
+  })
+
+  it('finds no letter in an answer to a question', () => {
     expect(letterParts('Das steht unter „Chat“.')).toBeNull()
-    expect(letterParts('=== ANTWORT ===\nGern.')).toBeNull()
     expect(letterParts('Vorweg: === ANTWORT === und === FÜR DICH ===')).toBeNull()
   })
 })

@@ -269,7 +269,7 @@
       "sectionModeration": "Support for moderators",
       "sectionModerationHint": "Model, effort level and fast mode apply to every moderator at once.",
       "sectionSupport": "Support",
-      "sectionSupportHint": "What Crea should keep to when she drafts support letters: tone, fixed statements, answers to frequent questions. She reads this text with every question. It is shown only here, to administrators.",
+      "sectionSupportHint": "What Crea should keep to when she drafts support letters: tone, fixed statements, answers to frequent questions. She reads this text with every question. Only administrators can change it.",
       "signerCurrent": "Signer: {name} ({role})",
       "signerNoMatch": "No admin or moderator found.",
       "signerNotEligible": "This account can no longer sign: {reason}. The window stays off until another one is chosen.",

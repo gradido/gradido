@@ -145,6 +145,59 @@ test('puts the words back into the field where Crea could not be asked', async (
   await expect(chatField(page)).toHaveValue('A long request, and my thoughts')
 })
 
+test('takes up the letter and the words that were left with the page', async ({
+  page,
+  graphql,
+}) => {
+  let written = (_: unknown) => {}
+  const letter = new Promise((resolve) => {
+    written = resolve
+  })
+  graphql.answer({ sendMessage: () => letter })
+  await openChat(page)
+  await chatField(page).fill('Dear support')
+  await chatField(page).press('Control+Enter')
+
+  // off to another page while Crea writes, and back before she is done
+  const visit = async (path: string) => {
+    await page.evaluate((to) => {
+      history.pushState(null, '', to)
+      dispatchEvent(new PopStateEvent('popstate'))
+    }, path)
+  }
+  const base = new URL(page.url()).pathname.replace(/\/support$/, '')
+  await visit(`${base}/creation-confirm`)
+  await expect(page.locator('.open-creations-table')).toHaveCount(1)
+  await visit(`${base}/support`)
+  await openButton(page).click()
+  await expect(chatField(page)).toBeDisabled()
+
+  const asked = () =>
+    graphql.sentFor('resumeChat').filter(({ variables }) => variables.kind === 'support').length
+  const before = asked()
+  graphql.answer({ resumeChat: [chatMessage({ content: LETTER })] })
+  written(chatMessage({ content: LETTER }))
+  await expect(letters(page)).toContainText('Liebe Ramona')
+  expect(asked()).toBe(before + 1)
+  expect(
+    graphql.sentFor('sendMessage').filter(({ variables }) => {
+      const { input } = variables as { input: { kind: string } }
+      return input.kind === 'support'
+    }),
+  ).toHaveLength(1)
+
+  // what is typed and not sent outlasts the page, and an emptied conversation
+  await chatField(page).fill('The next request')
+  await visit(`${base}/creation-confirm`)
+  await visit(`${base}/support`)
+  await openButton(page).click()
+  await expect(chatField(page)).toHaveValue('The next request')
+  graphql.answer({ deleteThread: true })
+  await page.getByRole('button', { name: de.ai['chat-clear'] }).click()
+  await expect(page.getByText(de.ai['support-greeting'])).toBeVisible()
+  await expect(chatField(page)).toHaveValue('The next request')
+})
+
 test('is there only for a moderator with Crea', async ({ page, graphql }) => {
   const plain = { ...moderator, role: 'MODERATOR', handlesSupportTickets: true }
   graphql.answer(answers(plain))

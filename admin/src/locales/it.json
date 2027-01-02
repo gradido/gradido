@@ -269,7 +269,7 @@
       "sectionModeration": "Supporto alla moderazione",
       "sectionModerationHint": "Modello, livello di impegno e modalità veloce sono comuni a tutti i moderatori.",
       "sectionSupport": "Supporto",
-      "sectionSupportHint": "Ciò a cui Crea deve attenersi quando prepara lettere di supporto: tono, affermazioni fisse, risposte alle domande frequenti. Legge questo testo a ogni domanda. È visibile solo qui, per gli amministratori.",
+      "sectionSupportHint": "Ciò a cui Crea deve attenersi quando prepara lettere di supporto: tono, affermazioni fisse, risposte alle domande frequenti. Legge questo testo a ogni domanda. Solo gli amministratori possono modificarlo.",
       "signerCurrent": "Firmatario: {name} ({role})",
       "signerNoMatch": "Nessun admin o moderatore trovato.",
       "signerNotEligible": "Questo account non può più firmare: {reason}. La finestra resta disattivata finché non ne viene scelto un altro.",

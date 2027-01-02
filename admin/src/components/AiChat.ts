@@ -54,6 +54,12 @@ const dollars = (cost: number) =>
 const letterWords = ({ text, open }: { text: string; open: boolean }) =>
   open ? m('mark', text) : text
 
+// A question Crea still writes at while its page is left, and the words not sent by then or in vain,
+// for each moderator and chat: the page takes both up again. A support letter takes her a while,
+// and the moderator may look at the member's account meanwhile.
+const underWay = new Map<string, Promise<unknown>>()
+const unsent = new Map<string, string>()
+
 /**
  * Crea's chat in the corner of the contributions page and of the support page: the moderator's
  * running conversation with her. The last one is taken up as the page loads. Where there is none,
@@ -79,10 +85,18 @@ export class AiChat implements ClassComponent<Attrs> {
   private standing = 0
   private scrollDown = false
   private gone = false
+  private place = ''
 
   async oninit({ attrs: { kind } }: Vnode<Attrs>) {
     this.support = kind === 'support'
     this.readSignature()
+    this.place = `${kind} ${adminStore.moderator?.gradidoID}`
+    await underWay.get(this.place)
+    if (this.gone) {
+      return
+    }
+    this.draft = unsent.get(this.place) ?? ''
+    unsent.delete(this.place)
     const answer = await graphqlRequest(resumeChat, { kind })
     if (this.gone) {
       return
@@ -105,6 +119,9 @@ export class AiChat implements ClassComponent<Attrs> {
 
   onremove() {
     this.gone = true
+    if (this.draft) {
+      unsent.set(this.place, this.draft)
+    }
   }
 
   private readSignature() {
@@ -133,40 +150,41 @@ export class AiChat implements ClassComponent<Attrs> {
       })
       this.scrollDown = true
     }
-    const answer = await graphqlRequest(sendMessage, {
+    const request = graphqlRequest(sendMessage, {
       input: {
         message: text,
         threadId: this.threadId,
         kind: this.support ? 'support' : 'moderation',
       },
     })
+    underWay.set(this.place, request)
+    const answer = await request
+    underWay.delete(this.place)
+    const reply = answer.success
+      ? v.parse(v.object({ sendMessage: chatMessageSchema }), answer.value).sendMessage
+      : undefined
+    // what could not be sent stands in the field again, to be sent once more or changed
+    if ((!reply || reply.errorCode) && text !== BOOTSTRAP_COMMAND) {
+      this.draft = text
+    }
     if (this.gone) {
+      if (this.draft) {
+        unsent.set(this.place, this.draft)
+      }
       return
     }
     this.loading = false
-    if (answer.success) {
-      const reply = v.parse(v.object({ sendMessage: chatMessageSchema }), answer.value).sendMessage
+    if (reply) {
       // an error reply has no conversation: taking its none would cut the chat loose from it
       if (reply.threadId) {
         this.threadId = reply.threadId
       }
       this.messages.push(reply)
       this.scrollDown = true
-      if (reply.errorCode) {
-        this.putBack(text)
-      }
-    } else {
+    } else if (!answer.success) {
       toastError(t('ai.error-send', { error: answer.error.message }))
-      this.putBack(text)
     }
     m.redraw()
-  }
-
-  // what could not be sent stands in the field again, to be sent once more or changed
-  private putBack(text: string) {
-    if (text !== BOOTSTRAP_COMMAND) {
-      this.draft = text
-    }
   }
 
   private sendDraft() {
@@ -177,12 +195,11 @@ export class AiChat implements ClassComponent<Attrs> {
     }
   }
 
-  // an empty window, and Crea greets anew
+  // an empty window, and Crea greets anew; what stands in the field is not sent yet and stays
   private restart() {
     this.threadId = ''
     this.messages = []
     this.standing = 0
-    this.draft = ''
     this.greet()
   }
 
@@ -305,7 +322,7 @@ export class AiChat implements ClassComponent<Attrs> {
           rows: 4,
           wrap: 'soft',
           style: { resize: 'none' },
-          disabled: this.loading,
+          disabled: this.loading || this.clearing,
           value: this.draft,
           oninput: (event: Event) => {
             this.draft = (event.target as HTMLTextAreaElement).value
@@ -320,7 +337,11 @@ export class AiChat implements ClassComponent<Attrs> {
         }),
         m(
           'button.btn.btn-md.btn-light',
-          { type: 'button', disabled: this.loading, onclick: () => this.sendDraft() },
+          {
+            type: 'button',
+            disabled: this.loading || this.clearing,
+            onclick: () => this.sendDraft(),
+          },
           t('send') + (this.loading ? '...' : ''),
         ),
       ]),

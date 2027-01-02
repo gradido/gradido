@@ -269,7 +269,7 @@
       "sectionModeration": "Unterstützung der Moderation",
       "sectionModerationHint": "Modell, Aufwandsstufe und schneller Modus gelten für alle Moderatoren gemeinsam.",
       "sectionSupport": "Support",
-      "sectionSupportHint": "Was Crea beachten soll, wenn sie Support-Briefe entwirft: Ton, feste Aussagen, Antworten auf häufige Fragen. Sie liest diesen Text bei jeder Frage mit. Zu sehen ist er nur hier, für Administratoren.",
+      "sectionSupportHint": "Was Crea beachten soll, wenn sie Support-Briefe entwirft: Ton, feste Aussagen, Antworten auf häufige Fragen. Sie liest diesen Text bei jeder Frage mit. Ändern können ihn nur Administratoren.",
       "signerCurrent": "Unterzeichner: {name} ({role})",
       "signerNoMatch": "Kein Admin oder Moderator gefunden.",
       "signerNotEligible": "Dieses Konto kann nicht mehr unterschreiben: {reason}. Bis ein anderes gewählt ist, bleibt das Fenster aus.",

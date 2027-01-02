@@ -269,7 +269,7 @@
       "sectionModeration": "Apoio à moderação",
       "sectionModerationHint": "O modelo, o nível de esforço e o modo rápido aplicam-se a todos os moderadores em conjunto.",
       "sectionSupport": "Suporte",
-      "sectionSupportHint": "O que a Crea deve respeitar ao redigir cartas de suporte: tom, afirmações fixas, respostas a perguntas frequentes. Ela lê este texto em cada pergunta. Só é visível aqui, para os administradores.",
+      "sectionSupportHint": "O que a Crea deve respeitar ao redigir cartas de suporte: tom, afirmações fixas, respostas a perguntas frequentes. Ela lê este texto em cada pergunta. Só os administradores podem alterá-lo.",
       "signerCurrent": "Signatário: {name} ({role})",
       "signerNoMatch": "Nenhum admin ou moderador encontrado.",
       "signerNotEligible": "Esta conta já não pode assinar: {reason}. A janela fica desativada até ser escolhida outra.",

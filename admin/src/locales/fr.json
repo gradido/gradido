@@ -269,7 +269,7 @@
       "sectionModeration": "Soutien à la modération",
       "sectionModerationHint": "Le modèle, le niveau d'effort et le mode rapide sont communs à tous les modérateurs.",
       "sectionSupport": "Assistance",
-      "sectionSupportHint": "Ce que Crea doit respecter quand elle rédige des lettres d'assistance : le ton, les formulations fixes, les réponses aux questions fréquentes. Elle lit ce texte à chaque question. Il n'est visible qu'ici, pour les administrateurs.",
+      "sectionSupportHint": "Ce que Crea doit respecter quand elle rédige des lettres d'assistance : le ton, les formulations fixes, les réponses aux questions fréquentes. Elle lit ce texte à chaque question. Seuls les administrateurs peuvent le modifier.",
       "signerCurrent": "Signataire : {name} ({role})",
       "signerNoMatch": "Aucun admin ni modérateur trouvé.",
       "signerNotEligible": "Ce compte ne peut plus signer : {reason}. La fenêtre reste désactivée jusqu'au choix d'un autre compte.",

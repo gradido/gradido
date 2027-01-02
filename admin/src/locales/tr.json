@@ -269,7 +269,7 @@
       "sectionModeration": "Moderasyona destek",
       "sectionModerationHint": "Model, çaba düzeyi ve hızlı mod tüm moderatörler için ortaktır.",
       "sectionSupport": "Destek",
-      "sectionSupportHint": "Crea destek mektuplarını hazırlarken neye dikkat etmeli: üslup, sabit ifadeler, sık sorulan soruların yanıtları. Bu metni her soruda okur. Metin yalnızca burada, yöneticilere görünür.",
+      "sectionSupportHint": "Crea destek mektuplarını hazırlarken neye dikkat etmeli: üslup, sabit ifadeler, sık sorulan soruların yanıtları. Bu metni her soruda okur. Metni yalnızca yöneticiler değiştirebilir.",
       "signerCurrent": "İmzalayan: {name} ({role})",
       "signerNoMatch": "Admin veya moderatör bulunamadı.",
       "signerNotEligible": "Bu hesap artık imzalayamaz: {reason}. Başka bir hesap seçilene kadar pencere kapalı kalır.",
