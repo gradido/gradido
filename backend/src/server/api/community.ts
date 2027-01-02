@@ -1,12 +1,7 @@
 // AI-GENERATED — not an architecture reference
 import { AdminUser } from '@model/AdminUser'
 import { dbFindAdminUsersPage, dbSelectReachableCommunities, getCreationGroups } from 'database'
-import {
-  CommunityFactsResult,
-  FEDERATION_AUTHENTICATION_TIMEOUT_MS,
-  Order,
-  ReachableCommunitiesResult,
-} from 'shared'
+import { CommunityFactsResult, Order, ReachableCommunitiesResult } from 'shared'
 
 // every member with a role on one page: a community has a handful
 const STAFF_PAGE_SIZE = 100
@@ -25,7 +20,7 @@ export async function communityFacts(): Promise<CommunityFactsResult> {
 
 /** GET /api/reachable-communities: the GraphQL query `reachableCommunities`. */
 export async function reachableCommunities(): Promise<ReachableCommunitiesResult> {
-  const communities = await dbSelectReachableCommunities(FEDERATION_AUTHENTICATION_TIMEOUT_MS)
+  const communities = await dbSelectReachableCommunities()
   return communities.map(({ foreign, communityUuid, name, description, url }) => ({
     foreign,
     uuid: communityUuid,
